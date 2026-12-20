@@ -107,3 +107,86 @@ Comparação com a tag `v1.5.3` da referência (`desk/`); os caminhos do porte a
 **Verificações no Windows.** Referência: `node --test desk/tests/desk-menu.test.mjs`: `ℹ tests 17`, `ℹ pass 17`, `ℹ fail 0`; `node --test desk/tests/title-bar.test.mjs`: `ℹ tests 5`, `ℹ pass 5`, `ℹ fail 0`; teste global acima: `node --test desk/tests/conferir-global-shortcut.test.mjs`. A sonda local `node probe.mjs` rodou em Edge headless com os módulos reais dos dois renderers, formulário original, eventos DOM sintéticos e uma captura PNG sintética; testou o molde do menu Electron e o mapa enviado pelo shim Tauri, não os menus nativos em janela. O porte executou `node --test tests/casca-b9.test.mjs tests/casca-b11-menus-conferir.test.mjs tests/casca-conferir.test.mjs tests/casca-b11-n36-menu-alt.test.mjs tests/casca-atalhos-windows.test.mjs`: `ℹ tests 46`, `ℹ pass 46`, `ℹ fail 0`.
 
 **GeoGebra.** `node --test tests/casca-fatia-janela.test.mjs tests/casca-ggb.test.mjs tests/casca-ggb01-shot.test.mjs`: 27/27; `npm test`: `ℹ tests 2260`, `ℹ pass 2244`, `ℹ fail 0`, `ℹ skipped 16`. `npm run check`: `check: sintaxe ok em 732 arquivos.` `npm run test:parity`: `test:parity: 3 verificadores de paridade ok.` O segundo `node scripts/gerar-shim-casca.mjs` retornou `shim inalterado`. Não houve verificação visual, suíte Cargo (bloqueio anterior: `dlltool.exe: CreateProcess`) ou execução em macOS/Linux. `livre-shim.mjs` e o renderer versionado não foram alterados.
+
+## Rodada 2 — Lote B
+
+`verify:fidelidade` confirmou 673 arquivos idênticos à tag `v1.5.3` (`4ff6c30692485c715875035b96467270b3e2a683`). Na tabela, `src/…` significa a mesma linha de `desk/src/…` na referência e de `casca-real/src/…` no porte; os demais caminhos do porte são relativos a `summa-nativo/tauri/`. A coluna de resultado distingue a reprodução por eventos DOM da inspeção de caminhos e dos testes de host com IPC simulado. Nenhuma diferença adicional foi reproduzida no Lote B; não houve novo commit de código.
+
+| Caso | Renderer e caminho até o host | Resultado e limite da evidência |
+|---|---|---|
+| **9. Setas nas divisórias** | `src/main.mjs:168–170`, `src/pdf/pdf.mjs:793–799` e `src/composer/composer-resize.mjs:82–88` alteram a dimensão e salvam o layout; `src/layout-save.mjs:12–17` chama `desk.save`. Electron: `desk/preload.cjs:437` → `desk/desk-state-host.cjs:33`. Porte: `casca-real/shim-boot.mjs:5871` → `src-tauri/src/lib.rs:1296` (`casca_gravar_estado`). | **Igual no recorte testado**: mudança da divisória PDF e do compositor na sonda. A divisória principal e a escrita no disco real não foram reproduzidas na sonda. |
+| **10. Enter/Esc no número da página** | `src/pdf/pdf.mjs:223–235,646`: Enter navega e salva o estado de leitura por `desk.save`; Esc restaura o campo. Rótulos têm IPC independente: `desk/preload.cjs:379–380` ↔ `casca-real/shim-boot.mjs:5685–5695`. | **Igual** no campo sintético: Enter, Esc e change; teste separado `tests/casca-pdf.test.mjs`: `✔ pdfPageLabelsGet/Save fazem roundtrip pelo comando de rótulos`. |
+| **11. Enter/Shift+Enter em Livros** | `src/livros/exercicio-view.mjs:79`, `src/livros/marcas-view.mjs:104`, `src/livros/tutor-view.mjs:160–167`: conferir exercício, gravar nota, enviar ao Tutor. Electron: `desk/preload.cjs:458–474`, `desk/livros-host.cjs:162–165`. Porte: `casca-real/livros-shim.mjs:135–145,297,418,523,826,872`; leitura/gravação por `src-tauri/src/estudo.rs:417–427`, envio pelo host de Livros. | **Igual no despacho DOM**: Enter acionou os três métodos com conteúdo sintético; Shift+Enter não enviou nota ou pergunta e não foi cancelado. A sonda não enviou ao Tutor real. |
+| **12. Menus e seletores** | `src/nav-menus.mjs:59–75`, `src/chat/chat-attachments.mjs:360–393`, `src/sidechat/sidechat-attach.mjs:293–308`, `src/sidechat/sidechat.mjs:144–150,194–205`, `src/material-picker-ui.mjs:325–380`, `src/model-picker-view.mjs:285–296`, `src/study/free-study.mjs:307–330`. Mover foco e fechar são ações DOM; aceitar pode abrir PDF/anexo, escolher material/modelo ou salvar estado: `casca-real/shim-boot.mjs:5674,5753,5871,6008,6293`, `casca-real/sidechat-shim.mjs:1365,1489–1553` (comparar `desk/preload.cjs:431,516`). | **Igual no recorte testado**: navegação, fechamento e foco do menu de navegação. A combinação inteira de teclas em cada seletor, o ciclo de foco nativo e os diálogos reais de anexos não foram reproduzidos. |
+| **13. Controles de opções** | `src/accent-picker.mjs:55–61`, `src/effort-strip.mjs:189–206`, `src/settings/density.mjs:54–57`, `src/settings/layout-readers-count.mjs:54–61`, `src/material-models-ui.mjs:88–95`, `src/settings/settings.mjs:273–287`, `src/setup/setup-options.mjs:49–55`, `src/study/study-stats.mjs:285–299,331,382`. Preferências passam pelo save de interface; seleção de modelo/esforço de Tutor usa settings; período das estatísticas consulta `studyStatsSummary`: `desk/preload.cjs:345,431,437` ↔ `casca-real/shim-boot.mjs:5145,5753,5871` e `casca-real/estudo-shim.mjs:1273`. | **Igual no recorte testado**: setas mudaram o acento e o foco; Home/End não atuam no seletor de acento de nenhum dos dois, embora atuem em outros grupos, como período e abas de Configurações. Os demais grupos foram comparados pelo código. |
+| **14. Rolagem de mensagens** | `src/chat/chat-scroll-view.mjs:75,100–110` e `src/sidechat/sidechat-scroll.mjs:11,94–102` registram gesto do usuário; a rolagem padrão é do navegador, sem chamada IPC no keydown. | **Igual no reconhecimento testado** no chat lateral. Deslocamento real, auto-rolagem e entrega das teclas de rolagem no WebView2 não medidos. |
+| **15. Tour** | `src/setup/first-run.mjs:380–387` chama `src/setup/setup-flow.mjs:185–192`; trocar quadro no tour ativo é uma transição local, sem IPC. O boot do fluxo consulta `firstRunDefaults` (`src/setup/first-run.mjs:437`; `casca-real/config-metodos.mjs:666` no porte). | **Igual**: setas, PageDown, Home e End no estado da sequência; Home e End no DOM montado do tour. |
+| **16. Enter em campos/formulários** | `src/setup/first-run.mjs:339–344,375–378` e `src/main.mjs:554–558,608–614` podem preparar e salvar a configuração (`casca-real/config-metodos.mjs:529,681`); `src/guide.mjs:217–219` e `src/settings/settings.mjs:246–249` só cancelam Enter na busca. `src/opencode-providers.mjs:189–204,451–466` e `src/study/free-models.mjs:163–167,256–260` chamam login por chave/código ou salvam chave (`casca-real/provedores-shim.mjs:329,475,548`; referência `desk/preload.cjs:407–424`). `src/study/free-study.mjs:367–388` usa os mesmos fluxos de renomear, salvar material/PDF ou promover da Livre que os botões (`casca-real/shim-boot.mjs:6293–6310`). `src/tutor/session-switcher.mjs:113–119` clica a sessão selecionada → `src/course-conversations.mjs:93` → `desk/preload.cjs:450` / `casca-real/shim-boot.mjs:6427,6899`. O campo do roteiro usa o mesmo host do item 18. | **Igual no recorte testado**: Enter no roteiro e no seletor de sessão (incluindo composição ignorada neste último); Node exercitou preparação/configuração e respostas do host de provedores separadamente. Não foram submetidos todos os formulários nem feita autenticação real na sonda. |
+| **17. Enter, Espaço, Esc na fila** | `src/queue/queue.mjs:120–140,295–310`: abrir edição → confirmar grava; Esc cancela. `desk/preload.cjs:552` ↔ `casca-real/shim-boot.mjs:5941–5950` → `src-tauri/src/pending.rs:643–650` (`casca_fila_gravar`). | **Igual** na edição sintética: confirmar/cancelar; `tests/casca-b9.test.mjs:54`: `✔ traySave e pendingSave persistem pela sessão corrente`. |
+| **18. Transporte do roteiro** | `src/quadro/kit-roteiro/transporte.mjs:60,178–195` limita o passo e envia o estado via `mesa.state`; `src/activity-frame.mjs:61–107` persiste por `activityStateSave`. Electron: `desk/preload.cjs:489` → `desk/activity-host.cjs:190`; porte: `casca-real/cartao-atividades-shim.mjs:731,1157,1485`. | **Igual** no avanço e salto de passos e no despacho do estado sintético. Teste de host: `✔ estado C: overlay em memória no stateGet/stateSave`; não gravação pelo binário Rust real. |
+| **19. Esc nas camadas contextuais** | `src/activity-card-dom.mjs:268–274`, `src/activity.mjs:421–423`, `src/calc-float.mjs:47–53`, `src/context-dock.mjs:452–455`, `src/livros/leitor.mjs:438–442`, `src/tooltip.mjs:238–240`: fechamento/foco no DOM. Esc fecha a calculadora flutuante localmente; `setCalculatorVisible` é outro comando (`src/calc-commands.mjs:18–19,43`). Em backup, `src/backup-panel.mjs:717–723,744` fecha conforme a camada; se houver plano de restauração, `src/main.mjs:343` chama `backupRestoreCancel` (`desk/study-backup-host.cjs:29` ↔ `casca-real/backup-metodos-shim.mjs:121` → `casca-real/backup-shim.mjs:353`). | **Igual no fechamento exercitado** da calculadora; `tests/casca-b11-r3-backup.test.mjs`: `✔ R3: restaurar — prévia decora materiais, cancelamento na confirmação não aplica, aplicação recarrega`. Sequência/foco das demais camadas simultâneas não reproduzidos em janela. |
+
+A sonda local `$env:LOTE_B='1'; node probe.mjs` usou Edge headless, módulos dos dois renderers e uma ponte `desk` sintética. Ela mede despacho do renderer, não IPC real. Saída de cada lado (uma vez com prefixo `ref`, outra com `port`):
+
+```text
+9 PDF and composer dividers ok
+10 PDF page Enter, Esc, change ok
+12 menus: navigation, close and focus ok
+13 option controls: accent ok
+11 Books exercise, note and tutor ok
+14 lateral scroller recognizes keyboard gesture ok
+15 tour keyboard state transitions ok
+16 session switcher Enter dispatch ok
+17 queue confirm and cancel ok
+18 timeline and 16 roteiro input ok
+19 Esc closes floating calculator ok
+```
+
+Em separado, a seleção de testes `node --test` do porte incluiu os contratos de configuração, boot virgem, backup, atividades, PDF, Livros, estado, provedores, fila e restauração: `ℹ tests 104`, `ℹ pass 104`, `ℹ fail 0`, `ℹ skipped 0`. Nenhum teste de host com invoke injetado demonstra que o comando Rust executou na máquina.
+
+## Fechamento das oito diferenças observadas na rodada 2
+
+| Observação | Destino |
+|---|---|
+| Ctrl+F no PDF com Ajuda | Corrigido por `c184cba4` + `c1f06d26` (`casca-real/atalhos-shim.mjs:148`, `casca-real/shim-boot.mjs:3636`). |
+| Ctrl+F no chat com Ajuda | Mesma causa e mesma correção do PDF. |
+| Ctrl+Tab a partir de S9 | Pendente, fora do escopo desta branch: seleção de Livre passa por `casca-real/src/header-tabs.mjs:245–269` e `casca-real/src/state.mjs:632–645`, que chama `switchCourse` → `casca-real/shim-boot.mjs:3464–3477` → `casca-real/livre-metodos.mjs:303–337`. O validador `casca-real/livre-shim.mjs:205–214` rejeitou isoladamente um caminho sintético com unidade Windows. Não reexecutei o gesto com um perfil que abra Livre; o bug do caminho está com outra equipe. |
+| Home na barra de abas | Mesmo limite do Ctrl+Tab: o código da navegação é fiel; o caminho Livre não foi alterado e o gesto não foi reexecutado em janela. |
+| Ctrl+Enter com Tutor ocupado | Corrigido em `648fb1d8` (`casca-real/apoio-shim.mjs:1575–1584` e `casca-real/tutor-fake.mjs:822–830,855–860`). |
+| Alt sozinho | Corrigido em `decf6f62` (`casca-real/menu-alt-shim.mjs:72`, `casca-real/shim-boot.mjs:7090`). |
+| F11 | Corrigido em `1e7ac5cd` (`src-tauri/src/menu.rs:578–587`). |
+| Ctrl+Shift+K remapeado | Corrigido em `b4f1df80` (`casca-real/atalhos-shim.mjs:110–125,228`, `casca-real/shim-boot.mjs:3597`). |
+
+## Suíte final — Windows Server 2022
+
+Comandos em `summa-nativo/tauri/`, usando `npm.cmd` no PowerShell. Saídas finais, com o detalhe de cada teste individual omitido:
+
+```text
+> npm.cmd test
+ℹ tests 2260
+ℹ suites 9
+ℹ pass 2244
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 89932.0255
+
+> npm.cmd run verify:fidelidade
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+
+> npm.cmd run check
+check: sintaxe ok em 732 arquivos.
+guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 57 entrada(s) na allowlist conferem; 205 declarações no módulo travado.
+
+> npm.cmd run test:parity
+test:parity: 3 verificadores de paridade ok.
+
+> npm.cmd run test:proof
+bend não encontrado; provas ignoradas (instale: https://bend-lang.com)
+
+> npm.cmd run test:tear
+error: can't run bun for TypeScript tests: program not found
+```
+
+`cargo test --manifest-path src-tauri/Cargo.toml` saiu com 101 após colocar Cargo e o diretório da toolchain GNU no PATH: `dlltool.exe: CreateProcess`, seguido de ``error: could not compile `getrandom` (lib) due to 1 previous error``. Não foram verificados a GUI/Win32/UIA em janela real, o atalho global com outro aplicativo em foco, os diálogos nativos, a reinicialização real do app nem as suítes macOS/Linux. Os 19 casos estão discriminados acima no nível de evidência disponível; o relatório não fecha os gestos não medidos nem as duas diferenças ligadas à Livre.
