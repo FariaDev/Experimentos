@@ -158,4 +158,24 @@ Na repetição de remapeamento ([1.5.3](prova-r4-13-windows/catalog-remap-fiel-c
 
 Nas sondas de troca de abas, a UIA não mostrou as nove matérias como abas utilizáveis. Os títulos acima **não** provam que os atalhos numéricos falhem ou funcionem no contexto exigido. Não repeti as seguintes famílias do inventário nesta rodada: captura global ou no chat lateral; inversão, zoom e navegação com PDF carregado; buscas/ocorrências com conteúdo; controles de página; seletor de modelos; envio, nova linha, fila e cancelamento com Tutor ocupado; Caderno; restauração individual do override; gestos contextuais em abas, divisórias, paleta, menus, seletores, imagens, Livros, briefing de primeiro uso, rolagem e roteiro. Os papéis exclusivos do macOS (por exemplo Cmd+Option+H) não são atalhos Windows. Nenhum resultado antigo foi contado como reexecução.
 
+### Complemento: dois PDFs sintéticos, no claro e no escuro
+
+Com os dois leitores abertos, usei PDFs de três páginas, com cinco ocorrências de “Exemplo” por página. Repeti os gestos enviados pelo Windows nos dois temas; os quatro registros são [1.5.3 claro](prova-r4-13-windows/context-fiel-claro.json), [porte claro](prova-r4-13-windows/context-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/context-fiel-escuro.json) e [porte escuro](prova-r4-13-windows/context-porte-escuro.json).
+
+| Tecla | 1.5.3 claro / escuro | Porte claro / escuro |
+|---|---|---|
+| Ctrl+F — Enunciado | Foco em Buscar em Enunciado | Igual |
+| Ctrl+F — Formulário | Foco em Buscar em Formulário & apoio | Igual |
+| Enter — busca em cada leitor | `1/15` e depois `2/15` | Igual |
+| Shift+Enter — busca em cada leitor | `2/15 → 1/15` | Igual |
+| → — Enunciado e Formulário separadamente | Página 1 → 2 apenas no leitor focado | Igual |
+| ← — Enunciado e Formulário separadamente | Página 2 → 1 apenas no leitor focado | Igual |
+| Ctrl+Shift+I — ambos os leitores separadamente | Alterou o raster nos dois temas | Também alterou; contagens por leitor nos JSONs |
+| Ctrl+= / Ctrl+- — ambos os leitores separadamente | Cada gesto alterou o raster nos dois temas | Também alterou; o raster não mede sozinho a geometria do zoom |
+
+| Par com dois leitores | 1.5.3 | Porte | Pixels RGB diferentes (1200×820) |
+|---|---|---|---:|
+| Claro | [Captura](prova-r4-13-windows/fiel-claro-leitores.png) | [Captura](prova-r4-13-windows/porte-claro-leitores.png) | 9.961 (1,012%) |
+| Escuro | [Captura](prova-r4-13-windows/fiel-escuro-leitores.png) | [Captura](prova-r4-13-windows/porte-escuro-leitores.png) | 9.958 (1,012%) |
+
 Nenhum código do aplicativo ou critério de paridade foi alterado.

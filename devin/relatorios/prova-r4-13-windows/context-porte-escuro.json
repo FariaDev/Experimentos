@@ -1,0 +1,114 @@
+{
+  "Leitores carregados": [
+    "Página 1 de 3",
+    "Página 1 de 3"
+  ],
+  "Ctrl+F, Enter, Shift+Enter leitor 1": [
+    "Buscar em Enunciado",
+    [
+      [
+        "1/15"
+      ],
+      [
+        "2/15"
+      ],
+      [
+        "1/15"
+      ]
+    ]
+  ],
+  "Seta direita leitor 1": [
+    [
+      "Página 1 de 3",
+      "Página 1 de 3"
+    ],
+    [
+      "Página 2 de 3",
+      "Página 1 de 3"
+    ]
+  ],
+  "Seta esquerda leitor 1": [
+    [
+      "Página 2 de 3",
+      "Página 1 de 3"
+    ],
+    [
+      "Página 1 de 3",
+      "Página 1 de 3"
+    ]
+  ],
+  "Ctrl+F, Enter, Shift+Enter leitor 2": [
+    "Buscar em Formulário & apoio",
+    [
+      [
+        "1/15"
+      ],
+      [
+        "2/15"
+      ],
+      [
+        "1/15"
+      ]
+    ]
+  ],
+  "Seta direita leitor 2": [
+    [
+      "Página 1 de 3",
+      "Página 1 de 3"
+    ],
+    [
+      "Página 1 de 3",
+      "Página 2 de 3"
+    ]
+  ],
+  "Seta esquerda leitor 2": [
+    [
+      "Página 1 de 3",
+      "Página 2 de 3"
+    ],
+    [
+      "Página 1 de 3",
+      "Página 1 de 3"
+    ]
+  ],
+  "Ctrl+Shift+I leitor 1 pixels alterados": 181420,
+  "Ctrl+= leitor 1 pixels alterados": 22437,
+  "Ctrl+- leitor 1 pixels alterados": 22437,
+  "Ctrl+Shift+I leitor 2 pixels alterados": 170360,
+  "Ctrl+= leitor 2 pixels alterados": 24534,
+  "Ctrl+- leitor 2 pixels alterados": 24534,
+  "AltGr+Q ABNT2": {
+    "HKL": "0x4090409",
+    "active": false
+  },
+  "Ctrl+Shift+C global": {
+    "before": "R4-13 Synthetic Writing Window",
+    "after": "Summa — Estudo sintético R4-13 — p. 1",
+    "summaForeground": true,
+    "buttons": [
+      "Abrir prévia: Anexo: python.png",
+      "Remover python.png",
+      "Conferir python"
+    ]
+  },
+  "Enter Tutor livre": {
+    "busy": false,
+    "requests": []
+  },
+  "Shift+Enter Tutor ocupado": {
+    "busyBefore": false
+  },
+  "Enter Tutor ocupado": {
+    "busyBefore": false
+  },
+  "Ctrl+Enter Tutor ocupado": {
+    "busyBefore": false
+  },
+  "Esc Tutor ocupado": {
+    "busyBefore": false
+  },
+  "Ctrl+1 a Ctrl+9 e ciclo de abas (1600x960)": {
+    "inconclusivo": "AssertionError",
+    "detail": ""
+  }
+}
