@@ -163,6 +163,7 @@ conferirSementeSintetica(runtime, 'Cálculo ILucas');
    no b6) — sem isto o navigator sai en-GB do sistema e o despejo é
    recusado na decodificação, mesmo com a UI em pt-BR pela semente. */
 const argvFilho = ladoProva === 'estrutura' ? ['-AppleLanguages', '(pt-BR)'] : [];
+argvFilho.push('-AppleShowScrollBars', 'WhenScrolling');
 const filho = lancarAppIsolado(iso, BIN, argvFilho, {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));

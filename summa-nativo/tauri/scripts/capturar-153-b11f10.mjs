@@ -176,7 +176,7 @@ const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   FAKE_OPENCODE_LOG: path.join(BASE, `fake153-b11f10-${tema}.log`),
 });
-const filho = lancarAppIsolado(iso, BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BINARIO, [FONTE, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '-AppleShowScrollBars', 'WhenScrolling'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 let saidaDevtools = '';
 const despejo = (pedaco) => { saidaDevtools += String(pedaco); };
 filho.stderr.on('data', despejo);

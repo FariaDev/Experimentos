@@ -189,7 +189,7 @@ function lancarFiel() {
      (en nesta máquina) e o do porte é pt-BR por default — o par saía
      com seed de idioma diferente dos dois lados. --lang=pt-BR alinha
      a semente fiel à do porte (só harness; o produto não muda). */
-  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
+  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`, '-AppleShowScrollBars', 'WhenScrolling'], {
     detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));

@@ -141,7 +141,7 @@ const ambiente = ambienteIsolado(iso, {
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
-const filho = lancarAppIsolado(iso, BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
+const filho = lancarAppIsolado(iso, BIN, ['-AppleShowScrollBars', 'WhenScrolling'], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
 filho.stdout.on('data', (pedaco) => log.push(String(pedaco)));
