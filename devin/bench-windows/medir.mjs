@@ -14,9 +14,10 @@ const executar = promisify(execFile);
 const materia = 'Curso sintetico Fase 2';
 const cursoId = 'bench-fase2';
 const fake = fileURLToPath(new URL('../../summa-nativo/tauri/testes-fakes/fake-opencode.mjs', import.meta.url));
+const fakeElectron = fileURLToPath(new URL('./fake-opencode.cmd', import.meta.url));
 const bounds = {x: 80, y: 80, width: 1280, height: 800};
 
-function semear(iso) {
+function semear(iso, opencode) {
   const runtime = iso.runtimeDir;
   const curso = path.join(runtime, cursoId);
   mkdirSync(curso, {recursive: true});
@@ -26,7 +27,7 @@ function semear(iso) {
   };
   const gravar = (nome, valor) => writeFileSync(path.join(runtime, nome + '.json'), JSON.stringify(valor));
   gravar('config', {
-    vaultPath: runtime, runtimePath: runtime, opencodePath: fake,
+    vaultPath: runtime, runtimePath: runtime, opencodePath: opencode,
     desk: {notebookTab: true, booksTab: true, freeTab: true, geogebraTab: false},
     courses: [{id: cursoId, name: materia, path: curso, color: '#4a4a4a'}],
   });
@@ -51,12 +52,13 @@ function lancar(lado, binario, iso, porta) {
   ));
   const env = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: iso.runtimeDir,
-    LEARNING_DESK_OPENCODE: fake,
+    LEARNING_DESK_OPENCODE: fakeElectron,
     LEARNING_DESK_LOCALE: 'pt-BR',
     SUMMA_NO_REDIRECT: '1',
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
     SUMMA_NATIVO_TEMA: 'claro',
+    SUMMA_NATIVO_DEBUG: '0',
     SUMMA_NATIVO_TUTOR_FAKE: '1',
     SUMMA_NATIVO_FAKE_OPENCODE: fake,
     WEBVIEW2_USER_DATA_FOLDER: iso.userDataDir,
@@ -116,23 +118,32 @@ async function conectar(porta, processo) {
 }
 
 async function primeiraPintura(pagina) {
-  for (let i = 0; i < 150; i++) {
-    const r = await pagina.avaliar(() => {
+  let estado;
+  for (let i = 0; i < 600; i++) {
+    const r = await pagina.avaliar((curso) => {
+      const tab = document.querySelector(`#course-tabs button[data-id="${curso}"][aria-selected="true"]`);
       const paint = performance.getEntriesByName('summa:first-paint', 'mark')[0];
-      if (!paint || document.visibilityState !== 'visible') return null;
+      if (!tab || !paint || document.visibilityState !== 'visible') return {
+        visibility: document.visibilityState,
+        abas: document.querySelector('#course-tabs')?.childElementCount ?? 0,
+        curso: !!document.querySelector(`#course-tabs button[data-id="${curso}"]`),
+        marks: performance.getEntriesByType('mark').filter(mark => mark.name.startsWith('summa:')).map(mark => mark.name),
+        dialogos: [...document.querySelectorAll('dialog[open]')].map(dialog => dialog.id),
+      };
       return {
         epoch: performance.timeOrigin + paint.startTime,
-        visivel: document.querySelector('header')?.innerText,
+        visivel: tab.textContent,
         width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
       };
-    });
-    if (r) {
+    }, cursoId);
+    if (r.epoch) {
       exigirMateriaSintetica(r.visivel, materia);
       return r;
     }
-    await esperar(100);
+    estado = r;
+    await esperar(20);
   }
-  throw new Error('visible startup mark summa:first-paint absent');
+  throw new Error('visible startup course marker absent: ' + JSON.stringify(estado));
 }
 
 async function memoria(pid) {
@@ -216,13 +227,14 @@ function navegar(tela, curso, anterior) {
 async function rodada(lado, binario, raiz, salvar, capturar) {
   const base = mkdtempSync(path.join(raiz, lado + '-'));
   const iso = criarBaseIsolada('fase2-' + lado, base);
-  semear(iso);
+  semear(iso, lado === 'electron' ? fakeElectron : fake);
   const porta = await portaLivre();
   const inicio = Date.now();
   const processo = lancar(lado, binario, iso, porta);
   let pagina;
   try {
     pagina = await conectar(porta, processo);
+    await esperar(1200);
     const paint = await primeiraPintura(pagina);
     if (paint.epoch < inicio) throw new Error('startup mark precedes launch');
     salvar('abertura', paint.epoch - inicio, 'ms', paint);
@@ -255,7 +267,8 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
 }
 
 const [electron, tauri, destino, repeticoes = '10'] = process.argv.slice(2);
-if (process.platform !== 'win32' || (!electron && !tauri) || !destino || !/^\d+$/.test(repeticoes)) {
+if (process.platform !== 'win32' || !electron || !tauri || (electron === '-' && tauri === '-') ||
+    !destino || !/^\d+$/.test(repeticoes)) {
   throw new Error('Uso no Windows: node medir.mjs <electron.exe|-> <tauri.exe|-> <pasta nova> [repeticoes]');
 }
 const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario !== '-');
