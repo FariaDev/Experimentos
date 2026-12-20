@@ -38,4 +38,18 @@ Capturas na VM: `ss_9bb25ddc.png` (base, item cinza), `ss_5dd045b7.png` (item at
 
 `cargo test --locked --features tauri/custom-protocol` iniciou 552 testes. Interrompi a execução depois de `ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so has been running for over 60 seconds` (o teste inclui o nome reservado `con`, escopo da tarefa #5). Em nova execução isolada, excluindo apenas esse teste, saiu `test result: FAILED. 548 passed; 1 failed; 2 ignored; 0 measured; 1 filtered out; finished in 34.85s`. O teste de órfãos do OpenCode falhou em `opencode_orfaos_integracao_testes.rs:154`: `a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)`. Nenhum dos dois módulos foi alterado.
 
-No [CI de `48e4c501`](https://github.com/FariaDev/Experimentos/commit/48e4c501caeed570f9a17948be4cb6db40ef3db7/checks), a checagem rápida passou nos três sistemas; os três jobs completos (`testes (windows)`, `testes (macos)` e `testes (linux)`) ainda estavam pendentes no fechamento deste relatório. Os harnesses `test:janela` e `test:atualizador` documentados no DEVIN usam respectivamente Swift/AppKit e pacotes `.app` de macOS; não foram executados localmente no Windows. Não verifiquei um instalador final, nem fiz verificação visual no macOS ou no Linux.
+Na base intocada `a695f02a`, executei o mesmo teste de órfãos por nome exato (`cargo test --locked --features tauri/custom-protocol opencode_orfaos::testes_orfaos_integracao::partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho -- --exact`) com outro perfil isolado na mesma VM. O teste falhou na mesma linha, com a mesma mensagem de CIM/PowerShell: `test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 551 filtered out; finished in 33.51s`. Portanto, a falha local já existia antes da correção do menu.
+
+## CI nos três sistemas
+
+O [CI de `48e4c501`](https://github.com/FariaDev/Experimentos/commit/48e4c501caeed570f9a17948be4cb6db40ef3db7/checks) concluiu com **9 aprovados, 0 falhas, 0 pendentes**. Os jobs completos executaram `npm test` e `cargo test --locked --release --features tauri/custom-protocol`:
+
+| Job completo | `npm test` | Suíte Rust |
+| --- | --- | --- |
+| [Windows](https://github.com/FariaDev/Experimentos/actions/runs/50646275252/job/156280685716) | `2252 tests; 2236 pass; 0 fail; 16 skipped` | `552 passed; 0 failed; 2 ignored; 0 filtered out` |
+| [macOS](https://github.com/FariaDev/Experimentos/actions/runs/50646275252/job/156280685712) | `2252 tests; 2249 pass; 0 fail; 3 skipped` | `580 passed; 0 failed; 1 ignored; 0 filtered out` |
+| [Linux](https://github.com/FariaDev/Experimentos/actions/runs/50646275252/job/156280685701) | `2252 tests; 2247 pass; 0 fail; 5 skipped` | `579 passed; 0 failed; 2 ignored; 0 filtered out` |
+
+No job Windows, tanto o teste de órfãos do OpenCode quanto o teste de cache GeoGebra que bloqueou a execução local terminaram com `ok`.
+
+Os harnesses `test:janela` e `test:atualizador` documentados no DEVIN usam respectivamente Swift/AppKit e pacotes `.app` de macOS; não foram executados localmente no Windows. Não verifiquei um instalador final, nem fiz verificação visual no macOS ou no Linux.
