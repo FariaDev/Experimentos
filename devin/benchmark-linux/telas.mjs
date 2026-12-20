@@ -31,8 +31,16 @@ export async function medirPasso(origem, destino, seletor) {
     $('#course-menu .nav-trigger').click();
     await quadro();
   }
-  const alvos = [...document.querySelectorAll(seletor)].filter((el) => visivel(el) && !el.disabled);
-  const alvo = destino === 'Ajustes' ? alvos.find((el) => /configura/i.test(el.textContent)) : alvos[0];
+  const buscarAlvo = () => {
+    const alvos = [...document.querySelectorAll(seletor)].filter((el) => visivel(el) && !el.disabled);
+    return destino === 'Ajustes' ? alvos.find((el) => /configura/i.test(el.textContent)) : alvos[0];
+  };
+  const limite = performance.now() + 8000;
+  let alvo = buscarAlvo();
+  while (!alvo && performance.now() < limite) {
+    await quadro();
+    alvo = buscarAlvo();
+  }
   if (!alvo) throw new Error(`Alvo indisponível: ${origem} → ${destino} (${seletor})`);
   const inicio = performance.now();
   alvo.click();
