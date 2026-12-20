@@ -6,8 +6,8 @@
    materiais e promoções em `livre-materiais.mjs`. */
 import {
   ErroLivre, ID_LIVRE, PREFIXO_TOKEN_LIVRE, VERSAO_REGISTRO_LIVRE,
-  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, normalizarRegistroLivre,
-  ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
+  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, normalizarRascunhoPdfLivre,
+  normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
   tetoTituloLivre, tituloPadraoLivre,
 } from './livre-shim.mjs';
 import {ligarConversaQuadro, sanitizarLigadasQuadro} from './quadro-abrir-shim.mjs';
@@ -568,12 +568,31 @@ function criarSessoesLivres(deps) {
     });
   }
 
+  /**
+   * O ramo `pdfDraft` do `updateWorkspace` fiel (`free-workspace-store.cjs:84`):
+   * carrega o registro pelo id, valida o rascunho (`normalizePdfDraft`, com
+   * `BAD_DRAFT`/`NOT_FOUND` fiéis), grava com `rev`+1 e devolve o registro
+   * novo. Quem chama persiste (`persistir()`), como o `writeRecord` fiel.
+   * @param {unknown} sessionId @param {unknown} pdfDraft
+   * @returns {Record<string, any>}
+   */
+  function atualizarRascunhoPdf(sessionId, pdfDraft) {
+    const registro = buscar(sessionId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
+    const draft = normalizarRascunhoPdfLivre(pdfDraft);
+    if (pdfDraft !== null && !draft) throw new ErroLivre('BAD_DRAFT', 'conteúdo do PDF inválido');
+    const proximo = gravarRegistro(registro, {pdfDraft: draft});
+    if (!draft) delete proximo.pdfDraft;
+    return proximo;
+  }
+
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atualizarRascunhoPdf,
   };
 }
 

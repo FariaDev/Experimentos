@@ -15,6 +15,7 @@
    nomes vêm do núcleo Bend `freeworkspaces` publicado em
    `globalThis.__summaB7.nucleos` (o mesmo artefato do host fiel), com
    espelho literal como fallback pré-publicação — o padrão de passividade. */
+import {draftModel} from './src/materials/model.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PREFIXO_TOKEN_LIVRE = 'free-session:';
@@ -291,23 +292,21 @@ function normalizarPromocaoLivre(bruto, agora) {
 }
 
 /**
- * Espelho do `normalizePdfDraft` fiel (record.cjs:147) sem o
- * `materialModel.draftModel`: o porte nunca cria prévia de PDF (o material
- * gerado é da DECISÃO f19-D2); um rascunho herdado de estado editado à mão
- * conserva id/título/markdown e o modelo/escolha quando vierem planos.
+ * Espelho do `normalizePdfDraft` fiel (record.cjs:147): id/título/markdown
+ * validados e o restante pelo `materialModel.draftModel` (modelo, opções e
+ * origem), como no rascunho do tutor que o produtor de `onTutorMaterial`
+ * grava (reabertura 20/12, D30).
  * @param {unknown} bruto @returns {Record<string, any> | null}
  */
 function normalizarRascunhoPdfLivre(bruto) {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
   const cru = /** @type {Record<string, any>} */ (bruto);
-  const idOk = typeof cru.id === 'string' && cru.id.length > 0 && cru.id.length <= 64;
+  const idOk = typeof cru.id === 'string' && cru.id.trim() !== '' && cru.id.length <= 64;
   if (!idOk || typeof cru.title !== 'string' || !cru.title.trim() || cru.title.length > tetoTituloLivre()) return null;
   if (typeof cru.markdown !== 'string' || !cru.markdown.trim() || cru.markdown.length > tetoRascunhoLivre()) return null;
-  /** @type {Record<string, any>} */
-  const rascunho = {id: cru.id, title: cru.title, markdown: cru.markdown};
-  if (typeof cru.model === 'string' && cru.model) rascunho.model = cru.model;
-  if (cru.options && typeof cru.options === 'object' && !Array.isArray(cru.options)) rascunho.options = cru.options;
-  return rascunho;
+  /* Mesmo `normalizePdfDraft` fiel (`free-workspace-record.cjs:147`):
+     modelo, opções e origem normalizados pelo `draftModel`. */
+  return {id: cru.id, title: cru.title, markdown: cru.markdown, ...draftModel(cru)};
 }
 
 /**
@@ -383,4 +382,4 @@ function ordenarRegistrosLivres(registros) {
     String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
 }
 
-export {ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
+export {ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRascunhoPdfLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};

@@ -480,7 +480,7 @@ resto 58).
   BIB-P2-9, BIB-P2-11) e no teste Rust
   `chat_library_simbolica_recusa`. Caixa inalterada nesta fatia.
 - [~] Modo livre e modelos gratuitos (free-*): marca completa com
-  - **reaberto 20/12 (auditoria):** falta produtor de `onTutorMaterial` (ou rebaixar/estreitar a caixa e registrar D30) + atualizar a nota contraditória de D2/D3 (`PARIDADE.md:486-488` vs `:2016-2065`).
+  - **reaberto 20/12 (auditoria; fix 473, branch `t3/fix-473-tutor-material`):** produtor de `onTutorMaterial` implementado no porte (`shim-boot`/`tutor-material-shim.mjs`/`material-conferir.mjs`: `criar_pdf` → `pdf-create` → `checkMaterial` → rascunho Livre/matéria → evento; prova em `tests/casca-b11-tutor-material.test.mjs`) e nota contraditória de D2/D3 atualizada abaixo; caixa segue `[~]` até a revisão/merge do orquestrador.
   política/cauda (B.8).
   Followup R12: `onTutorMaterial` sem produtor, registro logado (DECISÃO
   D30, dono: fatia do material PDF da Livre, adjacente à fatia 19 D2/D3);
@@ -493,9 +493,13 @@ resto 58).
   `initialData` (o ramo fiel do `open-dropped-pdf`), com recusa
   nomeada de painel inválido — prova BIB-P1-3 em
   `tests/casca-b11-biblioteca-restante.test.mjs` (fábrica + boot).
-  Caixa inalterada; promoção e PDF de material seguem no sub-item
-  `[~]` D2/D3 da fatia 19 (ver
-  `tauri/RESULTADO-B11-BIBLIOTECA-REPREP2.md`).
+  Caixa inalterada nesta fatia; promoção e PDF de material, então no
+  sub-item `[~]` D2/D3 da fatia 19 (ver
+  `tauri/RESULTADO-B11-BIBLIOTECA-REPREP2.md`), foram implementados e
+  provados na B.11 D2D3 (2026-12-12) e mesclados no sub-item `[x]`
+  abaixo (`tauri/RESULTADO-B11-D2D3.md`,
+  `tauri/RESULTADO-B11-MEDIABOX-N37.md`,
+  `tauri/RESULTADO-B11-F6-MATERIAL-MENU.md`).
 - [~] Sidechat e passividade (detecção de inatividade). Dono:
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da

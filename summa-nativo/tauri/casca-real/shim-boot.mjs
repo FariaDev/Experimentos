@@ -31,12 +31,13 @@ import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
-import {ID_LIVRE} from './livre-shim.mjs';
+import {ID_LIVRE, payloadWorkspaceLivre} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
+import {criarProdutorTutorMaterial, textoMaterialTutorEm} from './tutor-material-shim.mjs';
 import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoCurso, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
-import {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory} from './src/materials/model.mjs';
+import {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory, resolveModel, draftModel} from './src/materials/model.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -736,6 +737,8 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
     dadosIniciais19.pdfDraft = null;
     dadosIniciais19.sessions = livreSessoes.indice();
     dadosIniciais19.session = registroLivre?.nativePath || '';
+  } else {
+    dadosIniciais19.pdfDraft = rascunhoCursoAtual(estado, {courseId: String(estado.courseId || ''), session: String(dadosIniciais19.session || '')});
   }
   return dadosIniciais19;
 }
@@ -2922,10 +2925,23 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     await gravarEstadoDaMesa(false);
   },
   limparRascunhoCurso: async (/** @type {any} */ draftId) => {
-    if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
-      estadoEmMemoria = {...estadoEmMemoria, pdfDraft: null};
-      await gravarEstadoImediato19();
+    if (!draftId) return;
+    const escopo = escopoPreviaMaterial();
+    const chave = chaveRascunhoPdf(escopo.courseId, escopo.session);
+    const atuais = estadoEmMemoria.pdfDrafts && typeof estadoEmMemoria.pdfDrafts === 'object' && !Array.isArray(estadoEmMemoria.pdfDrafts)
+      ? estadoEmMemoria.pdfDrafts : null;
+    let mudou = false;
+    if (atuais && atuais[chave] && atuais[chave].id === draftId) {
+      const proximo = {...atuais};
+      delete proximo[chave];
+      estadoEmMemoria = {...estadoEmMemoria, pdfDrafts: proximo};
+      mudou = true;
     }
+    if (estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
+      estadoEmMemoria = {...estadoEmMemoria, pdfDraft: null};
+      mudou = true;
+    }
+    if (mudou) await gravarEstadoImediato19();
   },
   lembrarModeloPdf: async (/** @type {any} */ escolha) => {
     /* O `rememberPdfModel` fiel (`course-state-host.cjs:203-213`): valida o
@@ -3224,6 +3240,46 @@ function chaveModeloPdf(estado = estadoEmMemoria) {
 function ultimoModeloPdf(estado = estadoEmMemoria) {
   const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chaveModeloPdf(estado)] : null;
   return salvo && typeof salvo === 'object' ? salvo : null;
+}
+
+/** A chave do rascunho de PDF da matéria no estado do porte: `[courseId, session]`
+ *  (o `[scope.courseId, relativo(runtime, session)]` do `pdf-drafts.json` fiel,
+ *  `src/study-data/course-materials.cjs:15`). @returns {string} */
+function chaveRascunhoPdf(courseId, session) {
+  return JSON.stringify([String(courseId || ''), String(session || '')]);
+}
+
+/** O `courseMaterials.getDraft` fiel (`src/study-data/course-materials.cjs:37`):
+ *  o rascunho da matéria para o escopo `{courseId, session}`, com o
+ *  `materialModel.draftModel` aplicado; ausente ou inválido é `null`.
+ *  @param {Record<string, any>} estado @param {{courseId?: string, session?: string}} escopo
+ *  @returns {Record<string, any> | null} */
+function rascunhoCursoAtual(estado, escopo) {
+  const drafts = estado && estado.pdfDrafts && typeof estado.pdfDrafts === 'object' && !Array.isArray(estado.pdfDrafts)
+    ? estado.pdfDrafts : {};
+  const draft = drafts[chaveRascunhoPdf(escopo?.courseId, escopo?.session)];
+  return draft && typeof draft === 'object' ? {...draft, ...draftModel(draft)} : null;
+}
+
+/**
+ * O `courseMaterials.prepareDraft` fiel (`src/study-data/course-materials.cjs:38`)
+ * no estado isolado: valida título/Markdown pelos tetos do núcleo e grava o
+ * rascunho em `pdfDrafts[chave]` com `draftModel` (modelo/opções/origem).
+ * @param {any} escopo @param {{title: string, markdown: string, model: string, options: Record<string, any>, modelSource: string}} pedido
+ * @returns {Promise<Record<string, any>>}
+ */
+async function prepararRascunhoCursoPdf(escopo, {title, markdown, model, options, modelSource}) {
+  const titulo = typeof title === 'string' ? title : '';
+  if (!titulo.trim() || titulo.length > 120 || typeof markdown !== 'string' || !markdown.trim() || markdown.length > 262144) {
+    throw Error(textoMaterialTutorEm(idiomaTutorAtual(), 'badContent'));
+  }
+  const draft = {id: crypto.randomUUID(), title: titulo.trim(), markdown, ...draftModel({model, options, modelSource})};
+  const chave = chaveRascunhoPdf(escopo?.courseId, escopo?.session);
+  const atuais = estadoEmMemoria.pdfDrafts && typeof estadoEmMemoria.pdfDrafts === 'object' && !Array.isArray(estadoEmMemoria.pdfDrafts)
+    ? estadoEmMemoria.pdfDrafts : {};
+  estadoEmMemoria = {...estadoEmMemoria, pdfDrafts: {...atuais, [chave]: draft}};
+  await gravarEstadoDaMesa(false);
+  return draft;
 }
 
 /** O `chatState.capture` fiel (`src/study-data/chat-state.cjs`) sobre o estado vivo. */
@@ -4063,6 +4119,12 @@ function obterHostRevisao() {
 /** @type {Map<string, AbortController>} */
 const controladoresRevisao = new Map();
 
+/* Reabertura 20/12 (D30/fix 473): AbortControllers do `pdf-create` em voo
+   (o `res.on('close', cancel)` da ponte fiel `tutor-materials.cjs:87`): o
+   mesmo evento `casca-mesa-cancelar` aborta a preparação do material. */
+/** @type {Map<string, AbortController>} */
+const controladoresPdf = new Map();
+
 /** Aba Livre / perfil convidado: sem Caderno, o host fiel recusa (nº 9). @returns {boolean} */
 function ehSessaoLivre() {
   const estado = /** @type {any} */ (estadoEmMemoria || {});
@@ -4521,10 +4583,19 @@ async function executarPedidoMesa(pedido) {
     return {read: true, ...lido};
   }
   if (pedido.kind === 'pdf-create') {
-    if (!String(pedido.title || '').trim() || !String(pedido.markdown || '').trim()) {
-      throw new Error('criar_pdf precisa de title e markdown não vazios.');
+    /* Reabertura 20/12 (D30/fix 473): o `criar_pdf` da ponte mesa vira o
+       `prepareTutorMaterial` fiel (`boot-host.mts:391`): valida o pedido,
+       confere com `checkMaterial`, cria o rascunho no workspace Livre ou na
+       matéria e emite `onTutorMaterial` (`tutor-material`). */
+    const controlador = new AbortController();
+    controladoresPdf.set(String(pedido.id), controlador);
+    try {
+      return await produtorMaterialTutor.preparar({
+        title: pedido.title, markdown: pedido.markdown, modelo: pedido.modelo, opcoes: pedido.opcoes,
+      }, {signal: controlador.signal});
+    } finally {
+      controladoresPdf.delete(String(pedido.id));
     }
-    return {prepared: true, title: pedido.title, model: typeof pedido.modelo === 'string' ? pedido.modelo : 'livre', diagnostics: []};
   }
   throw new Error(`pedido ${pedido.kind} fora do recorte B.11 da ponte mesa`);
 }
@@ -6532,6 +6603,10 @@ async function popularSessoesDoEstado(dados) {
   const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
   dados.sessions = lista.map(sessaoPublica);
   dados.session = atual || lista[0]?.path || '';
+  /* O `initialData` fiel devolve `pdfDraft` da matéria por `coursePdfDraft()`
+     (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
+     este curso+sessão (`pdfDrafts` do estado isolado). */
+  dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
   return dados;
 }
 
@@ -6926,10 +7001,14 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
    viraram ouvintes reais acima (produção do Rust/shim); os demais seguem
    stubs nomeados, cada um com dono na DECISÃO B.10-D7 do RESULTADO. */
 /* `onSidechatEvent` NÃO entra aqui: o real está no literal acima (fatia 5);
-   esta lista o sobrescreveria com o ouvinte que nunca dispara. */
+   esta lista o sobrescreveria com o ouvinte que nunca dispara.
+   `onTutorMaterial` saiu na reabertura 20/12 (D30/fix 473): é REAL — o
+   produtor é o `criar_pdf` da ponte mesa (`pdf-create` → `prepareTutorMaterial`
+   em `tutor-material-shim.mjs`), que emite `{courseId, conversationId, ...}`. */
+deskReal.onTutorMaterial = registrarOuvinteReal('onTutorMaterial');
 for (const canal of [
   'onOpenCodeInstallProgress',
-  'onPhoneEvent', 'onTutorMaterial',
+  'onPhoneEvent',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
@@ -6969,7 +7048,7 @@ escutarEventoTauri('casca-save-flush', () => { confirmacaoLink.cancelarTudo(); v
    responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
 escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
   const id = typeof carga?.id === 'string' ? carga.id : '';
-  const controlador = controladoresRevisao.get(id);
+  const controlador = controladoresRevisao.get(id) || controladoresPdf.get(id);
   if (controlador) {
     registrarReal('mesaCancelar', `pedido ${id} abortado (cliente caiu)`);
     controlador.abort();
@@ -7320,6 +7399,48 @@ const previaMaterial = criarHostPreviaMaterial({
 });
 deskReal.materialPreview = previaMaterial.previa;
 deskReal.materialPreviewCancel = previaMaterial.cancelamento;
+
+/* Reabertura 20/12 (D30/fix 473): o produtor de `onTutorMaterial` — o
+   `prepareTutorMaterial`/`materialEvent` fiel (`boot-host.mts:389-417`) sobre
+   a loja Livre, o estado da matéria, o `checkMaterial` publicado pelo
+   renderer (`material-conferir.mjs`) e os ouvintes reais de `desk`. */
+const produtorMaterialTutor = criarProdutorTutorMaterial({
+  escopoAtual: escopoPreviaMaterial,
+  escopoVigente: (/** @type {any} */ escopo) => {
+    const atual = escopoPreviaMaterial();
+    return escopo.courseId === atual.courseId && escopo.session === atual.session
+      && (atual.courseId !== ID_LIVRE || escopo.freeSessionId === atual.freeSessionId);
+  },
+  comMutacao: (/** @type {() => Promise<any>} */ fn) => livreSessoes.comMutacao('tutor-pdf', fn),
+  conferirMaterial: async (/** @type {any} */ pedido) => {
+    const conferir = /** @type {any} */ (globalThis).__summaConferirMaterial;
+    if (typeof conferir !== 'function') {
+      throw new Error('conferir material indisponível: o módulo material-conferir.mjs não carregou');
+    }
+    return await conferir(pedido);
+  },
+  ultimoModeloPdf: () => ultimoModeloPdf(),
+  resolverModelo: resolveModel,
+  normalizarOpcoes: normalizeOptions,
+  atualizarWorkspaceLivre: async (/** @type {string} */ freeSessionId, /** @type {any} */ patch) => {
+    const registro = livreSessoes.atualizarRascunhoPdf(freeSessionId, patch?.pdfDraft);
+    await livreSessoes.persistir();
+    return registro;
+  },
+  payloadWorkspaceLivre: async (/** @type {any} */ registro) => payloadLivreComMateriaisDisponiveis({
+    ...payloadWorkspaceLivre(registro),
+    quadroOpen: (estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object'
+      && !Array.isArray(estadoEmMemoria.quadro) && estadoEmMemoria.quadro[`free:${registro.id}`]?.open) || '',
+  }),
+  prepararRascunhoCurso: prepararRascunhoCursoPdf,
+  emitirEvento: (/** @type {any} */ escopo, /** @type {any} */ carga) => {
+    dispararOuvintes('onTutorMaterial', {
+      courseId: escopo.courseId, conversationId: escopo.session, ...carga,
+    });
+  },
+  idioma: () => idiomaTutorAtual(),
+  novoId: () => crypto.randomUUID(),
+});
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */
