@@ -1,11 +1,11 @@
 # Tarefa 5 — atalhos no macOS: Summa 1.5.3 × porte Tauri
 
-**Parcial — inventário de código, inspeção dos papéis de menu e abertura isolada dos dois apps concluídos; comparação por teclas reais ainda não executada.** Nenhum item de paridade foi fechado.
+**Parcial — inventário de código e comparação por teclas reais em andamento.** Os pares observados estão na matriz de execução abaixo. Nenhum item de paridade foi fechado.
 
 - Referência: `FariaDev/summa`, tag `v1.5.3`, commit `4ff6c30692485c715875035b96467270b3e2a683`.
 - Porte: `summa-nativo/fase-1`, commit `6384810d4ce092569d96d52cf860602cc15726dd`.
 - A auditoria da primeira rodada registrou prova incompleta para Shift/Option. `PARIDADE.md:64–67` reabre B.9 pela semente anterior; `:1177–1179` registra os casos de Configurações, Guia e remapeamento, não uma matriz completa. `ESTADO.md:1292–1301` registra que a revisão anterior não cobriu a matriz em runtime. `DEVIN.md:155–185,672–695` exige perfis isolados, dados sintéticos e nenhuma escrita na referência.
-- A coluna macOS abaixo é **pendente**, salvo o caso só Windows/Linux. Valores “Igual”/“Diferente” dependem de observar o mesmo gesto nos dois apps, não de ver código semelhante. ⌘ = Command; ⌥ = Option; ⇧ = Shift; ⌃ = Control. Fora do Mac, `Mod` do catálogo vira Ctrl; vários handlers DOM aceitam tanto Meta como Ctrl. Isso não muda o significado de ⌃⌘F ou ⌘Tab para o sistema.
+- O primeiro quadro é o inventário estático; consulte a matriz de execução para ver os vereditos por contexto. Valores `igual`/`diferente` dependem de observar o mesmo gesto nos dois apps, não de ver código semelhante. ⌘ = Command; ⌥ = Option; ⇧ = Shift; ⌃ = Control. Fora do Mac, `Mod` do catálogo vira Ctrl; vários handlers DOM aceitam tanto Meta como Ctrl. Isso não muda o significado de ⌃⌘F ou ⌘Tab para o sistema.
 
 ## Atalhos de aplicação, menu e captura
 
@@ -47,7 +47,7 @@
 
 ## Atalhos contextuais e navegação de controles
 
-Todos os itens seguintes estão pendentes nos dois apps em macOS. Uma linha pode agrupar gestos simétricos; cada tecla deve ser enviada separadamente no teste.
+Inventário de contextos. Uma linha pode agrupar gestos simétricos, enviados separadamente na execução. Resultados não listados na matriz de execução seguem pendentes.
 
 | Contexto e teclas | Ação | Fonte na 1.5.3 |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ Todos os itens seguintes estão pendentes nos dois apps em macOS. Uma linha pode
 - **Referência:** `git archive v1.5.3` extraído fora do repositório de origem, com dependências copiadas para `desk/node_modules`. O binário `desk/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron` (45.6.1) abriu o `desk/` extraído. Sem `DESK_TEST`, chegou à janela nativa e registrou `summa:first-paint` e `summa:pdf-page-rendered` no curso sintético `Estudo (B.9)`, sem falha de runtime no log.
 - As duas aberturas passaram por `scripts/isolamento-captura.mjs`, com perfis independentes e PDF sintético. Os processos de verificação foram encerrados depois da abertura; para os testes da tecla global, executar um app por vez. As marcas confirmam abertura e renderização, não a paridade dos atalhos.
 
-## Execução da matriz macOS — primeiro lote
+## Execução da matriz macOS
 
 Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verificação do PID em primeiro plano antes de cada atalho. As observações abaixo usam a árvore de acessibilidade (AX) e a geometria da janela antes e depois do evento. O perfil da referência era sintético e estava sem `DESK_TEST`. Nenhum veredito foi atribuído sem a observação correspondente no porte.
 
@@ -134,7 +134,13 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌃⌘F | Mesa | A janela não mudou de geometria após o gesto. | A janela também não mudou de geometria; AX informou `AXFullScreen=false`. | igual — a tela cheia não foi observada com essa combinação na sessão. |
 | ⌘⌥I | Mesa, controle de DevTools | Nenhuma janela de DevTools apareceu na árvore AX. | Nenhuma janela de Web Inspector apareceu na árvore AX. | igual — nenhum inspetor abriu pelo gesto testado. |
 | ⌘⇧R | Mesa, controle de recarga forçada | Nenhuma reconstrução de leitores foi observada na sonda. | Nenhuma reconstrução de leitores nem nova primeira pintura nessa sonda. | igual — nenhum efeito de recarga confirmado para essa variante. |
-| ↑ / ↓ / Tab / Enter / Esc | Paleta | ↓ moveu a opção para Buscar estudos; ↑ voltou a Abrir PDF; Tab ficou na paleta; Enter executou Configurações; Esc fechou e devolveu foco ao Tutor. | Pendente | Pendente |
-| ⌘A / ⌘C / ⌘X / ⌘V | Composer, texto sintético | ⌘A selecionou os 16 caracteres. ⌘C manteve a seleção; ⌘X deixou o campo vazio e ⌘V restaurou o texto. | Pendente | Pendente |
-| ⌘Z / ⌘⇧Z | Composer, após colagem | Desfazer esvaziou o campo e refazer restaurou o texto. | Pendente | Pendente |
-| ⇧Enter | Composer, texto sintético | Inseriu quebra de linha antes da última palavra; não enviou. | Pendente | Pendente |
+| ↑ / ↓ | Paleta | ↓ moveu a opção para Buscar estudos; ↑ voltou a Abrir PDF. | O foco AX ficou no campo da paleta; não se confirmou a mudança da opção selecionada nessa sonda. | Pendente |
+| Tab | Paleta | O foco permaneceu na paleta. | O foco permaneceu na paleta. | igual |
+| Enter | Paleta, após buscar por «config» | Executou Configurações. | Executou Configurações. | igual |
+| Esc | Paleta | Fechou a paleta e devolveu foco ao Tutor. | Fechou a paleta e devolveu foco ao Tutor. | igual |
+| ⌘A / ⌘C / ⌘X / ⌘V | Composer, texto sintético | ⌘A selecionou os 16 caracteres. ⌘C manteve a seleção; ⌘X deixou o campo vazio e ⌘V restaurou o texto. | Mesma sequência de seleção, corte e colagem do texto. | igual |
+| ⌘Z / ⌘⇧Z | Composer, após colagem | Desfazer esvaziou o campo e refazer restaurou o texto. | Mesma sequência de alterações no campo. | igual |
+| ⌘F | Composer do Tutor | Focou «Buscar na sessão». | Focou «Buscar na sessão». | igual |
+| ⇧Enter | Composer, texto sintético | Inseriu quebra de linha antes da última palavra; não enviou. | Inseriu quebra de linha no mesmo ponto; não enviou. | igual |
+| Enter / ⌘Enter | Composer principal, texto curto | O rascunho saiu do campo nos dois gestos. | O rascunho saiu do campo nos dois gestos. | igual — somente o efeito no rascunho; fila em sessão ocupada e steer continuam pendentes. |
+| Esc | PDF, campo do número de página | Saiu do campo numérico sem mudar a página. | Saiu do campo sem mudar a página. | igual |
