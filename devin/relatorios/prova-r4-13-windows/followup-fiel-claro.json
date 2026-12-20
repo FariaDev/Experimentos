@@ -1,0 +1,92 @@
+{
+  "AltGr+Q ABNT2": {
+    "HKL": "0xfffffffff0100416",
+    "active": true,
+    "typed": "/",
+    "focus": "prompt"
+  },
+  "Ctrl+Shift+C global": {
+    "before": "R4-13 Synthetic Writing Window",
+    "after": "Summa — Estudo sintético R4-13 — p. 1",
+    "summaForeground": true,
+    "buttons": [
+      "Conferir python"
+    ]
+  },
+  "Enter Tutor livre": {
+    "busy": true,
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt"
+    ]
+  },
+  "Shift+Enter Tutor ocupado": {
+    "busyAfter": true,
+    "prompt": "r4 draft\n",
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt"
+    ],
+    "queue": []
+  },
+  "Enter Tutor ocupado": {
+    "busyAfter": true,
+    "prompt": "\n",
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt"
+    ],
+    "queue": [
+      "Na fila · 1",
+      "Editar item da fila",
+      "Remover da fila"
+    ]
+  },
+  "Ctrl+Enter Tutor ocupado": {
+    "busyAfter": true,
+    "prompt": "\n",
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt",
+      "POST /api/session/[session]/prompt"
+    ],
+    "queue": [
+      "Na fila · 1",
+      "Remover da fila"
+    ]
+  },
+  "Esc Tutor ocupado": {
+    "busyAfter": false,
+    "prompt": "\n",
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt",
+      "POST /api/session/[session]/prompt",
+      "POST /api/session/[session]/prompt"
+    ],
+    "queue": [
+      "Resposta interrompida — a fila ficou guardada."
+    ]
+  },
+  "Ctrl+1 a Ctrl+9 e ciclo de abas (1600x960)": {
+    "visible": [
+      "Livre",
+      "Abrir o Caderno de revisão",
+      "GeoGebra",
+      "Livros"
+    ],
+    "titles": {
+      "1": "Summa — Estudo sintético R4-13 — p. 1",
+      "2": "Summa — Estudo sintético R4-13 — p. 1",
+      "3": "Summa — Estudo sintético R4-13 — p. 1",
+      "4": "Summa — Estudo sintético R4-13 — p. 1",
+      "5": "Summa — Estudo sintético R4-13 — p. 1",
+      "6": "Summa — Estudo sintético R4-13 — p. 1",
+      "7": "Summa — Estudo sintético R4-13 — p. 1",
+      "8": "Summa — Estudo sintético R4-13 — p. 1",
+      "9": "Summa — Estudo sintético R4-13 — p. 1",
+      "Ctrl+Tab": "Summa — Estudo sintético R4-13 — p. 1",
+      "Ctrl+Shift+Tab": "Summa — Estudo sintético R4-13 — p. 1"
+    }
+  }
+}

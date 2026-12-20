@@ -178,4 +178,23 @@ Com os dois leitores abertos, usei PDFs de três páginas, com cinco ocorrência
 | Claro | [Captura](prova-r4-13-windows/fiel-claro-leitores.png) | [Captura](prova-r4-13-windows/porte-claro-leitores.png) | 9.961 (1,012%) |
 | Escuro | [Captura](prova-r4-13-windows/fiel-escuro-leitores.png) | [Captura](prova-r4-13-windows/porte-escuro-leitores.png) | 9.958 (1,012%) |
 
+### Complemento: Tutor em streaming, captura global e AltGr
+
+Nos quatro perfis novos, “stream longo R4” ativou o fluxo longo do fake (400 deltas a 100 ms, `testes-fakes/fake-opencode.mjs:681–708,1305`). Os registros da repetição são [1.5.3 claro](prova-r4-13-windows/followup-fiel-claro.json), [porte claro](prova-r4-13-windows/followup-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/followup-fiel-escuro.json) e [porte escuro](prova-r4-13-windows/followup-porte-escuro.json). Para a captura global, a janela em primeiro plano era um app sintético separado; não foi usado material de escrita real.
+
+| Tecla | 1.5.3 claro / escuro | Porte claro / escuro |
+|---|---|---|
+| Enter — Tutor livre | Enviou prompt; apareceu Parar nos dois temas | Igual |
+| Shift+Enter — resposta em curso | Inseriu quebra no rascunho, sem novo POST | Igual |
+| Enter — resposta em curso | Mostrou “Na fila · 1”, sem novo POST imediato | Igual |
+| Ctrl+Enter — resposta em curso | Novo POST; Tutor ainda ocupado após o gesto | Novo POST; Tutor voltou a livre e a fila ficou guardada |
+| Esc — resposta em curso | Interrompeu com aviso de fila guardada nos dois temas | Sequência acima não manteve o Tutor ocupado até Esc; não conclui efeito de Esc nesse contexto |
+| Ctrl+Shift+C — janela sintética externa em primeiro plano | Summa recuperou o foco nos dois temas; a sonda não registrou um anexo | Summa recuperou o foco e mostrou prévia de `python.png` nos dois temas |
+| AltGr+Q — pt-BR ABNT2 (`0416:00010416`) | Com HKL do aplicativo em pt-BR, digitou `/` no composer nos dois temas | Claro: digitou `/`; escuro: o HWND medido permaneceu em en-US nessa repetição, portanto o gesto não foi avaliado sob ABNT2 |
+
+| Par com Tutor ocupado | 1.5.3 | Porte | Pixels RGB diferentes (1200×820) |
+|---|---|---|---:|
+| Claro | [Captura](prova-r4-13-windows/fiel-claro-tutor-ocupado.png) | [Captura](prova-r4-13-windows/porte-claro-tutor-ocupado.png) | 31.499 (3,201%) |
+| Escuro | [Captura](prova-r4-13-windows/fiel-escuro-tutor-ocupado.png) | [Captura](prova-r4-13-windows/porte-escuro-tutor-ocupado.png) | 36.314 (3,690%) |
+
 Nenhum código do aplicativo ou critério de paridade foi alterado.
