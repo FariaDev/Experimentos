@@ -15,8 +15,8 @@
    sintética na semente e no log da sonda antes de qualquer foto.
    Sem a costura SUMMA_NATIVO_CASCA_CONFIRMAR: a confirmação é a nativa
    real (casca_confirmar → diálogo do sistema).
-   SUMMA_R3PAR_PARAR_APOS=previa|confirmar|picker1 para reconhecimento
-   dos diálogos nativos (foto e encerra, sem clicar).
+   SUMMA_R3PAR_PARAR_APOS=previa|confirmar|enter|esc|picker1 para
+   reconhecimento dos diálogos nativos (enter/esc provam a DECISÃO nº 35).
    Bundle: SUMMA_R3PAR_BUNDLE_APP ou o padrão do cache compartilhado.
    Saída: capturas-prova-b11r3par/tauri-{tema}-r3-{etapa}.png
    Uso: node scripts/provar-tauri-r3par.mjs [claro|escuro|ambos] */
@@ -269,6 +269,19 @@ async function fotografarTema(bin, tema, iso, paths) {
     console.log(`[tauri-${tema}] diálogo de confirmação: ${JSON.stringify(dialogoConfirmar)}`);
     await fotoJanelaId(pid, dialogoConfirmar.id, foto('confirmar-dialogo'));
     if (PARAR_APOS === 'confirmar') { console.log('[scout] parando no diálogo de confirmação'); return ''; }
+    /* DECISÃO nº 35 (P2-13): Enter cai no primeiro botão (cancelar) e Esc nunca confirma. */
+    if (PARAR_APOS === 'enter' || PARAR_APOS === 'esc') {
+      await gestosPid(pid, 'key', PARAR_APOS === 'enter' ? 'return' : 'escape');
+      await esperarNoLog('[casca-confirmar] via=nativo', `DEC 35 ${PARAR_APOS}`, 30000);
+      await dormir(150);
+      const linha = textoLog().split('\n').filter((l) => l.includes('[casca-confirmar] via=nativo')).pop() || '';
+      const rotulo = PARAR_APOS === 'enter' ? 'rotulo=Some("Cancelar")' : 'rotulo=None';
+      if (!linha.includes(rotulo) || !linha.includes('confirmado=false')) {
+        throw new Error(`DEC 35 ${PARAR_APOS}: esperado ${rotulo} confirmado=false; recebido ${JSON.stringify(linha.trim())}`);
+      }
+      console.log(`[tauri-${tema}] DEC 35 ${PARAR_APOS} ok: ${linha.trim()}`);
+      return '';
+    }
     const janelaPrincipal = await janelaDoPid(pid);
     const pontoConfirmar = {
       x: Math.round(janelaPrincipal.x + CONFIRMAR_FRACAO_JANELA.x * janelaPrincipal.w),
