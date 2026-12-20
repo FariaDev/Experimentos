@@ -1,6 +1,8 @@
 // @ts-check
 /* Fonte única para os testes JS que conferem se um modo de prova está na
    allowlist do Rust: extrai `MODOS_PROVA` de `src-tauri/src/janela.rs`.
+   Os atributos `#[cfg(...)]` saem da extração, mas os modos que eles guardam
+   seguem na lista (a fonte é a do build de prova/debug).
    Não depende de ordem nem do formato do `match` de `lado_prova_de`. */
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +14,7 @@ export function extrairModosProva(caminho = fileURLToPath(new URL('../src-tauri/
   if (!bloco) {
     throw new Error(`MODOS_PROVA não encontrado em ${caminho}; esperado "pub const MODOS_PROVA: &[&str] = &[...];"`);
   }
-  const corpo = bloco[1].replace(/\/\/[^\n]*/g, '');
+  const corpo = bloco[1].replace(/\/\/[^\n]*/g, '').replace(/#\[[^\]]*\]/g, '');
   return [...corpo.matchAll(/"([^"]*)"/g)].map((achado) => achado[1]);
 }
 

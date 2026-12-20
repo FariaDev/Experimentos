@@ -35,6 +35,13 @@ prova-zen = []
 # release normal (CI/suíte/produção) não lê a env nem injeta o preload.
 prova-relogio = []
 
+# Sonda de prova do celular (B.11 phone D23): só com esta feature (ou build
+# debug) `janela::lado_prova_de` aceita os modos `phonepop`, `phonepare` e
+# `phonesonda` e `phone::candidatos_da_rede` lê `SUMMA_NATIVO_PHONE_HOST`.
+# Desligada por padrão: o release normal (CI/suíte) recusa os três modos e
+# não lê a env nem embute o nome da variável no binário.
+prova-phone = []
+
 [dependencies]
 flate2 = "1"
 # Foto do celular (B.11 phone, DECISÃO D23): token/nonce aleatórios e a
