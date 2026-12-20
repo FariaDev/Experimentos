@@ -1,6 +1,6 @@
 # Tarefa 2 — suíte Rust no Windows
 
-**Causa identificada; execução integral local pendente.** O teste sem conclusão na primeira rodada foi
+**Diagnóstico entregue; sem alteração de código.** O teste sem conclusão foi
 `ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so`.
 No Windows Server 2022 (build 20348), o teste trata `con.b64` como arquivo
 comum, mas o caminho Win32 aponta para o dispositivo de console `CON`.
@@ -13,6 +13,22 @@ entrada/EOF em vez de reler o valor. Base: `6384810d4ce092569d96d52cf860602cc157
   (base `fd7790e5`): o teste ultrapassou 60 s em 10/10 execuções, sem
   conclusão antes da interrupção. O teste de órfãos do OpenCode registrou
   uma falha de asserção em separado; não foi o teste pendente aos 60 s.
+- No checkout atual, com Rust 1.100.1 MSVC e dados sintéticos, compilei com
+  `cargo test --locked --release --features tauri/custom-protocol --no-run`.
+  No binário de testes do crate, executei um teste por vez com `--exact`:
+  com console, `running 1 test` e timeout em 12,12 s; sem console, exit
+  101 em 0,03 s, com `The handle is invalid. (os error 6)` ao gravar
+  `con`. O teste vizinho sem esse id passou: `1 passed; 0 failed`
+  (0,14 s de parede).
+- Com console e sem filtros, a execução de
+  `cargo test --locked --release --features tauri/custom-protocol -- --nocapture`
+  anunciou `running 552 tests` e, após um minuto, emitiu
+  `test ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so has been running for over 60 seconds`.
+  Encerrei a árvore do comando por timeout em 85,06 s, sem resumo final.
+  O teste de órfãos voltou a emitir `FAILED` **antes** desse aviso;
+  o `panic!` em `opencode_orfaos_integracao_testes.rs:154` diz
+  “a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu
+  em 2 s sob carga)”. Não investiguei essa falha separada.
 - Na mesma revisão do código do GeoGebra, o
   [job Windows do GitHub Actions para `6384810d`](https://github.com/FariaDev/Experimentos/runs/156220465786)
   usou **Windows Server 2025** (`windows-2025-vs2026`): GeoGebra e órfãos
@@ -64,9 +80,34 @@ módulos JS reais). Ao selecionar a matéria ou iniciar nela,
 `shim-boot.mjs:3437,5571` chama `ggbCache.read(id)`, que invoca o Rust
 (`casca-real/ggb-cache.mjs:107–114`). Para a tentativa de gravação, salve
 um snapshot GeoGebra na matéria; a persistência percorre o mesmo cache.
-No executável release usual sem console (`src-tauri/src/main.rs:2`), a
-sonda isolada indica falha de gravação e leitura vazia, não um travamento
-da interface; não executei esse roteiro de interface. Isso não é só um
-erro no teste: retirar `con` ou forçar um caminho literal apenas na fixture
-esconderia o comportamento da implementação. Não alterei código do app,
-testes, configuração ou critérios de paridade.
+O executável release usa o subsistema Windows sem console adicional
+(`src-tauri/src/main.rs:2`). Numa sonda destacada sem console, chamando
+os próprios wrappers Rust (sem o macro Tauri, com diretório sintético), a
+leitura foi `Ok("")`, a escrita deu erro 6 e a pasta `ggb` ficou vazia
+(0,37 s). Não executei o roteiro na interface; essa sonda verifica o
+efeito nativo, não a apresentação ao usuário.
+
+Isso não é só um erro no teste: retirar `con` ou forçar um caminho literal
+apenas na fixture esconderia o comportamento da implementação. Não
+alterei o código do app, os testes, a configuração ou os critérios de
+paridade.
+
+## Como repetir o travamento
+
+1. No Windows Server 2022, gere o frontend com `npm ci` e `npm run build`
+   em `summa-nativo/tauri`. Compile em `src-tauri` com o comando
+   `cargo test --locked --release --features tauri/custom-protocol --no-run`.
+2. Use o executável indicado na linha `Executable unittests src\lib.rs`.
+   Aponte `TEMP` e `TMP` para uma pasta sintética local de caminho
+   absoluto usual (sem prefixo `\\?\`). Em PowerShell, rode somente o teste
+   em um novo console e aplique o timeout externamente:
+
+   ```powershell
+   $teste = 'ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so'
+   $p = Start-Process -FilePath '<executável de testes>' -ArgumentList '--exact', $teste, '--nocapture' -PassThru
+   if (-not $p.WaitForExit(12000)) { taskkill.exe /PID $p.Id /T /F }
+   ```
+
+3. Não alimente o console. O teste não emite resultado até o timeout.
+   Como controle, execute `ggb_cache::testes_ggb_cache::aceita_ids_reais_da_153_com_acento_espaco_e_pontos`
+   nas mesmas condições: o teste deve concluir sem usar `CON`.
