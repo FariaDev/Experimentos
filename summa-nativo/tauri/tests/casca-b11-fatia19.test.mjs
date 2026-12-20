@@ -178,12 +178,20 @@ test('f19: normalizarRegistroLivre corta, deduplica e recusa corrupção como o 
   );
 });
 
-test('f19: caminhos nativos aceitos são os do porte (absoluto, token e loja)', () => {
+test('f19: caminhos nativos aceitos são os do porte (absoluto POSIX/Windows/UNC, token e loja)', () => {
   assert.equal(caminhoNativoLivre('/disco/sessao.json', 'X'), '/disco/sessao.json');
+  assert.equal(caminhoNativoLivre('C:\\Users\\ana\\sessao.jsonl', 'X'), 'C:\\Users\\ana\\sessao.jsonl');
+  assert.equal(caminhoNativoLivre('C:/Users/ana/sessao.jsonl', 'X'), 'C:/Users/ana/sessao.jsonl');
+  assert.equal(caminhoNativoLivre('\\\\servidor\\share\\sessao.jsonl', 'X'), '\\\\servidor\\share\\sessao.jsonl');
   assert.equal(caminhoNativoLivre('free-session:abc', 'X'), 'free-session:abc');
   assert.equal(caminhoNativoLivre('tutor/ses_local_3', 'X'), 'tutor/ses_local_3');
   assert.equal(caminhoNativoLivre('', 'X'), '');
   assert.throws(() => caminhoNativoLivre('pasta/relativa', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('foo/bar', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('./x', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('C:relativo', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('C:', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('/disco/sessao\u0000.json', 'X'), (erro) => erro.code === 'X');
   assert.equal(inteiroLivre('7.9'), 7);
   assert.equal(inteiroLivre(-2), 0);
 });
