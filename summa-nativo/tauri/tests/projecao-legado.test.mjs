@@ -356,6 +356,107 @@ test('sidechats: sidechats/ + index.json (fiel × porte) convergem; mensagem alt
   });
 });
 
+function descritorLateralSintetico(id, messages) {
+  return {schemaVersion: 1, id, engine: 'opencode', courseId: 'curso-b1', createdAt: 10, updatedAt: 20,
+    draft: '', messages, delivery: null, contextDeliveredKey: 'k',
+    context: {mainSession: 'sessao', refs: [], study: {title: 'Lista', xopp: ''}, at: 40, digest: 'dig', key: 'ctx'}};
+}
+function gravarLateralSintetico(raiz, id, messages) {
+  salvarJson(path.join(raiz, 'sidechats', `${id}.json`), descritorLateralSintetico(id, messages));
+  salvarJson(path.join(raiz, 'sidechats', 'index.json'), {version: 1, mapping: {sessao: id}});
+}
+
+test('sidechats: messages com id/uuid/timestamp gerados diferentes convergem para o mesmo hash', () => {
+  comBase((base) => {
+    const {fiel, porte} = parBase(base);
+    const id = 'sc-11111111-2222-4333-8444-555555555555';
+    const mensagensFiel = [
+      {role: 'user', id: 'msg_a1234567', uuid: '11111111-2222-4333-8444-555555555551', timestamp: 1700000000001,
+        content: [{type: 'text', text: 'Oi'}]},
+      {role: 'assistant', id: 'msg_a7654321', uuid: '11111111-2222-4333-8444-555555555552', timestamp: 1700000000002,
+        content: [{type: 'text', text: 'Olá'}]},
+    ];
+    const mensagensPorte = [
+      {role: 'user', id: 'msg_b9876543', uuid: '99999999-8888-4777-8666-555555555551', timestamp: 1700000009999,
+        content: [{type: 'text', text: 'Oi'}]},
+      {role: 'assistant', id: 'msg_b7654321', uuid: '99999999-8888-4777-8666-555555555552', timestamp: 1700000010000,
+        content: [{type: 'text', text: 'Olá'}]},
+    ];
+    gravarLateralSintetico(fiel, id, mensagensFiel);
+    gravarLateralSintetico(porte, id, mensagensPorte);
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado);
+    const conferido = conferir(fiel, porte, declarado);
+    assert.equal(conferido.meta.valido, true);
+    const doFiel = conferido.ladoFiel.conferencia.projecao.sidechats.descritores[0].messages;
+    const doPorte = conferido.ladoPorte.conferencia.projecao.sidechats.descritores[0].messages;
+    assert.deepEqual(doFiel, doPorte);
+    assert.deepEqual(doFiel.map((/** @type {any} */ m) => m.id), ['<id>', '<id>']);
+    assert.deepEqual(doFiel.map((/** @type {any} */ m) => m.uuid), ['<uuid>', '<uuid>']);
+    assert.deepEqual(doFiel.map((/** @type {any} */ m) => m.timestamp), ['<timestamp>', '<timestamp>']);
+    assert.deepEqual(doFiel.map((/** @type {any} */ m) => m.content), [
+      [{type: 'text', text: 'Oi'}], [{type: 'text', text: 'Olá'}]]);
+  });
+});
+
+test('sidechats: mudar role/content/contentIndexes/model, acrescentar serverId/chave extra ou id não gerado muda o hash', () => {
+  comBase((base) => {
+    const {fiel, porte} = parBase(base);
+    const id = 'sc-22222222-2222-4333-8444-555555555555';
+    const mensagem = () => ({role: 'user', id: 'msg_a1234567', uuid: '11111111-2222-4333-8444-555555555551',
+      timestamp: 1700000000001, content: [{type: 'text', text: 'Oi'}]});
+    gravarLateralSintetico(fiel, id, [mensagem()]);
+    gravarLateralSintetico(porte, id, [mensagem()]);
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado, 'sem divergência real o hash é o mesmo');
+    const mutacoes = {
+      role: (/** @type {any} */ m) => { m.role = 'assistant'; },
+      content: (/** @type {any} */ m) => { m.content = [{type: 'text', text: 'Outra fala'}]; },
+      contentIndexes: (/** @type {any} */ m) => { m.contentIndexes = [0]; },
+      model: (/** @type {any} */ m) => { m.model = 'modelo-x'; },
+      serverId: (/** @type {any} */ m) => { m.serverId = 'ses_x'; },
+      'chave extra': (/** @type {any} */ m) => { m.extra = true; },
+      'id não gerado': (/** @type {any} */ m) => { m.id = 'fixo'; },
+    };
+    for (const [rotulo, mutar] of Object.entries(mutacoes)) {
+      const mudada = mensagem();
+      mutar(mudada);
+      gravarLateralSintetico(porte, id, [mudada]);
+      const mudado = conferir(fiel, porte, declarado);
+      assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado, `${rotulo}: hash deveria mudar`);
+      assert.equal(mudado.meta.valido, false, `${rotulo}: par deveria reprovar`);
+    }
+    gravarLateralSintetico(porte, id, [mensagem()]);
+    assert.equal(hashDe('porte', porte), declarado, 'voltar ao valor canônico restaura o hash');
+    const cru = mensagem();
+    cru.id = 'fixo'; cru.uuid = 'fixo'; cru.timestamp = 0;
+    gravarLateralSintetico(porte, id, [cru]);
+    const projeto = conferir(fiel, porte, declarado).ladoPorte.conferencia.projecao.sidechats.descritores[0].messages[0];
+    assert.equal(projeto.id, 'fixo');
+    assert.equal(projeto.uuid, 'fixo');
+    assert.equal(projeto.timestamp, 0);
+  });
+});
+
+test('sidechats: mensagem sem id/uuid/timestamp não ganha chave nova na projeção', () => {
+  comBase((base) => {
+    const {fiel, porte} = parBase(base);
+    const id = 'sc-33333333-2222-4333-8444-555555555555';
+    const mensagem = {role: 'user', content: [{type: 'text', text: 'Oi'}]};
+    gravarLateralSintetico(fiel, id, [mensagem]);
+    gravarLateralSintetico(porte, id, [mensagem]);
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado);
+    const conferido = conferir(fiel, porte, declarado);
+    assert.equal(conferido.meta.valido, true);
+    const projetada = conferido.ladoPorte.conferencia.projecao.sidechats.descritores[0].messages[0];
+    assert.deepEqual(projetada, mensagem);
+    for (const chave of ['id', 'uuid', 'timestamp']) {
+      assert.equal(Object.hasOwn(projetada, chave), false, `${chave}: chave não deveria ser criada`);
+    }
+  });
+});
+
 test('sidechats: alterar o arquivo atual do porte (sidechats/sc-*.json) muda o hash e reprova o par', async () => {
   await comBaseAsync(async (base) => {
     const {fiel, porte} = parBase(base);
