@@ -248,9 +248,13 @@ fn partida_seguinte_escala_para_sigkill_num_servidor_que_ignora_sigterm() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
     let fake = dir.join("orfao-ignora-sigterm.cjs");
+    let marcador = dir.join("sigterm-recebido");
+    let caminho_marcador = serde_json::to_string(marcador.to_string_lossy().as_ref()).unwrap();
     fs::write(
         &fake,
-        "process.on('SIGTERM',()=>{});process.on('SIGINT',()=>{});process.stdout.write('server listening on http://127.0.0.1:43210\\n');setInterval(()=>{},1<<30);\n",
+        format!(
+            "const fs=require('fs');process.on('SIGTERM',()=>fs.writeFileSync({caminho_marcador},'1'));process.on('SIGINT',()=>{{}});process.stdout.write('server listening on http://127.0.0.1:43210\\n');setInterval(()=>{{}},1<<30);\n"
+        ),
     )
     .unwrap();
     let (dono, pid) = subir_dono_falso(&dir, &fake);
@@ -268,10 +272,10 @@ fn partida_seguinte_escala_para_sigkill_num_servidor_que_ignora_sigterm() {
     assert!(processo_existe(pid), "o serve teimoso sobrou vivo");
     let recolha = recolher_na_partida(dir.to_str().unwrap());
     assert_eq!(recolha.recolhidos.len(), 1);
-    assert!(esperar_ate(
-        || ler_info_processo(pid).is_some(),
-        Duration::from_secs(2)
-    ));
+    assert!(
+        esperar_ate(|| marcador.exists(), Duration::from_millis(1500)),
+        "o SIGTERM chegou e o teimoso o ignorou"
+    );
     assert!(
         processo_existe(pid),
         "SIGTERM sozinho não derruba o teimoso"
