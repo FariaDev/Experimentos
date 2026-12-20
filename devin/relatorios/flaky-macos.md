@@ -1,6 +1,6 @@
 # Tarefa 4 — testes instáveis do porte Tauri no macOS
 
-**macOS — 10/10 rodadas da suíte Node concluídas.** Nenhuma falha intermitente foi observada nas séries Node, Rust, tear, migração ou atualizador. A prova de escala do PDF reprovou nas 10 rodadas. O caso `boot-sem-regravar` falhou nas oito primeiras rodadas da prova de janela.
+**macOS — 10 rodadas por suíte concluídas.** Nenhuma falha intermitente observada. Duas falhas foram consistentes (10/10): a prova de escala do PDF e o caso `boot-sem-regravar` da suíte de janela.
 
 - Base testada: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37`, ponta de `summa-nativo/fase-1` na coleta.
 - Ambiente: macOS 26.6.2 (25G83), arm64; Node v22.24.0 (mesma série do CI), npm 10.8.3, Bun 1.4.2, Cargo e rustc 1.99.0, Tauri CLI 2.13.0, Xcode 26.6 (17F113).
@@ -63,7 +63,11 @@ Uma tentativa preliminar de Node com `umask 077` não integra a série: `casca-d
 | 6 | 16 | 1 | 169,49 |
 | 7 | 16 | 1 | 170,18 |
 | 8 | 16 | 1 | 169,23 |
+| 9 | 16 | 1 | 168,94 |
+| 10 | 16 | 1 | 169,18 |
 
-`boot-sem-regravar` (8/8): “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. Não foi intermitente nas rodadas concluídas.
+`boot-sem-regravar` (10/10): “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. Todas as rodadas retornaram código 1 e os outros 16 casos passaram.
 
-Logs e provas sintéticas de PDF estão na pasta de trabalho local, fora do repositório (`summa-flaky-macos/pdf-01/folha-*.png` e equivalentes por rodada).
+## O que ficou aberto
+
+Não foi investigada a causa das duas falhas consistentes; nenhuma delas, por si só, altera o estado de paridade. O fluxo B16 com a cópia fiel da 1.5.3 e o Keychain real não foram exercitados. Windows e Linux não fazem parte deste relatório. Logs e provas sintéticas de PDF ficaram na pasta de trabalho local, fora do repositório (`summa-flaky-macos/pdf-01/folha-*.png` e equivalentes por rodada).
