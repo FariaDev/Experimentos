@@ -257,7 +257,7 @@ test('menu-alt: recarga com menu aberto espera popup viewable+grab, diagnostica 
   assert.match(script, /function sondarGrabTeclado\(/, 'sonda o grab de teclado de fora (libX11)');
   assert.match(script, /XGrabKeyboard/, 'consulta o grab via XGrabKeyboard');
   assert.match(script, /XUngrabKeyboard/, 'desfaz o grab de sonda se ele tiver sucesso');
-  assert.match(script, /'if status == 0:',\n\s+'    lib\.XUngrabKeyboard\(d, 0\)',/, 'GrabSuccess(0) é desfeito imediatamente');
+  assert.match(script, /'if status == 0:',\r?\n\s+'    lib\.XUngrabKeyboard\(d, 0\)',/, 'GrabSuccess(0) é desfeito imediatamente');
   assert.match(script, /pronto: status === 1/, 'AlreadyGrabbed(1) confirma o grab do menu GTK');
   assert.match(script, /async function aguardarPopupPronto\(pid, rotulo, limiteMs = 3000\)/, 'prontidão tem limite próprio de 3000 ms');
   assert.match(script, /lida\.mapState === 'IsViewable'/, 'exige popup mapeado/viewable');
