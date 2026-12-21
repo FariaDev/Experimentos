@@ -240,21 +240,49 @@ test('Livre: promoção monta o courseState da Livre, aplica o layout e persiste
     sufixo: 'promocao', estadoInicial,
     existentes: [`${RAIZ_S1}/Aula.pdf`],
     extras: {
-      casca_escolher: (args) => args.tipo === 'pasta' ? {caminho: '/sintetico/pai'} : null,
-      casca_livre_promover_preparar: (args) => ({
-        status: 'prepared', token: args.token, at: '',
-        folderName: args.nomePastaBase, folderPath: `${args.parentDir}/${args.nomePastaBase}`,
-        parentDir: args.parentDir, stagingPath: `${args.parentDir}/.mesa-free-staging-${args.token}`,
-        materials: args.materiais.map((/** @type {any} */ m) => ({name: m.name, bytes: m.bytes, sha256: m.sha256})),
-        courseId: '', courseName: '',
-      }),
+      casca_escolher: (args) => {
+        if (args.tipo === 'pasta') {
+          assert.equal(args.campo, 'promocao', 'escolher pasta da promoção manda campo promocao');
+          return {caminho: '/sintetico/pai'};
+        }
+        return null;
+      },
+      casca_livre_promover_preparar: (args) => {
+        assert.deepEqual(Object.keys(args).sort(), ['materiais', 'nomePastaBase', 'parentDir', 'sessaoId'],
+          'preparar recebe sessão, pai, nome e materiais (sem token/dirCasca/plano)');
+        const token = '0123456789abcdef01234567';
+        return {
+          status: 'prepared', token, at: '',
+          folderName: args.nomePastaBase, folderPath: `${args.parentDir}/${args.nomePastaBase}`,
+          parentDir: args.parentDir, stagingPath: `${args.parentDir}/.mesa-free-staging-${token}`,
+          materials: args.materiais.map((/** @type {any} */ m) => ({name: m.name, bytes: m.bytes, sha256: m.sha256})),
+          courseId: '', courseName: '',
+        };
+      },
+      casca_livre_promover_plano: (args) => {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      },
       casca_livre_promover_alvo: ({caminho}) => {
         const palco = caminho.includes('/.mesa-free-staging-');
         return {existe: palco, pasta: palco};
       },
-      casca_livre_promover_conferir: () => null,
-      casca_livre_promover_commit: () => null,
-      casca_livre_promover_desfazer: () => null,
+      casca_livre_promover_conferir: (args) => {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      },
+      casca_livre_promover_commit: (args) => {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      },
+      casca_livre_promover_desfazer: (args) => {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      },
+      casca_livre_promover_esquecer: (args) => {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      },
       casca_livre_diario_abrir: () => null,
       casca_livre_diario_marcar: () => null,
       casca_livre_diario_restaurar: () => null,

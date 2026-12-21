@@ -155,6 +155,7 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
       }
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_escolher') {
+        if (args?.tipo === 'pasta' && args?.campo === 'promocao' && pastaPaiPromocao) return {caminho: pastaPaiPromocao};
         if ((args?.tipo === 'pasta' || args?.tipo === 'pasta-criar') && pastaPaiPromocao) return {caminho: pastaPaiPromocao};
         if (args?.tipo === 'mesa-materia') return {caminho: arquivoPacote};
         return null;
@@ -184,28 +185,46 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
         };
       }
       if (comando === 'casca_livre_promover_preparar') {
+        assert.deepEqual(Object.keys(args).sort(), ['materiais', 'nomePastaBase', 'parentDir', 'sessaoId']);
         proximoId += 1;
+        const token = '0123456789abcdef01234567';
         const nomePasta = `${args.nomePastaBase}`;
         promo.plano = {
-          status: 'prepared', token: args.token, at: '',
+          status: 'prepared', token, at: '',
           folderName: nomePasta, folderPath: path.join(String(args.parentDir), nomePasta),
-          parentDir: String(args.parentDir), stagingPath: path.join(String(args.parentDir), `.staging-${args.token}`),
+          parentDir: String(args.parentDir), stagingPath: path.join(String(args.parentDir), `.staging-${token}`),
           materials: (args.materiais || []).map((/** @type {any} */ m) => ({name: m.name, bytes: m.bytes, sha256: m.sha256})),
           courseId: '', courseName: '',
         };
+        return promo.plano;
+      }
+      if (comando === 'casca_livre_promover_plano') {
+        assert.deepEqual(Object.keys(args), ['token']);
         return promo.plano;
       }
       if (comando === 'casca_livre_promover_alvo') {
         const palco = args.caminho === promo.plano?.stagingPath;
         return {existe: palco, pasta: palco};
       }
-      if (comando === 'casca_livre_promover_conferir') return null;
-      if (comando === 'casca_livre_promover_commit') {
-        const plano = promo.plano || args.plano;
-        if (plano?.folderPath) fs.mkdirSync(plano.folderPath, {recursive: true});
+      if (comando === 'casca_livre_promover_conferir') {
+        assert.deepEqual(Object.keys(args), ['token']);
         return null;
       }
-      if (comando === 'casca_livre_promover_desfazer') return null;
+      if (comando === 'casca_livre_promover_commit') {
+        assert.deepEqual(Object.keys(args), ['token']);
+        const plano = promo.plano;
+        if (plano?.folderPath) fs.mkdirSync(plano.folderPath, {recursive: true});
+        if (plano) plano.status = 'promoted';
+        return null;
+      }
+      if (comando === 'casca_livre_promover_desfazer') {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      }
+      if (comando === 'casca_livre_promover_esquecer') {
+        assert.deepEqual(Object.keys(args), ['token']);
+        return null;
+      }
       if (comando === 'casca_livre_diario_abrir') {
         assert.deepEqual(Object.keys(args).sort(), ['arquivos', 'registro', 'token'],
           'abrir diário recebe token, arquivos por rótulo e registro (sem dirCasca/caminho)');

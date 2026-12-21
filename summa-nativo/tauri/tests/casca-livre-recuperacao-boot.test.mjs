@@ -46,7 +46,16 @@ function criarRustFalso() {
       diarios = [];
       return null;
     },
-    casca_livre_promover_desfazer: () => true,
+    casca_livre_promover_desfazer: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'desfazer recebe só token');
+      assert.equal(args.token, TOKEN);
+      return true;
+    },
+    casca_livre_promover_esquecer: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'esquecer recebe só token');
+      assert.equal(args.token, TOKEN);
+      return null;
+    },
     casca_xopp_canonico: () => null,
     casca_caminho_real: ({caminho}) => caminho,
   };

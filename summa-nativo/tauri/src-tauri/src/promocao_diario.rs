@@ -611,8 +611,37 @@ pub fn casca_livre_diario_restaurar(
 /// Gancho de limpeza do plano host da promoção (A2/F6): o plano mora em
 /// `<casca_host>/free-promotions/planos/<token>.json`; quando o `concluir`
 /// roda, o arquivo do token sai se existir (pasta comum, sem seguir link).
-fn remover_plano_host(dir_host: &Path, token: &str, comando: &str) -> Result<(), String> {
-    let planos = dir_host.join(PASTA_DIARIO).join(PASTA_PLANOS);
+pub(crate) fn remover_plano_host(dir_host: &Path, token: &str, comando: &str) -> Result<(), String> {
+    if !token_valido(token) {
+        return Err(format!(
+            "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
+        ));
+    }
+    let raiz = dir_host.join(PASTA_DIARIO);
+    match std::fs::symlink_metadata(&raiz) {
+        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(format!(
+                "{comando}: {} não é pasta comum; esperado a raiz de promoções do host.",
+                raiz.display()
+            ));
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(());
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                raiz.display()
+            ));
+        }
+    }
+    let planos = raiz.join(PASTA_PLANOS);
     match std::fs::symlink_metadata(&planos) {
         Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
         Ok(_) => {

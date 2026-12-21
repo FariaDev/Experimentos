@@ -92,6 +92,9 @@ function discoFalsoD2D3() {
     adotado: null,
     modeloLembrado: null,
     rascunhoLimpo: null,
+    planos: new Map(),
+    esquecidos: [],
+    preparos: 0,
     logs: /** @type {Array<{area: string, level: string, msg: string}>} */ ([]),
   };
   const clonar = (valor) => JSON.parse(JSON.stringify(valor));
@@ -166,9 +169,19 @@ function discoFalsoD2D3() {
     aoMaterialLivreGerado: () => {},
     dadosCorrentes: async () => ({courses: clonar(disco.config.courses), courseId: disco.desk.courseId}),
     escolherPastaPromocao: async () => '/pai-escolhido',
-    tokenPromocao: () => 'a'.repeat(32),
     novoCursoId: () => 'curso-novo-1',
-    prepararPromocao: async ({parentDir, nomePastaBase, token, materiais}) => {
+    prepararPromocao: async (pedido) => {
+      /* O shim não manda token/dirCasca nem plano: o token nasce no host. */
+      if (Object.hasOwn(pedido, 'sessaoId')) {
+        assert.deepEqual(Object.keys(pedido).sort(), ['materiais', 'nomePastaBase', 'parentDir', 'sessaoId'],
+          'prepararPromocao só recebe sessão, pai, nome e materiais');
+      }
+      const {parentDir, nomePastaBase, materiais} = pedido;
+      let token = typeof pedido.token === 'string' && pedido.token ? pedido.token : '';
+      if (!token) {
+        token = String.fromCharCode(97 + (disco.preparos % 26)).repeat(32);
+        disco.preparos += 1;
+      }
       const nomePasta = disco.pastas.has(`${parentDir}/${nomePastaBase}`) ? `${nomePastaBase}-2` : nomePastaBase;
       const plano = {
         status: 'prepared', token, folderName: nomePasta,
@@ -177,33 +190,52 @@ function discoFalsoD2D3() {
         materials: clonar(materiais), at: '2026-01-01T12:00:00.000Z', courseId: '', courseName: '',
       };
       disco.palcos.set(plano.stagingPath, clonar(materiais));
+      disco.planos.set(token, plano);
       disco.ordem.push('preparar');
-      return plano;
+      return clonar(plano);
     },
-    conferirPlanoPromocao: async () => {},
+    conferirPlanoPromocao: async (token) => {
+      assert.equal(typeof token, 'string', 'conferir recebe o token do plano');
+      assert.ok(disco.planos.has(token), `conferir token desconhecido: ${token}`);
+    },
     lerAlvoPromocao: async (caminho) => {
       const existe = disco.pastas.has(caminho) || disco.palcos.has(caminho);
       return {existe, pasta: existe};
     },
-    devolverPalcoPromocao: async (plano) => {
+    devolverPalcoPromocao: async (token) => {
+      assert.equal(typeof token, 'string', 'devolver recebe o token do plano');
+      const plano = disco.planos.get(token);
+      assert.ok(plano, `devolver token desconhecido: ${token}`);
       disco.ordem.push('devolver');
       disco.palcos.set(plano.stagingPath, disco.pastas.get(plano.folderPath));
       disco.pastas.delete(plano.folderPath);
     },
-    commitPromocao: async (plano) => {
+    commitPromocao: async (token) => {
+      assert.equal(typeof token, 'string', 'commit recebe o token do plano');
+      const plano = disco.planos.get(token);
+      assert.ok(plano, `commit token desconhecido: ${token}`);
       disco.commitChamadas += 1;
       if (!disco.palcos.has(plano.stagingPath) && !disco.pastas.has(plano.folderPath)) {
         throw new Error('palco e pasta ausentes');
       }
       disco.pastas.set(plano.folderPath, clonar(plano.materials));
       disco.palcos.delete(plano.stagingPath);
+      plano.status = 'promoted';
       disco.ordem.push('commit');
-      return plano;
+      return clonar(plano);
     },
-    desfazerPromocaoDisco: async (plano) => {
+    desfazerPromocaoDisco: async (token) => {
+      assert.equal(typeof token, 'string', 'desfazer recebe o token do plano');
+      const plano = disco.planos.get(token);
+      assert.ok(plano, `desfazer token desconhecido: ${token}`);
       disco.ordem.push('desfazer');
       if (plano.status !== 'prepared') disco.pastas.delete(plano.folderPath);
       disco.palcos.delete(plano.stagingPath);
+    },
+    esquecerPlanoPromocao: async (token) => {
+      assert.equal(typeof token, 'string', 'esquecer recebe o token do plano');
+      disco.esquecidos.push(token);
+      disco.planos.delete(token);
     },
     abrirDiario: async ({token, arquivos, registro}) => {
       for (const arquivo of arquivos) {
@@ -240,6 +272,8 @@ function discoFalsoD2D3() {
       const entrada = disco.diarios.get(token) || disco.diario;
       if (entrada) disco.diarios.delete(entrada.token);
       if (disco.diario && (!token || disco.diario.token === token)) disco.diario = null;
+      /* Gancho fiel do `concluir_em` do host: remove o plano do mesmo token. */
+      disco.planos.delete(token);
       disco.concluidos.push(token);
       disco.ordem.push('diario:concluir');
     },
@@ -1137,4 +1171,15 @@ test('D3: diário que não abre desfaz o palco e o plano (free-promotion-host.cj
   assert.equal(cena.disco.palcos.size, 0);
   assert.equal(cena.sessoes.buscar('s1').promotion, null);
   assert.deepEqual(cena.disco.logs, []);
+});
+
+test('D3: rollback que limpa promotion esquece o plano host pelo token do host', async () => {
+  const cena = montarD2D3({sobrescreverDeps: {abrirDiario: async () => { throw new Error('sem espaço'); }}});
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await assert.rejects(cena.materiais.promover('Física Nova'), /sem espaço/);
+  const token = 'a'.repeat(32);
+  assert.deepEqual(cena.disco.esquecidos, [token], 'esquecer chamado com o token gerado pelo host');
+  assert.equal(cena.disco.planos.has(token), false, 'plano host removido ao limpar promotion');
+  assert.equal(cena.disco.palcos.size, 0);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
 });

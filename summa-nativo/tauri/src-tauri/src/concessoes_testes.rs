@@ -706,3 +706,90 @@ fn fluxo_backup_e_pacote_so_autorizam_pelo_campo_certo_do_dialogo() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pastas_fluxo_normalizam_autorizam_so_o_fluxo_entregue_e_compartilham_estado() {
+    let dir = dir_temp("pastas-fluxo");
+    let pai = dir.join("pai");
+    std::fs::create_dir_all(&pai).unwrap();
+    let real_pai = crate::caminho::canonico(&pai).unwrap();
+    let concessoes = EstadoConcessoes::novo();
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", &pai));
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", &pai.join("..").join("pai")));
+    assert!(concessoes.conceder_pasta_fluxo("", &pai).is_none());
+    assert!(concessoes.conceder_pasta_fluxo("promocao", "relativa").is_none());
+    assert!(concessoes.conceder_pasta_fluxo("promocao", "/tmp/x\0y").is_none());
+    assert!(concessoes
+        .conceder_pasta_fluxo("promocao", &pai)
+        .is_some());
+    assert!(concessoes.pasta_fluxo_autorizada("promocao", &pai));
+    let sep = std::path::MAIN_SEPARATOR;
+    let dir_txt = pai.to_string_lossy();
+    let com_pontos = format!("{dir_txt}{sep}.{sep}x{sep}..{sep}");
+    assert!(
+        concessoes.pasta_fluxo_autorizada("promocao", &com_pontos),
+        "normalização lexical casa com a pasta entregue"
+    );
+    assert!(concessoes.pasta_fluxo_contem("promocao", &real_pai));
+    assert!(
+        !concessoes.pasta_fluxo_autorizada("promocao", dir.join("outro")),
+        "pasta irmã não herda a concessão"
+    );
+    assert!(
+        !concessoes.pasta_fluxo_autorizada("backup", &pai),
+        "fluxo diferente não enxerga a concessão de promoção"
+    );
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", "relativa"));
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", "/tmp/x\0y"));
+    let compartilhada = concessoes.clone();
+    assert!(compartilhada.pasta_fluxo_autorizada("promocao", &pai));
+    assert!(compartilhada
+        .conceder_pasta_fluxo("promocao", dir.join("outro"))
+        .is_some());
+    assert!(concessoes.pasta_fluxo_autorizada("promocao", dir.join("outro")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn janela_registra_promocao_so_para_pasta_com_campo_promocao() {
+    let dir = dir_temp("janela-promocao");
+    let pai = dir.join("pai");
+    std::fs::create_dir_all(&pai).unwrap();
+    let texto = pai.to_string_lossy().into_owned();
+    let outro = dir.join("outro");
+    std::fs::create_dir_all(&outro).unwrap();
+    let outro_txt = outro.to_string_lossy().into_owned();
+
+    let concessoes = EstadoConcessoes::novo();
+    crate::janela::registrar_concessao_escolha(&concessoes, "pasta", Some("promocao"), Some(texto.as_str()), true);
+    assert!(concessoes.pasta_fluxo_autorizada("promocao", &pai));
+
+    for (tipo, campo, caminho) in [
+        ("pasta", None, outro_txt.as_str()),
+        ("pasta", Some("primeira"), outro_txt.as_str()),
+        ("pasta-criar", Some("promocao"), outro_txt.as_str()),
+        ("pdf", Some("promocao"), outro_txt.as_str()),
+    ] {
+        crate::janela::registrar_concessao_escolha(&concessoes, tipo, campo, Some(caminho), true);
+    }
+    assert!(
+        !concessoes.pasta_fluxo_autorizada("promocao", &outro),
+        "só tipo pasta com campo promocao autoriza o fluxo"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn pastas_fluxo_recusam_symlink_quebrado() {
+    use std::os::unix::fs::symlink;
+    let dir = dir_temp("pastas-fluxo-link");
+    let quebrado = dir.join("quebrado");
+    symlink(dir.join("nao-existe"), &quebrado).unwrap();
+    let concessoes = EstadoConcessoes::novo();
+    assert!(concessoes
+        .conceder_pasta_fluxo("promocao", quebrado.join("filha"))
+        .is_none());
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", quebrado.join("filha")));
+    let _ = std::fs::remove_dir_all(&dir);
+}

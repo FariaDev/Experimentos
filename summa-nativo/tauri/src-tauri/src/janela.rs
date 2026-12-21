@@ -1578,6 +1578,14 @@ pub(crate) fn registrar_concessao_escolha(
         }
         return;
     }
+    if tipo == "pasta" && campo == Some("promocao") {
+        if nativo {
+            /* Só o diálogo nativo entrega a pasta-mãe da promoção (F6a/A2);
+               a costura de prova não autoriza escrita no host. */
+            concessoes.conceder_pasta_fluxo("promocao", caminho);
+        }
+        return;
+    }
     if tipo == "xopp" {
         concessoes.conceder_xopp(caminho);
         return;

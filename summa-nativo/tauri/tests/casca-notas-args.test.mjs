@@ -92,11 +92,19 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_escolher') return {caminho: '/tmp/casca-notas-args'};
     if (comando === 'casca_livre_promover_preparar') {
+      assert.deepEqual(Object.keys(args).sort(), ['materiais', 'nomePastaBase', 'parentDir', 'sessaoId']);
+      const token = '0123456789abcdef01234567';
       return {
-        status: 'prepared', token: args.token, at: '', materiais: [],
+        status: 'prepared', token, at: '', materiais: [],
         folderName: 'nova', folderPath: '/tmp/casca-notas-args/nova',
         parentDir: args.parentDir, stagingPath: '/tmp/casca-notas-args/palco',
       };
+    }
+    if (comando === 'casca_livre_promover_plano' || comando === 'casca_livre_promover_conferir'
+      || comando === 'casca_livre_promover_commit' || comando === 'casca_livre_promover_desfazer'
+      || comando === 'casca_livre_promover_esquecer') {
+      assert.deepEqual(Object.keys(args), ['token']);
+      return null;
     }
     if (comando === 'casca_livre_promover_alvo') {
       const palco = args.caminho === '/tmp/casca-notas-args/palco';

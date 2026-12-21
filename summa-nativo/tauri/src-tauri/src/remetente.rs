@@ -500,4 +500,122 @@ mod testes {
             }
         }
     }
+
+    #[test]
+    fn comandos_da_f6a_promocao_chamam_guarda_primeiro_e_nao_recebem_plano_ou_caminho_livre() {
+        let promocao = include_str!("promocao.rs");
+        let alvos = include_str!("promocao_alvos.rs");
+        let lib = include_str!("lib.rs");
+        let comandos = [
+            (promocao, "promocao.rs", "casca_livre_promover_preparar", "preparar_em"),
+            (promocao, "promocao.rs", "casca_livre_promover_plano", "plano_em"),
+            (promocao, "promocao.rs", "casca_livre_promover_commit", "commit_em"),
+            (promocao, "promocao.rs", "casca_livre_promover_desfazer", "desfazer_em"),
+            (promocao, "promocao.rs", "casca_livre_promover_esquecer", "esquecer_em"),
+            (alvos, "promocao_alvos.rs", "casca_livre_promover_conferir", "conferir_em"),
+            (alvos, "promocao_alvos.rs", "casca_livre_promover_devolver", "devolver_em"),
+        ];
+        for (fonte, arquivo, comando, nucleo) in comandos {
+            let inicio = fonte
+                .find(&format!("pub fn {comando}("))
+                .unwrap_or_else(|| panic!("{arquivo}: comando {comando} ausente"));
+            let corpo_inicio = fonte[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or_else(|| panic!("{arquivo}: {comando} sem corpo"));
+            let assinatura = &fonte[inicio..corpo_inicio];
+            for obrigatorio in [
+                "estado: tauri::State<'_, crate::EstadoConfig>",
+                "webview: tauri::Webview",
+                "token: String",
+            ] {
+                if comando == "casca_livre_promover_preparar" {
+                    continue;
+                }
+                assert!(
+                    assinatura.contains(obrigatorio),
+                    "{comando}: assinatura sem {obrigatorio}: {assinatura}"
+                );
+            }
+            if comando == "casca_livre_promover_preparar" {
+                for obrigatorio in [
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "webview: tauri::Webview",
+                    "sessao_id: String",
+                    "parent_dir: String",
+                    "nome_pasta_base: String",
+                    "materiais: Vec<MaterialPlano>",
+                ] {
+                    assert!(
+                        assinatura.contains(obrigatorio),
+                        "{comando}: assinatura sem {obrigatorio}: {assinatura}"
+                    );
+                }
+                for proibido in ["dir_casca", "dirCasca", "token", "plano", "staging_path", "materiais_dir", "estudo_dir"] {
+                    assert!(
+                        !assinatura.contains(proibido),
+                        "{comando}: assinatura aceita {proibido}: {assinatura}"
+                    );
+                }
+            } else {
+                for proibido in [
+                    "dir_casca",
+                    "dirCasca",
+                    "plano",
+                    "parent_dir",
+                    "parentDir",
+                    "sessao_id",
+                    "sessaoId",
+                    "staging",
+                    "materiais",
+                    "folder",
+                    "materiais_dir",
+                    "estudo_dir",
+                ] {
+                    assert!(
+                        !assinatura.contains(proibido),
+                        "{comando}: assinatura aceita {proibido}: {assinatura}"
+                    );
+                }
+            }
+            let pos_guarda = fonte[corpo_inicio..]
+                .find("crate::remetente::garantir_remetente(&webview, comando)?;")
+                .map(|i| corpo_inicio + i)
+                .unwrap_or_else(|| panic!("{comando}: não chama garantir_remetente"));
+            let prefixo = fonte[corpo_inicio + 1..pos_guarda].trim();
+            assert_eq!(
+                prefixo,
+                format!("let comando = \"{comando}\";"),
+                "{comando}: a guarda de remetente deve ser a primeira instrução depois de `let comando`"
+            );
+            let pos_estado = fonte[corpo_inicio..]
+                .find("crate::casca_dir_do_estado(&estado, comando)?;")
+                .map(|i| corpo_inicio + i)
+                .unwrap_or_else(|| panic!("{comando}: não lê o diretório do estado do host"));
+            assert!(
+                pos_guarda < pos_estado,
+                "{comando}: a guarda deve vir antes do estado/leitura de disco"
+            );
+            let pos_nucleo = fonte[corpo_inicio..]
+                .find(&format!("{nucleo}("))
+                .map(|i| corpo_inicio + i)
+                .unwrap_or_else(|| panic!("{comando}: não chama o núcleo {nucleo}"));
+            assert!(
+                pos_estado < pos_nucleo,
+                "{comando}: núcleo {nucleo} deve receber o diretório derivado do estado"
+            );
+        }
+        for registro in [
+            "promocao::casca_livre_promover_preparar,",
+            "promocao::casca_livre_promover_plano,",
+            "promocao::casca_livre_promover_commit,",
+            "promocao::casca_livre_promover_desfazer,",
+            "promocao::casca_livre_promover_esquecer,",
+            "promocao_alvos::casca_livre_promover_conferir,",
+            "promocao_alvos::casca_livre_promover_devolver,",
+        ] {
+            assert!(lib.contains(registro), "lib.rs sem {registro}");
+        }
+    }
 }
