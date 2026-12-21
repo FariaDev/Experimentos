@@ -31,11 +31,13 @@ try{const chrome=window.chrome;const webview=chrome&&chrome.webview;if(webview){
 try{const webkit=window.webkit;const handlers=webkit&&webkit.messageHandlers;const manipulador=handlers&&handlers.ipc;if(manipulador){metodoMorto(manipulador,'postMessage');metodoMorto(manipulador,'postMessageWithAdditionalObjects');protoMorto(manipulador,['postMessage','postMessageWithAdditionalObjects']);}if(handlers)neutro(handlers,'ipc');if(webkit)neutro(webkit,'messageHandlers');neutro(window,'webkit');}catch(e){}
 })();</script>"##;
 
-/// Autoridade canônica sem userinfo nem porta, ou `None` fora do esquema,
-/// com hash, userinfo ou porta. Como `Authority::host` não inclui userinfo
-/// nem porta, a igualdade com `as_str` é a prova estrita da forma canônica.
+/// Autoridade canônica sem userinfo nem porta, ou `None` fora do esquema ou
+/// com userinfo/porta. O fragmento (`#…`) é descartado já no parse de
+/// `http::Uri` e nunca chega à autoridade; a igualdade entre `Authority::as_str`
+/// e `Authority::host` é a prova estrita da forma canônica, porque `host` não
+/// inclui userinfo nem porta.
 pub fn autoridade_custom<'a>(uri: &'a Uri, esquema: &str) -> Option<&'a str> {
-    if uri.scheme_str() != Some(esquema) || uri.to_string().contains('#') {
+    if uri.scheme_str() != Some(esquema) {
         return None;
     }
     let autoridade = uri.authority()?;
@@ -92,17 +94,24 @@ mod testes_protocolo_custom {
     }
 
     #[test]
-    fn autoridade_exige_esquema_host_sem_credencial_porta_nem_hash() {
+    fn autoridade_exige_esquema_host_sem_credencial_porta_e_descarta_fragmento() {
         assert!(autoridade_custom_canonica(&uri("mesa-ggb://app/ggb.html"), "mesa-ggb", "app"));
         for bruta in [
             "mesa-ggb://evil/ggb.html",
             "mesa-ggb://user@app/ggb.html",
             "mesa-ggb://app:443/ggb.html",
-            "mesa-ggb://app/ggb.html#hash",
             "https://app/ggb.html",
+            "mesa-ggb://evil/ggb.html#hash",
+            "mesa-ggb://user@app/ggb.html#hash",
+            "mesa-ggb://app:443/ggb.html#hash",
+            "https://app/ggb.html#hash",
         ] {
             assert!(!autoridade_custom_canonica(&uri(bruta), "mesa-ggb", "app"), "{bruta}");
         }
+        let com_fragmento = uri("mesa-ggb://app/ggb.html#hash");
+        assert_eq!(com_fragmento.to_string(), "mesa-ggb://app/ggb.html", "http::Uri descarta o fragmento no parse");
+        assert_eq!(com_fragmento.path(), "/ggb.html");
+        assert!(autoridade_custom_canonica(&com_fragmento, "mesa-ggb", "app"), "fragmento descartado preserva a autoridade canônica");
         assert_eq!(autoridade_custom(&uri("mesa-activity://act-abc--v2/index.html"), "mesa-activity"), Some("act-abc--v2"));
     }
 

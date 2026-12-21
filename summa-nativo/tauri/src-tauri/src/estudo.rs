@@ -1371,8 +1371,9 @@ fn responder_atividade_evidenciando(
 /// O manipulador do esquema `mesa-activity`: serve somente o documento gravado
 /// para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3). O
 /// wry reverte o workaround do Windows antes daqui, então a validação é sempre
-/// na autoridade canônica `mesa-activity://`, sem userinfo/porta/hash; a forma
-/// `<id>--v<n>.mesa-activity.localhost` é aceita só com esse sufixo exato.
+/// na autoridade canônica `mesa-activity://`, sem userinfo nem porta (o
+/// fragmento `#…` é descartado no parse de `http::Uri` antes do handler); a
+/// forma `<id>--v<n>.mesa-activity.localhost` é aceita só com esse sufixo exato.
 /// No modo de prova `antiloopback-<porta>` emite `[anti-loopback-rust]` no
 /// stderr com host/status/caminho de cada pedido; em produção fica inerte.
 pub fn responder_atividade(
@@ -2273,6 +2274,37 @@ mod testes {
             assert!(corpo.contains("data-mesa-tauri-lockdown"));
             assert!(corpo.contains("legítimo"));
         }
+        let com_fragmento = pedido_atividade("mesa-activity://act-abc123--v1/index.html#hash");
+        assert_eq!(
+            com_fragmento.uri().to_string(),
+            "mesa-activity://act-abc123--v1/index.html",
+            "http::Uri descarta o fragmento antes do handler"
+        );
+        assert_eq!(com_fragmento.uri().path(), "/index.html");
+        assert_eq!(com_fragmento.uri().query(), None);
+        let com_fragmento = responder_atividade(&dir, com_fragmento);
+        assert_eq!(com_fragmento.status(), tauri::http::StatusCode::OK);
+        assert_protecao_atividade(&com_fragmento);
+        let corpo = String::from_utf8_lossy(com_fragmento.body()).to_string();
+        assert!(corpo.contains("data-mesa-tauri-lockdown"));
+        assert!(corpo.contains("legítimo"));
+        let com_query_e_fragmento = pedido_atividade(
+            "mesa-activity://act-abc123--v1/index.html?theme=dark&accent=violet#hash",
+        );
+        assert_eq!(
+            com_query_e_fragmento.uri().to_string(),
+            "mesa-activity://act-abc123--v1/index.html?theme=dark&accent=violet"
+        );
+        assert_eq!(com_query_e_fragmento.uri().query(), Some("theme=dark&accent=violet"));
+        let resposta_query = responder_atividade(&dir, com_query_e_fragmento);
+        assert_eq!(resposta_query.status(), tauri::http::StatusCode::OK);
+        assert_protecao_atividade(&resposta_query);
+        let fragmento_na_autoridade = pedido_atividade("mesa-activity://act-abc123--v1#hash/index.html");
+        assert_eq!(
+            fragmento_na_autoridade.uri().to_string(),
+            "mesa-activity://act-abc123--v1/",
+            "fragmento logo após a autoridade trunca o path e vira /"
+        );
         assert!(!CSP_ATIVIDADE.contains("ipc:") && !CSP_ATIVIDADE.contains("ipc.localhost"));
         for bruta in [
             "mesa-activity://evil--v1/index.html",
@@ -2289,8 +2321,13 @@ mod testes {
             "mesa-activity://act-abc123--v1/index.html?theme=dark&x=1",
             "mesa-activity://act-abc123--v1/index.html?theme=dark&theme=light",
             "mesa-activity://act-abc123--v1/index.html?accent=violet&accent=graphite",
-            "mesa-activity://act-abc123--v1/index.html#hash",
             "mesa-activity://act-abc123--v1#hash/index.html",
+            "mesa-activity://act-abc123--v1/pasta/index.html#hash",
+            "mesa-activity://act-abc123--v1/index.html?theme=sepia#hash",
+            "mesa-activity://act-abc123--v1/index.html?#hash",
+            "mesa-activity://evil--v1/index.html#hash",
+            "mesa-activity://user@act-abc123--v1/index.html#hash",
+            "mesa-activity://act-abc123--v1:443/index.html#hash",
             "mesa-activity://evil.mesa-activity.localhost/index.html",
             "mesa-activity://mesa-activity.evil.mesa-activity.localhost/index.html",
             "mesa-activity://act-abc123--v1.extra.mesa-activity.localhost/index.html",
