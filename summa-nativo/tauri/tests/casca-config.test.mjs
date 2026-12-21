@@ -192,6 +192,9 @@ export function depsFalsosMetodos(sobrescrever = {}) {
         disco.bookmarks = JSON.parse(args.storeJson);
         return {ok: true};
       }
+      if (comando === 'casca_primeira_defaults') {
+        return {dataFolder: '/tmp/casca-teste/Documents/Summa', obsidianVault: ''};
+      }
       if (comando === 'casca_primeira_resolver') return {folder: args.paths[0], pdfs: []};
       if (comando === 'casca_primeira_preparar') return args.folder;
       if (comando === 'casca_listar_pdfs') return [];
@@ -524,6 +527,27 @@ test('fabrica: firstRunPrepare aceita o cofre Obsidian sugerido sem abrir o sele
   assert.deepEqual(sugestao, {dataFolder, obsidianVault});
   assert.equal(await fabrica.metodos.firstRunPrepare(sugestao.obsidianVault), obsidianVault);
   assert.deepEqual(chamadasInvoke, [['casca_primeira_preparar', {folder: obsidianVault}]]);
+});
+
+test('fabrica: firstRunPickDataFolder entrega ao host com campo primeira e preparar envia so folder', async () => {
+  const {deps, chamadasInvoke} = depsFalsosMetodos();
+  const invoke = deps.invoke;
+  /** @type {any} */
+  let pedidoEscolher;
+  const escolhida = '/tmp/casca-teste/Dados Novos';
+  deps.invoke = async (comando, args) => {
+    if (comando === 'casca_escolher') {
+      pedidoEscolher = args;
+      return {caminho: escolhida, nativo: true};
+    }
+    return invoke(comando, args);
+  };
+  const fabrica = criarMetodosConfig(deps);
+  assert.equal(await fabrica.metodos.firstRunPickDataFolder(), escolhida);
+  assert.deepEqual(pedidoEscolher, {tipo: 'pasta', titulo: '', campo: 'primeira'});
+  chamadasInvoke.length = 0;
+  assert.equal(await fabrica.metodos.firstRunPrepare(escolhida), escolhida);
+  assert.deepEqual(chamadasInvoke, [['casca_primeira_preparar', {folder: escolhida}]]);
 });
 
 test('fabrica: favoritos salvam na loja do curso e voltam no getConfig', async () => {

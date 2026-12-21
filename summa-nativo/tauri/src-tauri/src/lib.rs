@@ -74,6 +74,7 @@ mod promocao_diario;
 mod pending;
 mod phone;
 mod relogio_prova;
+mod remetente;
 mod retomada;
 mod sobre;
 mod texto_js;

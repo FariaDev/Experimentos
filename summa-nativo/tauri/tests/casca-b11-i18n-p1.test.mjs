@@ -36,14 +36,14 @@ function textoDoCatalogoI18nP1(lingua, chave, args = {}) {
  */
 function montarFabricaI18nP1(opcoes = {}) {
   let estado = {...(opcoes.estado || {})};
-  /** @type {Array<{tipo: string, titulo: unknown}>} */
+  /** @type {Array<{tipo: string, titulo: unknown, campo?: unknown}>} */
   const escolhasRegistradas = [];
   let chamadasRelink = 0;
   const relinkTutorFake = opcoes.relinkTutor || (async () => ({relinked: true}));
   const deps = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
       if (comando === 'casca_escolher') {
-        escolhasRegistradas.push({tipo: args.tipo, titulo: args.titulo});
+        escolhasRegistradas.push({tipo: args.tipo, titulo: args.titulo, campo: args.campo});
         return {caminho: '/tmp/sintetico/escolhido', nativo: true};
       }
       if (comando === 'casca_primeira_resolver') return {folder: args.paths[0], pdfs: []};
@@ -157,6 +157,8 @@ test('P1-5 sonda: pasta e xopp abrem sem título (default do SO), como na fiel',
   assert.deepEqual(f.escolhasRegistradas.map((e) => [e.tipo, e.titulo]), [
     ['pasta', ''], ['pasta', ''], ['pasta', ''], ['xopp', ''],
   ]);
+  assert.equal(f.escolhasRegistradas[0].campo, 'primeira', 'firstRunPickDataFolder entrega ao host com campo primeira');
+  assert.equal(f.escolhasRegistradas[1].campo, undefined, 'resolve-picked-folder não é o picker da pasta de dados');
 });
 
 test('P1-5 sonda: executável usa o título do catálogo no idioma da interface (EN e PT)', async () => {
