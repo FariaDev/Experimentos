@@ -1,5 +1,8 @@
-//! Guarda de remetente dos comandos sensíveis de IPC/ACL (F1/M2, F2/A3+M3 e
-//! F3/A1, equivalente Rust do `trustedMainSender` da 1.5.3, `desk/main.cjs:105`).
+//! Guarda de remetente dos comandos sensíveis de IPC/ACL (M2, A1–A5 e
+//! M1/M3/M4/M5, equivalente Rust do `trustedMainSender` da 1.5.3,
+//! `desk/main.cjs:105`). O teste estrutural em `mod testes` fecha a cobertura
+//! dos 24 comandos curados: guarda como primeira instrução e assinatura sem
+//! parâmetros livres antigos.
 //!
 //! O Tauri 2.13 não expõe `senderFrame` para comandos de app; o que dá para
 //! conferir sem confiar em payload do renderer é o rótulo da webview
@@ -222,72 +225,1063 @@ mod testes {
         }
     }
 
-    #[test]
-    fn casca_primeira_preparar_aplica_garantir_remetente_antes_de_preparar() {
-        let fonte = include_str!("config.rs");
+    struct ComandoCurado {
+        arquivo: &'static str,
+        modulo: &'static str,
+        comando: &'static str,
+        obrigatorios: Vec<&'static str>,
+        proibidos: Vec<&'static str>,
+        f4_f5: bool,
+    }
+
+    fn fonte_do_modulo(arquivo: &str) -> &'static str {
+        match arquivo {
+            "config.rs" => include_str!("config.rs"),
+            "livre.rs" => include_str!("livre.rs"),
+            "promocao.rs" => include_str!("promocao.rs"),
+            "promocao_alvos.rs" => include_str!("promocao_alvos.rs"),
+            "promocao_diario.rs" => include_str!("promocao_diario.rs"),
+            "pacote.rs" => include_str!("pacote.rs"),
+            "adocao.rs" => include_str!("adocao.rs"),
+            "copia.rs" => include_str!("copia.rs"),
+            outro => panic!("módulo fora da tabela curada: {outro}"),
+        }
+    }
+
+    fn proibidos_com(extras: &[&'static str], runtime_proibido: bool) -> Vec<&'static str> {
+        let mut lista = vec![
+            "dir_casca",
+            "dirCasca",
+            "dir_curso",
+            "dirCurso",
+            "materiais_dir",
+            "materiaisDir",
+            "estudo_dir",
+            "estudoDir",
+            "curso_nome",
+            "cursoNome",
+            "plano",
+            "staging",
+            "staging_path",
+            "stagingPath",
+            "parentDir",
+        ];
+        if runtime_proibido {
+            lista.push("runtime");
+        }
+        lista.extend_from_slice(extras);
+        lista
+    }
+
+    fn proibidos(extras: &[&'static str]) -> Vec<&'static str> {
+        proibidos_com(extras, true)
+    }
+
+    /// Tabela única dos 24 comandos curados das 10 lacunas (A1–A5, M1–M5) e
+    /// da guarda correlata `casca_copia_config_gravar`: cada linha traz a
+    /// assinatura curada esperada (`obrigatorios`) e os campos livres antigos
+    /// que não podem voltar (`proibidos`).
+    fn comandos_curados() -> Vec<ComandoCurado> {
+        vec![
+            ComandoCurado {
+                arquivo: "config.rs",
+                modulo: "config",
+                comando: "casca_primeira_preparar",
+                obrigatorios: vec![
+                    "webview: tauri::Webview",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "folder: String",
+                ],
+                proibidos: proibidos(&[
+                    "parent_dir",
+                    "caminho",
+                    "destino",
+                    "pasta_destino",
+                    "token",
+                    "arquivo",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "livre.rs",
+                modulo: "livre",
+                comando: "casca_curso_material_gravar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "curso_id: String",
+                    "nome: String",
+                    "conteudo_base64: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "livre.rs",
+                modulo: "livre",
+                comando: "casca_curso_material_apagar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "curso_id: String",
+                    "caminho: String",
+                ],
+                proibidos: proibidos(&["parent_dir"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_material_copiar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "sessao_id: String",
+                    "nome_origem: String",
+                    "curso_id: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "sessaoId"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_diario.rs",
+                modulo: "promocao_diario",
+                comando: "casca_livre_diario_abrir",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                    "arquivos: Vec<RotuloDiario>",
+                    "registro: Value",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "ArquivoDiario"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_diario.rs",
+                modulo: "promocao_diario",
+                comando: "casca_livre_diario_marcar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                    "fase: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "ArquivoDiario"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_diario.rs",
+                modulo: "promocao_diario",
+                comando: "casca_livre_diario_restaurar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "ArquivoDiario"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_diario.rs",
+                modulo: "promocao_diario",
+                comando: "casca_livre_diario_concluir",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "ArquivoDiario"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_diario.rs",
+                modulo: "promocao_diario",
+                comando: "casca_livre_diarios_listar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                ],
+                proibidos: proibidos(&["token", "caminho", "parent_dir", "ArquivoDiario"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_preparar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "webview: tauri::Webview",
+                    "sessao_id: String",
+                    "parent_dir: String",
+                    "nome_pasta_base: String",
+                    "materiais: Vec<MaterialPlano>",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "token",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_plano",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_commit",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_desfazer",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_esquecer",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao.rs",
+                modulo: "promocao",
+                comando: "casca_livre_promover_listar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                ],
+                proibidos: proibidos(&[
+                    "token",
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_alvos.rs",
+                modulo: "promocao_alvos",
+                comando: "casca_livre_promover_conferir",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "promocao_alvos.rs",
+                modulo: "promocao_alvos",
+                comando: "casca_livre_promover_devolver",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "webview: tauri::Webview",
+                    "token: String",
+                ],
+                proibidos: proibidos(&[
+                    "caminho",
+                    "parent_dir",
+                    "sessao_id",
+                    "sessaoId",
+                    "materiais",
+                    "folder",
+                    "arquivo",
+                    "destino",
+                    "pasta_destino",
+                ]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "pacote.rs",
+                modulo: "pacote",
+                comando: "casca_pacote_preparar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "webview: tauri::Webview",
+                    "arquivo: String",
+                    "pasta_destino: String",
+                    "nome: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "sessao_id", "folder"]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "pacote.rs",
+                modulo: "pacote",
+                comando: "casca_pacote_importar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "estado_pacote: tauri::State<'_, EstadoPacote>",
+                    "webview: tauri::Webview",
+                    "arquivo: String",
+                    "pasta_destino: String",
+                    "nome: String",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "sessao_id", "folder"]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "pacote.rs",
+                modulo: "pacote",
+                comando: "casca_pacote_exportar",
+                obrigatorios: vec![
+                    "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "webview: tauri::Webview",
+                    "pasta_destino: String",
+                    "nome_arquivo: String",
+                    "curso_id: String",
+                    "incluir_conversas: bool",
+                ],
+                proibidos: proibidos(&["caminho", "parent_dir", "sessao_id", "folder"]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "adocao.rs",
+                modulo: "adocao",
+                comando: "casca_adocao_ler_loja_pacote",
+                obrigatorios: vec![
+                    "estado_pacote: tauri::State<'_, EstadoPacote>",
+                    "webview: tauri::Webview",
+                    "import_id: String",
+                    "nome: String",
+                ],
+                proibidos: proibidos(&[
+                    "destino",
+                    "destino_dir",
+                    "caminho",
+                    "parent_dir",
+                    "importId",
+                ]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "adocao.rs",
+                modulo: "adocao",
+                comando: "casca_adocao_conversa_dentro",
+                obrigatorios: vec![
+                    "estado_pacote: tauri::State<'_, EstadoPacote>",
+                    "webview: tauri::Webview",
+                    "import_id: String",
+                    "arquivo: String",
+                ],
+                proibidos: proibidos(&[
+                    "destino",
+                    "destino_dir",
+                    "caminho",
+                    "parent_dir",
+                    "importId",
+                ]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "adocao.rs",
+                modulo: "adocao",
+                comando: "casca_adocao_ler_conversa_pacote",
+                obrigatorios: vec![
+                    "estado_pacote: tauri::State<'_, EstadoPacote>",
+                    "webview: tauri::Webview",
+                    "import_id: String",
+                    "arquivo: String",
+                ],
+                proibidos: proibidos(&[
+                    "destino",
+                    "destino_dir",
+                    "caminho",
+                    "parent_dir",
+                    "importId",
+                ]),
+                f4_f5: true,
+            },
+            ComandoCurado {
+                arquivo: "copia.rs",
+                modulo: "copia",
+                comando: "casca_copia_config_gravar",
+                obrigatorios: vec![
+                    "webview: tauri::Webview",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
+                    "runtime: String",
+                    "texto: String",
+                ],
+                proibidos: proibidos_com(
+                    &[
+                        "destino",
+                        "pasta_destino",
+                        "caminho",
+                        "parent_dir",
+                        "arquivo",
+                        "token",
+                        "sessao_id",
+                    ],
+                    false,
+                ),
+                f4_f5: true,
+            },
+        ]
+    }
+
+    fn normalizar_espacos(texto: &str) -> String {
+        texto.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn contem_identificador(texto: &str, token: &str) -> bool {
+        let bytes = texto.as_bytes();
+        let token_bytes = token.as_bytes();
+        if token_bytes.is_empty() || token_bytes.len() > bytes.len() {
+            return false;
+        }
+        let ident = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+        let mut indice = 0;
+        while indice + token_bytes.len() <= bytes.len() {
+            if &bytes[indice..indice + token_bytes.len()] == token_bytes {
+                let antes_ok = indice == 0 || !ident(bytes[indice - 1]);
+                let depois = indice + token_bytes.len();
+                let depois_ok = depois == bytes.len() || !ident(bytes[depois]);
+                if antes_ok && depois_ok {
+                    return true;
+                }
+            }
+            indice += 1;
+        }
+        false
+    }
+
+    /// Fim da chave que abre em `abre`, pulando strings e comentários (chaves
+    /// em literais como `"}"` não fecham o corpo).
+    fn indice_da_chave_final(fonte: &str, abre: usize) -> Result<usize, String> {
+        let bytes = fonte.as_bytes();
+        let mut profundidade = 0usize;
+        let mut indice = abre;
+        while indice < bytes.len() {
+            let byte = bytes[indice];
+            let proximo = bytes.get(indice + 1).copied();
+            if byte == b'/' && proximo == Some(b'/') {
+                indice += 2;
+                while indice < bytes.len() && bytes[indice] != b'\n' {
+                    indice += 1;
+                }
+                continue;
+            }
+            if byte == b'/' && proximo == Some(b'*') {
+                indice += 2;
+                while indice + 1 < bytes.len()
+                    && !(bytes[indice] == b'*' && bytes[indice + 1] == b'/')
+                {
+                    indice += 1;
+                }
+                indice = (indice + 2).min(bytes.len());
+                continue;
+            }
+            if byte == b'"' {
+                indice += 1;
+                while indice < bytes.len() {
+                    match bytes[indice] {
+                        b'\\' => indice += 2,
+                        b'"' => {
+                            indice += 1;
+                            break;
+                        }
+                        _ => indice += 1,
+                    }
+                }
+                continue;
+            }
+            if byte == b'\'' {
+                if let Some(fim) = fim_de_char_literal(bytes, indice) {
+                    indice = fim + 1;
+                    continue;
+                }
+                indice += 1;
+                continue;
+            }
+            if byte == b'{' {
+                profundidade += 1;
+            } else if byte == b'}' {
+                profundidade -= 1;
+                if profundidade == 0 {
+                    return Ok(indice);
+                }
+            }
+            indice += 1;
+        }
+        Err("corpo sem chave de fechamento".to_string())
+    }
+
+    fn fim_de_char_literal(bytes: &[u8], abre: usize) -> Option<usize> {
+        if abre + 2 >= bytes.len() {
+            return None;
+        }
+        if bytes[abre + 1] == b'\\' {
+            let mut indice = abre + 2;
+            while indice < bytes.len() && indice < abre + 12 {
+                if bytes[indice] == b'\'' {
+                    return Some(indice);
+                }
+                indice += 1;
+            }
+            return None;
+        }
+        if bytes[abre + 2] == b'\'' && bytes[abre + 1] != b'\'' && bytes[abre + 1] != b'\\' {
+            return Some(abre + 2);
+        }
+        None
+    }
+
+    fn encontrar_comando<'a>(
+        fonte: &'a str,
+        comando: &str,
+    ) -> Result<(&'a str, &'a str), String> {
+        let marca = format!("pub fn {comando}(");
         let inicio = fonte
-            .find("pub fn casca_primeira_preparar(")
-            .expect("comando casca_primeira_preparar presente em config.rs");
-        let corpo = &fonte[inicio..];
-        let fim = corpo.find("\n}").expect("fim da função");
-        let corpo = &corpo[..fim];
-        let pos_guarda = corpo
-            .find("garantir_remetente(&webview, \"casca_primeira_preparar\")")
-            .unwrap_or_else(|| panic!("guarda de remetente ausente: {corpo}"));
-        let pos_preparar = corpo
-            .find("preparar_pasta(")
-            .expect("chamada a preparar_pasta presente");
-        assert!(
-            pos_guarda < pos_preparar,
-            "a guarda deve ser a primeira instrução antes de validar/criar: {corpo}"
-        );
+            .find(&marca)
+            .ok_or_else(|| format!("{comando}: comando ausente no fonte"))?;
+        let abre_parentese = inicio + marca.len() - 1;
+        let bytes = fonte.as_bytes();
+        let mut profundidade = 0usize;
+        let mut fecha_parentese = None;
+        let mut indice = abre_parentese;
+        while indice < bytes.len() {
+            match bytes[indice] {
+                b'(' => profundidade += 1,
+                b')' => {
+                    profundidade -= 1;
+                    if profundidade == 0 {
+                        fecha_parentese = Some(indice);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            indice += 1;
+        }
+        let fecha_parentese = fecha_parentese
+            .ok_or_else(|| format!("{comando}: assinatura sem fechamento de parênteses"))?;
+        let assinatura = &fonte[inicio..=fecha_parentese];
+        let abre_corpo = fonte[fecha_parentese + 1..]
+            .find('{')
+            .map(|posicao| fecha_parentese + 1 + posicao)
+            .ok_or_else(|| format!("{comando}: assinatura sem corpo"))?;
+        let fecha_corpo = indice_da_chave_final(fonte, abre_corpo)?;
+        Ok((assinatura, &fonte[abre_corpo + 1..fecha_corpo]))
+    }
+
+    fn parametros_da_assinatura(assinatura: &str) -> Vec<&str> {
+        let (Some(abre), Some(fecha)) = (assinatura.find('('), assinatura.rfind(')')) else {
+            return Vec::new();
+        };
+        if fecha <= abre {
+            return Vec::new();
+        }
+        let dentro = &assinatura[abre + 1..fecha];
+        let mut partes: Vec<&str> = Vec::new();
+        let mut inicio = 0usize;
+        let mut profundidade = 0i32;
+        for (indice, caractere) in dentro.char_indices() {
+            match caractere {
+                '<' | '(' | '[' | '{' => profundidade += 1,
+                '>' | ')' | ']' | '}' => profundidade -= 1,
+                ',' if profundidade == 0 => {
+                    partes.push(&dentro[inicio..indice]);
+                    inicio = indice + 1;
+                }
+                _ => {}
+            }
+        }
+        partes.push(&dentro[inicio..]);
+        partes
+            .into_iter()
+            .filter_map(|parte| {
+                let parte = parte.trim();
+                if parte.is_empty() {
+                    return None;
+                }
+                let nome = parte.split(':').next()?.trim();
+                Some(nome.strip_prefix("mut ").unwrap_or(nome).trim())
+            })
+            .collect()
+    }
+
+    fn pular_espacos_e_comentarios(texto: &str) -> &str {
+        let mut resto = texto;
+        loop {
+            let antes = resto;
+            resto = resto.trim_start();
+            if let Some(sem_linha) = resto.strip_prefix("//") {
+                resto = sem_linha
+                    .split_once('\n')
+                    .map(|(_, depois)| depois)
+                    .unwrap_or("");
+                continue;
+            }
+            if let Some(sem_bloco) = resto.strip_prefix("/*") {
+                resto = sem_bloco
+                    .split_once("*/")
+                    .map(|(_, depois)| depois)
+                    .unwrap_or("");
+                continue;
+            }
+            if resto.len() == antes.len() {
+                return resto;
+            }
+        }
+    }
+
+    fn resumir(texto: &str) -> String {
+        texto.chars().take(80).collect::<String>().replace('\n', " ")
+    }
+
+    fn validar_guarda_primeira(corpo: &str, comando: &str) -> Result<(), String> {
+        let inicio = pular_espacos_e_comentarios(corpo);
+        let guarda_literal =
+            format!("crate::remetente::garantir_remetente(&webview, \"{comando}\")?;");
+        if inicio.starts_with(&guarda_literal) {
+            return Ok(());
+        }
+        let guarda_variavel = "crate::remetente::garantir_remetente(&webview, comando)?;";
+        let let_comando = format!("let comando = \"{comando}\";");
+        if let Some(depois) = inicio.strip_prefix(&let_comando) {
+            let depois = pular_espacos_e_comentarios(depois);
+            if depois.starts_with(guarda_variavel) {
+                return Ok(());
+            }
+            return Err(format!(
+                "{comando}: garantir_remetente não é a instrução seguinte a `let comando`; veio: {}",
+                resumir(depois)
+            ));
+        }
+        Err(format!(
+            "{comando}: garantir_remetente não é a primeira instrução; corpo começa com: {}",
+            resumir(inicio)
+        ))
+    }
+
+    fn validar_fonte(
+        fonte: &str,
+        comando: &str,
+        obrigatorios: &[&str],
+        proibidos: &[&str],
+    ) -> Result<(), String> {
+        let (assinatura, corpo) = encontrar_comando(fonte, comando)?;
+        let parametros = parametros_da_assinatura(assinatura);
+        if !parametros.iter().any(|parametro| *parametro == "webview") {
+            return Err(format!(
+                "{comando}: assinatura sem webview: {}",
+                normalizar_espacos(assinatura)
+            ));
+        }
+        for proibido in proibidos {
+            if parametros.iter().any(|parametro| parametro == proibido)
+                || contem_identificador(assinatura, proibido)
+            {
+                return Err(format!(
+                    "{comando}: assinatura aceita parâmetro/campo proibido {proibido}: {}",
+                    normalizar_espacos(assinatura)
+                ));
+            }
+        }
+        let assinatura_normalizada = normalizar_espacos(assinatura);
+        let mut nomes_obrigatorios: Vec<&str> = Vec::new();
+        for obrigatorio in obrigatorios {
+            let obrigatorio_normalizado = normalizar_espacos(obrigatorio);
+            if !assinatura_normalizada.contains(&obrigatorio_normalizado) {
+                return Err(format!(
+                    "{comando}: assinatura sem {obrigatorio}: {assinatura_normalizada}"
+                ));
+            }
+            let nome = obrigatorio.split(':').next().unwrap_or("").trim();
+            if !parametros.iter().any(|parametro| *parametro == nome) {
+                return Err(format!(
+                    "{comando}: assinatura sem parâmetro {nome}: {assinatura_normalizada}"
+                ));
+            }
+            nomes_obrigatorios.push(nome);
+        }
+        nomes_obrigatorios.push("webview");
+        for parametro in &parametros {
+            if !nomes_obrigatorios.contains(parametro) {
+                return Err(format!(
+                    "{comando}: parâmetro {parametro} fora do contrato curado: {assinatura_normalizada}"
+                ));
+            }
+        }
+        validar_guarda_primeira(corpo, comando)
+    }
+
+    fn validar_comando_por_nome(comando: &str) -> Result<(), String> {
+        let curado = comandos_curados()
+            .into_iter()
+            .find(|item| item.comando == comando)
+            .ok_or_else(|| format!("comando fora da tabela curada: {comando}"))?;
+        let fonte = fonte_do_modulo(curado.arquivo);
+        validar_fonte(
+            fonte,
+            curado.comando,
+            &curado.obrigatorios,
+            &curado.proibidos,
+        )
+    }
+
+    fn validar_grupo(f4_f5: bool) -> Result<usize, String> {
+        let mut total = 0usize;
+        for curado in comandos_curados()
+            .into_iter()
+            .filter(|item| item.f4_f5 == f4_f5)
+        {
+            let fonte = fonte_do_modulo(curado.arquivo);
+            validar_fonte(
+                fonte,
+                curado.comando,
+                &curado.obrigatorios,
+                &curado.proibidos,
+            )?;
+            total += 1;
+        }
+        Ok(total)
     }
 
     #[test]
-    fn comandos_da_f2_chamam_guarda_e_nao_recebem_caminho_livre() {
-        let livre = include_str!("livre.rs");
-        let promocao = include_str!("promocao.rs");
-        for (fonte, comando) in [
-            (livre, "casca_curso_material_gravar"),
-            (livre, "casca_curso_material_apagar"),
-            (promocao, "casca_livre_material_copiar"),
-        ] {
-            let inicio = fonte
-                .find(&format!("pub fn {comando}("))
-                .unwrap_or_else(|| panic!("comando {comando} ausente"));
-            let assinatura_fim = fonte[inicio..]
-                .find('{')
-                .map(|i| inicio + i)
-                .unwrap_or(fonte.len());
-            let assinatura = &fonte[inicio..assinatura_fim];
+    fn tabela_curada_cobre_os_24_comandos_e_lib_registra_todos() {
+        let comandos = comandos_curados();
+        assert_eq!(comandos.len(), 24, "tabela deve listar os 24 comandos curados");
+        let mut nomes: Vec<&str> = comandos.iter().map(|item| item.comando).collect();
+        nomes.sort_unstable();
+        nomes.dedup();
+        assert_eq!(nomes.len(), 24, "nomes de comando duplicados na tabela");
+        assert_eq!(
+            comandos.iter().filter(|item| item.f4_f5).count(),
+            7,
+            "F4/F5 cobrem pacote (3), adoção (3) e casca_copia_config_gravar"
+        );
+        let lib = include_str!("lib.rs");
+        for curado in &comandos {
+            let registro = format!("{}::{},", curado.modulo, curado.comando);
             assert!(
-                !assinatura.contains("dir_casca") && !assinatura.contains("dir_curso"),
-                "{comando}: assinatura ainda aceita caminho livre: {assinatura}"
-            );
-            assert!(
-                assinatura.contains("webview"),
-                "{comando}: assinatura sem a webview injetada: {assinatura}"
-            );
-            assert!(
-                assinatura.contains("curso_id"),
-                "{comando}: assinatura sem curso_id: {assinatura}"
-            );
-            let corpo_fim = fonte[inicio..]
-                .find('}')
-                .map(|i| inicio + i)
-                .unwrap_or(fonte.len());
-            let corpo = &fonte[inicio..corpo_fim];
-            assert!(
-                corpo.contains("garantir_remetente(&webview, comando)"),
-                "{comando}: não chama garantir_remetente como primeira guarda"
+                lib.contains(&registro),
+                "lib.rs sem registro do comando curado: {registro}"
             );
         }
     }
 
     #[test]
+    fn comandos_curados_das_f1_f2_f3_f6_chamam_guarda_primeiro_e_sem_parametros_livres() {
+        let total = validar_grupo(false).expect("contrato curado F1/F2/F3/F6 inválido");
+        assert_eq!(total, 17, "tabela F1/F2/F3/F6 deve cobrir 17 comandos");
+    }
+
+    #[test]
+    fn comandos_curados_das_f4_f5_chamam_guarda_primeiro_e_sem_parametros_livres() {
+        let fontes_f4_f5 = ["pacote.rs", "adocao.rs", "copia.rs"];
+        let integrados = fontes_f4_f5
+            .iter()
+            .any(|arquivo| fonte_do_modulo(arquivo).contains("garantir_remetente"));
+        let comandos: Vec<ComandoCurado> = comandos_curados()
+            .into_iter()
+            .filter(|item| item.f4_f5)
+            .collect();
+        assert_eq!(comandos.len(), 7);
+        if !integrados {
+            // A base d212e37d (F6b) antecede F4/F5 no trem IPC (branches
+            // t3/ipc-f4-pacote e t3/ipc-f5-adocao). Enquanto elas não estão
+            // na base, confirma que o contrato legado continua inteiro (sem
+            // integração parcial); com F4/F5 no topo do trem, a mesma tabela
+            // valida os sete comandos sem pular nada.
+            for curado in &comandos {
+                let fonte = fonte_do_modulo(curado.arquivo);
+                let (assinatura, _) = encontrar_comando(fonte, curado.comando)
+                    .unwrap_or_else(|erro| panic!("{erro}"));
+                assert!(
+                    !assinatura.contains("webview"),
+                    "{}: contrato F4/F5 parcialmente presente; validar em vez de pular: {}",
+                    curado.comando,
+                    normalizar_espacos(assinatura)
+                );
+            }
+            return;
+        }
+        for curado in &comandos {
+            let fonte = fonte_do_modulo(curado.arquivo);
+            validar_fonte(
+                fonte,
+                curado.comando,
+                &curado.obrigatorios,
+                &curado.proibidos,
+            )
+            .unwrap_or_else(|erro| panic!("{erro}"));
+        }
+    }
+
+    fn comando_sintetico(parametros: &str, corpo: &str) -> String {
+        format!(
+            "#[tauri::command]\npub fn casca_exemplo({parametros}) -> Result<(), String> {{\n{corpo}\n}}\n"
+        )
+    }
+
+    #[test]
+    fn validador_estrutural_reprova_comando_sem_guarda_ou_fora_de_primeiro() {
+        let obrigatorios = [
+            "estado: tauri::State<'_, crate::EstadoConfig>",
+            "webview: tauri::Webview",
+            "token: String",
+        ];
+        let proibidos = [
+            "dir_casca",
+            "dirCasca",
+            "dir_curso",
+            "plano",
+            "parent_dir",
+            "materiais_dir",
+            "stagingPath",
+        ];
+        let parametros = "estado: tauri::State<'_, crate::EstadoConfig>, webview: tauri::Webview, token: String";
+        let corpo_variavel = "    let comando = \"casca_exemplo\";\n    crate::remetente::garantir_remetente(&webview, comando)?;\n    if token.is_empty() { return Err(\"}\".to_string()); }\n    Ok(())";
+        let fonte_valida = comando_sintetico(parametros, corpo_variavel);
+        assert!(
+            validar_fonte(&fonte_valida, "casca_exemplo", &obrigatorios, &proibidos).is_ok(),
+            "comando sintético curado deve passar"
+        );
+        let fonte_literal = comando_sintetico(
+            parametros,
+            "    crate::remetente::garantir_remetente(&webview, \"casca_exemplo\")?;\n    Ok(())",
+        );
+        assert!(validar_fonte(&fonte_literal, "casca_exemplo", &obrigatorios, &proibidos).is_ok());
+        let fonte_com_comentario = comando_sintetico(
+            parametros,
+            "    // guarda primeiro\n    crate::remetente::garantir_remetente(&webview, \"casca_exemplo\")?;\n    Ok(())",
+        );
+        assert!(validar_fonte(&fonte_com_comentario, "casca_exemplo", &obrigatorios, &proibidos).is_ok());
+        for (rotulo, corpo) in [
+            ("sem guarda", "    Ok(())"),
+            (
+                "depois do estado",
+                "    let _ = &estado;\n    crate::remetente::garantir_remetente(&webview, comando)?;\n    Ok(())",
+            ),
+            (
+                "depois de disco",
+                "    let _ = std::fs::metadata(\".\");\n    crate::remetente::garantir_remetente(&webview, comando)?;\n    Ok(())",
+            ),
+            (
+                "let comando errado",
+                "    let comando = \"outro\";\n    crate::remetente::garantir_remetente(&webview, comando)?;\n    Ok(())",
+            ),
+            (
+                "literal errado",
+                "    crate::remetente::garantir_remetente(&webview, \"outro\")?;\n    Ok(())",
+            ),
+            (
+                "outra instrucao depois de let comando",
+                "    let comando = \"casca_exemplo\";\n    let _ = &estado;\n    crate::remetente::garantir_remetente(&webview, comando)?;\n    Ok(())",
+            ),
+        ] {
+            let fonte = comando_sintetico(parametros, corpo);
+            let erro = validar_fonte(&fonte, "casca_exemplo", &obrigatorios, &proibidos)
+                .expect_err(rotulo);
+            assert!(
+                erro.contains("casca_exemplo"),
+                "{rotulo}: erro sem comando: {erro}"
+            );
+            assert!(
+                erro.contains("primeira instrução") || erro.contains("instrução seguinte"),
+                "{rotulo}: erro sem ordem da guarda: {erro}"
+            );
+        }
+    }
+
+    #[test]
+    fn validador_reprova_parametro_proibido_ausente_ou_fora_do_contrato() {
+        let obrigatorios = [
+            "estado: tauri::State<'_, crate::EstadoConfig>",
+            "webview: tauri::Webview",
+            "token: String",
+        ];
+        let proibidos = [
+            "dir_casca",
+            "dirCasca",
+            "dir_curso",
+            "plano",
+            "parent_dir",
+            "materiais_dir",
+            "stagingPath",
+        ];
+        let parametros = "estado: tauri::State<'_, crate::EstadoConfig>, webview: tauri::Webview, token: String";
+        let corpo = "    crate::remetente::garantir_remetente(&webview, \"casca_exemplo\")?;\n    Ok(())";
+        assert!(validar_fonte(
+            &comando_sintetico(parametros, corpo),
+            "casca_exemplo",
+            &obrigatorios,
+            &proibidos
+        )
+        .is_ok());
+        for proibido in [
+            "dir_casca: String",
+            "dirCasca: String",
+            "dir_curso: String",
+            "plano: String",
+            "parent_dir: String",
+            "materiais_dir: String",
+            "stagingPath: String",
+        ] {
+            let fonte = comando_sintetico(&format!("{parametros}, {proibido}"), corpo);
+            let erro = validar_fonte(&fonte, "casca_exemplo", &obrigatorios, &proibidos)
+                .expect_err(proibido);
+            assert!(
+                erro.contains("proibido"),
+                "{proibido}: esperado erro de proibido: {erro}"
+            );
+        }
+        for (params, esperado) in [
+            (
+                "estado: tauri::State<'_, crate::EstadoConfig>, token: String",
+                "webview",
+            ),
+            (
+                "estado: tauri::State<'_, crate::EstadoConfig>, webview: tauri::Webview",
+                "token",
+            ),
+            (
+                "webview: tauri::Webview, token: String",
+                "estado",
+            ),
+        ] {
+            let fonte = comando_sintetico(params, corpo);
+            let erro = validar_fonte(&fonte, "casca_exemplo", &obrigatorios, &proibidos)
+                .expect_err(esperado);
+            assert!(
+                erro.contains(esperado),
+                "{esperado}: erro inesperado: {erro}"
+            );
+        }
+        let fonte_extra = comando_sintetico(&format!("{parametros}, extra: String"), corpo);
+        let erro = validar_fonte(&fonte_extra, "casca_exemplo", &obrigatorios, &proibidos)
+            .expect_err("extra");
+        assert!(
+            erro.contains("fora do contrato curado"),
+            "parâmetro extra deve reprovar: {erro}"
+        );
+        assert_eq!(
+            parametros_da_assinatura(
+                "pub fn casca_exemplo(estado: tauri::State<'_, crate::EstadoConfig>, webview: tauri::Webview, token: String)"
+            ),
+            vec!["estado", "webview", "token"],
+            "vírgula dentro de genérico não separa parâmetros"
+        );
+    }
+
+    #[test]
+    fn casca_primeira_preparar_aplica_garantir_remetente_antes_de_preparar() {
+        validar_comando_por_nome("casca_primeira_preparar")
+            .unwrap_or_else(|erro| panic!("{erro}"));
+        let fonte = include_str!("config.rs");
+        let (_, corpo) =
+            encontrar_comando(fonte, "casca_primeira_preparar").expect("comando presente");
+        assert!(
+            corpo.contains("preparar_pasta("),
+            "casca_primeira_preparar deve delegar a preparar_pasta: {corpo}"
+        );
+    }
+
+    #[test]
+    fn comandos_da_f2_chamam_guarda_e_nao_recebem_caminho_livre() {
+        for comando in [
+            "casca_curso_material_gravar",
+            "casca_curso_material_apagar",
+            "casca_livre_material_copiar",
+        ] {
+            validar_comando_por_nome(comando).unwrap_or_else(|erro| panic!("{erro}"));
+        }
+    }
+
+    #[test]
     fn comandos_da_f3_diario_chamam_guarda_e_nao_recebem_caminho_livre() {
-        let diario = include_str!("promocao_diario.rs");
-        let promocao = include_str!("promocao.rs");
         for comando in [
             "casca_livre_diario_abrir",
             "casca_livre_diario_marcar",
@@ -295,66 +1289,26 @@ mod testes {
             "casca_livre_diario_concluir",
             "casca_livre_diarios_listar",
         ] {
-            let inicio = diario
-                .find(&format!("pub fn {comando}("))
-                .unwrap_or_else(|| panic!("comando {comando} ausente em promocao_diario.rs"));
-            let assinatura_fim = diario[inicio..]
-                .find('{')
-                .map(|i| inicio + i)
-                .unwrap_or(diario.len());
-            let assinatura = &diario[inicio..assinatura_fim];
-            for proibido in ["dir_casca", "dirCasca", "caminho", "ArquivoDiario", "plano"] {
-                assert!(
-                    !assinatura.contains(proibido),
-                    "{comando}: assinatura ainda aceita {proibido}: {assinatura}"
-                );
-            }
-            for obrigatorio in ["estado: tauri::State", "webview: tauri::Webview"] {
-                assert!(
-                    assinatura.contains(obrigatorio),
-                    "{comando}: assinatura sem {obrigatorio}: {assinatura}"
-                );
-            }
-            if comando == "casca_livre_diario_abrir" {
-                assert!(
-                    assinatura.contains("token: String") && assinatura.contains("arquivos: Vec<RotuloDiario>"),
-                    "{comando}: esperado token e Vec<RotuloDiario>: {assinatura}"
-                );
-            } else if comando == "casca_livre_diarios_listar" {
-                assert!(
-                    !assinatura.contains("token"),
-                    "{comando}: listar não recebe token: {assinatura}"
-                );
-            } else {
-                assert!(
-                    assinatura.contains("token: String"),
-                    "{comando}: assinatura sem token: {assinatura}"
-                );
-            }
-            let corpo_fim = diario[inicio..]
-                .find("\n}\n")
-                .map(|i| inicio + i)
-                .unwrap_or(diario.len());
-            let corpo = &diario[inicio..corpo_fim];
-            let pos_guarda = corpo
-                .find("garantir_remetente(&webview, comando)")
-                .unwrap_or_else(|| panic!("{comando}: não chama garantir_remetente: {corpo}"));
-            let pos_estado = corpo
-                .find("casca_dir_do_estado(&estado, comando)")
-                .unwrap_or_else(|| panic!("{comando}: não lê o diretório do estado do host: {corpo}"));
-            assert!(
-                pos_guarda < pos_estado,
-                "{comando}: a guarda de remetente deve vir antes do estado/leitura de disco: {corpo}"
-            );
+            validar_comando_por_nome(comando).unwrap_or_else(|erro| panic!("{erro}"));
         }
+        let promocao = include_str!("promocao.rs");
         let inicio = promocao
             .find("pub struct RotuloDiario")
             .expect("RotuloDiario presente em promocao.rs");
-        let fim = promocao[inicio..].find('}').map(|i| inicio + i).unwrap_or(promocao.len());
+        let fim = promocao[inicio..]
+            .find('}')
+            .map(|i| inicio + i)
+            .unwrap_or(promocao.len());
         let campos = &promocao[inicio..fim];
         assert!(campos.contains("pub rotulo: String"), "{campos}");
-        assert!(!campos.contains("caminho"), "RotuloDiario não pode carregar caminho: {campos}");
-        assert!(!promocao.contains("ArquivoDiario"), "ArquivoDiario antigo deveria ter saído");
+        assert!(
+            !campos.contains("caminho"),
+            "RotuloDiario não pode carregar caminho: {campos}"
+        );
+        assert!(
+            !promocao.contains("ArquivoDiario"),
+            "ArquivoDiario antigo deveria ter saído"
+        );
     }
 
     /// Recorta só a lista de parâmetros da assinatura do comando, entre o
@@ -544,70 +1498,14 @@ mod testes {
 
     #[test]
     fn comando_f6b_listar_planos_chama_guarda_primeiro_e_nao_recebe_caminho_livre() {
+        validar_comando_por_nome("casca_livre_promover_listar")
+            .unwrap_or_else(|erro| panic!("{erro}"));
         let promocao = include_str!("promocao.rs");
-        let lib = include_str!("lib.rs");
-        let comando = "casca_livre_promover_listar";
-        let inicio = promocao
-            .find(&format!("pub fn {comando}("))
-            .unwrap_or_else(|| panic!("comando {comando} ausente em promocao.rs"));
-        let corpo_inicio = promocao[inicio..]
-            .find('{')
-            .map(|i| inicio + i)
-            .unwrap_or_else(|| panic!("{comando} sem corpo"));
-        let assinatura = &promocao[inicio..corpo_inicio];
-        for obrigatorio in [
-            "estado: tauri::State<'_, crate::EstadoConfig>",
-            "webview: tauri::Webview",
-        ] {
-            assert!(
-                assinatura.contains(obrigatorio),
-                "{comando}: assinatura sem {obrigatorio}: {assinatura}"
-            );
-        }
-        for proibido in [
-            "dir_casca",
-            "dirCasca",
-            "token",
-            "plano",
-            "caminho",
-            "parent_dir",
-            "sessao_id",
-            "staging",
-        ] {
-            assert!(
-                !assinatura.contains(proibido),
-                "{comando}: assinatura aceita {proibido}: {assinatura}"
-            );
-        }
-        let pos_guarda = promocao[corpo_inicio..]
-            .find("crate::remetente::garantir_remetente(&webview, comando)?;")
-            .map(|i| corpo_inicio + i)
-            .unwrap_or_else(|| panic!("{comando}: não chama garantir_remetente"));
-        let prefixo = promocao[corpo_inicio + 1..pos_guarda].trim();
-        assert_eq!(
-            prefixo,
-            format!("let comando = \"{comando}\";"),
-            "{comando}: a guarda de remetente deve ser a primeira instrução depois de `let comando`"
-        );
-        let pos_estado = promocao[corpo_inicio..]
-            .find("crate::casca_dir_do_estado(&estado, comando)?;")
-            .map(|i| corpo_inicio + i)
-            .unwrap_or_else(|| panic!("{comando}: não lê o diretório do estado do host"));
+        let (_, corpo) = encontrar_comando(promocao, "casca_livre_promover_listar")
+            .expect("comando presente");
         assert!(
-            pos_guarda < pos_estado,
-            "{comando}: a guarda deve vir antes do estado/leitura de disco"
-        );
-        let pos_nucleo = promocao[corpo_inicio..]
-            .find("listar_planos_em(Path::new(&dir_host))")
-            .map(|i| corpo_inicio + i)
-            .unwrap_or_else(|| panic!("{comando}: não chama o núcleo listar_planos_em"));
-        assert!(
-            pos_estado < pos_nucleo,
-            "{comando}: núcleo listar_planos_em deve receber o diretório derivado do estado"
-        );
-        assert!(
-            lib.contains("promocao::casca_livre_promover_listar,"),
-            "lib.rs sem promocao::casca_livre_promover_listar,"
+            corpo.contains("listar_planos_em("),
+            "casca_livre_promover_listar deve chamar listar_planos_em: {corpo}"
         );
     }
 }
