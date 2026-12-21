@@ -2972,24 +2972,21 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   },
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
   escolherPastaPromocao: async () => {
-    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?'}));
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?', campo: 'promocao'}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
-  tokenPromocao: () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''),
   novoCursoId: () => crypto.randomUUID(),
   prepararPromocao: (/** @type {any} */ pedido) => invoke('casca_livre_promover_preparar', {
-    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, parentDir: pedido.parentDir,
-    nomePastaBase: pedido.nomePastaBase, token: pedido.token, materiais: pedido.materiais,
+    sessaoId: pedido.sessaoId, parentDir: pedido.parentDir,
+    nomePastaBase: pedido.nomePastaBase, materiais: pedido.materiais,
   }),
-  commitPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_commit', {
-    dirCasca: configCasca?.dir || '', sessaoId: plano.sessaoId || livreSessoes.ativo()?.id || '', plano,
-  }),
-  desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
-    dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
-  }),
+  lerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_plano', {token}),
+  commitPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_commit', {token}),
+  desfazerPromocaoDisco: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token}),
   lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
-  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
-  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
+  conferirPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_conferir', {token}),
+  devolverPalcoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_devolver', {token}),
+  esquecerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_esquecer', {token}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),

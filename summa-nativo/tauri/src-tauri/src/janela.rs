@@ -1364,6 +1364,10 @@ pub(crate) fn registrar_concessao_escolha(
         concessoes.entregar_pasta_primeira(caminho);
         return;
     }
+    if tipo == "pasta" && campo == Some("promocao") {
+        concessoes.conceder_pasta_fluxo("promocao", caminho);
+        return;
+    }
     if tipo == "xopp" {
         concessoes.conceder_xopp(caminho);
         return;

@@ -12,7 +12,7 @@
 //! confiáveis do host escrevem neste estado.
 
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -24,6 +24,7 @@ struct ConjuntosConcessao {
     soltos_reais_pdf: HashSet<PathBuf>,
     xopp: HashSet<PathBuf>,
     pastas_primeira: HashSet<PathBuf>,
+    pastas_fluxo: HashMap<String, HashSet<PathBuf>>,
 }
 
 /* `Arc` interno: o ouvinte Ambitus recebe uma cópia do mesmo estado vivo sem
@@ -150,6 +151,48 @@ impl EstadoConcessoes {
             .pastas_primeira
             .contains(&normalizado)
             .then_some(normalizado)
+    }
+
+    /// Registra uma pasta entregue por fluxo próprio do diálogo nativo
+    /// (`casca_escolher` com `campo`: `"promocao"`, ...). Caminhos relativos,
+    /// vazios, com NUL ou não canonicalizáveis são ignorados (fail-closed).
+    pub fn conceder_pasta_fluxo(&self, fluxo: &str, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        if fluxo.trim().is_empty() {
+            return None;
+        }
+        let bruto = caminho.as_ref().to_str()?;
+        let normalizado = normalizar_pasta_tolerante(bruto)?;
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos
+            .pastas_fluxo
+            .entry(fluxo.to_string())
+            .or_default()
+            .insert(normalizado.clone());
+        Some(normalizado)
+    }
+
+    /// `caminho` normalizado é exatamente uma das pastas entregues no fluxo.
+    pub fn pasta_fluxo_autorizada(&self, fluxo: &str, caminho: impl AsRef<Path>) -> bool {
+        let Some(bruto) = caminho.as_ref().to_str() else {
+            return false;
+        };
+        let Some(normalizado) = normalizar_pasta_tolerante(bruto) else {
+            return false;
+        };
+        self.pasta_fluxo_contem(fluxo, &normalizado)
+    }
+
+    /// Confere um caminho já normalizado contra o conjunto do fluxo.
+    pub(crate) fn pasta_fluxo_contem(&self, fluxo: &str, normalizado: &Path) -> bool {
+        self.0
+            .lock()
+            .map(|conjuntos| {
+                conjuntos
+                    .pastas_fluxo
+                    .get(fluxo)
+                    .is_some_and(|pastas| pastas.contains(normalizado))
+            })
+            .unwrap_or(false)
     }
 
     pub fn conceder_biblioteca_pdf(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {

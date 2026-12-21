@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA=' 'wasm-unsafe-eval' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA=' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yW5l77ompnc4n6KtzWEwJ6u58C0H6MipNqPMwB88FCo=' 'wasm-unsafe-eval' 'sha256-yW5l77ompnc4n6KtzWEwJ6u58C0H6MipNqPMwB88FCo=' 'sha256-yW5l77ompnc4n6KtzWEwJ6u58C0H6MipNqPMwB88FCo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -22567,9 +22567,10 @@ function criarSessoesLivres(deps) {
 /** @typedef {{existe: boolean, pasta: boolean}} AlvoPromocao `pasta` só é verdadeiro para pasta comum, sem link */
 
 /**
- * Deps de I/O: `lerAlvoPromocao` (lança quando a leitura falha: só "não
- * existe" vira ausência), `conferirPlanoPromocao`, `commitPromocao`,
- * `devolverPalcoPromocao`, `desfazerPromocaoDisco` e `agoraIso`.
+ * Deps de I/O por token do host: `lerAlvoPromocao` (lança quando a leitura
+ * falha: só "não existe" vira ausência), `conferirPlanoPromocao`,
+ * `commitPromocao`, `devolverPalcoPromocao`, `desfazerPromocaoDisco`,
+ * `esquecerPlanoPromocao` e `agoraIso`.
  * @param {any} sessoes @param {any} deps
  */
 function criarPromocaoStoreLivre(sessoes, deps) {
@@ -22612,8 +22613,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function abrirCommit(sessaoId, plano, materia) {
     const {palco, pasta} = await lerAlvosDoPlano(plano);
     if (pasta.existe) {
-      try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
+      try { await deps.desfazerPromocaoDisco(plano.token); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
       await sessoes.gravarPromocao(sessaoId, null);
+      await deps.esquecerPlanoPromocao?.(plano.token);
       throw new ErroLivre('COLLISION', mensagemLivre('err.freews.destAppeared'));
     }
     if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.stagingGone'));
@@ -22631,6 +22633,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (palco.existe || pasta.existe) return plano;
     await sessoes.gravarPromocao(sessaoId, null);
+    await deps.esquecerPlanoPromocao?.(plano.token);
     throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.noStagingNoDest'));
   }
 
@@ -22645,7 +22648,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     try {
       await sessoes.gravarPromocao(sessaoId, recibo);
     } catch (erro) {
-      try { await deps.devolverPalcoPromocao(plano); }
+      try { await deps.devolverPalcoPromocao(plano.token); }
       catch (volta) {
         throw new ErroLivre('ROLLBACK', `falha ao gravar o recibo e ao devolver a pasta: ${textoDoErro(volta)}`);
       }
@@ -22667,12 +22670,12 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
     conferirDonoDaMateria(sessaoId, courseId);
-    await deps.conferirPlanoPromocao(plano);
+    await deps.conferirPlanoPromocao(plano.token);
     const materia = {cursoId: courseId || plano.courseId || '', nomeCurso: courseName.trim() || plano.courseName || ''};
     const aberto = plano.status === 'prepared'
       ? await abrirCommit(sessaoId, plano, materia)
       : await retomarCommit(sessaoId, plano);
-    await deps.commitPromocao(aberto);
+    await deps.commitPromocao(aberto.token);
     return await gravarRecibo(sessaoId, aberto);
   }
 
@@ -22684,8 +22687,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function desfazerPromocaoStore(sessaoId) {
     const plano = exigirRegistro(sessaoId).promotion;
     if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
-    await deps.desfazerPromocaoDisco(plano);
+    await deps.desfazerPromocaoDisco(plano.token);
     await sessoes.gravarPromocao(sessaoId, null);
+    await deps.esquecerPlanoPromocao?.(plano.token);
     return {rolledBack: true};
   }
 
@@ -22702,9 +22706,10 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (palco.existe && (pasta.existe || !palco.pasta)) return {state: 'conflict', promotion: plano};
     if (!palco.existe && !pasta.existe) {
       await sessoes.gravarPromocao(sessaoId, null);
+      await deps.esquecerPlanoPromocao?.(plano.token);
       return {state: 'cancelled', promotion: plano};
     }
-    try { await deps.commitPromocao(plano); }
+    try { await deps.commitPromocao(plano.token); }
     catch { return {state: 'conflict', promotion: plano}; }
     const registro = await sessoes.gravarPromocao(sessaoId, {
       ...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso(),
@@ -23454,17 +23459,18 @@ function criarMateriaisLivres(sessoes, deps) {
       const tituloAtual = sessoes.buscar(registro.id) || comTitulo;
       const parentDir = await deps.escolherPastaPromocao();
       if (!parentDir) return {cancelled: true};
-      const token = String(deps.tokenPromocao());
       const cursoId = String(deps.novoCursoId());
       const plano = await deps.prepararPromocao({
         sessaoId: registro.id,
         parentDir: String(parentDir),
         nomePastaBase: slugPastaLivre(nome),
-        token,
         materiais: tituloAtual.materials.map((/** @type {any} */ material) => ({
-          name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
+          name: material.name, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      /* O token nasce no Rust junto do plano host (`planos/<token>.json`);
+         o diário do mesmo token é o que o `concluir` usa para limpar o plano. */
+      const token = String(plano.token);
       const materialMap = new Map();
       registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
         const staged = plano.materials[index];
@@ -42945,24 +42951,21 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   },
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
   escolherPastaPromocao: async () => {
-    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?'}));
+    const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?', campo: 'promocao'}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
-  tokenPromocao: () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''),
   novoCursoId: () => crypto.randomUUID(),
   prepararPromocao: (/** @type {any} */ pedido) => invoke('casca_livre_promover_preparar', {
-    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, parentDir: pedido.parentDir,
-    nomePastaBase: pedido.nomePastaBase, token: pedido.token, materiais: pedido.materiais,
+    sessaoId: pedido.sessaoId, parentDir: pedido.parentDir,
+    nomePastaBase: pedido.nomePastaBase, materiais: pedido.materiais,
   }),
-  commitPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_commit', {
-    dirCasca: configCasca?.dir || '', sessaoId: plano.sessaoId || livreSessoes.ativo()?.id || '', plano,
-  }),
-  desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
-    dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
-  }),
+  lerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_plano', {token}),
+  commitPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_commit', {token}),
+  desfazerPromocaoDisco: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token}),
   lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
-  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
-  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
+  conferirPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_conferir', {token}),
+  devolverPalcoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_devolver', {token}),
+  esquecerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_esquecer', {token}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),

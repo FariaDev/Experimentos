@@ -9,7 +9,7 @@
 //! guardas de caminho, a cópia verificada por sha256 e o rename atômico.
 
 use serde::{Deserialize, Serialize};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::promocao_alvos::lstat_ou_ausente;
@@ -21,15 +21,24 @@ use crate::livre::{
 
 /// Prefixo do palco da promoção (o `STAGING_PREFIX` fiel).
 const PREFIXO_PALCO: &str = ".mesa-free-staging-";
+/// Raiz host-owned das promoções (mesma do diário da F3/A1).
+pub(crate) const PASTA_PROMOCOES: &str = "free-promotions";
+/// Subpasta dos planos canônicos por token (F6/A2).
+pub(crate) const PASTA_PLANOS: &str = "planos";
+/// Teto do plano JSON no host (materiais nomeados até 4096 bytes e 500 itens).
+const MAX_PLANO_BYTES: usize = 16 * 1024 * 1024;
 /// Tentativas de nome candidato (o `MAX_ATTEMPTS` fiel:
 /// `free-workspace-record.cjs:26` = 500, nos laços da promoção e da cópia).
 const MAX_TENTATIVAS: usize = 500;
 
 /// Um material do plano: nome simples, caminho gerenciado, tamanho e hash.
+/// O `path` do renderer é ignorado no preparo; o plano do host grava o
+/// caminho canônico gerenciado em `<casca>/free/<sessao>/materials/`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaterialPlano {
     pub name: String,
+    #[serde(default)]
     pub path: String,
     pub bytes: u64,
     pub sha256: String,
@@ -106,6 +115,11 @@ fn nome_candidato_pasta(base: &str, tentativa: usize) -> String {
 
 /// Pai da pasta nova conferido: absoluto e pasta real (o `assertParentDir` fiel).
 fn pai_conferido(parent_dir: &str, comando: &str) -> Result<PathBuf, String> {
+    if parent_dir.contains('\0') {
+        return Err(format!(
+            "{comando}: recebido parentDir {parent_dir:?}; esperado caminho absoluto de uma pasta existente."
+        ));
+    }
     let bruto = Path::new(parent_dir.trim());
     if !bruto.is_absolute() {
         return Err(format!(
@@ -121,6 +135,437 @@ fn pai_conferido(parent_dir: &str, comando: &str) -> Result<PathBuf, String> {
         ));
     }
     Ok(canonico)
+}
+
+/// Token novo do host: 12 bytes de `getrandom` → 24 hex minúsculos (o
+/// `crypto.randomBytes(12).toString('hex')` fiel, `free-workspace-promotion.cjs:78`).
+fn token_novo(comando: &str) -> Result<String, String> {
+    let mut bytes = [0u8; 12];
+    getrandom::fill(&mut bytes)
+        .map_err(|_| format!("{comando}: gerar token aleatório falhou."))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Diretório da casca do host: absoluto, não vazio, sem NUL (fail-closed).
+fn validar_dir_host(dir_host: &Path, comando: &str) -> Result<(), String> {
+    let valido = !dir_host.as_os_str().is_empty()
+        && dir_host.is_absolute()
+        && dir_host.to_str().is_some_and(|texto| !texto.contains('\0'));
+    if !valido {
+        return Err(format!(
+            "{comando}: recebido caminho da casca {:?}; esperado a pasta isolada do host absoluta.",
+            dir_host.display()
+        ));
+    }
+    Ok(())
+}
+
+/// Caminho do plano do token sob `<casca>/free-promotions/planos/`.
+fn caminho_plano_host(dir_host: &Path, token: &str, comando: &str) -> Result<PathBuf, String> {
+    if !token_valido(token) {
+        return Err(format!(
+            "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
+        ));
+    }
+    validar_dir_host(dir_host, comando)?;
+    Ok(dir_host
+        .join(PASTA_PROMOCOES)
+        .join(PASTA_PLANOS)
+        .join(format!("{token}.json")))
+}
+
+/// Confere que `<casca>/free-promotions` e `planos/` são pastas comuns (sem
+/// link simbólico); cria-as só quando ausentes. Devolve a pasta `planos`.
+fn garantir_pasta_planos(dir_host: &Path, comando: &str) -> Result<PathBuf, String> {
+    validar_dir_host(dir_host, comando)?;
+    let raiz = dir_host.join(PASTA_PROMOCOES);
+    match std::fs::symlink_metadata(&raiz) {
+        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(format!(
+                "{comando}: {} não é pasta comum; esperado a raiz de promoções do host.",
+                raiz.display()
+            ));
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            std::fs::create_dir(&raiz).map_err(|e| {
+                format!("{comando}: criar {} falhou: {e}", raiz.display())
+            })?;
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                raiz.display()
+            ));
+        }
+    }
+    let planos = raiz.join(PASTA_PLANOS);
+    match std::fs::symlink_metadata(&planos) {
+        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(format!(
+                "{comando}: {} não é pasta comum; esperado a pasta de planos do host.",
+                planos.display()
+            ));
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            std::fs::create_dir(&planos).map_err(|e| {
+                format!("{comando}: criar {} falhou: {e}", planos.display())
+            })?;
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                planos.display()
+            ));
+        }
+    }
+    Ok(planos)
+}
+
+/// Valida o `parent_dir` do plano host: absoluto, sem NUL e sem `.`/`..`
+/// (o preparo grava o canônico; plano adulterado com travessia é recusado).
+fn validar_parent_dir_plano(parent_dir: &str, comando: &str) -> Result<(), String> {
+    use std::path::Component;
+    let caminho = Path::new(parent_dir);
+    let valido = !parent_dir.trim().is_empty()
+        && !parent_dir.contains('\0')
+        && caminho.is_absolute()
+        && !caminho.components().any(|c| matches!(c, Component::CurDir | Component::ParentDir));
+    if !valido {
+        return Err(format!(
+            "{comando}: plano inválido: parentDir {parent_dir:?}; esperado caminho absoluto sem travessia."
+        ));
+    }
+    Ok(())
+}
+
+/// Valida o JSON do plano carregado do host: versão, token do arquivo,
+/// status fechado, nome da pasta, contenção lexical do palco/destino sob o
+/// pai e campos de cada material. Nunca segue os caminhos para I/O.
+fn validar_plano_host(plano: &PlanoPromocao, token_esperado: &str, comando: &str) -> Result<(), String> {
+    if plano.versao != 1 {
+        return Err(format!(
+            "{comando}: plano inválido: versao {}; esperado 1.",
+            plano.versao
+        ));
+    }
+    if !token_valido(&plano.token) || plano.token != token_esperado {
+        return Err(format!(
+            "{comando}: plano inválido: token {:?}; esperado {token_esperado:?}.",
+            plano.token
+        ));
+    }
+    if !matches!(plano.status.as_str(), "prepared" | "committing" | "promoted") {
+        return Err(format!(
+            "{comando}: plano inválido: status {:?}; esperado \"prepared\", \"committing\" ou \"promoted\".",
+            plano.status
+        ));
+    }
+    if !nome_pasta_valido(&plano.folder_name) {
+        return Err(format!(
+            "{comando}: plano inválido: folderName {:?}; esperado nome de pasta simples.",
+            plano.folder_name
+        ));
+    }
+    validar_parent_dir_plano(&plano.parent_dir, comando)?;
+    let pai = Path::new(&plano.parent_dir);
+    let pasta = Path::new(&plano.folder_path);
+    let pasta_ok = !plano.folder_path.contains('\0')
+        && pasta.is_absolute()
+        && pasta.parent() == Some(pai)
+        && pasta
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n == plano.folder_name.as_str());
+    if !pasta_ok {
+        return Err("caminho escapa da pasta autorizada".to_string());
+    }
+    let palco = Path::new(&plano.staging_path);
+    let nome_palco_esperado = format!("{PREFIXO_PALCO}{}", plano.token);
+    let palco_ok = !plano.staging_path.contains('\0')
+        && palco.is_absolute()
+        && palco.parent() == Some(pai)
+        && palco
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n == nome_palco_esperado.as_str());
+    if !palco_ok {
+        return Err("staging fora da pasta autorizada".to_string());
+    }
+    if plano.materiais.len() > 500 {
+        return Err(format!(
+            "{comando}: plano inválido: {} materiais; esperado no máximo 500.",
+            plano.materiais.len()
+        ));
+    }
+    for material in &plano.materiais {
+        if !nome_material_valido(&material.name) {
+            return Err(format!(
+                "{comando}: plano inválido: material {:?}; esperado nome de arquivo .pdf simples.",
+                material.name
+            ));
+        }
+        if material.bytes == 0 || material.bytes > MAX_MATERIAL_BYTES as u64 {
+            return Err(format!(
+                "{comando}: plano inválido: material {} com {} bytes; esperado 1..={MAX_MATERIAL_BYTES}.",
+                material.name, material.bytes
+            ));
+        }
+        if material.sha256.len() != 64
+            || !material.sha256.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            return Err(format!(
+                "{comando}: plano inválido: material {} com sha256 fora do molde de 64 hex.",
+                material.name
+            ));
+        }
+        if material.path.contains('\0') {
+            return Err(format!(
+                "{comando}: plano inválido: material {} com caminho inválido.",
+                material.name
+            ));
+        }
+    }
+    if plano.at.contains('\0') || plano.course_id.contains('\0') || plano.course_name.contains('\0') {
+        return Err(format!(
+            "{comando}: plano inválido: campo textual com NUL."
+        ));
+    }
+    Ok(())
+}
+
+/// Lê o plano host do token com validação completa (symlink, arquivo comum,
+/// teto, JSON e campos). Token inválido/desconhecido ou plano adulterado
+/// devolve erro nomeado sem escrever nada.
+pub(crate) fn ler_plano_host(
+    dir_host: &Path,
+    token: &str,
+    comando: &str,
+) -> Result<PlanoPromocao, String> {
+    if !token_valido(token) {
+        return Err(format!(
+            "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
+        ));
+    }
+    validar_dir_host(dir_host, comando)?;
+    let nao_encontrado = |comando: &str| {
+        format!(
+            "{comando}: plano da promoção {token:?} não encontrado no host; esperado <casca>/free-promotions/planos/<token>.json."
+        )
+    };
+    let raiz = dir_host.join(PASTA_PROMOCOES);
+    let meta_raiz = match std::fs::symlink_metadata(&raiz) {
+        Ok(meta) => meta,
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Err(nao_encontrado(comando));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                raiz.display()
+            ));
+        }
+    };
+    if meta_raiz.file_type().is_symlink() || !meta_raiz.is_dir() {
+        return Err(format!(
+            "{comando}: {} não é pasta comum; esperado a raiz de promoções do host.",
+            raiz.display()
+        ));
+    }
+    let planos = raiz.join(PASTA_PLANOS);
+    let meta_planos = match std::fs::symlink_metadata(&planos) {
+        Ok(meta) => meta,
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Err(nao_encontrado(comando));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                planos.display()
+            ));
+        }
+    };
+    if meta_planos.file_type().is_symlink() || !meta_planos.is_dir() {
+        return Err(format!(
+            "{comando}: {} não é pasta comum; esperado a pasta de planos do host.",
+            planos.display()
+        ));
+    }
+    let caminho = planos.join(format!("{token}.json"));
+    let meta = match std::fs::symlink_metadata(&caminho) {
+        Ok(meta) => meta,
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Err(nao_encontrado(comando));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                caminho.display()
+            ));
+        }
+    };
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(format!(
+            "{comando}: plano {} é inválido; esperado arquivo comum (sem link simbólico).",
+            caminho.display()
+        ));
+    }
+    if meta.len() > MAX_PLANO_BYTES as u64 {
+        return Err(format!(
+            "{comando}: plano {} tem {} bytes; esperado no máximo {MAX_PLANO_BYTES} bytes.",
+            caminho.display(),
+            meta.len()
+        ));
+    }
+    let arquivo = crate::concessoes::abrir_arquivo_sem_seguir(&caminho).map_err(|e| {
+        format!("{comando}: plano {} não lê: {e}", caminho.display())
+    })?;
+    let meta_arq = arquivo.metadata().map_err(|e| {
+        format!("{comando}: plano {} não lê: {e}", caminho.display())
+    })?;
+    if !meta_arq.is_file() {
+        return Err(format!(
+            "{comando}: plano {} é inválido; esperado arquivo comum (sem link simbólico).",
+            caminho.display()
+        ));
+    }
+    if meta_arq.len() > MAX_PLANO_BYTES as u64 {
+        return Err(format!(
+            "{comando}: plano {} tem {} bytes; esperado no máximo {MAX_PLANO_BYTES} bytes.",
+            caminho.display(),
+            meta_arq.len()
+        ));
+    }
+    let mut texto = String::new();
+    arquivo
+        .take(MAX_PLANO_BYTES as u64 + 1)
+        .read_to_string(&mut texto)
+        .map_err(|e| {
+            format!("{comando}: plano {} não lê: {e}", caminho.display())
+        })?;
+    if texto.len() > MAX_PLANO_BYTES {
+        return Err(format!(
+            "{comando}: plano {} tem {} bytes; esperado no máximo {MAX_PLANO_BYTES} bytes.",
+            caminho.display(),
+            texto.len()
+        ));
+    }
+    let plano: PlanoPromocao = serde_json::from_str(&texto).map_err(|e| {
+        format!("{comando}: plano {} é inválido ({e}).", caminho.display())
+    })?;
+    validar_plano_host(&plano, token, comando)?;
+    Ok(plano)
+}
+
+/// Grava um plano novo sob `<casca>/free-promotions/planos/<token>.json`
+/// atomicamente; recusa sobrescrever qualquer coisa já existente.
+fn gravar_plano_novo(dir_host: &Path, plano: &PlanoPromocao, comando: &str) -> Result<(), String> {
+    let planos = garantir_pasta_planos(dir_host, comando)?;
+    let caminho = planos.join(format!("{}.json", plano.token));
+    if caminho.symlink_metadata().is_ok() {
+        return Err(format!(
+            "{comando}: plano {} já existe; esperado token novo.",
+            caminho.display()
+        ));
+    }
+    let texto = serde_json::to_string_pretty(plano)
+        .map_err(|e| format!("{comando}: serializar o plano falhou: {e}"))?;
+    crate::config::gravar_atomico(&caminho, texto.as_bytes()).map_err(|e| {
+        format!("{comando}: gravar plano {} falhou: {e}", caminho.display())
+    })
+}
+
+/// Regrava o plano do host (transições de status do commit) só sobre o
+/// arquivo comum do próprio token; nunca segue link simbólico.
+fn gravar_plano_existente(dir_host: &Path, plano: &PlanoPromocao, comando: &str) -> Result<(), String> {
+    let caminho = caminho_plano_host(dir_host, &plano.token, comando)?;
+    let planos = dir_host.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+    let raiz = dir_host.join(PASTA_PROMOCOES);
+    for (pasta, rotulo) in [(&raiz, "a raiz de promoções do host"), (&planos, "a pasta de planos do host")] {
+        match std::fs::symlink_metadata(pasta) {
+            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{comando}: {} não é pasta comum; esperado {rotulo}.",
+                    pasta.display()
+                ));
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
+                return Err(format!(
+                    "{comando}: plano {} ausente; esperado plano preparado no host.",
+                    caminho.display()
+                ));
+            }
+            Err(e) => {
+                return Err(format!(
+                    "{comando}: conferir {} falhou: {e}",
+                    pasta.display()
+                ));
+            }
+        }
+    }
+    match std::fs::symlink_metadata(&caminho) {
+        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {}
+        Ok(_) => {
+            return Err(format!(
+                "{comando}: plano {} não é arquivo comum; nada foi sobrescrito.",
+                caminho.display()
+            ));
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Err(format!(
+                "{comando}: plano {} ausente; esperado plano preparado no host.",
+                caminho.display()
+            ));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: conferir {} falhou: {e}",
+                caminho.display()
+            ));
+        }
+    }
+    let texto = serde_json::to_string_pretty(plano)
+        .map_err(|e| format!("{comando}: serializar o plano falhou: {e}"))?;
+    crate::config::gravar_atomico(&caminho, texto.as_bytes()).map_err(|e| {
+        format!("{comando}: gravar plano {} falhou: {e}", caminho.display())
+    })
 }
 
 /// O palco esperado do plano sob o pai canônico.
@@ -151,12 +596,14 @@ pub(crate) fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(Pa
 }
 
 /// Lê os bytes do material gerenciado conferindo tamanho e sha256 do plano.
+/// Ignora qualquer `path` vindo do renderer: resolve sempre
+/// `<casca>/free/<sessao>/materials/<nome>` e devolve o canônico do host.
 fn ler_material_conferido(
     dir_casca: &Path,
     sessao_id: &str,
     material: &MaterialPlano,
     comando: &str,
-) -> Result<Vec<u8>, String> {
+) -> Result<(Vec<u8>, PathBuf), String> {
     if !nome_material_valido(&material.name) {
         return Err(format!(
             "{comando}: recebido nome {:?}; esperado nome de arquivo .pdf simples.",
@@ -168,7 +615,7 @@ fn ler_material_conferido(
         format!("{comando}: material {} não lê: {e}", caminho.display())
     })?;
     let esperado_pai = crate::caminho::canonico(
-        dir_casca.join("free").join(sessao_id).join("materials"),
+        dir_casca.join("free").join(sessao_id.trim()).join("materials"),
     )
     .map_err(|e| format!("{comando}: pasta de materiais não resolve: {e}"))?;
     if canonico.parent() != Some(esperado_pai.as_path()) || !canonico.is_file() {
@@ -194,7 +641,7 @@ fn ler_material_conferido(
             material.name
         ));
     }
-    Ok(bytes)
+    Ok((bytes, canonico))
 }
 
 /// Publica uma cópia no palco conferindo a cópia relida (tamanho + sha).
@@ -346,29 +793,26 @@ fn remover_palco_guardado(plano: &PlanoPromocao) -> Result<(), String> {
     removido.map_err(|erro| format!("apagar {} falhou: {erro}", palco.display()))
 }
 
-/// Prepara a promoção: escolhe a pasta nova livre, monta o palco sob o pai
-/// e copia cada material conferido (o `preparePromotion` fiel).
-#[tauri::command]
-pub fn casca_livre_promover_preparar(
-    dir_casca: String,
-    sessao_id: String,
-    parent_dir: String,
-    nome_pasta_base: String,
-    token: String,
+/// Prepara a promoção: escolhe a pasta nova livre sob o pai autorizado pelo
+/// diálogo do fluxo `"promocao"`, monta o palco, copia cada material conferido
+/// do host, gera o token no Rust e grava o plano canônico em
+/// `<casca>/free-promotions/planos/<token>.json` (o `preparePromotion` fiel).
+pub(crate) fn preparar_em(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    sessao_id: &str,
+    parent_dir: &str,
+    nome_pasta_base: &str,
     materiais: Vec<MaterialPlano>,
 ) -> Result<PlanoPromocao, String> {
     let comando = "casca_livre_promover_preparar";
-    if !sessao_id_valido(&sessao_id) {
+    validar_dir_host(dir_host, comando)?;
+    if !sessao_id_valido(sessao_id) {
         return Err(format!(
             "{comando}: recebido sessaoId {sessao_id:?}; esperado id [A-Za-z0-9][A-Za-z0-9._-]{{0,127}} sem \"..\"."
         ));
     }
-    if !token_valido(&token) {
-        return Err(format!(
-            "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
-        ));
-    }
-    if !nome_pasta_valido(&nome_pasta_base) {
+    if !nome_pasta_valido(nome_pasta_base) {
         return Err(format!(
             "{comando}: recebido nomePastaBase {nome_pasta_base:?}; esperado nome de pasta simples (sem separador)."
         ));
@@ -379,7 +823,13 @@ pub fn casca_livre_promover_preparar(
             materiais.len()
         ));
     }
-    let pai = pai_conferido(&parent_dir, comando)?;
+    let pai = pai_conferido(parent_dir, comando)?;
+    if !concessoes.pasta_fluxo_contem("promocao", &pai) {
+        return Err(format!(
+            "{comando}: recebido parentDir {parent_dir:?}; esperado pasta escolhida no diálogo de promoção (campo \"promocao\")."
+        ));
+    }
+    let token = token_novo(comando)?;
     let palco = palco_esperado(&pai, &token);
     if palco.symlink_metadata().is_ok() {
         return Err(format!(
@@ -389,24 +839,33 @@ pub fn casca_livre_promover_preparar(
     }
     let mut nome_pasta = None;
     for tentativa in 0..MAX_TENTATIVAS {
-        let candidato = nome_candidato_pasta(&nome_pasta_base, tentativa);
+        let candidato = nome_candidato_pasta(nome_pasta_base, tentativa);
         if pai.join(&candidato).symlink_metadata().is_err() {
             nome_pasta = Some(candidato);
             break;
         }
     }
     let nome_pasta = nome_pasta.ok_or_else(|| {
-        format!("{comando}: nenhuma pasta livre para {nome_pasta_base:?} sob {}.", pai.display())
+        format!(
+            "{comando}: nenhuma pasta livre para {nome_pasta_base:?} sob {}.",
+            pai.display()
+        )
     })?;
-    let casca = Path::new(&dir_casca);
     let materiais_dir = palco.join("materials");
+    let mut materiais_do_host = Vec::with_capacity(materiais.len());
     let montagem = (|| -> Result<(), String> {
         std::fs::create_dir_all(&materiais_dir).map_err(|e| {
             format!("{comando}: criar palco {} falhou: {e}", palco.display())
         })?;
         for material in &materiais {
-            let bytes = ler_material_conferido(casca, &sessao_id, material, comando)?;
+            let (bytes, caminho) = ler_material_conferido(dir_host, sessao_id, material, comando)?;
             copiar_para_palco(&materiais_dir, material, &bytes, comando)?;
+            materiais_do_host.push(MaterialPlano {
+                name: material.name.clone(),
+                path: caminho.to_string_lossy().into_owned(),
+                bytes: bytes.len() as u64,
+                sha256: material.sha256.to_ascii_lowercase(),
+            });
         }
         Ok(())
     })();
@@ -414,7 +873,7 @@ pub fn casca_livre_promover_preparar(
         let _ = std::fs::remove_dir_all(&palco);
         return Err(erro);
     }
-    Ok(PlanoPromocao {
+    let plano = PlanoPromocao {
         versao: 1,
         status: "prepared".to_string(),
         token,
@@ -422,24 +881,75 @@ pub fn casca_livre_promover_preparar(
         folder_path: pai.join(&nome_pasta).to_string_lossy().into_owned(),
         folder_name: nome_pasta,
         staging_path: palco.to_string_lossy().into_owned(),
-        materiais,
+        materiais: materiais_do_host,
         at: String::new(),
         course_id: String::new(),
         course_name: String::new(),
-    })
+    };
+    if let Err(erro) = gravar_plano_novo(dir_host, &plano, comando) {
+        let _ = std::fs::remove_dir_all(&palco);
+        return Err(erro);
+    }
+    Ok(plano)
+}
+
+/// Prepara a promoção pedindo pai escolhido no diálogo `campo="promocao"`,
+/// sessão/materiais do host; token e plano canônico nascem no Rust.
+#[tauri::command]
+pub fn casca_livre_promover_preparar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    webview: tauri::Webview,
+    sessao_id: String,
+    parent_dir: String,
+    nome_pasta_base: String,
+    materiais: Vec<MaterialPlano>,
+) -> Result<PlanoPromocao, String> {
+    let comando = "casca_livre_promover_preparar";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    preparar_em(
+        Path::new(&dir_host),
+        &concessoes,
+        &sessao_id,
+        &parent_dir,
+        &nome_pasta_base,
+        materiais,
+    )
+}
+
+/// Devolve o plano canônico do host pelo token (para o shim reidratar sem
+/// carregar plano do renderer).
+pub(crate) fn plano_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, String> {
+    ler_plano_host(dir_host, token, "casca_livre_promover_plano")
+}
+
+/// Lê o plano host do token para o shim.
+#[tauri::command]
+pub fn casca_livre_promover_plano(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+    token: String,
+) -> Result<PlanoPromocao, String> {
+    let comando = "casca_livre_promover_plano";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    plano_em(Path::new(&dir_host), &token)
 }
 
 /// Renomeia o palco para a pasta nova e confere o resultado (o
-/// `commitPromotion` fiel). Idempotente na recuperação: pasta já
-/// renomeada sem palco volta conferida. O rename vem antes da conferência
-/// do conteúdo, como na 1.5.3 (`free-workspace-promotion.cjs:178-198`).
-#[tauri::command]
-pub fn casca_livre_promover_commit(
-    _dir_casca: String,
-    _sessao_id: String,
-    plano: PlanoPromocao,
-) -> Result<PlanoPromocao, String> {
+/// `commitPromotion` fiel). O plano vem do host pelo token; a transição de
+/// status (`prepared` → `committing` → `promoted`) acompanha o registro da
+/// 1.5.3 para que `desfazer` decida pelo mesmo estado. Idempotente na
+/// recuperação: pasta já renomeada sem palco volta conferida.
+pub(crate) fn commit_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, String> {
     let comando = "casca_livre_promover_commit";
+    let mut plano = ler_plano_host(dir_host, token, comando)?;
+    let status_original = plano.status.clone();
+    if plano.status == "prepared" {
+        plano.status = "committing".to_string();
+        gravar_plano_existente(dir_host, &plano, comando)?;
+    }
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
     let palco_existe = lstat_ou_ausente(&palco)?.is_some();
     let pasta_existe = lstat_ou_ausente(&pasta)?.is_some();
@@ -450,7 +960,7 @@ pub fn casca_livre_promover_commit(
         );
     }
     if !palco_existe && !pasta_existe {
-        return Err(if plano.status == "prepared" {
+        return Err(if status_original == "prepared" {
             "staging da promoção sumiu; desfaça e prepare de novo".to_string()
         } else {
             "transação de promoção sem staging nem destino; desfaça e prepare de novo".to_string()
@@ -467,19 +977,35 @@ pub fn casca_livre_promover_commit(
         })?;
     }
     verificar_pasta_promovida(&pasta, &plano.materiais)?;
+    if plano.status != "promoted" {
+        plano.status = "promoted".to_string();
+        gravar_plano_existente(dir_host, &plano, comando)?;
+    }
     Ok(plano)
+}
+
+/// Confirma a promoção do token carregando o plano do host.
+#[tauri::command]
+pub fn casca_livre_promover_commit(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+    token: String,
+) -> Result<PlanoPromocao, String> {
+    let comando = "casca_livre_promover_commit";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    commit_em(Path::new(&dir_host), &token)
 }
 
 /// Remove palco e/ou pasta nova conferidos (o `rollbackPromotion` fiel,
 /// `free-workspace-promotion.cjs:233-250`): em `prepared` só o staging é
 /// removido (a pasta de destino nunca é apagada); em `promoted`/`committing`
-/// a pasta verificada sai antes e o staging guardado depois.
-#[tauri::command]
-pub fn casca_livre_promover_desfazer(
-    _dir_casca: String,
-    _sessao_id: String,
-    plano: PlanoPromocao,
-) -> Result<bool, String> {
+/// a pasta verificada sai antes e o staging guardado depois. Carrega o plano
+/// do host pelo token, é idempotente com pasta/palco ausentes e não apaga o
+/// plano (retry pós-crash converge).
+pub(crate) fn desfazer_em(dir_host: &Path, token: &str) -> Result<bool, String> {
+    let comando = "casca_livre_promover_desfazer";
+    let plano = ler_plano_host(dir_host, token, comando)?;
     if plano.status == "promoted" || plano.status == "committing" {
         if !plano.folder_path.is_empty() {
             let pasta = Path::new(&plano.folder_path);
@@ -498,6 +1024,47 @@ pub fn casca_livre_promover_desfazer(
     }
     remover_palco_guardado(&plano)?;
     Ok(true)
+}
+
+/// Desfaz a promoção do token carregando o plano do host.
+#[tauri::command]
+pub fn casca_livre_promover_desfazer(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+    token: String,
+) -> Result<bool, String> {
+    let comando = "casca_livre_promover_desfazer";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    desfazer_em(Path::new(&dir_host), &token)
+}
+
+/// Esquece o plano host do token: remove só
+/// `<casca>/free-promotions/planos/<token>.json` comum (recusa link
+/// simbólico/não-arquivo comum, ausente é Ok), sem tocar em mais nada.
+pub(crate) fn esquecer_em(dir_host: &Path, token: &str) -> Result<(), String> {
+    let comando = "casca_livre_promover_esquecer";
+    if !token_valido(token) {
+        return Err(format!(
+            "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
+        ));
+    }
+    validar_dir_host(dir_host, comando)?;
+    crate::promocao_diario::remover_plano_host(dir_host, token, comando)
+}
+
+/// Apaga o plano host do token (chamado pelo shim depois de limpar
+/// `promotion` no registro; o diário `concluir` tem o mesmo gancho).
+#[tauri::command]
+pub fn casca_livre_promover_esquecer(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+    token: String,
+) -> Result<(), String> {
+    let comando = "casca_livre_promover_esquecer";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    esquecer_em(Path::new(&dir_host), &token)
 }
 
 /// Copia um material livre para `<curso>/Materiais da Mesa/` com nome
@@ -618,16 +1185,47 @@ mod testes {
         std::fs::write(casca.join("config.json"), valor.to_string()).unwrap();
     }
 
+    fn concessoes_promocao(pai: &Path) -> crate::concessoes::EstadoConcessoes {
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("promocao", pai).is_some());
+        concessoes
+    }
+
     fn preparar(casca: &Path, pai: &Path, materiais: Vec<MaterialPlano>) -> PlanoPromocao {
-        casca_livre_promover_preparar(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            pai.to_string_lossy().into_owned(),
-            "Calculo".to_string(),
-            "0123456789abcdef0123456789abcdef".to_string(),
+        let concessoes = concessoes_promocao(pai);
+        preparar_em(
+            casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
             materiais,
         )
         .unwrap()
+    }
+
+    fn caminho_plano(casca: &Path, token: &str) -> PathBuf {
+        casca
+            .join(PASTA_PROMOCOES)
+            .join(PASTA_PLANOS)
+            .join(format!("{token}.json"))
+    }
+
+    fn ler_plano_json(casca: &Path, token: &str) -> serde_json::Value {
+        let texto = std::fs::read_to_string(caminho_plano(casca, token)).unwrap();
+        serde_json::from_str(&texto).unwrap()
+    }
+
+    fn gravar_plano_json(casca: &Path, token: &str, valor: &serde_json::Value) {
+        let caminho = caminho_plano(casca, token);
+        std::fs::create_dir_all(caminho.parent().unwrap()).unwrap();
+        std::fs::write(caminho, serde_json::to_string_pretty(valor).unwrap()).unwrap();
+    }
+
+    fn alterar_plano(casca: &Path, token: &str, alterar: impl FnOnce(&mut serde_json::Value)) {
+        let mut valor = ler_plano_json(casca, token);
+        alterar(&mut valor);
+        gravar_plano_json(casca, token, &valor);
     }
 
     #[test]
@@ -641,34 +1239,41 @@ mod testes {
         ];
         let plano = preparar(&casca, &pai, materiais);
         assert_eq!(plano.folder_name, "Calculo");
+        assert_eq!(plano.status, "prepared");
+        assert_eq!(plano.versao, 1);
+        assert_eq!(plano.token.len(), 24, "token do host: 12 bytes em 24 hex");
+        assert!(plano.token.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        let caminho_plano = caminho_plano(&casca, &plano.token);
+        assert!(caminho_plano.is_file(), "plano canônico gravado no host");
+        let salvo: PlanoPromocao =
+            serde_json::from_str(&std::fs::read_to_string(&caminho_plano).unwrap()).unwrap();
+        assert_eq!(salvo.token, plano.token);
+        assert_eq!(salvo.folder_path, plano.folder_path);
+        assert_eq!(salvo.materiais.len(), 2);
+        let lido = plano_em(&casca, &plano.token).unwrap();
+        assert_eq!(lido.token, plano.token);
+        assert_eq!(lido.folder_path, plano.folder_path);
+        assert_eq!(lido.materiais[0].sha256, plano.materiais[0].sha256);
         assert!(Path::new(&plano.staging_path).is_dir());
         assert!(!Path::new(&plano.folder_path).exists());
-        let cometido = casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap();
+        let cometido = commit_em(&casca, &plano.token).unwrap();
+        assert_eq!(cometido.status, "promoted");
         assert!(Path::new(&cometido.folder_path).join("materials/Aula.pdf").is_file());
         assert!(!Path::new(&plano.staging_path).exists());
+        assert_eq!(ler_plano_json(&casca, &plano.token)["status"], "promoted");
         // Commit de novo (recuperação): pasta conferida, sem erro.
-        casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap();
-        // Desfazer a promoção confirmada (recibo promoted, sem staging) remove a pasta conferida.
-        let mut promovido = plano;
-        promovido.status = "promoted".to_string();
-        promovido.staging_path = String::new();
-        casca_livre_promover_desfazer(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            promovido,
-        )
-        .unwrap();
+        let repetido = commit_em(&casca, &plano.token).unwrap();
+        assert_eq!(repetido.status, "promoted");
+        // Desfazer a promoção confirmada remove a pasta conferida e preserva o plano.
+        desfazer_em(&casca, &plano.token).unwrap();
         assert!(!pai.join("Calculo").exists());
+        assert!(caminho_plano(&casca, &plano.token).is_file(), "desfazer não apaga o plano");
+        // Idempotente: segunda chamada com pasta/palco ausentes devolve Ok.
+        assert_eq!(desfazer_em(&casca, &plano.token), Ok(true));
+        assert!(caminho_plano(&casca, &plano.token).is_file());
+        esquecer_em(&casca, &plano.token).unwrap();
+        assert!(!caminho_plano(&casca, &plano.token).exists());
+        assert!(desfazer_em(&casca, &plano.token).unwrap_err().contains("plano"));
         std::fs::remove_dir_all(&casca).ok();
     }
 
@@ -679,17 +1284,22 @@ mod testes {
         std::fs::create_dir_all(&pai).unwrap();
         let mut material = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
         material.sha256 = "0".repeat(64);
-        let erro = casca_livre_promover_preparar(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            pai.to_string_lossy().into_owned(),
-            "Calculo".to_string(),
-            "0123456789abcdef0123456789abcdef".to_string(),
+        let concessoes = concessoes_promocao(&pai);
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
             vec![material],
         )
         .unwrap_err();
         assert!(erro.contains("diverge"), "{erro}");
         assert!(pai.read_dir().unwrap().next().is_none(), "palco limpo após a recusa");
+        assert!(
+            !casca.join(PASTA_PROMOCOES).exists(),
+            "recusa antes de gravar plano não cria a raiz de promoções"
+        );
         std::fs::remove_dir_all(&casca).ok();
     }
 
@@ -873,15 +1483,11 @@ mod testes {
         let pasta = Path::new(&plano.folder_path).to_path_buf();
         std::fs::create_dir_all(pasta.join("materials")).unwrap();
         std::fs::write(pasta.join("materials").join("Aula.pdf"), b"%PDF-1.7 um").unwrap();
-        casca_livre_promover_desfazer(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap();
+        desfazer_em(&casca, &plano.token).unwrap();
         assert!(!Path::new(&plano.staging_path).exists(), "staging preparado sai");
         assert!(pasta.exists(), "rollback de prepared não apaga a pasta de destino");
         assert!(pasta.join("materials").join("Aula.pdf").is_file());
+        assert!(caminho_plano(&casca, &plano.token).is_file(), "desfazer não apaga o plano");
         std::fs::remove_dir_all(&casca).ok();
     }
 
@@ -892,11 +1498,17 @@ mod testes {
         let casca = dir_temporario("desfazer-permissao");
         let pai = casca.join("pai");
         std::fs::create_dir_all(&pai).unwrap();
-        let mut plano = preparar(&casca, &pai, vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")]);
-        plano.status = "committing".to_string();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        alterar_plano(&casca, &plano.token, |valor| {
+            valor["status"] = serde_json::json!("committing");
+        });
         std::fs::rename(&plano.staging_path, &plano.folder_path).unwrap();
         std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let desfeito = casca_livre_promover_desfazer(String::new(), String::new(), plano.clone());
+        let desfeito = desfazer_em(&casca, &plano.token);
         std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(desfeito.unwrap_err().contains("falhou"));
         assert!(Path::new(&plano.folder_path).join("materials").join("Aula.pdf").is_file());
@@ -913,21 +1525,10 @@ mod testes {
             &pai,
             vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
         );
-        casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap();
-        let mut promovido = plano.clone();
-        promovido.status = "promoted".to_string();
-        promovido.staging_path = String::new();
-        casca_livre_promover_desfazer(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            promovido,
-        )
-        .unwrap();
+        commit_em(&casca, &plano.token).unwrap();
+        // Promovida: o plano host fica `promoted` e o palco (já consumido) ausente.
+        assert!(!Path::new(&plano.staging_path).exists());
+        desfazer_em(&casca, &plano.token).unwrap();
         assert!(!Path::new(&plano.folder_path).exists());
         std::fs::remove_dir_all(&casca).ok();
     }
@@ -942,22 +1543,13 @@ mod testes {
             &pai,
             vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
         );
-        casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap();
+        commit_em(&casca, &plano.token).unwrap();
         let pasta = Path::new(&plano.folder_path).to_path_buf();
         std::fs::write(pasta.join("nao-e-nosso.txt"), b"conteudo do aluno").unwrap();
-        let mut committing = plano.clone();
-        committing.status = "committing".to_string();
-        let erro = casca_livre_promover_desfazer(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            committing,
-        )
-        .unwrap_err();
+        alterar_plano(&casca, &plano.token, |valor| {
+            valor["status"] = serde_json::json!("committing");
+        });
+        let erro = desfazer_em(&casca, &plano.token).unwrap_err();
         assert_eq!(erro, "a pasta de destino tem conteúdo inesperado; nada foi apagado");
         assert!(pasta.exists());
         assert!(pasta.join("nao-e-nosso.txt").is_file());
@@ -976,12 +1568,7 @@ mod testes {
             vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
         );
         std::fs::create_dir_all(&plano.folder_path).unwrap();
-        let erro = casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap_err();
+        let erro = commit_em(&casca, &plano.token).unwrap_err();
         assert_eq!(erro, "staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar");
         assert!(Path::new(&plano.staging_path).is_dir());
         assert!(Path::new(&plano.folder_path).is_dir());
@@ -999,16 +1586,494 @@ mod testes {
             vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
         );
         std::fs::write(Path::new(&plano.staging_path).join("extra.txt"), b"estranho").unwrap();
-        let erro = casca_livre_promover_commit(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            plano.clone(),
-        )
-        .unwrap_err();
+        let erro = commit_em(&casca, &plano.token).unwrap_err();
         assert_eq!(erro, "a pasta de destino tem conteúdo inesperado; nada foi apagado");
         assert!(!Path::new(&plano.staging_path).exists(), "o palco foi renomeado antes de conferir");
         assert!(Path::new(&plano.folder_path).join("extra.txt").is_file(), "nada é apagado");
         std::fs::remove_dir_all(&casca).ok();
     }
 
+    #[test]
+    fn preparar_recusa_parent_relativo_inexistente_nao_autorizado_e_nao_pasta_sem_tocar_disco() {
+        let casca = dir_temporario("parent-recusa");
+        let pai = casca.join("pai");
+        let outro = casca.join("outro");
+        std::fs::create_dir_all(&pai).unwrap();
+        std::fs::create_dir_all(&outro).unwrap();
+        let materiais = vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")];
+
+        // Pasta existente, mas fora do diálogo do fluxo "promocao".
+        let sem_pai = crate::concessoes::EstadoConcessoes::novo();
+        let erro = preparar_em(
+            &casca,
+            &sem_pai,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
+            materiais.clone(),
+        )
+        .unwrap_err();
+        assert!(
+            erro.contains("parentDir") && erro.contains("promocao"),
+            "não autorizada: {erro}"
+        );
+
+        let concessoes = concessoes_promocao(&pai);
+        for parent in ["pai", "", "/", "tauri://localhost/x"] {
+            if parent == "/" {
+                continue;
+            }
+            let erro = preparar_em(
+                &casca,
+                &concessoes,
+                "sessao-1",
+                parent,
+                "Calculo",
+                materiais.clone(),
+            )
+            .unwrap_err();
+            assert!(
+                erro.contains("parentDir") && erro.contains("absoluto"),
+                "parent {parent:?}: {erro}"
+            );
+        }
+        let inexistente = pai.join("nao-existe");
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            inexistente.to_str().unwrap(),
+            "Calculo",
+            materiais.clone(),
+        )
+        .unwrap_err();
+        assert!(erro.contains("parentDir"), "inexistente: {erro}");
+
+        // Pasta entregue que é arquivo, não diretório.
+        let arquivo = pai.join("arquivo.txt");
+        std::fs::write(&arquivo, b"x").unwrap();
+        assert!(concessoes.conceder_pasta_fluxo("promocao", &arquivo).is_some());
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            arquivo.to_str().unwrap(),
+            "Calculo",
+            materiais.clone(),
+        )
+        .unwrap_err();
+        assert!(erro.contains("parentDir") || erro.contains("pasta"), "{erro}");
+        std::fs::remove_file(&arquivo).unwrap();
+
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "../fora",
+            pai.to_str().unwrap(),
+            "Calculo",
+            materiais,
+        )
+        .unwrap_err();
+        assert!(erro.contains("sessaoId"), "{erro}");
+
+        assert!(pai.read_dir().unwrap().next().is_none(), "nenhum palco criado");
+        assert!(outro.read_dir().unwrap().next().is_none(), "fora não foi tocado");
+        assert!(
+            !casca.join(PASTA_PROMOCOES).exists(),
+            "recusas antes do prepare não gravam plano host"
+        );
+        assert_eq!(
+            std::fs::read(caminho_material(&casca, "sessao-1", "Aula.pdf").unwrap()).unwrap(),
+            b"%PDF-1.7 um"
+        );
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn preparar_ignora_caminho_livre_do_material_e_recusa_material_fora_do_molde() {
+        let casca = dir_temporario("material-host");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let concessoes = concessoes_promocao(&pai);
+        let host_material = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let sha = host_material.sha256.clone();
+
+        let mut casos: Vec<(MaterialPlano, &str)> = Vec::new();
+        casos.push((
+            MaterialPlano {
+                name: "Aula.pdf".into(),
+                path: String::new(),
+                bytes: 12,
+                sha256: sha.clone(),
+            },
+            "bytes",
+        ));
+        casos.push((
+            MaterialPlano {
+                name: "Aula.pdf".into(),
+                path: String::new(),
+                bytes: 11,
+                sha256: "0".repeat(64),
+            },
+            "diverge",
+        ));
+        casos.push((
+            MaterialPlano {
+                name: "../Aula.pdf".into(),
+                path: String::new(),
+                bytes: 11,
+                sha256: sha.clone(),
+            },
+            "nome",
+        ));
+        casos.push((
+            MaterialPlano {
+                name: "Aula.txt".into(),
+                path: String::new(),
+                bytes: 11,
+                sha256: sha.clone(),
+            },
+            "nome",
+        ));
+        casos.push((
+            MaterialPlano {
+                name: "Sumiu.pdf".into(),
+                path: host_material.path.clone(),
+                bytes: 11,
+                sha256: sha.clone(),
+            },
+            "não lê",
+        ));
+        for (material_ruim, esperado) in casos {
+            let erro = preparar_em(
+                &casca,
+                &concessoes,
+                "sessao-1",
+                pai.to_str().unwrap(),
+                "Calculo",
+                vec![material_ruim],
+            )
+            .unwrap_err();
+            assert!(erro.contains(esperado), "esperado {esperado:?}: {erro}");
+            assert!(pai.read_dir().unwrap().next().is_none(), "palco limpo: {esperado}");
+            assert!(!casca.join(PASTA_PROMOCOES).exists(), "sem plano host: {esperado}");
+        }
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
+            Vec::new(),
+        )
+        .unwrap_err();
+        assert!(erro.contains("materiais"), "{erro}");
+
+        // Caminho livre do renderer é ignorado: o host lê o arquivo gerenciado.
+        let forjado = MaterialPlano {
+            name: "Aula.pdf".into(),
+            path: "/fora/segredo-nao-usar.pdf".into(),
+            bytes: 11,
+            sha256: sha.clone(),
+        };
+        let plano = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
+            vec![forjado],
+        )
+        .unwrap();
+        let esperado = crate::caminho::canonico(
+            caminho_material(&casca, "sessao-1", "Aula.pdf").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(plano.materiais[0].name, "Aula.pdf");
+        let esperado_txt = esperado.to_string_lossy().into_owned();
+        assert_eq!(plano.materiais[0].path, esperado_txt);
+        assert!(!plano.materiais[0].path.contains("/fora/"));
+        assert_eq!(
+            std::fs::read(caminho_material(&casca, "sessao-1", "Aula.pdf").unwrap()).unwrap(),
+            b"%PDF-1.7 um"
+        );
+        let plano_salvo = ler_plano_json(&casca, &plano.token);
+        assert_eq!(plano_salvo["materiais"][0]["path"], esperado_txt.as_str());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preparar_recusa_material_symlink_para_fora() {
+        use std::os::unix::fs::symlink;
+        let casca = dir_temporario("material-link");
+        let pai = casca.join("pai");
+        let fora = casca.join("fora");
+        std::fs::create_dir_all(&pai).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let alvo = fora.join("Aula.pdf");
+        std::fs::write(&alvo, b"%PDF-1.7 um").unwrap();
+        let materiais = casca.join("free").join("sessao-1").join("materials");
+        std::fs::create_dir_all(&materiais).unwrap();
+        symlink(&alvo, materiais.join("Aula.pdf")).unwrap();
+        let concessoes = concessoes_promocao(&pai);
+        let material = MaterialPlano {
+            name: "Aula.pdf".into(),
+            path: alvo.to_string_lossy().into_owned(),
+            bytes: 11,
+            sha256: crate::estudo::sha256_hex(b"%PDF-1.7 um").unwrap(),
+        };
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
+            vec![material],
+        )
+        .unwrap_err();
+        assert!(erro.contains("esperado arquivo dentro"), "{erro}");
+        assert!(pai.read_dir().unwrap().next().is_none());
+        assert!(!casca.join(PASTA_PROMOCOES).exists());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    fn plano_valido_json(casca: &Path, pai: &Path, token: &str) -> serde_json::Value {
+        let material_caminho = caminho_material(casca, "sessao-1", "Aula.pdf").unwrap();
+        serde_json::json!({
+            "versao": 1,
+            "status": "prepared",
+            "token": token,
+            "parentDir": pai.to_string_lossy(),
+            "folderName": "Calculo",
+            "folderPath": pai.join("Calculo").to_string_lossy(),
+            "stagingPath": pai.join(format!("{PREFIXO_PALCO}{token}")).to_string_lossy(),
+            "materials": [{
+                "name": "Aula.pdf",
+                "path": material_caminho.to_string_lossy(),
+                "bytes": 11,
+                "sha256": crate::estudo::sha256_hex(b"%PDF-1.7 um").unwrap(),
+            }],
+            "at": "", "courseId": "", "courseName": "",
+        })
+    }
+
+    #[test]
+    fn plano_por_token_aceita_valido_e_recusa_token_invalido_desconhecido_sem_tocar_disco() {
+        let casca = dir_temporario("plano-token");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let token = "0123456789abcdef01234567";
+        let valor = plano_valido_json(&casca, &pai, token);
+        gravar_plano_json(&casca, token, &valor);
+        let lido = plano_em(&casca, token).unwrap();
+        assert_eq!(lido.token, token);
+        assert_eq!(lido.materiais.len(), 1);
+
+        let retrato_antes: Vec<(PathBuf, Vec<u8>)> = std::fs::read_dir(casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+            .collect();
+        for invalido in ["", "abc", "../fora", "zzzzzzzzzzzzzzzz", "0123456789abcdef0123456\0"] {
+            let erro = plano_em(&casca, invalido).unwrap_err();
+            assert!(erro.contains("token"), "token {invalido:?}: {erro}");
+        }
+        for desconhecido in ["aaaaaaaaaaaaaaaaaaaaaaaa", "ffffffffffffffffffffffffffffffff"] {
+            let erro = plano_em(&casca, desconhecido).unwrap_err();
+            assert!(erro.contains("plano") && erro.contains("não encontrado"), "{erro}");
+        }
+        let retrato_depois: Vec<(PathBuf, Vec<u8>)> = std::fs::read_dir(casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+            .collect();
+        assert_eq!(retrato_antes, retrato_depois, "leituras recusadas não tocam disco");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn plano_host_adulterado_recusa_versao_status_token_campos_contencao_e_materiais() {
+        let casca = dir_temporario("plano-adulterado");
+        let pai = casca.join("pai");
+        let fora = casca.join("fora");
+        std::fs::create_dir_all(&pai).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let token = "0123456789abcdef01234567";
+        let base = plano_valido_json(&casca, &pai, token);
+        let caminho_arquivo = casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS).join(format!("{token}.json"));
+
+        let casos: Vec<(&str, Box<dyn Fn(&mut serde_json::Value)>, &str)> = vec![
+            ("versao", Box::new(|v| v["versao"] = serde_json::json!(2)), "versao"),
+            ("status", Box::new(|v| v["status"] = serde_json::json!("voando")), "status"),
+            ("token", Box::new(|v| v["token"] = serde_json::json!("aaaaaaaaaaaaaaaaaaaaaaaa")), "token"),
+            ("folderName", Box::new(|v| v["folderName"] = serde_json::json!("../fora")), "folderName"),
+            ("parentDir relativo", Box::new(|v| v["parentDir"] = serde_json::json!("pai")), "parentDir"),
+            ("parentDir travessia", Box::new(|v| v["parentDir"] = serde_json::json!("/tmp/a/../b")), "parentDir"),
+            ("folderPath fora", Box::new(|v| {
+                let pai_txt = v["parentDir"].as_str().unwrap().to_string();
+                v["folderPath"] = serde_json::json!(format!("{pai_txt}/../fora/Calculo"));
+            }), "caminho escapa da pasta autorizada"),
+            ("folderPath nome divergente", Box::new(|v| {
+                let pai_txt = v["parentDir"].as_str().unwrap().to_string();
+                v["folderPath"] = serde_json::json!(format!("{pai_txt}/Outro"));
+            }), "caminho escapa da pasta autorizada"),
+            ("stagingPath fora", Box::new(|v| {
+                let pai_txt = v["parentDir"].as_str().unwrap().to_string();
+                let token_txt = v["token"].as_str().unwrap().to_string();
+                v["stagingPath"] = serde_json::json!(format!("{pai_txt}/outra/.mesa-free-staging-{token_txt}"));
+            }), "staging fora da pasta autorizada"),
+            ("stagingPath nome errado", Box::new(|v| {
+                let pai_txt = v["parentDir"].as_str().unwrap().to_string();
+                v["stagingPath"] = serde_json::json!(format!("{pai_txt}/.mesa-free-staging-outro"));
+            }), "staging fora da pasta autorizada"),
+            ("material nome", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("../Aula.pdf")), "material"),
+            ("material bytes", Box::new(|v| v["materials"][0]["bytes"] = serde_json::json!(0)), "material"),
+            ("material sha", Box::new(|v| v["materials"][0]["sha256"] = serde_json::json!("xyz")), "material"),
+            ("material NUL", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("Aula.pdf\0")), "material"),
+        ];
+        for (rotulo, alterar, esperado) in casos {
+            let mut valor = base.clone();
+            alterar(&mut valor);
+            std::fs::create_dir_all(caminho_arquivo.parent().unwrap()).unwrap();
+            let texto = serde_json::to_string_pretty(&valor).unwrap();
+            std::fs::write(&caminho_arquivo, texto.as_bytes()).unwrap();
+            let erro = plano_em(&casca, token).unwrap_err();
+            assert!(erro.contains(esperado), "{rotulo}: esperado {esperado:?}, veio {erro}");
+            for (comando, resultado) in [
+                ("commit", commit_em(&casca, token).map(|_| ())),
+                ("desfazer", desfazer_em(&casca, token).map(|_| ())),
+                ("conferir", crate::promocao_alvos::conferir_em(&casca, token)),
+                ("devolver", crate::promocao_alvos::devolver_em(&casca, token)),
+            ] {
+                assert!(resultado.is_err(), "{rotulo}: {comando} deveria recusar plano adulterado");
+            }
+            assert_eq!(
+                std::fs::read_to_string(&caminho_arquivo).unwrap(),
+                texto,
+                "{rotulo}: plano adulterado fica intacto, nada foi movido"
+            );
+            assert!(pai.read_dir().unwrap().next().is_none(), "{rotulo}: nada criado no pai");
+            assert!(fora.read_dir().unwrap().next().is_none(), "{rotulo}: nada criado fora");
+        }
+
+        std::fs::write(&caminho_arquivo, b"{quebrado").unwrap();
+        assert!(plano_em(&casca, token).unwrap_err().contains("inválido"));
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn preparar_recusa_token_extra_do_renderer_por_ser_so_do_host() {
+        // O token não é parâmetro de `preparar`: sempre nasce no Rust.
+        let fonte = include_str!("promocao.rs");
+        let inicio = fonte.find("pub fn casca_livre_promover_preparar(").unwrap();
+        let fim = fonte[inicio..].find(')').map(|i| inicio + i).unwrap();
+        let assinatura = &fonte[inicio..fim];
+        assert!(!assinatura.contains("token"), "{assinatura}");
+        assert!(!assinatura.contains("dir_casca"), "{assinatura}");
+        assert!(assinatura.contains("sessao_id: String"));
+        assert!(assinatura.contains("parent_dir: String"));
+        assert!(assinatura.contains("materiais: Vec<MaterialPlano>"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn plano_host_recusa_symlink_teto_nao_arquivo_e_esquecer_so_apaga_o_plano_do_token() {
+        use std::os::unix::fs::symlink;
+        let casca = dir_temporario("plano-link");
+        let pai = casca.join("pai");
+        let fora = casca.join("fora");
+        std::fs::create_dir_all(&pai).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let token_a = "111111111111111111111111";
+        let token_b = "222222222222222222222222";
+        let token_link = "333333333333333333333333";
+        let token_grande = "444444444444444444444444";
+        let valor_a = plano_valido_json(&casca, &pai, token_a);
+        let valor_b = plano_valido_json(&casca, &pai, token_b);
+        gravar_plano_json(&casca, token_a, &valor_a);
+        gravar_plano_json(&casca, token_b, &valor_b);
+        let planos = casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+
+        let alvo_fora = fora.join("plano-fora.json");
+        std::fs::write(&alvo_fora, serde_json::to_vec(&valor_a).unwrap()).unwrap();
+        symlink(&alvo_fora, planos.join(format!("{token_link}.json"))).unwrap();
+        let erro = plano_em(&casca, token_link).unwrap_err();
+        assert!(erro.contains("comum") && erro.contains("link"), "{erro}");
+        for (comando, resultado) in [
+            ("commit", commit_em(&casca, token_link).map(|_| ())),
+            ("desfazer", desfazer_em(&casca, token_link).map(|_| ())),
+            ("conferir", crate::promocao_alvos::conferir_em(&casca, token_link)),
+            ("devolver", crate::promocao_alvos::devolver_em(&casca, token_link)),
+        ] {
+            assert!(resultado.is_err(), "{comando} não deve seguir symlink de plano");
+        }
+        let erro = esquecer_em(&casca, token_link).unwrap_err();
+        assert!(erro.contains("não é arquivo comum"), "{erro}");
+        assert!(alvo_fora.is_file(), "esquecer não apaga o alvo do link");
+        assert_eq!(std::fs::read(&alvo_fora).unwrap(), serde_json::to_vec(&valor_a).unwrap());
+
+        // Plano acima do teto: recusado sem ler o corpo.
+        let grande = planos.join(format!("{token_grande}.json"));
+        let arquivo = std::fs::OpenOptions::new().create(true).write(true).open(&grande).unwrap();
+        arquivo.set_len((MAX_PLANO_BYTES as u64) + 1).unwrap();
+        drop(arquivo);
+        let erro = plano_em(&casca, token_grande).unwrap_err();
+        assert!(erro.contains("bytes"), "{erro}");
+
+        // Plano que é pasta: recusado.
+        let token_dir = "555555555555555555555555";
+        std::fs::create_dir_all(planos.join(format!("{token_dir}.json"))).unwrap();
+        assert!(plano_em(&casca, token_dir).unwrap_err().contains("comum"));
+
+        // Esquecer remove só o plano do token; ausente é idempotente.
+        esquecer_em(&casca, token_a).unwrap();
+        assert!(!planos.join(format!("{token_a}.json")).exists());
+        assert!(planos.join(format!("{token_b}.json")).is_file());
+        assert_eq!(esquecer_em(&casca, token_a), Ok(()));
+        assert_eq!(plano_em(&casca, token_a).unwrap_err().contains("não encontrado"), true);
+        assert!(esquecer_em(&casca, "../fora").unwrap_err().contains("token"));
+        assert!(planos.join(format!("{token_b}.json")).is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn raiz_free_promotions_symlink_recusa_preparar_e_nao_grava_fora() {
+        use std::os::unix::fs::symlink;
+        let casca = dir_temporario("raiz-link");
+        let pai = casca.join("pai");
+        let fora = casca.join("fora");
+        std::fs::create_dir_all(&pai).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        symlink(&fora, casca.join(PASTA_PROMOCOES)).unwrap();
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let concessoes = concessoes_promocao(&pai);
+        let erro = preparar_em(
+            &casca,
+            &concessoes,
+            "sessao-1",
+            pai.to_str().unwrap(),
+            "Calculo",
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        )
+        .unwrap_err();
+        assert!(erro.contains("não é pasta comum"), "{erro}");
+        assert!(pai.read_dir().unwrap().next().is_none(), "palco removido na recusa");
+        assert!(fora.read_dir().unwrap().next().is_none(), "nada escrito no alvo do link");
+
+        // Esquecer e ler plano também recusam a raiz symlink sem tocar o alvo.
+        let token = "0123456789abcdef01234567";
+        let fora_planos = fora.join(PASTA_PLANOS);
+        std::fs::create_dir_all(&fora_planos).unwrap();
+        let alvo_plano = fora_planos.join(format!("{token}.json"));
+        std::fs::write(&alvo_plano, serde_json::to_vec(&plano_valido_json(&casca, &pai, token)).unwrap()).unwrap();
+        assert!(esquecer_em(&casca, token).unwrap_err().contains("não é pasta comum"));
+        assert!(alvo_plano.is_file(), "esquecer não apaga o plano no alvo do symlink");
+        assert!(plano_em(&casca, token).unwrap_err().contains("não é pasta comum"));
+        std::fs::remove_dir_all(&casca).ok();
+    }
 }

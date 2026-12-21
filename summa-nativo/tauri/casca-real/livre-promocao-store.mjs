@@ -8,9 +8,10 @@ import {ErroLivre, ID_LIVRE, mensagemLivre} from './livre-shim.mjs';
 /** @typedef {{existe: boolean, pasta: boolean}} AlvoPromocao `pasta` só é verdadeiro para pasta comum, sem link */
 
 /**
- * Deps de I/O: `lerAlvoPromocao` (lança quando a leitura falha: só "não
- * existe" vira ausência), `conferirPlanoPromocao`, `commitPromocao`,
- * `devolverPalcoPromocao`, `desfazerPromocaoDisco` e `agoraIso`.
+ * Deps de I/O por token do host: `lerAlvoPromocao` (lança quando a leitura
+ * falha: só "não existe" vira ausência), `conferirPlanoPromocao`,
+ * `commitPromocao`, `devolverPalcoPromocao`, `desfazerPromocaoDisco`,
+ * `esquecerPlanoPromocao` e `agoraIso`.
  * @param {any} sessoes @param {any} deps
  */
 function criarPromocaoStoreLivre(sessoes, deps) {
@@ -53,8 +54,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function abrirCommit(sessaoId, plano, materia) {
     const {palco, pasta} = await lerAlvosDoPlano(plano);
     if (pasta.existe) {
-      try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
+      try { await deps.desfazerPromocaoDisco(plano.token); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
       await sessoes.gravarPromocao(sessaoId, null);
+      await deps.esquecerPlanoPromocao?.(plano.token);
       throw new ErroLivre('COLLISION', mensagemLivre('err.freews.destAppeared'));
     }
     if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.stagingGone'));
@@ -72,6 +74,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (palco.existe || pasta.existe) return plano;
     await sessoes.gravarPromocao(sessaoId, null);
+    await deps.esquecerPlanoPromocao?.(plano.token);
     throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.noStagingNoDest'));
   }
 
@@ -86,7 +89,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     try {
       await sessoes.gravarPromocao(sessaoId, recibo);
     } catch (erro) {
-      try { await deps.devolverPalcoPromocao(plano); }
+      try { await deps.devolverPalcoPromocao(plano.token); }
       catch (volta) {
         throw new ErroLivre('ROLLBACK', `falha ao gravar o recibo e ao devolver a pasta: ${textoDoErro(volta)}`);
       }
@@ -108,12 +111,12 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
     conferirDonoDaMateria(sessaoId, courseId);
-    await deps.conferirPlanoPromocao(plano);
+    await deps.conferirPlanoPromocao(plano.token);
     const materia = {cursoId: courseId || plano.courseId || '', nomeCurso: courseName.trim() || plano.courseName || ''};
     const aberto = plano.status === 'prepared'
       ? await abrirCommit(sessaoId, plano, materia)
       : await retomarCommit(sessaoId, plano);
-    await deps.commitPromocao(aberto);
+    await deps.commitPromocao(aberto.token);
     return await gravarRecibo(sessaoId, aberto);
   }
 
@@ -125,8 +128,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function desfazerPromocaoStore(sessaoId) {
     const plano = exigirRegistro(sessaoId).promotion;
     if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
-    await deps.desfazerPromocaoDisco(plano);
+    await deps.desfazerPromocaoDisco(plano.token);
     await sessoes.gravarPromocao(sessaoId, null);
+    await deps.esquecerPlanoPromocao?.(plano.token);
     return {rolledBack: true};
   }
 
@@ -143,9 +147,10 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (palco.existe && (pasta.existe || !palco.pasta)) return {state: 'conflict', promotion: plano};
     if (!palco.existe && !pasta.existe) {
       await sessoes.gravarPromocao(sessaoId, null);
+      await deps.esquecerPlanoPromocao?.(plano.token);
       return {state: 'cancelled', promotion: plano};
     }
-    try { await deps.commitPromocao(plano); }
+    try { await deps.commitPromocao(plano.token); }
     catch { return {state: 'conflict', promotion: plano}; }
     const registro = await sessoes.gravarPromocao(sessaoId, {
       ...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso(),

@@ -520,17 +520,18 @@ function criarMateriaisLivres(sessoes, deps) {
       const tituloAtual = sessoes.buscar(registro.id) || comTitulo;
       const parentDir = await deps.escolherPastaPromocao();
       if (!parentDir) return {cancelled: true};
-      const token = String(deps.tokenPromocao());
       const cursoId = String(deps.novoCursoId());
       const plano = await deps.prepararPromocao({
         sessaoId: registro.id,
         parentDir: String(parentDir),
         nomePastaBase: slugPastaLivre(nome),
-        token,
         materiais: tituloAtual.materials.map((/** @type {any} */ material) => ({
-          name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
+          name: material.name, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      /* O token nasce no Rust junto do plano host (`planos/<token>.json`);
+         o diário do mesmo token é o que o `concluir` usa para limpar o plano. */
+      const token = String(plano.token);
       const materialMap = new Map();
       registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
         const staged = plano.materials[index];
