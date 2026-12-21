@@ -13,7 +13,7 @@
    Escopo #messages (o palco em tela cheia continua descendente de #messages). */
 import {clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
 import {
-  ATIVIDADE_PECA_PAR, FRACAO_ABRIR_CARTAO, OPCOES_PECA, validarPeca,
+  ATIVIDADE_PECA_PAR, FRACAO_ABRIR_CARTAO_PECA, OPCOES_PECA, validarPeca,
 } from './atividade-apoio.mjs';
 
 const SELETOR_CARD = `.activity-slot[data-activity-call="${ATIVIDADE_PECA_PAR.toolCallId}"] .activity-card`;
@@ -46,10 +46,10 @@ export default {
   },
   porte: {
     /* Clique em "Abrir" do cartão da peça (não em "Abrir no quadro") com a
-       fração derivada de despejos anteriores (FRACAO_ABRIR_CARTAO); conferir
-       o retângulo na 1ª captura real e ajustar só aqui, se preciso. */
+       fração MEDIDA na 1ª captura real (FRACAO_ABRIR_CARTAO_PECA, centro
+       (834,160) na janela 1100×700), sem tocar produto/CSS. */
     ops: [
-      'activate', 'click', FRACAO_ABRIR_CARTAO.x, FRACAO_ABRIR_CARTAO.y, 'wait', '2000',
+      'activate', 'click', FRACAO_ABRIR_CARTAO_PECA.x, FRACAO_ABRIR_CARTAO_PECA.y, 'wait', '2000',
     ],
   },
   validar: validarPeca,
