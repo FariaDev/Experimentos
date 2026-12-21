@@ -1325,7 +1325,7 @@ fn validar_bytes_xopp(bytes: &[u8]) -> Result<String, crate::caderno_fundo::Erro
 /// crescer depois do stat.
 fn ler_bytes_xopp_com_limite(real: &Path, caminho: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut arq = crate::concessoes::abrir_arquivo_sem_seguir(real).map_err(|erro| {
+    let arq = crate::concessoes::abrir_arquivo_sem_seguir(real).map_err(|erro| {
         format!("ler_xopp: leitura falhou: {erro}")
     })?;
     let info = arq.metadata().map_err(|erro| format!("ler_xopp: {erro}"))?;
@@ -2350,19 +2350,19 @@ mod testes {
         assert!(!res.xml.contains("(p. 2)"));
         assert!(!res.xml.contains("segredo.pdf"));
 
-        let xml_sem_caminho = r#"<xournal><page><background type="pixmap" domain="absolute" filename="img.png"/></page><page><background type="pixmap" domain="attach" filename="anexo.png"/></page></xournal>"#;
-        let res_sem = preparar_exportacao_caderno(
-            xml_sem_caminho,
+        let xml_fora = r#"<xournal><page><background type="pixmap" domain="absolute" filename="../fora.png"/></page><page><background type="pixmap" domain="attach" filename="anexo.png"/></page></xournal>"#;
+        let res_fora = preparar_exportacao_caderno(
+            xml_fora,
             &caderno_real,
             &biblioteca,
             &exatos,
             "pt-BR",
         )
         .unwrap();
-        assert!(res_sem.background_ignored);
-        assert!(res_sem.attach_copies.is_empty());
-        assert!(!res_sem.xml.contains("img.png"));
-        assert!(!res_sem.xml.contains("anexo.png"));
+        assert!(res_fora.background_ignored);
+        assert!(res_fora.attach_copies.is_empty());
+        assert!(!res_fora.xml.contains("fora.png"));
+        assert!(!res_fora.xml.contains("anexo.png"));
 
         let gigante = "a".repeat(crate::caderno_fundo::NOTEBOOK_MAX_XML_BYTES + 1);
         let err_lim = preparar_exportacao_caderno(&gigante, &caderno_real, &biblioteca, &exatos, "pt-BR").unwrap_err();
