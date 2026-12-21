@@ -270,15 +270,15 @@ function criarMateriaisLivres(sessoes, deps) {
   /**
    * Grava no curso no primeiro nome candidato livre, como o laço de nomes
    * do `savePdf` fiel (o Rust publica exclusivo e recusa o repetido).
-   * @param {string} dirCurso @param {string} stem @param {Uint8Array} bytes
+   * @param {string} cursoId @param {string} stem @param {Uint8Array} bytes
    * @returns {Promise<{nome: string, caminho: string, bytes: number, sha256: string}>}
    */
-  async function gravarCursoComNomeCandidato(dirCurso, stem, bytes) {
+  async function gravarCursoComNomeCandidato(cursoId, stem, bytes) {
     const base64 = deps.codificarB64(bytes);
     for (let tentativa = 0; tentativa < MAX_TENTATIVAS_NOME_LIVRE; tentativa++) {
       const nome = nomeCandidatoLivre(stem, '.pdf', tentativa);
       try {
-        const gravado = await deps.gravarMaterialCurso({dirCurso, nome, base64});
+        const gravado = await deps.gravarMaterialCurso({cursoId, nome, base64});
         return {
           nome: String(gravado.nome || nome),
           caminho: String(gravado.caminho),
@@ -371,7 +371,7 @@ function criarMateriaisLivres(sessoes, deps) {
         model: payload?.model ?? null, options: payload?.options ?? null,
         context: String(curso.id || ''),
       });
-      const gravado = await gravarCursoComNomeCandidato(curso.path, stemSeguroLivre(titulo), gerado.bytes);
+      const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo), gerado.bytes);
       const entradaEstado = {id: `Materiais da Mesa/${gravado.nome}`, path: `Materiais da Mesa/${gravado.nome}`, page: 1, zoom: 1};
       try {
         const estadoCurso = (atual.courseStates && atual.courseStates[curso.id]) || {};
@@ -381,7 +381,7 @@ function criarMateriaisLivres(sessoes, deps) {
           courseStates: {...(atual.courseStates || {}), [curso.id]: {...estadoCurso, pdfs}},
         });
       } catch (erro) {
-        await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
+        await deps.apagarMaterialCurso({cursoId: curso.id, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
       await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
@@ -629,7 +629,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('err.course.notFound', 'A matéria escolhida não tem pasta para receber o material.');
       }
       const copiado = await deps.copiarMaterialCurso({
-        sessaoId: registro.id, nomeOrigem: material.name, dirCurso: curso.path,
+        sessaoId: registro.id, nomeOrigem: material.name, cursoId: curso.id,
       });
       const nomeCopiado = String(copiado.nome || copiado.name || '');
       const entradaEstado = {id: copiado.relativo, path: copiado.relativo, page: 1, zoom: 1};

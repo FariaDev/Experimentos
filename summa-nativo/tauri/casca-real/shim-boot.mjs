@@ -2859,14 +2859,13 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     contexto: pedido.context || '',
   }),
   gravarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_curso_material_gravar', {
-    dirCurso: pedido.dirCurso, nome: pedido.nome, conteudoBase64: pedido.base64,
+    cursoId: pedido.cursoId, nome: pedido.nome, conteudoBase64: pedido.base64,
   }),
   apagarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_curso_material_apagar', {
-    dirCurso: pedido.dirCurso, caminho: pedido.caminho,
+    cursoId: pedido.cursoId, caminho: pedido.caminho,
   }),
   copiarMaterialCurso: (/** @type {any} */ pedido) => invoke('casca_livre_material_copiar', {
-    dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId,
-    nomeOrigem: pedido.nomeOrigem, dirCurso: pedido.dirCurso,
+    sessaoId: pedido.sessaoId, nomeOrigem: pedido.nomeOrigem, cursoId: pedido.cursoId,
   }),
   resolverCursoSalvar: async () => {
     await metodosConfig.carregarConfig().catch(() => null);

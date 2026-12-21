@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use crate::promocao_alvos::lstat_ou_ausente;
 
 use crate::livre::{
-    caminho_material, dir_materiais_do_curso, nome_material_valido, publicar_pdf,
-    sessao_id_valido, MAX_MATERIAL_BYTES,
+    caminho_material, dir_materiais_do_curso, nome_material_valido, pasta_do_curso_pelo_id,
+    publicar_pdf, sessao_id_valido, MAX_MATERIAL_BYTES,
 };
 
 /// Prefixo do palco da promoção (o `STAGING_PREFIX` fiel).
@@ -502,21 +502,21 @@ pub fn casca_livre_promover_desfazer(
 
 /// Copia um material livre para `<curso>/Materiais da Mesa/` com nome
 /// candidato exclusivo e a cópia relida (o `addToCourse` fiel).
-#[tauri::command]
-pub fn casca_livre_material_copiar(
-    dir_casca: String,
-    sessao_id: String,
-    nome_origem: String,
-    dir_curso: String,
+pub(crate) fn copiar_material_livre_em(
+    dir_host: &Path,
+    sessao_id: &str,
+    nome_origem: &str,
+    curso_id: &str,
 ) -> Result<MaterialCopiado, String> {
     let comando = "casca_livre_material_copiar";
-    if !nome_material_valido(&nome_origem) {
+    if !nome_material_valido(nome_origem) {
         return Err(format!(
             "{comando}: recebido nomeOrigem {nome_origem:?}; esperado nome de arquivo .pdf simples."
         ));
     }
-    let casca = Path::new(&dir_casca);
-    let origem = caminho_material(casca, &sessao_id, &nome_origem)?;
+    let origem = caminho_material(dir_host, sessao_id, nome_origem)?;
+    let dir_curso = pasta_do_curso_pelo_id(dir_host, curso_id)
+        .ok_or_else(|| "\u{E000}err.free.targetNotFound".to_string())?;
     let bytes = std::fs::read(&origem)
         .map_err(|e| format!("{comando}: ler {} falhou: {e}", origem.display()))?;
     if bytes.is_empty() || bytes.len() > MAX_MATERIAL_BYTES {
@@ -569,6 +569,22 @@ pub fn casca_livre_material_copiar(
     ))
 }
 
+/// Copia um material da sessão Livre para a matéria resolvida pelo `curso_id`
+/// na config/descoberta do host; `dirCasca`/`dirCurso` do renderer não existem.
+#[tauri::command]
+pub fn casca_livre_material_copiar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+    sessao_id: String,
+    nome_origem: String,
+    curso_id: String,
+) -> Result<MaterialCopiado, String> {
+    let comando = "casca_livre_material_copiar";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    copiar_material_livre_em(Path::new(&dir_host), &sessao_id, &nome_origem, &curso_id)
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -596,6 +612,10 @@ mod testes {
             bytes: bytes.len() as u64,
             sha256: crate::estudo::sha256_hex(bytes).unwrap(),
         }
+    }
+
+    fn escrever_config(casca: &Path, valor: serde_json::Value) {
+        std::fs::write(casca.join("config.json"), valor.to_string()).unwrap();
     }
 
     fn preparar(casca: &Path, pai: &Path, materiais: Vec<MaterialPlano>) -> PlanoPromocao {
@@ -692,22 +712,17 @@ mod testes {
         assert_eq!(plano.folder_name, "Calculo-2");
         let curso = casca.join("curso");
         std::fs::create_dir_all(&curso).unwrap();
-        let copia = casca_livre_material_copiar(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            "Aula.pdf".to_string(),
-            curso.to_string_lossy().into_owned(),
-        )
-        .unwrap();
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "courses": [{"id": "curso-teste", "name": "Curso teste", "path": curso.to_string_lossy()}]
+            }),
+        );
+        let copia = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "curso-teste").unwrap();
         assert_eq!(copia.name, "Aula.pdf");
         assert_eq!(copia.relativo, "Materiais da Mesa/Aula.pdf");
-        let copia2 = casca_livre_material_copiar(
-            casca.to_string_lossy().into_owned(),
-            "sessao-1".to_string(),
-            "Aula.pdf".to_string(),
-            curso.to_string_lossy().into_owned(),
-        )
-        .unwrap();
+        assert!(Path::new(&copia.path).starts_with(&curso), "{}", copia.path);
+        let copia2 = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "curso-teste").unwrap();
         assert_eq!(copia2.name, "Aula-2.pdf");
         std::fs::remove_dir_all(&casca).ok();
     }
@@ -723,14 +738,13 @@ mod testes {
         let dir_materiais = curso.join("Materiais da Mesa");
         std::fs::create_dir_all(&dir_materiais).unwrap();
         material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 conteudo");
-        let copiar = |casca: &Path, curso: &Path| {
-            casca_livre_material_copiar(
-                casca.to_string_lossy().into_owned(),
-                "sessao-1".to_string(),
-                "Aula.pdf".to_string(),
-                curso.to_string_lossy().into_owned(),
-            )
-        };
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "courses": [{"id": "curso", "name": "Curso", "path": curso.to_string_lossy()}]
+            }),
+        );
+        let copiar = |casca: &Path| copiar_material_livre_em(casca, "sessao-1", "Aula.pdf", "curso");
         let ocupar = |de: usize, ate: usize| {
             for tentativa in de..ate {
                 let nome = if tentativa == 0 {
@@ -742,11 +756,108 @@ mod testes {
             }
         };
         ocupar(0, 250);
-        let copia = copiar(&casca, &curso).unwrap();
+        let copia = copiar(&casca).unwrap();
         assert_eq!(copia.name, "Aula-251.pdf");
         ocupar(250, 500);
-        let erro = copiar(&casca, &curso).unwrap_err();
+        let erro = copiar(&casca).unwrap_err();
         assert!(erro.contains("após 500 tentativas"), "{erro}");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn copia_para_curso_do_config_e_para_curso_descoberto_no_cofre() {
+        let casca = dir_temporario("copia-cursos");
+        let configurado = casca.join("cursos").join("Calc");
+        std::fs::create_dir_all(&configurado).unwrap();
+        let vault = casca.join("vault");
+        let descoberto = vault.join("Courses").join("Geometria");
+        std::fs::create_dir_all(&descoberto).unwrap();
+        std::fs::write(descoberto.join("_state.md"), "x").unwrap();
+        material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "vaultPath": vault.to_string_lossy(),
+                "courses": [{"id": "calc", "name": "Cálculo", "path": configurado.to_string_lossy()}]
+            }),
+        );
+        let a = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "calc").unwrap();
+        assert!(Path::new(&a.path).is_file());
+        assert!(Path::new(&a.path).starts_with(&configurado));
+        let b = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "Geometria").unwrap();
+        assert!(Path::new(&b.path).is_file());
+        assert!(Path::new(&b.path).starts_with(&descoberto));
+        assert_eq!(
+            std::fs::read(&b.path).unwrap(),
+            std::fs::read(caminho_material(&casca, "sessao-1", "Aula.pdf").unwrap()).unwrap()
+        );
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn copia_recusa_curso_desconhecido_oculto_mesa_free_e_vazio_sem_tocar_disco() {
+        let casca = dir_temporario("copia-neg");
+        let configurado = casca.join("cursos").join("Calc");
+        std::fs::create_dir_all(&configurado).unwrap();
+        let vault = casca.join("vault");
+        let oculto = vault.join("Courses").join("Oculta");
+        std::fs::create_dir_all(&oculto).unwrap();
+        std::fs::write(oculto.join("_state.md"), "x").unwrap();
+        let livre_cfg = casca.join("mesa-free-na-config");
+        std::fs::create_dir_all(&livre_cfg).unwrap();
+        material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "vaultPath": vault.to_string_lossy(),
+                "courses": [
+                    {"id": "calc", "name": "Cálculo", "path": configurado.to_string_lossy()},
+                    {"id": "mesa-free", "name": "Livre", "path": livre_cfg.to_string_lossy()}
+                ],
+                "hiddenCourses": [{"id": "Oculta", "path": ""}]
+            }),
+        );
+        for id in ["", "   ", "mesa-free", "Oculta", "desconhecido", "../calc"] {
+            let erro = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", id).unwrap_err();
+            assert!(erro.contains("err.free.targetNotFound"), "id {id:?}: {erro}");
+        }
+        assert!(!configurado.join("Materiais da Mesa").exists(), "curso válido não foi tocado");
+        assert!(!livre_cfg.join("Materiais da Mesa").exists(), "mesa-free não pode criar pasta");
+        assert!(!oculto.join("Materiais da Mesa").exists(), "oculta não pode criar pasta");
+        std::fs::remove_file(casca.join("config.json")).unwrap();
+        let erro = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "calc").unwrap_err();
+        assert!(erro.contains("err.free.targetNotFound"), "sem config: {erro}");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn copia_recusa_sessao_nome_origem_e_material_fora_do_molde_sem_tocar_disco() {
+        let casca = dir_temporario("copia-molde");
+        let curso = casca.join("curso");
+        std::fs::create_dir_all(&curso).unwrap();
+        material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "courses": [{"id": "calc", "name": "Cálculo", "path": curso.to_string_lossy()}]
+            }),
+        );
+        for sessao in ["../fora", "a/b", "..", ""] {
+            let erro = copiar_material_livre_em(&casca, sessao, "Aula.pdf", "calc").unwrap_err();
+            assert!(erro.contains("sessaoId"), "sessao {sessao:?}: {erro}");
+        }
+        for nome in ["../Aula.pdf", "pasta/Aula.pdf", "Aula.txt", ".pdf"] {
+            let erro = copiar_material_livre_em(&casca, "sessao-1", nome, "calc").unwrap_err();
+            assert!(erro.contains("nome"), "nome {nome:?}: {erro}");
+        }
+        let origem = caminho_material(&casca, "sessao-1", "Aula.pdf").unwrap();
+        std::fs::write(&origem, b"nao e pdf").unwrap();
+        let erro = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "calc").unwrap_err();
+        assert!(erro.contains("%PDF-"), "{erro}");
+        std::fs::write(&origem, b"").unwrap();
+        let erro = copiar_material_livre_em(&casca, "sessao-1", "Aula.pdf", "calc").unwrap_err();
+        assert!(erro.contains("1..="), "{erro}");
+        assert!(!curso.join("Materiais da Mesa").exists(), "recusa não cria pasta no curso");
         std::fs::remove_dir_all(&casca).ok();
     }
     #[test]
