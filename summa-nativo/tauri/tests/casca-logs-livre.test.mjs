@@ -70,10 +70,16 @@ function montarLivre(opcoes = {}) {
     lembrarModeloPdf: opcoes.lembrarModeloPdf || (async (escolha) => { ordem.push(`modelo:${escolha.model}`); }),
     resolverCursoSalvar: async () => ({id: 'curso-1', nome: 'Curso', name: 'Curso', path: '/cursos/curso-1'}),
     gravarMaterialCurso: async (/** @type {any} */ pedido) => {
+      assert.deepEqual(Object.keys(pedido).sort(), ['base64', 'cursoId', 'nome']);
+      assert.equal(pedido.cursoId, 'curso-1');
       const bytes = Buffer.from(pedido.base64, 'base64');
-      return {nome: pedido.nome, caminho: `${pedido.dirCurso}/Materiais da Mesa/${pedido.nome}`, bytes: bytes.length, sha256: shaDe(bytes)};
+      return {nome: pedido.nome, caminho: `/cursos/curso-1/Materiais da Mesa/${pedido.nome}`, bytes: bytes.length, sha256: shaDe(bytes)};
     },
-    apagarMaterialCurso: async () => true,
+    apagarMaterialCurso: async (/** @type {any} */ pedido) => {
+      assert.deepEqual(Object.keys(pedido).sort(), ['caminho', 'cursoId']);
+      assert.equal(pedido.cursoId, 'curso-1');
+      return true;
+    },
     lerDesk: () => ({courseId: 'curso-1', activeCourseId: 'curso-1', courseStates: {}}),
     gravarDesk: async () => {},
     limparRascunhoCurso: opcoes.limparRascunhoCurso || (async (draftId) => { ordem.push(`rascunho:${draftId}`); }),

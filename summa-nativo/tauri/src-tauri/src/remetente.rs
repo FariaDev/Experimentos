@@ -1,12 +1,18 @@
-//! Guarda de remetente dos comandos sensíveis (F1/M2, equivalente Rust do
-//! `trustedMainSender` da 1.5.3, `desk/main.cjs:105`).
+//! Guarda de remetente dos comandos sensíveis de IPC/ACL (F1/M2 e F2/A3+M3,
+//! equivalente Rust do `trustedMainSender` da 1.5.3, `desk/main.cjs:105`).
 //!
 //! O Tauri 2.13 não expõe `senderFrame` para comandos de app; o que dá para
-//! conferir sem confiar em payload do renderer é o rótulo da webview e a URL
-//! atual dela (`Webview::label()`/`Webview::url()`). Fail-closed: só a janela
-//! `principal` com origem local do app passa. `mesa-activity://`, `mesa-ggb://`,
-//! `mesa-print://`, outros http(s), URL vazia ou erro de leitura são recusados.
+//! conferir sem confiar em payload do renderer é o rótulo da webview
+//! (`Webview::label()`) e a URL atual do frame principal (`Webview::url()`).
+//! Fail-closed: só a janela `principal` na origem local do app passa.
+//! `mesa-activity://`, `mesa-ggb://`, `mesa-print://`, outros http(s), URL
+//! vazia, URL inválida ou erro de leitura da URL são recusados.
+//!
+//! Um iframe `srcdoc` same-origin herda a URL e passa por esta guarda; o
+//! limite é conhecido e coberto pelo contrato curado (c)+(d) de cada comando.
 
+/// Origens locais aceitas da janela `principal`: o protocolo do app nos três
+/// SOs e a `devUrl` do `tauri.conf.json` (`http://127.0.0.1:1420`).
 fn origem_local_app(url: &tauri::Url) -> bool {
     let sem_credenciais = url.username().is_empty() && url.password().is_none();
     if !sem_credenciais {
@@ -20,9 +26,9 @@ fn origem_local_app(url: &tauri::Url) -> bool {
     )
 }
 
-/// Regra pura: `rotulo == "principal"` e URL atual na origem local do app
-/// (`tauri://localhost`, `http(s)://tauri.localhost` ou a `devUrl`
-/// `http://127.0.0.1:1420`). Qualquer outra combinação falha fechado.
+/// Regra pura, fail-closed: `rotulo == "principal"` e URL atual na origem
+/// local do app (`tauri://localhost`, `http(s)://tauri.localhost` ou a
+/// `devUrl` `http://127.0.0.1:1420`). Qualquer outra combinação falha fechado.
 pub(crate) fn remetente_permitido(
     rotulo: &str,
     url_atual: &str,
@@ -33,12 +39,19 @@ pub(crate) fn remetente_permitido(
             "{comando}: remetente recusado: rótulo {rotulo:?}; esperado \"principal\"."
         ));
     }
+    if url_atual.trim().is_empty() {
+        return Err(format!(
+            "{comando}: remetente recusado: URL vazia (rótulo {rotulo:?}, URL atual {url_atual:?}); esperado a origem local do app."
+        ));
+    }
     let url = tauri::Url::parse(url_atual).map_err(|erro| {
-        format!("{comando}: remetente recusado: URL atual {url_atual:?} inválida ({erro}).")
+        format!(
+            "{comando}: remetente recusado: URL inválida (rótulo {rotulo:?}, URL atual {url_atual:?}: {erro}); esperado a origem local do app."
+        )
     })?;
     if !origem_local_app(&url) {
         return Err(format!(
-            "{comando}: remetente recusado: URL atual {url_atual:?} fora da origem local do app."
+            "{comando}: remetente recusado: URL atual {url_atual:?} fora da origem local do app (rótulo {rotulo:?})."
         ));
     }
     Ok(())
@@ -53,7 +66,7 @@ pub(crate) fn garantir_remetente(
     let rotulo = webview.label();
     let url = webview.url().map_err(|erro| {
         format!(
-            "{comando}: remetente recusado: URL atual indisponível para o rótulo {rotulo:?} ({erro})."
+            "{comando}: remetente recusado: URL atual indisponível para o rótulo {rotulo:?} ({erro}); esperado a origem local do app."
         )
     })?;
     remetente_permitido(rotulo, url.as_str(), comando)
@@ -63,20 +76,31 @@ pub(crate) fn garantir_remetente(
 mod testes {
     use super::*;
 
+    const COMANDO: &str = "casca_curso_material_gravar";
+
     #[test]
     fn aceita_principal_nas_origens_locais_do_app() {
         for url in [
             "tauri://localhost",
             "tauri://localhost/",
             "tauri://localhost/casca.html?tema=claro#inicio",
+            "tauri://localhost/index.html#/livre",
+            "http://tauri.localhost/",
             "http://tauri.localhost/casca.html",
+            "http://tauri.localhost/index.html",
+            "https://tauri.localhost/",
             "https://tauri.localhost/casca.html",
             "http://127.0.0.1:1420/",
             "http://127.0.0.1:1420/casca.html?x=1",
+            "http://127.0.0.1:1420/index.html?x=1#y",
         ] {
             assert!(
                 remetente_permitido("principal", url, "casca_primeira_preparar").is_ok(),
                 "origem local do app deve passar: {url:?}"
+            );
+            assert!(
+                remetente_permitido("principal", url, COMANDO).is_ok(),
+                "origem {url:?} devia ser aceita"
             );
         }
     }
@@ -99,6 +123,22 @@ mod testes {
             )
             .unwrap_err();
             assert!(erro.contains("casca_primeira_preparar"), "{erro}");
+            assert!(erro.contains("remetente recusado"), "{erro}");
+            assert!(erro.contains("principal"), "{erro}");
+        }
+    }
+
+    #[test]
+    fn recusa_outra_janela_mesmo_na_origem_do_app() {
+        for rotulo in [
+            "mesa-sidechat",
+            "",
+            "principal ",
+            "main",
+            "summa-material-impressao",
+        ] {
+            let erro = remetente_permitido(rotulo, "tauri://localhost/", COMANDO).unwrap_err();
+            assert!(erro.contains(COMANDO), "{erro}");
             assert!(erro.contains("remetente recusado"), "{erro}");
             assert!(erro.contains("principal"), "{erro}");
         }
@@ -140,6 +180,49 @@ mod testes {
     }
 
     #[test]
+    fn recusa_schemes_custom_hosts_e_portas_estranhas() {
+        for url in [
+            "mesa-activity://localhost/",
+            "mesa-ggb://localhost/x",
+            "mesa-print://localhost/",
+            "file:///Users/exemplo/index.html",
+            "https://localhost/",
+            "http://localhost:1420/",
+            "http://127.0.0.1:1421/",
+            "http://127.0.0.1/",
+            "http://tauri.localhost:8080/",
+            "https://tauri.localhost:444/",
+            "http://tauri.localhost.exemplo.com/",
+            "http://exemplo.com/",
+            "https://exemplo.com/",
+            "tauri://localhost:80/",
+            "tauri://exemplo.com/",
+            "about:blank",
+            "data:text/html,oi",
+        ] {
+            let erro = remetente_permitido("principal", url, COMANDO).unwrap_err();
+            assert!(erro.contains("remetente recusado"), "{url:?}: {erro}");
+            assert!(erro.contains("origem local do app"), "{url:?}: {erro}");
+        }
+    }
+
+    #[test]
+    fn recusa_url_vazia_invalida_e_com_credenciais() {
+        let vazia = remetente_permitido("principal", "   ", COMANDO).unwrap_err();
+        assert!(vazia.contains("URL vazia"), "{vazia}");
+        let invalida = remetente_permitido("principal", "nao e url", COMANDO).unwrap_err();
+        assert!(invalida.contains("URL inválida"), "{invalida}");
+        for url in [
+            "http://usuario@tauri.localhost/",
+            "http://usuario:senha@tauri.localhost/",
+            "http://usuario@127.0.0.1:1420/",
+        ] {
+            let erro = remetente_permitido("principal", url, COMANDO).unwrap_err();
+            assert!(erro.contains("remetente recusado"), "{url:?}: {erro}");
+        }
+    }
+
+    #[test]
     fn casca_primeira_preparar_aplica_garantir_remetente_antes_de_preparar() {
         let fonte = include_str!("config.rs");
         let inicio = fonte
@@ -158,5 +241,46 @@ mod testes {
             pos_guarda < pos_preparar,
             "a guarda deve ser a primeira instrução antes de validar/criar: {corpo}"
         );
+    }
+
+    #[test]
+    fn comandos_da_f2_chamam_guarda_e_nao_recebem_caminho_livre() {
+        let livre = include_str!("livre.rs");
+        let promocao = include_str!("promocao.rs");
+        for (fonte, comando) in [
+            (livre, "casca_curso_material_gravar"),
+            (livre, "casca_curso_material_apagar"),
+            (promocao, "casca_livre_material_copiar"),
+        ] {
+            let inicio = fonte
+                .find(&format!("pub fn {comando}("))
+                .unwrap_or_else(|| panic!("comando {comando} ausente"));
+            let assinatura_fim = fonte[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or(fonte.len());
+            let assinatura = &fonte[inicio..assinatura_fim];
+            assert!(
+                !assinatura.contains("dir_casca") && !assinatura.contains("dir_curso"),
+                "{comando}: assinatura ainda aceita caminho livre: {assinatura}"
+            );
+            assert!(
+                assinatura.contains("webview"),
+                "{comando}: assinatura sem a webview injetada: {assinatura}"
+            );
+            assert!(
+                assinatura.contains("curso_id"),
+                "{comando}: assinatura sem curso_id: {assinatura}"
+            );
+            let corpo_fim = fonte[inicio..]
+                .find('}')
+                .map(|i| inicio + i)
+                .unwrap_or(fonte.len());
+            let corpo = &fonte[inicio..corpo_fim];
+            assert!(
+                corpo.contains("garantir_remetente(&webview, comando)"),
+                "{comando}: não chama garantir_remetente como primeira guarda"
+            );
+        }
     }
 }

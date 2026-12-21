@@ -86,6 +86,8 @@ function discoFalsoD2D3() {
     pastas: new Map(),
     arquivosLoja: new Map(),
     arquivosCurso: new Map(),
+    caminhosCursos: new Map([['curso-existente', '/cursos/existente']]),
+    apagadasCurso: [],
     ordem: [],
     adotado: null,
     modeloLembrado: null,
@@ -107,20 +109,33 @@ function discoFalsoD2D3() {
       return {path: caminho, bytes: bytes.length};
     },
     apagarMaterial: async (caminho) => disco.arquivosLoja.delete(caminho),
-    gravarMaterialCurso: async ({dirCurso, nome, base64}) => {
-      const caminho = `${dirCurso}/Materiais da Mesa/${nome}`;
+    gravarMaterialCurso: async (pedido) => {
+      assert.deepEqual(Object.keys(pedido).sort(), ['base64', 'cursoId', 'nome']);
+      const dirCurso = disco.caminhosCursos.get(pedido.cursoId);
+      assert.ok(dirCurso, `curso ${pedido.cursoId} no mapa falso`);
+      const caminho = `${dirCurso}/Materiais da Mesa/${pedido.nome}`;
       if (disco.arquivosCurso.has(caminho)) {
-        throw new Error(`casca_curso_material_gravar: material já existe: ${nome}; esperado nome livre.`);
+        throw new Error(`casca_curso_material_gravar: material já existe: ${pedido.nome}; esperado nome livre.`);
       }
-      const bytes = Buffer.from(base64, 'base64');
+      const bytes = Buffer.from(pedido.base64, 'base64');
       disco.arquivosCurso.set(caminho, bytes);
-      return {nome, caminho, bytes: bytes.length, sha256: shaDe(bytes)};
+      return {nome: pedido.nome, caminho, bytes: bytes.length, sha256: shaDe(bytes)};
     },
-    apagarMaterialCurso: async ({caminho}) => disco.arquivosCurso.delete(caminho),
-    copiarMaterialCurso: async ({nomeOrigem, dirCurso}) => {
-      const origem = disco.arquivosLoja.get(`/casca-d2d3/free/s1/materials/${nomeOrigem}`);
-      assert.ok(origem, `origem ${nomeOrigem} na loja falsa`);
-      const stem = nomeOrigem.replace(/\.pdf$/i, '');
+    apagarMaterialCurso: async (pedido) => {
+      assert.deepEqual(Object.keys(pedido).sort(), ['caminho', 'cursoId']);
+      const dirCurso = disco.caminhosCursos.get(pedido.cursoId);
+      assert.ok(dirCurso, `curso ${pedido.cursoId} no mapa falso`);
+      assert.ok(String(pedido.caminho).startsWith(`${dirCurso}/Materiais da Mesa/`), `caminho fora da pasta do curso: ${pedido.caminho}`);
+      disco.apagadasCurso.push({cursoId: pedido.cursoId, caminho: pedido.caminho});
+      return disco.arquivosCurso.delete(pedido.caminho);
+    },
+    copiarMaterialCurso: async (pedido) => {
+      assert.deepEqual(Object.keys(pedido).sort(), ['cursoId', 'nomeOrigem', 'sessaoId']);
+      const dirCurso = disco.caminhosCursos.get(pedido.cursoId);
+      assert.ok(dirCurso, `curso ${pedido.cursoId} no mapa falso`);
+      const origem = disco.arquivosLoja.get(`/casca-d2d3/free/${pedido.sessaoId}/materials/${pedido.nomeOrigem}`);
+      assert.ok(origem, `origem ${pedido.nomeOrigem} na loja falsa`);
+      const stem = pedido.nomeOrigem.replace(/\.pdf$/i, '');
       for (let tentativa = 0; tentativa < 200; tentativa++) {
         const nome = tentativa === 0 ? `${stem}.pdf` : `${stem}-${tentativa + 1}.pdf`;
         const caminho = `${dirCurso}/Materiais da Mesa/${nome}`;
@@ -337,6 +352,24 @@ test('D2: salvar na matéria com a sessão livre ativa recusa como o fiel', asyn
     (erro) => erro.code === 'err.free.pickCourseToSave',
   );
   assert.equal(disco.arquivosCurso.size, 0);
+});
+
+test('D2: rollback ao falhar a gravação do desk apaga o PDF do curso pelo cursoId', async () => {
+  const {materiais, disco} = montarD2D3({
+    ativo: false,
+    sobrescreverDeps: {
+      gravarDesk: async () => { throw new Error('desk travado'); },
+    },
+  });
+  await assert.rejects(
+    materiais.salvarMaterialCurso({title: 'Aula', markdown: MD_AULA}),
+    /desk travado/,
+  );
+  assert.equal(disco.arquivosCurso.size, 0, 'o arquivo criado no curso sai no rollback');
+  assert.deepEqual(disco.apagadasCurso, [
+    {cursoId: 'curso-existente', caminho: '/cursos/existente/Materiais da Mesa/Aula.pdf'},
+  ]);
+  assert.equal(disco.rascunhoLimpo, null, 'falha antes de limpar o rascunho');
 });
 
 test('D3: promover cria a pasta, a config, o desk e o recibo, e adota a matéria', async () => {
