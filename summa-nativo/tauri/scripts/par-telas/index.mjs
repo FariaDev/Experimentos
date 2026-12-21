@@ -2,6 +2,7 @@
 /* Registro das definições de tela do roteiro `capturar-par-tela.mjs`. Cada
    definição declara estado travado, semente/opções existentes do módulo,
    escopo no despejo, fluxo fiel (CDP) e porte (um único lançamento de gestos). */
+import atividadeChat from './atividade-chat.mjs';
 import backup from './backup.mjs';
 import backupCompartilhar from './backup-compartilhar.mjs';
 import backupPrevia from './backup-previa.mjs';
@@ -30,6 +31,7 @@ import opencodeChip from './opencode-chip.mjs';
 import opencodePopover from './opencode-popover.mjs';
 import opencodeProvedores from './opencode-provedores.mjs';
 import opencodeProvedoresConectado from './opencode-provedores-conectado.mjs';
+import peca from './peca.mjs';
 import phoneStopped from './phone-stopped.mjs';
 import planoEstudo from './plano-estudo.mjs';
 import planoVazio from './plano-vazio.mjs';
@@ -49,6 +51,7 @@ import tutorSessaoClamp from './tutor-sessao-clamp.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
+  'atividade-chat': atividadeChat,
   backup,
   'backup-compartilhar': backupCompartilhar,
   'backup-previa': backupPrevia,
@@ -77,6 +80,7 @@ export const TELAS = Object.freeze({
   'opencode-popover': opencodePopover,
   'opencode-provedores': opencodeProvedores,
   'opencode-provedores-conectado': opencodeProvedoresConectado,
+  peca,
   'phone-stopped': phoneStopped,
   'plano-estudo': planoEstudo,
   'plano-vazio': planoVazio,
