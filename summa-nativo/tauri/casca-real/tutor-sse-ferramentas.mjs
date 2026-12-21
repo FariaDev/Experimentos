@@ -14,7 +14,7 @@ const IDS_AVISADOS_MAX = 256;
 /* O mesmo início pode chegar por `message.part.*` e `session.tool.called`;
    a memória passada pelo chamador é a chave natural do conjunto, sem estado
    global vazando entre testes ou sessões. */
-/** @type {WeakMap<Map<string, string>, Set<string>>} */
+/** @type {WeakMap<Map<string, string>, Map<string, {nomeReal: boolean, temEntrada: boolean}>>} */
 const chamadasAvisadasPorMemoria = new WeakMap();
 
 /** @param {unknown} valor @returns {Record<string, unknown> | null} */
@@ -68,8 +68,10 @@ function podarNomesFerramentas(nomesFerramentas) {
 }
 
 /**
- * Avisa uma vez por id nesta memória; as duas famílias de evento representam
- * a mesma invocação e duplicar o hash fazia uma peça idêntica herdar o id.
+ * Avisa uma vez por id nesta memória, mas permite reaviso se um quadro
+ * anterior chegou incompleto (`'tool'` ou `{}`) e o seguinte trouxe nome
+ * real ou entrada preenchida; duplicar a mesma invocação completa continua
+ * bloqueado para não fazer outra peça herdar o id.
  * @param {Map<string, string>} nomesFerramentas
  * @param {(nome: string, entrada: Record<string, unknown>, id: string) => void} aoChamada
  * @param {string} nome @param {Record<string, unknown>} entrada @param {string} id
@@ -77,11 +79,19 @@ function podarNomesFerramentas(nomesFerramentas) {
 function avisarChamadaUmaVez(nomesFerramentas, aoChamada, nome, entrada, id) {
   let avisados = chamadasAvisadasPorMemoria.get(nomesFerramentas);
   if (!avisados) {
-    avisados = new Set();
+    avisados = new Map();
     chamadasAvisadasPorMemoria.set(nomesFerramentas, avisados);
   }
-  if (avisados.has(id)) return;
-  avisados.add(id);
+  const nomeReal = nome !== 'tool';
+  const temEntrada = Object.keys(entrada).length > 0;
+  const anterior = avisados.get(id);
+  const melhoraNome = !anterior || (!anterior.nomeReal && nomeReal);
+  const melhoraEntrada = !anterior || (!anterior.temEntrada && temEntrada);
+  if (!melhoraNome && !melhoraEntrada) return;
+  avisados.set(id, {
+    nomeReal: Boolean(anterior?.nomeReal) || nomeReal,
+    temEntrada: Boolean(anterior?.temEntrada) || temEntrada,
+  });
   if (avisados.size > IDS_AVISADOS_MAX) {
     const maisAntigo = avisados.keys().next().value;
     if (maisAntigo) avisados.delete(maisAntigo);

@@ -122,3 +122,24 @@ test('nome acima de 128 é ignorado sem descartar id válido nem nome anterior',
   prova.observar({type: 'session.tool.input.started', data: {id: 'call_teto', name: `m${'n'.repeat(127)}`}});
   assert.equal(prova.nomes.get('call_teto'), `m${'n'.repeat(127)}`, 'o limite exato de 128 continua aceito');
 });
+
+test('quadro pending incompleto não engole nome real nem input do quadro seguinte', () => {
+  const prova = observadorDeProva();
+  const entrada = {titulo: 'Reta'};
+  prova.observar({type: 'message.part.updated', data: {part: {type: 'tool', id: 'call_up', state: {status: 'pending'}}}});
+  prova.observar({type: 'message.part.updated', data: {part: {type: 'tool', id: 'call_up', tool: 'mesa_criar_peca', state: {status: 'running', input: entrada}}}});
+  prova.observar({type: 'session.tool.called', data: {id: 'call_up', input: entrada}});
+  assert.deepEqual(prova.chamadas, [
+    {nome: 'tool', entrada: {}, id: 'call_up'},
+    {nome: 'mesa_criar_peca', entrada, id: 'call_up'},
+  ]);
+
+  const soEntrada = observadorDeProva();
+  soEntrada.observar({type: 'message.part.updated', data: {part: {type: 'tool', id: 'call_in', tool: 'mesa_criar_peca', state: {status: 'pending'}}}});
+  soEntrada.observar({type: 'session.tool.called', data: {id: 'call_in', input: entrada}});
+  soEntrada.observar({type: 'session.tool.called', data: {id: 'call_in', input: entrada}});
+  assert.deepEqual(soEntrada.chamadas, [
+    {nome: 'mesa_criar_peca', entrada: {}, id: 'call_in'},
+    {nome: 'mesa_criar_peca', entrada, id: 'call_in'},
+  ]);
+});
