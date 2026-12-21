@@ -18,11 +18,14 @@ npm install
 npm test                                   # calço + ponte do Bend (Node)
 npm run tauri dev                          # desenvolvimento (Vite na porta 1420)
 
-# release (pela trava de build pesado, como manda REGRAS.md):
+# release de produção (pela trava de build pesado, como manda REGRAS.md):
 export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-tauri
 ../comum/pesado.sh npm run tauri build
 
-# medição (eventos JSON no stdout):
+# .app local de harness (meta-feature prova-harness + SUMMA_SHIM_PROVA=1):
+sh scripts/construir-prova-harness.sh
+
+# medição (eventos JSON no stdout, precisa do build de harness):
 SUMMA_NATIVO_MEDIR=1 SUMMA_NATIVO_ROLAR=1 \
   "$CARGO_TARGET_DIR/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri" \
   --pdf /tmp/summa-nativo-1000.pdf
@@ -34,8 +37,13 @@ Contrato aceito (o mesmo dos outros protótipos): `--pdf <caminho>`,
 `SUMMA_NATIVO_TEMA=claro|escuro`. Apoio de captura, só para montar os
 estados das fotos: `SUMMA_NATIVO_IR_IMPRESSA`, `SUMMA_NATIVO_BUSCAR`,
 `SUMMA_NATIVO_CAPTURA_ABA=geogebra` (ou `?irParaImpressa=`, `?buscar=`,
-`?aba=` no dev). Scripts: `scripts/medir-preliminar.sh` (a medição
-preliminar daqui) e `scripts/capturar.sh` (as fotos em `capturas/`).
+`?aba=` no dev). `--pdf`, `SUMMA_NATIVO_MEDIR` e `SUMMA_NATIVO_CASCA_DIR`
+valem no release; as demais (`SUMMA_NATIVO_ROLAR`, `TEMA`, `IR_IMPRESSA`,
+`BUSCAR`, `CAPTURA_ABA`, `CASCA=0`) são costuras de prova e só existem no
+build de harness acima (`prova-harness`) ou em debug — no release normal
+ficam inertes. Scripts: `scripts/medir-preliminar.sh` (a medição
+preliminar daqui, também exige o build de harness) e `scripts/capturar.sh`
+(as fotos em `capturas/`).
 
 ## O que a fatia faz
 
@@ -333,9 +341,10 @@ Só leitura de documentação, salvo onde está marcado **[verificado]**:
   `desk/index.html`+`desk/src/`) sobre o shim mínimo de `window.desk`
   (`casca-real/shim-boot.mjs`, stub nomeado para o resto) até a primeira
   pintura da mesa, com config na pasta de dados de produção
-  (`Mesa de Estudos` por plataforma; R16). Só `SUMMA_NATIVO_CASCA=0`
-  explícito abre a fatia/calço, e `SUMMA_NATIVO_CASCA_DIR` isola a pasta
-  nas provas. Detalhes, inventário dos 172 hosts e paridade em
+  (`Mesa de Estudos` por plataforma; R16). No release de produção a casca
+  real é sempre ligada; em build de harness (`prova-harness`/debug) só
+  `SUMMA_NATIVO_CASCA=0` explícito abre a fatia/calço, e
+  `SUMMA_NATIVO_CASCA_DIR` isola a pasta nas provas. Detalhes, inventário dos 172 hosts e paridade em
   [RESULTADO-B1.md](RESULTADO-B1.md).
 - **Fora da fatia, sem porte**: o resto do renderer (`pdf.mjs` completo com
   notas/zoom/rotação/divisor, chat real com IPC do tutor, MCP, agentes),

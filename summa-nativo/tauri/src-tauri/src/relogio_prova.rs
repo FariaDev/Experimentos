@@ -29,16 +29,8 @@ pub fn script_de(valor: Option<String>) -> Option<String> {
 
 /// Plugin Tauri que registra o preload (`js_init_script`, frame principal)
 /// somente quando a env de relógio de prova está presente e válida.
-#[cfg(any(feature = "prova-relogio", debug_assertions))]
 fn script_do_ambiente() -> Option<String> {
     script_de(crate::prova_envs::relogio_prova())
-}
-
-/// No build de release normal (sem a feature de prova) a env de relógio não
-/// é lida e nenhum preload é injetado.
-#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
-fn script_do_ambiente() -> Option<String> {
-    None
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -52,12 +44,6 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod testes_relogio_prova {
     use super::{script_de, NOME_GLOBAL};
-
-    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
-    #[test]
-    fn release_normal_nao_le_env_nem_injeta_relogio_de_prova() {
-        assert!(super::script_do_ambiente().is_none());
-    }
 
     #[test]
     fn preload_so_com_instante_decimal_plausivel() {

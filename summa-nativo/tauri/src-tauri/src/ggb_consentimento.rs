@@ -196,13 +196,20 @@ pub fn oferta_dos_argumentos<'a>(args: impl Iterator<Item = &'a str>) -> Option<
 /// anuncia a volta ao applet (o `--remove` do script fiel).
 pub fn executar_oferta_terminal(oferta: &OfertaDaLinhaDeComando) -> i32 {
     let dir = crate::ggb::diretorio_do_pack();
+    executar_oferta_terminal_em(&dir, oferta)
+}
+
+/// A oferta com a pasta do pacote injetada: o miolo de
+/// `executar_oferta_terminal` separado da leitura da env (os testes rodam
+/// remoção/instalação nos dois passes sem depender da costura).
+pub fn executar_oferta_terminal_em(dir: &Path, oferta: &OfertaDaLinhaDeComando) -> i32 {
     if oferta.remover {
-        return remover_pack_terminal(&dir, &|linha: &str| println!("{linha}"));
+        return remover_pack_terminal(dir, &|linha: &str| println!("{linha}"));
     }
     let resultado = oferecer_instalacao_offline(
         oferta.escolha,
-        crate::ggb::pack_instalado(&dir),
-        &dir,
+        crate::ggb::pack_instalado(dir),
+        dir,
         COMO_BAIXAR_DEPOIS,
         &PACK_ESPERADO,
         &perguntar_no_terminal,

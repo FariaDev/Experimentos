@@ -2451,8 +2451,6 @@ mod testes_janela {
 mod testes_revisor_janela {
     use super::*;
 
-    static TRAVA_ENV_ESCOLHA: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     struct GuardaEnvEscolha {
         anterior: Option<std::ffi::OsString>,
     }
@@ -2477,7 +2475,9 @@ mod testes_revisor_janela {
     #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
-        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
             "summa-revisor-pasta-criar-{}",
             std::process::id()
@@ -2498,7 +2498,9 @@ mod testes_revisor_janela {
     #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     #[test]
     fn costura_executavel_com_campo_xournal_lembra_e_sem_campo_nao_lembra() {
-        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
             "summa-campo-executavel-{}-{}",
             std::process::id(),
@@ -2529,7 +2531,9 @@ mod testes_revisor_janela {
     #[cfg(not(any(feature = "prova-dialogos", debug_assertions)))]
     #[test]
     fn release_negativo_ignora_a_costura_escolha_mesmo_com_env_posta() {
-        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
             "summa-escolha-inerte-{}",
             std::process::id()

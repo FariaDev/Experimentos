@@ -272,6 +272,9 @@ fn fluxo_real_cria_previa_e_aplica_materiais_e_estado_do_porte() {
 }
 
 fn fluxo_real_no_filho() {
+    let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     /* O caminho da casca é o texto que o app recebe; no macOS `/var` é link
        para `/private/var`, então o teste usa a forma canônica dos dois lados. */
     let raiz = crate::copia::realpath_tolerante(&PathBuf::from(

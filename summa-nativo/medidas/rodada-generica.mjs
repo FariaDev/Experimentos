@@ -33,7 +33,10 @@ export async function rodarRodadaGenerica(ctx) {
   }
   const filho = spawn(ctx.exe, ['--pdf', ctx.pdfPath], {
     /* R16: o default do binário é a casca real; a rodada do contrato
-       pede o calço (`=0`) e uma pasta tmp, nunca a de produção. */
+       pede o calço (`=0`), uma pasta tmp e ROLAR=1 — costuras de prova:
+       o --exe tem de ser o build com a meta-feature prova-harness
+       (`sh summa-nativo/tauri/scripts/construir-prova-harness.sh`), pois
+       no release normal elas são inertes. Nunca a pasta de produção. */
     env: {...process.env, HOME: path.join(baseMedida, 'home'), TMPDIR: path.join(baseMedida, 'tmp'), XDG_DATA_HOME: path.join(baseMedida, 'xdg-data'), XDG_CONFIG_HOME: path.join(baseMedida, 'xdg-config'), SUMMA_NATIVO_MEDIR: '1', SUMMA_NATIVO_CASCA: '0', SUMMA_NATIVO_CASCA_DIR: baseMedida, ...(ctx.rolar ? {SUMMA_NATIVO_ROLAR: '1'} : {}), ...(ctx.envExtra ?? {})},
     stdio: ['ignore', 'pipe', 'pipe'],
   });

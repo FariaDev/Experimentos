@@ -1550,18 +1550,12 @@ pub(crate) fn garantir_provedor_rustls() {
     });
 }
 
-/// Baixa o PDF do paper e o título pela API (porta de `baixarArxiv` +
-/// `tituloArxiv`): recusa HTTP de erro, mais de 100 MB e resposta que não é
-/// PDF, com os mesmos erros nomeados do host fiel.
-#[tauri::command]
-async fn casca_arxiv_baixar(id: String) -> Result<ArxivBaixado, String> {
-    if !id_arxiv_valido(&id) {
-        return Err(format!(
-            "casca_arxiv_baixar: recebido id {id:?}; esperado identificador de arXiv (ex.: 1706.03762)."
-        ));
-    }
+/// Baixa o PDF e o título usando as bases fornecidas: o miolo de
+/// `casca_arxiv_baixar` separado da leitura da env, para a fixture local
+/// exercitar download e título nos dois passes (positivo e negativo).
+async fn baixar_arxiv_de(id: &str, bases: (String, String)) -> Result<ArxivBaixado, String> {
     garantir_provedor_rustls();
-    let (pdf_base, api_base) = bases_arxiv();
+    let (pdf_base, api_base) = bases;
     let cliente = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(120))
         .user_agent("Summa")
@@ -1592,7 +1586,7 @@ async fn casca_arxiv_baixar(id: String) -> Result<ArxivBaixado, String> {
             .get(format!(
                 "{}/api/query?id_list={}",
                 api_base,
-                codificar_id_query(&id)
+                codificar_id_query(id)
             ))
             .timeout(std::time::Duration::from_secs(10))
             .send()
@@ -1609,6 +1603,19 @@ async fn casca_arxiv_baixar(id: String) -> Result<ArxivBaixado, String> {
         pdf_base64: base64_codificar(&partes),
         titulo,
     })
+}
+
+/// Baixa o PDF do paper e o título pela API (porta de `baixarArxiv` +
+/// `tituloArxiv`): recusa HTTP de erro, mais de 100 MB e resposta que não é
+/// PDF, com os mesmos erros nomeados do host fiel.
+#[tauri::command]
+async fn casca_arxiv_baixar(id: String) -> Result<ArxivBaixado, String> {
+    if !id_arxiv_valido(&id) {
+        return Err(format!(
+            "casca_arxiv_baixar: recebido id {id:?}; esperado identificador de arXiv (ex.: 1706.03762)."
+        ));
+    }
+    baixar_arxiv_de(&id, bases_arxiv()).await
 }
 
 const EVENTOS_MEDICAO: [&str; 3] = ["primeira_pintura", "primeira_pagina_pdf", "rolagem_fim"];
@@ -2935,7 +2942,7 @@ mod test_limite_pdf_finalidade {
 
 #[cfg(test)]
 mod test_arxiv {
-    use super::{casca_arxiv_baixar, codificar_id_query, extrair_titulo_arxiv, id_arxiv_valido};
+    use super::{codificar_id_query, extrair_titulo_arxiv, id_arxiv_valido};
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
@@ -2978,7 +2985,7 @@ mod test_arxiv {
 
     /// Fixture HTTP local (sem rede externa): serve o PDF sintético em
     /// `/pdf/<id>` e o XML da API em `/api/query`, como o arXiv real.
-    #[cfg(any(feature = "prova-motores", debug_assertions))]
+    /// Usa as bases injetadas (sem mutar env): roda também no passe negativo.
     #[test]
     fn baixa_pdf_e_titulo_da_fixture_local() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind da fixture");
@@ -2998,20 +3005,41 @@ mod test_arxiv {
                 fluxo.write_all(resposta.as_bytes()).expect("responder fixture");
             }
         });
-        std::env::set_var("SUMMA_NATIVO_ARXIV_BASE", format!("http://127.0.0.1:{porta}"));
-        let resultado = tauri::async_runtime::block_on(casca_arxiv_baixar("2401.00001".to_string()));
-        std::env::remove_var("SUMMA_NATIVO_ARXIV_BASE");
+        let base = format!("http://127.0.0.1:{porta}");
+        let resultado = tauri::async_runtime::block_on(super::baixar_arxiv_de("2401.00001", (base.clone(), base)));
         servidor.join().expect("fixture terminou");
         let baixado = resultado.expect("download da fixture");
         assert_eq!(baixado.titulo.as_deref(), Some("Titulo Da Fixture"));
         assert!(baixado.pdf_base64.starts_with("JVBERi0"), "base64 do PDF: {}", &baixado.pdf_base64[..12.min(baixado.pdf_base64.len())]);
     }
 
+    #[cfg(any(feature = "prova-motores", debug_assertions))]
+    #[test]
+    fn arxiv_base_le_a_costura_de_prova() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("SUMMA_NATIVO_ARXIV_BASE", "http://127.0.0.1:9999/");
+        let bases = super::bases_arxiv();
+        std::env::remove_var("SUMMA_NATIVO_ARXIV_BASE");
+        assert_eq!(
+            bases,
+            (
+                "http://127.0.0.1:9999".to_string(),
+                "http://127.0.0.1:9999".to_string()
+            ),
+            "com prova-motores/debug a env manda nos dois endpoints"
+        );
+    }
+
     #[cfg(not(any(feature = "prova-motores", debug_assertions)))]
     #[test]
     fn release_negativo_ignora_arxiv_base_mesmo_com_env_posta() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("SUMMA_NATIVO_ARXIV_BASE", "http://127.0.0.1:9/");
-        let bases = bases_arxiv_de(crate::prova_envs::arxiv_base());
+        let bases = super::bases_arxiv_de(crate::prova_envs::arxiv_base());
         std::env::remove_var("SUMMA_NATIVO_ARXIV_BASE");
         assert_eq!(
             bases,

@@ -2,14 +2,14 @@
 const Date = globalThis.Date;
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
-   pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
-   o caminho connect/prompt do tutor sobre o fake local (transporte no Rust,
-   tradução em tutor-fake.mjs). O resto vira stub nomeado e logado (nunca
-   silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
+   pdfPageLabelsGet/Save, courseLibrary) e, só com a costura de prova do
+   tutor fake ligada, o caminho connect/prompt do tutor sobre o fake local
+   (transporte no Rust, tradução em tutor-fake.mjs). O resto vira stub
+   nomeado e logado (nunca silêncio): toda chamada entra em window.__deskChamadasBoot e no stderr
    via registrar_log (prefixo REAL ou STUB). Config na pasta de dados
    (R16: produção `Mesa de Estudos` por default; `SUMMA_NATIVO_CASCA_DIR`
    isola nas provas — comandos casca_* no Rust); o PDF
-   de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
+   de partida vem da costura de prova de PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
@@ -999,7 +999,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
   },
   /* opencode-tutor-host.cjs:107: o funil `log(area,line)` da fiel grava
      `opencode/info` no desk.log; o diagnóstico `registrarReal` segue só com
-     SUMMA_NATIVO_DEBUG=1. */
+     o debug de prova ligado. */
   logar: (linha) => { registrarReal('opencode', linha, 440); registrarLogFiel('opencode', 'info', linha); },
 });
 
@@ -1033,7 +1033,7 @@ const tradutorTutor = criarTradutorTutor({
   aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
   /* opencode-tutor-host.cjs:107: o funil `log(area,line)` da fiel grava
      `opencode/info` no desk.log; o diagnóstico `registrarReal` segue só com
-     SUMMA_NATIVO_DEBUG=1. */
+     o debug de prova ligado. */
   aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); registrarLogFiel('opencode', 'info', linha); },
 });
 
@@ -1749,7 +1749,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
   /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
-     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+     diagnóstico `registrarReal` segue só com o debug de prova ligado. */
   log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
@@ -5711,7 +5711,7 @@ const deskReal = {
     return bytes;
   },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
-     (ou pela costura de prova `SUMMA_NATIVO_CASCA_ESCOLHA`); null é o
+     (ou pela costura de prova de escolha); null é o
      cancelamento que o renderer lê como nada a abrir. O escolhido
      concede como avulso no ato (`addSingle` do `open-pdf` fiel, P0),
      antes de o renderer carregar o painel. */
@@ -7155,7 +7155,7 @@ const chamadoraEhLateral = (() => {
   } catch { return false; }
 })();
 instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, janelaLateral: chamadoraEhLateral, registrarReal, registrarChamada});
-/* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
+/* B.10: com a costura de prova de rolagem ligada, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
 deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
@@ -10861,8 +10861,8 @@ const emitirCicloEstudo = (/** @type {any} */ acao) => {
 }
 /* Guarda `freeMutation||quitting` fiel (`main.cjs:287,301`): na casca real
    vale a mutação Livre correndo ou o encerramento em curso. O `TEST_MODE`
-   fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado
-   (`SUMMA_NATIVO_RELOGIO_PROVA`): o tique continua rodando escondido com
+   fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado:
+   o tique continua rodando escondido com
    `beat` recebendo a visibilidade real, sem depender do relógio de parede. */
 const cicloEstudo = criarCicloEstudo({
   emitir: emitirCicloEstudo,

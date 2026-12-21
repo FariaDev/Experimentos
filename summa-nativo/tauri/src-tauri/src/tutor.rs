@@ -959,6 +959,9 @@ mod test_tutor {
     #[cfg(feature = "prova-zen")]
     #[test]
     fn zen_da_prova_pelo_comando_le_arquivo_com_sem_rede() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let caminho = std::env::temp_dir().join(format!("summa-zen-comando-{}.json", std::process::id()));
         std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
         std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");
@@ -977,6 +980,9 @@ mod test_tutor {
     #[cfg(all(not(feature = "prova-zen"), any(feature = "prova-motores", debug_assertions)))]
     #[test]
     fn zen_sem_a_feature_devolve_none_mesmo_com_arquivo_de_prova_valido() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let caminho = std::env::temp_dir().join(format!("summa-zen-sem-feature-{}.json", std::process::id()));
         std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
         std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");

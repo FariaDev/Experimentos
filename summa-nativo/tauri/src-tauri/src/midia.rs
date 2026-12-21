@@ -257,11 +257,11 @@ const CODIGO_IMAGEM_SVG: &str = "IMAGEM_SVG";
 
 /// Abre `caminho` no aplicativo padrão do sistema, como o
 /// `shell.openPath` fiel. Falha de abertura vira erro com o recebido e o
-/// esperado — o texto que o toast do chamador mostra. A costura
-/// `SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR=1` só registra (a das provas, como
+/// esperado — o texto que o toast do chamador mostra. A costura de prova
+/// `prova_envs::casca_midia_sem_abrir` só registra (a das provas, como
 /// a do log em `desklog.rs`): nenhum app é lançado.
 fn abrir_com_aplicativo_padrao(caminho: &Path) -> Result<(), String> {
-    if std::env::var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR").as_deref() == Ok("1") {
+    if crate::prova_envs::casca_midia_sem_abrir() {
         diag!("[casca-midia] imagem aberta (costura sem abrir) caminho={}", caminho.display());
         return Ok(());
     }
@@ -543,9 +543,13 @@ mod testes_midia {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     #[test]
     fn abrir_imagem_aceita_png_e_relativo_sob_a_raiz_sem_lancar_app() {
         // Costura das provas: resolve e registra sem lançar aplicativo.
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", "1");
         let dir = raiz_isolada("abrir-ok");
         let caminho = gravar_png(&dir);
@@ -553,6 +557,21 @@ mod testes_midia {
         assert_eq!(abrir_imagem(&dir, "./saida/figura-r8.png"), Ok(()));
         std::env::remove_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(any(feature = "prova-sondas", debug_assertions)))]
+    #[test]
+    fn release_negativo_ignora_costura_de_midia_sem_abrir() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", "1");
+        let costura = crate::prova_envs::casca_midia_sem_abrir();
+        std::env::remove_var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR");
+        assert!(
+            !costura,
+            "release sem prova-sondas ignora a costura de mídia sem abrir"
+        );
     }
 
     #[test]

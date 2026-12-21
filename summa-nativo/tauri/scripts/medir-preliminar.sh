@@ -3,6 +3,9 @@
 # Uso: scripts/medir-preliminar.sh <binario-do-app> <pdf>
 # 3 partidas com SUMMA_NATIVO_MEDIR=1 (tempo até primeira_pagina_pdf,
 # memória parado) e 1 partida com ROLAR=1 (memória depois da rolagem).
+# O <binario-do-app> tem de ser o build de harness
+# (`sh scripts/construir-prova-harness.sh`, meta-feature prova-harness):
+# SUMMA_NATIVO_ROLAR=1 é costura de prova e é inerte no release normal.
 # Memória: RSS do processo do app + descendentes + processos
 # com.apple.WebKit.* NOVOS (pid ausente no retrato de antes da partida);
 # os WebKit pré-existentes são de outros apps e ficam fora.

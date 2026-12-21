@@ -40,6 +40,9 @@ case ",$features_normalizadas," in
   *,prova-harness,*)
     if [ -z "${SUMMA_SHIM_PROVA+x}" ]; then
       export SUMMA_SHIM_PROVA=1
+    elif [ "${SUMMA_SHIM_PROVA}" != "1" ]; then
+      echo "erro: SUMMA_TAURI_FEATURES com prova-harness recebeu SUMMA_SHIM_PROVA=${SUMMA_SHIM_PROVA}; esperado 1/ausente (build misto não)" >&2
+      exit 1
     fi
     ;;
 esac

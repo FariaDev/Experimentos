@@ -2,6 +2,9 @@
 # Capturas do protótipo: sobe o app por estado (tema + env de captura),
 # espera o estado montar e captura só a janela. Uso:
 #   scripts/capturar.sh <binario> <pdf> <diretorio-capturas>
+# O <binario> tem de ser o build de harness (`sh scripts/construir-prova-harness.sh`):
+# SUMMA_NATIVO_TEMA/IR_IMPRESSA/BUSCAR/CAPTURA_ABA são costuras de prova,
+# inertes no release normal.
 # Estados: leitor, leitor-700, busca, chat, geogebra × claro/escuro.
 # A janela é localizada por CGWindowList (scripts/janela.swift) pelo pid —
 # o AppleScript/System Events está bloqueado por TCC nesta máquina.

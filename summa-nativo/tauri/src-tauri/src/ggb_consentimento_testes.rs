@@ -6,7 +6,7 @@
 //! instalação real de `ggb_pack.rs` — nunca o pacote real.
 
 use super::{
-    executar_oferta_terminal, oferecer_instalacao_offline, oferta_dos_argumentos,
+    executar_oferta_terminal_em, oferecer_instalacao_offline, oferta_dos_argumentos,
     remover_pack_terminal, resposta_afirmativa, texto_consentimento, EscolhaOferta,
     OfertaDaLinhaDeComando, COMO_BAIXAR_DEPOIS, PERGUNTA_BAIXAR, REMOCAO_CONCLUIDA,
 };
@@ -324,10 +324,8 @@ fn ggbconsent_argumentos_da_linha_de_comando() {
     );
 }
 
-/* Muta SUMMA_NATIVO_GGB_PACK e espera a costura viva: só compila com o
-   predicado positivo de prova-motores. O complemento negativo fica no
-   teste seguinte, pela resolução pura, sem tocar o cache real do usuário. */
-#[cfg(any(feature = "prova-motores", debug_assertions))]
+/* A remoção pelo miolo injetado roda nos dois passes (positivo e negativo):
+   o caminho do pacote entra direto, sem depender da costura de env. */
 #[test]
 fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
     let raiz = pasta_teste("consent-remove");
@@ -336,12 +334,13 @@ fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
     std::fs::write(dir.join("GeoGebra/deployggb.js"), "// deploy").unwrap();
     std::fs::write(dir.join("pack.json"), "{}").unwrap();
     std::fs::write(raiz.join("vizinho.txt"), "fica").unwrap();
-    std::env::set_var("SUMMA_NATIVO_GGB_PACK", &dir);
-    let codigo = executar_oferta_terminal(&OfertaDaLinhaDeComando {
-        escolha: EscolhaOferta::Perguntar,
-        remover: true,
-    });
-    std::env::remove_var("SUMMA_NATIVO_GGB_PACK");
+    let codigo = executar_oferta_terminal_em(
+        &dir,
+        &OfertaDaLinhaDeComando {
+            escolha: EscolhaOferta::Perguntar,
+            remover: true,
+        },
+    );
     let pasta_someu = !dir.exists();
     let vizinho = std::fs::read_to_string(raiz.join("vizinho.txt")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&raiz);
@@ -350,9 +349,34 @@ fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
     assert_eq!(vizinho, "fica", "só a pasta do pacote é apagada");
 }
 
+/* Costura viva de GGB_PACK: só compila com o predicado positivo de
+   prova-motores; o complemento negativo fica no teste seguinte, pela
+   resolução pura, sem tocar o cache real do usuário. */
+#[cfg(any(feature = "prova-motores", debug_assertions))]
+#[test]
+fn ggbconsent_diretorio_do_pack_le_a_costura_de_prova() {
+    let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let raiz = pasta_teste("consent-dir-env");
+    let dir = raiz.join("geogebra-pack-env");
+    std::env::set_var("SUMMA_NATIVO_GGB_PACK", &dir);
+    let lido = crate::ggb::diretorio_do_pack();
+    std::env::remove_var("SUMMA_NATIVO_GGB_PACK");
+    let _ = std::fs::remove_dir_all(&raiz);
+    assert_eq!(
+        lido,
+        dir,
+        "com prova-motores/debug a env escolhe a pasta do pacote"
+    );
+}
+
 #[cfg(not(any(feature = "prova-motores", debug_assertions)))]
 #[test]
 fn release_negativo_ignora_ggb_pack_e_usa_a_raiz_da_casca() {
+    let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     std::env::set_var("SUMMA_NATIVO_GGB_PACK", "/nao/deve/valer");
     let dir = crate::ggb::diretorio_do_pack_de(
         crate::prova_envs::ggb_pack(),

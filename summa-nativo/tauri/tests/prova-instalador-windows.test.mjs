@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {resolverTestesAppNsis, resumirTestesAppNsis, rodarTestesAppNsis} from '../scripts/prova-instalador-windows.mjs';
+import {janelaPrincipalVisivel, resolverTestesAppNsis, resumirTestesAppNsis, rodarTestesAppNsis} from '../scripts/prova-instalador-windows.mjs';
 
 const DAQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_REPO = path.resolve(DAQUI, '..', '..', '..');
@@ -92,6 +92,15 @@ test('resumirTestesAppNsis nunca apresenta zero execuções como sucesso real', 
   assert.equal(resumirTestesAppNsis({ok: true, executados: [], ausentes: ['tests/ausente.test.mjs']}), 'skip(0/1)');
   assert.equal(resumirTestesAppNsis({ok: true, executados: ['tests/presente.test.mjs'], ausentes: []}), 'ok(1/1)');
   assert.equal(resumirTestesAppNsis({ok: false, executados: ['tests/presente.test.mjs'], ausentes: ['tests/ausente.test.mjs']}), 'falhou(1/2)');
+});
+
+test('janelaPrincipalVisivel exige MainWindowHandle diferente de zero', () => {
+  assert.equal(janelaPrincipalVisivel('handle=52428 titulo=Summa'), true);
+  assert.equal(janelaPrincipalVisivel('handle=1 titulo='), true);
+  assert.equal(janelaPrincipalVisivel('handle=0 titulo=Summa'), false);
+  assert.equal(janelaPrincipalVisivel('handle=0 titulo='), false);
+  assert.equal(janelaPrincipalVisivel('erro: processo não achado'), false);
+  assert.equal(janelaPrincipalVisivel(''), false);
 });
 
 test('PROVA-RESUMO e step summary carregam o resumo explícito dos testes do app', () => {

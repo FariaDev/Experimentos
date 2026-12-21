@@ -21,7 +21,9 @@ publicar, como manda o pedido).
    (`tauri.updater-teste.conf.json`) **não foi alterado**.
 2. **Builds pela trava** (`comum/pesado.sh`, `nice`, `CARGO_HOME` e
    `CARGO_TARGET_DIR` absolutos), sempre com `cd` na worktree:
-   - 0.1.0: `--features atualizador` + overlay temporário;
+   - 0.1.0: `--features atualizador-teste` (inclui `prova-boot` + `prova-sondas`,
+     que deixam vivas `SUMMA_NATIVO_ATUALIZADOR`/`TEMA` no build release de
+     teste) + overlay temporário;
    - 0.1.1: idem + overlay versionado de versão (`tauri.updater-teste-0.1.1.conf.json`),
      assinado com a chave descartável (`TAURI_SIGNING_PRIVATE_KEY`
      apontando para o arquivo temporário).

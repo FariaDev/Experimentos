@@ -33,7 +33,7 @@ test('build-macos-assinado.sh exporta shim de prova por padrão só quando prova
   const texto = ler(BUILD_MACOS);
   assert.match(texto, /features_normalizadas=\$\(printf '%s' "\$\{SUMMA_TAURI_FEATURES:-\}" \| tr -d '\[:space:\]'\)/);
   assert.match(texto, /case ",\$features_normalizadas," in\n  \*,prova-harness,\*\)/);
-  assert.match(texto, /if \[ -z "\$\{SUMMA_SHIM_PROVA\+x\}" \]; then\n      export SUMMA_SHIM_PROVA=1\n    fi/);
+  assert.match(texto, /if \[ -z "\$\{SUMMA_SHIM_PROVA\+x\}" \]; then\n      export SUMMA_SHIM_PROVA=1\n    elif/);
   assert.ok(texto.indexOf('export SUMMA_SHIM_PROVA=1') < texto.indexOf('extra_features='));
 });
 
@@ -51,6 +51,16 @@ test('guardas de instalador release saem antes do disco/assinatura/build quando 
     assert.match(res.stderr, padrao);
     assert.ok(!res.stdout.includes('disco:'), 'a guarda precisa sair antes das etapas pesadas');
   }
+});
+
+test('build-macos-assinado.sh rejeita SUMMA_SHIM_PROVA=0 herdado com prova-harness antes do disco', {skip: SO_WIN32}, () => {
+  const res = spawnSync('sh', [BUILD_MACOS], {
+    env: {...process.env, SUMMA_TAURI_FEATURES: 'prova-harness', SUMMA_SHIM_PROVA: '0'},
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(res.stderr, /SUMMA_TAURI_FEATURES com prova-harness recebeu SUMMA_SHIM_PROVA=0; esperado 1\/ausente/);
+  assert.ok(!res.stdout.includes('disco:'), 'a guarda precisa sair antes das etapas pesadas');
 });
 
 test('construir-prova-harness.sh é o ponto único executável do .app local com harness', () => {

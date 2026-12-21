@@ -55,6 +55,7 @@ costura_texto!(autoteste_caderno, "SUMMA_NATIVO_AUTOTESTE_CADERNO", any(feature 
 costura_flag_um!(debug, "SUMMA_NATIVO_DEBUG", any(feature = "prova-sondas", debug_assertions));
 costura_flag_um!(rolar, "SUMMA_NATIVO_ROLAR", any(feature = "prova-sondas", debug_assertions));
 costura_flag_um!(casca_rolar, "SUMMA_NATIVO_CASCA_ROLAR", any(feature = "prova-sondas", debug_assertions));
+costura_flag_um!(casca_midia_sem_abrir, "SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", any(feature = "prova-sondas", debug_assertions));
 
 costura_texto!(casca_pdf, "SUMMA_NATIVO_CASCA_PDF", any(feature = "prova-boot", debug_assertions));
 costura_texto!(tema, "SUMMA_NATIVO_TEMA", any(feature = "prova-boot", debug_assertions));
@@ -74,14 +75,14 @@ costura_texto!(notificar_prova, "SUMMA_NATIVO_NOTIFICAR_PROVA", any(feature = "p
 costura_texto!(phone_host, "SUMMA_NATIVO_PHONE_HOST", any(feature = "prova-phone", debug_assertions));
 
 #[cfg(test)]
+pub(crate) static TRAVA_ENV_TESTES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
 mod testes {
     use super::*;
-    use std::sync::Mutex;
-
-    static TRAVA_ENV: Mutex<()> = Mutex::new(());
 
     fn com_envs(pares: &[(&str, &str)], prova: impl FnOnce()) {
-        let _trava = TRAVA_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let _trava = TRAVA_ENV_TESTES.lock().unwrap_or_else(|e| e.into_inner());
         let anteriores: Vec<_> = pares.iter().map(|(nome, _)| (*nome, std::env::var_os(nome))).collect();
         for (nome, valor) in pares {
             std::env::set_var(nome, valor);
@@ -205,6 +206,7 @@ mod testes {
             ("SUMMA_NATIVO_DEBUG", "1"),
             ("SUMMA_NATIVO_ROLAR", "1"),
             ("SUMMA_NATIVO_CASCA_ROLAR", "1"),
+            ("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", "1"),
         ], || {
             assert_eq!(lado_prova().as_deref(), Some("prova"));
             assert_eq!(storage_prova().as_deref(), Some("ler chave"));
@@ -213,6 +215,7 @@ mod testes {
             assert!(debug());
             assert!(rolar());
             assert!(casca_rolar());
+            assert!(casca_midia_sem_abrir());
         });
     }
 
@@ -232,12 +235,14 @@ mod testes {
             ("SUMMA_NATIVO_DEBUG", "1"),
             ("SUMMA_NATIVO_ROLAR", "1"),
             ("SUMMA_NATIVO_CASCA_ROLAR", "1"),
+            ("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR", "1"),
         ], || {
             assert_eq!(storage_prova(), None);
             assert_eq!(autoteste_caderno(), None);
             assert!(!debug());
             assert!(!rolar());
             assert!(!casca_rolar());
+            assert!(!casca_midia_sem_abrir());
         });
     }
 

@@ -14,7 +14,10 @@ tauri-build = { version = "2", features = [] }
 
 [features]
 atualizador = ["dep:tauri-plugin-updater"]
-atualizador-teste = ["atualizador"]
+# Build de teste do updater: inclui os grupos de prova que o harness lê por
+# env (ATUALIZADOR/ATUALIZAR_INSTALAR/DEBUG/CASCA/TEMA). Produção segue com
+# `--features atualizador` (ou sem feature nos instaladores).
+atualizador-teste = ["atualizador", "prova-boot", "prova-sondas"]
 
 # Leafs estreitas. Nenhuma entra em default.
 prova-zen = []

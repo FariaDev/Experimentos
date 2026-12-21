@@ -16,7 +16,10 @@ vencedor por ruído.
 Documento de entrada igual para os três: o PDF sintético de 1000 páginas gerado por
 `comum/gerar_pdf.py` (arquivo único em `/tmp/summa-nativo-1000.pdf`), aberto no
 zoom e tamanho de janela padrão de cada app. Builds de produção (`--release` nos
-protótipos; `.app` publicado na Summa).
+protótipos; `.app` publicado na Summa). Para reconduzir o contrato no Tauri, o
+`.app` precisa ser o build de harness (`sh summa-nativo/tauri/scripts/construir-prova-harness.sh`):
+`SUMMA_NATIVO_ROLAR` e `SUMMA_NATIVO_CASCA=0` são costuras de prova inertes no
+release normal.
 
 ## Relógios: onde começa e onde termina cada medida
 
@@ -147,8 +150,8 @@ e registra se restou algum PID vivo.
 ## CPU ao rolar
 
 - Janela: `[primeira_pagina_pdf, rolagem_fim]` — rolagem automática da fatia
-  (`SUMMA_NATIVO_ROLAR=1`: uma tela por vez, 16 ms entre passos, esperando cada
-  página aparecer).
+  (`SUMMA_NATIVO_ROLAR=1`, costura do build de harness `prova-harness`: uma tela
+  por vez, 16 ms entre passos, esperando cada página aparecer).
 - **Tempo de CPU somado (s):** para cada processo da árvore, `TIME` acumulado do
   `ps` (centésimos de segundo) no fim da janela menos no começo, somado. Processo
   que nasce no meio da janela entra com baseline = seu `TIME` na primeira

@@ -113,7 +113,7 @@ test('shim-boot.mjs real: marcadores balanceados e nenhum token proibido fora do
   const {readFileSync} = await import('node:fs');
   const {fileURLToPath} = await import('node:url');
   const path = await import('node:path');
-  const {SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
+  const {ENVS_NATIVO_PROIBIDAS, SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
   const shim = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
   const inicios = shim.split(INICIO_HARNESS_PROVA).length - 1;
   const fims = shim.split(FIM_HARNESS_PROVA).length - 1;
@@ -121,7 +121,7 @@ test('shim-boot.mjs real: marcadores balanceados e nenhum token proibido fora do
   assert.equal(inicios, fims, 'marcadores INICIO/FIM balanceados em contagem');
   const limpo = retirarBlocosProva(shim);
   assert.ok(limpo.length < shim.length, 'strip remove conteúdo real');
-  for (const token of [...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
+  for (const token of [...ENVS_NATIVO_PROIBIDAS, ...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
     assert.ok(!limpo.includes(token), `token proibido ${token} presente fora dos blocos marcados do shim-boot.mjs`);
   }
 });
@@ -130,7 +130,7 @@ test('casca.html real: hash CSP confere, variante rastreada tem harness e a rele
   const {readFileSync} = await import('node:fs');
   const {fileURLToPath} = await import('node:url');
   const path = await import('node:path');
-  const {SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
+  const {ENVS_NATIVO_PROIBIDAS, SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
   const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'casca.html'), 'utf8');
   const inlineDe = (/** @type {string} */ texto) => {
     const inicio = texto.indexOf('<script>\n/* Shim');
@@ -150,8 +150,11 @@ test('casca.html real: hash CSP confere, variante rastreada tem harness e a rele
   assert.equal(ocorrencias(limpo, `'sha256-${hashLimpo}'`), 3, 'hash CSP da variante release presente 3 vezes');
   assert.equal(ocorrencias(limpo, `'sha256-${hash}'`), 0, 'hash antigo some da release');
   assert.ok(!inlineLimpo.includes(INICIO_HARNESS_PROVA) && !inlineLimpo.includes(FIM_HARNESS_PROVA));
-  for (const token of [...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
+  for (const token of [...ENVS_NATIVO_PROIBIDAS, ...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
     assert.ok(!inlineLimpo.includes(token), `token proibido ${token} presente na variante release de casca.html`);
+  }
+  for (const token of ENVS_NATIVO_PROIBIDAS) {
+    assert.ok(!limpo.includes(token), `env proibida ${token} presente na release de casca.html`);
   }
 });
 

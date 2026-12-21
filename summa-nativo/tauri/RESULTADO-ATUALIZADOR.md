@@ -26,11 +26,16 @@ dois mecanismos independentes (sem qualquer um deles, o build normal não
 muda):
 
 - **Feature Cargo** `atualizador-teste` (`src-tauri/Cargo.toml`):
+  `atualizador-teste = ["atualizador", "prova-boot", "prova-sondas"]`.
   `tauri-plugin-updater` é dependência *opcional*. Sem a feature, o crate
   nem entra no grafo; os comandos `verificar_atualizacao` /
   `instalar_atualizacao` de `src-tauri/src/lib.rs` existem sempre, mas sem
   a feature respondem erro dizendo o build esperado (e o JS só os chama
-  com a env ligada).
+  com a env ligada). Os grupos `prova-boot`/`prova-sondas` mantêm vivas as
+  envs do harness neste build release de teste
+  (`SUMMA_NATIVO_ATUALIZADOR`, `SUMMA_NATIVO_ATUALIZAR_INSTALAR`,
+  `SUMMA_NATIVO_DEBUG`, `SUMMA_NATIVO_CASCA`, `SUMMA_NATIVO_TEMA`);
+  produção segue com `--features atualizador` (ou sem feature).
 - **Overlay de config** `src-tauri/tauri.updater-teste.conf.json`
   (passado com `--config` só nos builds de teste, no mesmo padrão do
   `tauri.macos.conf.json` da A.3): `plugins.updater` com o endpoint local,
@@ -278,6 +283,9 @@ preservação dos dois artefatos:
 ```sh
 export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-tauri
 export TAURI_SIGNING_PRIVATE_KEY=$K/atualizador-teste.key
+# atualizador-teste inclui prova-boot + prova-sondas: as envs do harness
+# (ATUALIZADOR/ATUALIZAR_INSTALAR/DEBUG/CASCA/TEMA) valem neste build;
+# a publicação de produção usa só `--features atualizador`.
 ../comum/pesado.sh npm run tauri build -- --features atualizador-teste \
   --config src-tauri/tauri.updater-teste.conf.json --bundles app
 B=$CARGO_TARGET_DIR/release/bundle/macos
@@ -289,7 +297,7 @@ rm -rf "$W/pacote-0.1.0.app"; cp -R "$B/Summa Nativo Tauri.app" "$W/pacote-0.1.0
 cp "$B/Summa Nativo Tauri.app.tar.gz" "$W/pacote-0.1.1.app.tar.gz"
 cp "$B/Summa Nativo Tauri.app.tar.gz.sig" "$W/pacote-0.1.1.app.tar.gz.sig"
 
-npm run test:atualizador    # 3/3; porta 18765 (SUMMA_ATUALIZADOR_PORTA), logs em updater-teste/saida/
+npm run test:atualizador    # 4/4; porta 18765 (SUMMA_ATUALIZADOR_PORTA), logs em updater-teste/saida/
 ```
 
 Build normal + boot (a prova da §3 está neste caminho):

@@ -165,6 +165,13 @@ async function evidenciaJanela(win, pid) {
   }
 }
 
+/** Sentinela de janela principal: exige `handle=<n>` com n != 0.
+ *  @param {string} evidencia @returns {boolean} */
+export function janelaPrincipalVisivel(evidencia) {
+  const achado = /(?:^|\s)handle=(\d+)/.exec(String(evidencia));
+  return !!achado && Number(achado[1]) !== 0;
+}
+
 /** Prova negativa comportamental da sonda de notificação no release: lança o
  *  app instalado com as envs da costura presentes e exige ausência de
  *  `prova agendada`/`prova entregou=true` — mas só aceita o silêncio com o
@@ -201,7 +208,9 @@ async function lancarEProvarNotificacao(exeInstalado, rotulo, win) {
   while (Date.now() < fimPoll) {
     if (falhaSpawn) break;
     conteudoWebView = userDataGanhouConteudo(iso.userDataDir);
-    if (conteudoWebView && filho.exitCode === null) break;
+    if (conteudoWebView && filho.exitCode === null) {
+      if (janelaPrincipalVisivel(await evidenciaJanela(win, filho.pid))) break;
+    }
     if (filho.exitCode !== null) break;
     await delay(250);
   }
@@ -211,12 +220,13 @@ async function lancarEProvarNotificacao(exeInstalado, rotulo, win) {
   const sondaAgendada = /prova agendada/.test(logs);
   const sondaEntregou = /prova entregou=true/.test(logs);
   const sondaAusente = !sondaAgendada && !sondaEntregou;
-  const sentinelOk = processoVivo && conteudoWebView;
+  const janelaOk = janelaPrincipalVisivel(janela);
+  const sentinelOk = processoVivo && conteudoWebView && janelaOk;
   const trecho = logs.split(/\r?\n/).filter((l) => l.includes('[casca-notify]') || l.includes('prova ')).join(' | ').slice(-500);
   spawnSync('taskkill', ['/F', '/T', '/PID', String(filho.pid)], {stdio: 'ignore'});
   await delay(600);
   // A base isolada é registrada por criarBaseIsolada para limpeza ao sair.
-  registrar(`PROVA|instalador=${rotulo}|sentinel=vivo:${processoVivo} webviewConteudo:${conteudoWebView} ${janela} pid=${filho.pid} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode}`);
+  registrar(`PROVA|instalador=${rotulo}|sentinel=vivo:${processoVivo} webviewConteudo:${conteudoWebView} janelaOk:${janelaOk} ${janela} pid=${filho.pid} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode}`);
   registrar(`PROVA|instalador=${rotulo}|sonda=agendada:${sondaAgendada} entregouTrue:${sondaEntregou} ausente:${sondaAusente} (esperado ausente:true em release) logProva=${trecho || '(nenhuma linha de prova — esperado)'}`);
   return {sondaAusente, sentinelOk, processoVivo, conteudoWebView, janela};
 }
@@ -451,7 +461,7 @@ async function main() {
     appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; sonda de notificação ausente ok=${sondaAusenteOk} com sentinel de boot ok=${sentinelOk}; toast WinRT direto ok=${toastDiretoOk}; testes app NSIS ok=${testesAppOk} resumo=${testesAppResumo} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
   assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
-  assert.ok(sentinelOk, 'Sentinel de boot independente de debug falhou (processo morto ou user-data do WebView2 vazio); a ausência da sonda não prova nada sem boot confirmado.');
+  assert.ok(sentinelOk, 'Sentinel de boot independente de debug falhou (processo morto, user-data do WebView2 vazio ou MainWindowHandle=0); a ausência da sonda não prova nada sem boot confirmado.');
   assert.ok(sondaAusenteOk, 'O instalador release reagiu às envs da sonda de notificação (prova agendada/entregou=true); costura de prova vazou no release.');
   assert.ok(toastDiretoOk, 'Toast WinRT direto pelo AUMID da fiel recusado; integração atalho/sistema quebrada (independe da costura).');
   assert.ok(testesAppOk, 'Teste(s) focado(s) no app NSIS instalado falharam; ver PROVA|instalador=nsis|testesApp acima.');

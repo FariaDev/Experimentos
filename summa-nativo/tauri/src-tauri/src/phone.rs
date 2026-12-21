@@ -1275,6 +1275,9 @@ mod test_integracao_http {
     #[cfg(any(feature = "prova-phone", debug_assertions))]
     #[test]
     fn prova_phone_forca_o_endereco_com_o_host_da_env() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("SUMMA_NATIVO_PHONE_HOST", " 192.0.2.55 ");
         let candidatos = estado_sem_candidatos_fixos().candidatos_da_rede();
         std::env::remove_var("SUMMA_NATIVO_PHONE_HOST");
@@ -1291,6 +1294,9 @@ mod test_integracao_http {
     #[cfg(not(any(feature = "prova-phone", debug_assertions)))]
     #[test]
     fn release_normal_ignora_o_host_da_env_da_prova_phone() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("SUMMA_NATIVO_PHONE_HOST", "192.0.2.55");
         let candidatos = estado_sem_candidatos_fixos().candidatos_da_rede();
         std::env::remove_var("SUMMA_NATIVO_PHONE_HOST");
