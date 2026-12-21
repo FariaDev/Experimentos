@@ -1380,12 +1380,17 @@ pub fn responder_atividade(
     dir: &Path,
     pedido: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
-    responder_atividade_evidenciando(
-        dir,
-        pedido,
-        crate::janela::porta_prova_antiloopback_ativa().is_some(),
-        |linha| eprintln!("{linha}"),
-    )
+    let prova = {
+        #[cfg(any(feature = "prova-sondas", debug_assertions))]
+        {
+            crate::janela::porta_prova_antiloopback_ativa().is_some()
+        }
+        #[cfg(not(any(feature = "prova-sondas", debug_assertions)))]
+        {
+            false
+        }
+    };
+    responder_atividade_evidenciando(dir, pedido, prova, |linha| eprintln!("{linha}"))
 }
 
 fn url_codar(texto: &str) -> String {

@@ -452,11 +452,10 @@ jobs:
       # mascararia fetch/iframe, sem afrouxar a CSP de casca.html. No Windows
       # também exige o load da forma
       # `http://mesa-activity.<id>--v<n>.mesa-activity.localhost`.
-      # COMPATIBILIDADE S1-E/F: após o merge de S1-E/F, o modo
-      # `antiloopback-<porta>` em janela.rs deve ficar atrás de
-      # `#[cfg(any(feature = "prova-sondas", debug_assertions))]` e este step
-      # deve rodar contra o build com `--features prova-harness` (não o release
-      # limpo).
+      # Compatibilidade S1-E/F: o modo `antiloopback-<porta>` em janela.rs
+      # fica atrás de `#[cfg(any(feature = "prova-sondas", debug_assertions))]`;
+      # este step roda no build de teste com `prova-harness` (nunca no release
+      # limpo dos instaladores).
       - name: Probe anti-loopback mesa-activity (WebView real)
         working-directory: summa-nativo/tauri
         shell: bash

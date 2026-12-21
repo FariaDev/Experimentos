@@ -2242,9 +2242,16 @@ pub fn run() {
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
     let documentos_impressao = impressao_documentos::DocumentosImpressao::novo();
-    /* G1/AT1: protocolo da janela de prova anti-loopback; o handler só serve
-       quando o processo está em `antiloopback-<porta>` (produção devolve 404). */
-    let prova_antiloopback = janela::porta_prova_antiloopback_ativa().is_some();
+    /* G1/AT1: protocolo da janela de prova anti-loopback; só existe no build
+       de prova (prova-sondas/debug), nunca no release limpo. O handler só serve
+       quando o processo está em `antiloopback-<porta>`. */
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
+    let construtor = {
+        let prova_antiloopback = janela::porta_prova_antiloopback_ativa().is_some();
+        construtor.register_uri_scheme_protocol(janela::PROTOCOLO_PROVA_ANTILOOPBACK, move |_ctx, pedido| {
+            janela::responder_prova_antiloopback_com(prova_antiloopback, pedido)
+        })
+    };
     /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
@@ -2269,9 +2276,6 @@ pub fn run() {
         .register_uri_scheme_protocol("mesa-print", {
             let documentos = documentos_impressao.clone();
             move |_ctx, pedido| impressao_documentos::responder_impressao(&documentos, pedido)
-        })
-        .register_uri_scheme_protocol(janela::PROTOCOLO_PROVA_ANTILOOPBACK, move |_ctx, pedido| {
-            janela::responder_prova_antiloopback_com(prova_antiloopback, pedido)
         })
         .manage(documentos_impressao)
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
@@ -2452,6 +2456,7 @@ pub fn run() {
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
                mascararia fetch/iframes; fora desse modo nada é criado. */
+            #[cfg(any(feature = "prova-sondas", debug_assertions))]
             if let Some(porta) = janela::porta_prova_antiloopback_ativa() {
                 if let Err(erro) = janela::abrir_janela_prova_antiloopback(app.handle(), porta) {
                     eprintln!("[anti-loopback] janela de prova não abriu: {erro}");

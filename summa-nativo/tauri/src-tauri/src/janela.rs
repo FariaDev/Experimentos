@@ -134,10 +134,13 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
     /* Probe anti-loopback (G1/AT1): a porta efêmera do listener externo
        viaja no próprio modo (`antiloopback-<1..65535>`), sem comando novo
        nem superfície de invoke além da costura de prova já existente. */
-    if let Some(porta) = valor.strip_prefix("antiloopback-") {
-        let canonica = porta.parse::<u16>().ok().filter(|n| *n > 0).map(|n| n.to_string());
-        if canonica.as_deref() == Some(porta) {
-            return valor.to_string();
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
+    {
+        if let Some(porta) = valor.strip_prefix("antiloopback-") {
+            let canonica = porta.parse::<u16>().ok().filter(|n| *n > 0).map(|n| n.to_string());
+            if canonica.as_deref() == Some(porta) {
+                return valor.to_string();
+            }
         }
     }
     String::new()
@@ -150,6 +153,7 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
 /// `#[cfg(any(feature = "prova-sondas", debug_assertions))]`, e o step do CI
 /// deve rodar contra o build com `--features prova-harness`, nunca o release
 /// limpo.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub fn porta_antiloopback_de(valor: Option<String>) -> Option<u16> {
     let modo = lado_prova_de(valor);
     let porta = modo.strip_prefix("antiloopback-")?.parse::<u16>().ok()?;
@@ -158,22 +162,27 @@ pub fn porta_antiloopback_de(valor: Option<String>) -> Option<u16> {
 
 /// Porta efêmera do listener externo quando o processo está em modo de prova
 /// anti-loopback; `None` em produção e nos demais modos de prova.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub fn porta_prova_antiloopback_ativa() -> Option<u16> {
-    porta_antiloopback_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
+    porta_antiloopback_de(crate::prova_envs::lado_prova())
 }
 
 /// Protocolo exclusivo da janela de prova anti-loopback (G1/AT1). Só responde
 /// quando o processo está em modo `antiloopback-<porta>`; fora dele devolve
 /// 404. A página não tem CSP (`connect-src`/`frame-src`): é justamente a CSP
 /// da casca que mascararia fetch e iframes antes de chegarem ao wry/rede.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub const PROTOCOLO_PROVA_ANTILOOPBACK: &str = "mesa-prova";
 /// Rótulo da janela auxiliar criada no modo de prova.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub const ROTULO_PROVA_ANTILOOPBACK: &str = "anti-loopback-prova";
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 const SCRIPT_PROVA_ANTILOOPBACK: &str = include_str!("../../casca-real/antiloopback-prova.mjs");
 
 /// URL da janela de prova: forma canônica fora do Windows e o workaround
 /// `http://mesa-prova.localhost` (revertido pelo wry) no Windows. O `modo`
 /// viaja na query para o script da prova validar a porta com o mesmo padrão.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub fn url_janela_prova_antiloopback_de(porta: u16, windows: bool) -> String {
     let modo = format!("antiloopback-{porta}");
     if windows {
@@ -184,6 +193,7 @@ pub fn url_janela_prova_antiloopback_de(porta: u16, windows: bool) -> String {
 }
 
 /// URL da janela de prova na plataforma corrente.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub fn url_janela_prova_antiloopback(porta: u16) -> String {
     url_janela_prova_antiloopback_de(porta, cfg!(windows))
 }
@@ -191,6 +201,7 @@ pub fn url_janela_prova_antiloopback(porta: u16) -> String {
 /// Script clássico da prova: o módulo ESM vira script inline (linhas `export `
 /// removidas) e inicia a sonda ao carregar. Qualquer `export` restante
 /// quebraria o script; o teste garante que sobrou nenhum.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 fn script_prova_antiloopback() -> String {
     let mut saida = String::with_capacity(SCRIPT_PROVA_ANTILOOPBACK.len() + 64);
     for linha in SCRIPT_PROVA_ANTILOOPBACK.lines() {
@@ -201,6 +212,7 @@ fn script_prova_antiloopback() -> String {
     saida
 }
 
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 fn pagina_prova_antiloopback() -> String {
     format!(
         "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>Prova anti-loopback</title></head><body><script>\n{}\n</script></body></html>",
@@ -208,6 +220,7 @@ fn pagina_prova_antiloopback() -> String {
     )
 }
 
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 fn resposta_prova_antiloopback(
     status: tauri::http::StatusCode,
     tipo: &'static str,
@@ -224,6 +237,7 @@ fn resposta_prova_antiloopback(
 
 /// Manipulador do protocolo `mesa-prova`, separado para o teste puro com
 /// `ativo=false` (produção) e `ativo=true` (modo de prova).
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub(crate) fn responder_prova_antiloopback_com(
     ativo: bool,
     pedido: tauri::http::Request<Vec<u8>>,
@@ -264,6 +278,7 @@ pub(crate) fn responder_prova_antiloopback_com(
 /// Abre a janela auxiliar de prova anti-loopback; só é chamada quando
 /// `porta_prova_antiloopback_ativa()` é `Some`. Carrega o documento do
 /// protocolo `mesa-prova`, sem a CSP da casca que mascararia as sondas.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 pub fn abrir_janela_prova_antiloopback(
     app: &tauri::AppHandle,
     porta: u16,
@@ -2801,6 +2816,7 @@ mod testes_revisor_janela {
         assert_eq!(storage_prova_de(Some("gravar chave v1 v2".to_string())), "");
     }
 
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     #[test]
     fn porta_antiloopback_de_so_aceita_modo_dinamico_canonico() {
         assert_eq!(porta_antiloopback_de(None), None);
@@ -2815,6 +2831,7 @@ mod testes_revisor_janela {
         }
     }
 
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     #[test]
     fn janela_prova_antiloopback_url_e_protocolo_sem_csp() {
         assert_eq!(
