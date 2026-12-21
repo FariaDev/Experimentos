@@ -87,7 +87,7 @@ fn proxima_geracao_plano() -> u64 {
         .wrapping_add(1)
 }
 
-/// Identidade estável do plano preparado: `snapshotId` + hash FNV-1a do JSON
+/// Identidade estável do plano preparado: `snapshotId` + hash SHA-256 do JSON
 /// canônico. Serve para o consentimento não sobreviver a um plano trocado
 /// (inclusive re-preparo do mesmo `plan_id` com outro snapshot).
 fn fingerprint_plano(plano: &Value) -> String {
@@ -96,12 +96,8 @@ fn fingerprint_plano(plano: &Value) -> String {
         .and_then(Value::as_str)
         .unwrap_or("");
     let serializado = serde_json::to_string(plano).unwrap_or_default();
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in serializado.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{snapshot}:{hash:016x}")
+    let hash = crate::zipmin::sha256_hex(serializado.as_bytes());
+    format!("{snapshot}:{hash}")
 }
 
 /// Reserva o `plan_id` com uma geração monotônica ANTES de preparar o plano.
@@ -164,15 +160,16 @@ fn esquecer_plano_host(plan_id: &str) {
     }
 }
 
-fn esquecer_plano_host_se_geracao(plan_id: &str, geracao: u64) {
+fn esquecer_plano_host_se_geracao(plan_id: &str, geracao: u64) -> bool {
     if let Ok(mut planos) = planos_restauracao().lock() {
         if planos
             .get(plan_id)
             .is_some_and(|registro| registro.geracao == geracao)
         {
-            planos.remove(plan_id);
+            return planos.remove(plan_id).is_some();
         }
     }
+    false
 }
 
 /// Consentimentos de restauração (opção b do Duet 21/12): o diálogo nativo do
@@ -253,6 +250,18 @@ fn drop_plan(runtime: &Path, plan_id: &str) {
     esquecer_consentimento_restauracao(plan_id);
     let _ = fs::remove_dir_all(staging_dir(runtime, plan_id));
     let _ = fs::remove_file(plano_arquivo(runtime, plan_id));
+}
+
+/// Limpeza do pós-aplicar: só esquece o plano e remove os arquivos do
+/// `plan_id` quando a geração aplicada ainda é a dona do registro. Um
+/// preparar concorrente do mesmo `plan_id` (nova geração) fica preservado.
+/// O consentimento desta aplicação já foi consumido antes de aplicar; não
+/// mexe no mapa de consentimentos para não apagar o de uma geração nova.
+fn concluir_plano_aplicado(runtime: &Path, plan_id: &str, geracao: u64) {
+    if esquecer_plano_host_se_geracao(plan_id, geracao) {
+        let _ = fs::remove_dir_all(staging_dir(runtime, plan_id));
+        let _ = fs::remove_file(plano_arquivo(runtime, plan_id));
+    }
 }
 
 // --- remapeamento (source-path.mts + backup-relocate fiéis) ---
@@ -1772,7 +1781,7 @@ fn aplicar_com_consentimento(
         materiais,
         restaurar_config.unwrap_or(false),
     )?;
-    esquecer_plano_host(&plan_id);
+    concluir_plano_aplicado(runtime_real, &plan_id, geracao_atual);
     Ok(aplicado)
 }
 
@@ -1975,7 +1984,6 @@ fn aplicar_passos(
         obj.insert("finishedAt".to_string(), json!(agora_iso()));
     }
     gravar_json(diario_arquivo, diario)?;
-    drop_plan(runtime, plan_id);
     let materiais_saida: Vec<Value> = grupos
         .iter()
         .map(|g| {
@@ -2279,7 +2287,7 @@ mod testes_revisor_restauracao {
         let plano_a = "plan-1700000000000-d1a001";
         let plano_b = "plan-1700000000000-d1b002";
         let geracao = 7;
-        let fingerprint = "snap-20260101T000000000Z-abc123:0123456789abcdef";
+        let fingerprint = "snap-20260101T000000000Z-abc123:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         let agora = Instant::now();
         registrar_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora).unwrap();
         assert!(
@@ -2291,7 +2299,12 @@ mod testes_revisor_restauracao {
             "geração diferente não consome"
         );
         assert!(
-            !consumir_consentimento_restauracao_em(plano_a, geracao, "outro:0000000000000000", agora),
+            !consumir_consentimento_restauracao_em(
+                plano_a,
+                geracao,
+                "outro:0000000000000000000000000000000000000000000000000000000000000000",
+                agora
+            ),
             "fingerprint diferente não consome"
         );
         assert!(
@@ -2488,6 +2501,77 @@ mod testes_revisor_restauracao {
         assert_eq!(aplicado["applied"], json!(true));
         assert_eq!(fs::read_to_string(runtime.join("alvo.txt")).unwrap(), "restaurado");
         assert_eq!(fs::read_to_string(runtime.join("novo.txt")).unwrap(), "novo");
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_fingerprint_plano_usa_sha256_com_snapshot_id() {
+        let plano = json!({
+            "planId": "plan-1700000000000-abc123",
+            "snapshotId": "snap-20260101T000000000Z-abc123",
+            "replaced": ["alvo.txt"],
+            "created": [],
+            "external": [],
+            "materials": [],
+        });
+        let serializado = serde_json::to_string(&plano).unwrap();
+        let esperado = format!(
+            "snap-20260101T000000000Z-abc123:{}",
+            crate::zipmin::sha256_hex(serializado.as_bytes())
+        );
+        let fingerprint = fingerprint_plano(&plano);
+        assert_eq!(fingerprint, esperado);
+        assert_eq!(
+            fingerprint.len(),
+            "snap-20260101T000000000Z-abc123:".len() + 64,
+            "hash SHA-256 em hex tem 64 caracteres"
+        );
+    }
+
+    #[test]
+    fn c1_pos_apply_nao_apaga_geracao_nova_do_mesmo_plan_id() {
+        let runtime = dir_temporario_revisor("c1-pos-apply-geracao");
+        let plan_id = "plan-1700000000000-f8a010";
+        gravar_plano_registrado_com(&runtime, plan_id, "snap-20260101T000000000Z-s1");
+        let (geracao_antiga, _) = plano_host_atual(plan_id).expect("plano S1 registrado");
+        gravar_texto(&staging_dir(&runtime, plan_id).join("alvo.txt"), "s1");
+
+        // Durante o apply de S1: cancela e re-prepara o mesmo plan_id com S2.
+        drop_plan(&runtime, plan_id);
+        gravar_plano_registrado_com(&runtime, plan_id, "snap-20260102T000000000Z-s2");
+        gravar_texto(&staging_dir(&runtime, plan_id).join("alvo.txt"), "s2");
+        let (geracao_nova, fingerprint_novo) =
+            plano_host_atual(plan_id).expect("plano S2 registrado");
+        assert_ne!(geracao_antiga, geracao_nova);
+        registrar_consentimento_restauracao(plan_id, geracao_nova, &fingerprint_novo).unwrap();
+
+        // Pós-aplicar atrasado da geração antiga não apaga o registro, os
+        // arquivos nem o consentimento da geração nova.
+        concluir_plano_aplicado(&runtime, plan_id, geracao_antiga);
+        assert_eq!(
+            plano_host_atual(plan_id),
+            Some((geracao_nova, fingerprint_novo.clone())),
+            "registro da geração nova preservado"
+        );
+        assert!(
+            plano_arquivo(&runtime, plan_id).exists(),
+            "plano da geração nova preservado"
+        );
+        assert!(
+            staging_dir(&runtime, plan_id).exists(),
+            "staging da geração nova preservado"
+        );
+        assert!(
+            consumir_consentimento_restauracao(plan_id, geracao_nova, &fingerprint_novo),
+            "consentimento da geração nova preservado"
+        );
+
+        // O pós-aplicar da própria geração limpa registro e arquivos.
+        concluir_plano_aplicado(&runtime, plan_id, geracao_nova);
+        assert!(!plano_host_registrado(plan_id));
+        assert!(!plano_arquivo(&runtime, plan_id).exists());
+        assert!(!staging_dir(&runtime, plan_id).exists());
+        esquecer_consentimento_restauracao(plan_id);
         let _ = fs::remove_dir_all(&runtime);
     }
 
