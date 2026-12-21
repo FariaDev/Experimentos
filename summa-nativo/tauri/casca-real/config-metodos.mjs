@@ -709,8 +709,9 @@ export function criarMetodosConfig(deps) {
       return alvo;
     },
     firstRunPickDataFolder: async () => {
-      /* Fiel sem título: pickDirectory() de first-run.cjs:134. */
-      const caminho = await invocarEscolha('pasta', '');
+      /* Fiel sem título: pickDirectory() de first-run.cjs:134. `campo`
+         identifica ao host a entrega para `casca_primeira_preparar`. */
+      const caminho = await invocarEscolha('pasta', '', 'primeira');
       if (caminho) pastasEntregues.add(caminho);
       deps.registrarReal('firstRunPickDataFolder', caminho || 'cancelado');
       return caminho;

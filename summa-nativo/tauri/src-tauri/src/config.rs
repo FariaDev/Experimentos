@@ -1352,15 +1352,21 @@ pub fn casca_primeira_resolver(paths: Vec<String>) -> Result<ResolucaoPrimeira, 
     resolver_caminhos(&paths)
 }
 
-/// Cria a pasta de dados escolhida (só ela) e a devolve; a guarda de "só o
-/// que o diálogo entregou" mora no shim, como o conjunto `handed` do host.
-pub fn preparar_pasta(folder: &str) -> Result<String, String> {
-    let caminho = Path::new(folder);
-    if folder.trim().is_empty() || folder.contains('\0') || !caminho.is_absolute() {
+/// Cria a pasta de dados entregue ao host (só ela) e a devolve. `folder`
+/// precisa ser absoluto, sem NUL e normalizado dentro das pastas entregues por
+/// `casca_primeira_defaults` ou pelo picker `campo="primeira"`; a validação
+/// acontece antes de qualquer `create_dir_all` (o `prepareDataFolder` fiel).
+pub fn preparar_pasta(
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    folder: &str,
+) -> Result<String, String> {
+    let Some(caminho) = concessoes.pasta_primeira_normalizada(Path::new(folder)) else {
         return Err("Escolha uma pasta de dados válida.".into());
-    }
-    std::fs::create_dir_all(caminho).map_err(|e| {
-        format!("casca_primeira_preparar: recebido pasta {folder:?}; esperado criação recursiva: {e}")
+    };
+    std::fs::create_dir_all(&caminho).map_err(|e| {
+        format!(
+            "casca_primeira_preparar: recebido pasta {folder:?}; esperado criação recursiva: {e}"
+        )
     })?;
     if !caminho.is_dir() {
         return Err("A pasta de dados escolhida não é uma pasta.".into());
@@ -1369,8 +1375,13 @@ pub fn preparar_pasta(folder: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn casca_primeira_preparar(folder: String) -> Result<String, String> {
-    preparar_pasta(&folder)
+pub fn casca_primeira_preparar(
+    webview: tauri::Webview<tauri::Wry>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    folder: String,
+) -> Result<String, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_primeira_preparar")?;
+    preparar_pasta(&concessoes, &folder)
 }
 
 /// Sugestões da primeira abertura (`first-run-defaults` fiel): a pasta de
@@ -1398,10 +1409,25 @@ fn sugestoes_primeira(config: Option<&Value>, documentos: &Path) -> SugestoesPri
     }
 }
 
+/// Entrega as sugestões ao estado do host (`rememberDataFolder` fiel,
+/// `first-run.cjs:138-142`): dataFolder e, quando não vazio, obsidianVault.
+/// Apenas registra; não cria pasta nenhuma em disco.
+fn entregar_sugestoes_primeira(
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    config: Option<&Value>,
+    documentos: &Path,
+) -> SugestoesPrimeira {
+    let sugestoes = sugestoes_primeira(config, documentos);
+    concessoes.entregar_pasta_primeira(&sugestoes.data_folder);
+    concessoes.entregar_pasta_primeira(&sugestoes.obsidian_vault);
+    sugestoes
+}
+
 #[tauri::command]
 pub fn casca_primeira_defaults(
     app: AppHandle,
     estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
 ) -> Result<SugestoesPrimeira, String> {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let caminhos = app.path();
@@ -1410,7 +1436,11 @@ pub fn casca_primeira_defaults(
         .or_else(|_| caminhos.home_dir().map(|casa| casa.join("Documents")))
         .or_else(|_| caminhos.app_config_dir())
         .map_err(|e| e.to_string())?;
-    Ok(sugestoes_primeira(ler_json_objeto(&caminho_config(&dir)).as_ref(), &documentos))
+    Ok(entregar_sugestoes_primeira(
+        &concessoes,
+        ler_json_objeto(&caminho_config(&dir)).as_ref(),
+        &documentos,
+    ))
 }
 
 /// A mesma descoberta que será usada pelo `opencode serve`.
@@ -1748,19 +1778,181 @@ mod testes {
     #[test]
     fn primeira_abertura_usa_documentos_nativos_e_preserva_cofre_configurado() {
         let documentos = dir_temporario("documentos");
-        let padrao = sugestoes_primeira(None, &documentos);
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let padrao = entregar_sugestoes_primeira(&concessoes, None, &documentos);
         assert_eq!(Path::new(&padrao.data_folder), documentos.join("Summa"));
         assert!(padrao.obsidian_vault.is_empty());
-        preparar_pasta(&padrao.data_folder).unwrap();
+        assert!(
+            !documentos.join("Summa").exists(),
+            "defaults só entregam; não criam pasta"
+        );
+        assert!(concessoes.pasta_primeira_autorizada(&padrao.data_folder));
+        preparar_pasta(&concessoes, &padrao.data_folder).unwrap();
+        assert!(documentos.join("Summa").is_dir());
+        assert_eq!(
+            preparar_pasta(&concessoes, &padrao.data_folder).unwrap(),
+            padrao.data_folder,
+            "preparar em pasta existente é idempotente"
+        );
 
         let obsidian = documentos.join("Obsidian Vault");
         std::fs::create_dir(&obsidian).unwrap();
         let personalizado = documentos.join("Minhas notas");
         let config = serde_json::json!({ "vaultPath": personalizado });
-        let sugestoes = sugestoes_primeira(Some(&config), &documentos);
+        let sugestoes = entregar_sugestoes_primeira(&concessoes, Some(&config), &documentos);
         assert_eq!(Path::new(&sugestoes.data_folder), personalizado);
         assert_eq!(Path::new(&sugestoes.obsidian_vault), obsidian);
+        assert!(concessoes.pasta_primeira_autorizada(&sugestoes.data_folder));
+        assert!(concessoes.pasta_primeira_autorizada(&sugestoes.obsidian_vault));
+        assert!(!personalizado.exists());
+        preparar_pasta(&concessoes, &sugestoes.data_folder).unwrap();
+        assert!(personalizado.is_dir());
         std::fs::remove_dir_all(documentos).unwrap();
+    }
+
+    #[test]
+    fn primeira_defaults_nao_gravam_em_disco_e_so_entregam_o_nao_vazio() {
+        let base = dir_temporario("primeira-defaults-disco");
+        let documentos = base.join("Documentos");
+        std::fs::create_dir_all(&documentos).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+
+        let padrao = entregar_sugestoes_primeira(&concessoes, None, &documentos);
+        assert!(Path::new(&padrao.data_folder).is_absolute());
+        assert!(!Path::new(&padrao.data_folder).exists());
+        assert!(!documentos.join("Summa").exists());
+        assert!(padrao.obsidian_vault.is_empty());
+        assert!(concessoes.pasta_primeira_autorizada(&padrao.data_folder));
+        assert!(!concessoes.pasta_primeira_autorizada(""));
+
+        let cofre = documentos.join("Obsidian Vault");
+        std::fs::create_dir(&cofre).unwrap();
+        let configurado = base.join("Vault Configurado");
+        let config = serde_json::json!({ "vaultPath": configurado });
+        let sugestoes = entregar_sugestoes_primeira(&concessoes, Some(&config), &documentos);
+        assert_eq!(Path::new(&sugestoes.data_folder), configurado);
+        assert_eq!(Path::new(&sugestoes.obsidian_vault), cofre);
+        assert!(
+            !configurado.exists(),
+            "defaults não criam o dataFolder configurado"
+        );
+        assert!(concessoes.pasta_primeira_autorizada(&sugestoes.data_folder));
+        assert!(concessoes.pasta_primeira_autorizada(&sugestoes.obsidian_vault));
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn primeira_preparar_aceita_picker_campo_primeira_e_caminho_novo() {
+        let base = dir_temporario("primeira-picker");
+        let documentos = base.join("Documentos");
+        std::fs::create_dir_all(&documentos).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let nova = documentos.join("Dados").join("Novos");
+        assert!(!nova.exists());
+
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "pasta",
+            Some("primeira"),
+            Some(nova.to_str().unwrap()),
+        );
+        assert!(concessoes.pasta_primeira_autorizada(&nova));
+        let texto = nova.to_string_lossy().into_owned();
+        assert_eq!(preparar_pasta(&concessoes, &texto).unwrap(), texto);
+        assert!(nova.is_dir());
+        assert_eq!(
+            preparar_pasta(&concessoes, &texto).unwrap(),
+            texto,
+            "idempotente depois de criada"
+        );
+
+        let outra = documentos.join("Outra");
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "pasta",
+            None,
+            Some(outra.to_str().unwrap()),
+        );
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "pasta-criar",
+            Some("primeira"),
+            Some(outra.to_str().unwrap()),
+        );
+        assert!(!concessoes.pasta_primeira_autorizada(&outra));
+        assert_eq!(
+            preparar_pasta(&concessoes, &outra.to_string_lossy()).unwrap_err(),
+            "Escolha uma pasta de dados válida."
+        );
+        assert!(
+            !outra.exists(),
+            "picker sem campo primeira não autoriza criação"
+        );
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn primeira_preparar_normaliza_pontos_e_recusa_travessia_para_fora() {
+        let base = dir_temporario("primeira-normaliza");
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let entregue = base.join("Dados");
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "pasta",
+            Some("primeira"),
+            Some(entregue.to_str().unwrap()),
+        );
+        let sep = std::path::MAIN_SEPARATOR;
+        let base_txt = base.to_string_lossy();
+        let equivalente = format!("{base_txt}{sep}.{sep}x{sep}..{sep}Dados{sep}");
+        assert_eq!(
+            preparar_pasta(&concessoes, &equivalente).unwrap(),
+            equivalente
+        );
+        assert!(entregue.is_dir(), "cria a pasta entregue normalizada");
+        assert!(
+            !base.join("x").exists(),
+            "'x/..' não cria diretório intermediário"
+        );
+
+        let fora = format!("{base_txt}{sep}Dados{sep}..{sep}Fora");
+        assert_eq!(
+            preparar_pasta(&concessoes, &fora).unwrap_err(),
+            "Escolha uma pasta de dados válida."
+        );
+        assert!(!base.join("Fora").exists(), "'..' para fora não cria pasta");
+
+        for invalido in [
+            String::new(),
+            "   ".into(),
+            "relativa/Dados".into(),
+            format!("{}{}", entregue.to_string_lossy(), '\0'),
+        ] {
+            assert_eq!(
+                preparar_pasta(&concessoes, &invalido).unwrap_err(),
+                "Escolha uma pasta de dados válida.",
+                "entrada inválida {invalido:?}"
+            );
+        }
+
+        let fora_existente = base.join("Fora Existente");
+        std::fs::create_dir_all(&fora_existente).unwrap();
+        let fora_filha = fora_existente.join("Filha");
+        assert_eq!(
+            preparar_pasta(&concessoes, &fora_existente.to_string_lossy()).unwrap_err(),
+            "Escolha uma pasta de dados válida.",
+            "pasta absoluta existente fora do conjunto recusa"
+        );
+        assert_eq!(
+            preparar_pasta(&concessoes, &fora_filha.to_string_lossy()).unwrap_err(),
+            "Escolha uma pasta de dados válida.",
+            "filha de pasta fora do conjunto recusa"
+        );
+        assert!(
+            !fora_filha.exists(),
+            "pasta fora do conjunto não pode ser criada"
+        );
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     fn sobras_temporarias(dir: &Path) -> Vec<String> {

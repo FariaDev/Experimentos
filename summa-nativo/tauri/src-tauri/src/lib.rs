@@ -78,6 +78,7 @@ mod pending;
 mod phone;
 #[cfg(any(feature = "prova-relogio", debug_assertions))]
 mod relogio_prova;
+mod remetente;
 mod retomada;
 mod sobre;
 mod texto_js;

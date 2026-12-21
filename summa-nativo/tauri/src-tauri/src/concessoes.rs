@@ -24,6 +24,7 @@ struct ConjuntosConcessao {
     soltos_reais_pdf: HashSet<PathBuf>,
     xopp: HashSet<PathBuf>,
     pastas_backup_escolhidas: HashSet<PathBuf>,
+    pastas_primeira: HashSet<PathBuf>,
 }
 
 /* `Arc` interno: o ouvinte Ambitus recebe uma cópia do mesmo estado vivo sem
@@ -45,6 +46,67 @@ fn xopp_regular_canonico(caminho: &Path) -> Option<PathBuf> {
     (ext_ok && regular).then_some(real)
 }
 
+/// Normalização lexical do `path.resolve` fiel: absoluta, sem `.` e com `..`
+/// resolvido no próprio caminho (na raiz, `..` fica na raiz).
+fn normalizar_lexico(caminho: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    if !caminho.is_absolute() {
+        return None;
+    }
+    let mut saida = PathBuf::new();
+    for componente in caminho.components() {
+        match componente {
+            Component::Prefix(prefixo) => saida.push(prefixo.as_os_str()),
+            Component::RootDir => saida.push(Component::RootDir.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if matches!(saida.components().next_back(), Some(Component::Normal(_))) {
+                    saida.pop();
+                }
+            }
+            Component::Normal(parte) => saida.push(parte),
+        }
+    }
+    saida.is_absolute().then_some(saida)
+}
+
+/// Canonicaliza o maior ancestral existente e recompõe a cauda que ainda não
+/// existe (pasta nova do fluxo da primeira abertura). Falha fechada em
+/// qualquer erro que não seja "ainda não existe".
+fn canonico_com_cauda(lexico: &Path) -> Option<PathBuf> {
+    let mut candidato = lexico.to_path_buf();
+    let mut cauda: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        if let Ok(mut real) = crate::caminho::canonico(&candidato) {
+            for parte in cauda.iter().rev() {
+                real.push(parte);
+            }
+            return Some(real);
+        }
+        match std::fs::symlink_metadata(&candidato) {
+            Ok(_) => return None,
+            Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+        let parte = candidato.file_name()?.to_os_string();
+        cauda.push(parte);
+        if !candidato.pop() {
+            return None;
+        }
+    }
+}
+
+/// Normaliza uma pasta absoluta e existente-ou-nova para comparação: exige
+/// string não vazia, sem NUL e absoluta; aplica a normalização lexical e
+/// resolve o ancestral existente por `caminho::canonico`, conservando a cauda.
+pub(crate) fn normalizar_pasta_tolerante(bruto: &str) -> Option<PathBuf> {
+    if bruto.trim().is_empty() || bruto.contains('\0') {
+        return None;
+    }
+    let lexico = normalizar_lexico(Path::new(bruto))?;
+    canonico_com_cauda(&lexico)
+}
+
 fn inserir_biblioteca(conjuntos: &mut ConjuntosConcessao, real: PathBuf) {
     conjuntos.avulsos_pdf.remove(&real);
     conjuntos.biblioteca_pdf.insert(real);
@@ -60,6 +122,35 @@ fn inserir_avulso(conjuntos: &mut ConjuntosConcessao, real: PathBuf) {
 impl EstadoConcessoes {
     pub fn novo() -> Self {
         Self::default()
+    }
+
+    /// Registra uma pasta de dados entregue por fonte confiável do host
+    /// (`casca_primeira_defaults` ou o picker nativo `campo="primeira"`).
+    /// Caminhos relativos, vazios, com NUL ou não canonicalizáveis são
+    /// ignorados (fail-closed).
+    pub fn entregar_pasta_primeira(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        let bruto = caminho.as_ref().to_str()?;
+        let normalizado = normalizar_pasta_tolerante(bruto)?;
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos.pastas_primeira.insert(normalizado.clone());
+        Some(normalizado)
+    }
+
+    /// `caminho` normalizado é exatamente uma das pastas entregues.
+    pub fn pasta_primeira_autorizada(&self, caminho: impl AsRef<Path>) -> bool {
+        self.pasta_primeira_normalizada(caminho.as_ref()).is_some()
+    }
+
+    /// Devolve o caminho normalizado (ancestral canônico + cauda) quando ele
+    /// pertence ao conjunto de pastas entregues; `None` caso contrário.
+    pub(crate) fn pasta_primeira_normalizada(&self, caminho: &Path) -> Option<PathBuf> {
+        let bruto = caminho.to_str()?;
+        let normalizado = normalizar_pasta_tolerante(bruto)?;
+        let conjuntos = self.0.lock().ok()?;
+        conjuntos
+            .pastas_primeira
+            .contains(&normalizado)
+            .then_some(normalizado)
     }
 
     pub fn conceder_biblioteca_pdf(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {

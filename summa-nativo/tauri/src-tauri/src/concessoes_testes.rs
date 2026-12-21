@@ -586,3 +586,76 @@ fn chat_contar_exige_cabecalho_teto_e_no_follow() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn pastas_primeira_normalizam_ancestral_canonico_e_cauda_nova() {
+    let dir = dir_temp("pastas-primeira");
+    let real_dir = crate::caminho::canonico(&dir).unwrap();
+    let concessoes = EstadoConcessoes::novo();
+    let nova = dir.join("nova").join("sub");
+    assert!(!nova.exists());
+    assert!(!concessoes.pasta_primeira_autorizada(&nova));
+
+    let guardada = concessoes
+        .entregar_pasta_primeira(&nova)
+        .expect("caminho novo sob ancestral existente é aceito");
+    assert_eq!(guardada, real_dir.join("nova").join("sub"));
+    assert!(concessoes.pasta_primeira_autorizada(&nova));
+
+    let sep = std::path::MAIN_SEPARATOR;
+    let dir_txt = dir.to_string_lossy();
+    let com_pontos = format!("{dir_txt}{sep}x{sep}..{sep}nova{sep}sub{sep}");
+    assert!(
+        concessoes.pasta_primeira_autorizada(&com_pontos),
+        "normalização lexical de ./.. e barra final casa com o entregue"
+    );
+    assert!(!concessoes.pasta_primeira_autorizada(&dir.join("nova").join("outra")));
+    assert!(!concessoes.pasta_primeira_autorizada(&dir));
+    assert!(!concessoes.pasta_primeira_autorizada("/"));
+    assert!(!concessoes.pasta_primeira_autorizada(""));
+    assert!(!concessoes.pasta_primeira_autorizada("relativa"));
+    assert!(concessoes.entregar_pasta_primeira("").is_none());
+    assert!(concessoes.entregar_pasta_primeira("relativa").is_none());
+    assert!(concessoes.entregar_pasta_primeira("/tmp/x\0y").is_none());
+
+    let compartilhada = concessoes.clone();
+    assert!(compartilhada.pasta_primeira_autorizada(&nova));
+    assert!(compartilhada
+        .entregar_pasta_primeira(dir.join("outra"))
+        .is_some());
+    assert!(concessoes.pasta_primeira_autorizada(dir.join("outra")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn pastas_primeira_seguem_symlink_valido_e_recusam_quebrado() {
+    use std::os::unix::fs::symlink;
+    let dir = dir_temp("pastas-primeira-link");
+    let alvo = dir.join("alvo");
+    std::fs::create_dir_all(&alvo).unwrap();
+    let link = dir.join("link");
+    symlink(&alvo, &link).unwrap();
+    let concessoes = EstadoConcessoes::novo();
+    let normalizado = concessoes
+        .entregar_pasta_primeira(link.join("nova"))
+        .expect("ancestral symlink válido com cauda nova");
+    assert_eq!(
+        normalizado,
+        crate::caminho::canonico(&alvo).unwrap().join("nova")
+    );
+    assert!(concessoes.pasta_primeira_autorizada(&alvo.join("nova")));
+
+    let quebrado = dir.join("quebrado");
+    symlink(dir.join("nao-existe"), &quebrado).unwrap();
+    assert!(
+        concessoes
+            .entregar_pasta_primeira(quebrado.join("filha"))
+            .is_none(),
+        "symlink quebrado falha fechado"
+    );
+    assert!(concessoes
+        .entregar_pasta_primeira(dir.join("alvo"))
+        .is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1553,6 +1553,10 @@ pub(crate) fn registrar_concessao_escolha(
     let Some(caminho) = caminho.filter(|c| !c.trim().is_empty()) else {
         return;
     };
+    if tipo == "pasta" && campo == Some("primeira") {
+        concessoes.entregar_pasta_primeira(caminho);
+        return;
+    }
     if tipo == "xopp" {
         concessoes.conceder_xopp(caminho);
         return;
