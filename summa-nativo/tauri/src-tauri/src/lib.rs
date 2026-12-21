@@ -50,6 +50,7 @@ mod ggb_cache;
 mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
+mod impressao_documentos;
 mod isolamento_webview;
 mod janela;
 mod zipmin;
@@ -2228,6 +2229,7 @@ pub fn run() {
     let construtor = construtor.plugin(tauri_plugin_notification::init());
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
+    let documentos_impressao = impressao_documentos::DocumentosImpressao::novo();
     /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
@@ -2252,6 +2254,11 @@ pub fn run() {
         .register_uri_scheme_protocol("mesa-activity", move |_ctx, pedido| {
             estudo::responder_atividade(&raiz_estudo, pedido)
         })
+        .register_uri_scheme_protocol("mesa-print", {
+            let documentos = documentos_impressao.clone();
+            move |_ctx, pedido| impressao_documentos::responder_impressao(&documentos, pedido)
+        })
+        .manage(documentos_impressao)
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(concessoes::EstadoConcessoes::novo())
         .manage(executaveis::EstadoExecutaveis::novo())

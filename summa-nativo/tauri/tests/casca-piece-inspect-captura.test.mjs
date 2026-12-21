@@ -26,6 +26,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarImpressora} from '../casca-real/impressao-shim.mjs';
 import {
   alturaCapturaPeca, larguraVerPeca, montarCodigoAnalisePeca, montarLibRoteiro, temaVerPeca,
+  urlDocumentoMesaActivity,
 } from '../casca-real/peca-shim.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
@@ -78,6 +79,22 @@ test('regras da 1.5.3: cleanWidth 240..1600/padrão 800, cleanTheme e altura 120
   assert.equal(alturaCapturaPeca(222), 222);
   assert.equal(alturaCapturaPeca(4000), 4000);
   assert.equal(alturaCapturaPeca(5000), 4000);
+});
+
+test('regressão R4-12 Windows: a análise navega na origem de workaround do WebView2', () => {
+  assert.equal(
+    urlDocumentoMesaActivity('act-analise12-abc', 1, 'win32'),
+    'http://mesa-activity.act-analise12-abc--v1/index.html',
+    'o wry intercepta http(s)://mesa-activity.<host> no Windows e reverte ao protocolo',
+  );
+  assert.equal(
+    urlDocumentoMesaActivity('act-analise12-abc', 1, 'linux'),
+    'mesa-activity://act-analise12-abc--v1/index.html',
+    'fora do Windows o esquema customizado navega direto',
+  );
+  const shim = readFileSync(path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'casca-real', 'shim-boot.mjs'), 'utf8');
+  assert.ok(shim.includes('quadro.src = urlDocumentoMesaActivity(idAnalise, 1, plataformaAtual());'),
+    'o iframe oculto da análise usa a origem da plataforma, não o esquema cru');
 });
 
 test('moldura de análise pinta a folha só com folha:true e leva arquivo no def (1.5.3 transporte.mjs:213)', () => {

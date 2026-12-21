@@ -132,7 +132,8 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
   const itemPrevia = itensLoja().find((/** @type {any} */ n) => n.id === previa.activity.id);
   assert.equal(itemPrevia.toolCallId, 'previa:prv-fakeshim12', 'o id sintético da prévia vale como toolCallId');
 
-  await sse({type: 'session.tool.called', data: {id: 'call-sse-1', name: 'mesa_criar_peca', input: PECA_BASE}});
+  await sse({type: 'session.tool.input.started', data: {id: 'call-sse-1', name: 'mesa_criar_peca'}});
+  await sse({type: 'session.tool.called', data: {id: 'call-sse-1', input: PECA_BASE}});
   const peca1 = await despachar({id: 'pedido-peca-sse', kind: 'piece-publish', ...PECA_BASE, toolCallId: '', callRef: 'opencode-test'});
   assert.equal(peca1.published, true, `peça publicou: ${JSON.stringify(peca1)}`);
   const item1 = itensLoja().find((/** @type {any} */ n) => n.id === peca1.id);

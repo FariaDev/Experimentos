@@ -495,6 +495,24 @@ export function verificarRoteiro(peca, entradas, idioma) {
   return resultado.passos;
 }
 
+/**
+ * URL de um documento `mesa-activity` na plataforma do porte. No Windows o
+ * wry/WebView2 intercepta `http(s)://mesa-activity.<host>` e reverte o pedido
+ * ao protocolo customizado (`wry custom_protocol_workaround`): navegações de
+ * iframe criadas depois do boot precisam nascer já nessa forma; nos outros
+ * sistemas o esquema customizado é usado direto.
+ * @param {string} id id interno já validado/mintado pelo porte
+ * @param {number} versao revisão do documento
+ * @param {string} plataforma plataforma no formato Node (`win32`, `darwin`, `linux`)
+ * @returns {string} URL navegável do documento
+ * @example urlDocumentoMesaActivity('act-a1', 1, 'win32') // 'http://mesa-activity.act-a1--v1/index.html'
+ */
+export function urlDocumentoMesaActivity(id, versao, plataforma) {
+  const host = `${id}--v${versao}`;
+  const url = `mesa-activity://${host}/index.html`;
+  return plataforma === 'win32' ? url.replace('mesa-activity://', 'http://mesa-activity.') : url;
+}
+
 /** Métodos do runtime de peças com idioma injetado. */
 export function criarMetodosPeca(deps = {}) {
   const idioma = () => (deps.idioma?.() === 'en' ? 'en' : 'pt-BR');

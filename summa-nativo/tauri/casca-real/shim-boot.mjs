@@ -57,7 +57,7 @@ import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
-import {alturaCapturaPeca, criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, larguraVerPeca, temaVerPeca, validarEntradasVerPeca} from './peca-shim.mjs';
+import {alturaCapturaPeca, criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, larguraVerPeca, temaVerPeca, urlDocumentoMesaActivity, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -4209,14 +4209,33 @@ function hashParamsPeca(raw) {
   try { return obterPeca12().montarPayloadPeca(raw).paramsHash; } catch { return ''; }
 }
 
-/** Observa `session.tool.called` do SSE para `criar_atividade`/`criar_peca`. */
+/* Nome das ferramentas visto em `session.tool.input.started`: no contrato SSE
+   do OpenCode, `session.tool.called` traz só `id`/`input`; a 1.5.3 recompõe o
+   nome pelo id (`opencode-events.cjs:145-190`) antes de alimentar o livro de
+   atividades. Sem esta memória o hash nunca casa e o porte cunha o fallback
+   `opencode-mcp:…` medido na R4-12 Linux. */
+/** @type {Map<string, string>} */
+const nomesFerramentasTutorSse = new Map();
+
+/** Observa o par `input.started`/`tool.called` do SSE para `criar_atividade`/`criar_peca`. */
 function observarChamadaAtividadeSse(quadro) {
-  if (!quadro || quadro.type !== 'session.tool.called') return;
+  if (!quadro) return;
   const dados = quadro.data && typeof quadro.data === 'object' ? quadro.data : {};
-  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(String(dados.name || ''));
-  if (!ferramenta) return;
   const id = String(dados.id || '');
   if (!id) return;
+  if (quadro.type === 'session.tool.input.started') {
+    nomesFerramentasTutorSse.set(id, String(dados.name || 'tool'));
+    if (nomesFerramentasTutorSse.size > 256) {
+      const maisAntigo = nomesFerramentasTutorSse.keys().next().value;
+      if (maisAntigo) nomesFerramentasTutorSse.delete(maisAntigo);
+    }
+    return;
+  }
+  if (quadro.type !== 'session.tool.called') return;
+  const nome = String(dados.name || nomesFerramentasTutorSse.get(id) || '');
+  nomesFerramentasTutorSse.delete(id);
+  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(nome);
+  if (!ferramenta) return;
   const args = dados.input && typeof dados.input === 'object' ? dados.input : {};
   const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
   chamadasAtividadeTutor.observar(hash, id);
@@ -4890,7 +4909,8 @@ async function xournalPathExecutor12() {
  * o CSP da casca bloqueia o `new Function` local (e o script inline de um
  * `srcdoc`), então — como a janela oculta sandboxada da fiel — a gravação
  * dupla roda num documento de análise servido pelo protocolo
- * `mesa-activity://` (lib inline, roteiro como código literal) e volta por
+ * `mesa-activity` na origem da plataforma (no Windows, o host de workaround
+ * do WebView2; lib inline, roteiro como código literal) e volta por
  * postMessage. O documento temporário é gravado pelo comando do card
  * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
  * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
@@ -4958,7 +4978,7 @@ async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
         resolve(dados.payload);
       };
       window.addEventListener('message', aoReceber);
-      quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+      quadro.src = urlDocumentoMesaActivity(idAnalise, 1, plataformaAtual());
       (document.body || document.documentElement).appendChild(quadro);
     }).finally(() => quadro.remove());
     if (resultado?.erro) {
