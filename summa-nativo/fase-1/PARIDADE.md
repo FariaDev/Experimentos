@@ -1179,7 +1179,7 @@ resto 58).
   clique-para-focar do toast instalado não exercitado; dono: verificação
   no Windows físico/Lucas).
 - [~] Tela de configurações inteira (aparência, leitura, layout,
-  - **reaberto 20/12 (auditoria):** falta captura do regime clássico (Aparência/Pastas com mouse/Always, Δvp=±1) + prova da gravação de chave pela UI + derivar/commitar `porte-config-leitores-claro.png` + corrigir a citação `orq3` (só fiel) + reteste de acessibilidade (Orca/VoiceOver/NVDA).
+  - **reaberto 20/12 (auditoria):** `porte-config-leitores-claro.png` versionado (copiado de `capturas-config-scroll-dx/`, mesmo JSON md5) e citação `orq3` corrigida; seguem pendentes de decisão/ambiente: captura do regime clássico (Aparência/Pastas com mouse/Always, Δvp=±1 — Lucas/thread, `DEVIN.md §8` passo 24), prova da gravação de chave pela UI (cofre isolado) e reteste de acessibilidade (Orca/VoiceOver/NVDA — `DEVIN.md §8` passo 19; Duet 20/12: bug WebKit `#318228`, sem contorno `no-haspopup`). Item segue `[~]` sem flip.
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
   **Baixado para [~] em 14/12 (varredura estrutural) e fechado em
@@ -1191,9 +1191,15 @@ resto 58).
   (Leitores, Abas, Recursos, Aparência, Pastas) × 2 temas = **10
   pares com viewport casado (1190/1191 × 731), 0 falhas e 0 CAIXA
   acima de 1 px**; 4 avisos METRICA (2/tema em Leitores, grafia de
-  `font-size`); artefatos em `orq3/recaptura-config-head-9358a8a/`
-  (`resumo.json`, dumps, PNGs) e números na passagem do ESTADO 15/12
-  17:20. **dx de scroll — DECISÃO do Duet 19:10 (opção 1 ratificada),
+  `font-size`); artefatos versionados em
+  `summa-nativo/tauri/capturas-recaptura-config-final/` (`resumo.json`,
+  dumps/JSONs e PNGs dos dois lados, 10 pares;
+  `porte-config-leitores-claro.png` completado a partir de
+  `capturas-config-scroll-dx/porte-config-leitores-claro.png`, mesmo JSON
+  md5 `3eada9c8…`) e números na passagem do ESTADO 15/12 17:20. Corrigindo
+  a citação antiga: `orq3/recaptura-config-head-9358a8a/` tem só os 10
+  PNGs `fiel-*` (0 `porte-*.png`) e JSONs/logs dos dois lados — não é a
+  fonte dos PNGs do porte. **dx de scroll — DECISÃO do Duet 19:10 (opção 1 ratificada),
   `config-scroll-dx` mesclada em `6102e84`:** o dx sai da lista do
   Lucas no **regime overlay** (recaptura 0 CAIXA >1 px nos 10 pares);
   no **regime clássico** (barra fixa, 11 px fiel × 13 px WKWebView)
@@ -1204,7 +1210,8 @@ resto 58).
   hoje; `RESULTADO-CONFIG-SCROLL-DX.md`, CI `49670890596` verde 3 SOs
   no SHA final via workflow_dispatch após sync docs, atalho da fase-1
   leve `49672805606`; Mac `e0e66057ad22a7ccde23a850d19f9b31` verde).
-  Dono: thread/Lucas (captura clássica futura).
+  Dono: thread/Lucas (captura clássica futura; registrada no Roteiro do
+  Lucas, `DEVIN.md §8` passo 24).
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
