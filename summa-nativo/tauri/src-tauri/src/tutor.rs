@@ -526,7 +526,7 @@ pub async fn casca_tutor_oauth_iniciar(
         let (base, senha) = estado.base_e_senha().map_err(ErroTutorHttp::recusa)?;
         let rota = format!("/api/integration/{integration_id}/connect/oauth");
         let corpo = serde_json::json!({"methodID": method_id}).to_string();
-        let resposta = pedido_http(&base, &senha, "POST", &rota, Some(&corpo))?;
+        let resposta = pedido_http_com_prazo(&base, &senha, "POST", &rota, Some(&corpo), crate::tutor_acl::PRAZO_PADRAO_HTTP)?;
         let payload = serde_json::from_str(&resposta.texto).ok();
         if let Some(dados) = payload.as_ref().filter(|_| (200..300).contains(&resposta.status)) {
             let mut interno = estado.travar().map_err(ErroTutorHttp::recusa)?;
