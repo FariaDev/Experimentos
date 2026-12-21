@@ -294,9 +294,6 @@ fn dir_casca_do_estado(estado: &tauri::State<'_, crate::EstadoConfig>) -> String
         .unwrap_or_default()
 }
 
-/* O `dir_casca` ainda chega por compatibilidade de IPC, mas é entrada do
-   renderer: estas costuras são a fronteira testável que o ignora e usa só
-   a pasta configurada no host. */
 fn ler_registro_no_dir_host(
     dir_host: &str,
     dir_renderer: &str,
