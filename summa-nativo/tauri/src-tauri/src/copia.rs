@@ -828,7 +828,12 @@ fn guardar_destino_host(
         .to_string();
     let ja_guardado = !guardado.is_empty()
         && realpath_tolerante(&alvo_caminho) == realpath_tolerante(Path::new(&guardado));
-    if !ja_guardado && !autorizar_picker(&alvo_caminho) {
+    /* O picker é consultado SEMPRE para consumir/descartar o token de uso
+       único também quando o alvo já é o destino guardado; no ramo
+       `ja_guardado` o resultado da autorização é ignorado (revalidação
+       idempotente), mas o token não pode sobrar no HashSet. */
+    let autorizado_pelo_picker = autorizar_picker(&alvo_caminho);
+    if !ja_guardado && !autorizado_pelo_picker {
         return Err("Escolha a pasta pelo botão da Summa.".to_string());
     }
     let alvo_caminho = validar_destino_backup(runtime_real, alvo, &[])?;
@@ -1169,6 +1174,21 @@ mod testes {
             realpath_tolerante(&revalidado),
             realpath_tolerante(&destino.caminho()),
             "o destino já guardado continua revalidável"
+        );
+        concessoes
+            .conceder_pasta_backup(&destino.caminho())
+            .expect("picker registra de novo a mesma pasta");
+        let revalidado_com_token = guardar_destino_host(&runtime.caminho(), &alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap();
+        assert_eq!(
+            realpath_tolerante(&revalidado_com_token),
+            realpath_tolerante(&destino.caminho())
+        );
+        assert!(
+            !concessoes.consumir_pasta_backup_escolhida(&destino.caminho()),
+            "o ramo ja_guardado também consome o token do picker (BAIXO #2)"
         );
 
         let outro = FakeDestinoBackup::novo();

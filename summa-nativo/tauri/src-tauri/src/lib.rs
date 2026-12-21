@@ -30,7 +30,6 @@ mod chatpdf;
 mod concessoes;
 mod confirmacao_nativa;
 mod copia;
-mod copia_auxiliar;
 mod copiacria;
 mod pacote;
 mod restauracao;

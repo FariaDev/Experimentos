@@ -1385,6 +1385,7 @@ pub(crate) fn registrar_concessao_escolha(
     tipo: &str,
     campo: Option<&str>,
     caminho: Option<&str>,
+    nativo: bool,
 ) {
     let Some(caminho) = caminho.filter(|c| !c.trim().is_empty()) else {
         return;
@@ -1394,7 +1395,12 @@ pub(crate) fn registrar_concessao_escolha(
         return;
     }
     if tipo == "pasta" || tipo == "pasta-criar" {
-        concessoes.conceder_pasta_backup(caminho);
+        /* Token de destino de backup só do picker nativo (M1/BAIXO #3):
+           a costura de prova `SUMMA_NATIVO_CASCA_ESCOLHA` não pode virar
+           autorização de escrita no host. */
+        if nativo {
+            concessoes.conceder_pasta_backup(caminho);
+        }
         return;
     }
     if tipo != "pdf" {
@@ -1450,7 +1456,13 @@ pub(crate) fn escolher_interno(
         diag!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
         Escolha { caminho, nativo: true }
     };
-    registrar_concessao_escolha(concessoes, tipo, campo, escolha.caminho.as_deref());
+    registrar_concessao_escolha(
+        concessoes,
+        tipo,
+        campo,
+        escolha.caminho.as_deref(),
+        escolha.nativo,
+    );
     Ok(escolha)
 }
 
@@ -2477,6 +2489,36 @@ mod testes_revisor_janela {
     }
 
     #[cfg(any(feature = "prova-dialogos", debug_assertions))]
+    #[test]
+    fn costura_de_pasta_nao_concede_token_de_backup_so_o_picker_nativo() {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-token-backup-costura-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let caminho = dir.to_string_lossy().into_owned();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        registrar_concessao_escolha(&concessoes, "pasta", None, Some(&caminho), false);
+        assert!(
+            !concessoes.consumir_pasta_backup_escolhida(&dir),
+            "escolha vinda da costura SUMMA_NATIVO_CASCA_ESCOLHA não vira token de backup"
+        );
+        registrar_concessao_escolha(&concessoes, "pasta", None, Some(&caminho), true);
+        assert!(
+            concessoes.consumir_pasta_backup_escolhida(&dir),
+            "picker nativo concede o token de uso único"
+        );
+        assert!(
+            !concessoes.consumir_pasta_backup_escolhida(&dir),
+            "token é de uso único"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
         let _trava = crate::prova_envs::TRAVA_ENV_TESTES

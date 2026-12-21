@@ -161,6 +161,12 @@ test('R3: status sem destino é honesto; pickFolder autoriza e backupConfig guar
   assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_guardar_destino' && a.alvo === escolhida), 'guardou o destino no Rust');
   assert.equal(configFalsa.destination, escolhida);
   assert.equal(configFalsa.keep, 3);
+  const guardarAntes = chamadas.filter(([c, a]) => c === 'casca_copia_guardar_destino' && a.alvo === escolhida).length;
+  await backup.metodos.backupConfig({destination: escolhida, keep: 3});
+  const guardarDepois = chamadas.filter(([c, a]) => c === 'casca_copia_guardar_destino' && a.alvo === escolhida).length;
+  assert.equal(guardarDepois, guardarAntes + 1, 'BAIXO #2: revalidar o destino já guardado também chama casca_copia_guardar_destino para consumir o token do picker');
+  assert.equal(configFalsa.destination, escolhida);
+  assert.equal(configFalsa.keep, 3);
   const depois = await backup.metodos.backupStatus();
   assert.equal(depois.available, true);
   assert.equal(depois.versions.length, 1);

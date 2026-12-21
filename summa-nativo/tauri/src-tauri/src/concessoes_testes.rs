@@ -94,7 +94,7 @@ fn biblioteca_vs_avulso_irmaos_no_leitor_e_tutor() {
     let concessoes = EstadoConcessoes::novo();
 
     concessoes.conceder_biblioteca_pdf(&bib);
-    crate::janela::registrar_concessao_escolha(&concessoes, "pdf", None, avulso.to_str());
+    crate::janela::registrar_concessao_escolha(&concessoes, "pdf", None, avulso.to_str(), true);
 
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &bib.to_string_lossy(), None, None).is_ok());
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &irmao_bib.to_string_lossy(), None, None).is_err());
@@ -116,7 +116,7 @@ fn pdf_so_de_chat_nao_vaza_para_leitor() {
     let solto_chat = escrever_pdf(&dir.join("drop").join("solto-chat.pdf"));
     let concessoes = EstadoConcessoes::novo();
 
-    crate::janela::registrar_concessao_escolha(&concessoes, "pdf", Some("chat"), escolhido_chat.to_str());
+    crate::janela::registrar_concessao_escolha(&concessoes, "pdf", Some("chat"), escolhido_chat.to_str(), true);
     let chat_str = escolhido_chat.to_string_lossy().into_owned();
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, None, None).is_err());
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, None, Some("leitor")).is_err());
@@ -461,7 +461,7 @@ fn xopp_carregar_do_disco_dialogo_e_cercear_save() {
     }
     assert!(!concessoes.autorizado_xopp(&crate::caminho::canonico(&ataque).unwrap()));
 
-    crate::janela::registrar_concessao_escolha(&concessoes, "xopp", None, escolhido.to_str());
+    crate::janela::registrar_concessao_escolha(&concessoes, "xopp", None, escolhido.to_str(), true);
     assert!(concessoes.autorizado_xopp(&crate::caminho::canonico(&escolhido).unwrap()));
 
     let anterior = json!({

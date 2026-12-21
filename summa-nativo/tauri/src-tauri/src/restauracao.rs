@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -60,71 +61,190 @@ fn gravar_json(caminho: &Path, valor: &Value) -> Result<(), String> {
 
 const TTL_CONSENTIMENTO_RESTAURACAO: Duration = Duration::from_secs(300);
 
-fn planos_restauracao() -> &'static Mutex<HashSet<String>> {
-    static PLANOS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    PLANOS.get_or_init(|| Mutex::new(HashSet::new()))
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PlanoRegistradoHost {
+    geracao: u64,
+    fingerprint: String,
 }
 
-/// Consentimentos de restauração (opção b do Duet 21/12): o diálogo nativo do
-/// host marca o `plan_id` e o `casca_copia_aplicar` consome uma única vez. O
-/// valor é o instante em que o "sim" foi registrado; passado o TTL, expira.
-fn consentimentos_restauracao() -> &'static Mutex<HashMap<String, Instant>> {
-    static CONSENTIMENTOS: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
-    CONSENTIMENTOS.get_or_init(|| Mutex::new(HashMap::new()))
+#[derive(Clone, Debug)]
+struct ConsentimentoRegistrado {
+    geracao: u64,
+    fingerprint: String,
+    concedido_em: Instant,
 }
 
-fn registrar_consentimento_restauracao_em(plan_id: &str, agora: Instant) -> Result<(), String> {
-    let mut consentimentos = consentimentos_restauracao()
-        .lock()
-        .map_err(|_| "consentimento de restauração indisponível".to_string())?;
-    consentimentos.insert(plan_id.to_string(), agora);
-    Ok(())
+fn planos_restauracao() -> &'static Mutex<HashMap<String, PlanoRegistradoHost>> {
+    static PLANOS: OnceLock<Mutex<HashMap<String, PlanoRegistradoHost>>> = OnceLock::new();
+    PLANOS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn registrar_consentimento_restauracao(plan_id: &str) -> Result<(), String> {
-    registrar_consentimento_restauracao_em(plan_id, Instant::now())
+fn proxima_geracao_plano() -> u64 {
+    static GERACAO: OnceLock<AtomicU64> = OnceLock::new();
+    GERACAO
+        .get_or_init(|| AtomicU64::new(0))
+        .fetch_add(1, Ordering::SeqCst)
+        .wrapping_add(1)
 }
 
-fn consumir_consentimento_restauracao_em(plan_id: &str, agora: Instant) -> bool {
-    let Ok(mut consentimentos) = consentimentos_restauracao().lock() else {
-        return false;
-    };
-    let Some(concedido_em) = consentimentos.remove(plan_id) else {
-        return false;
-    };
-    agora.saturating_duration_since(concedido_em) < TTL_CONSENTIMENTO_RESTAURACAO
-}
-
-fn consumir_consentimento_restauracao(plan_id: &str) -> bool {
-    consumir_consentimento_restauracao_em(plan_id, Instant::now())
-}
-
-fn esquecer_consentimento_restauracao(plan_id: &str) {
-    if let Ok(mut consentimentos) = consentimentos_restauracao().lock() {
-        consentimentos.remove(plan_id);
+/// Identidade estável do plano preparado: `snapshotId` + hash FNV-1a do JSON
+/// canônico. Serve para o consentimento não sobreviver a um plano trocado
+/// (inclusive re-preparo do mesmo `plan_id` com outro snapshot).
+fn fingerprint_plano(plano: &Value) -> String {
+    let snapshot = plano
+        .get("snapshotId")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let serializado = serde_json::to_string(plano).unwrap_or_default();
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in serializado.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
     }
+    format!("{snapshot}:{hash:016x}")
 }
 
-fn registrar_plano_host(plan_id: &str) -> Result<(), String> {
+/// Reserva o `plan_id` com uma geração monotônica ANTES de preparar o plano.
+/// Um `plan_id` repetido falha sem alterar a geração/fingerprint do plano
+/// legítimo anterior (B3).
+fn reservar_plano_host(plan_id: &str) -> Result<u64, String> {
     let mut planos = planos_restauracao()
         .lock()
         .map_err(|_| "registro de restaurações indisponível".to_string())?;
-    if !planos.insert(plan_id.to_string()) {
+    if planos.contains_key(plan_id) {
         return Err(format!("prévia já registrada: {plan_id}"));
     }
-    Ok(())
+    let geracao = proxima_geracao_plano();
+    planos.insert(
+        plan_id.to_string(),
+        PlanoRegistradoHost {
+            geracao,
+            fingerprint: String::new(),
+        },
+    );
+    Ok(geracao)
 }
 
+fn definir_fingerprint_plano_host(plan_id: &str, geracao: u64, fingerprint: String) {
+    if let Ok(mut planos) = planos_restauracao().lock() {
+        if let Some(registro) = planos.get_mut(plan_id) {
+            if registro.geracao == geracao {
+                registro.fingerprint = fingerprint;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+fn registrar_plano_host(plan_id: &str, fingerprint: &str) -> Result<u64, String> {
+    let geracao = reservar_plano_host(plan_id)?;
+    definir_fingerprint_plano_host(plan_id, geracao, fingerprint.to_string());
+    Ok(geracao)
+}
+
+fn plano_host_atual(plan_id: &str) -> Option<(u64, String)> {
+    planos_restauracao().lock().ok().and_then(|planos| {
+        planos
+            .get(plan_id)
+            .map(|registro| (registro.geracao, registro.fingerprint.clone()))
+    })
+}
+
+#[cfg(test)]
 fn plano_host_registrado(plan_id: &str) -> bool {
     planos_restauracao()
         .lock()
-        .map(|planos| planos.contains(plan_id))
+        .map(|planos| planos.contains_key(plan_id))
         .unwrap_or(false)
 }
 
 fn esquecer_plano_host(plan_id: &str) {
     if let Ok(mut planos) = planos_restauracao().lock() {
         planos.remove(plan_id);
+    }
+}
+
+fn esquecer_plano_host_se_geracao(plan_id: &str, geracao: u64) {
+    if let Ok(mut planos) = planos_restauracao().lock() {
+        if planos
+            .get(plan_id)
+            .is_some_and(|registro| registro.geracao == geracao)
+        {
+            planos.remove(plan_id);
+        }
+    }
+}
+
+/// Consentimentos de restauração (opção b do Duet 21/12): o diálogo nativo do
+/// host marca o `plan_id` e o `casca_copia_aplicar` consome uma única vez. O
+/// consentimento fica preso ao `plan_id`, à geração e ao fingerprint do plano
+/// capturados antes do diálogo; passado o TTL, expira.
+fn consentimentos_restauracao() -> &'static Mutex<HashMap<String, ConsentimentoRegistrado>> {
+    static CONSENTIMENTOS: OnceLock<Mutex<HashMap<String, ConsentimentoRegistrado>>> =
+        OnceLock::new();
+    CONSENTIMENTOS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn registrar_consentimento_restauracao_em(
+    plan_id: &str,
+    geracao: u64,
+    fingerprint: &str,
+    agora: Instant,
+) -> Result<(), String> {
+    let mut consentimentos = consentimentos_restauracao()
+        .lock()
+        .map_err(|_| "consentimento de restauração indisponível".to_string())?;
+    consentimentos.insert(
+        plan_id.to_string(),
+        ConsentimentoRegistrado {
+            geracao,
+            fingerprint: fingerprint.to_string(),
+            concedido_em: agora,
+        },
+    );
+    Ok(())
+}
+
+fn registrar_consentimento_restauracao(
+    plan_id: &str,
+    geracao: u64,
+    fingerprint: &str,
+) -> Result<(), String> {
+    registrar_consentimento_restauracao_em(plan_id, geracao, fingerprint, Instant::now())
+}
+
+fn consumir_consentimento_restauracao_em(
+    plan_id: &str,
+    geracao: u64,
+    fingerprint: &str,
+    agora: Instant,
+) -> bool {
+    let Ok(mut consentimentos) = consentimentos_restauracao().lock() else {
+        return false;
+    };
+    let Some(registrado) = consentimentos.get(plan_id) else {
+        return false;
+    };
+    if registrado.geracao != geracao || registrado.fingerprint != fingerprint {
+        return false;
+    }
+    let Some(consentimento) = consentimentos.remove(plan_id) else {
+        return false;
+    };
+    agora.saturating_duration_since(consentimento.concedido_em) < TTL_CONSENTIMENTO_RESTAURACAO
+}
+
+fn consumir_consentimento_restauracao(
+    plan_id: &str,
+    geracao: u64,
+    fingerprint: &str,
+) -> bool {
+    consumir_consentimento_restauracao_em(plan_id, geracao, fingerprint, Instant::now())
+}
+
+fn esquecer_consentimento_restauracao(plan_id: &str) {
+    if let Ok(mut consentimentos) = consentimentos_restauracao().lock() {
+        consentimentos.remove(plan_id);
     }
 }
 
@@ -1119,11 +1239,15 @@ fn preparar_restauracao_host(
     if !eh_id_versao(versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
     }
-    registrar_plano_host(&plan_id)?;
+    let geracao = reservar_plano_host(&plan_id)?;
     match preparar_restauracao_apos_reserva(runtime_real, destino_caminho, versao_id, &plan_id) {
-        Ok(plano) => Ok(plano),
+        Ok(plano) => {
+            let fingerprint = fingerprint_plano(&plano);
+            definir_fingerprint_plano_host(&plan_id, geracao, fingerprint);
+            Ok(plano)
+        }
         Err(e) => {
-            esquecer_plano_host(&plan_id);
+            esquecer_plano_host_se_geracao(&plan_id, geracao);
             let _ = fs::remove_dir_all(staging_dir(runtime_real, &plan_id));
             Err(e)
         }
@@ -1546,8 +1670,11 @@ pub async fn casca_copia_confirmar_restauracao(
 }
 
 /// Núcleo do diálogo de confirmação; a fonte é injetável só na costura de
-/// teste, o comando IPC usa o diálogo nativo compartilhado. Só marca o
-/// consentimento no `true` explícito.
+/// teste, o comando IPC usa o diálogo nativo compartilhado. Captura a
+/// geração/fingerprint do plano antes do diálogo e só marca o consentimento
+/// no `true` explícito se o `plan_id` ainda apontar para o mesmo plano. Se o
+/// plano foi cancelado e o mesmo `plan_id` re-preparado com outro snapshot
+/// durante o diálogo, o "sim" não marca nada (corrida).
 async fn confirmar_restauracao_com_fonte<F, Fut>(
     runtime_real: &Path,
     plan_id: String,
@@ -1558,22 +1685,60 @@ where
     Fut: std::future::Future<Output = Result<bool, String>>,
 {
     let plan_id = assert_plan_id(&plan_id)?;
-    if !plano_host_registrado(&plan_id) {
+    let Some((geracao_antes, fingerprint_antes)) = plano_host_atual(&plan_id) else {
         return Err(format!("prévia não encontrada: {plan_id}"));
+    };
+    if fingerprint_antes.is_empty() {
+        return Ok(false);
     }
-    let (plano, _derivado) = ler_plano(runtime_real, &plan_id)?;
+    let (plano, derivado) = match ler_plano(runtime_real, &plan_id) {
+        Ok(valor) => valor,
+        Err(erro) => {
+            if plano_host_atual(&plan_id) == Some((geracao_antes, fingerprint_antes.clone())) {
+                return Err(erro);
+            }
+            return Ok(false);
+        }
+    };
+    if derivado != plan_id {
+        return Err(format!("prévia inválida: {plan_id}"));
+    }
+    let fingerprint_lido = fingerprint_plano(&plano);
+    if fingerprint_lido != fingerprint_antes {
+        if plano_host_atual(&plan_id) == Some((geracao_antes, fingerprint_antes.clone())) {
+            return Err(format!("prévia inválida: {plan_id}"));
+        }
+        return Ok(false);
+    }
     let textos = textos_confirmacao_restauracao(&plano, crate::idioma_resolvido_do_processo());
     let confirmado = confirmar(textos).await?;
-    if confirmado {
-        registrar_consentimento_restauracao(&plan_id)?;
+    if !confirmado {
+        return Ok(false);
     }
-    Ok(confirmado)
+    let Some((geracao_depois, fingerprint_depois)) = plano_host_atual(&plan_id) else {
+        return Ok(false);
+    };
+    if geracao_depois != geracao_antes || fingerprint_depois != fingerprint_antes {
+        return Ok(false);
+    }
+    let fingerprint_agora = match ler_plano(runtime_real, &plan_id) {
+        Ok((plano_agora, derivado_agora)) if derivado_agora == plan_id => {
+            fingerprint_plano(&plano_agora)
+        }
+        _ => return Ok(false),
+    };
+    if fingerprint_agora != fingerprint_antes {
+        return Ok(false);
+    }
+    registrar_consentimento_restauracao(&plan_id, geracao_antes, &fingerprint_antes)?;
+    Ok(true)
 }
 
-/// Apply consentido: exige o consentimento de uso único do `plan_id` (preso ao
-/// plano e com expiração) marcado por `casca_copia_confirmar_restauracao`;
-/// sem ele recusa sem escrever nada. Não abre diálogo nem roda a guarda extra
-/// de atividade recente (a 1.5.3 não passa `recentMs` no apply).
+/// Apply consentido: exige o consentimento de uso único do `plan_id`, preso à
+/// geração/fingerprint atuais do plano e com expiração, marcado por
+/// `casca_copia_confirmar_restauracao`; sem ele recusa sem escrever nada.
+/// Não abre diálogo nem roda a guarda extra de atividade recente (a 1.5.3 não
+/// passa `recentMs` no apply).
 fn aplicar_com_consentimento(
     runtime_real: &Path,
     plan_id: String,
@@ -1581,11 +1746,18 @@ fn aplicar_com_consentimento(
     restaurar_config: Option<bool>,
 ) -> Result<Value, String> {
     let plan_id = assert_plan_id(&plan_id)?;
-    if !plano_host_registrado(&plan_id) {
+    let Some((geracao_atual, fingerprint_registrado)) = plano_host_atual(&plan_id) else {
+        return Err(format!("prévia não encontrada: {plan_id}"));
+    };
+    if fingerprint_registrado.is_empty() {
         return Err(format!("prévia não encontrada: {plan_id}"));
     }
     let (plano, derivado) = ler_plano(runtime_real, &plan_id)?;
-    if !consumir_consentimento_restauracao(&plan_id) {
+    let fingerprint_atual = fingerprint_plano(&plano);
+    if derivado != plan_id || fingerprint_atual != fingerprint_registrado {
+        return Err(format!("restauração sem consentimento válido: {plan_id}"));
+    }
+    if !consumir_consentimento_restauracao(&plan_id, geracao_atual, &fingerprint_atual) {
         return Err(format!("restauração sem consentimento válido: {plan_id}"));
     }
     let materiais = match materials.as_deref() {
@@ -1995,10 +2167,10 @@ mod testes_revisor_restauracao {
     }
 
 
-    fn gravar_plano_registrado(runtime: &Path, plan_id: &str) {
+    fn gravar_plano_registrado_com(runtime: &Path, plan_id: &str, snapshot_id: &str) {
         let plano = json!({
             "planId": plan_id,
-            "snapshotId": "snap-20260101T000000000Z-abc123",
+            "snapshotId": snapshot_id,
             "snapshotCreated": "2026-01-01T00:00:00.000Z",
             "replaced": ["alvo.txt"],
             "created": ["novo.txt"],
@@ -2006,7 +2178,11 @@ mod testes_revisor_restauracao {
             "materials": [],
         });
         gravar_json(&plano_arquivo(runtime, plan_id), &plano).unwrap();
-        registrar_plano_host(plan_id).unwrap();
+        registrar_plano_host(plan_id, &fingerprint_plano(&plano)).unwrap();
+    }
+
+    fn gravar_plano_registrado(runtime: &Path, plan_id: &str) {
+        gravar_plano_registrado_com(runtime, plan_id, "snap-20260101T000000000Z-abc123");
     }
 
     fn confirmar_plano_teste(runtime: &Path, plan_id: &str) {
@@ -2059,6 +2235,7 @@ mod testes_revisor_restauracao {
         gravar_plano_registrado(&runtime, plan_id);
         gravar_texto(&runtime.join("alvo.txt"), "intocado");
         let plano_antes = fs::read_to_string(plano_arquivo(&runtime, plan_id)).unwrap();
+        let (geracao, fingerprint) = plano_host_atual(plan_id).expect("plano registrado");
         let confirmado = tauri::async_runtime::block_on(confirmar_restauracao_com_fonte(
             &runtime,
             plan_id.to_string(),
@@ -2068,7 +2245,10 @@ mod testes_revisor_restauracao {
         assert!(!confirmado, "cancelar no diálogo devolve false");
         let erro = aplicar_com_consentimento(&runtime, plan_id.to_string(), None, None).unwrap_err();
         assert_eq!(erro, format!("restauração sem consentimento válido: {plan_id}"));
-        assert!(!consumir_consentimento_restauracao(plan_id), "cancelar não marca consentimento");
+        assert!(
+            !consumir_consentimento_restauracao(plan_id, geracao, &fingerprint),
+            "cancelar não marca consentimento"
+        );
         let erro_fonte = tauri::async_runtime::block_on(confirmar_restauracao_com_fonte(
             &runtime,
             plan_id.to_string(),
@@ -2076,7 +2256,10 @@ mod testes_revisor_restauracao {
         ))
         .unwrap_err();
         assert_eq!(erro_fonte, "falha do diálogo");
-        assert!(!consumir_consentimento_restauracao(plan_id), "erro do diálogo não marca consentimento");
+        assert!(
+            !consumir_consentimento_restauracao(plan_id, geracao, &fingerprint),
+            "erro do diálogo não marca consentimento"
+        );
         assert_eq!(fs::read_to_string(runtime.join("alvo.txt")).unwrap(), "intocado");
         assert!(!runtime.join("novo.txt").exists());
         assert!(!diario_arquivo(&runtime, plan_id).exists());
@@ -2095,20 +2278,48 @@ mod testes_revisor_restauracao {
     fn c1_consentimento_uso_unico_preso_ao_plano_e_expira() {
         let plano_a = "plan-1700000000000-d1a001";
         let plano_b = "plan-1700000000000-d1b002";
+        let geracao = 7;
+        let fingerprint = "snap-20260101T000000000Z-abc123:0123456789abcdef";
         let agora = Instant::now();
-        registrar_consentimento_restauracao_em(plano_a, agora).unwrap();
-        assert!(!consumir_consentimento_restauracao_em(plano_b, agora), "preso ao plan_id");
-        assert!(consumir_consentimento_restauracao_em(plano_a, agora), "primeiro uso consome");
-        assert!(!consumir_consentimento_restauracao_em(plano_a, agora), "uso único");
+        registrar_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora).unwrap();
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_b, geracao, fingerprint, agora),
+            "preso ao plan_id"
+        );
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_a, geracao + 1, fingerprint, agora),
+            "geração diferente não consome"
+        );
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_a, geracao, "outro:0000000000000000", agora),
+            "fingerprint diferente não consome"
+        );
+        assert!(
+            consumir_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora),
+            "primeiro uso consome"
+        );
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora),
+            "uso único"
+        );
 
-        registrar_consentimento_restauracao_em(plano_a, agora).unwrap();
+        registrar_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora).unwrap();
         let expirado = agora + TTL_CONSENTIMENTO_RESTAURACAO + Duration::from_millis(1);
-        assert!(!consumir_consentimento_restauracao_em(plano_a, expirado), "expira passado o TTL");
-        assert!(!consumir_consentimento_restauracao_em(plano_a, agora), "expirado já foi descartado");
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_a, geracao, fingerprint, expirado),
+            "expira passado o TTL"
+        );
+        assert!(
+            !consumir_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora),
+            "expirado já foi descartado"
+        );
 
-        registrar_consentimento_restauracao_em(plano_a, agora).unwrap();
+        registrar_consentimento_restauracao_em(plano_a, geracao, fingerprint, agora).unwrap();
         let dentro = agora + TTL_CONSENTIMENTO_RESTAURACAO - Duration::from_millis(1);
-        assert!(consumir_consentimento_restauracao_em(plano_a, dentro), "dentro do TTL vale");
+        assert!(
+            consumir_consentimento_restauracao_em(plano_a, geracao, fingerprint, dentro),
+            "dentro do TTL vale"
+        );
     }
 
     #[test]
@@ -2158,9 +2369,108 @@ mod testes_revisor_restauracao {
         confirmar_plano_teste(&runtime, plano_a);
         let erro = aplicar_com_consentimento(&runtime, plano_b.to_string(), None, None).unwrap_err();
         assert_eq!(erro, format!("restauração sem consentimento válido: {plano_b}"));
-        assert!(consumir_consentimento_restauracao(plano_a), "o consentimento do plano A continua válido");
+        let (geracao_a, fingerprint_a) = plano_host_atual(plano_a).expect("plano A registrado");
+        assert!(
+            consumir_consentimento_restauracao(plano_a, geracao_a, &fingerprint_a),
+            "o consentimento do plano A continua válido"
+        );
         esquecer_plano_host(plano_a);
         esquecer_plano_host(plano_b);
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_confirmar_nao_marca_plano_cancelado_e_repreparado_durante_dialogo() {
+        let runtime = dir_temporario_revisor("c1-corrida-repreparo");
+        let plan_id = "plan-1700000000000-e6e008";
+        gravar_plano_registrado_com(&runtime, plan_id, "snap-20260101T000000000Z-s1");
+        gravar_texto(&runtime.join("alvo.txt"), "intocado");
+        let runtime_dialogo = runtime.clone();
+        let plan_id_dialogo = plan_id.to_string();
+        let confirmado = tauri::async_runtime::block_on(confirmar_restauracao_com_fonte(
+            &runtime,
+            plan_id.to_string(),
+            move |_| async move {
+                // Enquanto o diálogo de S1 está aberto: cancela P (drop_plan)
+                // e re-prepara o mesmo plan_id com outro snapshot S2.
+                drop_plan(&runtime_dialogo, &plan_id_dialogo);
+                gravar_plano_registrado_com(
+                    &runtime_dialogo,
+                    &plan_id_dialogo,
+                    "snap-20260102T000000000Z-s2",
+                );
+                gravar_texto(
+                    &staging_dir(&runtime_dialogo, &plan_id_dialogo).join("alvo.txt"),
+                    "restaurado-s2",
+                );
+                Ok::<bool, String>(true)
+            },
+        ))
+        .unwrap();
+        assert!(
+            !confirmado,
+            "geração/fingerprint mudou durante o diálogo: o sim não marca o plano novo"
+        );
+        let erro = aplicar_com_consentimento(&runtime, plan_id.to_string(), None, None).unwrap_err();
+        assert_eq!(erro, format!("restauração sem consentimento válido: {plan_id}"));
+        assert_eq!(
+            fs::read_to_string(runtime.join("alvo.txt")).unwrap(),
+            "intocado",
+            "S2 não é aplicado sem o diálogo de S2"
+        );
+        assert!(!diario_arquivo(&runtime, plan_id).exists());
+        assert!(!pre_dir(&runtime, plan_id).exists());
+        let (geracao, fingerprint) = plano_host_atual(plan_id).expect("plano S2 registrado");
+        assert!(
+            !consumir_consentimento_restauracao(plan_id, geracao, &fingerprint),
+            "confirmar não pode ter marcado consentimento para o plano re-preparado"
+        );
+        assert!(plano_host_registrado(plan_id), "plano S2 segue registrado");
+        esquecer_plano_host(plan_id);
+        esquecer_consentimento_restauracao(plan_id);
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_apply_recusa_consentimento_se_plano_mudou_depois_do_sim() {
+        let runtime = dir_temporario_revisor("c1-plano-mudou");
+        let plan_id = "plan-1700000000000-e7f009";
+        gravar_plano_registrado_com(&runtime, plan_id, "snap-20260101T000000000Z-s1");
+        gravar_texto(&runtime.join("alvo.txt"), "intocado");
+        let staging = staging_dir(&runtime, plan_id);
+        gravar_texto(&staging.join("alvo.txt"), "restaurado-s2");
+        confirmar_plano_teste(&runtime, plan_id);
+
+        // Sem cancelar, o arquivo do plano é trocado por S2: fingerprint atual
+        // diverge do registrado e do consentimento.
+        let plano_s2 = json!({
+            "planId": plan_id,
+            "snapshotId": "snap-20260102T000000000Z-s2",
+            "snapshotCreated": "2026-01-02T00:00:00.000Z",
+            "replaced": ["alvo.txt"],
+            "created": [],
+            "external": [],
+            "materials": [],
+        });
+        gravar_json(&plano_arquivo(&runtime, plan_id), &plano_s2).unwrap();
+        let erro_fingerprint =
+            aplicar_com_consentimento(&runtime, plan_id.to_string(), None, None).unwrap_err();
+        assert_eq!(erro_fingerprint, format!("restauração sem consentimento válido: {plan_id}"));
+        assert_eq!(fs::read_to_string(runtime.join("alvo.txt")).unwrap(), "intocado");
+
+        // Mesmo trocando o arquivo e registrando uma nova geração do mesmo
+        // plan_id, o consentimento antigo (geração/fingerprint anteriores)
+        // não vale para o plano novo.
+        esquecer_plano_host(plan_id);
+        registrar_plano_host(plan_id, &fingerprint_plano(&plano_s2)).unwrap();
+        let erro_geracao =
+            aplicar_com_consentimento(&runtime, plan_id.to_string(), None, None).unwrap_err();
+        assert_eq!(erro_geracao, format!("restauração sem consentimento válido: {plan_id}"));
+        assert_eq!(fs::read_to_string(runtime.join("alvo.txt")).unwrap(), "intocado");
+        assert!(!diario_arquivo(&runtime, plan_id).exists());
+        assert!(!pre_dir(&runtime, plan_id).exists());
+        esquecer_plano_host(plan_id);
+        esquecer_consentimento_restauracao(plan_id);
         let _ = fs::remove_dir_all(&runtime);
     }
 
