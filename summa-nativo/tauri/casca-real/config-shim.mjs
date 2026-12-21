@@ -214,7 +214,7 @@ export function normalizarMateriaConfig(bruto) {
   if (!path) return null;
   const nome = typeof registro.name === 'string' && registro.name.trim() ? registro.name.trim().slice(0, 200) : '';
   const idInformado = typeof registro.id === 'string' ? registro.id.trim().slice(0, 200) : '';
-  const baseDoCaminho = path.split('/').pop() || '';
+  const baseDoCaminho = path.split(/[\\/]/).pop() || '';
   const slug = baseDoCaminho.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const id = idInformado || slug || 'curso';

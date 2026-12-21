@@ -53,6 +53,8 @@ test('normalizarConfig nao injeta curso nenhum e nao corta a lista', () => {
   assert.equal(normalizarConfig({courses: muitas}, {}).courses.length, 60);
   const semId = normalizarConfig({courses: [{name: 'Cálculo', path: '/tmp/mats/calculo-1'}]}, {});
   assert.equal(semId.courses[0].id, 'calculo-1');
+  const windows = normalizarConfig({courses: [{name: 'Física', path: 'C:\\Users\\ana\\cursos\\Physics I'}]}, {});
+  assert.equal(windows.courses[0].id, 'physics-i');
 });
 
 test('normalizarConfig limita paineis a dois e mescla com os padroes fieis', () => {

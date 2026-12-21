@@ -2443,8 +2443,14 @@ mod testes_pacote {
         .unwrap();
         let materiais_novo = destino_import.join("materiais").to_string_lossy().into_owned();
         let estudo_novo = destino_import.join("estudo").to_string_lossy().into_owned();
-        assert_eq!(mesa_review[0]["material"], json!(format!("{materiais_novo}/aula.md")));
-        assert_eq!(mesa_review[0]["estudo"], json!(format!("{estudo_novo}/resumo.xopp")));
+        assert_eq!(
+            mesa_review[0]["material"],
+            json!(PathBuf::from(&materiais_novo).join("aula.md").to_string_lossy())
+        );
+        assert_eq!(
+            mesa_review[0]["estudo"],
+            json!(PathBuf::from(&estudo_novo).join("resumo.xopp").to_string_lossy())
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -380,10 +380,12 @@ struct CursoConfigNormalizado {
     basename_cru: String,
 }
 
-/// O basename que `normalizarMateriaConfig` usa no slug:
-/// `path.split('/').pop()` (só `/`, como o JS do renderer; caminho já aparado).
+/// O basename que a normalização de matéria usa no slug: último
+/// componente do caminho, aceitando os separadores `/` e `\` (caminhos
+/// nativos do Windows; caminho já aparado). Barra final devolve vazio,
+/// como o `split('/').pop()` do renderer.
 fn basename_do_slug_renderer(caminho: &str) -> &str {
-    caminho.rsplit('/').next().unwrap_or("")
+    caminho.rsplit(|c| c == '/' || c == '\\').next().unwrap_or("")
 }
 
 /// O slug de `normalizarMateriaConfig` (`config-shim.mjs:217-219`):
@@ -2050,7 +2052,8 @@ mod testes {
         assert_eq!(slug_do_renderer("!!!"), "");
         assert_eq!(basename_do_slug_renderer("/cofre/Courses/Materia"), "Materia");
         assert_eq!(basename_do_slug_renderer("/cofre/Courses/Materia/"), "", "split('/').pop() vazio com barra final");
-        assert_eq!(basename_do_slug_renderer(r"C:\cofre\Courses\Materia"), r"C:\cofre\Courses\Materia");
+        assert_eq!(basename_do_slug_renderer(r"C:\cofre\Courses\Materia"), "Materia");
+        assert_eq!(basename_do_slug_renderer(r"C:\cofre\Courses\Materia\"), "", "barra final do Windows também vazia");
     }
 
     #[test]
