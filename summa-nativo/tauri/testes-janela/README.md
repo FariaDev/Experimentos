@@ -101,7 +101,7 @@ exemplo `após 60 s sem contador "1 de 3" … retrato={…}`.
 | `tema-claro` / `tema-escuro` | `TEMA=claro\|escuro` | `data-tema` no retrato **e** luminância da barra (claro > 150; escuro < 110) |
 | `casca-livre` (fatia 19) | `CASCA=1 CASCA_LIVRE=1`, sem `--pdf` | linha `SUMMA_CASCA REAL desk.livre.boot` no stderr + mesa pintada (desvio > 3; observado 17) e barra clara |
 | `casca-curso` (fatia 19) | `CASCA=1`, sem `--pdf` | boot real da casca sem nenhuma linha `livre.boot` + mesa pintada (desvio observado 14) |
-| `boot-sem-regravar` (suite-boot-bytes) | `CASCA=1 SEMENTE_BOOT=plano-congelado RELOGIO_PROVA=<instante> AUTOTESTE_CADERNO=1`, sem `--pdf` (bundle com `SUMMA_TAURI_FEATURES=prova-relogio`) | bytes de `review-schedule.json` iguais aos semeados e `study-stats.json` igual salvo `CAMPOS_DE_BOOT` e os voláteis de boot (`testes-janela/lojas-boot.mjs`); Caderno com 4 itens / 2 para hoje pelo espelho de DOM `desk.caderno.boot` (só este caso liga o sinal explícito; os demais não o definem nem herdam) |
+| `boot-sem-regravar` (suite-boot-bytes) | `CASCA=1 SEMENTE_BOOT=plano-congelado RELOGIO_PROVA=<instante> AUTOTESTE_CADERNO=1`, sem `--pdf` (bundle com `SUMMA_TAURI_FEATURES=prova-harness` e `SUMMA_SHIM_PROVA=1` via `sh scripts/construir-prova-harness.sh`) | bytes de `review-schedule.json` iguais aos semeados e `study-stats.json` igual salvo `CAMPOS_DE_BOOT` e os voláteis de boot (`testes-janela/lojas-boot.mjs`); Caderno com 4 itens / 2 para hoje pelo espelho de DOM `desk.caderno.boot` (só este caso liga o sinal explícito; os demais não o definem nem herdam) |
 
 Nota sobre "as 5 fórmulas": o README da fatia nomeia 5 (inline
 `e^{iπ}`, `\frac{a}{b}`; integral, `pmatrix` e soma em bloco), mas o
