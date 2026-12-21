@@ -135,6 +135,30 @@ fn schemas_de_corpo_recusam_campos_inesperados_e_preservam_anexos() {
         (0..5).map(|_| r#"{"type":"file","mime":"image/png","uri":"data:image/png;base64,AAAA"}"#).collect::<Vec<_>>().join(",")
     );
     assert!(valida("POST", "/api/session/ses_local_1/prompt", Some(&cinco_anexos), runtime).is_err(), "a quinta imagem já passa do máximo de 4 imagens");
+    for valido in ["AAA=", "AA=="] {
+        let corpo = format!(r#"{{"text":"ok","files":[{{"type":"file","mime":"image/png","uri":"data:image/png;base64,{valido}"}}]}}"#);
+        assert!(valida("POST", "/api/session/ses_local_1/prompt", Some(&corpo), runtime).is_ok(), "{valido}");
+    }
+    for invalido in ["AAAA=", "AA=", "A===", "===="] {
+        let corpo = format!(r#"{{"text":"ruim","files":[{{"type":"file","mime":"image/png","uri":"data:image/png;base64,{invalido}"}}]}}"#);
+        assert!(valida("POST", "/api/session/ses_local_1/prompt", Some(&corpo), runtime).is_err(), "{invalido}");
+    }
+}
+
+#[test]
+fn limites_de_id_de_permissao_e_oauth_seguem_a_153() {
+    let (_tmp, conversa) = runtime_com_conversa();
+    let runtime = conversa.parent().unwrap().parent().unwrap();
+    let perm_200 = format!("/api/session/ses_local_1/permission/{}/reply", "p".repeat(200));
+    let perm_201 = format!("/api/session/ses_local_1/permission/{}/reply", "p".repeat(201));
+    assert!(valida("POST", &perm_200, Some(r#"{"decision":"once"}"#), runtime).is_ok());
+    assert!(valida("POST", &perm_201, Some(r#"{"decision":"once"}"#), runtime).is_err());
+    let oauth_120 = format!("/api/integration/openai/connect/oauth/{}", "c".repeat(120));
+    let oauth_121 = format!("/api/integration/openai/connect/oauth/{}", "c".repeat(121));
+    assert!(valida("GET", &oauth_120, None, runtime).is_ok());
+    assert!(valida("GET", &oauth_121, None, runtime).is_err());
+    assert!(valida("POST", &format!("{oauth_120}/complete"), Some(r#"{"code":"ok"}"#), runtime).is_ok());
+    assert!(valida("POST", &format!("{oauth_121}/complete"), Some(r#"{"code":"ok"}"#), runtime).is_err());
 }
 
 #[test]

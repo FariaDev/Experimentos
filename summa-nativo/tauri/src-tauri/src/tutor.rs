@@ -571,11 +571,11 @@ pub async fn casca_tutor_http(
     if !["GET", "POST", "PUT", "DELETE"].contains(&metodo.as_str()) {
         return Err(ErroTutorHttp::recusa(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT ou DELETE da allowlist.")));
     }
-    let runtime = crate::tutor_acl::runtime_da_casca();
-    crate::tutor_acl::validar_pedido(&metodo, &rota, corpo.as_deref(), &runtime)
-        .map_err(ErroTutorHttp::recusa)?;
     let prazo = crate::tutor_acl::prazo_limitado(timeout_ms);
     tauri::async_runtime::spawn_blocking(move || {
+        let runtime = crate::tutor_acl::runtime_da_casca();
+        crate::tutor_acl::validar_pedido(&metodo, &rota, corpo.as_deref(), &runtime)
+            .map_err(ErroTutorHttp::recusa)?;
         pedido_http_autenticado(&app, &metodo, &rota, corpo.as_deref(), prazo)
     }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))?
 }

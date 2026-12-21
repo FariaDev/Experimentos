@@ -212,7 +212,7 @@ fn classificar_rota(metodo: &str, segmentos: &[String]) -> Option<RotaPermitida>
             return Some(RotaPermitida::RevertStage);
         }
         if metodo == "POST" && segmentos.len() == 6 && mesmo(&segmentos[3], "permission")
-            && id_opaco(&segmentos[4], 100) && mesmo(&segmentos[5], "reply")
+            && id_opaco(&segmentos[4], 200) && mesmo(&segmentos[5], "reply")
         {
             return Some(RotaPermitida::PermissaoResponder);
         }
@@ -224,13 +224,13 @@ fn classificar_rota(metodo: &str, segmentos: &[String]) -> Option<RotaPermitida>
             if metodo == "POST" && mesmo(&segmentos[4], "oauth") { return Some(RotaPermitida::OAuthIniciar); }
         }
         if segmentos.len() == 6 && id_opaco(&segmentos[2], 100) && mesmo(&segmentos[3], "connect")
-            && mesmo(&segmentos[4], "oauth") && id_opaco(&segmentos[5], 100)
+            && mesmo(&segmentos[4], "oauth") && id_opaco(&segmentos[5], 120)
         {
             if metodo == "GET" { return Some(RotaPermitida::OAuthLer); }
             if metodo == "DELETE" { return Some(RotaPermitida::OAuthCancelar); }
         }
         if metodo == "POST" && segmentos.len() == 7 && id_opaco(&segmentos[2], 100) && mesmo(&segmentos[3], "connect")
-            && mesmo(&segmentos[4], "oauth") && id_opaco(&segmentos[5], 100) && mesmo(&segmentos[6], "complete")
+            && mesmo(&segmentos[4], "oauth") && id_opaco(&segmentos[5], 120) && mesmo(&segmentos[6], "complete")
         {
             return Some(RotaPermitida::OAuthConcluir);
         }

@@ -47,11 +47,6 @@ fn validar_pasta_mcp_no_runtime(runtime: &Path, pasta: &str) -> Result<PathBuf, 
     crate::opencode_processo::pasta_conversa_de_caminho(runtime, pasta)
 }
 
-fn validar_pasta_mcp(pasta: &str) -> Result<PathBuf, String> {
-    let (_, runtime) = runtime_da_casca();
-    validar_pasta_mcp_no_runtime(&runtime, pasta)
-}
-
 /// Monta `command`/`environment` a partir dos artefatos da ponte host. Os
 /// tokens ficam dentro dos valores de ambiente gerados aqui e nunca em uma
 /// saída IPC.
@@ -108,8 +103,8 @@ pub(crate) fn preparar_registro_mesa_host(
     estado: &EstadoMesa,
     pasta: &str,
 ) -> Result<RegistroMesaHost, String> {
-    validar_pasta_mcp(pasta)?;
-    let (dir, _) = runtime_da_casca();
+    let (dir, runtime) = runtime_da_casca();
+    validar_pasta_mcp_no_runtime(&runtime, pasta)?;
     let node = crate::mesa::encontrar_node().ok_or_else(|| {
         "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
     })?;

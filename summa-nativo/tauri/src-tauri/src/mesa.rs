@@ -67,7 +67,7 @@ struct InternoMesa {
 
 /// Estado da ponte: pedidos esperando a resposta da janela (compartilhado
 /// entre o comando e a thread do ouvinte loopback).
-pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+pub struct EstadoMesa(Arc<Mutex<InternoMesa>>);
 
 impl EstadoMesa {
     pub fn novo() -> Self {

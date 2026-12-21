@@ -14,7 +14,7 @@ const TEXTO_MAX_PROMPT: usize = 512 * 1024;
 const ANEXO_MAX_BYTES: usize = 8 * 1024 * 1024;
 const ANEXOS_TOTAL_MAX_BYTES: usize = 28 * 1024 * 1024;
 
-fn objeto_corpo(corpo: Option<&str>, rota: RotaPermitida, original: &str) -> Result<Option<serde_json::Map<String, Value>>, String> {
+fn parse_corpo(corpo: Option<&str>, rota: RotaPermitida, original: &str) -> Result<Option<Value>, String> {
     let maximo = match rota {
         RotaPermitida::Prompt => CORPO_MAX_PROMPT,
         RotaPermitida::MensagemCriar => CORPO_MAX_MENSAGEM,
@@ -29,8 +29,10 @@ fn objeto_corpo(corpo: Option<&str>, rota: RotaPermitida, original: &str) -> Res
         ));
     }
     let valor: Value = serde_json::from_str(texto).map_err(|_| erro_rota(original, "corpo JSON objeto da rota"))?;
-    let objeto = valor.as_object().ok_or_else(|| erro_rota(original, "corpo JSON objeto da rota"))?;
-    Ok(Some(objeto.clone()))
+    if !valor.is_object() {
+        return Err(erro_rota(original, "corpo JSON objeto da rota"));
+    }
+    Ok(Some(valor))
 }
 
 fn somente_chaves(objeto: &serde_json::Map<String, Value>, chaves: &[&str]) -> bool {
@@ -60,6 +62,7 @@ fn validar_location_body(objeto: &serde_json::Map<String, Value>, runtime: &Path
 
 fn bytes_base64_decodificados(base64: &str) -> Option<usize> {
     if base64.is_empty()
+        || base64.len() % 4 != 0
         || !base64.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
     {
         return None;
@@ -110,11 +113,12 @@ fn validar_arquivos_prompt(valor: Option<&Value>) -> bool {
 }
 
 pub(super) fn validar_corpo(rota: RotaPermitida, corpo: Option<&str>, original: &str, runtime: &Path) -> Result<(), String> {
-    let objeto = objeto_corpo(corpo, rota, original)?;
+    let valor = parse_corpo(corpo, rota, original)?;
+    let objeto = valor.as_ref().and_then(Value::as_object);
     match rota {
         RotaPermitida::SessaoCriar => {
             let Some(objeto) = objeto else { return Err(erro_rota(original, "corpo objeto de criação/retomada de sessão")) };
-            if !somente_chaves(&objeto, &["id", "title", "location", "model"]) {
+            if !somente_chaves(objeto, &["id", "title", "location", "model"]) {
                 return Err(erro_rota(original, "corpo de sessão só com `id`, `title`, `location` e `model`"));
             }
             if objeto.get("id").is_some_and(|v| v.as_str().is_none_or(|id| !sessao_valida(id))) {
@@ -126,15 +130,15 @@ pub(super) fn validar_corpo(rota: RotaPermitida, corpo: Option<&str>, original: 
             if objeto.get("model").is_some_and(|modelo| !modelo_referencia_valido(modelo)) {
                 return Err(erro_rota(original, "`model` com `providerID`, `id` e `variant` opcional"));
             }
-            validar_location_body(&objeto, runtime)
+            validar_location_body(objeto, runtime)
         }
         RotaPermitida::SessaoModelo => {
-            let valido = objeto.as_ref().is_some_and(|obj| somente_chaves(obj, &["model"])
+            let valido = objeto.is_some_and(|obj| somente_chaves(obj, &["model"])
                 && obj.get("model").is_some_and(modelo_referencia_valido));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{model:{providerID,id,variant?}}`")) }
         }
         RotaPermitida::MensagemCriar => {
-            let valido = objeto.as_ref().is_some_and(|obj| somente_chaves(obj, &["parts"])
+            let valido = objeto.is_some_and(|obj| somente_chaves(obj, &["parts"])
                 && obj.get("parts").and_then(Value::as_array).is_some_and(|partes| partes.len() <= 20
                     && partes.iter().all(|parte| parte.as_object().is_some_and(|item| somente_chaves(item, &["type", "text"])
                         && item.get("type").and_then(Value::as_str) == Some("text")
@@ -143,8 +147,8 @@ pub(super) fn validar_corpo(rota: RotaPermitida, corpo: Option<&str>, original: 
         }
         RotaPermitida::Prompt => {
             let Some(objeto) = objeto else { return Err(erro_rota(original, "corpo objeto de prompt")) };
-            let valido = somente_chaves(&objeto, &["id", "text", "resume", "files", "delivery", "model", "variant"])
-                && texto_campo(&objeto, "text", TEXTO_MAX_PROMPT).is_some()
+            let valido = somente_chaves(objeto, &["id", "text", "resume", "files", "delivery", "model", "variant"])
+                && texto_campo(objeto, "text", TEXTO_MAX_PROMPT).is_some()
                 && objeto.get("id").is_none_or(|v| v.as_str().is_some_and(|id| !id.is_empty() && id.len() <= 100))
                 && objeto.get("resume").is_none_or(|v| v.is_boolean())
                 && objeto.get("delivery").is_none_or(|v| v.as_str() == Some("steer"))
@@ -154,43 +158,43 @@ pub(super) fn validar_corpo(rota: RotaPermitida, corpo: Option<&str>, original: 
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo de prompt com `text`, anexos de imagem legítimos e campos opcionais conhecidos")) }
         }
         RotaPermitida::Compactar => {
-            let valido = objeto.as_ref().is_some_and(|obj| somente_chaves(obj, &["id", "delivery"])
+            let valido = objeto.is_some_and(|obj| somente_chaves(obj, &["id", "delivery"])
                 && obj.get("id").is_none_or(|v| v.as_str().is_some_and(|id| !id.is_empty() && id.len() <= 100))
                 && obj.get("delivery").is_none_or(|v| v.as_str() == Some("steer")));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo de compactação só com `id` e `delivery:'steer'`")) }
         }
         RotaPermitida::Interromper => {
-            if objeto.as_ref().is_some_and(|obj| obj.is_empty()) { Ok(()) } else { Err(erro_rota(original, "corpo de interrupt `{}`")) }
+            if objeto.is_some_and(|obj| obj.is_empty()) { Ok(()) } else { Err(erro_rota(original, "corpo de interrupt `{}`")) }
         }
         RotaPermitida::PermissaoResponder => {
-            let valido = objeto.as_ref().is_some_and(|obj| {
+            let valido = objeto.is_some_and(|obj| {
                 (obj.len() == 1 && obj.get("decision").and_then(Value::as_str).is_some_and(|v| matches!(v, "reject" | "once")))
                     || (obj.len() == 1 && obj.get("reply").and_then(Value::as_str).is_some_and(|v| matches!(v, "reject" | "allow")))
             });
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{decision:'reject'|'once'}` ou `{reply:'reject'|'allow'}`")) }
         }
         RotaPermitida::RevertStage => {
-            let valido = objeto.as_ref().is_some_and(|obj| obj.len() == 1
+            let valido = objeto.is_some_and(|obj| obj.len() == 1
                 && obj.get("messageID").and_then(Value::as_str).is_some_and(|id| !id.is_empty() && id.len() <= 100));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{messageID:string}`")) }
         }
         RotaPermitida::IntegracaoKey => {
-            let valido = objeto.as_ref().is_some_and(|obj| obj.len() == 1
+            let valido = objeto.is_some_and(|obj| obj.len() == 1
                 && obj.get("key").and_then(Value::as_str).is_some_and(|key| !key.is_empty() && key.len() <= 400));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{key:string}` de até 400 bytes")) }
         }
         RotaPermitida::OAuthIniciar => {
-            let valido = objeto.as_ref().is_some_and(|obj| obj.len() == 1
+            let valido = objeto.is_some_and(|obj| obj.len() == 1
                 && obj.get("methodID").and_then(Value::as_str).is_some_and(|id| id_opaco(id, 100)));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{methodID:string}`")) }
         }
         RotaPermitida::OAuthConcluir => {
-            let valido = objeto.as_ref().is_some_and(|obj| obj.len() == 1
+            let valido = objeto.is_some_and(|obj| obj.len() == 1
                 && obj.get("code").and_then(Value::as_str).is_some_and(|code| !code.is_empty() && code.len() <= 4000));
             if valido { Ok(()) } else { Err(erro_rota(original, "corpo `{code:string}` de até 4000 bytes")) }
         }
         RotaPermitida::InstrucaoGravar => {
-            let valido = objeto.as_ref().is_some_and(|obj| obj.len() == 1 && match obj.get("value") {
+            let valido = objeto.is_some_and(|obj| obj.len() == 1 && match obj.get("value") {
                 Some(Value::String(texto)) => texto.len() <= 7000,
                 Some(Value::Object(item)) => item.len() == 1 && item.get("text").and_then(Value::as_str).is_some_and(|texto| texto.len() <= 7000),
                 _ => false,
