@@ -288,7 +288,7 @@ fn symlinks_fora_do_curso_e_livros_nao_sao_concedidos() {
 }
 
 #[test]
-fn free_material_gravar_exige_confinamento_no_dir_host() {
+fn free_material_gravar_ignora_dir_forgado_e_concede_so_no_dir_host() {
     let dir = dir_temp("free-confinamento");
     let host = dir.join("host");
     let forjado = dir.join("forjado");
@@ -297,8 +297,10 @@ fn free_material_gravar_exige_confinamento_no_dir_host() {
     let concessoes = EstadoConcessoes::novo();
     let pdf_b64 = crate::base64_codificar(b"%PDF-1.7\nmaterial livre\n");
 
-    let falso = crate::livre::gravar_material_com_concessao(&host, &forjado, "sessao-1", "Falso.pdf", &pdf_b64, &concessoes).unwrap();
-    assert!(!concessoes.autorizado_leitor(&crate::caminho::canonico(&falso.path).unwrap()));
+    let ignorado = crate::livre::gravar_material_com_concessao(&host, &forjado, "sessao-1", "Falso.pdf", &pdf_b64, &concessoes).unwrap();
+    assert!(std::path::Path::new(&ignorado.path).starts_with(&host), "{}", ignorado.path);
+    assert!(!forjado.join("free").exists());
+    assert!(concessoes.autorizado_leitor(&crate::caminho::canonico(&ignorado.path).unwrap()));
 
     let real = crate::livre::gravar_material_com_concessao(&host, &host, "sessao-1", "Ok.pdf", &pdf_b64, &concessoes).unwrap();
     assert!(concessoes.autorizado_leitor(&crate::caminho::canonico(&real.path).unwrap()));

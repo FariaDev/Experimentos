@@ -669,13 +669,24 @@ fn erro_contagem(nome: &str, recebido: &Value, esperado: &str) -> String {
     format!("{nome}: recebido {recebido}; esperado {esperado}.")
 }
 
+fn ler_no_dir_host(dir_host: &str, dir_renderer: &str, sessao: &str) -> VistaPending {
+    let _ = dir_renderer;
+    ler(dir_host, sessao)
+}
+
 #[tauri::command]
-pub fn casca_pending_ler(dir_casca: String, sessao: String) -> VistaPending {
-    ler(&dir_casca, &sessao)
+pub fn casca_pending_ler(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    dir_casca: String,
+    sessao: String,
+) -> Result<VistaPending, String> {
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_pending_ler")?;
+    Ok(ler_no_dir_host(&dir_host, &dir_casca, &sessao))
 }
 
 fn casca_tray_gravar_com_concessao(
-    dir_casca: String,
+    dir_host: String,
+    dir_renderer: String,
     sessao: String,
     images: Value,
     pdfs: Option<Value>,
@@ -693,18 +704,20 @@ fn casca_tray_gravar_com_concessao(
     if cadernos_brutos.as_array().map(|a| a.len()).unwrap_or(usize::MAX) > MAX_NOTEBOOKS {
         return Err(erro_contagem("casca_tray_gravar notebooks", &cadernos_brutos, "array(0..4)"));
     }
-    let atual = ler(&dir_casca, &sessao);
+    let _ = dir_renderer;
+    let atual = ler(&dir_host, &sessao);
     let ajuste = ajustar_bandeja(
         atual.items,
         normalizar_imagens(&images),
         normalizar_pdfs(&pdfs_brutos),
         filtrar_cadernos_concedidos(normalizar_cadernos(&cadernos_brutos), concessoes),
     );
-    firmar(&dir_casca, &sessao, ajuste, None)
+    firmar(&dir_host, &sessao, ajuste, None)
 }
 
 #[tauri::command]
 pub fn casca_tray_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     sessao: String,
@@ -712,11 +725,13 @@ pub fn casca_tray_gravar(
     pdfs: Option<Value>,
     notebooks: Option<Value>,
 ) -> Result<ResultadoPending, String> {
-    casca_tray_gravar_com_concessao(dir_casca, sessao, images, pdfs, notebooks, &concessoes)
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_tray_gravar")?;
+    casca_tray_gravar_com_concessao(dir_host, dir_casca, sessao, images, pdfs, notebooks, &concessoes)
 }
 
 fn casca_fila_gravar_com_concessao(
-    dir_casca: String,
+    dir_host: String,
+    dir_renderer: String,
     sessao: String,
     items: Value,
     held: Option<bool>,
@@ -725,25 +740,28 @@ fn casca_fila_gravar_com_concessao(
     if items.as_array().map(|a| a.len()).unwrap_or(usize::MAX) > 200 {
         return Err(erro_contagem("casca_fila_gravar items", &items, "array(0..200)"));
     }
-    let atual = ler(&dir_casca, &sessao);
+    let _ = dir_renderer;
+    let atual = ler(&dir_host, &sessao);
     let ajuste = ajustar_fila(
         filtrar_itens_cadernos_concedidos(normalizar_itens(&items), concessoes),
         atual.attachments,
         atual.pdfs,
         filtrar_cadernos_concedidos(atual.notebooks, concessoes),
     );
-    firmar(&dir_casca, &sessao, ajuste, held)
+    firmar(&dir_host, &sessao, ajuste, held)
 }
 
 #[tauri::command]
 pub fn casca_fila_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     sessao: String,
     items: Value,
     held: Option<bool>,
 ) -> Result<ResultadoPending, String> {
-    casca_fila_gravar_com_concessao(dir_casca, sessao, items, held, &concessoes)
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_fila_gravar")?;
+    casca_fila_gravar_com_concessao(dir_host, dir_casca, sessao, items, held, &concessoes)
 }
 
 #[cfg(test)]
@@ -765,7 +783,7 @@ mod testes_pending {
         notebooks: Option<Value>,
     ) -> Result<ResultadoPending, String> {
         let concessoes = crate::concessoes::EstadoConcessoes::novo();
-        super::casca_tray_gravar_com_concessao(dir, sessao, images, pdfs, notebooks, &concessoes)
+        super::casca_tray_gravar_com_concessao(dir.clone(), dir, sessao, images, pdfs, notebooks, &concessoes)
     }
 
     fn gravar_fila_teste(
@@ -775,7 +793,7 @@ mod testes_pending {
         held: Option<bool>,
     ) -> Result<ResultadoPending, String> {
         let concessoes = crate::concessoes::EstadoConcessoes::novo();
-        super::casca_fila_gravar_com_concessao(dir, sessao, items, held, &concessoes)
+        super::casca_fila_gravar_com_concessao(dir.clone(), dir, sessao, items, held, &concessoes)
     }
 
     #[test]
@@ -904,6 +922,7 @@ mod testes_pending {
 
         let salvo = super::casca_tray_gravar_com_concessao(
             dir.clone(),
+            dir.clone(),
             "s".into(),
             json!([]),
             None,
@@ -918,11 +937,70 @@ mod testes_pending {
             {"id": "com-caderno", "text": "", "refs": [], "images": [], "notebooks": [cartao(&permitido)]},
             {"id": "so-ataque", "text": "", "refs": [], "images": [], "notebooks": [cartao(&ataque)]},
         ]);
-        let fila = super::casca_fila_gravar_com_concessao(dir.clone(), "s".into(), itens, None, &concessoes).unwrap();
+        let fila = super::casca_fila_gravar_com_concessao(dir.clone(), dir.clone(), "s".into(), itens, None, &concessoes).unwrap();
         assert_eq!(fila.items.len(), 1, "item que só tinha caderno não autorizado cai inteiro");
         assert_eq!(fila.items[0]["id"], json!("com-caderno"));
         assert_eq!(fila.items[0]["notebooks"].as_array().unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(std::path::Path::new(&dir));
+    }
+
+    #[test]
+    fn dir_renderer_fora_da_casca_eh_ignorado_na_leitura_e_nas_gravacoes() {
+        let base = dir_teste("host-isolado");
+        let host = format!("{base}/host");
+        let fora = format!("{base}/fora");
+        std::fs::create_dir_all(&host).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let imagem_fora = json!([{"dataUrl": "data:image/png;base64,ZXh0ZXJubw==", "name": "externo.png"}]);
+        super::casca_tray_gravar_com_concessao(
+            fora.clone(),
+            fora.clone(),
+            "s".into(),
+            imagem_fora,
+            None,
+            None,
+            &concessoes,
+        )
+        .unwrap();
+        let externo_antes = std::fs::read_to_string(format!("{fora}/pending.json")).unwrap();
+
+        let imagem_host = json!([{"dataUrl": "data:image/png;base64,aG9zdA==", "name": "host.png"}]);
+        super::casca_tray_gravar_com_concessao(
+            host.clone(),
+            fora.clone(),
+            "s".into(),
+            imagem_host,
+            None,
+            None,
+            &concessoes,
+        )
+        .unwrap();
+        assert!(std::path::Path::new(&host).join("pending.json").is_file());
+        assert_eq!(
+            std::fs::read_to_string(format!("{fora}/pending.json")).unwrap(),
+            externo_antes,
+            "a gravação da bandeja não pode tocar o dirCasca do renderer"
+        );
+        let vista = ler_no_dir_host(&host, &fora, "s");
+        assert_eq!(vista.attachments.len(), 1);
+        assert_eq!(vista.attachments[0]["name"], json!("host.png"));
+
+        let itens = json!([{"id": "fila-host", "text": "pergunta do host", "refs": [], "images": []}]);
+        super::casca_fila_gravar_com_concessao(
+            host.clone(),
+            fora.clone(),
+            "s".into(),
+            itens,
+            Some(true),
+            &concessoes,
+        )
+        .unwrap();
+        let externo_depois = std::fs::read_to_string(format!("{fora}/pending.json")).unwrap();
+        assert_eq!(externo_depois, externo_antes, "a gravação da fila não pode tocar o dirCasca do renderer");
+        assert!(!externo_depois.contains("fila-host"));
+        assert_eq!(ler_no_dir_host(&host, &fora, "s").items.len(), 1);
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&base));
     }
 
     #[test]

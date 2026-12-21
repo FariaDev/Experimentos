@@ -143,13 +143,16 @@ pub(crate) fn dentro_area_livre(dir: &Path, alvo: &Path) -> Option<PathBuf> {
 
 pub(crate) fn gravar_material_com_concessao(
     dir_host: &Path,
-    dir_pedido: &Path,
+    dir_renderer: &Path,
     sessao_id: &str,
     nome: &str,
     base64: &str,
     concessoes: &crate::concessoes::EstadoConcessoes,
 ) -> Result<MaterialGravado, String> {
-    let gravado = gravar_material(dir_pedido, sessao_id, nome, base64)?;
+    /* Compatibilidade de IPC: `dir_renderer` chega do renderer e nunca decide
+       o disco; a gravação e a concessão ficam confinadas ao `dir_host`. */
+    let _ = dir_renderer;
+    let gravado = gravar_material(dir_host, sessao_id, nome, base64)?;
     if let Some(confinado) = dentro_area_livre(dir_host, Path::new(&gravado.path)) {
         concessoes.conceder_biblioteca_pdf(confinado);
     }
@@ -166,10 +169,7 @@ pub fn casca_free_material_gravar(
     nome: String,
     base64: String,
 ) -> Result<MaterialGravado, String> {
-    if dir_casca.trim().is_empty() {
-        return Err("casca_free_material_gravar: recebido dirCasca vazio; esperado a pasta isolada da casca.".to_string());
-    }
-    let dir_host = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_free_material_gravar")?;
     gravar_material_com_concessao(
         Path::new(&dir_host),
         Path::new(&dir_casca),
@@ -192,13 +192,20 @@ fn apagar_material(dir: &Path, caminho: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+fn apagar_material_no_dir_host(dir_host: &Path, dir_renderer: &Path, caminho: &str) -> Result<bool, String> {
+    let _ = dir_renderer;
+    apagar_material(dir_host, caminho)
+}
+
 /// Apaga um material só dentro da área gerenciada `<casca>/free/<sessao>/materials/`.
 #[tauri::command]
-pub fn casca_free_material_apagar(dir_casca: String, caminho: String) -> Result<bool, String> {
-    if dir_casca.trim().is_empty() {
-        return Err("casca_free_material_apagar: recebido dirCasca vazio; esperado a pasta isolada da casca.".to_string());
-    }
-    apagar_material(Path::new(&dir_casca), &caminho)
+pub fn casca_free_material_apagar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    dir_casca: String,
+    caminho: String,
+) -> Result<bool, String> {
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_free_material_apagar")?;
+    apagar_material_no_dir_host(Path::new(&dir_host), Path::new(&dir_casca), &caminho)
 }
 
 /// Pasta `Materiais da Mesa` do curso (o `materialDirectory` fiel):
@@ -426,5 +433,39 @@ mod testes {
         assert!(erro.contains("free/<sessao>/materials"), "{erro}");
         assert!(fora.is_file());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn dir_renderer_fora_da_casca_eh_ignorado_na_gravacao_e_no_apagar() {
+        let raiz = dir_temporario("host-isolado");
+        let host = raiz.join("host");
+        let fora = raiz.join("fora");
+        std::fs::create_dir_all(&host).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let pdf = b"%PDF-1.7 texto de prova";
+
+        let gravado = gravar_material_com_concessao(
+            &host,
+            &fora,
+            "sessao-1",
+            "Aula.pdf",
+            &b64(pdf),
+            &concessoes,
+        )
+        .unwrap();
+        assert!(Path::new(&gravado.path).starts_with(&host), "{}", gravado.path);
+        assert!(Path::new(&gravado.path).is_file());
+        assert!(!fora.join("free").exists(), "o dirCasca do renderer não pode receber escrita");
+        assert!(concessoes.autorizado_leitor(&crate::caminho::canonico(&gravado.path).unwrap()));
+
+        let externo = fora.join("free/sessao-1/materials/Externo.pdf");
+        std::fs::create_dir_all(externo.parent().unwrap()).unwrap();
+        std::fs::write(&externo, pdf).unwrap();
+        assert!(apagar_material_no_dir_host(&host, &fora, &externo.to_string_lossy()).is_err());
+        assert!(externo.is_file(), "apagar nunca alcança arquivo fora do dir_host");
+        assert!(apagar_material_no_dir_host(&host, &fora, &gravado.path).unwrap());
+        assert!(!Path::new(&gravado.path).exists());
+        std::fs::remove_dir_all(&raiz).ok();
     }
 }

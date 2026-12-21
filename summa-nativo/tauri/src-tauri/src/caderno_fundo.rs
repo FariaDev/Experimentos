@@ -454,6 +454,7 @@ fn nome_attach_seguro(filename: &str) -> bool {
         && !filename.contains('\\')
         && !filename.contains("..")
         && !filename.contains('\0')
+        && !filename.bytes().any(|b| matches!(b, b'\n' | b'\r'))
         && !filename.contains(':')
         && filename != "."
 }
@@ -770,6 +771,13 @@ mod testes {
     }
 
     #[test]
+    fn nome_attach_seguro_rejeita_quebra_de_linha_e_retorno() {
+        assert!(nome_attach_seguro("comum.png"));
+        assert!(!nome_attach_seguro("perigoso\n.png"));
+        assert!(!nome_attach_seguro("perigoso\r.png"));
+    }
+
+    #[test]
     fn attach_valido_e_ataques_traversal_prefixo_diretorio_symlink() {
         let tmp = DirTemp::criar("summa-fundo-attach");
         let dir_aula = tmp.0.join("aula");
@@ -797,7 +805,7 @@ mod testes {
         assert!(r_ok.xml.contains(r#"filename="bg_1.pdf" pageno="2"/>"#));
         assert!(r_ok.xml.contains(r#"filename="café.png"/>"#));
 
-        for nome in ["../evil", "a/b", r"a\b", ".", "foo/../bar", "foo..bar", "", "&#x2e;&#x2e;/x", "ok.png&#0;evil", "bg.pdf:secret", "C:evil.pdf"] {
+        for nome in ["../evil", "a/b", r"a\b", ".", "foo/../bar", "foo..bar", "", "&#x2e;&#x2e;/x", "ok.png&#0;evil", "ok.png&#10;evil", "ok.png&#13;evil", "bg.pdf:secret", "C:evil.pdf"] {
             let xml = xml_pagina(&format!(r#"<background type="pdf" domain="attach" filename="{nome}"/>"#));
             let r = higienizar_falso(&xml, "/tmp/aula/c.xopp", "/tmp/aula", true);
             assert!(r.background_ignored && r.attach_copies.is_empty() && r.xml == xml_pagina(FUNDO_BRANCO), "nome: {nome:?}");

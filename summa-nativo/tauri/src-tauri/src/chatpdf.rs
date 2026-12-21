@@ -386,28 +386,58 @@ pub(crate) fn anexar_com_concessao(
     anexar(dir, sessao, caminho)
 }
 
+fn anexar_no_dir_host(
+    dir_host: &Path,
+    dir_renderer: &Path,
+    sessao: &str,
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<ChatPdfAnexado, String> {
+    let _ = dir_renderer;
+    anexar_com_concessao(dir_host, sessao, caminho, concessoes)
+}
+
+fn autorizar_no_dir_host(dir_host: &Path, dir_renderer: &Path, sessao: &str, pdfs: &Value) -> Result<Autorizados, String> {
+    let _ = dir_renderer;
+    autorizar(dir_host, sessao, pdfs)
+}
+
+fn concedidos_no_dir_host(dir_host: &Path, dir_renderer: &Path, sessao: &str) -> Vec<String> {
+    let _ = dir_renderer;
+    concedidos(dir_host, sessao)
+}
+
 #[tauri::command]
 pub fn casca_chat_pdf_conceder(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     sessao: String,
     caminho: String,
 ) -> Result<ChatPdfAnexado, String> {
-    anexar_com_concessao(Path::new(&dir_casca), &sessao, &caminho, &concessoes)
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_chat_pdf_conceder")?;
+    anexar_no_dir_host(Path::new(&dir_host), Path::new(&dir_casca), &sessao, &caminho, &concessoes)
 }
 
 #[tauri::command]
 pub fn casca_chat_pdf_autorizar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     dir_casca: String,
     sessao: String,
     pdfs: Value,
 ) -> Result<Autorizados, String> {
-    autorizar(Path::new(&dir_casca), &sessao, &pdfs)
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_chat_pdf_autorizar")?;
+    autorizar_no_dir_host(Path::new(&dir_host), Path::new(&dir_casca), &sessao, &pdfs)
 }
 
 #[tauri::command]
-pub fn casca_chat_pdf_concedidos(dir_casca: String, sessao: String) -> Vec<String> {
-    concedidos(Path::new(&dir_casca), &sessao)
+pub fn casca_chat_pdf_concedidos(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    dir_casca: String,
+    sessao: String,
+) -> Result<Vec<String>, String> {
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_chat_pdf_concedidos")?;
+    Ok(concedidos_no_dir_host(Path::new(&dir_host), Path::new(&dir_casca), &sessao))
 }
 
 #[cfg(test)]
@@ -573,6 +603,41 @@ mod testes_chatpdf {
         assert_eq!(lista[63], "/tmp/p69.pdf");
         assert!(concedidos(&dir, "").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dir_renderer_fora_da_casca_eh_ignorado_na_concessao_e_na_leitura() {
+        let raiz = pasta_temporaria();
+        let host = raiz.join("host");
+        let fora = raiz.join("fora");
+        std::fs::create_dir_all(&host).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let arquivo = escrever_pdf(&raiz, "Aula.pdf");
+        let concessoes_estado = crate::concessoes::EstadoConcessoes::novo();
+        concessoes_estado.conceder_candidato_chat_pdf(&arquivo).unwrap();
+
+        let anexado = anexar_no_dir_host(
+            &host,
+            &fora,
+            "sessao-a",
+            &arquivo.to_string_lossy(),
+            &concessoes_estado,
+        )
+        .unwrap();
+        assert!(host.join(FILE).is_file(), "a concessão tem de gravar no dir_host");
+        assert!(!fora.join(FILE).exists(), "o dirCasca do renderer não pode receber escrita");
+        assert_eq!(concedidos_no_dir_host(&host, &fora, "sessao-a"), vec![anexado.path.clone()]);
+
+        let autorizado = autorizar_no_dir_host(
+            &host,
+            &fora,
+            "sessao-a",
+            &json!([{"name":"Aula.pdf","path":anexado.path,"pages":3}]),
+        )
+        .unwrap();
+        assert_eq!(autorizado.pdfs.len(), 1);
+        assert_eq!(autorizado.pdfs[0].pages, 3);
+        let _ = std::fs::remove_dir_all(&raiz);
     }
 
     #[test]

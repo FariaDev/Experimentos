@@ -1047,7 +1047,7 @@ pub struct PdfResolvido {
     pub tamanho: u64,
 }
 
-const PDF_MAX_BYTES_RESOLVER: u64 = 80 * 1024 * 1024;
+pub(crate) const PDF_MAX_BYTES_RESOLVER: u64 = 80 * 1024 * 1024;
 
 fn pdf_recusa(recebido: &str) -> String {
     format!(

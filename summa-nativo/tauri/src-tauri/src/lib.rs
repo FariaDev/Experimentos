@@ -282,6 +282,28 @@ fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
 
 struct EstadoConfig(Mutex<ConfigInicial>);
 
+/// Valida a pasta da casca lida do estado antes de qualquer IPC de disco.
+pub(crate) fn casca_dir_valido(dir: &str, comando: &str) -> Result<String, String> {
+    if dir.trim().is_empty() {
+        return Err(format!(
+            "{comando}: recebido casca_dir {dir:?}; esperado a pasta isolada da casca configurada no host."
+        ));
+    }
+    Ok(dir.to_string())
+}
+
+/// Lê `casca_dir` sem fallback para string vazia: lock envenenado ou pasta
+/// ausente fecha o IPC com erro nomeado em vez de gravar em caminho relativo.
+pub(crate) fn casca_dir_do_estado(
+    estado: &State<'_, EstadoConfig>,
+    comando: &str,
+) -> Result<String, String> {
+    let config = estado.0.lock().map_err(|_| {
+        format!("{comando}: lock do EstadoConfig falhou; esperado estado íntegro com casca_dir configurado.")
+    })?;
+    casca_dir_valido(&config.casca_dir, comando)
+}
+
 /// `--pdf <caminho>` / `--pdf=<caminho>` dos argumentos (contrato da fase 0).
 fn pdf_dos_argumentos() -> Option<String> {
     pdf_dos_argumentos_de(std::env::args().skip(1))
@@ -1387,6 +1409,18 @@ pub fn base64_codificar(bytes: &[u8]) -> String {
     saida
 }
 
+/// Limite de leitura por finalidade: o tutor usa o mesmo teto do resolver
+/// (80 MB), enquanto a contagem do chat exige cabeçalho de PDF real.
+fn limite_pdf_da_finalidade(finalidade: &str) -> (Option<u64>, bool) {
+    if finalidade == "chat-contar" {
+        (Some(chatpdf::MAX_BYTES), true)
+    } else if finalidade == "tutor" {
+        (Some(estudo::PDF_MAX_BYTES_RESOLVER), false)
+    } else {
+        (None, false)
+    }
+}
+
 /// Bytes de um PDF como base64 — o `readPDF` do preload da Summa, via Rust.
 /// Recusa caminho sem `.pdf` e arquivo inexistente dizendo o que veio.
 #[tauri::command]
@@ -1410,11 +1444,7 @@ fn ler_pdf(
         sessao.as_deref(),
         finalidade.as_deref(),
     )?;
-    let (limite_bytes, exigir_cabecalho) = if fin == "chat-contar" {
-        (Some(chatpdf::MAX_BYTES), true)
-    } else {
-        (None, false)
-    };
+    let (limite_bytes, exigir_cabecalho) = limite_pdf_da_finalidade(fin);
     let bytes = concessoes::ler_bytes_pdf_com_limite(
         &canonico,
         &caminho,
@@ -2864,6 +2894,32 @@ mod test_base64 {
         let codificado = base64_codificar(&bytes);
         assert_eq!(codificado.len(), bytes.len().div_ceil(3) * 4);
         assert!(codificado.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'='));
+    }
+}
+
+#[cfg(test)]
+mod test_limite_pdf_finalidade {
+    use super::{casca_dir_valido, limite_pdf_da_finalidade};
+
+    #[test]
+    fn tutor_usa_o_teto_do_resolver_e_chat_contar_o_teto_do_chat() {
+        assert_eq!(
+            limite_pdf_da_finalidade("tutor"),
+            (Some(crate::estudo::PDF_MAX_BYTES_RESOLVER), false)
+        );
+        assert_eq!(
+            limite_pdf_da_finalidade("chat-contar"),
+            (Some(crate::chatpdf::MAX_BYTES), true)
+        );
+        assert_eq!(limite_pdf_da_finalidade("leitor"), (None, false));
+    }
+
+    #[test]
+    fn casca_dir_vazio_fecha_com_erro_nomeado() {
+        let erro = casca_dir_valido("", "prova_casca_dir").unwrap_err();
+        assert!(erro.contains("prova_casca_dir"), "{erro}");
+        assert!(erro.contains("casca_dir"), "{erro}");
+        assert!(casca_dir_valido("/tmp/casca", "prova_casca_dir").is_ok());
     }
 }
 
