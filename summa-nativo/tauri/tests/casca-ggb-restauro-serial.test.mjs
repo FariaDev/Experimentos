@@ -78,7 +78,7 @@ async function subirCasca({sufixo, estadoInicial, cacheInicial, cursos = [CURSO_
       if (comando === 'casca_copia_preparar') {
         return {planId: args.planId, materials: [], replaced: [], created: [], external: []};
       }
-      if (comando === 'casca_confirmar') return true;
+      if (comando === 'casca_copia_confirmar_restauracao') return true;
       if (comando === 'casca_copia_aplicar') {
         if (aoAplicarBackup) await aoAplicarBackup();
         estadoJson = JSON.stringify({courseId: CURSO_A.id, activeCourseId: CURSO_A.id, courseStates: {}, draft: 'restaurado'});

@@ -139,7 +139,7 @@ async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conv
         return {planId: args.planId, snapshotId: args.versaoId, snapshotCreated: '2026-01-01T00:00:00.000Z',
           materials: [], replaced: [], created: [], external: [], warnings: []};
       }
-      if (comando === 'casca_confirmar') return true;
+      if (comando === 'casca_copia_confirmar_restauracao') return true;
       if (comando === 'casca_copia_aplicar') {
         aplicouRestauro = true;
         estadoJson = JSON.stringify(estadoDoBackup);

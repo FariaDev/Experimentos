@@ -25,6 +25,11 @@ prova-relogio = []
 prova-phone = []
 
 # Grupos da costura de prova.
+# `prova-dialogos` também é a costura headless do diálogo nativo de
+# confirmação da restauração (S2-F): só com esta feature
+# `confirmacao_nativa` lê a resposta de prova
+# `SUMMA_NATIVO_CASCA_CONFIRMAR`; o build normal/release não lê a env nem
+# embute o nome da variável (devolve `None`). Desligada por padrão.
 prova-dialogos = []
 prova-motores = ["prova-zen"]
 prova-sondas = ["prova-relogio"]

@@ -10,16 +10,17 @@ import {criarBackupShim} from '../casca-real/backup-shim.mjs';
 
 const RUNTIME = '/tmp/casca-s2f-host-owned';
 const DESTINO_CONFIG = '/tmp/destino-s2f-host-owned';
+const DESTINO_PICKER = '/tmp/destino-s2f-picker';
 
-/** Campos que deixaram de ser do renderer em B1/C1. */
-const PROIBIDOS = ['destino', 'cursos', 'recentMs'];
+/** Campos que deixaram de ser do renderer em B1/C1/M1. */
+const PROIBIDOS = ['destino', 'cursos', 'recentMs', 'raizesApp'];
 
 /** Comandos que passaram a exigir `runtime` para o host resolver o destino guardado. */
 const COM_RUNTIME = new Set([
   'casca_copia_listar', 'casca_copia_conferir', 'casca_copia_podar',
   'casca_copia_status_ler', 'casca_copia_status_gravar',
-  'casca_copia_criar', 'casca_copia_preparar', 'casca_copia_aplicar',
-  'casca_copia_cancelar', 'casca_copia_guardar_destino',
+  'casca_copia_criar', 'casca_copia_preparar', 'casca_copia_confirmar_restauracao',
+  'casca_copia_aplicar', 'casca_copia_cancelar', 'casca_copia_guardar_destino',
 ]);
 
 /**
@@ -103,6 +104,8 @@ function fakeInvokeHostOwned() {
           warnings: [],
           relocation: {from: '', to: RUNTIME, files: [], stale: []},
         };
+      case 'casca_copia_confirmar_restauracao':
+        return true;
       case 'casca_copia_aplicar':
         return {
           applied: true, planId: args.planId, snapshotId: 'snap-20260101T000000000Z-abc123',
@@ -124,7 +127,7 @@ test('S2-F: o shim de backup não envia destino, cursos nem recentMs (contrato h
   const shim = criarBackupShim({
     invoke: fake.invoke,
     runtime: RUNTIME,
-    confirmarRestauracao: async () => true,
+    escolherPasta: async () => DESTINO_PICKER,
     idioma: () => 'pt-BR',
     cursos: () => [{id: 'curso-renderer', name: 'Curso do renderer', path: '/tmp/curso-renderer'}],
     estatisticaSimples: async () => ({tamanho: 0, mtime_ms: 0, eh_arquivo: false}),
@@ -141,15 +144,17 @@ test('S2-F: o shim de backup não envia destino, cursos nem recentMs (contrato h
   const aplicado = await shim.metodos.backupRestoreApply(previa.planId, {materials: 'keep'});
   assert.equal(aplicado.applied, true);
   await shim.metodos.backupRestoreCancel(previa.planId);
+  assert.equal(await shim.metodos.backupPickFolder(), DESTINO_PICKER);
+  await shim.metodos.backupConfig({destination: DESTINO_PICKER, keep: 3});
 
-  assert.deepEqual(fake.violacoes, [], 'nenhum comando pode receber destino/cursos/recentMs do renderer');
+  assert.deepEqual(fake.violacoes, [], 'nenhum comando pode receber destino/cursos/recentMs/raizesApp do renderer');
 
   const comandoChamado = (/** @type {string} */ nome) => fake.chamadas.find(([c]) => c === nome);
   for (const nome of [
     'casca_copia_listar', 'casca_copia_conferir', 'casca_copia_podar',
     'casca_copia_status_ler', 'casca_copia_status_gravar',
-    'casca_copia_criar', 'casca_copia_preparar', 'casca_copia_aplicar',
-    'casca_copia_cancelar',
+    'casca_copia_criar', 'casca_copia_preparar', 'casca_copia_confirmar_restauracao',
+    'casca_copia_aplicar', 'casca_copia_cancelar', 'casca_copia_guardar_destino',
   ]) {
     const chamada = comandoChamado(nome);
     assert.ok(chamada, `${nome} foi chamado`);
@@ -160,6 +165,16 @@ test('S2-F: o shim de backup não envia destino, cursos nem recentMs (contrato h
   }
   const criar = comandoChamado('casca_copia_criar');
   assert.equal('externos' in criar[1], true, 'externos segue transitório até Duet-2');
+  const confirmar = comandoChamado('casca_copia_confirmar_restauracao');
+  assert.deepEqual(Object.keys(confirmar[1]).sort(), ['planId', 'runtime']);
+  assert.equal(confirmar[1].planId, previa.planId, 'diálogo nativo do host recebe o plan_id preparado');
+  const indiceConfirmar = fake.chamadas.findIndex(([c]) => c === 'casca_copia_confirmar_restauracao');
+  const indiceAplicar = fake.chamadas.findIndex(([c]) => c === 'casca_copia_aplicar');
+  assert.ok(indiceConfirmar >= 0 && indiceConfirmar < indiceAplicar, 'confirmação do host antes do apply');
+  const guardar = fake.chamadas.find(([c, a]) => c === 'casca_copia_guardar_destino' && a.alvo === DESTINO_PICKER);
+  assert.ok(guardar, 'backupConfig do destino escolhido chama casca_copia_guardar_destino');
+  assert.deepEqual(Object.keys(guardar[1]).sort(), ['alvo', 'runtime'], 'M1: guardar_destino sem raizesApp');
+  assert.equal(guardar[1].alvo, DESTINO_PICKER);
   const aplicar = comandoChamado('casca_copia_aplicar');
   assert.deepEqual(Object.keys(aplicar[1]).sort(), ['materials', 'planId', 'restaurarConfig', 'runtime']);
 });

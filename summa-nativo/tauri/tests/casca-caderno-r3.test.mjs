@@ -57,6 +57,7 @@ function montarShim(opcoes = {}) {
           materialsChanges: [], warnings: [], relocation: {from: '', to: '/tmp/casca', files: [], stale: []},
         };
       }
+      if (comando === 'casca_copia_confirmar_restauracao') return opcoes.confirmar !== false;
       if (comando === 'casca_copia_aplicar') {
         return {applied: true, planId: args.planId, snapshotId: 'snap-caderno-r3', written: 1, backupOfReplaced: '', external: [], materials: [], materialCourses: [], materialsRemapped: []};
       }
@@ -81,7 +82,6 @@ function montarShim(opcoes = {}) {
     runtime: '/tmp/casca-caderno-r3',
     escolherPasta: async () => '/tmp/destino-caderno-r3',
     escolherArquivoMateria: async () => '/tmp/pacote-caderno-r3.mesa-materia',
-    confirmarRestauracao: async () => opcoes.confirmar !== false,
     cursoAtivoId: () => 'curso-b1',
     cursos: () => [{id: 'curso-b1', name: 'Estudo (B.1)', path: '/tmp/curso-b1'}],
     ocupado: () => opcoes.ocupado || false,
@@ -134,14 +134,13 @@ test('R3 guarded: os cinco fluxos guardados correm mutar(backup) → persistir �
   assert.ok(eventos.indexOf('persistir') < eventos.indexOf('invoke:casca_pacote_importar'), 'persist antes de importar');
 });
 
-test('R3 guarded: aplicar confirma antes de mutar; recusa no diálogo não passa pelo mutar/persistir', async () => {
+test('R3 guarded: aplicar confirma no host antes de mutar; recusa no diálogo não passa pelo mutar/persistir', async () => {
   const recusado = montarShim({confirmar: false});
   const previa = await recusado.shim.metodos.backupRestorePreview('snap-caderno-r3');
   recusado.eventos.length = 0;
   const cancelado = await recusado.shim.metodos.backupRestoreApply(previa.planId, {materials: 'keep'});
-  assert.equal(cancelado.cancelled, true);
-  assert.equal(cancelado.applied, false);
-  assert.deepEqual(recusado.eventos.filter((e) => e === 'mutar:backup' || e === 'persistir'), [], 'recusado no diálogo não muta nem persiste');
+  assert.deepEqual(cancelado, {cancelled: true, applied: false}, 'cancelar devolve exatamente o contrato fiel, sem campos extras');
+  assert.deepEqual(recusado.eventos, ['invoke:casca_copia_confirmar_restauracao'], 'confirmação do host antes de qualquer mutação; recusado não muta nem persiste');
   assert.equal(recusado.eventos.some((e) => e.startsWith('invoke:casca_copia_aplicar')), false);
 
   const {shim, eventos} = montarShim({confirmar: true});
@@ -149,6 +148,8 @@ test('R3 guarded: aplicar confirma antes de mutar; recusa no diálogo não passa
   eventos.length = 0;
   const aplicado = await shim.metodos.backupRestoreApply(previa2.planId, {materials: 'keep'});
   assert.equal(aplicado.applied, true);
+  assert.ok(eventos.includes('invoke:casca_copia_confirmar_restauracao'), 'confirmação nativa do host: ' + eventos.join(','));
+  assert.ok(eventos.indexOf('invoke:casca_copia_confirmar_restauracao') < eventos.indexOf('mutar:backup'), 'confirmação antes do guarded (mutar)');
   assert.ok(eventos.includes('mutar:backup') && eventos.includes('persistir'), 'aplicar é guarded depois do sim: ' + eventos.join(','));
   assert.ok(eventos.indexOf('mutar:backup') < eventos.indexOf('persistir'), 'mutar antes do persist no aplicar');
   assert.ok(eventos.indexOf('persistir') < eventos.indexOf('invoke:casca_copia_aplicar'), 'persist antes de aplicar');

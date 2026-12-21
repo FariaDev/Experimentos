@@ -1393,6 +1393,10 @@ pub(crate) fn registrar_concessao_escolha(
         concessoes.conceder_xopp(caminho);
         return;
     }
+    if tipo == "pasta" || tipo == "pasta-criar" {
+        concessoes.conceder_pasta_backup(caminho);
+        return;
+    }
     if tipo != "pdf" {
         return;
     }

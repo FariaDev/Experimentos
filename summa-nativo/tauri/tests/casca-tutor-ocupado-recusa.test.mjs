@@ -64,7 +64,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_zen_ao_vivo') return [];
     if (comando === 'casca_copia_config_ler') return {destination: '/tmp/casca-teste-copia'};
     if (comando === 'casca_copia_preparar') { cena.copia.push(comando); return {planId: args.planId, materials: []}; }
-    if (comando === 'casca_confirmar') { cena.copia.push(comando); return cena.confirmar(); }
+    if (comando === 'casca_copia_confirmar_restauracao') { cena.copia.push(comando); return cena.confirmar(); }
     if (comando === 'casca_copia_aplicar') { cena.copia.push(comando); return {applied: true}; }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
@@ -265,7 +265,7 @@ test('restaurar backup com turno do tutor aberto mostra o diálogo, recusa depoi
 
   await assert.rejects(() => desk.backupRestorePreview('snap-sintetico'), recusaDeOperacaoAberta, 'turno aberto recusa a prévia');
   await assert.rejects(() => desk.backupRestoreApply(previa.planId), recusaDeOperacaoAberta, 'turno aberto recusa a aplicação');
-  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar'], 'o diálogo aparece e o disco não é tocado');
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_copia_confirmar_restauracao'], 'o diálogo nativo do host aparece e o disco não é tocado');
 
   cena.confirmar = () => false;
   assert.deepEqual(await desk.backupRestoreApply(previa.planId), {cancelled: true, applied: false}, 'o "não" cancela sem recusa, mesmo com turno aberto');
@@ -273,7 +273,7 @@ test('restaurar backup com turno do tutor aberto mostra o diálogo, recusa depoi
 
   emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
   assert.equal((await desk.backupRestoreApply(previa.planId)).applied, true, 'o mesmo plano vale depois do turno');
-  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar', 'casca_confirmar', 'casca_confirmar', 'casca_copia_aplicar']);
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_copia_confirmar_restauracao', 'casca_copia_confirmar_restauracao', 'casca_copia_confirmar_restauracao', 'casca_copia_aplicar']);
   assert.deepEqual(await desk.prompt({text: 'Depois do restauro.', attemptId: 't-pos'}), {streaming: true},
     'o restauro não deixa turno preso');
 });
@@ -287,7 +287,7 @@ test('turno que abre com o diálogo do restauro na tela: confirmar é recusado e
     return true;
   };
   await assert.rejects(() => desk.backupRestoreApply(previa.planId), recusaDeOperacaoAberta);
-  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar'], 'a cópia não é aplicada');
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_copia_confirmar_restauracao'], 'a cópia não é aplicada');
 
   cena.confirmar = () => true;
   emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});

@@ -80,7 +80,12 @@ export function montarMetodosBackup(ctx) {
     }
     if (patch.destination) {
       const pasta = pastaAutorizada(patch.destination, validos);
-      limpo.destination = await guardarDestino(pasta);
+      /* M1: só uma pasta nova passa pelo host (`casca_copia_guardar_destino`),
+         que consome o token de uso único do picker nativo; o destino já
+         guardado só revalida pelo mesmo comando no fluxo das operações. */
+      limpo.destination = pasta === ajustesAtuais.destination
+        ? pasta
+        : await guardarDestino(pasta);
       pastasEscolhidas.add(limpo.destination);
     }
     const sanitizado = {};

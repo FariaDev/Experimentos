@@ -16,10 +16,8 @@ import {mensagemTutor} from './tutor-fake.mjs';
  * @typedef {object} DependenciasBackupShim
  * @property {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @property {string} runtime pasta isolada da casca (o runtime do porte)
- * @property {string[]} [raizesApp] raízes do app para as guardas (vazio = ancestrais do exe no Rust)
  * @property {() => Promise<string | null>} [escolherPasta]
  * @property {() => Promise<string | null>} [escolherArquivoMateria]
- * @property {(confirmacao: {title: string, detail: string, confirm: string, cancel: string}) => Promise<boolean>} [confirmarRestauracao]
  * @property {(caminho: string) => Promise<string>} [abrirPasta]
  * @property {() => string | null} [cursoAtivoId]
  * @property {() => Array<{id?: unknown, name?: unknown, path?: unknown}>} [cursos]
@@ -46,11 +44,9 @@ export function criarBackupShim(deps) {
   const invoke = deps.invoke;
   const runtime = deps.runtime;
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
-  const raizesApp = deps.raizesApp || [];
   const idioma = deps.idioma || (() => 'pt-BR');
   const escolherPasta = deps.escolherPasta || (async () => null);
   const escolherArquivoMateria = deps.escolherArquivoMateria || (async () => null);
-  const confirmarRestauracao = deps.confirmarRestauracao || (async () => false);
   const abrirPasta = deps.abrirPasta || (async (caminho) => invoke('casca_abrir_pasta', {caminho}));
   const cursoAtivoId = deps.cursoAtivoId || (() => null);
   const cursos = deps.cursos || (() => []);
@@ -148,7 +144,9 @@ export function criarBackupShim(deps) {
   /** @param {string} alvo @returns {Promise<string>} */
   async function guardarDestino(alvo) {
     if (!alvo) throw new Error(t('err.backup.pickBackupFolder'));
-    return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
+    /* M1: o host só aceita o caminho escolhido pelo picker nativo (token de
+       uso único) ou o destino já guardado; raízes do app são derivadas no Rust. */
+    return invoke('casca_copia_guardar_destino', {runtime, alvo});
   }
 
   async function destinoGuardado() {
@@ -278,26 +276,21 @@ export function criarBackupShim(deps) {
 
   /** @param {any} planId @param {any} opcoes */
   async function aplicarRestauracao(planId, opcoes) {
-    /* Sem conferir o ocioso antes: a fiel mostra o diálogo mesmo com turno
-       aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
+    /* Sem conferir o ocioso antes: a fiel mostra o diálogo nativo do host
+       mesmo com turno aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
     if (confirmandoRestauracao) return {cancelled: true, applied: false};
     confirmandoRestauracao = true;
     try {
       const plano = planosEmCache.get(String(planId));
       if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
-      const detalheBase = t('backup.restoreNative.detail', {
-        date: String(plano.snapshotCreated || '').slice(0, 10),
-        snapshot: String(plano.snapshotId || ''),
-        replaced: (plano.replaced || []).length,
-        created: (plano.created || []).length,
+      /* Opção (b) do Duet 21/12: o host confirma no mesmo ponto da 1.5.3,
+         antes do `guarded`, com o `plan_id` preparado; cancelar/erro/fechar/
+         corrida devolve `false` sem marcar consentimento. */
+      const confirmado = await invoke('casca_copia_confirmar_restauracao', {
+        runtime,
+        planId: String(planId),
       });
-      const confirmado = await confirmarRestauracao({
-        title: t('backup.restoreNative.title'),
-        detail: `${detalheBase}\n${t('backup.restoreNative.preRestore')}`,
-        confirm: t('backup.restoreNative.confirm'),
-        cancel: t('common.cancel'),
-      });
-      if (!confirmado) return {cancelled: true, applied: false};
+      if (confirmado !== true) return {cancelled: true, applied: false};
       const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
@@ -305,7 +298,7 @@ export function criarBackupShim(deps) {
       /* O `guarded` fiel (`study-backup-host.cjs:33-42`): `mutate`, `idle` e
          `persist` só depois do "sim"; o `withRestore` fiel suspende os
          snapshots do GeoGebra (`ggb.withoutSnapshots`). */
-      const {resultado, dados, cancelado} = await guarded(() => withRestore(async () => {
+      const {resultado, dados} = await guarded(() => withRestore(async () => {
         /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
            restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
         invalidarConnect('restauração de backup');
@@ -315,13 +308,9 @@ export function criarBackupShim(deps) {
           materials: materiais,
           restaurarConfig,
         });
-        if (aplicado?.cancelled === true || aplicado?.applied === false) {
-          return {resultado: aplicado, dados: null, cancelado: true};
-        }
         const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
         return {resultado: aplicado, dados: recarregado};
       }));
-      if (cancelado) return {...resultado, cancelled: true, applied: false};
       const decorado = await decorarPlano(plano);
       planosEmCache.delete(String(planId));
       return {
@@ -434,7 +423,7 @@ export function criarBackupShim(deps) {
   }
 
   const metodos = montarMetodosBackup({
-    invoke, runtime, raizesApp, t, guarded, verificar, adotarMaterial,
+    invoke, runtime, t, guarded, verificar, adotarMaterial,
     previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,

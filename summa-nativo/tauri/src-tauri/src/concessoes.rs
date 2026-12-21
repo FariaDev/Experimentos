@@ -23,6 +23,7 @@ struct ConjuntosConcessao {
     candidatos_chat_pdf: HashSet<PathBuf>,
     soltos_reais_pdf: HashSet<PathBuf>,
     xopp: HashSet<PathBuf>,
+    pastas_backup_escolhidas: HashSet<PathBuf>,
 }
 
 /* `Arc` interno: o ouvinte Ambitus recebe uma cópia do mesmo estado vivo sem
@@ -225,6 +226,28 @@ impl EstadoConcessoes {
         self.0
             .lock()
             .map(|mut c| c.soltos_reais_pdf.remove(&real))
+            .unwrap_or(false)
+    }
+
+    /// Registra uma pasta escolhida pelo picker nativo do host como token de
+    /// uso único para o destino do backup (M1): o caminho só vale porque veio
+    /// do diálogo de pasta neste processo.
+    pub fn conceder_pasta_backup(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        let real = crate::copia::realpath_tolerante(caminho.as_ref());
+        if !real.is_dir() {
+            return None;
+        }
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos.pastas_backup_escolhidas.insert(real.clone());
+        Some(real)
+    }
+
+    /// Consome o token de uso único da pasta escolhida pelo picker nativo.
+    pub fn consumir_pasta_backup_escolhida(&self, caminho: &Path) -> bool {
+        let real = crate::copia::realpath_tolerante(caminho);
+        self.0
+            .lock()
+            .map(|mut c| c.pastas_backup_escolhidas.remove(&real))
             .unwrap_or(false)
     }
 

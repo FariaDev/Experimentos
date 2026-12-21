@@ -237,7 +237,7 @@ test('B9#3: boot sem matérias entrega uma sessão Livre que permite abrir PDF s
       if (comando === 'casca_copia_config_ler') return {destination: '/sintetico/backup'};
       if (comando === 'casca_copia_guardar_destino') return args.alvo;
       if (comando === 'casca_copia_preparar') return {planId: args.planId, materials: []};
-      if (comando === 'casca_confirmar') return true;
+      if (comando === 'casca_copia_confirmar_restauracao') return true;
       if (comando === 'casca_copia_aplicar') {
         estadoJson = estadoDoBackup;
         return {applied: true};

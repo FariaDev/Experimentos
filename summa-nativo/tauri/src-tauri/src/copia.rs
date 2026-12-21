@@ -655,11 +655,17 @@ pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
 
 /// Raízes do app para as guardas: as passadas pelo renderer ou, sem elas,
 /// os ancestrais do executável (o renderer não conhece o caminho do exe).
+/// Vazias, relativas e a raiz do sistema (`/` ou `C:\`) nunca entram: sem
+/// isso qualquer destino colidiria com a raiz e seria recusado (M1).
 pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
     let dadas: Vec<String> = raizes_app
         .iter()
-        .filter(|r| !r.trim().is_empty())
-        .cloned()
+        .filter_map(|r| {
+            let aparado = r.trim();
+            let caminho = Path::new(aparado);
+            (!aparado.is_empty() && caminho.is_absolute() && caminho.parent().is_some())
+                .then(|| aparado.to_string())
+        })
         .collect();
     if !dadas.is_empty() {
         return dadas;
@@ -670,7 +676,13 @@ pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
         for _ in 0..6 {
             match atual {
                 Some(dir) => {
-                    saida.push(dir.to_string_lossy().into_owned());
+                    if dir.parent().is_none() {
+                        break;
+                    }
+                    let texto = dir.to_string_lossy().into_owned();
+                    if !texto.trim().is_empty() && !saida.contains(&texto) {
+                        saida.push(texto);
+                    }
                     atual = dir.parent().map(Path::to_path_buf);
                 }
                 None => break,
@@ -794,16 +806,47 @@ pub(crate) fn gravar_config_backup_host(runtime: &Path, valor: &Value) -> Result
     Ok(gravar)
 }
 
+/// M1: destino host-owned só via token de uso único do picker nativo (o
+/// caminho registrado por `casca_escolher` tipo pasta/pasta-criar) ou o
+/// destino já guardado em `mesa-backup.json` (revalidação idempotente do
+/// caminho atual). Qualquer outro caminho vindo do renderer é recusado; as
+/// raízes do app são derivadas no Rust, nunca recebidas do renderer.
+fn guardar_destino_host(
+    runtime_real: &Path,
+    alvo: &str,
+    autorizar_picker: impl FnOnce(&Path) -> bool,
+) -> Result<PathBuf, String> {
+    if alvo.trim().is_empty() {
+        return Err("Escolha a pasta de backup.".to_string());
+    }
+    let alvo_caminho = caminho_absoluto_texto(alvo, "destino")?;
+    let guardado = config_backup_host(runtime_real)
+        .get("destination")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let ja_guardado = !guardado.is_empty()
+        && realpath_tolerante(&alvo_caminho) == realpath_tolerante(Path::new(&guardado));
+    if !ja_guardado && !autorizar_picker(&alvo_caminho) {
+        return Err("Escolha a pasta pelo botão da Summa.".to_string());
+    }
+    let alvo_caminho = validar_destino_backup(runtime_real, alvo, &[])?;
+    gravar_destino_no_config_host(runtime_real, &alvo_caminho)?;
+    Ok(alvo_caminho)
+}
+
 #[tauri::command]
 pub fn casca_copia_guardar_destino(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     runtime: String,
     alvo: String,
-    raizes_app: Vec<String>,
 ) -> Result<String, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    let alvo_caminho = validar_destino_backup(&runtime_real, &alvo, &raizes_app)?;
-    gravar_destino_no_config_host(&runtime_real, &alvo_caminho)?;
+    let alvo_caminho = guardar_destino_host(&runtime_real, &alvo, |caminho| {
+        concessoes.consumir_pasta_backup_escolhida(caminho)
+    })?;
     Ok(alvo_caminho.to_string_lossy().into_owned())
 }
 
@@ -1041,5 +1084,111 @@ mod testes {
             assert_eq!(erro_link, TEXTO_DESTINO_RUNTIME);
             let _ = std::fs::remove_file(&atalho);
         }
+    }
+
+    #[test]
+    fn m1_raizes_app_nao_incluem_raiz_nem_vazia() {
+        let destino = FakeDestinoBackup::novo();
+        let raiz_valida = destino.caminho().to_string_lossy().into_owned();
+        let filtradas = raizes_app_efetivas(&[
+            "".to_string(),
+            "   ".to_string(),
+            "/".to_string(),
+            "C:\\".to_string(),
+            "relativo".to_string(),
+            raiz_valida.clone(),
+        ]);
+        assert_eq!(filtradas, vec![raiz_valida]);
+        for raiz in raizes_app_efetivas(&[]) {
+            let caminho = Path::new(&raiz);
+            assert!(!raiz.trim().is_empty(), "raiz vazia nunca entra");
+            assert!(caminho.is_absolute(), "raiz derivada é absoluta: {raiz}");
+            assert!(caminho.parent().is_some(), "raiz do sistema nunca entra: {raiz}");
+            assert!(raiz != "/" && raiz != "C:\\", "raiz do sistema filtrada: {raiz}");
+        }
+    }
+
+    #[test]
+    fn m1_destino_valido_nao_e_recusado_pela_raiz_do_sistema() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        let alvo = destino.caminho().to_string_lossy().into_owned();
+        let caminho = validar_destino_backup(&runtime.caminho(), &alvo, &[])
+            .expect("destino temporário fora do runtime e das raízes derivadas");
+        assert_eq!(
+            realpath_tolerante(&caminho),
+            realpath_tolerante(&destino.caminho())
+        );
+    }
+
+    #[test]
+    fn m1_guardar_destino_exige_picker_uso_unico_e_preserva_atual() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        let alvo = destino.caminho().to_string_lossy().into_owned();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let erro = guardar_destino_host(&runtime.caminho(), &alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap_err();
+        assert_eq!(erro, "Escolha a pasta pelo botão da Summa.");
+        assert!(
+            config_backup_host(&runtime.caminho()).get("destination").is_none(),
+            "sem picker não grava destino"
+        );
+
+        let registrada = concessoes
+            .conceder_pasta_backup(&destino.caminho())
+            .expect("picker registra a pasta real");
+        assert_eq!(
+            realpath_tolerante(&registrada),
+            realpath_tolerante(&destino.caminho())
+        );
+        let salvo = guardar_destino_host(&runtime.caminho(), &alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap();
+        assert_eq!(
+            realpath_tolerante(&salvo),
+            realpath_tolerante(&destino.caminho())
+        );
+        assert_eq!(
+            config_backup_host(&runtime.caminho())["destination"],
+            json!(salvo.to_string_lossy().into_owned())
+        );
+
+        assert!(
+            !concessoes.consumir_pasta_backup_escolhida(&destino.caminho()),
+            "o token do picker é de uso único e foi consumido ao gravar"
+        );
+        let revalidado = guardar_destino_host(&runtime.caminho(), &alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap();
+        assert_eq!(
+            realpath_tolerante(&revalidado),
+            realpath_tolerante(&destino.caminho()),
+            "o destino já guardado continua revalidável"
+        );
+
+        let outro = FakeDestinoBackup::novo();
+        let outro_alvo = outro.caminho().to_string_lossy().into_owned();
+        let erro_outro = guardar_destino_host(&runtime.caminho(), &outro_alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap_err();
+        assert_eq!(erro_outro, "Escolha a pasta pelo botão da Summa.");
+
+        let dentro = runtime.caminho().join("backup-dentro");
+        std::fs::create_dir_all(&dentro).unwrap();
+        concessoes
+            .conceder_pasta_backup(&dentro)
+            .expect("picker registra pasta existente");
+        let dentro_alvo = dentro.to_string_lossy().into_owned();
+        let erro_dentro = guardar_destino_host(&runtime.caminho(), &dentro_alvo, |caminho| {
+            concessoes.consumir_pasta_backup_escolhida(caminho)
+        })
+        .unwrap_err();
+        assert_eq!(erro_dentro, TEXTO_DESTINO_RUNTIME);
     }
 }

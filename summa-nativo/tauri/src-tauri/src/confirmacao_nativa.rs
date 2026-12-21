@@ -3,9 +3,10 @@
 // rfd direto para que Esc/fechar nunca vire confirmação — isolada aqui para
 // backup nesta fatia e para atualização/link no merge de integração.
 //
-// Costura headless ainda NÃO ativa: `prova-dialogos` depende de Cargo.toml e
-// da fiação de S1-E/F no merge de integração. Até lá,
-// `interpretar_resposta_costura` é pura/testável e nenhuma env é lida aqui.
+// Costura headless de prova: SÓ existe com a feature opcional `prova-dialogos`
+// (harness). O build normal/release não lê `SUMMA_NATIVO_CASCA_CONFIRMAR` nem
+// embute o nome da variável: `resposta_costura_headless` devolve `None` e o
+// helper segue para o diálogo nativo (M3 do Duet 21/12).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager};
@@ -38,15 +39,27 @@ pub(crate) fn sanitizar_texto_dialogo(texto: &str) -> String {
 }
 
 /// Interpreta a resposta da costura headless (`1`/`true`/`sim` confirma;
-/// todo o resto cancela). Pura porque a feature `prova-dialogos` ainda não
-/// existe neste branch; o merge de integração decide o cfg exato antes de
-/// ligar a leitura de `SUMMA_NATIVO_CASCA_CONFIRMAR`.
+/// todo o resto cancela).
 #[allow(dead_code)]
 pub(crate) fn interpretar_resposta_costura(resposta: Option<&str>) -> bool {
     matches!(
         resposta.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
         Some("1") | Some("true") | Some("sim")
     )
+}
+
+/// Lê a costura headless só quando a feature `prova-dialogos` foi compilada;
+/// sem ela a função é inerte e não contém a leitura nem o nome da env.
+#[cfg(feature = "prova-dialogos")]
+fn resposta_costura_headless() -> Option<bool> {
+    std::env::var("SUMMA_NATIVO_CASCA_CONFIRMAR")
+        .ok()
+        .map(|resposta| interpretar_resposta_costura(Some(&resposta)))
+}
+
+#[cfg(not(feature = "prova-dialogos"))]
+fn resposta_costura_headless() -> Option<bool> {
+    None
 }
 
 fn rotulo_do_resultado_confirmacao(resultado: &rfd::MessageDialogResult) -> Option<&str> {
@@ -98,27 +111,39 @@ async fn dialogo_confirmar_nativo(
     .unwrap_or(rfd::MessageDialogResult::Cancel)
 }
 
-async fn confirmar_com_fonte<Fut>(
-    estado: &AtomicBool,
-    fonte: impl FnOnce() -> Fut,
-) -> bool
+/// Trava RAII de `CONFIRMACAO_ABERTA`: soltar o guard (fim normal, cancelamento,
+/// drop do futuro ou panic) sempre devolve a flag para `false` (B4).
+struct TravaConfirmacao<'a> {
+    estado: &'a AtomicBool,
+}
+
+impl Drop for TravaConfirmacao<'_> {
+    fn drop(&mut self) {
+        self.estado.store(false, Ordering::SeqCst);
+    }
+}
+
+fn adquirir_trava_confirmacao(estado: &AtomicBool) -> Option<TravaConfirmacao<'_>> {
+    estado
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .ok()
+        .map(|_| TravaConfirmacao { estado })
+}
+
+async fn confirmar_com_fonte<Fut>(estado: &AtomicBool, fonte: impl FnOnce() -> Fut) -> bool
 where
     Fut: std::future::Future<Output = bool>,
 {
-    if estado
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
+    let Some(_trava) = adquirir_trava_confirmacao(estado) else {
         return false;
-    }
-    let confirmado = fonte().await;
-    estado.store(false, Ordering::SeqCst);
-    confirmado
+    };
+    fonte().await
 }
 
 /// Confirmação nativa compartilhada: um diálogo por vez no processo,
 /// parentado à janela `principal`; a segunda chamada e qualquer ausência de
-/// janela/diálogo recusam sem confirmar.
+/// janela/diálogo recusam sem confirmar. A costura headless só existe no
+/// build com `prova-dialogos`.
 pub(crate) async fn confirmar_nativo_compartilhado(
     app: &AppHandle,
     titulo: &str,
@@ -126,6 +151,9 @@ pub(crate) async fn confirmar_nativo_compartilhado(
     confirmar: &str,
     cancelar: &str,
 ) -> Result<bool, String> {
+    if let Some(confirmado) = resposta_costura_headless() {
+        return Ok(confirmado);
+    }
     let Some(janela) = app.get_webview_window("principal") else {
         return Ok(false);
     };
@@ -178,6 +206,32 @@ mod testes {
     }
 
     #[test]
+    fn b4_trava_raii_libera_no_drop_e_no_panico() {
+        let estado = AtomicBool::new(false);
+        {
+            let _trava = adquirir_trava_confirmacao(&estado).expect("primeira trava");
+            assert!(adquirir_trava_confirmacao(&estado).is_none(), "segunda trava recusa");
+        }
+        assert!(!estado.load(Ordering::SeqCst), "drop da trava libera CONFIRMACAO_ABERTA");
+        let panico = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _trava = adquirir_trava_confirmacao(&estado).expect("trava antes do panico");
+            panic!("falha simulada para provar o RAII");
+        }));
+        assert!(panico.is_err());
+        assert!(!estado.load(Ordering::SeqCst), "panic não deixa CONFIRMACAO_ABERTA presa");
+        assert!(adquirir_trava_confirmacao(&estado).is_some(), "trava volta a ficar livre");
+    }
+
+    #[test]
+    fn b4_confirmar_com_fonte_libera_a_trava_apos_resultado() {
+        let estado = AtomicBool::new(false);
+        assert!(tauri::async_runtime::block_on(confirmar_com_fonte(&estado, || async { true })));
+        assert!(!estado.load(Ordering::SeqCst));
+        assert!(!tauri::async_runtime::block_on(confirmar_com_fonte(&estado, || async { false })));
+        assert!(!estado.load(Ordering::SeqCst));
+    }
+
+    #[test]
     fn sanitizar_texto_dialogo_remove_controles_bidi_colapsa_e_limita() {
         let longo = "x".repeat(230);
         assert_eq!(sanitizar_texto_dialogo("  a\u{202e}b\u{7}c   d\t e  "), "abc d e");
@@ -192,5 +246,32 @@ mod testes {
         assert!(!interpretar_resposta_costura(Some("0")));
         assert!(!interpretar_resposta_costura(Some("nao")));
         assert!(!interpretar_resposta_costura(None));
+    }
+
+    #[test]
+    fn helper_headless_respeita_costura_so_com_feature() {
+        let anterior = std::env::var_os("SUMMA_NATIVO_CASCA_CONFIRMAR");
+        std::env::set_var("SUMMA_NATIVO_CASCA_CONFIRMAR", "sim");
+        let sim = resposta_costura_headless();
+        std::env::set_var("SUMMA_NATIVO_CASCA_CONFIRMAR", "nao");
+        let nao = resposta_costura_headless();
+        std::env::set_var("SUMMA_NATIVO_CASCA_CONFIRMAR", "lixo");
+        let lixo = resposta_costura_headless();
+        match anterior {
+            Some(valor) => std::env::set_var("SUMMA_NATIVO_CASCA_CONFIRMAR", valor),
+            None => std::env::remove_var("SUMMA_NATIVO_CASCA_CONFIRMAR"),
+        }
+        #[cfg(feature = "prova-dialogos")]
+        {
+            assert_eq!(sim, Some(true));
+            assert_eq!(nao, Some(false));
+            assert_eq!(lixo, Some(false));
+        }
+        #[cfg(not(feature = "prova-dialogos"))]
+        {
+            assert_eq!(sim, None, "sem a feature prova-dialogos a costura headless fica inerte");
+            assert_eq!(nao, None, "sem a feature prova-dialogos a costura headless fica inerte");
+            assert_eq!(lixo, None, "sem a feature prova-dialogos a costura headless fica inerte");
+        }
     }
 }

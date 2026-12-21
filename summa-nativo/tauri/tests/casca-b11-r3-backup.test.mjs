@@ -86,6 +86,7 @@ async function invokeFalso(comando, args) {
         materialCourses: [], materialsChanges: [], warnings: ['um aviso'],
         relocation: {from: '', to: '/tmp/casca-r3', files: [], stale: []},
       };
+    case 'casca_copia_confirmar_restauracao': return confirmarResposta;
     case 'casca_copia_aplicar':
       return {
         applied: true, planId: args.planId, snapshotId: 'snap-20260101', written: 2,
@@ -124,7 +125,6 @@ const backup = criarBackupShim({
   runtime: '/tmp/casca-r3',
   escolherPasta: async () => '/tmp/pasta-escolhida-r3',
   escolherArquivoMateria: async () => '/tmp/pacote-r3.mesa-materia',
-  confirmarRestauracao: async () => confirmarResposta,
   cursoAtivoId: () => 'curso-r3',
   cursos: () => [{id: 'curso-r3', name: 'Matéria R3', path: '/tmp/materiais-r3'}],
   ocupado: () => ocupadoAtual,
@@ -202,15 +202,17 @@ test('R3: restaurar — prévia decora materiais, cancelamento na confirmação 
 
   confirmarResposta = false;
   const cancelado = await backup.metodos.backupRestoreApply(previa.planId, {materials: 'keep'});
-  assert.equal(cancelado.cancelled, true);
-  assert.equal(cancelado.applied, false);
-  assert.ok(!chamadas.some(([c]) => c === 'casca_copia_aplicar'), 'cancelar no diálogo não chama o Rust');
+  assert.deepEqual(cancelado, {cancelled: true, applied: false}, 'cancelar no diálogo nativo do host devolve exatamente {cancelled, applied}');
+  assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_confirmar_restauracao' && a.runtime === '/tmp/casca-r3' && a.planId === previa.planId), 'confirmação nativa do host recebe runtime e planId preparados');
+  assert.ok(!chamadas.some(([c]) => c === 'casca_copia_aplicar'), 'cancelar no diálogo não chama casca_copia_aplicar');
 
   confirmarResposta = true;
   const aplicado = await backup.metodos.backupRestoreApply(previa.planId, {materials: 'keep', restoreConfig: true});
   assert.equal(aplicado.applied, true);
   assert.equal(aplicado.data.marcador, 'apos-restaurar', 'recarrega a casca após restaurar');
   assert.deepEqual(aplicado.restoreWarnings, ['um aviso'], 'avisos da prévia voltam no resultado');
+  const indiceAplicar = chamadas.findIndex(([c]) => c === 'casca_copia_aplicar');
+  assert.ok(indiceAplicar > 0 && chamadas[indiceAplicar - 1][0] === 'casca_copia_confirmar_restauracao', 'confirmação nativa do host vem antes do casca_copia_aplicar');
   const cancelamento = await backup.metodos.backupRestoreCancel(previa.planId);
   assert.equal(cancelamento.cancelled, true);
   await assert.rejects(backup.metodos.backupRestoreApply('inexistente', {}), /prévia não encontrada: inexistente/);

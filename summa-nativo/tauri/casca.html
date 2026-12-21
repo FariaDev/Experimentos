@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+qoaa3P34JOLVY6i9ntangq3Oc0iSJcv30kb7i5q8DE=' 'wasm-unsafe-eval' 'sha256-+qoaa3P34JOLVY6i9ntangq3Oc0iSJcv30kb7i5q8DE=' 'sha256-+qoaa3P34JOLVY6i9ntangq3Oc0iSJcv30kb7i5q8DE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3GaXNUtMssm5q9OCu47vQE3Zob5KZo8IZfTDyTYnaVw=' 'wasm-unsafe-eval' 'sha256-3GaXNUtMssm5q9OCu47vQE3Zob5KZo8IZfTDyTYnaVw=' 'sha256-3GaXNUtMssm5q9OCu47vQE3Zob5KZo8IZfTDyTYnaVw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3724,7 +3724,12 @@ function montarMetodosBackup(ctx) {
     }
     if (patch.destination) {
       const pasta = pastaAutorizada(patch.destination, validos);
-      limpo.destination = await guardarDestino(pasta);
+      /* M1: só uma pasta nova passa pelo host (`casca_copia_guardar_destino`),
+         que consome o token de uso único do picker nativo; o destino já
+         guardado só revalida pelo mesmo comando no fluxo das operações. */
+      limpo.destination = pasta === ajustesAtuais.destination
+        ? pasta
+        : await guardarDestino(pasta);
       pastasEscolhidas.add(limpo.destination);
     }
     const sanitizado = {};
@@ -3840,10 +3845,8 @@ function montarMetodosBackup(ctx) {
  * @typedef {object} DependenciasBackupShim
  * @property {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @property {string} runtime pasta isolada da casca (o runtime do porte)
- * @property {string[]} [raizesApp] raízes do app para as guardas (vazio = ancestrais do exe no Rust)
  * @property {() => Promise<string | null>} [escolherPasta]
  * @property {() => Promise<string | null>} [escolherArquivoMateria]
- * @property {(confirmacao: {title: string, detail: string, confirm: string, cancel: string}) => Promise<boolean>} [confirmarRestauracao]
  * @property {(caminho: string) => Promise<string>} [abrirPasta]
  * @property {() => string | null} [cursoAtivoId]
  * @property {() => Array<{id?: unknown, name?: unknown, path?: unknown}>} [cursos]
@@ -3870,11 +3873,9 @@ function criarBackupShim(deps) {
   const invoke = deps.invoke;
   const runtime = deps.runtime;
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
-  const raizesApp = deps.raizesApp || [];
   const idioma = deps.idioma || (() => 'pt-BR');
   const escolherPasta = deps.escolherPasta || (async () => null);
   const escolherArquivoMateria = deps.escolherArquivoMateria || (async () => null);
-  const confirmarRestauracao = deps.confirmarRestauracao || (async () => false);
   const abrirPasta = deps.abrirPasta || (async (caminho) => invoke('casca_abrir_pasta', {caminho}));
   const cursoAtivoId = deps.cursoAtivoId || (() => null);
   const cursos = deps.cursos || (() => []);
@@ -3972,7 +3973,9 @@ function criarBackupShim(deps) {
   /** @param {string} alvo @returns {Promise<string>} */
   async function guardarDestino(alvo) {
     if (!alvo) throw new Error(t('err.backup.pickBackupFolder'));
-    return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
+    /* M1: o host só aceita o caminho escolhido pelo picker nativo (token de
+       uso único) ou o destino já guardado; raízes do app são derivadas no Rust. */
+    return invoke('casca_copia_guardar_destino', {runtime, alvo});
   }
 
   async function destinoGuardado() {
@@ -4102,26 +4105,21 @@ function criarBackupShim(deps) {
 
   /** @param {any} planId @param {any} opcoes */
   async function aplicarRestauracao(planId, opcoes) {
-    /* Sem conferir o ocioso antes: a fiel mostra o diálogo mesmo com turno
-       aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
+    /* Sem conferir o ocioso antes: a fiel mostra o diálogo nativo do host
+       mesmo com turno aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
     if (confirmandoRestauracao) return {cancelled: true, applied: false};
     confirmandoRestauracao = true;
     try {
       const plano = planosEmCache.get(String(planId));
       if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
-      const detalheBase = t('backup.restoreNative.detail', {
-        date: String(plano.snapshotCreated || '').slice(0, 10),
-        snapshot: String(plano.snapshotId || ''),
-        replaced: (plano.replaced || []).length,
-        created: (plano.created || []).length,
+      /* Opção (b) do Duet 21/12: o host confirma no mesmo ponto da 1.5.3,
+         antes do `guarded`, com o `plan_id` preparado; cancelar/erro/fechar/
+         corrida devolve `false` sem marcar consentimento. */
+      const confirmado = await invoke('casca_copia_confirmar_restauracao', {
+        runtime,
+        planId: String(planId),
       });
-      const confirmado = await confirmarRestauracao({
-        title: t('backup.restoreNative.title'),
-        detail: `${detalheBase}\n${t('backup.restoreNative.preRestore')}`,
-        confirm: t('backup.restoreNative.confirm'),
-        cancel: t('common.cancel'),
-      });
-      if (!confirmado) return {cancelled: true, applied: false};
+      if (confirmado !== true) return {cancelled: true, applied: false};
       const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
@@ -4129,7 +4127,7 @@ function criarBackupShim(deps) {
       /* O `guarded` fiel (`study-backup-host.cjs:33-42`): `mutate`, `idle` e
          `persist` só depois do "sim"; o `withRestore` fiel suspende os
          snapshots do GeoGebra (`ggb.withoutSnapshots`). */
-      const {resultado, dados, cancelado} = await guarded(() => withRestore(async () => {
+      const {resultado, dados} = await guarded(() => withRestore(async () => {
         /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
            restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
         invalidarConnect('restauração de backup');
@@ -4139,13 +4137,9 @@ function criarBackupShim(deps) {
           materials: materiais,
           restaurarConfig,
         });
-        if (aplicado?.cancelled === true || aplicado?.applied === false) {
-          return {resultado: aplicado, dados: null, cancelado: true};
-        }
         const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
         return {resultado: aplicado, dados: recarregado};
       }));
-      if (cancelado) return {...resultado, cancelled: true, applied: false};
       const decorado = await decorarPlano(plano);
       planosEmCache.delete(String(planId));
       return {
@@ -4258,7 +4252,7 @@ function criarBackupShim(deps) {
   }
 
   const metodos = montarMetodosBackup({
-    invoke, runtime, raizesApp, t, guarded, verificar, adotarMaterial,
+    invoke, runtime, t, guarded, verificar, adotarMaterial,
     previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
@@ -47164,7 +47158,6 @@ function backupPreguicoso() {
         const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa', filtro: idioma === 'en' ? 'Summa course' : 'Matéria da Summa'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
-      confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
@@ -50132,8 +50125,9 @@ async function sondarProvaBackupPar() {
       return caixa !== null && !caixa.classList.contains('mesa-bkp-hidden')
         && document.querySelector('[data-bkp-act="aplicar"]') !== null;
     });
-    /* O clique em aplicar abre a confirmação NATIVA (casca_confirmar),
-       que bloqueia até o roteiro externo clicar nela. */
+    /* O clique em aplicar abre a confirmação NATIVA do host
+       (casca_copia_confirmar_restauracao), que bloqueia até o roteiro
+       externo clicar nela. */
     registrarReal('sondaBackupPar', 'confirmando restaurar (diálogo nativo a seguir)');
     if (!await clicar('[data-bkp-act="aplicar"]', 'Restaurar agora')) return;
     await etapa('aplicado', () => textoVivo().includes('Restaurado:'), 180000);

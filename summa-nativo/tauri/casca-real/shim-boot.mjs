@@ -7206,7 +7206,6 @@ function backupPreguicoso() {
         const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'mesa-materia', titulo: idioma === 'en' ? 'Summa course file' : 'Arquivo de matéria da Summa', filtro: idioma === 'en' ? 'Summa course' : 'Matéria da Summa'}).catch(() => null));
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
-      confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
@@ -10174,8 +10173,9 @@ async function sondarProvaBackupPar() {
       return caixa !== null && !caixa.classList.contains('mesa-bkp-hidden')
         && document.querySelector('[data-bkp-act="aplicar"]') !== null;
     });
-    /* O clique em aplicar abre a confirmação NATIVA (casca_confirmar),
-       que bloqueia até o roteiro externo clicar nela. */
+    /* O clique em aplicar abre a confirmação NATIVA do host
+       (casca_copia_confirmar_restauracao), que bloqueia até o roteiro
+       externo clicar nela. */
     registrarReal('sondaBackupPar', 'confirmando restaurar (diálogo nativo a seguir)');
     if (!await clicar('[data-bkp-act="aplicar"]', 'Restaurar agora')) return;
     await etapa('aplicado', () => textoVivo().includes('Restaurado:'), 180000);

@@ -28,6 +28,7 @@ mod cadernos;
 mod caminho;
 mod chatpdf;
 mod concessoes;
+mod confirmacao_nativa;
 mod copia;
 mod copia_auxiliar;
 mod copiacria;
@@ -2691,6 +2692,7 @@ pub fn run() {
             copia::casca_copia_config_gravar,
             copiacria::casca_copia_criar,
             restauracao::casca_copia_preparar,
+            restauracao::casca_copia_confirmar_restauracao,
             restauracao::casca_copia_aplicar,
             restauracao::casca_copia_cancelar,
             restauracao::casca_copia_recuperar,

@@ -84,6 +84,7 @@ async function invokeFabricaRevisor(comando, args) {
         materialsChanges: [], warnings: ['aviso da prévia'],
         relocation: {from: '', to: '/tmp/casca-revisor', files: [], stale: []},
       };
+    case 'casca_copia_confirmar_restauracao': return true;
     case 'casca_copia_aplicar':
       return {
         applied: true, planId: args.planId, snapshotId: 'snap-revisor', written: 1,
@@ -100,7 +101,6 @@ test('revisor P1-1: restoreWarnings do Rust (guarda do restoreConfig) voltam jun
   const shim = criarBackupShim({
     invoke: invokeFabricaRevisor,
     runtime: '/tmp/casca-revisor',
-    confirmarRestauracao: async () => true,
     idioma: () => 'pt-BR',
     estatisticaSimples: async () => ({tamanho: 0, mtime_ms: 0, eh_arquivo: false}),
     recarregarAposRestaurar: async () => ({courses: []}),
