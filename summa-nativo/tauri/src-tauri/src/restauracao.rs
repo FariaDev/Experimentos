@@ -11,7 +11,15 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/* S2-F sem colidir com `lib.rs`: nesta fatia o helper compartilhado entra
+   por este módulo filho. No merge de integração, `lib.rs` passa a declarar
+   `mod confirmacao_nativa;`, esta costura sai e as chamadas viram
+   `crate::confirmacao_nativa::...` para haver um único AtomicBool global. */
+#[path = "confirmacao_nativa.rs"]
+mod confirmacao_nativa;
 
 fn agora_iso() -> String {
     let millis = SystemTime::now()
@@ -57,7 +65,38 @@ fn gravar_json(caminho: &Path, valor: &Value) -> Result<(), String> {
     Ok(())
 }
 
+const RECENT_MS_RESTAURACAO_HOST: u64 = 1500;
+
+fn planos_restauracao() -> &'static Mutex<HashSet<String>> {
+    static PLANOS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    PLANOS.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn registrar_plano_host(plan_id: &str) -> Result<(), String> {
+    let mut planos = planos_restauracao()
+        .lock()
+        .map_err(|_| "registro de restaurações indisponível".to_string())?;
+    if !planos.insert(plan_id.to_string()) {
+        return Err(format!("prévia já registrada: {plan_id}"));
+    }
+    Ok(())
+}
+
+fn plano_host_registrado(plan_id: &str) -> bool {
+    planos_restauracao()
+        .lock()
+        .map(|planos| planos.contains(plan_id))
+        .unwrap_or(false)
+}
+
+fn esquecer_plano_host(plan_id: &str) {
+    if let Ok(mut planos) = planos_restauracao().lock() {
+        planos.remove(plan_id);
+    }
+}
+
 fn drop_plan(runtime: &Path, plan_id: &str) {
+    esquecer_plano_host(plan_id);
     let _ = fs::remove_dir_all(staging_dir(runtime, plan_id));
     let _ = fs::remove_file(plano_arquivo(runtime, plan_id));
 }
@@ -1016,17 +1055,18 @@ fn restaurar_config_externa(
 #[tauri::command]
 pub fn casca_copia_preparar(
     runtime: String,
-    destino: String,
     versao_id: String,
     plan_id: String,
 ) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
     if !eh_id_versao(&versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
     }
     let plan_id = assert_plan_id(&plan_id)?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    // B1: a prévia lê sempre o destino guardado em mesa-backup.json; um
+    // `destino` solto do renderer não existe mais neste contrato.
+    let destino_caminho = crate::copia::destino_backup_host(&runtime_real)?;
     crate::copia::assert_destino_fora_runtime(&runtime_real, &destino_caminho)?;
     let dir = dir_versao(&destino_caminho, &versao_id)?;
     if !dir.exists() {
@@ -1052,10 +1092,19 @@ pub fn casca_copia_preparar(
         &plan_id,
         &versao_id,
     );
-    if resultado.is_err() {
-        let _ = fs::remove_dir_all(&staging);
+    match resultado {
+        Ok(plano) => {
+            if let Err(e) = registrar_plano_host(&plan_id) {
+                drop_plan(&runtime_real, &plan_id);
+                return Err(e);
+            }
+            Ok(plano)
+        }
+        Err(e) => {
+            let _ = fs::remove_dir_all(&staging);
+            Err(e)
+        }
     }
-    resultado
 }
 
 fn preparar_internos(
@@ -1369,8 +1418,104 @@ fn lista_de(valor: &Value, chave: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+struct TextosConfirmacaoRestauracao {
+    titulo: String,
+    detalhe: String,
+    confirmar: String,
+    cancelar: String,
+}
+
+/// Textos fiéis `backup.restoreNative.*` no idioma resolvido do host. Os
+/// valores interpolados passam pela mesma higiene de diálogo nativo de X1:
+/// controles/bidi fora, espaços colapsados e teto de 200 caracteres.
+fn textos_confirmacao_restauracao(plano: &Value, idioma: &str) -> TextosConfirmacaoRestauracao {
+    let data_bruta = plano
+        .get("snapshotCreated")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let snapshot_bruto = plano
+        .get("snapshotId")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let data = confirmacao_nativa::sanitizar_texto_dialogo(data_bruta)
+        .chars()
+        .take(10)
+        .collect::<String>();
+    let snapshot = confirmacao_nativa::sanitizar_texto_dialogo(snapshot_bruto);
+    let substituidos = lista_de(plano, "replaced").len();
+    let criados = lista_de(plano, "created").len();
+    if idioma == "en" {
+        return TextosConfirmacaoRestauracao {
+            titulo: "Restore this backup?".to_string(),
+            detalhe: format!(
+                "Version from {data} ({snapshot})\n{substituidos} replaced, {criados} new.\nCurrent state is kept in a copy made before restoring."
+            ),
+            confirmar: "Restore".to_string(),
+            cancelar: "Cancel".to_string(),
+        };
+    }
+    TextosConfirmacaoRestauracao {
+        titulo: "Restaurar este backup?".to_string(),
+        detalhe: format!(
+            "Versão de {data} ({snapshot})\n{substituidos} substituído(s), {criados} novo(s).\nO estado atual fica guardado numa cópia de antes de restaurar."
+        ),
+        confirmar: "Restaurar".to_string(),
+        cancelar: "Cancelar".to_string(),
+    }
+}
+
+/// Núcleo assíncrono do apply consentido. A confirmação é injetável só na
+/// costura interna de teste; o comando IPC sempre usa o diálogo nativo do
+/// host. Nenhuma escrita acontece antes do `true` explícito.
+async fn aplicar_com_consentimento<F, Fut>(
+    runtime_real: &Path,
+    plan_id: String,
+    materials: Option<String>,
+    recent_ms_do_renderer: Option<u64>,
+    restaurar_config: Option<bool>,
+    confirmar: F,
+) -> Result<Value, String>
+where
+    F: FnOnce(TextosConfirmacaoRestauracao) -> Fut,
+    Fut: std::future::Future<Output = Result<bool, String>>,
+{
+    let plan_id = assert_plan_id(&plan_id)?;
+    if !plano_host_registrado(&plan_id) {
+        return Err(format!("prévia não encontrada: {plan_id}"));
+    }
+    let (plano, derivado) = ler_plano(runtime_real, &plan_id)?;
+    let materiais = match materials.as_deref() {
+        Some("remap") => "remap",
+        Some("keep") => "keep",
+        _ => "auto",
+    };
+    let textos = textos_confirmacao_restauracao(&plano, crate::idioma_resolvido_do_processo());
+    if !confirmar(textos).await? {
+        return Ok(json!({
+            "ok": false,
+            "cancelled": true,
+            "applied": false,
+            "planId": plan_id,
+        }));
+    }
+    // C1: o teto de ociosidade é fixo e calculado pelo host. O parâmetro
+    // legado permanece na assinatura de compatibilidade, mas é descartado.
+    let _ignorado_do_renderer = recent_ms_do_renderer;
+    crate::copia_auxiliar::assert_runtime_at_rest(runtime_real, RECENT_MS_RESTAURACAO_HOST, false)?;
+    let aplicado = aplicar_internos(
+        runtime_real,
+        &plano,
+        &derivado,
+        materiais,
+        restaurar_config.unwrap_or(false),
+    )?;
+    esquecer_plano_host(&plan_id);
+    Ok(aplicado)
+}
+
 #[tauri::command]
-pub fn casca_copia_aplicar(
+pub async fn casca_copia_aplicar(
+    app: tauri::AppHandle,
     runtime: String,
     plan_id: String,
     materials: Option<String>,
@@ -1378,22 +1523,25 @@ pub fn casca_copia_aplicar(
     restaurar_config: Option<bool>,
 ) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let plan_id = assert_plan_id(&plan_id)?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    crate::copia_auxiliar::assert_runtime_at_rest(&runtime_real, recent_ms.unwrap_or(0), false)?;
-    let (plano, derivado) = ler_plano(&runtime_real, &plan_id)?;
-    let materiais = match materials.as_deref() {
-        Some("remap") => "remap",
-        Some("keep") => "keep",
-        _ => "auto",
-    };
-    aplicar_internos(
+    aplicar_com_consentimento(
         &runtime_real,
-        &plano,
-        &derivado,
-        materiais,
-        restaurar_config.unwrap_or(false),
+        plan_id,
+        materials,
+        recent_ms,
+        restaurar_config,
+        move |textos| async move {
+            confirmacao_nativa::confirmar_nativo_compartilhado(
+                &app,
+                &textos.titulo,
+                &textos.detalhe,
+                &textos.confirmar,
+                &textos.cancelar,
+            )
+            .await
+        },
     )
+    .await
 }
 
 fn aplicar_internos(
@@ -1772,6 +1920,110 @@ mod testes_revisor_restauracao {
             runtime, plano, plan_id, "auto", true, &staging, &pre, &diario_arquivo,
             &mut diario,
         )
+    }
+
+
+    fn gravar_plano_registrado(runtime: &Path, plan_id: &str) {
+        let plano = json!({
+            "planId": plan_id,
+            "snapshotId": "snap-20260101T000000000Z-abc123",
+            "snapshotCreated": "2026-01-01T00:00:00.000Z",
+            "replaced": ["alvo.txt"],
+            "created": ["novo.txt"],
+            "external": [],
+            "materials": [],
+        });
+        gravar_json(&plano_arquivo(runtime, plan_id), &plano).unwrap();
+        registrar_plano_host(plan_id).unwrap();
+    }
+
+    #[test]
+    fn c1_aplicar_sem_consentimento_nao_escreve_nada() {
+        let runtime = dir_temporario_revisor("c1-sem-consentimento");
+        let plan_id = "plan-1700000000000-c1a001";
+        gravar_plano_registrado(&runtime, plan_id);
+        gravar_texto(&runtime.join("alvo.txt"), "intocado");
+        let resultado = tauri::async_runtime::block_on(aplicar_com_consentimento(
+            &runtime,
+            plan_id.to_string(),
+            None,
+            None,
+            None,
+            |_| async { Ok::<bool, String>(false) },
+        ))
+        .unwrap();
+        assert_eq!(resultado["cancelled"], json!(true));
+        assert_eq!(resultado["applied"], json!(false));
+        assert_eq!(fs::read_to_string(runtime.join("alvo.txt")).unwrap(), "intocado");
+        assert!(!runtime.join("novo.txt").exists());
+        assert!(!diario_arquivo(&runtime, plan_id).exists());
+        assert!(!pre_dir(&runtime, plan_id).exists());
+        esquecer_plano_host(plan_id);
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_plan_id_inventado_recusado() {
+        let runtime = dir_temporario_revisor("c1-plan-inventado");
+        let plan_id = "plan-1700000000000-c1b002";
+        let chamadas = std::sync::atomic::AtomicUsize::new(0);
+        let erro = tauri::async_runtime::block_on(aplicar_com_consentimento(
+            &runtime,
+            plan_id.to_string(),
+            None,
+            None,
+            None,
+            |_| {
+                chamadas.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                async { Ok::<bool, String>(true) }
+            },
+        ))
+        .unwrap_err();
+        assert_eq!(erro, format!("prévia não encontrada: {plan_id}"));
+        assert_eq!(chamadas.load(std::sync::atomic::Ordering::SeqCst), 0);
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_recent_ms_do_renderer_ignorado() {
+        let runtime = dir_temporario_revisor("c1-recent-ms");
+        let plan_id = "plan-1700000000000-c1c003";
+        gravar_plano_registrado(&runtime, plan_id);
+        gravar_texto(&runtime.join("alvo.txt"), "escrito agora");
+        let erro = tauri::async_runtime::block_on(aplicar_com_consentimento(
+            &runtime,
+            plan_id.to_string(),
+            None,
+            Some(0),
+            None,
+            |_| async { Ok::<bool, String>(true) },
+        ))
+        .unwrap_err();
+        assert!(
+            erro.starts_with("a Summa parece estar em uso"),
+            "recentMs=0 do renderer não pode desligar a guarda do host: {erro}"
+        );
+        esquecer_plano_host(plan_id);
+        let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn c1_textos_restore_native_pt_en_sao_fieis_e_sanitizados() {
+        let plano = json!({
+            "snapshotCreated": "2026-01-01T00:00:00.000Z",
+            "snapshotId": "snap-\u{202e}perigoso",
+            "replaced": ["a"], "created": ["b", "c"],
+        });
+        let pt = textos_confirmacao_restauracao(&plano, "pt-BR");
+        assert_eq!(pt.titulo, "Restaurar este backup?");
+        assert_eq!(pt.detalhe, "Versão de 2026-01-01 (snap-perigoso)\n1 substituído(s), 2 novo(s).\nO estado atual fica guardado numa cópia de antes de restaurar.");
+        assert_eq!(pt.confirmar, "Restaurar");
+        assert_eq!(pt.cancelar, "Cancelar");
+        let en = textos_confirmacao_restauracao(&plano, "en");
+        assert_eq!(en.titulo, "Restore this backup?");
+        assert_eq!(en.detalhe, "Version from 2026-01-01 (snap-perigoso)\n1 replaced, 2 new.\nCurrent state is kept in a copy made before restoring.");
+        assert_eq!(en.confirmar, "Restore");
+        assert_eq!(en.cancelar, "Cancel");
     }
 
     #[test]

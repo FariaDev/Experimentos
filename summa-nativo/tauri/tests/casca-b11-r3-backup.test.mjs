@@ -175,7 +175,8 @@ test('R3: backupRun cria pelo Rust, poda e grava status (sem versionar no Git)',
   const chamadaCriar = chamadas.find(([c]) => c === 'casca_copia_criar');
   assert.equal(chamadaCriar[1].rotulo, 'teste r3');
   assert.equal(chamadaCriar[1].externos[0].ref, 'mesa-config.json');
-  assert.equal(chamadaCriar[1].cursos[0].id, 'curso-r3');
+  assert.equal('destino' in chamadaCriar[1], false, 'B1: destino é host-owned (mesa-backup.json)');
+  assert.equal('cursos' in chamadaCriar[1], false, 'B1: cursos vêm do config.json do host');
   assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_podar' && a.manter === 3 && a.proteger[0] === criado.snapshotId), 'podou mantendo 3 protegendo a nova');
   assert.equal(statusFalso.lastSnapshotId, criado.snapshotId);
 });

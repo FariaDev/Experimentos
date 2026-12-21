@@ -34,6 +34,27 @@ fn padrao_resume() -> String {
     "transcript-only".to_string()
 }
 
+/// Matérias lidas do `config.json` do host. O renderer pode mostrar uma
+/// lista em memória, mas ela não autoriza inclusão no backup (B1).
+fn cursos_do_config_host(runtime: &Path) -> Vec<CursoMaterial> {
+    crate::copia::ler_json_tolerante(&runtime.join("config.json"), 64 * 1024 * 1024)
+        .and_then(|config| config.get("courses").and_then(Value::as_array).cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|curso| {
+            let path = curso.get("path").and_then(Value::as_str)?.trim().to_string();
+            if path.is_empty() {
+                return None;
+            }
+            Some(CursoMaterial {
+                id: curso.get("id").and_then(Value::as_str).unwrap_or("").to_string(),
+                name: curso.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                path,
+            })
+        })
+        .collect()
+}
+
 struct Fonte {
     origem: PathBuf,
     rel: String,
@@ -297,22 +318,75 @@ fn montar_fontes(
 #[allow(clippy::too_many_arguments)]
 pub fn casca_copia_criar(
     runtime: String,
-    destino: String,
+    destino: Option<String>,
     versao_id: String,
     criado_iso: String,
     motivo: String,
     rotulo: String,
     binarios: String,
     externos: Vec<OrigemExterna>,
-    cursos: Vec<CursoMaterial>,
+    cursos: Option<Vec<CursoMaterial>>,
 ) -> Result<Value, String> {
     let runtime_caminho = crate::copia::caminho_absoluto_texto(&runtime, "runtime")?;
-    let destino_caminho = crate::copia::caminho_absoluto_texto(&destino, "destino")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    casca_copia_criar_host(
+        &runtime_real,
+        destino,
+        versao_id,
+        criado_iso,
+        motivo,
+        rotulo,
+        binarios,
+        externos,
+        cursos,
+    )
+}
+
+/// Costura do comando IPC: `destino` e `cursos` do renderer são aceitos só
+/// na assinatura de compatibilidade e descartados. O destino vem de
+/// `mesa-backup.json` e as matérias do `config.json` do host. `externos`
+/// segue transitório até Duet-2: a validação reforçada de `montar_fontes`
+/// (ref sem `/`, dedup, existência) permanece, mas a allowlist host-owned de
+/// sessões externas ainda depende do dono do registro de conversas.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn casca_copia_criar_host(
+    runtime_real: &Path,
+    destino: Option<String>,
+    versao_id: String,
+    criado_iso: String,
+    motivo: String,
+    rotulo: String,
+    binarios: String,
+    externos: Vec<OrigemExterna>,
+    cursos: Option<Vec<CursoMaterial>>,
+) -> Result<Value, String> {
+    let _ignorados_do_renderer = (destino, cursos);
+    criar_backup_host(
+        runtime_real,
+        versao_id,
+        criado_iso,
+        motivo,
+        rotulo,
+        binarios,
+        externos,
+    )
+}
+
+pub(crate) fn criar_backup_host(
+    runtime_real: &Path,
+    versao_id: String,
+    criado_iso: String,
+    motivo: String,
+    rotulo: String,
+    binarios: String,
+    externos: Vec<OrigemExterna>,
+) -> Result<Value, String> {
     if !eh_id_versao(&versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
     }
-    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    assert_destino_fora_runtime(&runtime_real, &destino_caminho)?;
+    let destino_caminho = crate::copia::destino_backup_host(runtime_real)?;
+    assert_destino_fora_runtime(runtime_real, &destino_caminho)?;
+    let cursos = cursos_do_config_host(runtime_real);
     let raiz_versoes = snapshots_root(&destino_caminho);
     let dir_final = raiz_versoes.join(&versao_id);
     if dir_final.exists() {
@@ -324,7 +398,7 @@ pub fn casca_copia_criar(
         .map_err(|e| format!("falha ao gravar a versão: {e}"))?;
     let inicio = Instant::now();
     let (fontes, mut excluidos, mut avisos, grupos) =
-        montar_fontes(&runtime_real, &cursos, &externos);
+        montar_fontes(runtime_real, &cursos, &externos);
     let incluir_binarios = binarios != "exclude";
     let mut mantidas: Vec<Fonte> = Vec::new();
     let mut binarios_fora: Vec<Fonte> = Vec::new();
@@ -530,3 +604,95 @@ fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), Strin
     Ok((hash2, tamanho2))
 }
 
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::copia::fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn b1_criar_ignora_destino_do_renderer_e_usa_destino_guardado() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        let destino_do_renderer = tempfile::tempdir().expect("destino maligno fake");
+        let curso_host = tempfile::tempdir().expect("curso do host");
+        let curso_do_renderer = tempfile::tempdir().expect("curso maligno fake");
+        fs::write(curso_host.path().join("aula.txt"), "matéria do host\n").expect("aula host");
+        fs::write(curso_do_renderer.path().join("segredo.txt"), "não pode entrar\n").expect("aula maligna");
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        fs::write(
+            runtime.caminho().join("config.json"),
+            serde_json::to_string_pretty(&json!({
+                "courses": [{
+                    "id": "curso-host",
+                    "name": "Matéria do host",
+                    "path": curso_host.path().to_string_lossy(),
+                }]
+            })).expect("config json"),
+        )
+        .expect("config host");
+        fs::write(runtime.caminho().join("vivo.txt"), "estado vivo\n").expect("arquivo vivo");
+
+        let versao_id = "snap-20260101T000000000Z-abc123".to_string();
+        let criado = casca_copia_criar_host(
+            &runtime.caminho(),
+            Some(destino_do_renderer.path().to_string_lossy().into_owned()),
+            versao_id,
+            "2026-01-01T00:00:00.000Z".to_string(),
+            "manual".to_string(),
+            String::new(),
+            "include".to_string(),
+            vec![OrigemExterna {
+                r#ref: "mesa-config.json".to_string(),
+                abs: runtime.caminho().join("config.json").to_string_lossy().into_owned(),
+                resume: "preferences".to_string(),
+            }],
+            Some(vec![CursoMaterial {
+                id: "curso-renderer".to_string(),
+                name: "Curso do renderer".to_string(),
+                path: curso_do_renderer.path().to_string_lossy().into_owned(),
+            }]),
+        )
+        .expect("backup host-owned");
+
+        let caminho = criado.get("path").and_then(Value::as_str).unwrap_or("");
+        let raiz_destino = destino.caminho().to_string_lossy().into_owned();
+        let raiz_renderer = destino_do_renderer.path().to_string_lossy().into_owned();
+        assert!(
+            caminho.starts_with(raiz_destino.as_str()),
+            "a cópia vai para o destino guardado: {caminho}"
+        );
+        assert!(
+            !caminho.starts_with(raiz_renderer.as_str()),
+            "o destino inventado pelo renderer é ignorado: {caminho}"
+        );
+        let manifesto = criado.get("manifest").expect("manifesto");
+        let materiais = manifesto
+            .get("materials")
+            .and_then(Value::as_array)
+            .expect("materials no manifesto");
+        assert_eq!(materiais.len(), 1, "a única matéria copiada é a do config.json do host");
+        assert_eq!(
+            materiais[0].get("courseId").and_then(Value::as_str),
+            Some("curso-host")
+        );
+        let entradas = manifesto
+            .get("entries")
+            .and_then(Value::as_array)
+            .expect("entries no manifesto");
+        assert!(
+            entradas.iter().any(|entrada| {
+                entrada.get("path").and_then(Value::as_str)
+                    == Some("courses/Matéria do host/aula.txt")
+            }),
+            "a matéria do host entra no snapshot: {entradas:?}"
+        );
+        assert!(
+            entradas.iter().all(|entrada| {
+                let rel = entrada.get("path").and_then(Value::as_str).unwrap_or("");
+                !rel.contains("segredo") && !rel.contains("Curso do renderer")
+            }),
+            "o curso inventado pelo renderer não entra no snapshot: {entradas:?}"
+        );
+    }
+}

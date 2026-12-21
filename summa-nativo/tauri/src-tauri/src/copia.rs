@@ -588,14 +588,18 @@ pub fn atividade_recente(runtime: &Path, ignorar: &Path) -> u64 {
 // --- comandos Tauri (B.11 R3) ---
 
 #[tauri::command]
-pub fn casca_copia_listar(destino: String) -> Result<Value, String> {
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+pub fn casca_copia_listar(runtime: String) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    let destino_caminho = destino_backup_host(&runtime_real)?;
     Ok(json!(listar_versoes(&destino_caminho)))
 }
 
 #[tauri::command]
-pub fn casca_copia_conferir(destino: String, versao_id: String) -> Result<Value, String> {
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+pub fn casca_copia_conferir(runtime: String, versao_id: String) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    let destino_caminho = destino_backup_host(&runtime_real)?;
     if !eh_id_versao(&versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
     }
@@ -615,19 +619,29 @@ pub fn casca_copia_conferir(destino: String, versao_id: String) -> Result<Value,
     }))
 }
 
-#[tauri::command]
-pub fn casca_copia_podar(
-    destino: String,
+pub(crate) fn podar_backup_host(
+    runtime_real: &Path,
     manter: u64,
     proteger: Vec<String>,
 ) -> Result<Value, String> {
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+    let destino_caminho = destino_backup_host(runtime_real)?;
     let validos: Vec<String> = proteger
         .into_iter()
         .filter(|id| eh_id_versao(id))
         .collect();
     let removidas = podar_versoes(&destino_caminho, manter, &validos);
     Ok(json!({"removed": removidas}))
+}
+
+#[tauri::command]
+pub fn casca_copia_podar(
+    runtime: String,
+    manter: u64,
+    proteger: Vec<String>,
+) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    podar_backup_host(&runtime_real, manter, proteger)
 }
 
 #[tauri::command]
@@ -666,26 +680,130 @@ pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
     saida
 }
 
+fn caminho_config_backup(runtime: &Path) -> PathBuf {
+    runtime.join("mesa-backup.json")
+}
+
+pub(crate) fn config_backup_host(runtime: &Path) -> Value {
+    match ler_json_tolerante(&caminho_config_backup(runtime), 1024 * 1024) {
+        Some(v @ Value::Object(_)) => v,
+        _ => json!({}),
+    }
+}
+
+/// Destino host-owned do backup: sempre o `destination` já guardado em
+/// `mesa-backup.json`, nunca um caminho livre vindo do renderer. Ausente,
+/// relativo ou sobreposto ao runtime falha fechado.
+pub(crate) fn destino_backup_host(runtime: &Path) -> Result<PathBuf, String> {
+    let destino = config_backup_host(runtime)
+        .get("destination")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if destino.is_empty() {
+        return Err("Escolha a pasta de backup.".to_string());
+    }
+    let caminho = caminho_absoluto_texto(&destino, "destino")?;
+    assert_destino_fora_runtime(runtime, &caminho)?;
+    Ok(caminho)
+}
+
+fn validar_destino_backup(
+    runtime_real: &Path,
+    alvo: &str,
+    raizes_app: &[String],
+) -> Result<PathBuf, String> {
+    if alvo.trim().is_empty() {
+        return Err("Escolha a pasta de backup.".to_string());
+    }
+    let alvo_caminho = caminho_absoluto_texto(alvo, "destino")?;
+    if relacao_caminho(&alvo_caminho, runtime_real) {
+        return Err(TEXTO_DESTINO_RUNTIME.to_string());
+    }
+    for raiz in &raizes_app_efetivas(raizes_app) {
+        if !raiz.trim().is_empty() && relacao_caminho(&alvo_caminho, Path::new(raiz)) {
+            return Err("Escolha uma pasta fora do repositório do aplicativo para o backup.".to_string());
+        }
+    }
+    Ok(alvo_caminho)
+}
+
+fn gravar_config_backup_valor(runtime: &Path, valor: &Value) -> Result<(), String> {
+    gravar_atomico(
+        &caminho_config_backup(runtime),
+        &format!("{}\n", serde_json::to_string_pretty(valor).unwrap_or_default()),
+        1024 * 1024,
+    )?;
+    Ok(())
+}
+
+fn gravar_destino_no_config_host(runtime: &Path, destino: &Path) -> Result<(), String> {
+    let mut config = config_backup_host(runtime);
+    if let Some(obj) = config.as_object_mut() {
+        obj.insert(
+            "destination".to_string(),
+            json!(destino.to_string_lossy().into_owned()),
+        );
+    }
+    gravar_config_backup_valor(runtime, &config)
+}
+
+fn erro_destination_inventado(recebido: &Value, esperado: &str) -> String {
+    format!(
+        "configuração do backup inválida: recebido destination {}; esperado {}.",
+        recebido.to_string().chars().take(120).collect::<String>(),
+        esperado
+    )
+}
+
+/// Sanitiza a gravação inteira de `mesa-backup.json`: `destination` é uma
+/// chave host-owned. Ausente preserva o valor já guardado; igual ao guardado
+/// passa; qualquer valor novo/diferente é recusado porque só
+/// `casca_copia_guardar_destino` pode trocá-lo.
+pub(crate) fn sanitizar_config_backup_host(runtime: &Path, valor: &Value) -> Result<Value, String> {
+    let atual = config_backup_host(runtime)
+        .get("destination")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let mut gravar = valor.clone();
+    match gravar.get("destination").cloned() {
+        None if !atual.is_empty() => {
+            if let Some(obj) = gravar.as_object_mut() {
+                obj.insert("destination".to_string(), json!(atual));
+            }
+        }
+        None => {}
+        Some(Value::String(novo)) if novo == atual => {}
+        Some(recebido) => {
+            let esperado = if atual.is_empty() {
+                "destination ausente; use casca_copia_guardar_destino".to_string()
+            } else {
+                format!("destination igual ao já guardado ({atual}) ou ausente")
+            };
+            return Err(erro_destination_inventado(&recebido, &esperado));
+        }
+    }
+    Ok(gravar)
+}
+
+pub(crate) fn gravar_config_backup_host(runtime: &Path, valor: &Value) -> Result<Value, String> {
+    let gravar = sanitizar_config_backup_host(runtime, valor)?;
+    gravar_config_backup_valor(runtime, &gravar)?;
+    Ok(gravar)
+}
+
 #[tauri::command]
 pub fn casca_copia_guardar_destino(
     runtime: String,
     alvo: String,
     raizes_app: Vec<String>,
 ) -> Result<String, String> {
-    if alvo.trim().is_empty() {
-        return Err("Escolha a pasta de backup.".to_string());
-    }
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let alvo_caminho = caminho_absoluto_texto(&alvo, "destino")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    if relacao_caminho(&alvo_caminho, &runtime_real) {
-        return Err(TEXTO_DESTINO_RUNTIME.to_string());
-    }
-    for raiz in &raizes_app_efetivas(&raizes_app) {
-        if !raiz.trim().is_empty() && relacao_caminho(&alvo_caminho, Path::new(raiz)) {
-            return Err("Escolha uma pasta fora do repositório do aplicativo para o backup.".to_string());
-        }
-    }
+    let alvo_caminho = validar_destino_backup(&runtime_real, &alvo, &raizes_app)?;
+    gravar_destino_no_config_host(&runtime_real, &alvo_caminho)?;
     Ok(alvo_caminho.to_string_lossy().into_owned())
 }
 
@@ -696,17 +814,20 @@ fn texto_ou(valor: &Value, chave: &str) -> Value {
     }
 }
 
-#[tauri::command]
-pub fn casca_copia_status_ler(destino: String) -> Result<Value, String> {
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
-    let base = json!({
+fn status_base_backup() -> Value {
+    json!({
         "available": false,
         "lastBackupAt": "",
         "lastSnapshotId": "",
         "lastError": "",
         "lastResult": Value::Null,
         "auto": {"attemptedAt": "", "snapshotId": "", "error": ""},
-    });
+    })
+}
+
+pub(crate) fn ler_status_backup_host(runtime_real: &Path) -> Result<Value, String> {
+    let destino_caminho = destino_backup_host(runtime_real)?;
+    let base = status_base_backup();
     let Some(ledger) = ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024)
     else {
         return Ok(base);
@@ -733,16 +854,26 @@ pub fn casca_copia_status_ler(destino: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub fn casca_copia_status_gravar(destino: String, patch: Value) -> Result<Value, String> {
-    let destino_caminho = caminho_absoluto_texto(&destino, "destino")?;
+pub fn casca_copia_status_ler(runtime: String) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    ler_status_backup_host(&runtime_real)
+}
+
+pub(crate) fn gravar_status_backup_host(runtime_real: &Path, patch: Value) -> Result<Value, String> {
+    let destino_caminho = destino_backup_host(runtime_real)?;
     if !patch.is_object() {
         return Err(format!(
             "patch do status inválido: recebido {}; esperado objeto JSON.",
             if patch.is_null() { "null".to_string() } else { patch.to_string() }
         ));
     }
-    fs::create_dir_all(&destino_caminho)
-        .map_err(|e| format!("não foi possível criar {}: {e}", destino_caminho.display()))?;
+    if !destino_caminho.is_dir() {
+        return Err(format!(
+            "destino do backup não encontrado: recebido {}; esperado pasta já existente escolhida para o backup.",
+            destino_caminho.display()
+        ));
+    }
     let mut proximo = match ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024) {
         Some(v @ Value::Object(_)) => v,
         _ => json!({}),
@@ -761,13 +892,17 @@ pub fn casca_copia_status_gravar(destino: String, patch: Value) -> Result<Value,
 }
 
 #[tauri::command]
+pub fn casca_copia_status_gravar(runtime: String, patch: Value) -> Result<Value, String> {
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    gravar_status_backup_host(&runtime_real, patch)
+}
+
+#[tauri::command]
 pub fn casca_copia_config_ler(runtime: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    Ok(match ler_json_tolerante(&runtime_real.join("mesa-backup.json"), 1024 * 1024) {
-        Some(v @ Value::Object(_)) => v,
-        _ => json!({}),
-    })
+    Ok(config_backup_host(&runtime_real))
 }
 
 #[tauri::command]
@@ -780,12 +915,131 @@ pub fn casca_copia_config_gravar(runtime: String, texto: String) -> Result<Value
     if !valor.is_object() {
         return Err("configuração do backup inválida: recebido valor não-objeto; esperado objeto JSON.".to_string());
     }
-    gravar_atomico(
-        &runtime_real.join("mesa-backup.json"),
-        &format!("{}\n", serde_json::to_string_pretty(&valor).unwrap_or_default()),
-        1024 * 1024,
-    )?;
-    Ok(valor)
+    gravar_config_backup_host(&runtime_real, &valor)
 }
 
+#[cfg(test)]
+pub(crate) mod fakes_backup {
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
+    /// Runtime temporário com a estrutura mínima do backup host-owned.
+    pub(crate) struct FakeRuntimeBackup {
+        pub(crate) raiz: tempfile::TempDir,
+    }
+
+    impl FakeRuntimeBackup {
+        pub(crate) fn novo() -> Self {
+            Self { raiz: tempfile::tempdir().expect("runtime fake") }
+        }
+
+        pub(crate) fn caminho(&self) -> PathBuf {
+            self.raiz.path().to_path_buf()
+        }
+    }
+
+    /// Pasta de destino temporária fora do runtime fake.
+    pub(crate) struct FakeDestinoBackup {
+        pub(crate) raiz: tempfile::TempDir,
+    }
+
+    impl FakeDestinoBackup {
+        pub(crate) fn novo() -> Self {
+            Self { raiz: tempfile::tempdir().expect("destino fake") }
+        }
+
+        pub(crate) fn caminho(&self) -> PathBuf {
+            self.raiz.path().to_path_buf()
+        }
+    }
+
+    /// Gravação controlada de `mesa-backup.json` sem passar pelo renderer.
+    pub(crate) struct FakeConfigGuardada;
+
+    impl FakeConfigGuardada {
+        pub(crate) fn gravar(runtime: &Path, destino: &Path) {
+            let texto = format!(
+                "{{\n  \"destination\": {}\n}}\n",
+                serde_json::to_string(&destino.to_string_lossy()).expect("destino json")
+            );
+            fs::write(runtime.join("mesa-backup.json"), texto).expect("config backup fake");
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn b1_config_gravar_recusa_destination_inventado() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        let inventado = json!({"destination": "/tmp/destino-inventado-b1", "keep": 3});
+        let erro = gravar_config_backup_host(&runtime.caminho(), &inventado).unwrap_err();
+        assert!(erro.contains("/tmp/destino-inventado-b1"));
+        assert!(erro.contains("destination igual ao já guardado"));
+        let gravada = config_backup_host(&runtime.caminho());
+        let esperado = destino.caminho().to_string_lossy().into_owned();
+        assert_eq!(
+            gravada.get("destination").and_then(Value::as_str),
+            Some(esperado.as_str())
+        );
+        assert!(gravada.get("keep").is_none());
+    }
+
+    #[test]
+    fn b1_status_gravar_nao_cria_diretorio_arbitrario() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        let ausente = destino.caminho().join("ainda-nao-existe");
+        FakeConfigGuardada::gravar(&runtime.caminho(), &ausente);
+        let erro = gravar_status_backup_host(&runtime.caminho(), json!({"lastError": "x"})).unwrap_err();
+        assert!(erro.contains("destino do backup não encontrado"));
+        assert!(!ausente.exists());
+    }
+
+    #[test]
+    fn b1_podar_sem_destino_confirmado_falha_fechado() {
+        let runtime = FakeRuntimeBackup::novo();
+        let erro = podar_backup_host(&runtime.caminho(), 1, Vec::new()).unwrap_err();
+        assert_eq!(erro, "Escolha a pasta de backup.");
+    }
+
+    #[test]
+    fn b1_guard_destino_overlap_simetrico() {
+        let runtime = FakeRuntimeBackup::novo();
+        let dentro = runtime.caminho().join("backup-dentro");
+        let erro_dentro = validar_destino_backup(
+            &runtime.caminho(),
+            dentro.to_str().expect("dentro utf8"),
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(erro_dentro, TEXTO_DESTINO_RUNTIME);
+        let pai = runtime.caminho().parent().expect("pai do runtime").to_path_buf();
+        let erro_pai = validar_destino_backup(
+            &runtime.caminho(),
+            pai.to_str().expect("pai utf8"),
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(erro_pai, TEXTO_DESTINO_RUNTIME);
+
+        #[cfg(unix)]
+        {
+            let atalho = runtime.caminho().with_file_name("atalho-backup-b1");
+            std::os::unix::fs::symlink(runtime.caminho(), &atalho).expect("symlink de teste");
+            let erro_link = validar_destino_backup(
+                &runtime.caminho(),
+                atalho.to_str().expect("atalho utf8"),
+                &[],
+            )
+            .unwrap_err();
+            assert_eq!(erro_link, TEXTO_DESTINO_RUNTIME);
+            let _ = std::fs::remove_file(&atalho);
+        }
+    }
+}

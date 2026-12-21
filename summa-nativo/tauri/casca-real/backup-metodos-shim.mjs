@@ -33,7 +33,7 @@ export function montarMetodosBackup(ctx) {
     const destino = ajustes.destination || '';
     const base = await statusBase(destino);
     const versions = destino
-      ? await invoke('casca_copia_listar', {destino}).catch(() => [])
+      ? await invoke('casca_copia_listar', {runtime}).catch(() => [])
       : [];
     const ultimaVersao = versions[0] || null;
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
@@ -99,7 +99,7 @@ export function montarMetodosBackup(ctx) {
     backupList: async () => {
       const ajustes = await ajustesAgora();
       if (!ajustes.destination) return [];
-      return invoke('casca_copia_listar', {destino: ajustes.destination}).catch(() => []);
+      return invoke('casca_copia_listar', {runtime}).catch(() => []);
     },
     backupPickFolder: async () => {
       const escolhida = await escolherPasta();

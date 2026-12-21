@@ -317,9 +317,10 @@ fn fluxo_real_no_filho() {
     );
     let ver = "snap-20261219T120000000Z-abc123";
     std::env::set_var("SUMMA_NATIVO_CASCA_DIR", &origem);
+    crate::copia::fakes_backup::FakeConfigGuardada::gravar(&origem, &destino_backup);
     crate::copiacria::casca_copia_criar(
         origem.to_string_lossy().into_owned(),
-        destino_backup.to_string_lossy().into_owned(),
+        Some("/tmp/destino-inventado-pelo-renderer".to_string()),
         ver.to_string(),
         "2026-12-19T12:00:00.000Z".to_string(),
         "manual".to_string(),
@@ -330,11 +331,11 @@ fn fluxo_real_no_filho() {
             abs: origem.join("config.json").to_string_lossy().into_owned(),
             resume: "preferences".to_string(),
         }],
-        vec![crate::copiacria::CursoMaterial {
-            id: "curso-b1".to_string(),
-            name: "Estudo (B.1)".to_string(),
-            path: pasta_curso.to_string_lossy().into_owned(),
-        }],
+        Some(vec![crate::copiacria::CursoMaterial {
+            id: "curso-inventado".to_string(),
+            name: "Curso inventado".to_string(),
+            path: "/tmp/curso-inventado-pelo-renderer".to_string(),
+        }]),
     )
     .expect("casca_copia_criar");
     let dir_versao = destino_backup.join("snapshots").join(ver);
@@ -359,10 +360,10 @@ fn fluxo_real_no_filho() {
     /* Restauração noutro caminho e sem a pasta original: como noutra máquina. */
     fs::remove_dir_all(&pasta_curso).unwrap();
     std::env::set_var("SUMMA_NATIVO_CASCA_DIR", &destino_runtime);
+    crate::copia::fakes_backup::FakeConfigGuardada::gravar(&destino_runtime, &destino_backup);
     let plan_id = "plan-1700000000000-abc123";
     let plano = casca_copia_preparar(
         destino_runtime.to_string_lossy().into_owned(),
-        destino_backup.to_string_lossy().into_owned(),
         ver.to_string(),
         plan_id.to_string(),
     )
@@ -392,14 +393,12 @@ fn fluxo_real_no_filho() {
         plano["relocation"]
     );
 
-    let aplicado = casca_copia_aplicar(
-        destino_runtime.to_string_lossy().into_owned(),
-        plan_id.to_string(),
-        Some("auto".to_string()),
-        None,
-        None,
-    )
-    .expect("casca_copia_aplicar");
+    /* Este caderno mede a fidelidade de remapeio da restauração; as
+       guardas C1 (plano registrado, consentimento e ociosidade) têm
+       testes próprios em restauracao.rs. */
+    let (plano_lido, derivado) = ler_plano(&destino_runtime, plan_id).expect("ler plano");
+    let aplicado = aplicar_internos(&destino_runtime, &plano_lido, &derivado, "auto", false)
+        .expect("casca_copia_aplicar");
     assert_eq!(aplicado["applied"], json!(true));
     assert_eq!(
         aplicado["materialsRemapped"].as_array().unwrap().len(),

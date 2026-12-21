@@ -296,8 +296,8 @@ test('R3 prévia: com a semente r3par (cursos na config, estado sem courses) a p
   await desk.backupRun({label: 'r3'});
   const criacao = chamadas.find(([c]) => c === 'casca_copia_criar');
   assert.ok(criacao, 'backupRun chamou o Rust');
-  assert.deepEqual(criacao[1].cursos, [{id: 'curso-r3par', name: 'Estudo (B.1)', path: '/tmp/curso-r3par'}],
-    'a captura do r3par leva a matéria da config, não o estadoEmMemoria vazio');
+  assert.equal('destino' in criacao[1], false, 'B1: destino é host-owned (mesa-backup.json), não do renderer');
+  assert.equal('cursos' in criacao[1], false, 'B1: cursos vêm do config.json do host, não do estadoEmMemoria');
   const previa = await desk.backupRestorePreview('snap-20261212T150000000Z-abc123');
   assert.equal(previa.materials.length, 1, 'prévia lista os materiais da versão (backup-panel.mjs:511-520)');
   assert.equal(previa.materials[0].name, 'Estudo (B.1)');

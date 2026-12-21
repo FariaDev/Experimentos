@@ -160,7 +160,8 @@ export function criarBackupShim(deps) {
   async function gravarStatus(destino, patch) {
     if (!destino) return null;
     try {
-      return await invoke('casca_copia_status_gravar', {destino, patch});
+      /* B1: destino host-owned — o Rust lê mesa-backup.json; o renderer manda só runtime e patch. */
+      return await invoke('casca_copia_status_gravar', {runtime, patch});
     } catch {
       return null;
     }
@@ -173,18 +174,7 @@ export function criarBackupShim(deps) {
         auto: {attemptedAt: '', snapshotId: '', error: ''},
       };
     }
-    return invoke('casca_copia_status_ler', {destino});
-  }
-
-  /** @returns {Array<{id: string, name: string, path: string}>} */
-  function materiais() {
-    return cursos()
-      .filter((curso) => typeof curso.path === 'string' && curso.path)
-      .map((curso) => ({
-        id: String(curso.id || ''),
-        name: String(curso.name || ''),
-        path: /** @type {string} */ (curso.path),
-      }));
+    return invoke('casca_copia_status_ler', {runtime});
   }
 
   /** @param {{id?: unknown, name?: unknown, path?: unknown}} curso */
@@ -235,20 +225,18 @@ export function criarBackupShim(deps) {
     try {
       criado = await invoke('casca_copia_criar', {
         runtime,
-        destino,
         versaoId,
         criadoIso,
         motivo: reason,
         rotulo: label,
         binarios: ajustes.binaries === 'exclude' ? 'exclude' : 'include',
         externos: [{ref: 'mesa-config.json', abs: `${runtime}/config.json`, resume: 'preferences'}],
-        cursos: materiais(),
       });
     } catch (erro) {
       await gravarStatus(destino, {lastError: mensagemDeErro(erro)});
       throw erro;
     }
-    const podada = await invoke('casca_copia_podar', {destino, manter: ajustes.keep, proteger: [versaoId]})
+    const podada = await invoke('casca_copia_podar', {runtime, manter: ajustes.keep, proteger: [versaoId]})
       .catch(() => ({removed: []}));
     await gravarStatus(destino, {
       lastBackupAt: criadoIso,
@@ -263,8 +251,8 @@ export function criarBackupShim(deps) {
 
   /** @param {any} snapshotId */
   async function verificar(snapshotId) {
-    const destino = await destinoGuardado();
-    const relatorio = await invoke('casca_copia_conferir', {destino, versaoId: String(snapshotId)});
+    await destinoGuardado();
+    const relatorio = await invoke('casca_copia_conferir', {runtime, versaoId: String(snapshotId)});
     /* O painel lê `result.ok` (contrato fiel); o Rust devolve `okay`.
        Sem o mapeamento, versão íntegra caía no ramo "Versão com
        problema:" com a lista vazia (achado do par visual B.11 R3). */
@@ -273,11 +261,10 @@ export function criarBackupShim(deps) {
 
   /** @param {any} snapshotId */
   async function previaRestauracao(snapshotId) {
-    const destino = await destinoGuardado();
+    await destinoGuardado();
     const planId = `plan-${Date.now()}-${gerarHex6()}`;
     const plano = await invoke('casca_copia_preparar', {
       runtime,
-      destino,
       versaoId: String(snapshotId),
       planId,
     });
@@ -318,7 +305,7 @@ export function criarBackupShim(deps) {
       /* O `guarded` fiel (`study-backup-host.cjs:33-42`): `mutate`, `idle` e
          `persist` só depois do "sim"; o `withRestore` fiel suspende os
          snapshots do GeoGebra (`ggb.withoutSnapshots`). */
-      const {resultado, dados} = await guarded(() => withRestore(async () => {
+      const {resultado, dados, cancelado} = await guarded(() => withRestore(async () => {
         /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
            restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
         invalidarConnect('restauração de backup');
@@ -326,12 +313,15 @@ export function criarBackupShim(deps) {
           runtime,
           planId: String(planId),
           materials: materiais,
-          recentMs: 1500,
           restaurarConfig,
         });
+        if (aplicado?.cancelled === true || aplicado?.applied === false) {
+          return {resultado: aplicado, dados: null, cancelado: true};
+        }
         const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
         return {resultado: aplicado, dados: recarregado};
       }));
+      if (cancelado) return {...resultado, cancelled: true, applied: false};
       const decorado = await decorarPlano(plano);
       planosEmCache.delete(String(planId));
       return {
@@ -423,7 +413,7 @@ export function criarBackupShim(deps) {
         autoFalhouEm.set(destino, Date.now());
         try {
           await invoke('casca_copia_status_gravar', {
-            destino,
+            runtime,
             patch: {auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagem}},
           });
         } catch (statusError) {

@@ -98,7 +98,8 @@ test('A17: Backup/Compartilhar usa a matéria ativa e a lista de cursos da confi
   await desk.backupRun({label: 'a17'});
   const criacao = comandos.find(([c]) => c === 'casca_copia_criar');
   assert.ok(criacao, 'backupRun chamou o Rust');
-  assert.deepEqual(criacao[1].cursos, cursos, 'o backup leva a lista de cursos da config, não o estadoEmMemoria vazio');
+  assert.equal('destino' in criacao[1], false, 'B1: destino é host-owned (mesa-backup.json), não do renderer');
+  assert.equal('cursos' in criacao[1], false, 'B1: cursos vêm do config.json do host, não do estadoEmMemoria vazio');
   await desk.shareExportCourse({directory: '/tmp/destino-a17'});
   const exportacao = comandos.find(([c]) => c === 'casca_pacote_exportar');
   assert.ok(exportacao, 'shareExportCourse chamou o Rust');

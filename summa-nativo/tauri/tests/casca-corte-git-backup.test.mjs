@@ -385,26 +385,26 @@ test('corte git backup: .mesa-git pré-existente em pasta temporária e dados do
         }
         case 'casca_copia_guardar_destino': return args.alvo;
         case 'casca_copia_status_ler': {
-          const ledger = path.join(args.destino, 'ledger.json');
+          const ledger = path.join(destino, 'ledger.json');
           if (!fs.existsSync(ledger)) {
             return {available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null, auto: {attemptedAt: '', snapshotId: '', error: ''}};
           }
           return JSON.parse(fs.readFileSync(ledger, 'utf8'));
         }
         case 'casca_copia_status_gravar': {
-          const ledger = path.join(args.destino, 'ledger.json');
+          const ledger = path.join(destino, 'ledger.json');
           const base = fs.existsSync(ledger) ? JSON.parse(fs.readFileSync(ledger, 'utf8')) : {};
           const proximo = {...base, ...args.patch};
           fs.writeFileSync(ledger, `${JSON.stringify(proximo, null, 2)}\n`);
           return proximo;
         }
         case 'casca_copia_listar': {
-          const snaps = path.join(args.destino, 'snapshots');
+          const snaps = path.join(destino, 'snapshots');
           if (!fs.existsSync(snaps)) return [];
           return fs.readdirSync(snaps).sort().map((id) => ({snapshotId: id, created: '2026-01-01T00:00:00.000Z', bytes: 1, entries: 1, reason: 'manual', label: '', valid: true}));
         }
         case 'casca_copia_criar': {
-          const pastaVersao = path.join(args.destino, 'snapshots', args.versaoId);
+          const pastaVersao = path.join(destino, 'snapshots', args.versaoId);
           fs.mkdirSync(pastaVersao, {recursive: true});
           const manifesto = {id: args.versaoId, format: 1, reason: args.motivo, label: args.rotulo, counts: {entries: 1, bytes: 1}};
           fs.writeFileSync(path.join(pastaVersao, 'manifest.json'), JSON.stringify(manifesto));
@@ -415,7 +415,7 @@ test('corte git backup: .mesa-git pré-existente em pasta temporária e dados do
         }
         case 'casca_copia_podar': return {removed: []};
         case 'casca_copia_preparar': {
-          const snap = path.join(args.destino, 'snapshots', args.versaoId);
+          const snap = path.join(destino, 'snapshots', args.versaoId);
           if (!fs.existsSync(snap)) throw new Error(`versão não encontrada: ${args.versaoId}`);
           return {
             planId: args.planId, snapshotId: args.versaoId, snapshotCreated: '2026-01-01T00:00:00.000Z', reason: 'manual',
