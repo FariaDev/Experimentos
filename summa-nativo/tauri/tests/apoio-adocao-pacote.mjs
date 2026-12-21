@@ -11,7 +11,9 @@ import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
 
 export const LOJAS_ADOCAO = ['review.json', 'bookmarks.json', 'resume.json', 'pdf-notes.json'];
 export const MAX_LOJA_ADOCAO_BYTES = 8 * 1024 * 1024;
+export const MAX_CONVERSA_ADOCAO_BYTES = 64 * 1024 * 1024;
 export const MAX_ANEXO_ADOCAO_BYTES = 8 * 1024 * 1024;
+const IMPORT_ID_RE = /^[0-9a-f]{32}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CONVERSA_NOME_RE = /^(claude|opencode)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 const ANEXO_ADOCAO_RE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
@@ -55,14 +57,94 @@ export function criarEstadoAdocaoNode() {
   return {ativa: false, backups: /** @type {Array<[string, Buffer | null]>} */ ([]), criadas: /** @type {string[]} */ ([])};
 }
 
+/** Estado do host para M4/M5: importId opaco -> destino canônico do import. */
+export function criarEstadoPacoteAdocaoNode() {
+  return {imports: new Map()};
+}
+
 /**
  * Host Node dos comandos de adoção (mesmo contrato do Rust e do adaptador do
  * shim `hostAdocaoTauri`), com escrita atômica e rollback em memória.
- * @param {{dirCasca: string, estado?: ReturnType<typeof criarEstadoAdocaoNode>}} opcoes
+ * @param {{dirCasca: string, estado?: ReturnType<typeof criarEstadoAdocaoNode>, estadoPacote?: ReturnType<typeof criarEstadoPacoteAdocaoNode>}} opcoes
  */
-export function criarHostAdocaoNode({dirCasca, estado = criarEstadoAdocaoNode()}) {
+export function criarHostAdocaoNode({
+  dirCasca,
+  estado = criarEstadoAdocaoNode(),
+  estadoPacote = criarEstadoPacoteAdocaoNode(),
+}) {
+  const resolverImportId = (/** @type {unknown} */ importId, /** @type {string} */ comando) => {
+    if (typeof importId !== 'string' || !IMPORT_ID_RE.test(importId)) {
+      throw Error(`${comando}: importId inválido; esperado 32 caracteres hexadecimais minúsculos.`);
+    }
+    const destino = estadoPacote.imports.get(importId);
+    if (typeof destino !== 'string') {
+      throw Error(`${comando}: importId desconhecido; esperado o importId devolvido por casca_pacote_importar.`);
+    }
+    try {
+      return fs.realpathSync(destino);
+    } catch (erro) {
+      throw Error(`${comando}: destino do import indisponível: ${/** @type {any} */ (erro)?.message || erro}.`);
+    }
+  };
+  const resolverConversa = (/** @type {unknown} */ importId, /** @type {string} */ arquivo, /** @type {string} */ comando) => {
+    const base = resolverImportId(importId, comando);
+    if (path.isAbsolute(arquivo)) return {ok: false, motivo: 'fora'};
+    const conversas = path.resolve(base, 'conversas');
+    const fonte = path.resolve(base, arquivo);
+    if (fonte === conversas || !fonte.startsWith(conversas + path.sep)) return {ok: false, motivo: 'fora'};
+    let stConversas;
+    try {
+      stConversas = fs.lstatSync(conversas);
+    } catch {
+      return {ok: false, motivo: 'fora'};
+    }
+    if (stConversas.isSymbolicLink() || !stConversas.isDirectory()) return {ok: false, motivo: 'fora'};
+    let conversasReal;
+    try {
+      conversasReal = fs.realpathSync(conversas);
+    } catch {
+      return {ok: false, motivo: 'fora'};
+    }
+    if (conversasReal !== conversas) return {ok: false, motivo: 'fora'};
+    let st;
+    try {
+      st = fs.lstatSync(fonte);
+    } catch {
+      return {ok: false, motivo: 'fora'};
+    }
+    if (st.isSymbolicLink() || !st.isFile()) return {ok: false, motivo: 'fora'};
+    if (st.size > MAX_CONVERSA_ADOCAO_BYTES) return {ok: false, motivo: 'teto'};
+    let real;
+    try {
+      real = fs.realpathSync(fonte);
+    } catch {
+      return {ok: false, motivo: 'fora'};
+    }
+    if (real === conversasReal || !real.startsWith(conversasReal + path.sep)) return {ok: false, motivo: 'fora'};
+    let stReal;
+    try {
+      stReal = fs.lstatSync(real);
+    } catch {
+      return {ok: false, motivo: 'fora'};
+    }
+    if (stReal.isSymbolicLink() || !stReal.isFile()) return {ok: false, motivo: 'fora'};
+    if (stReal.size > MAX_CONVERSA_ADOCAO_BYTES) return {ok: false, motivo: 'teto'};
+    return {ok: true, motivo: '', real};
+  };
   return {
     estado,
+    estadoPacote,
+    registrarImport(/** @type {string} */ importId, /** @type {string} */ destino) {
+      if (typeof importId !== 'string' || !IMPORT_ID_RE.test(importId)) {
+        throw Error('casca_pacote_importar: importId inválido; esperado 32 caracteres hexadecimais minúsculos.');
+      }
+      if (typeof destino !== 'string' || !path.isAbsolute(destino)) {
+        throw Error('casca_pacote_importar: destino do import inválido; esperado caminho absoluto.');
+      }
+      const real = fs.realpathSync(destino);
+      estadoPacote.imports.set(importId, real);
+      return real;
+    },
     async iniciar() {
       estado.ativa = true;
       estado.backups = [];
@@ -118,32 +200,75 @@ export function criarHostAdocaoNode({dirCasca, estado = criarEstadoAdocaoNode()}
         try { fs.rmSync(temporario, {force: true}); } catch {}
       }
     },
-    async lerLojaPacote(destino, nome) {
+    async lerLojaPacote(importId, nome) {
+      const comando = 'casca_adocao_ler_loja_pacote';
       if (!LOJAS_ADOCAO.includes(nome)) {
-        throw Error(`casca_adocao_ler_loja_pacote: recebido nome ${JSON.stringify(nome)}; esperado um de ${JSON.stringify(LOJAS_ADOCAO)}.`);
+        throw Error(`${comando}: recebido nome ${JSON.stringify(nome)}; esperado um de ${JSON.stringify(LOJAS_ADOCAO)}.`);
       }
-      if (!path.isAbsolute(destino)) throw Error('casca_adocao_ler_loja_pacote: destino do pacote inválido; esperado caminho absoluto.');
-      const origem = path.join(destino, 'mesa', nome);
+      const base = resolverImportId(importId, comando);
+      const mesa = path.join(base, 'mesa');
+      let stMesa;
       try {
-        const st = fs.statSync(origem);
-        if (!st.isFile()) throw Error(`casca_adocao_ler_loja_pacote: recebido ${JSON.stringify(nome)}; esperado arquivo regular em mesa/.`);
-        return {existe: true, texto: fs.readFileSync(origem, 'utf8')};
+        stMesa = fs.lstatSync(mesa);
       } catch (erro) {
         if (/** @type {any} */ (erro)?.code === 'ENOENT') return {existe: false};
-        throw erro;
+        throw Error(`${comando}: metadados de mesa/ falharam: ${/** @type {any} */ (erro)?.message || erro}.`);
       }
-    },
-    async conversaDentro(destino, arquivo) {
-      if (!path.isAbsolute(destino)) return false;
-      const resolvido = path.resolve(destino, arquivo);
-      const conversas = path.resolve(destino, 'conversas');
-      return resolvido !== conversas && resolvido.startsWith(conversas + path.sep);
-    },
-    async lerConversaPacote(destino, arquivo) {
-      if (!(await this.conversaDentro(destino, arquivo))) {
-        throw Error('casca_adocao_ler_conversa_pacote: conversa fora da pasta do pacote (conversas/).');
+      if (stMesa.isSymbolicLink()) throw Error(`${comando}: recebido mesa/ como link simbólico; esperado diretório dentro do pacote.`);
+      if (!stMesa.isDirectory()) throw Error(`${comando}: recebido mesa/ ocupado por algo que não é diretório.`);
+      let mesaReal;
+      try {
+        mesaReal = fs.realpathSync(mesa);
+      } catch (erro) {
+        throw Error(`${comando}: pasta mesa/ indisponível: ${/** @type {any} */ (erro)?.message || erro}.`);
       }
-      return fs.readFileSync(path.resolve(destino, arquivo), 'utf8');
+      if (mesaReal !== mesa) throw Error(`${comando}: pasta mesa/ fora do destino do pacote; esperado diretório regular dentro do pacote.`);
+      const origem = path.join(mesa, nome);
+      let st;
+      try {
+        st = fs.lstatSync(origem);
+      } catch (erro) {
+        if (/** @type {any} */ (erro)?.code === 'ENOENT') return {existe: false};
+        throw Error(`${comando}: metadados de ${JSON.stringify(nome)} falharam: ${/** @type {any} */ (erro)?.message || erro}.`);
+      }
+      if (st.isSymbolicLink()) throw Error(`${comando}: recebido ${JSON.stringify(nome)} como link simbólico; esperado arquivo regular em mesa/.`);
+      if (!st.isFile()) throw Error(`${comando}: recebido ${JSON.stringify(nome)}; esperado arquivo regular em mesa/.`);
+      if (st.size > MAX_LOJA_ADOCAO_BYTES) {
+        throw Error(`${comando}: ${JSON.stringify(nome)} excede o teto de ${MAX_LOJA_ADOCAO_BYTES} bytes; recusado sem ler o conteúdo.`);
+      }
+      let origemReal;
+      try {
+        origemReal = fs.realpathSync(origem);
+      } catch (erro) {
+        throw Error(`${comando}: caminho de ${JSON.stringify(nome)} indisponível: ${/** @type {any} */ (erro)?.message || erro}.`);
+      }
+      if (origemReal === mesaReal || !origemReal.startsWith(mesaReal + path.sep)) {
+        throw Error(`${comando}: ${JSON.stringify(nome)} fora de mesa/ do pacote; esperado arquivo dentro de mesa/.`);
+      }
+      const bytes = fs.readFileSync(origemReal);
+      if (bytes.length > MAX_LOJA_ADOCAO_BYTES) {
+        throw Error(`${comando}: ${JSON.stringify(nome)} excede o teto de ${MAX_LOJA_ADOCAO_BYTES} bytes; recusado sem ler o conteúdo.`);
+      }
+      return {existe: true, texto: bytes.toString('utf8')};
+    },
+    async conversaDentro(importId, arquivo) {
+      const resultado = resolverConversa(importId, arquivo, 'casca_adocao_conversa_dentro');
+      return resultado.ok === true;
+    },
+    async lerConversaPacote(importId, arquivo) {
+      const comando = 'casca_adocao_ler_conversa_pacote';
+      const resultado = resolverConversa(importId, arquivo, comando);
+      if (!resultado.ok) {
+        if (resultado.motivo === 'teto') {
+          throw Error(`${comando}: conversa ${JSON.stringify(arquivo)} excede o teto de ${MAX_CONVERSA_ADOCAO_BYTES} bytes; recusada sem ler o conteúdo.`);
+        }
+        throw Error(`${comando}: conversa fora da pasta do pacote (conversas/).`);
+      }
+      const bytes = fs.readFileSync(resultado.real);
+      if (bytes.length > MAX_CONVERSA_ADOCAO_BYTES) {
+        throw Error(`${comando}: conversa ${JSON.stringify(arquivo)} excede o teto de ${MAX_CONVERSA_ADOCAO_BYTES} bytes; recusada sem ler o conteúdo.`);
+      }
+      return bytes.toString('utf8');
     },
     async criarConversa(texto) {
       let descritor;
@@ -220,10 +345,22 @@ export function criarHostAdocaoNode({dirCasca, estado = criarEstadoAdocaoNode()}
  * (host acima), stores do runtime, config/estado em arquivo e stubs mínimos
  * que o boot do shim consulta. `extras` cobre o que cada teste/prova precisa
  * (pacote, escolher, barra…).
- * @param {{dirCasca: string, extras?: Record<string, (args?: any) => any>, estado?: ReturnType<typeof criarEstadoAdocaoNode>}} opcoes
+ * @param {{dirCasca: string, extras?: Record<string, (args?: any) => any>, estado?: ReturnType<typeof criarEstadoAdocaoNode>, estadoPacote?: ReturnType<typeof criarEstadoPacoteAdocaoNode>}} opcoes
  */
-export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criarEstadoAdocaoNode()}) {
-  const host = criarHostAdocaoNode({dirCasca, estado});
+export function criarFakeInvokeAdocaoNode({
+  dirCasca,
+  extras = {},
+  estado = criarEstadoAdocaoNode(),
+  estadoPacote = criarEstadoPacoteAdocaoNode(),
+}) {
+  const host = criarHostAdocaoNode({dirCasca, estado, estadoPacote});
+  const exigirArgsAdocao = (/** @type {string} */ comando, /** @type {any} */ args, /** @type {string[]} */ esperadas) => {
+    const chaves = Object.keys(args ?? {}).sort();
+    const alvo = [...esperadas].sort();
+    if (JSON.stringify(chaves) !== JSON.stringify(alvo)) {
+      throw Error(`${comando}: argumentos fora do contrato curado (recebido ${chaves.join(',') || 'vazio'}; esperado ${alvo.join(',')}).`);
+    }
+  };
   const controle = {
     falharConfigGravar: false,
     gravacoesConfig: /** @type {number} */ (0),
@@ -243,9 +380,15 @@ export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criar
         case 'casca_adocao_iniciar': await host.iniciar(); return null;
         case 'casca_adocao_ler_local': return host.lerLocal(args.nome);
         case 'casca_adocao_gravar_loja': await host.gravarLoja(args.nome, args.texto); return null;
-        case 'casca_adocao_ler_loja_pacote': return host.lerLojaPacote(args.destino, args.nome);
-        case 'casca_adocao_conversa_dentro': return host.conversaDentro(args.destino, args.arquivo);
-        case 'casca_adocao_ler_conversa_pacote': return host.lerConversaPacote(args.destino, args.arquivo);
+        case 'casca_adocao_ler_loja_pacote':
+          exigirArgsAdocao(comando, args, ['importId', 'nome']);
+          return host.lerLojaPacote(args.importId, args.nome);
+        case 'casca_adocao_conversa_dentro':
+          exigirArgsAdocao(comando, args, ['importId', 'arquivo']);
+          return host.conversaDentro(args.importId, args.arquivo);
+        case 'casca_adocao_ler_conversa_pacote':
+          exigirArgsAdocao(comando, args, ['importId', 'arquivo']);
+          return host.lerConversaPacote(args.importId, args.arquivo);
         case 'casca_adocao_criar_conversa': return host.criarConversa(args.texto);
         case 'casca_adocao_confirmar': await host.confirmar(); return null;
         case 'casca_adocao_desfazer': await host.desfazer(); return null;
@@ -255,7 +398,14 @@ export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criar
         default: throw Error(`comando de adoção fake inesperado: ${comando}`);
       }
     }
-    if (extras && Object.prototype.hasOwnProperty.call(extras, comando)) return extras[comando](args);
+    if (extras && Object.prototype.hasOwnProperty.call(extras, comando)) {
+      const resultado = await extras[comando](args);
+      if (comando === 'casca_pacote_importar'
+        && resultado && typeof resultado.importId === 'string' && typeof resultado.destination === 'string') {
+        host.registrarImport(resultado.importId, resultado.destination);
+      }
+      return resultado;
+    }
     switch (comando) {
       case 'casca_config':
         return {
@@ -414,7 +564,7 @@ export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criar
       default: return undefined;
     }
   };
-  return {invoke: invocar, host, estado, controle};
+  return {invoke: invocar, host, estado, estadoPacote, controle};
 }
 
 /**

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YNht/mfiHpNGRO6ljkz7Ma3AYHdv+37ltBdk2UfNGDU=' 'wasm-unsafe-eval' 'sha256-YNht/mfiHpNGRO6ljkz7Ma3AYHdv+37ltBdk2UfNGDU=' 'sha256-YNht/mfiHpNGRO6ljkz7Ma3AYHdv+37ltBdk2UfNGDU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5LJqRX/ue0DWgO/wDCM10DXk4VcjwJ1c1RL6+3gy2ww=' 'wasm-unsafe-eval' 'sha256-5LJqRX/ue0DWgO/wDCM10DXk4VcjwJ1c1RL6+3gy2ww=' 'sha256-5LJqRX/ue0DWgO/wDCM10DXk4VcjwJ1c1RL6+3gy2ww='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -34787,14 +34787,14 @@ async function adocaoPacoteResolverNotaStore(raw, raizes, host) {
  */
 async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', escreverConfiguracao = async () => {}}) {
   const curso = String(resultado?.courseId ?? cursoId ?? '');
-  const destino = typeof resultado?.destination === 'string' ? resultado.destination : '';
+  const importId = typeof resultado?.importId === 'string' ? resultado.importId : '';
   const raizes = [resultado?.materialsDir, resultado?.learningDir].filter((raiz) => typeof raiz === 'string' && raiz);
   /** @type {Array<{path: string, started: number, preview: any}>} */
   const sessoes = [];
   await host.iniciar();
   try {
     for (const nome of ADOCAO_LOJAS_ORDEM) {
-      const pacote = await host.lerLojaPacote(destino, nome);
+      const pacote = await host.lerLojaPacote(importId, nome);
       if (!pacote?.existe) continue;
       const antigo = await adocaoPacoteLerLocal(host, nome, idioma);
       const incoming = JSON.parse(String(pacote.texto ?? ''));
@@ -34812,13 +34812,13 @@ async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', escreve
     }
     for (const entrada of (Array.isArray(resultado?.record?.conversations) ? resultado.record.conversations : [])) {
       const arquivo = typeof entrada?.file === 'string' ? entrada.file : String(entrada?.file ?? '');
-      if ((await host.conversaDentro(destino, arquivo)) !== true) {
-        throw Error(adocaoPacoteMensagem(idioma, 'err.pkg.sessionOutside', {received: descreverRecebidoFiel(entrada?.file)}));
-      }
       /* Só transcrição (#79): sessão do Pi já chegou como transcrição Claude;
          nenhum JSONL do autor vira sessão viva aqui. */
       if (entrada?.engine !== 'claude' && entrada?.engine !== 'opencode') continue;
-      const registro = JSON.parse(await host.lerConversaPacote(destino, arquivo));
+      if ((await host.conversaDentro(importId, arquivo)) !== true) {
+        throw Error(adocaoPacoteMensagem(idioma, 'err.pkg.sessionOutside', {received: descreverRecebidoFiel(entrada?.file)}));
+      }
+      const registro = JSON.parse(await host.lerConversaPacote(importId, arquivo));
       const base = criarConversaNativa({engine: entrada.engine, courseId: curso});
       const nomeConversa = `${base.engine}-${base.id}.json`;
       /* `createNativeConversation` publica o descritor vazio primeiro, como a
@@ -34874,12 +34874,12 @@ function hostAdocaoTauri(invoke) {
     gravarLoja: async (/** @type {string} */ nome, /** @type {string} */ texto) => {
       await invoke('casca_adocao_gravar_loja', {nome, texto});
     },
-    lerLojaPacote: (/** @type {string} */ destino, /** @type {string} */ nome) =>
-      invoke('casca_adocao_ler_loja_pacote', {destino, nome}),
-    conversaDentro: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
-      invoke('casca_adocao_conversa_dentro', {destino, arquivo}),
-    lerConversaPacote: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
-      invoke('casca_adocao_ler_conversa_pacote', {destino, arquivo}),
+    lerLojaPacote: (/** @type {string} */ importId, /** @type {string} */ nome) =>
+      invoke('casca_adocao_ler_loja_pacote', {importId, nome}),
+    conversaDentro: (/** @type {string} */ importId, /** @type {string} */ arquivo) =>
+      invoke('casca_adocao_conversa_dentro', {importId, arquivo}),
+    lerConversaPacote: (/** @type {string} */ importId, /** @type {string} */ arquivo) =>
+      invoke('casca_adocao_ler_conversa_pacote', {importId, arquivo}),
     criarConversa: (/** @type {string} */ texto) => invoke('casca_adocao_criar_conversa', {texto}),
     gravarAnexo: (/** @type {string} */ nome, /** @type {string} */ anexo, /** @type {string} */ base64) =>
       invoke('casca_conversa_anexo_gravar', {nome, anexo, base64}),

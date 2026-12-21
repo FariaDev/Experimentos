@@ -143,14 +143,14 @@ async function adocaoPacoteResolverNotaStore(raw, raizes, host) {
  */
 export async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', escreverConfiguracao = async () => {}}) {
   const curso = String(resultado?.courseId ?? cursoId ?? '');
-  const destino = typeof resultado?.destination === 'string' ? resultado.destination : '';
+  const importId = typeof resultado?.importId === 'string' ? resultado.importId : '';
   const raizes = [resultado?.materialsDir, resultado?.learningDir].filter((raiz) => typeof raiz === 'string' && raiz);
   /** @type {Array<{path: string, started: number, preview: any}>} */
   const sessoes = [];
   await host.iniciar();
   try {
     for (const nome of ADOCAO_LOJAS_ORDEM) {
-      const pacote = await host.lerLojaPacote(destino, nome);
+      const pacote = await host.lerLojaPacote(importId, nome);
       if (!pacote?.existe) continue;
       const antigo = await adocaoPacoteLerLocal(host, nome, idioma);
       const incoming = JSON.parse(String(pacote.texto ?? ''));
@@ -168,13 +168,13 @@ export async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', 
     }
     for (const entrada of (Array.isArray(resultado?.record?.conversations) ? resultado.record.conversations : [])) {
       const arquivo = typeof entrada?.file === 'string' ? entrada.file : String(entrada?.file ?? '');
-      if ((await host.conversaDentro(destino, arquivo)) !== true) {
-        throw Error(adocaoPacoteMensagem(idioma, 'err.pkg.sessionOutside', {received: descreverRecebidoFiel(entrada?.file)}));
-      }
       /* Só transcrição (#79): sessão do Pi já chegou como transcrição Claude;
          nenhum JSONL do autor vira sessão viva aqui. */
       if (entrada?.engine !== 'claude' && entrada?.engine !== 'opencode') continue;
-      const registro = JSON.parse(await host.lerConversaPacote(destino, arquivo));
+      if ((await host.conversaDentro(importId, arquivo)) !== true) {
+        throw Error(adocaoPacoteMensagem(idioma, 'err.pkg.sessionOutside', {received: descreverRecebidoFiel(entrada?.file)}));
+      }
+      const registro = JSON.parse(await host.lerConversaPacote(importId, arquivo));
       const base = criarConversaNativa({engine: entrada.engine, courseId: curso});
       const nomeConversa = `${base.engine}-${base.id}.json`;
       /* `createNativeConversation` publica o descritor vazio primeiro, como a
@@ -230,12 +230,12 @@ export function hostAdocaoTauri(invoke) {
     gravarLoja: async (/** @type {string} */ nome, /** @type {string} */ texto) => {
       await invoke('casca_adocao_gravar_loja', {nome, texto});
     },
-    lerLojaPacote: (/** @type {string} */ destino, /** @type {string} */ nome) =>
-      invoke('casca_adocao_ler_loja_pacote', {destino, nome}),
-    conversaDentro: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
-      invoke('casca_adocao_conversa_dentro', {destino, arquivo}),
-    lerConversaPacote: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
-      invoke('casca_adocao_ler_conversa_pacote', {destino, arquivo}),
+    lerLojaPacote: (/** @type {string} */ importId, /** @type {string} */ nome) =>
+      invoke('casca_adocao_ler_loja_pacote', {importId, nome}),
+    conversaDentro: (/** @type {string} */ importId, /** @type {string} */ arquivo) =>
+      invoke('casca_adocao_conversa_dentro', {importId, arquivo}),
+    lerConversaPacote: (/** @type {string} */ importId, /** @type {string} */ arquivo) =>
+      invoke('casca_adocao_ler_conversa_pacote', {importId, arquivo}),
     criarConversa: (/** @type {string} */ texto) => invoke('casca_adocao_criar_conversa', {texto}),
     gravarAnexo: (/** @type {string} */ nome, /** @type {string} */ anexo, /** @type {string} */ base64) =>
       invoke('casca_conversa_anexo_gravar', {nome, anexo, base64}),

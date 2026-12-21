@@ -429,4 +429,75 @@ mod testes {
             "casca_copia_config_gravar sem guarda de remetente"
         );
     }
+
+    #[test]
+    fn comandos_da_f5_chamam_guarda_como_primeira_instrucao_e_nao_recebem_destino_livre() {
+        let adocao = include_str!("adocao.rs");
+        for (comando, campo_extra) in [
+            ("casca_adocao_ler_loja_pacote", "nome"),
+            ("casca_adocao_conversa_dentro", "arquivo"),
+            ("casca_adocao_ler_conversa_pacote", "arquivo"),
+        ] {
+            let inicio = adocao
+                .find(&format!("pub fn {comando}("))
+                .unwrap_or_else(|| panic!("comando {comando} ausente em adocao.rs"));
+            let assinatura_fim = adocao[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or(adocao.len());
+            let assinatura = &adocao[inicio..assinatura_fim];
+            assert!(
+                assinatura.contains("estado_pacote: tauri::State<'_, EstadoPacote>"),
+                "{comando}: sem EstadoPacote do host: {assinatura}"
+            );
+            assert!(assinatura.contains("webview"), "{comando}: sem webview: {assinatura}");
+            assert!(assinatura.contains("import_id: String"), "{comando}: sem import_id: {assinatura}");
+            assert!(
+                assinatura.contains(&format!("{campo_extra}: String")),
+                "{comando}: sem {campo_extra}: {assinatura}"
+            );
+            assert!(
+                !assinatura.contains("destino"),
+                "{comando}: assinatura ainda aceita destino livre: {assinatura}"
+            );
+            let abre = inicio
+                + adocao[inicio..]
+                    .find('{')
+                    .expect("corpo do comando sem chave");
+            let guarda = format!("crate::remetente::garantir_remetente(&webview, \"{comando}\")?;");
+            let pos_guarda = adocao[abre + 1..]
+                .find(&guarda)
+                .map(|i| abre + 1 + i)
+                .unwrap_or_else(|| panic!("{comando}: sem {guarda}"));
+            let antes_da_guarda = &adocao[abre + 1..pos_guarda];
+            assert!(
+                antes_da_guarda.trim().is_empty(),
+                "{comando}: a guarda de remetente deve ser a primeira instrução; veio antes: {antes_da_guarda:?}"
+            );
+        }
+        for (funcao, esperados) in [
+            ("ler_loja_pacote", vec!["estado_pacote: &EstadoPacote", "import_id: &str", "nome: &str"]),
+            ("conversa_dentro", vec!["estado_pacote: &EstadoPacote", "import_id: &str", "arquivo: &str"]),
+            ("ler_conversa_pacote", vec!["estado_pacote: &EstadoPacote", "import_id: &str", "arquivo: &str"]),
+        ] {
+            let inicio = adocao
+                .find(&format!("pub(crate) fn {funcao}("))
+                .unwrap_or_else(|| panic!("núcleo {funcao} ausente em adocao.rs"));
+            let assinatura_fim = adocao[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or(adocao.len());
+            let assinatura = &adocao[inicio..assinatura_fim];
+            assert!(
+                !assinatura.contains("destino: &str"),
+                "{funcao}: núcleo ainda aceita destino livre: {assinatura}"
+            );
+            for esperado in esperados {
+                assert!(
+                    assinatura.contains(esperado),
+                    "{funcao}: assinatura sem {esperado}: {assinatura}"
+                );
+            }
+        }
+    }
 }
