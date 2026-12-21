@@ -90,6 +90,90 @@ test('anti-loopback listener: controle positivo e vazamento contam separados', a
   }
 });
 
+test('anti-loopback diagnóstico: separa request HTTP de TCP cru sem bytes e com bytes não-HTTP', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    const resposta = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(resposta.status, 200);
+    await resposta.text();
+    const idsAposHttp = new Set(listener.diagnosticos().map((item) => item.id));
+
+    const conectar = () => new Promise((resolve, reject) => {
+      const conexao = net.connect({host: '127.0.0.1', port: listener.porta});
+      conexao.once('connect', () => resolve(conexao));
+      conexao.once('error', reject);
+    });
+
+    const preconexao = await conectar();
+    await esperarAte(
+      () => listener.diagnosticos().some((item) => !idsAposHttp.has(item.id) && !item.classificadoHttp && item.bytesRecebidos === 0),
+      'conexão TCP sem bytes aceita e diagnosticada',
+    );
+    preconexao.destroy();
+    await esperarAte(
+      () => listener.diagnosticos().some((item) => !idsAposHttp.has(item.id) && item.fechadoSemBytes),
+      'conexão TCP sem bytes fechada',
+    );
+
+    const idsAntesCru = new Set(listener.diagnosticos().map((item) => item.id));
+    const cruComBytes = await conectar();
+    cruComBytes.write('x');
+    await esperarAte(
+      () => listener.diagnosticos().some((item) => !idsAntesCru.has(item.id) && !item.classificadoHttp && item.bytesRecebidos > 0),
+      'bytes crus diagnosticados sem virar request HTTP',
+    );
+    cruComBytes.destroy();
+    await esperarAte(
+      () => listener.diagnosticos().some((item) => !idsAntesCru.has(item.id) && item.fechado && item.bytesRecebidos > 0),
+      'conexão TCP crua fechada',
+    );
+
+    const diagnosticos = listener.diagnosticos();
+    const http = diagnosticos.find((item) => item.classificadoHttp);
+    assert.ok(http, 'request HTTP real diagnosticado');
+    assert.equal(http.metodo, 'GET');
+    assert.equal(http.caminho, CAMINHO_CONTROLE_ANTILOOPBACK);
+    assert.equal(http.host, `127.0.0.1:${listener.porta}`);
+    assert.ok(http.remoto.startsWith('127.0.0.1:'), http.remoto);
+    assert.ok(
+      http.primeirosBytesHex.startsWith(Buffer.from(`GET ${CAMINHO_CONTROLE_ANTILOOPBACK} HTTP/1.1`).toString('hex')),
+      http.primeirosBytesHex,
+    );
+    assert.ok(http.primeirosBytesTexto.startsWith(`GET ${CAMINHO_CONTROLE_ANTILOOPBACK} HTTP/1.1\\r\\n`), http.primeirosBytesTexto);
+    assert.equal(http.fechadoSemBytes, false);
+    assert.equal(http.situacao, 'http-classificado');
+    assert.equal(http.pedidos.length >= 1, true);
+    assert.equal(http.pedidos[0].metodo, 'GET');
+    assert.equal(http.pedidos[0].caminho, CAMINHO_CONTROLE_ANTILOOPBACK);
+    assert.equal(http.pedidos[0].host, `127.0.0.1:${listener.porta}`);
+    assert.equal(http.cabecalhos.host, `127.0.0.1:${listener.porta}`);
+
+    const semBytes = diagnosticos.find((item) => !idsAposHttp.has(item.id) && item.fechadoSemBytes);
+    assert.ok(semBytes, 'connect TCP sem bytes diagnosticado');
+    assert.equal(semBytes.classificadoHttp, false);
+    assert.equal(semBytes.bytesRecebidos, 0);
+    assert.equal(semBytes.primeirosBytesHex, '');
+    assert.equal(semBytes.primeirosBytesTexto, '');
+    assert.equal(semBytes.metodo, null);
+    assert.equal(semBytes.caminho, null);
+    assert.equal(semBytes.host, null);
+    assert.equal(semBytes.situacao, 'tcp-sem-bytes');
+    assert.ok(semBytes.remoto.startsWith('127.0.0.1:'), semBytes.remoto);
+
+    const cru = diagnosticos.find((item) => !idsAntesCru.has(item.id));
+    assert.ok(cru, 'socket cru com bytes diagnosticado');
+    assert.equal(cru.classificadoHttp, false);
+    assert.equal(cru.bytesRecebidos, 1);
+    assert.equal(cru.primeirosBytesHex, '78');
+    assert.equal(cru.primeirosBytesTexto, 'x');
+    assert.equal(cru.fechado, true);
+    assert.equal(cru.fechadoSemBytes, false);
+    assert.equal(cru.situacao, 'tcp-com-bytes-nao-http');
+  } finally {
+    await listener.fechar();
+  }
+});
+
 test('anti-loopback alvos: forma do wry por plataforma, válido e evil com/sem porta', () => {
   const posix = alvosAntiLoopback(49152, {windows: false});
   const posixUrls = posix.map((alvo) => alvo.url).join('\n');
