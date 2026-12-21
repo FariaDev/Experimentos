@@ -496,7 +496,6 @@ pub(crate) fn restaurar_em(dir_host: &Path, token: &str) -> Result<(), String> {
             )
         })?;
         if arquivo.get("existed").and_then(Value::as_bool) == Some(true) {
-            let backup_rel = backup_do_rotulo(rotulo);
             let backup = backups_dir.join(rotulo);
             let nome_arquivo = caminho
                 .file_name()
@@ -504,7 +503,7 @@ pub(crate) fn restaurar_em(dir_host: &Path, token: &str) -> Result<(), String> {
                 .unwrap_or_default();
             if !eh_pasta_comum(&backups_dir) || !eh_arquivo_comum(&backup) {
                 return Err(format!(
-                    "backup ausente de {nome_arquivo}: esperado arquivo em {backup_rel}"
+                    "backup ausente de {nome_arquivo}: esperado arquivo em {rotulo}"
                 ));
             }
             let meta_backup = std::fs::symlink_metadata(&backup).map_err(|e| {
@@ -565,6 +564,12 @@ pub(crate) fn restaurar_em(dir_host: &Path, token: &str) -> Result<(), String> {
                 Ok(meta) if meta.file_type().is_symlink() => {
                     return Err(format!(
                         "{comando}: apagar {} (criado na transação) recusado: é um link simbólico.",
+                        caminho.display()
+                    ));
+                }
+                Ok(meta) if !meta.is_file() => {
+                    return Err(format!(
+                        "{comando}: apagar {} (criado na transação) recusado: não é arquivo comum.",
                         caminho.display()
                     ));
                 }
@@ -1078,7 +1083,7 @@ mod testes {
                 "rotulo": "desk", "caminho": bom_estado.as_str(), "existed": true, "backup": "backups/config",
             }])),
             ("backup absoluto", serde_json::json!([{
-                "rotulo": "desk", "caminho": bom_estado.as_str(), "existed": true, "backup": fora_estado.as_str(),
+                "rotulo": "desk", "caminho": bom_estado.as_str(), "existed": true, "backup": mau_estado.as_str(),
             }])),
             ("caminho fora do host", serde_json::json!([{
                 "rotulo": "desk", "caminho": mau_estado.as_str(), "existed": false, "backup": null,
@@ -1317,6 +1322,24 @@ mod testes {
         assert!(erro.contains("backup ausente"), "{erro}");
         assert_eq!(std::fs::read(&host_config).unwrap(), b"config atual 4");
         std::fs::remove_dir_all(&fora).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn restaurar_existed_false_recusa_nao_arquivo_comum() {
+        let casca = tempfile::tempdir().unwrap();
+        let host = casca.path();
+        let token = "4444444444444444";
+        abrir_em(host, token, &[rotulo("desk")], registro_sintetico()).unwrap();
+        let alvo = host.join("estado.json");
+        let listener = std::os::unix::net::UnixListener::bind(&alvo).unwrap();
+        let erro = restaurar_em(host, token).unwrap_err();
+        assert!(erro.contains("não é arquivo comum"), "{erro}");
+        assert!(
+            alvo.symlink_metadata().is_ok(),
+            "socket do host não pode ser removido por existed=false"
+        );
+        drop(listener);
     }
 
     #[test]
