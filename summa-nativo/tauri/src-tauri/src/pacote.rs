@@ -2449,6 +2449,50 @@ mod testes_pacote {
     }
 
     #[test]
+    fn exportar_curso_descoberto_ignora_entrada_stale_do_config() {
+        let base = dir_temp_canonico("exportar-stale");
+        let host = base.join("host");
+        let vault = base.join("vault");
+        let descoberto = vault.join("Courses").join("Materia");
+        let stale = base.join("antigo").join("Materia");
+        let backup = base.join("backup");
+        for dir in [&host, &descoberto, &backup] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(descoberto.join("_state.md"), "---\ncourse: Materia\n---\n").unwrap();
+        std::fs::write(descoberto.join("aula.md"), b"# Aula descoberta\n").unwrap();
+        assert!(!stale.exists(), "entrada stale do config sem pasta no disco");
+        escrever_config_casca(
+            &host,
+            json!({
+                "vaultPath": vault.to_string_lossy(),
+                "courses": [{"id": "Materia", "name": "Matéria", "path": stale.to_string_lossy()}]
+            }),
+        );
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &backup).is_some());
+        let saida = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup.to_str().unwrap(),
+            "Materia",
+            "Materia",
+            false,
+        )
+        .expect("exporta a matéria descoberta apesar da entrada stale");
+        let arquivo = PathBuf::from(saida["file"].as_str().unwrap());
+        let aberto = abrir_pacote(&std::fs::read(&arquivo).unwrap()).unwrap();
+        assert_eq!(aberto.manifesto["course"]["name"], json!("Matéria"));
+        assert_eq!(aberto.manifesto["course"]["sourceId"], json!("Materia"));
+        assert_eq!(
+            aberto.manifesto["source"]["materialsDir"],
+            json!(descoberto.to_string_lossy())
+        );
+        assert_eq!(aberto.manifesto["features"]["materials"], json!(true));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn exportar_recusa_curso_desconhecido_mesa_free_vazio_e_pasta_fora_da_allowlist() {
         let base = dir_temp_canonico("exportar-negativas");
         let host = base.join("host");
