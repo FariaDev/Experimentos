@@ -630,7 +630,11 @@ anote qualquer desvio com foto curta.
     fechar; no Windows sem “Tauri App” no título da lateral. Diferenças
     já registradas e pendências de reteste em
     `../tauri/RESULTADO-LEITORES-DE-TELA.md` e na nota do item no
-    `PARIDADE.md`.
+    `PARIDADE.md`. Decisão do Duet 20/12 (`L1160`/`#1148`): a divergência
+    de Orca/WebKitGTK é bug upstream WebKit `#318228`; **não** usar
+    contorno `no-haspopup`; o reteste de leitor de tela fica neste passo
+    do Roteiro (o item L1167 fecha pelo resto: relink `#1148` + regime
+    clássico + PNG).
 20. **Atualizador em produção — passo final do Lucas** (Duet 18/12; não
     automatizar mais): use o comando único do passo 17 com endpoint
     HTTPS real, chave pública (`.pub`) e chave privada de produção fora
@@ -668,6 +672,20 @@ anote qualquer desvio com foto curta.
     (45,45,45, como na 1.5.3), com título e botões legíveis, sem mudar o tema
     de dentro do app; volte para Claro e a faixa fica branca, com a linha fina
     embaixo. O modo claro já foi conferido por captura (`23bf5a19`).
+
+24. **Configurações — regime clássico da barra de rolagem (macOS) — passo
+    final do Lucas** (Onda 0; item L1167): com mouse conectado ou em
+    Ajustes → Aparência → “Mostrar barras de rolagem: Sempre” (regime
+    clássico, barra fixa ~11 px; reverter a preferência ao fim), abra
+    Configurações nas seções que rolam (Aparência e Pastas) nos dois temas
+    (claro/escuro), janela no tamanho de prova (1191×763 ou equivalente) e
+    compare com a 1.5.3 lado a lado; esperado: sem deslocamento >1 px nos
+    controles ancorados à direita entre fiel e porte, inclusive com
+    viewport ±1 px (a compensação condicional
+    `ajustarLarguraCorpoConfig`/`shim-boot.mjs:1706` usa o respiro medido;
+    ver `PARIDADE.md:1181-1214` e `../tauri/RESULTADO-CONFIG-SCROLL-DX.md`).
+    Registrar foto/medida e devolver a preferência; sem essa prova o item
+    L1167 segue `[~]`.
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 
