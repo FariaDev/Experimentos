@@ -15,6 +15,7 @@ import {LOJAS_ADOCAO, criarFakeInvokeAdocaoNode, subirShimAdocaoNode} from './ap
 const RELOGIO = 1700000000000;
 const CONVERSA_CLAUDE_ID = '11111111-1111-4111-8111-111111111111';
 const CONVERSA_OPENCODE_ID = '22222222-2222-4222-8222-222222222222';
+const IMPORT_ID = '0123456789abcdef0123456789abcdef';
 
 function baseTemporaria(rotulo) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), `summa-adocao-${rotulo}-`));
@@ -103,7 +104,8 @@ function montarPacote({base, cursoId = 'materia-nova-1', nomePasta = 'Importada'
     messages: [{role: 'user', content: conteudoUsuario}],
   });
   const resultado = {
-    imported: true, destination: destino, courseId: cursoId, materialsDir, learningDir, storeDir, conversationsDir,
+    imported: true, destination: destino, courseId: cursoId, importId: IMPORT_ID,
+    materialsDir, learningDir, storeDir, conversationsDir,
     files: 6,
     record: {
       format: 1, courseId: cursoId,
@@ -176,6 +178,7 @@ test('shim real: adoção instala os quatro stores, conversa em transcrição, e
     const {desk, fake, escolhas, invocacoesPacote} = await subir({sufixo: 'sucesso', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
     const importado = await desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta});
     assert.equal(importado.courseId, 'materia-nova-1');
+    assert.equal(importado.importId, IMPORT_ID, 'importId do host segue no resultado da adoção');
     assert.equal(escolhas.find((e) => e.tipo === 'pasta-criar')?.campo, 'backup');
     assert.equal(escolhas.find((e) => e.tipo === 'mesa-materia')?.campo, 'pacote');
     assert.ok(invocacoesPacote.some(([tipo]) => tipo === 'importar'), 'importar invocou o Rust');

@@ -22,6 +22,7 @@ const ERRO_CONFIG = 'falha sintética ao gravar a configuração';
 const CURSO = 'materia-prova-1';
 const ORIGEM = 'origem-prova-1';
 const RELOGIO = 1700000000000;
+const IMPORT_ID_PROVA = '0123456789abcdef0123456789abcdef';
 const CLAUDE_ID = '11111111-1111-4111-8111-111111111111';
 const OPENCODE_ID = '22222222-2222-4222-8222-222222222222';
 const EXISTENTE_ID = '44444444-4444-4444-8444-444444444444';
@@ -245,7 +246,7 @@ async function montarPort(/** @type {{base: string, rtPort: string, resultado: a
       },
       conversations: [], courseId: resultado.courseId,
     }),
-    casca_pacote_importar: () => resultado,
+    casca_pacote_importar: () => ({...resultado, importId: IMPORT_ID_PROVA}),
     casca_copia_config_ler: () => ({}), casca_copia_listar: () => [], casca_copia_status_ler: () => ({}),
     casca_copia_atividade: () => 0,
   };

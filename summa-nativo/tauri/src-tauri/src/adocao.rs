@@ -14,14 +14,20 @@
 //! `resume.json` ficam na raiz do runtime; as conversas nativas continuam em
 //! `conversations/(claude|opencode)-<uuid>.json`.
 
+use crate::pacote::EstadoPacote;
 use serde::Serialize;
 use serde_json::Value;
 use std::fs;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
 pub const LOJAS: [&str; 4] = ["review.json", "bookmarks.json", "resume.json", "pdf-notes.json"];
 pub const MAX_LOJA_BYTES: usize = 8 * 1024 * 1024;
+/// Teto da conversa lida do pacote importado para adoção (descritor JSON de
+/// transcrição). 64 MiB cobre o teto de exportação do porte (32 MiB no
+/// descritor, `entradas_conversas`) e entradas de zip aceitas no import.
+pub const MAX_CONVERSA_PACOTE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct LeituraLocal {
@@ -253,36 +259,195 @@ pub(crate) fn criar_conversa(
     })
 }
 
-/// Lê uma loja do pacote importado em `<destino>/mesa/<nome>` (a partição do
-/// import); ausente é `existe: false`, como o `existsSync` fiel.
-pub(crate) fn ler_loja_pacote(destino: &str, nome: &str) -> Result<LeituraPacote, String> {
-    if !nome_valido(nome) {
+fn import_id_valido(import_id: &str) -> bool {
+    import_id.len() == 32
+        && import_id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Resolve o destino canônico do import pelo token opaco do host. Formato
+/// inválido ou id desconhecido falham fechado sem tocar no disco.
+fn resolver_destino_pacote(
+    estado_pacote: &EstadoPacote,
+    import_id: &str,
+    comando: &str,
+) -> Result<PathBuf, String> {
+    if !import_id_valido(import_id) {
         return Err(format!(
-            "casca_adocao_ler_loja_pacote: recebido nome {nome:?}; esperado um de {LOJAS:?}."
+            "{comando}: importId inválido; esperado 32 caracteres hexadecimais minúsculos."
         ));
     }
-    let base = crate::copia::caminho_absoluto_texto(destino, "destino do pacote")?;
-    let origem = base.join("mesa").join(nome);
-    match fs::metadata(&origem) {
-        Err(_) => Ok(LeituraPacote {
-            existe: false,
-            texto: None,
-        }),
-        Ok(meta) => {
-            if !meta.is_file() {
-                return Err(format!(
-                    "casca_adocao_ler_loja_pacote: recebido {nome:?}; esperado arquivo regular em mesa/."
-                ));
-            }
-            let bytes = fs::read(&origem).map_err(|e| {
-                format!("casca_adocao_ler_loja_pacote: leitura de {nome:?} falhou: {e}.")
-            })?;
-            Ok(LeituraPacote {
-                existe: true,
-                texto: Some(String::from_utf8_lossy(&bytes).into_owned()),
+    let destino = estado_pacote.destino_do_import(import_id).ok_or_else(|| {
+        format!(
+            "{comando}: importId desconhecido; esperado o importId devolvido por casca_pacote_importar."
+        )
+    })?;
+    let base = PathBuf::from(&destino);
+    if !base.is_absolute() {
+        return Err(format!(
+            "{comando}: destino registrado inválido; esperado caminho absoluto."
+        ));
+    }
+    crate::caminho::canonico(&base)
+        .map_err(|e| format!("{comando}: destino do import indisponível: {e}."))
+}
+
+fn dentro_de(base: &Path, alvo: &Path) -> bool {
+    alvo != base && alvo.starts_with(base)
+}
+
+/// Lê um arquivo regular já canonicalizado com teto antes e depois da
+/// leitura; um arquivo maior que o teto é recusado sem abrir/ler o corpo.
+fn ler_arquivo_com_teto(
+    caminho: &Path,
+    maximo: usize,
+    comando: &str,
+    rotulo: &str,
+) -> Result<Vec<u8>, String> {
+    let meta = fs::symlink_metadata(caminho).map_err(|e| {
+        format!("{comando}: metadados de {rotulo:?} falharam: {e}.")
+    })?;
+    if meta.file_type().is_symlink() {
+        return Err(format!(
+            "{comando}: recebido {rotulo:?} como link simbólico; esperado arquivo regular."
+        ));
+    }
+    if !meta.is_file() {
+        return Err(format!(
+            "{comando}: recebido {rotulo:?}; esperado arquivo regular."
+        ));
+    }
+    if meta.len() > maximo as u64 {
+        return Err(format!(
+            "{comando}: {rotulo:?} excede o teto de {maximo} bytes; recusado sem ler o conteúdo."
+        ));
+    }
+    let mut arquivo = fs::File::open(caminho).map_err(|e| {
+        format!("{comando}: leitura de {rotulo:?} falhou: {e}.")
+    })?;
+    let meta_aberto = arquivo.metadata().map_err(|e| {
+        format!("{comando}: metadados de {rotulo:?} falharam: {e}.")
+    })?;
+    if !meta_aberto.is_file() {
+        return Err(format!(
+            "{comando}: recebido {rotulo:?}; esperado arquivo regular."
+        ));
+    }
+    if meta_aberto.len() > maximo as u64 {
+        return Err(format!(
+            "{comando}: {rotulo:?} excede o teto de {maximo} bytes; recusado sem ler o conteúdo."
+        ));
+    }
+    let mut bytes = Vec::with_capacity(meta_aberto.len() as usize);
+    (&mut arquivo)
+        .take(maximo as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{comando}: leitura de {rotulo:?} falhou: {e}."))?;
+    if bytes.len() > maximo {
+        return Err(format!(
+            "{comando}: {rotulo:?} excede o teto de {maximo} bytes; recusado sem ler o conteúdo."
+        ));
+    }
+    Ok(bytes)
+}
+
+/// Lê uma loja do pacote importado em `<destino>/mesa/<nome>` (a partição do
+/// import), com o destino resolvido pelo `importId` do host; ausente é
+/// `existe: false`, como o `existsSync` fiel.
+pub(crate) fn ler_loja_pacote(
+    estado_pacote: &EstadoPacote,
+    import_id: &str,
+    nome: &str,
+) -> Result<LeituraPacote, String> {
+    let comando = "casca_adocao_ler_loja_pacote";
+    if !nome_valido(nome) {
+        return Err(format!(
+            "{comando}: recebido nome {nome:?}; esperado um de {LOJAS:?}."
+        ));
+    }
+    let base = resolver_destino_pacote(estado_pacote, import_id, comando)?;
+    let mesa_dir = base.join("mesa");
+    match fs::symlink_metadata(&mesa_dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(LeituraPacote {
+                existe: false,
+                texto: None,
             })
         }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: metadados de mesa/ falharam: {e}."
+            ))
+        }
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(format!(
+                "{comando}: recebido mesa/ como link simbólico; esperado diretório dentro do pacote."
+            ))
+        }
+        Ok(meta) if !meta.is_dir() => {
+            return Err(format!(
+                "{comando}: recebido mesa/ ocupado por algo que não é diretório."
+            ))
+        }
+        Ok(_) => {}
     }
+    let mesa_canon = crate::caminho::canonico(&mesa_dir).map_err(|e| {
+        format!("{comando}: pasta mesa/ indisponível: {e}.")
+    })?;
+    if mesa_canon != mesa_dir {
+        return Err(format!(
+            "{comando}: pasta mesa/ fora do destino do pacote; esperado diretório regular dentro do pacote."
+        ));
+    }
+    let origem = mesa_dir.join(nome);
+    let meta = match fs::symlink_metadata(&origem) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(LeituraPacote {
+                existe: false,
+                texto: None,
+            })
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: metadados de {nome:?} falharam: {e}."
+            ))
+        }
+        Ok(meta) => meta,
+    };
+    if meta.file_type().is_symlink() {
+        return Err(format!(
+            "{comando}: recebido {nome:?} como link simbólico; esperado arquivo regular em mesa/."
+        ));
+    }
+    if !meta.is_file() {
+        return Err(format!(
+            "{comando}: recebido {nome:?}; esperado arquivo regular em mesa/."
+        ));
+    }
+    if meta.len() > MAX_LOJA_BYTES as u64 {
+        return Err(format!(
+            "{comando}: {nome:?} excede o teto de {MAX_LOJA_BYTES} bytes; recusado sem ler o conteúdo."
+        ));
+    }
+    let origem_canon = crate::caminho::canonico(&origem).map_err(|e| {
+        format!("{comando}: caminho de {nome:?} indisponível: {e}.")
+    })?;
+    if !dentro_de(&mesa_canon, &origem_canon) {
+        return Err(format!(
+            "{comando}: {nome:?} fora de mesa/ do pacote; esperado arquivo dentro de mesa/."
+        ));
+    }
+    let bytes = ler_arquivo_com_teto(
+        &origem_canon,
+        MAX_LOJA_BYTES,
+        comando,
+        nome,
+    )?;
+    Ok(LeituraPacote {
+        existe: true,
+        texto: Some(String::from_utf8_lossy(&bytes).into_owned()),
+    })
 }
 
 fn normalizar_lexico(caminho: &Path) -> PathBuf {
@@ -360,32 +525,108 @@ pub(crate) fn dentro_raizes(caminho: &str, raizes: &[String]) -> bool {
     })
 }
 
+enum CandidatoConversa {
+    Valido(PathBuf),
+    Fora,
+    AcimaDoTeto,
+}
+
 /// `path.resolve(result.destination, entry.file)` dentro de
-/// `path.resolve(result.conversationsDir) + path.sep`.
-pub(crate) fn conversa_dentro(destino: &str, arquivo: &str) -> Result<bool, String> {
-    let base = crate::copia::caminho_absoluto_texto(destino, "destino do pacote")?;
+/// `path.resolve(result.conversationsDir) + path.sep`, com canonicalização
+/// real de `conversas/` e do candidato, recusa de link simbólico e teto.
+fn resolver_candidato_conversa(
+    estado_pacote: &EstadoPacote,
+    import_id: &str,
+    arquivo: &str,
+    comando: &str,
+) -> Result<CandidatoConversa, String> {
+    let base = resolver_destino_pacote(estado_pacote, import_id, comando)?;
+    if Path::new(arquivo).is_absolute() || eh_absoluto_node(arquivo) {
+        return Ok(CandidatoConversa::Fora);
+    }
     let base_texto = base.to_string_lossy().into_owned();
     let fonte = resolver_node(&base_texto, arquivo);
     let conversas = resolver_node(&base_texto, "conversas");
-    Ok(fonte != conversas && fonte.starts_with(&conversas))
+    if fonte == conversas || !fonte.starts_with(&conversas) {
+        return Ok(CandidatoConversa::Fora);
+    }
+    let conversas_dir = base.join("conversas");
+    match fs::symlink_metadata(&conversas_dir) {
+        Ok(meta) if !meta.file_type().is_symlink() && meta.is_dir() => {}
+        _ => return Ok(CandidatoConversa::Fora),
+    }
+    let Ok(conversas_canon) = crate::caminho::canonico(&conversas_dir) else {
+        return Ok(CandidatoConversa::Fora);
+    };
+    if conversas_canon != conversas_dir {
+        return Ok(CandidatoConversa::Fora);
+    }
+    let meta = match fs::symlink_metadata(&fonte) {
+        Ok(meta) => meta,
+        Err(_) => return Ok(CandidatoConversa::Fora),
+    };
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Ok(CandidatoConversa::Fora);
+    }
+    if meta.len() > MAX_CONVERSA_PACOTE_BYTES as u64 {
+        return Ok(CandidatoConversa::AcimaDoTeto);
+    }
+    let Ok(canon) = crate::caminho::canonico(&fonte) else {
+        return Ok(CandidatoConversa::Fora);
+    };
+    if !dentro_de(&conversas_canon, &canon) {
+        return Ok(CandidatoConversa::Fora);
+    }
+    let Ok(meta_canon) = fs::symlink_metadata(&canon) else {
+        return Ok(CandidatoConversa::Fora);
+    };
+    if meta_canon.file_type().is_symlink() || !meta_canon.is_file() {
+        return Ok(CandidatoConversa::Fora);
+    }
+    if meta_canon.len() > MAX_CONVERSA_PACOTE_BYTES as u64 {
+        return Ok(CandidatoConversa::AcimaDoTeto);
+    }
+    Ok(CandidatoConversa::Valido(canon))
 }
 
-pub(crate) fn ler_conversa_pacote(destino: &str, arquivo: &str) -> Result<String, String> {
-    let base = crate::copia::caminho_absoluto_texto(destino, "destino do pacote")?;
-    if !conversa_dentro(destino, arquivo)? {
-        return Err(
+pub(crate) fn conversa_dentro(
+    estado_pacote: &EstadoPacote,
+    import_id: &str,
+    arquivo: &str,
+) -> Result<bool, String> {
+    let candidato = resolver_candidato_conversa(
+        estado_pacote,
+        import_id,
+        arquivo,
+        "casca_adocao_conversa_dentro",
+    )?;
+    Ok(matches!(candidato, CandidatoConversa::Valido(_)))
+}
+
+pub(crate) fn ler_conversa_pacote(
+    estado_pacote: &EstadoPacote,
+    import_id: &str,
+    arquivo: &str,
+) -> Result<String, String> {
+    let comando = "casca_adocao_ler_conversa_pacote";
+    match resolver_candidato_conversa(estado_pacote, import_id, arquivo, comando)? {
+        CandidatoConversa::Valido(canon) => {
+            let bytes = ler_arquivo_com_teto(
+                &canon,
+                MAX_CONVERSA_PACOTE_BYTES,
+                comando,
+                arquivo,
+            )?;
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        }
+        CandidatoConversa::AcimaDoTeto => Err(format!(
+            "{comando}: conversa {arquivo:?} excede o teto de {MAX_CONVERSA_PACOTE_BYTES} bytes; recusada sem ler o conteúdo."
+        )),
+        CandidatoConversa::Fora => Err(
             "casca_adocao_ler_conversa_pacote: conversa fora da pasta do pacote (conversas/)."
                 .to_string(),
-        );
+        ),
     }
-    let fonte = resolver_node(&base.to_string_lossy(), arquivo);
-    let bytes = fs::read(&fonte).map_err(|e| {
-        format!(
-            "casca_adocao_ler_conversa_pacote: leitura de {:?} falhou: {e}.",
-            fonte.display()
-        )
-    })?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn dir_casca() -> PathBuf {
@@ -425,18 +666,36 @@ pub fn casca_adocao_desfazer() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn casca_adocao_ler_loja_pacote(destino: String, nome: String) -> Result<LeituraPacote, String> {
-    ler_loja_pacote(&destino, &nome)
+pub fn casca_adocao_ler_loja_pacote(
+    estado_pacote: tauri::State<'_, EstadoPacote>,
+    webview: tauri::Webview,
+    import_id: String,
+    nome: String,
+) -> Result<LeituraPacote, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_adocao_ler_loja_pacote")?;
+    ler_loja_pacote(&estado_pacote, &import_id, &nome)
 }
 
 #[tauri::command]
-pub fn casca_adocao_conversa_dentro(destino: String, arquivo: String) -> Result<bool, String> {
-    conversa_dentro(&destino, &arquivo)
+pub fn casca_adocao_conversa_dentro(
+    estado_pacote: tauri::State<'_, EstadoPacote>,
+    webview: tauri::Webview,
+    import_id: String,
+    arquivo: String,
+) -> Result<bool, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_adocao_conversa_dentro")?;
+    conversa_dentro(&estado_pacote, &import_id, &arquivo)
 }
 
 #[tauri::command]
-pub fn casca_adocao_ler_conversa_pacote(destino: String, arquivo: String) -> Result<String, String> {
-    ler_conversa_pacote(&destino, &arquivo)
+pub fn casca_adocao_ler_conversa_pacote(
+    estado_pacote: tauri::State<'_, EstadoPacote>,
+    webview: tauri::Webview,
+    import_id: String,
+    arquivo: String,
+) -> Result<String, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_adocao_ler_conversa_pacote")?;
+    ler_conversa_pacote(&estado_pacote, &import_id, &arquivo)
 }
 
 #[tauri::command]

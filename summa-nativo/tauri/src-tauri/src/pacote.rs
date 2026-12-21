@@ -45,7 +45,6 @@ impl EstadoPacote {
         Ok(import_id)
     }
 
-    #[allow(dead_code)]
     pub(crate) fn destino_do_import(&self, import_id: &str) -> Option<String> {
         self.imports
             .lock()
