@@ -441,3 +441,46 @@ test('F6b contrato: shim e casca.html migram legado só com token; Rust expõe c
   assert.ok(lib.includes('promocao::casca_livre_promover_legado,'), 'lib.rs sem registro do legado');
   assert.ok(remetente.includes('casca_livre_promover_legado'), 'remetente.rs sem teste estrutural do legado');
 });
+
+test('F6b contrato: ler_plano_host é leitura pura e recuperação legada só grava no caminho explícito', () => {
+  const promocao = ler('src-tauri/src/promocao.rs');
+  const blocoDe = (assinatura) => {
+    const inicio = promocao.indexOf(assinatura);
+    assert.ok(inicio >= 0, `Rust sem ${assinatura}`);
+    const fim = promocao.indexOf('\n}\n', inicio);
+    assert.ok(fim > inicio, `Rust sem fim de ${assinatura}`);
+    return promocao.slice(inicio, fim);
+  };
+  const lerHost = blocoDe('pub(crate) fn ler_plano_host(');
+  assert.ok(!lerHost.includes('migrar_legado_interno'), 'ler_plano_host não pode migrar legado');
+  assert.ok(!lerHost.includes('legado_em'), 'ler_plano_host não pode chamar legado_em');
+  assert.ok(lerHost.includes('ler_plano_do_arquivo'), 'ler_plano_host lê só o plano do host');
+  assert.ok(lerHost.includes('plano_nao_encontrado'), 'ler_plano_host devolve não encontrado');
+  const legado = blocoDe('pub(crate) fn legado_em(');
+  assert.ok(legado.includes('migrar_legado_interno_com_limpeza'), 'legado_em é o caminho explícito de migração');
+  const tentar = blocoDe('fn tentar_limpar_legado_em(');
+  assert.ok(!tentar.includes('gravar_plano_novo'), 'fallback de desfazer não grava plano');
+  assert.ok(!tentar.includes('migrar_legado_interno'), 'fallback de desfazer não reconstrói plano');
+  assert.ok(tentar.includes('limpar_staging_legado'), 'fallback de desfazer só limpa staging seguro');
+  assert.ok(promocao.includes('const PASTAS_RESERVADAS_HOST'), 'lista de pastas reservadas do host presente');
+  for (const reservada of ['"free"', '"free-promotions"', '"conversations"', '"learning"', '"logs"']) {
+    assert.ok(promocao.includes(reservada), `pastas reservadas sem ${reservada}`);
+  }
+  const validar = blocoDe('fn validar_legado_no_host(');
+  for (const trecho of ['prepared', 'committing', 'pai_legado_no_host', 'conferir_filho_legado']) {
+    assert.ok(validar.includes(trecho), `validar_legado_no_host sem ${trecho}`);
+  }
+  const rec = ler('casca-real/livre-recuperacao.mjs');
+  for (const estado of ["estadoLegado === 'migrado'", "estadoLegado === 'existente'", "estadoLegado === 'invalido'"]) {
+    assert.ok(rec.includes(estado), `fallback do boot deve confirmar ${estado}`);
+  }
+  assert.ok(
+    rec.includes('if (!desfeito && legadoConfirmado)'),
+    'fallback do boot roda também com existente/invalido quando o store não desfez nada',
+  );
+  const store = ler('casca-real/livre-promocao-store.mjs');
+  assert.ok(
+    (store.match(/if \(tokenDePlanoValido\(plano\.token\)\) await deps\.esquecerPlanoPromocao\?\.\(plano\.token\);/g) || []).length === 4,
+    'esquecer plano só para token válido do host nos quatro pontos',
+  );
+});

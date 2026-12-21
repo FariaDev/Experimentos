@@ -74,6 +74,12 @@ pub fn casca_livre_promover_conferir(
 pub(crate) fn devolver_em(dir_host: &Path, token: &str) -> Result<(), String> {
     let comando = "casca_livre_promover_devolver";
     let mut plano = crate::promocao::ler_plano_host(dir_host, token, comando)?;
+    if plano.legado {
+        return Err(format!(
+            "{comando}: plano legado da promoção {} não é devolvido ao palco; pasta preservada.",
+            plano.token
+        ));
+    }
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
     if lstat_ou_ausente(&palco)?.is_some() {
         return Err(format!("{} já existe; esperado palco livre", palco.display()));

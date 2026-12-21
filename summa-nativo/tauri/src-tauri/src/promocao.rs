@@ -35,6 +35,36 @@ const MAX_ENTRADAS_PLANOS: usize = 1024;
 /// Tentativas de nome candidato (o `MAX_ATTEMPTS` fiel:
 /// `free-workspace-record.cjs:26` = 500, nos laços da promoção e da cópia).
 const MAX_TENTATIVAS: usize = 500;
+/// Pastas fixas do host sob `<casca_host>` que nunca podem ser o pai de uma
+/// promoção legada: guardam estado/material do host ou do usuário e não são
+/// área de destino de promoção. A raiz da casca e subpastas reservadas ficam
+/// fora da recuperação legada (fail-closed).
+const PASTAS_RESERVADAS_HOST: &[&str] = &[
+    "free",
+    "free-promotions",
+    "conversations",
+    "sidechats",
+    "activities",
+    "estudo",
+    "learning",
+    "snapshots",
+    "logs",
+    "backups",
+    "livros",
+    "exported",
+    "saida",
+    "ggb",
+    "vault",
+    "xournalpp",
+    "opencode-workspaces",
+    "tmp",
+    "cache",
+    "assets",
+];
+
+fn e_falso(valor: &bool) -> bool {
+    !*valor
+}
 
 /// Um material do plano: nome simples, caminho gerenciado, tamanho e hash.
 /// O `path` do renderer é ignorado no preparo; o plano do host grava o
@@ -69,6 +99,11 @@ pub struct PlanoPromocao {
     pub course_id: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub course_name: String,
+    /// Marca interna do plano reconstruído de transação legada (fora do
+    /// schema do renderer; nunca serialize `false`). Em caminho legado o
+    /// rollback nunca apaga a pasta de destino/material.
+    #[serde(default, skip_serializing_if = "e_falso")]
+    pub legado: bool,
 }
 
 /// Material copiado para a pasta de um curso (retorno do `addMaterial` fiel).
@@ -740,10 +775,199 @@ fn ler_journal_legado(
     ler_json_legado_arquivo(&dir.join("journal.json"), "journal do host", comando)
 }
 
-/// Converte um plano legado para o formato do host e aplica a mesma validade
-/// dura do plano host. Ausência de `versao` é aceita (o plano da 1.5.3 não
-/// tinha o campo) e normalizada para 1; qualquer outro valor segue recusado.
+fn candidato_legado_ignorado(valor: &Value) -> bool {
+    matches!(
+        valor.get("status").and_then(Value::as_str),
+        Some("promoted") | Some("committed")
+    )
+}
+
+/// Confere que nenhum componente de `alvo` abaixo de `raiz` é link simbólico.
+fn sem_symlink_abaixo(raiz: &Path, alvo: &Path) -> bool {
+    let Ok(rel) = alvo.strip_prefix(raiz) else {
+        return false;
+    };
+    let mut atual = raiz.to_path_buf();
+    for componente in rel.components() {
+        atual.push(componente.as_os_str());
+        match std::fs::symlink_metadata(&atual) {
+            Ok(meta) if meta.file_type().is_symlink() => return false,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// O pai `parent_dir` precisa ser pasta comum, canônica e **estritamente**
+/// dentro da raiz do host, fora das pastas reservadas fixas (`free`,
+/// `free-promotions`, `conversations`, `learning`, ...), sem link simbólico
+/// no caminho abaixo do host. Devolve o canônico.
+fn pai_legado_no_host(dir_host: &Path, parent_dir: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    if !dir_host.is_absolute()
+        || parent_dir.trim().is_empty()
+        || parent_dir.chars().any(|c| c.is_control())
+    {
+        return None;
+    }
+    let pai = Path::new(parent_dir);
+    if !pai.is_absolute()
+        || pai
+            .components()
+            .any(|c| matches!(c, Component::CurDir | Component::ParentDir))
+    {
+        return None;
+    }
+    let host = crate::caminho::canonico(dir_host).ok()?;
+    let pai_canon = crate::caminho::canonico(pai).ok()?;
+    if pai_canon == host || !pai_canon.starts_with(&host) {
+        return None;
+    }
+    let raiz_lexical = if pai.starts_with(dir_host) {
+        dir_host
+    } else if pai.starts_with(&host) {
+        host.as_path()
+    } else {
+        return None;
+    };
+    if !sem_symlink_abaixo(raiz_lexical, pai) {
+        return None;
+    }
+    let rel = pai_canon.strip_prefix(&host).ok()?;
+    let primeiro = match rel.components().next()? {
+        Component::Normal(nome) => nome.to_str()?,
+        _ => return None,
+    };
+    if PASTAS_RESERVADAS_HOST.contains(&primeiro) {
+        return None;
+    }
+    match std::fs::symlink_metadata(pai) {
+        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
+        _ => return None,
+    }
+    Some(pai_canon)
+}
+
+/// Confere um filho direto do pai legado: sem travessia/controle, existente
+/// precisa ser pasta comum sem link e canônica dentro do pai canônico.
+fn conferir_filho_legado(
+    pai_lexical: &Path,
+    pai_canon: &Path,
+    caminho: &str,
+    nome_esperado: &str,
+    rotulo: &str,
+    comando: &str,
+) -> Result<(), String> {
+    use std::path::Component;
+    if caminho.is_empty() || caminho.chars().any(|c| c.is_control()) {
+        return Err(format!(
+            "{comando}: promoção legada inválida: {rotulo} {caminho:?} vazio ou com controle."
+        ));
+    }
+    let alvo = Path::new(caminho);
+    if !alvo.is_absolute()
+        || alvo
+            .components()
+            .any(|c| matches!(c, Component::CurDir | Component::ParentDir))
+        || alvo.parent() != Some(pai_lexical)
+        || alvo.file_name().and_then(|n| n.to_str()) != Some(nome_esperado)
+    {
+        return Err(format!(
+            "{comando}: promoção legada inválida: {rotulo} {caminho:?} fora da pasta escolhida."
+        ));
+    }
+    match std::fs::symlink_metadata(alvo) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                return Err(format!(
+                    "{comando}: promoção legada inválida: {rotulo} {} é link simbólico; nada foi criado.",
+                    alvo.display()
+                ));
+            }
+            if !meta.is_dir() {
+                return Err(format!(
+                    "{comando}: promoção legada inválida: {rotulo} {} não é pasta comum; nada foi criado.",
+                    alvo.display()
+                ));
+            }
+            let canon = crate::caminho::canonico(alvo).map_err(|e| {
+                format!(
+                    "{comando}: promoção legada inválida: {rotulo} {} não resolve: {e}",
+                    alvo.display()
+                )
+            })?;
+            if canon.parent() != Some(pai_canon)
+                || canon.file_name().and_then(|n| n.to_str()) != Some(nome_esperado)
+                || !canon.starts_with(pai_canon)
+            {
+                return Err(format!(
+                    "{comando}: promoção legada inválida: {rotulo} {} escapa da pasta segura do host.",
+                    alvo.display()
+                ));
+            }
+        }
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) => {}
+        Err(e) => {
+            return Err(format!(
+                "{comando}: promoção legada inválida: conferir {rotulo} {} falhou: {e}",
+                alvo.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Validação extra de um candidato legado: status só `prepared`/`committing`
+/// e todos os caminhos confinados à raiz do host em subpasta não reservada.
+fn validar_legado_no_host(
+    dir_host: &Path,
+    plano: &PlanoPromocao,
+    comando: &str,
+) -> Result<(), String> {
+    if !matches!(plano.status.as_str(), "prepared" | "committing") {
+        return Err(format!(
+            "{comando}: promoção legada inválida: status {:?}; esperado \"prepared\" ou \"committing\".",
+            plano.status
+        ));
+    }
+    let pai_canon = pai_legado_no_host(dir_host, &plano.parent_dir).ok_or_else(|| {
+        format!(
+            "{comando}: promoção legada inválida: parentDir {:?}; esperado pasta comum dentro da casca do host fora das pastas reservadas.",
+            plano.parent_dir
+        )
+    })?;
+    let pai_lexical = Path::new(&plano.parent_dir);
+    let nome_palco = format!("{PREFIXO_PALCO}{}", plano.token);
+    conferir_filho_legado(
+        pai_lexical,
+        &pai_canon,
+        &plano.folder_path,
+        &plano.folder_name,
+        "folderPath",
+        comando,
+    )?;
+    conferir_filho_legado(
+        pai_lexical,
+        &pai_canon,
+        &plano.staging_path,
+        &nome_palco,
+        "stagingPath",
+        comando,
+    )?;
+    Ok(())
+}
+
+/// Converte um plano legado para o formato do host e aplica a validade dura
+/// do plano host mais a contenção no host. Ausência de `versao` é aceita (a
+/// 1.5.3 não tinha o campo) e normalizada para 1; o marcador interno `legado`
+/// vem sempre do host, nunca do candidato.
 fn plano_legado_de_valor(
+    dir_host: &Path,
     mut valor: Value,
     token: &str,
     comando: &str,
@@ -753,14 +977,23 @@ fn plano_legado_de_valor(
             "{comando}: promoção legada inválida; esperado objeto de plano."
         ));
     };
+    let status = objeto.get("status").and_then(Value::as_str);
+    if !matches!(status, Some("prepared") | Some("committing")) {
+        return Err(format!(
+            "{comando}: promoção legada inválida: status não é \"prepared\" nem \"committing\"."
+        ));
+    }
     if !objeto.contains_key("versao") {
         objeto.insert("versao".to_string(), Value::from(1u64));
     }
-    let plano: PlanoPromocao = serde_json::from_value(valor).map_err(|e| {
+    objeto.remove("legado");
+    let mut plano: PlanoPromocao = serde_json::from_value(valor).map_err(|e| {
         format!("{comando}: promoção legada inválida ({e}).")
     })?;
     validar_plano_host(&plano, token, comando)
         .map_err(|e| format!("{comando}: promoção legada inválida: {e}"))?;
+    validar_legado_no_host(dir_host, &plano, comando)?;
+    plano.legado = true;
     Ok(plano)
 }
 
@@ -773,11 +1006,10 @@ fn campos_alvo_legado(valor: &Value) -> Option<(String, String)> {
     Some((parent.to_string(), staging.to_string()))
 }
 
-/// Confere se `stagingPath` é um palco guardado fiel (`isGuardedStaging`):
-/// filho direto do `parentDir` absoluto sem travessia, nome com o prefixo
-/// `.mesa-free-staging-` e sufixo não vazio, sem controles, e pai existente
-/// como pasta comum (não symlink). Nunca aceita `folderPath`.
-fn staging_guardado_legado(parent_dir: &str, staging_path: &str) -> Option<PathBuf> {
+/// Forma sintática de palco guardado fiel (`isGuardedStaging`): filho direto
+/// do `parentDir` absoluto sem travessia/controle, nome com o prefixo
+/// `.mesa-free-staging-` e sufixo não vazio. Não decide autorização do pai.
+fn staging_legado_parece_guardado(parent_dir: &str, staging_path: &str) -> bool {
     use std::path::Component;
     let controle = |texto: &str| texto.chars().any(|c| c.is_control());
     let sem_travessia = |caminho: &Path| {
@@ -789,106 +1021,117 @@ fn staging_guardado_legado(parent_dir: &str, staging_path: &str) -> Option<PathB
     let pai = Path::new(parent_dir);
     let palco = Path::new(staging_path);
     if parent_dir.trim().is_empty() || controle(parent_dir) || !sem_travessia(pai) {
-        return None;
+        return false;
     }
     if staging_path.is_empty() || controle(staging_path) || !sem_travessia(palco) {
-        return None;
+        return false;
     }
     if palco.parent() != Some(pai) {
+        return false;
+    }
+    let Some(nome) = palco.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    nome.starts_with(PREFIXO_PALCO) && nome.len() > PREFIXO_PALCO.len()
+}
+
+/// Palco guardado que a recuperação legada pode remover: forma fiel, pai
+/// canônico estritamente dentro da raiz segura do host (subpasta não
+/// reservada, sem link) e nome de palco do token (ou prefixo quando o token
+/// pedido é inválido). Devolve o caminho lexical para remover link sem seguir
+/// o alvo; `None` quando deve ser preservado.
+fn staging_legado_seguro(
+    dir_host: &Path,
+    parent_dir: &str,
+    staging_path: &str,
+    token: &str,
+) -> Option<PathBuf> {
+    if !staging_legado_parece_guardado(parent_dir, staging_path) {
         return None;
     }
-    let nome = palco.file_name().and_then(|n| n.to_str())?;
-    if !nome.starts_with(PREFIXO_PALCO) || nome.len() <= PREFIXO_PALCO.len() {
+    let palco = Path::new(staging_path);
+    let nome = palco.file_name()?.to_str()?;
+    if token_valido(token) && nome != format!("{PREFIXO_PALCO}{token}") {
         return None;
     }
-    match std::fs::symlink_metadata(pai) {
-        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {}
-        Ok(_) => return None,
-        Err(e)
-            if matches!(
-                e.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            ) => {}
-        Err(_) => return None,
-    }
+    pai_legado_no_host(dir_host, parent_dir)?;
     Some(palco.to_path_buf())
 }
 
-/// Limpa só o palco guardado: link simbólico sai como link (sem tocar no
-/// alvo); pasta comum sai com `remove_dir_all`; arquivo comum recusa sem
-/// apagar; ausente é idempotente.
+/// Remove um palco legado já autorizado por `staging_legado_seguro`: link
+/// simbólico sai como link (sem tocar no alvo), pasta comum sai com
+/// `remove_dir_all`; ausente é no-op e qualquer outro tipo é recusado.
 fn remover_palco_guardado_legado(caminho: &Path, comando: &str) -> Result<(), String> {
-    match lstat_ou_ausente(caminho)? {
-        None => Ok(()),
-        Some(meta) if meta.file_type().is_symlink() => std::fs::remove_file(caminho)
-            .map_err(|e| format!("{comando}: apagar {} falhou: {e}", caminho.display())),
-        Some(meta) if meta.is_dir() => std::fs::remove_dir_all(caminho)
-            .map_err(|e| format!("{comando}: apagar {} falhou: {e}", caminho.display())),
-        Some(_) => Err("staging não é pasta; nada foi apagado".to_string()),
+    let nome = caminho.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !nome.starts_with(PREFIXO_PALCO) || nome.len() <= PREFIXO_PALCO.len() {
+        return Err(format!(
+            "{comando}: staging {} fora do molde guardado; nada foi apagado.",
+            caminho.display()
+        ));
     }
+    let Some(meta) = lstat_ou_ausente(caminho)? else {
+        return Ok(());
+    };
+    let removido = if meta.file_type().is_symlink() {
+        std::fs::remove_file(caminho)
+    } else if meta.is_dir() {
+        std::fs::remove_dir_all(caminho)
+    } else {
+        return Err(format!(
+            "{comando}: staging {} não é pasta; nada foi apagado.",
+            caminho.display()
+        ));
+    };
+    removido.map_err(|erro| format!("{comando}: apagar {} falhou: {erro}", caminho.display()))
 }
 
-/// Limpa todos os palcos guardados distintos dos candidatos legados
-/// inválidos; nunca toca em pasta de destino, material ou caminho fora do
-/// par (parentDir absoluto, filho direto com prefixo de staging).
-fn limpar_staging_legado(candidatos: &[Value], comando: &str) -> Result<(), String> {
+/// Contagem da limpeza conservadora de legado inválido.
+#[derive(Debug, Default, Clone, Copy)]
+struct LimpezaLegado {
+    preservados: usize,
+}
+
+/// Limpa só palcos guardados seguros dos candidatos inválidos; staging fora
+/// da raiz segura do host (ou em pasta reservada, ou de outro token) é
+/// preservado e contado em `preservados`. Nunca toca em pasta de destino,
+/// material ou caminho fora da raiz do host.
+fn limpar_staging_legado(
+    dir_host: &Path,
+    candidatos: &[Value],
+    token: &str,
+    comando: &str,
+) -> Result<LimpezaLegado, String> {
     let mut guardados: Vec<PathBuf> = Vec::new();
+    let mut limpeza = LimpezaLegado::default();
     for candidato in candidatos {
         let Some((pai, palco)) = campos_alvo_legado(candidato) else {
             continue;
         };
-        let Some(caminho) = staging_guardado_legado(&pai, &palco) else {
+        if !staging_legado_parece_guardado(&pai, &palco) {
+            continue;
+        }
+        let Some(caminho) = staging_legado_seguro(dir_host, &pai, &palco, token) else {
+            limpeza.preservados += 1;
             continue;
         };
-        if !guardados.iter().any(|existente| existente == &caminho) {
-            guardados.push(caminho);
+        if guardados.iter().any(|existente| existente == &caminho) {
+            continue;
         }
-    }
-    for caminho in guardados {
         remover_palco_guardado_legado(&caminho, comando)?;
+        guardados.push(caminho);
     }
-    Ok(())
+    Ok(limpeza)
 }
 
-/// Núcleo da migração/recuperação legada. `limpar_invalido` separa a leitura
-/// pura (`ler_plano_host`) da recuperação de boot (`casca_livre_promover_legado`
-/// e fallback de `desfazer_em`): só a segunda limpa o staging guardado quando
-/// o legado não valida. Plano host existente nunca é sobrescrito.
-fn migrar_legado_interno(
+/// Lê os candidatos legados elegíveis do token: promoções do estado e o
+/// plano do journal (este só com token válido, sem formar caminho com token
+/// adulterado). Ignora recibos `promoted`/`committed` (não são transação em
+/// andamento). Ordem determinística: estado primeiro, journal depois.
+fn ler_candidatos_legado(
     dir_host: &Path,
     token: &str,
     comando: &str,
-    limpar_invalido: bool,
-) -> Result<ResultadoLegado, String> {
-    let token_ok = token_valido(token);
-    if !token_ok {
-        /* Token inválido não vira caminho de arquivo/journal; ainda assim o
-           estado legado pode referenciar esse token textual e ter só staging
-           guardado. */
-        validar_dir_host(dir_host, comando)?;
-        let estado = ler_json_legado_arquivo(
-            &dir_host.join("estado.json"),
-            "estado do host",
-            comando,
-        )?;
-        let candidatos: Vec<Value> = estado
-            .as_ref()
-            .map(|valor| promocoes_do_estado(valor, token))
-            .unwrap_or_default();
-        if candidatos.is_empty() {
-            return Err(format!(
-                "{comando}: recebido token {token:?}; esperado hex minúsculo de 16 a 64 caracteres."
-            ));
-        }
-        if limpar_invalido {
-            limpar_staging_legado(&candidatos, comando)?;
-        }
-        return Ok(ResultadoLegado::Invalido);
-    }
-    validar_dir_host(dir_host, comando)?;
-    if plano_host_presente(dir_host, token, comando)? {
-        return Ok(ResultadoLegado::Existente);
-    }
+) -> Result<Vec<Value>, String> {
     let estado = ler_json_legado_arquivo(
         &dir_host.join("estado.json"),
         "estado do host",
@@ -897,39 +1140,78 @@ fn migrar_legado_interno(
     let mut candidatos: Vec<Value> = estado
         .as_ref()
         .map(|valor| promocoes_do_estado(valor, token))
-        .unwrap_or_default();
-    let journal = ler_journal_legado(dir_host, token, comando)?;
-    if let Some(plano_journal) = journal
-        .as_ref()
-        .and_then(|valor| valor.pointer("/registro/plano"))
-        .filter(|plano| {
-            plano.is_object()
-                && plano.get("token").and_then(Value::as_str) == Some(token)
-        })
-        .cloned()
-    {
-        candidatos.push(plano_journal);
-    }
-    if candidatos.is_empty() {
-        return Ok(ResultadoLegado::Ausente);
-    }
-    for candidato in &candidatos {
-        if let Ok(plano) = plano_legado_de_valor(candidato.clone(), token, comando) {
-            gravar_plano_novo(dir_host, &plano, comando)?;
-            return Ok(ResultadoLegado::Migrado(plano));
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|valor| !candidato_legado_ignorado(valor))
+        .collect();
+    if token_valido(token) {
+        if let Some(plano_journal) = ler_journal_legado(dir_host, token, comando)?
+            .as_ref()
+            .and_then(|valor| valor.pointer("/registro/plano"))
+            .filter(|plano| {
+                plano.is_object()
+                    && plano.get("token").and_then(Value::as_str) == Some(token)
+                    && !candidato_legado_ignorado(plano)
+            })
+            .cloned()
+        {
+            candidatos.push(plano_journal);
         }
     }
-    if limpar_invalido {
-        limpar_staging_legado(&candidatos, comando)?;
+    Ok(candidatos)
+}
+
+/// Núcleo da recuperação legada explícita. Plano host existente nunca é
+/// sobrescrito (`Existente`); legado válido é gravado com a marca `legado`
+/// (`Migrado`); candidato inválido não cria plano e, quando pedido, limpa só
+/// palco guardado seguro (`Invalido` + contagem); sem candidato elegível é
+/// `Ausente`. Só `casca_livre_promover_legado` e o fallback de `desfazer_em`
+/// usam este núcleo — `ler_plano_host` é leitura pura.
+fn migrar_legado_interno_com_limpeza(
+    dir_host: &Path,
+    token: &str,
+    comando: &str,
+    limpar_invalido: bool,
+) -> Result<(ResultadoLegado, LimpezaLegado), String> {
+    validar_dir_host(dir_host, comando)?;
+    if token_valido(token) && plano_host_presente(dir_host, token, comando)? {
+        return Ok((ResultadoLegado::Existente, LimpezaLegado::default()));
     }
-    Ok(ResultadoLegado::Invalido)
+    let candidatos = ler_candidatos_legado(dir_host, token, comando)?;
+    if candidatos.is_empty() {
+        return Ok((ResultadoLegado::Ausente, LimpezaLegado::default()));
+    }
+    if token_valido(token) {
+        for candidato in &candidatos {
+            if let Ok(plano) = plano_legado_de_valor(dir_host, candidato.clone(), token, comando) {
+                gravar_plano_novo(dir_host, &plano, comando)?;
+                return Ok((ResultadoLegado::Migrado(plano), LimpezaLegado::default()));
+            }
+        }
+    }
+    let limpeza = if limpar_invalido {
+        limpar_staging_legado(dir_host, &candidatos, token, comando)?
+    } else {
+        LimpezaLegado::default()
+    };
+    Ok((ResultadoLegado::Invalido, limpeza))
+}
+
+fn migrar_legado_interno(
+    dir_host: &Path,
+    token: &str,
+    comando: &str,
+    limpar_invalido: bool,
+) -> Result<ResultadoLegado, String> {
+    migrar_legado_interno_com_limpeza(dir_host, token, comando, limpar_invalido)
+        .map(|(resultado, _)| resultado)
 }
 
 /// Lê o plano host do token com validação completa (symlink, arquivo comum,
-/// teto, JSON e campos) e, se o arquivo ainda não existe, tenta reconstruir
-/// um legado válido do estado/diário do host e gravá-lo atomicamente sem
-/// sobrescrever. Token inválido/desconhecido ou plano adulterado devolve erro
-/// nomeado sem escrever nada.
+/// teto, JSON e campos). LEITURA PURA: nunca reconstrói nem grava plano de
+/// legado (a recuperação legada é só do comando explícito de boot). Token
+/// inválido/desconhecido ou plano adulterado devolve erro nomeado sem escrever
+/// nada.
 pub(crate) fn ler_plano_host(
     dir_host: &Path,
     token: &str,
@@ -941,45 +1223,20 @@ pub(crate) fn ler_plano_host(
         ));
     }
     validar_dir_host(dir_host, comando)?;
-    if let Some(plano) = ler_plano_do_arquivo(dir_host, token, comando)? {
-        return Ok(plano);
-    }
-    match migrar_legado_interno(dir_host, token, comando, false)? {
-        ResultadoLegado::Migrado(plano) => Ok(plano),
-        ResultadoLegado::Existente => match ler_plano_do_arquivo(dir_host, token, comando)? {
-            Some(plano) => Ok(plano),
-            None => Err(plano_nao_encontrado(token, comando)),
-        },
-        ResultadoLegado::Invalido => Err(format!(
-            "{comando}: promoção legada {token:?} inválida; esperado plano host válido ou legado completo."
-        )),
-        ResultadoLegado::Ausente => Err(plano_nao_encontrado(token, comando)),
+    match ler_plano_do_arquivo(dir_host, token, comando)? {
+        Some(plano) => Ok(plano),
+        None => Err(plano_nao_encontrado(token, comando)),
     }
 }
 
-/// Recupera a promoção legada do token no boot: plano host existente não é
-/// sobrescrito (`existente`); legado válido é gravado atomicamente
-/// (`migrado`); legado inválido não cria plano, limpa só staging guardado e
-/// devolve `invalido` para o shim desfazer registro/diário e logar.
+/// Recupera a promoção legada do token no boot (comando explícito): plano
+/// host existente não é sobrescrito (`existente`); legado válido é gravado
+/// atomicamente (`migrado`); legado inválido não cria plano, limpa só staging
+/// guardado seguro e devolve `invalido`; sem candidato (inclusive token
+/// inválido sem promoção correspondente) devolve `ausente`.
 pub(crate) fn legado_em(dir_host: &Path, token: &str) -> Result<Value, String> {
     let comando = "casca_livre_promover_legado";
-    if !token_valido(token) {
-        validar_dir_host(dir_host, comando)?;
-        let estado = ler_json_legado_arquivo(
-            &dir_host.join("estado.json"),
-            "estado do host",
-            comando,
-        )?;
-        let candidatos: Vec<Value> = estado
-            .as_ref()
-            .map(|valor| promocoes_do_estado(valor, token))
-            .unwrap_or_default();
-        if !candidatos.is_empty() {
-            limpar_staging_legado(&candidatos, comando)?;
-        }
-        return Ok(serde_json::json!({"estado": "invalido"}));
-    }
-    match migrar_legado_interno(dir_host, token, comando, true)? {
+    match migrar_legado_interno_com_limpeza(dir_host, token, comando, true)?.0 {
         ResultadoLegado::Existente => Ok(serde_json::json!({"estado": "existente"})),
         ResultadoLegado::Migrado(_) => Ok(serde_json::json!({"estado": "migrado"})),
         ResultadoLegado::Invalido => Ok(serde_json::json!({"estado": "invalido"})),
@@ -1396,6 +1653,7 @@ pub(crate) fn preparar_em(
         at: String::new(),
         course_id: String::new(),
         course_name: String::new(),
+        legado: false,
     };
     if let Err(erro) = gravar_plano_novo(dir_host, &plano, comando) {
         let _ = std::fs::remove_dir_all(&palco);
@@ -1512,10 +1770,26 @@ pub fn casca_livre_promover_commit(
 /// Remove palco e/ou pasta nova conferidos (o `rollbackPromotion` fiel,
 /// `free-workspace-promotion.cjs:233-250`): em `prepared` só o staging é
 /// removido (a pasta de destino nunca é apagada); em `promoted`/`committing`
-/// a pasta verificada sai antes e o staging guardado depois. Carrega o plano
-/// do host pelo token, é idempotente com pasta/palco ausentes e não apaga o
-/// plano (retry pós-crash converge).
-fn desfazer_plano_em(plano: &PlanoPromocao) -> Result<bool, String> {
+/// a pasta verificada sai antes e o staging guardado depois. Plano marcado
+/// `legado` (reconstruído de estado/journal antigo) NUNCA apaga a pasta de
+/// destino/material: só remove palco guardado dentro da raiz segura do host.
+/// Carrega o plano do host pelo token, é idempotente e não apaga o plano.
+fn desfazer_plano_em(dir_host: &Path, plano: &PlanoPromocao) -> Result<bool, String> {
+    let comando = "casca_livre_promover_desfazer";
+    if plano.legado {
+        if !plano.staging_path.is_empty() {
+            match staging_legado_seguro(dir_host, &plano.parent_dir, &plano.staging_path, &plano.token) {
+                Some(caminho) => remover_palco_guardado_legado(&caminho, comando)?,
+                None => {
+                    return Err(
+                        "staging fora da raiz segura do host preservado; nada foi apagado"
+                            .to_string(),
+                    );
+                }
+            }
+        }
+        return Ok(true);
+    }
     if plano.status == "promoted" || plano.status == "committing" {
         if !plano.folder_path.is_empty() {
             let pasta = Path::new(&plano.folder_path);
@@ -1536,37 +1810,53 @@ fn desfazer_plano_em(plano: &PlanoPromocao) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Fallback do `desfazer_em` para legado sem plano host: só quando não há
-/// plano no arquivo e o legado do token existe (mesmo inválido) é que a
-/// limpeza conservadora do staging guardado devolve `Ok(true)`. Legado
-/// inválido nunca apaga a pasta de destino.
+/// Fallback do `desfazer_em` quando não há plano no arquivo: nunca reconstrói
+/// nem grava plano (comando genérico é leitura pura do arquivo). Só legado
+/// inválido tem limpeza conservadora: remove apenas palco guardado seguro
+/// dentro da raiz do host e devolve `Ok(true)`; legado válido sem plano,
+/// promoção `promoted`/`committed` ou ausente devolvem `Ok(false)` e mantêm o
+/// erro de plano não encontrado sem tocar disco. Staging fora da raiz segura
+/// é preservado e vira erro nomeado para o log do boot.
 fn tentar_limpar_legado_em(
     dir_host: &Path,
     token: &str,
     comando: &str,
 ) -> Result<bool, String> {
-    if !token_valido(token) {
-        match migrar_legado_interno(dir_host, token, comando, true) {
-            Ok(ResultadoLegado::Invalido) => Ok(true),
-            Ok(_) => Ok(false),
-            Err(_) => Ok(false),
-        }
-    } else {
-        match migrar_legado_interno(dir_host, token, comando, true)? {
-            ResultadoLegado::Invalido => Ok(true),
-            ResultadoLegado::Migrado(plano) => {
-                desfazer_plano_em(&plano)?;
-                Ok(true)
+    let token_ok = token_valido(token);
+    if validar_dir_host(dir_host, comando).is_err() {
+        return Ok(false);
+    }
+    if token_ok && plano_host_presente(dir_host, token, comando)? {
+        return Ok(false);
+    }
+    let candidatos = match ler_candidatos_legado(dir_host, token, comando) {
+        Ok(candidatos) => candidatos,
+        Err(_) if !token_ok => return Ok(false),
+        Err(erro) => return Err(erro),
+    };
+    if candidatos.is_empty() {
+        return Ok(false);
+    }
+    if token_ok {
+        for candidato in &candidatos {
+            if plano_legado_de_valor(dir_host, candidato.clone(), token, comando).is_ok() {
+                return Ok(false);
             }
-            ResultadoLegado::Existente | ResultadoLegado::Ausente => Ok(false),
         }
     }
+    let limpeza = limpar_staging_legado(dir_host, &candidatos, token, comando)?;
+    if limpeza.preservados > 0 {
+        return Err(
+            "staging fora da raiz segura do host preservado; nada foi apagado".to_string(),
+        );
+    }
+    Ok(true)
 }
 
 pub(crate) fn desfazer_em(dir_host: &Path, token: &str) -> Result<bool, String> {
     let comando = "casca_livre_promover_desfazer";
     match ler_plano_host(dir_host, token, comando) {
-        Ok(plano) => desfazer_plano_em(&plano),
+        Ok(plano) => desfazer_plano_em(dir_host, &plano),
         Err(erro) => {
             if tentar_limpar_legado_em(dir_host, token, comando)? {
                 Ok(true)
@@ -1708,8 +1998,13 @@ pub(crate) fn listar_planos_em(dir_host: &Path) -> Result<Value, String> {
     tokens.sort();
     let mut itens = Vec::with_capacity(tokens.len());
     for token in tokens {
-        let lido = ler_plano_host(dir_host, &token, comando).and_then(|plano| {
-            let palco = lstat_ou_ausente(Path::new(&plano.staging_path))?.is_some();
+        let lido = ler_plano_do_arquivo(dir_host, &token, comando).and_then(|plano| {
+            let plano = plano.ok_or_else(|| plano_nao_encontrado(&token, comando))?;
+            let palco = if plano.staging_path.is_empty() {
+                false
+            } else {
+                lstat_ou_ausente(Path::new(&plano.staging_path))?.is_some()
+            };
             let pasta = lstat_ou_ausente(Path::new(&plano.folder_path))?.is_some();
             Ok((plano.status, palco, pasta))
         });
@@ -3157,13 +3452,18 @@ mod testes {
         assert_eq!(plano_em(&casca_j, &token_j).unwrap().folder_name, "Calculo");
         std::fs::remove_dir_all(&casca_j).ok();
 
-        // Leitura por token também reconstrói legado válido quando o arquivo falta.
+        // Leitura por token NÃO reconstrói legado nem grava plano: leitura pura.
         let casca_l = dir_temporario("legado-leitura");
         let pai_l = casca_l.join("pai");
         std::fs::create_dir_all(&pai_l).unwrap();
         let token_l = "b3".repeat(12);
         let base_l = plano_legado_sem_versao(plano_valido_json(&casca_l, &pai_l, &token_l));
         escrever_estado_legado(&casca_l, "s1", &base_l);
+        let erro = plano_em(&casca_l, &token_l).unwrap_err();
+        assert!(erro.contains("não encontrado"), "{erro}");
+        assert!(!caminho_plano(&casca_l, &token_l).exists(), "leitura não grava plano");
+        assert!(!casca_l.join(PASTA_PROMOCOES).join(PASTA_PLANOS).exists());
+        assert_eq!(legado_em(&casca_l, &token_l).unwrap()["estado"], "migrado");
         assert_eq!(plano_em(&casca_l, &token_l).unwrap().token, token_l);
         assert!(caminho_plano(&casca_l, &token_l).is_file());
         std::fs::remove_dir_all(&casca_l).ok();
@@ -3320,7 +3620,8 @@ mod testes {
         assert!(caminho_plano(&casca, &token).is_file());
         std::fs::remove_dir_all(&casca).ok();
 
-        // committing com pasta e sem palco: confere e promove.
+        // committing com pasta e sem palco: confere e promove; desfazer legado
+        // preserva a pasta de destino (nunca apaga destino em caminho legado).
         let (casca, pai, token) = cena_legado_committing("legado-pasta", "committing", false, true);
         assert!(matches!(
             migrar_legado_interno(&casca, &token, "teste", true).unwrap(),
@@ -3331,10 +3632,14 @@ mod testes {
         assert!(promovido.staging_path.is_empty());
         assert!(pai.join("Calculo").join("materials").join("Aula.pdf").is_file());
         assert_eq!(desfazer_em(&casca, &token), Ok(true));
-        assert!(!pai.join("Calculo").exists());
+        assert!(
+            pai.join("Calculo").join("materials").join("Aula.pdf").is_file(),
+            "rollback legado preserva pasta/material do destino"
+        );
         std::fs::remove_dir_all(&casca).ok();
 
-        // committing com palco e sem pasta: renomeia e promove.
+        // committing com palco e sem pasta: renomeia e promove; desfazer legado
+        // preserva a pasta promovida (só staging guardado seria removido).
         let (casca, pai, token) = cena_legado_committing("legado-palco", "committing", true, false);
         assert!(matches!(
             migrar_legado_interno(&casca, &token, "teste", true).unwrap(),
@@ -3345,10 +3650,14 @@ mod testes {
         assert!(pai.join("Calculo").join("materials").join("Aula.pdf").is_file());
         assert!(!pai.join(format!("{PREFIXO_PALCO}{token}")).exists());
         assert_eq!(desfazer_em(&casca, &token), Ok(true));
-        assert!(!pai.join("Calculo").exists());
+        assert!(
+            pai.join("Calculo").join("materials").join("Aula.pdf").is_file(),
+            "rollback legado preserva pasta/material promovidos"
+        );
         std::fs::remove_dir_all(&casca).ok();
 
-        // committing com palco e pasta: conflito preservado antes do rollback.
+        // committing com palco e pasta: conflito preservado antes do rollback;
+        // desfazer legado remove só o palco guardado e preserva a pasta.
         let (casca, pai, token) = cena_legado_committing("legado-ambos", "committing", true, true);
         assert!(matches!(
             migrar_legado_interno(&casca, &token, "teste", true).unwrap(),
@@ -3359,7 +3668,10 @@ mod testes {
         assert!(pai.join("Calculo").is_dir());
         assert!(pai.join(format!("{PREFIXO_PALCO}{token}")).is_dir());
         assert_eq!(desfazer_em(&casca, &token), Ok(true));
-        assert!(!pai.join("Calculo").exists());
+        assert!(
+            pai.join("Calculo").join("materials").join("Aula.pdf").is_file(),
+            "rollback legado preserva a pasta/material existentes"
+        );
         assert!(!pai.join(format!("{PREFIXO_PALCO}{token}")).exists());
         std::fs::remove_dir_all(&casca).ok();
 
@@ -3571,6 +3883,336 @@ mod testes {
         ));
         assert!(palco.symlink_metadata().is_err(), "link do palco removido");
         assert_eq!(std::fs::read(fora.join("segredo.txt")).unwrap(), b"alvo intacto");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    fn cena_legado_para_negativo(
+        rotulo: &str,
+        status: &str,
+        com_palco: bool,
+        com_pasta: bool,
+    ) -> (PathBuf, PathBuf, String, PathBuf, PathBuf) {
+        let casca = dir_temporario(rotulo);
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let token = "a1".repeat(12);
+        let mut valor = plano_valido_json(&casca, &pai, &token);
+        valor["status"] = serde_json::json!(status);
+        let pasta = pai.join("Calculo");
+        let palco = pai.join(format!("{PREFIXO_PALCO}{token}"));
+        if com_pasta {
+            std::fs::create_dir_all(pasta.join("materials")).unwrap();
+            std::fs::write(pasta.join("materials").join("Aula.pdf"), b"aluno").unwrap();
+        }
+        if com_palco {
+            std::fs::create_dir_all(palco.join("materials")).unwrap();
+            std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+        }
+        escrever_estado_legado(&casca, "s1", &valor);
+        (casca, pai, token, pasta, palco)
+    }
+
+    #[test]
+    fn legado_promovida_ou_committed_sem_plano_nao_e_reconstruida_nem_tocada() {
+        for status in ["promoted", "committed"] {
+            let casca = dir_temporario(&format!("legado-recibo-{status}"));
+            let pai = casca.join("pai");
+            std::fs::create_dir_all(pai.join("Calculo").join("materials")).unwrap();
+            std::fs::write(
+                pai.join("Calculo").join("materials").join("Aula.pdf"),
+                b"aluno",
+            )
+            .unwrap();
+            let token = "a2".repeat(12);
+            let palco = pai.join(format!("{PREFIXO_PALCO}{token}"));
+            std::fs::create_dir_all(palco.join("materials")).unwrap();
+            std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+            let mut valor = plano_valido_json(&casca, &pai, &token);
+            valor["status"] = serde_json::json!(status);
+            escrever_estado_legado(&casca, "s1", &valor);
+            let estado_antes = std::fs::read(casca.join("estado.json")).unwrap();
+
+            let erro = plano_em(&casca, &token).unwrap_err();
+            assert!(erro.contains("não encontrado"), "{status}: {erro}");
+            for (comando, resultado) in [
+                ("commit", commit_em(&casca, &token).map(|_| ())),
+                ("desfazer", desfazer_em(&casca, &token).map(|_| ())),
+                ("conferir", crate::promocao_alvos::conferir_em(&casca, &token)),
+                ("devolver", crate::promocao_alvos::devolver_em(&casca, &token)),
+            ] {
+                let erro = resultado.unwrap_err();
+                assert!(
+                    erro.contains("não encontrado"),
+                    "{status}/{comando}: esperado não encontrado, veio {erro}"
+                );
+            }
+            assert_eq!(
+                legado_em(&casca, &token).unwrap()["estado"],
+                "ausente",
+                "{status}: recibo concluído não é transação legada em andamento"
+            );
+            assert!(!caminho_plano(&casca, &token).exists(), "{status}: sem plano");
+            assert!(!casca.join(PASTA_PROMOCOES).exists(), "{status}: sem raiz de promoções");
+            assert_eq!(
+                std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+                b"aluno",
+                "{status}: material da pasta preservado"
+            );
+            assert!(palco.join("materials").join("Aula.pdf").is_file(), "{status}: staging intocado");
+            assert_eq!(std::fs::read(casca.join("estado.json")).unwrap(), estado_antes);
+            std::fs::remove_dir_all(&casca).ok();
+        }
+    }
+
+    #[test]
+    fn legado_forjado_fora_da_casca_ou_em_pasta_reservada_nao_cria_plano_nem_apaga() {
+        // Fonte estado com parentDir fora da raiz do host.
+        let casca = dir_temporario("legado-forjado-externo");
+        let externo = dir_temporario("legado-pai-externo");
+        std::fs::create_dir_all(externo.join("Calculo").join("materials")).unwrap();
+        std::fs::write(
+            externo.join("Calculo").join("materials").join("Aula.pdf"),
+            b"aluno externo",
+        )
+        .unwrap();
+        let token = "a3".repeat(12);
+        let palco_externo = externo.join(format!("{PREFIXO_PALCO}{token}"));
+        std::fs::create_dir_all(palco_externo.join("materials")).unwrap();
+        std::fs::write(palco_externo.join("materials").join("Aula.pdf"), b"palco").unwrap();
+        let valor = plano_valido_json(&casca, &externo, &token);
+        escrever_estado_legado(&casca, "s1", &valor);
+        assert_eq!(legado_em(&casca, &token).unwrap()["estado"], "invalido");
+        assert!(!caminho_plano(&casca, &token).exists());
+        assert!(!casca.join(PASTA_PROMOCOES).exists());
+        assert_eq!(
+            std::fs::read(externo.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+            b"aluno externo"
+        );
+        assert!(palco_externo.join("materials").join("Aula.pdf").is_file());
+        let erro = desfazer_em(&casca, &token).unwrap_err();
+        assert!(erro.contains("preservado"), "{erro}");
+        assert!(palco_externo.join("materials").join("Aula.pdf").is_file());
+        assert_eq!(
+            std::fs::read(externo.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+            b"aluno externo"
+        );
+        std::fs::remove_dir_all(&casca).ok();
+        std::fs::remove_dir_all(&externo).ok();
+
+        // Fontes estado e journal com parentDir em pasta reservada do host.
+        for (indice, reservada) in ["free", "free-promotions"].into_iter().enumerate() {
+            for fonte in ["estado", "journal"] {
+                let casca = dir_temporario(&format!("legado-reservada-{reservada}-{fonte}"));
+                let pai = casca.join(reservada);
+                std::fs::create_dir_all(pai.join("Calculo").join("materials")).unwrap();
+                std::fs::write(
+                    pai.join("Calculo").join("materials").join("Aula.pdf"),
+                    b"aluno reservado",
+                )
+                .unwrap();
+                let sufixo = indice * 2 + if fonte == "journal" { 1 } else { 0 };
+                let token = format!("{}{:02x}", "b1".repeat(11), sufixo);
+                let palco = pai.join(format!("{PREFIXO_PALCO}{token}"));
+                std::fs::create_dir_all(palco.join("materials")).unwrap();
+                std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+                let valor = plano_valido_json(&casca, &pai, &token);
+                if fonte == "estado" {
+                    escrever_estado_legado(&casca, "s1", &valor);
+                } else {
+                    escrever_journal_legado(&casca, &token, &valor);
+                }
+                assert_eq!(
+                    legado_em(&casca, &token).unwrap()["estado"],
+                    "invalido",
+                    "{reservada}/{fonte}: não valida"
+                );
+                assert!(!caminho_plano(&casca, &token).exists(), "{reservada}/{fonte}: sem plano");
+                assert!(
+                    !casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS).exists(),
+                    "{reservada}/{fonte}: sem pasta planos"
+                );
+                assert!(
+                    palco.join("materials").join("Aula.pdf").is_file(),
+                    "{reservada}/{fonte}: staging em pasta reservada preservado"
+                );
+                assert_eq!(
+                    std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+                    b"aluno reservado",
+                    "{reservada}/{fonte}: material preservado"
+                );
+                let erro = desfazer_em(&casca, &token).unwrap_err();
+                assert!(erro.contains("preservado"), "{reservada}/{fonte}: {erro}");
+                assert!(palco.join("materials").join("Aula.pdf").is_file());
+                assert_eq!(
+                    std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+                    b"aluno reservado"
+                );
+                std::fs::remove_dir_all(&casca).ok();
+            }
+        }
+    }
+
+    #[test]
+    fn desfazer_sem_plano_nao_reconstroi_e_comandos_de_leitura_nao_gravam_plano() {
+        let casca = dir_temporario("leitura-pura-legado");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(pai.join("Calculo").join("materials")).unwrap();
+        std::fs::write(
+            pai.join("Calculo").join("materials").join("Aula.pdf"),
+            b"aluno",
+        )
+        .unwrap();
+        let token = "c1".repeat(12);
+        let palco = pai.join(format!("{PREFIXO_PALCO}{token}"));
+        std::fs::create_dir_all(palco.join("materials")).unwrap();
+        std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+        let valor = plano_valido_json(&casca, &pai, &token);
+        escrever_estado_legado(&casca, "s1", &valor);
+        let estado_antes = std::fs::read(casca.join("estado.json")).unwrap();
+
+        assert_eq!(listar_planos_em(&casca).unwrap(), serde_json::json!([]));
+        for (comando, resultado) in [
+            ("plano", plano_em(&casca, &token).map(|_| ())),
+            ("commit", commit_em(&casca, &token).map(|_| ())),
+            ("desfazer", desfazer_em(&casca, &token).map(|_| ())),
+            ("conferir", crate::promocao_alvos::conferir_em(&casca, &token)),
+            ("devolver", crate::promocao_alvos::devolver_em(&casca, &token)),
+        ] {
+            let erro = resultado.unwrap_err();
+            assert!(erro.contains("não encontrado"), "{comando}: {erro}");
+        }
+        assert_eq!(listar_planos_em(&casca).unwrap(), serde_json::json!([]));
+        assert!(!caminho_plano(&casca, &token).exists(), "leitura não grava plano");
+        assert!(!casca.join(PASTA_PROMOCOES).exists(), "leitura não cria raiz de promoções");
+        assert!(palco.join("materials").join("Aula.pdf").is_file(), "desfazer sem plano não apaga palco");
+        assert_eq!(
+            std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+            b"aluno"
+        );
+        assert_eq!(std::fs::read(casca.join("estado.json")).unwrap(), estado_antes);
+
+        // O caminho explícito de boot migra e grava o plano marcado como legado.
+        assert_eq!(legado_em(&casca, &token).unwrap()["estado"], "migrado");
+        assert!(caminho_plano(&casca, &token).is_file());
+        assert_eq!(ler_plano_json(&casca, &token)["legado"], true);
+        assert_eq!(plano_em(&casca, &token).unwrap().legado, true);
+        assert!(palco.is_dir(), "legado_em só grava o plano, não limpa staging válido");
+        assert_eq!(desfazer_em(&casca, &token), Ok(true));
+        assert!(!palco.exists(), "rollback do plano legado limpa o palco");
+        assert!(pai.join("Calculo").join("materials").join("Aula.pdf").is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn desfazer_fallback_de_legado_invalido_so_limpa_staging_seguro_e_preserva_destino() {
+        for status in ["prepared", "committing"] {
+            let casca = dir_temporario(&format!("desfazer-invalido-{status}"));
+            let pai = casca.join("pai");
+            std::fs::create_dir_all(pai.join("Calculo").join("materials")).unwrap();
+            std::fs::write(
+                pai.join("Calculo").join("materials").join("Aula.pdf"),
+                b"aluno",
+            )
+            .unwrap();
+            let token = "d1".repeat(12);
+            let palco = pai.join(format!("{PREFIXO_PALCO}{token}"));
+            std::fs::create_dir_all(palco.join("materials")).unwrap();
+            std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+            let mut valor = plano_valido_json(&casca, &pai, &token);
+            valor["status"] = serde_json::json!(status);
+            valor["folderName"] = serde_json::json!("../fora");
+            escrever_estado_legado(&casca, "s1", &valor);
+            assert_eq!(desfazer_em(&casca, &token), Ok(true), "{status}");
+            assert!(!palco.exists(), "{status}: palco guardado seguro sai");
+            assert_eq!(
+                std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+                b"aluno",
+                "{status}: pasta/material preservados"
+            );
+            assert!(!caminho_plano(&casca, &token).exists(), "{status}: fallback não grava plano");
+            assert_eq!(legado_em(&casca, &token).unwrap()["estado"], "invalido");
+            std::fs::remove_dir_all(&casca).ok();
+        }
+
+        // Sem plano nem legado: erro nomeado de não encontrado, sem criar nada.
+        let casca = dir_temporario("desfazer-ausente");
+        let token = "d2".repeat(12);
+        let erro = desfazer_em(&casca, &token).unwrap_err();
+        assert!(erro.contains("não encontrado"), "{erro}");
+        assert!(!casca.join(PASTA_PROMOCOES).exists());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn legado_retry_existente_limpa_palco_e_preserva_destino_material() {
+        for status in ["prepared", "committing"] {
+            let (casca, pai, token, _pasta, palco) =
+                cena_legado_para_negativo(&format!("retry-{status}"), status, true, true);
+            assert_eq!(legado_em(&casca, &token).unwrap()["estado"], "migrado");
+            let caminho = caminho_plano(&casca, &token);
+            let plano_salvo = ler_plano_json(&casca, &token);
+            assert_eq!(plano_salvo["legado"], true, "{status}: plano migrado marcado");
+            assert_eq!(plano_salvo["status"], status);
+            let plano_antes = std::fs::read(&caminho).unwrap();
+
+            assert_eq!(legado_em(&casca, &token).unwrap()["estado"], "existente");
+            assert_eq!(std::fs::read(&caminho).unwrap(), plano_antes, "não sobrescreve");
+            assert!(palco.join("materials").join("Aula.pdf").is_file());
+            assert!(pai.join("Calculo").join("materials").join("Aula.pdf").is_file());
+
+            assert_eq!(desfazer_em(&casca, &token), Ok(true), "{status}: retry limpa palco");
+            assert!(!palco.exists(), "{status}: palco removido no retry existente");
+            assert_eq!(
+                std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+                b"aluno",
+                "{status}: destino/material preservados"
+            );
+            assert!(caminho.is_file(), "{status}: desfazer não apaga o plano");
+            assert_eq!(desfazer_em(&casca, &token), Ok(true), "{status}: idempotente");
+            let erro = crate::promocao_alvos::devolver_em(&casca, &token).unwrap_err();
+            assert!(erro.contains("legado"), "{status}: devolver recusa legado: {erro}");
+            assert!(pai.join("Calculo").join("materials").join("Aula.pdf").is_file());
+            esquecer_em(&casca, &token).unwrap();
+            assert!(!caminho.exists());
+            std::fs::remove_dir_all(&casca).ok();
+        }
+    }
+
+    #[test]
+    fn legado_token_invalido_sem_candidato_e_ausente_e_com_candidato_invalido_limpa_so_seguro() {
+        let casca = dir_temporario("legado-token-ausente");
+        assert_eq!(
+            legado_em(&casca, "../fora").unwrap()["estado"],
+            "ausente",
+            "token inválido sem candidato não vira inválido"
+        );
+        assert!(!casca.join(PASTA_PROMOCOES).exists());
+        std::fs::remove_dir_all(&casca).ok();
+
+        let casca = dir_temporario("legado-token-invalido-candidato");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(pai.join("Calculo").join("materials")).unwrap();
+        std::fs::write(
+            pai.join("Calculo").join("materials").join("Aula.pdf"),
+            b"aluno",
+        )
+        .unwrap();
+        let token_base = "e1".repeat(12);
+        let palco = pai.join(format!("{PREFIXO_PALCO}invalido"));
+        std::fs::create_dir_all(palco.join("materials")).unwrap();
+        std::fs::write(palco.join("materials").join("Aula.pdf"), b"palco").unwrap();
+        let mut valor = plano_valido_json(&casca, &pai, &token_base);
+        valor["token"] = serde_json::json!("../fora");
+        valor["stagingPath"] = serde_json::json!(palco.to_string_lossy().into_owned());
+        escrever_estado_legado(&casca, "s1", &valor);
+        assert_eq!(legado_em(&casca, "../fora").unwrap()["estado"], "invalido");
+        assert!(!palco.exists(), "palco guardado seguro do token inválido sai");
+        assert_eq!(
+            std::fs::read(pai.join("Calculo").join("materials").join("Aula.pdf")).unwrap(),
+            b"aluno"
+        );
+        assert!(!casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS).exists());
+        assert!(esquecer_em(&casca, "../fora").unwrap_err().contains("token"));
         std::fs::remove_dir_all(&casca).ok();
     }
 

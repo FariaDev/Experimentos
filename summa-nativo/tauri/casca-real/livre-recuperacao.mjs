@@ -23,23 +23,31 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const logarLivre = (/** @type {string} */ linha) => registrarLogFiel('free', 'info', linha);
   const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  /** Token de plano host do Rust: 16..64 hex minúsculos; fora disso não há plano para esquecer. */
+  const tokenDePlanoValido = (/** @type {unknown} */ token) => typeof token === 'string' && /^[0-9a-f]{16,64}$/.test(token);
 
   /**
    * A parte do `rollbackJournal` (`free-promotion.cjs:226-245`) depois dos
-   * arquivos restaurados: recusa do store mantém o diário. Quando o plano
-   * legado foi migrado do diário e o registro já não tem `promotion`, o store
-   * não tem o que desfazer; o host limpa o staging do plano migrado antes do
-   * `concluir` apagar o plano/diário.
-   * @param {string} token @param {string} sessaoId @param {boolean} [legadoMigrado]
+   * arquivos restaurados: recusa do store mantém o diário. Quando o registro
+   * não tem `promotion` (diário legado só no journal) e o host confirmou
+   * plano/legado para o token (`migrado`, `existente` — inclusive retry após
+   * falha/crash — ou `invalido`), o store não tem o que desfazer sozinho: o
+   * host limpa palco (e destino, quando não é legado) pelo token antes do
+   * `concluir` apagar o diário/plano. Nunca conclui sem essa limpeza.
+   * @param {string} token @param {string} sessaoId @param {boolean} [legadoConfirmado]
    * @returns {Promise<{ok: boolean, error?: string}>}
    */
-  async function desfazerStoreEConcluir(token, sessaoId, legadoMigrado = false) {
+  async function desfazerStoreEConcluir(token, sessaoId, legadoConfirmado = false) {
     let desfeito = false;
     try { desfeito = Boolean((await store.desfazerPromocaoStore(sessaoId))?.rolledBack); }
     catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
-    if (!desfeito && legadoMigrado) {
+    if (!desfeito && legadoConfirmado) {
       try { await deps.desfazerPromocaoDisco(token); }
-      catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
+      catch (erro) {
+        /* O store já pode ter limpado o palco e esquecido o plano antes de
+           lançar (ex.: colisão de destino): host sem plano/legado é no-op. */
+        if (!/não encontrado/.test(textoDoErro(erro))) return {ok: false, error: textoDoErro(erro)};
+      }
     }
     await deps.concluirDiario(token);
     return {ok: true};
@@ -61,8 +69,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
   async function desfazerNoBoot(token, registro) {
     await deps.restaurarDiario(token);
     await deps.recarregarEstadoRestaurado?.();
-    const resultado = await desfazerStoreEConcluir(
-      token, registro.sessaoId, legadoPorToken.get(token) === 'migrado');
+    const estadoLegado = legadoPorToken.get(token);
+    const legadoConfirmado = estadoLegado === 'migrado' || estadoLegado === 'existente' || estadoLegado === 'invalido';
+    const resultado = await desfazerStoreEConcluir(token, registro.sessaoId, legadoConfirmado);
     logarLivre(resultado.ok
       ? `promoção ${token} desfeita (${registro.sessaoId})`
       : `rollback do diário ${token} incompleto (store): ${resultado.error}`);
@@ -232,8 +241,10 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
         return;
       }
       if (state === 'committed' && idsConhecidos.has(promotion.courseId)) {
-        try { await deps.esquecerPlanoPromocao?.(promotion.token); }
-        catch (erro) { logarLivre(`plano da promoção ${promotion.token} não esquecido: ${textoDoErro(erro)}`); }
+        if (tokenDePlanoValido(promotion.token)) {
+          try { await deps.esquecerPlanoPromocao?.(promotion.token); }
+          catch (erro) { logarLivre(`plano da promoção ${promotion.token} não esquecido: ${textoDoErro(erro)}`); }
+        }
         return;
       }
       await store.desfazerPromocaoStore(id);

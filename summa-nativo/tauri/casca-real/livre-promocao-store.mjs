@@ -16,6 +16,8 @@ import {ErroLivre, ID_LIVRE, mensagemLivre} from './livre-shim.mjs';
  */
 function criarPromocaoStoreLivre(sessoes, deps) {
   const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  /** Token de plano host do Rust: 16..64 hex minúsculos; fora disso não há plano para esquecer. */
+  const tokenDePlanoValido = (/** @type {unknown} */ token) => typeof token === 'string' && /^[0-9a-f]{16,64}$/.test(token);
 
   /** O `mustLoad` do store. @param {unknown} sessaoId @returns {Record<string, any>} */
   function exigirRegistro(sessaoId) {
@@ -56,7 +58,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (pasta.existe) {
       try { await deps.desfazerPromocaoDisco(plano.token); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
       await sessoes.gravarPromocao(sessaoId, null);
-      await deps.esquecerPlanoPromocao?.(plano.token);
+      if (tokenDePlanoValido(plano.token)) await deps.esquecerPlanoPromocao?.(plano.token);
       throw new ErroLivre('COLLISION', mensagemLivre('err.freews.destAppeared'));
     }
     if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.stagingGone'));
@@ -74,7 +76,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (palco.existe || pasta.existe) return plano;
     await sessoes.gravarPromocao(sessaoId, null);
-    await deps.esquecerPlanoPromocao?.(plano.token);
+    if (tokenDePlanoValido(plano.token)) await deps.esquecerPlanoPromocao?.(plano.token);
     throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.noStagingNoDest'));
   }
 
@@ -130,7 +132,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
     await deps.desfazerPromocaoDisco(plano.token);
     await sessoes.gravarPromocao(sessaoId, null);
-    await deps.esquecerPlanoPromocao?.(plano.token);
+    if (tokenDePlanoValido(plano.token)) await deps.esquecerPlanoPromocao?.(plano.token);
     return {rolledBack: true};
   }
 
@@ -147,7 +149,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (palco.existe && (pasta.existe || !palco.pasta)) return {state: 'conflict', promotion: plano};
     if (!palco.existe && !pasta.existe) {
       await sessoes.gravarPromocao(sessaoId, null);
-      await deps.esquecerPlanoPromocao?.(plano.token);
+      if (tokenDePlanoValido(plano.token)) await deps.esquecerPlanoPromocao?.(plano.token);
       return {state: 'cancelled', promotion: plano};
     }
     try { await deps.commitPromocao(plano.token); }

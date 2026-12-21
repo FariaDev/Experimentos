@@ -230,12 +230,19 @@ function discoFalsoD2D3() {
       const plano = disco.planos.get(token);
       if (!plano) {
         const legado = disco.legados.get(token);
-        assert.ok(legado && legado.invalido === true, `desfazer token desconhecido: ${token}`);
-        disco.ordem.push('desfazer');
-        return true;
+        if (legado) {
+          assert.ok(legado.invalido === true, `desfazer token desconhecido: ${token}`);
+          disco.ordem.push('desfazer');
+          return true;
+        }
+        if (disco.esquecidos.includes(token)) {
+          throw new Error(`casca_livre_promover_desfazer: plano da promoção ${token} não encontrado no host.`);
+        }
+        assert.fail(`desfazer token desconhecido: ${token}`);
       }
       disco.ordem.push('desfazer');
-      if (plano.status !== 'prepared') disco.pastas.delete(plano.folderPath);
+      /* Plano legado nunca apaga pasta de destino/material; só o palco guardado. */
+      if (!plano.legado && plano.status !== 'prepared') disco.pastas.delete(plano.folderPath);
       disco.palcos.delete(plano.stagingPath);
     },
     esquecerPlanoPromocao: async (token) => {
@@ -260,7 +267,7 @@ function discoFalsoD2D3() {
         if (guardado) disco.palcos.delete(palco);
         return {estado: 'invalido'};
       }
-      disco.planos.set(token, clonar(legado.plano));
+      disco.planos.set(token, {...clonar(legado.plano), legado: true});
       return {estado: 'migrado'};
     },
     listarPlanosPromocao: async () => [...disco.planos.entries()]
@@ -1543,4 +1550,130 @@ test('F6b legado: diário com plano só no journal (sem promotion no registro) l
     {area: 'free', level: 'info', msg: `promoção ${token} desfeita (s1)`},
     {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rolled-back'})},
   ]);
+});
+
+test('F6b retry legado: segundo boot vê existente e ainda limpa palco antes de concluir o diário', async () => {
+  for (const fase of ['applying', 'committing', 'committed']) {
+    const token = (fase === 'applying' ? 'ab' : fase === 'committing' ? 'ac' : 'ad').repeat(12);
+    const cena = montarD2D3();
+    const plano = await planoNoPalco(cena, token, 'Retry');
+    /* Plano host já migrado no boot 1 (legado), registro sem promotion. */
+    cena.disco.planos.set(token, {...plano, legado: true});
+    cena.disco.pastas.set(plano.folderPath, ['do aluno']);
+    await cena.deps.abrirDiario({
+      token, arquivos: arquivosDiarios(),
+      registro: {courseId: 'curso-novo-1', courseName: 'Retry', courseState: {}, plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1'},
+    });
+    await cena.deps.marcarDiario(token, fase);
+    assert.equal(await cena.materiais.recuperarPromocoes(), 1, fase);
+    assert.equal(cena.disco.palcos.has(plano.stagingPath), false, `${fase}: fallback em existente limpa o palco`);
+    assert.deepEqual(cena.disco.pastas.get(plano.folderPath), ['do aluno'], `${fase}: pasta preservada`);
+    assert.equal(cena.disco.planos.has(token), false, `${fase}: plano esquecido`);
+    assert.equal(cena.disco.diarios.has(token), false, `${fase}: diário concluído`);
+    assert.equal(cena.disco.ordem.includes('desfazer'), true, `${fase}: chamou desfazer`);
+    assert.deepEqual(cena.disco.logs, [
+      {area: 'free', level: 'info', msg: `promoção ${token} desfeita (s1)`},
+      {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rolled-back'})},
+    ]);
+  }
+});
+
+test('F6b retry legado: falha no desfazer do boot 1 preserva diário/palco e boot 2 conclui e limpa', async () => {
+  const token = 'ae'.repeat(12);
+  const cena = montarD2D3();
+  const plano = await planoNoPalco(cena, token, 'RetryFalha');
+  cena.disco.planos.set(token, {...plano, legado: true});
+  await cena.deps.abrirDiario({
+    token, arquivos: arquivosDiarios(),
+    registro: {courseId: 'curso-novo-1', courseName: 'RetryFalha', courseState: {}, plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1'},
+  });
+  await cena.deps.marcarDiario(token, 'applying');
+  const desfazerBase = cena.deps.desfazerPromocaoDisco;
+  cena.deps.desfazerPromocaoDisco = async () => { throw new Error('palco preso'); };
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0, 'boot 1 falha e preserva diário');
+  assert.equal(cena.disco.diarios.has(token), true);
+  assert.equal(cena.disco.palcos.has(plano.stagingPath), true);
+  assert.equal(cena.disco.planos.has(token), true);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `rollback do diário ${token} incompleto (store): palco preso`},
+    {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rollback-failed'})},
+  ]);
+  /* Boot 2: host segue com `existente`; o fallback limpa o palco e conclui. */
+  cena.deps.desfazerPromocaoDisco = desfazerBase;
+  cena.disco.logs.length = 0;
+  assert.equal(await cena.materiais.recuperarPromocoes(), 1);
+  assert.equal(cena.disco.palcos.has(plano.stagingPath), false, 'retry em existente limpa o palco');
+  assert.equal(cena.disco.planos.has(token), false);
+  assert.equal(cena.disco.diarios.has(token), false);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `promoção ${token} desfeita (s1)`},
+    {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rolled-back'})},
+  ]);
+});
+
+test('F6b legado: diário válido em committing/committed conclui sem comitar nem apagar a pasta do aluno', async () => {
+  for (const [indice, fase] of ['committing', 'committed'].entries()) {
+    const token = (indice === 0 ? 'ba' : 'bb').repeat(12);
+    const cena = montarD2D3();
+    const plano = await planoNoPalco(cena, token, 'LegDiario');
+    const promocao = {...plano, status: fase === 'committing' ? 'committing' : 'prepared'};
+    cena.disco.pastas.set(plano.folderPath, ['do aluno']);
+    await cena.deps.abrirDiario({
+      token, arquivos: arquivosDiarios(),
+      registro: {courseId: 'curso-novo-1', courseName: 'LegDiario', courseState: {}, plano: promocao, sessaoId: 's1', nativePath: 'tutor/ses_local_s1'},
+    });
+    await cena.deps.marcarDiario(token, fase);
+    cena.disco.planos.delete(token);
+    cena.disco.legados.set(token, {plano: promocao});
+    assert.equal(await cena.materiais.recuperarPromocoes(), 1, fase);
+    assert.equal(cena.disco.commitChamadas, 0, `${fase}: legado não comita`);
+    assert.equal(cena.disco.palcos.has(plano.stagingPath), false, `${fase}: palco limpo`);
+    assert.deepEqual(cena.disco.pastas.get(plano.folderPath), ['do aluno'], `${fase}: pasta do aluno preservada`);
+    assert.equal(cena.disco.diarios.has(token), false, `${fase}: diário concluído`);
+    assert.equal(cena.disco.planos.has(token), false, `${fase}: plano esquecido`);
+    assert.deepEqual(cena.disco.logs, [
+      {area: 'free', level: 'info', msg: `promoção ${token} desfeita (s1)`},
+      {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rolled-back'})},
+    ]);
+  }
+});
+
+test('F6b legado: token inválido limpa a promoção sem chamar esquecer nem logar preservada', async () => {
+  const token = '../fora';
+  const cena = montarD2D3();
+  const planoBase = await planoNoPalco(cena, 'bc'.repeat(12), 'TokenInvalido');
+  const plano = {...planoBase, token};
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: {...plano, status: 'prepared'}});
+  await cena.sessoes.persistir();
+  cena.disco.planos.delete(planoBase.token);
+  cena.disco.legados.set(token, {plano: {...plano, folderName: '../fora'}, invalido: true});
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  assert.deepEqual(cena.disco.esquecidos, [], 'token inválido não chama esquecer');
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `promoção legada ${token} inválida; desfazendo só o staging guardado`},
+    {area: 'free', level: 'info', msg: `promoção legada ${token} desfeita (s1)`},
+  ]);
+});
+
+test('F6b legado forjado: promoção com pasta em free/fora não cria plano nem apaga pasta/material', async () => {
+  const token = 'bd'.repeat(12);
+  const cena = montarD2D3();
+  const pasta = '/casca-d2d3/free/s1';
+  cena.disco.pastas.set(pasta, ['do aluno']);
+  cena.disco.arquivosLoja.set(`${pasta}/materials/Aula.pdf`, Buffer.from(PDF_AULA));
+  const planoBase = await planoNoPalco(cena, token, 'Forjado');
+  const plano = {
+    ...planoBase, parentDir: '/casca-d2d3/free', folderPath: pasta,
+    stagingPath: `/casca-d2d3/free/.mesa-free-staging-${token}`,
+  };
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: {...plano, status: 'prepared'}});
+  await cena.sessoes.persistir();
+  cena.disco.planos.delete(token);
+  cena.disco.legados.set(token, {plano: {...plano, folderName: '../../../fora'}, invalido: true});
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.planos.has(token), false, 'legado inválido não cria plano');
+  assert.deepEqual(cena.disco.pastas.get(pasta), ['do aluno'], 'pasta em free preservada');
+  assert.deepEqual(cena.disco.arquivosLoja.get(`${pasta}/materials/Aula.pdf`), Buffer.from(PDF_AULA));
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
 });
