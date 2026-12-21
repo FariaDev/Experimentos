@@ -4013,6 +4013,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-updater",
  "tempfile",
+ "tokio",
  "webkit2gtk",
  "webview2-com",
  "windows",

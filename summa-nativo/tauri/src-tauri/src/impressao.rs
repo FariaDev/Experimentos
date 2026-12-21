@@ -19,6 +19,29 @@ const LADO_MAX: u32 = 4096;
 /// Rótulo da janela escondida de impressão (uma por captura, fechada ao fim).
 pub(crate) const ROTULO_JANELA: &str = "summa-mesa-impressao";
 
+/// O rótulo é único no Tauri; comandos concorrentes esperam aqui em vez de
+/// disputar a mesma janela escondida.
+static TRAVA_JANELA_IMPRESSAO: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Fecha a janela mesmo quando a captura falha, panica ou o future é cancelado.
+struct JanelaImpressaoEscondida {
+    janela: tauri::WebviewWindow,
+}
+
+impl std::ops::Deref for JanelaImpressaoEscondida {
+    type Target = tauri::WebviewWindow;
+
+    fn deref(&self) -> &Self::Target {
+        &self.janela
+    }
+}
+
+impl Drop for JanelaImpressaoEscondida {
+    fn drop(&mut self) {
+        let _ = self.janela.close();
+    }
+}
+
 /// Valida o pedido da impressão; o erro nomeia o recebido e o esperado.
 fn validar(svg: &str, largura: u32, altura: u32) -> Result<(), String> {
     let recortado = svg.trim_start();
@@ -67,10 +90,13 @@ pub async fn casca_mesa_imprimir(
     altura: u32,
 ) -> Result<String, String> {
     validar(&svg, largura, altura)?;
+    let serializacao = TRAVA_JANELA_IMPRESSAO.lock().await;
     #[cfg(target_os = "macos")]
-    return capturar(app, &svg, largura, altura).await;
+    let resultado = capturar(app, &svg, largura, altura).await;
     #[cfg(not(target_os = "macos"))]
-    return capturar_wl(app, &svg, largura, altura).await;
+    let resultado = capturar_wl(app, &svg, largura, altura).await;
+    drop(serializacao);
+    resultado
 }
 
 /// Valida o PNG e devolve o base64 sem prefixo (o `screenshot.data` fiel).
@@ -92,7 +118,7 @@ async fn abrir_janela_escondida(
     use tauri::WebviewWindowBuilder;
 
     let (tx_janela, rx_janela) =
-        mpsc::channel::<Result<tauri::WebviewWindow, String>>();
+        mpsc::channel::<Result<JanelaImpressaoEscondida, String>>();
     let app_para_janela = app.clone();
     app.run_on_main_thread(move || {
         /* Mesmo perfil da principal na base isolada (fix-isolamento). */
@@ -107,6 +133,7 @@ async fn abrir_janela_escondida(
         );
         let resultado = construtor
         .build()
+        .map(|janela| JanelaImpressaoEscondida { janela })
         .map_err(|erro| {
             format!("casca_mesa_imprimir: a janela escondida não abriu ({erro}).")
         });
@@ -137,10 +164,7 @@ async fn capturar(
         tauri::WebviewUrl::App("about:blank".into()),
     )
     .await?;
-    // A janela fecha em qualquer saída daqui em diante.
-    let resultado = capturar_com_janela(&janela, svg, largura, altura).await;
-    let _ = janela.close();
-    resultado
+    capturar_com_janela(&janela, svg, largura, altura).await
 }
 
 /// O mesmo caminho fora do macOS: a página vai pelo protocolo interno
@@ -174,9 +198,7 @@ async fn capturar_wl(
             tauri::WebviewUrl::CustomProtocol(url),
         )
         .await?;
-        let captura = capturar_com_janela_wl(&janela).await;
-        let _ = janela.close();
-        captura
+        capturar_com_janela_wl(&janela).await
     }
     .await;
     resultado

@@ -128,7 +128,8 @@ pub(crate) fn responder_impressao(
     let uri = pedido.uri();
     let host = uri.host().unwrap_or("");
     let autoridade_exata = uri.authority().map(|autoridade| autoridade.as_str()) == Some(host);
-    let pagina = if token_impressao_valido(host)
+    let pagina = if uri.scheme_str() == Some("mesa-print")
+        && token_impressao_valido(host)
         && autoridade_exata
         && uri.query().is_none()
         && (uri.path() == "/index.html" || uri.path() == "/")
@@ -260,6 +261,22 @@ mod test_impressao_documentos {
                 negado.headers().get(tauri::http::header::X_CONTENT_TYPE_OPTIONS),
                 Some(&tauri::http::HeaderValue::from_static("nosniff")),
                 "{uri}"
+            );
+        }
+    }
+
+    #[test]
+    fn protocolo_impressao_exige_esquema_mesa_print_mesmo_com_token_guardado() {
+        let documentos = DocumentosImpressao::novo();
+        let token = documentos
+            .guardar("<html>embrulho</html>".to_string())
+            .expect("token aleatório do sistema");
+        for esquema in ["https", "tauri"] {
+            let uri = format!("{esquema}://{token}/index.html");
+            assert_eq!(
+                responder_impressao(&documentos, pedido_de(&uri)).status(),
+                tauri::http::StatusCode::NOT_FOUND,
+                "{uri} não pode sair do esquema interno mesa-print"
             );
         }
     }
