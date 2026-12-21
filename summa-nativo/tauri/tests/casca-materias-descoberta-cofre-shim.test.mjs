@@ -206,11 +206,28 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
         return null;
       }
       if (comando === 'casca_livre_promover_desfazer') return null;
-      if (comando === 'casca_livre_diario_abrir') return null;
-      if (comando === 'casca_livre_diario_marcar') return null;
-      if (comando === 'casca_livre_diario_restaurar') return null;
-      if (comando === 'casca_livre_diario_concluir') return null;
-      if (comando === 'casca_livre_diarios_listar') return [];
+      if (comando === 'casca_livre_diario_abrir') {
+        assert.deepEqual(Object.keys(args).sort(), ['arquivos', 'registro', 'token'],
+          'abrir diário recebe token, arquivos por rótulo e registro (sem dirCasca/caminho)');
+        assert.deepEqual(args.arquivos, [{rotulo: 'desk'}, {rotulo: 'config'}]);
+        return null;
+      }
+      if (comando === 'casca_livre_diario_marcar') {
+        assert.deepEqual(Object.keys(args).sort(), ['fase', 'token'], 'marcar recebe token e fase');
+        return null;
+      }
+      if (comando === 'casca_livre_diario_restaurar') {
+        assert.deepEqual(Object.keys(args), ['token'], 'restaurar recebe só token');
+        return null;
+      }
+      if (comando === 'casca_livre_diario_concluir') {
+        assert.deepEqual(Object.keys(args), ['token'], 'concluir recebe só token');
+        return null;
+      }
+      if (comando === 'casca_livre_diarios_listar') {
+        assert.deepEqual(Object.keys(args), [], 'listar diários não recebe argumentos');
+        return [];
+      }
       if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') {
         gravacoesEstudo += 1;

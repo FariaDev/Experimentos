@@ -1,5 +1,5 @@
-//! Guarda de remetente dos comandos sensíveis de IPC/ACL (F1/M2 e F2/A3+M3,
-//! equivalente Rust do `trustedMainSender` da 1.5.3, `desk/main.cjs:105`).
+//! Guarda de remetente dos comandos sensíveis de IPC/ACL (F1/M2, F2/A3+M3 e
+//! F3/A1, equivalente Rust do `trustedMainSender` da 1.5.3, `desk/main.cjs:105`).
 //!
 //! O Tauri 2.13 não expõe `senderFrame` para comandos de app; o que dá para
 //! conferir sem confiar em payload do renderer é o rótulo da webview
@@ -282,5 +282,78 @@ mod testes {
                 "{comando}: não chama garantir_remetente como primeira guarda"
             );
         }
+    }
+
+    #[test]
+    fn comandos_da_f3_diario_chamam_guarda_e_nao_recebem_caminho_livre() {
+        let diario = include_str!("promocao_diario.rs");
+        let promocao = include_str!("promocao.rs");
+        for comando in [
+            "casca_livre_diario_abrir",
+            "casca_livre_diario_marcar",
+            "casca_livre_diario_restaurar",
+            "casca_livre_diario_concluir",
+            "casca_livre_diarios_listar",
+        ] {
+            let inicio = diario
+                .find(&format!("pub fn {comando}("))
+                .unwrap_or_else(|| panic!("comando {comando} ausente em promocao_diario.rs"));
+            let assinatura_fim = diario[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or(diario.len());
+            let assinatura = &diario[inicio..assinatura_fim];
+            for proibido in ["dir_casca", "dirCasca", "caminho", "ArquivoDiario", "plano"] {
+                assert!(
+                    !assinatura.contains(proibido),
+                    "{comando}: assinatura ainda aceita {proibido}: {assinatura}"
+                );
+            }
+            for obrigatorio in ["estado: tauri::State", "webview: tauri::Webview"] {
+                assert!(
+                    assinatura.contains(obrigatorio),
+                    "{comando}: assinatura sem {obrigatorio}: {assinatura}"
+                );
+            }
+            if comando == "casca_livre_diario_abrir" {
+                assert!(
+                    assinatura.contains("token: String") && assinatura.contains("arquivos: Vec<RotuloDiario>"),
+                    "{comando}: esperado token e Vec<RotuloDiario>: {assinatura}"
+                );
+            } else if comando == "casca_livre_diarios_listar" {
+                assert!(
+                    !assinatura.contains("token"),
+                    "{comando}: listar não recebe token: {assinatura}"
+                );
+            } else {
+                assert!(
+                    assinatura.contains("token: String"),
+                    "{comando}: assinatura sem token: {assinatura}"
+                );
+            }
+            let corpo_fim = diario[inicio..]
+                .find("\n}\n")
+                .map(|i| inicio + i)
+                .unwrap_or(diario.len());
+            let corpo = &diario[inicio..corpo_fim];
+            let pos_guarda = corpo
+                .find("garantir_remetente(&webview, comando)")
+                .unwrap_or_else(|| panic!("{comando}: não chama garantir_remetente: {corpo}"));
+            let pos_estado = corpo
+                .find("casca_dir_do_estado(&estado, comando)")
+                .unwrap_or_else(|| panic!("{comando}: não lê o diretório do estado do host: {corpo}"));
+            assert!(
+                pos_guarda < pos_estado,
+                "{comando}: a guarda de remetente deve vir antes do estado/leitura de disco: {corpo}"
+            );
+        }
+        let inicio = promocao
+            .find("pub struct RotuloDiario")
+            .expect("RotuloDiario presente em promocao.rs");
+        let fim = promocao[inicio..].find('}').map(|i| inicio + i).unwrap_or(promocao.len());
+        let campos = &promocao[inicio..fim];
+        assert!(campos.contains("pub rotulo: String"), "{campos}");
+        assert!(!campos.contains("caminho"), "RotuloDiario não pode carregar caminho: {campos}");
+        assert!(!promocao.contains("ArquivoDiario"), "ArquivoDiario antigo deveria ter saído");
     }
 }

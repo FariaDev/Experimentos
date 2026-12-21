@@ -30,15 +30,34 @@ function criarRustFalso() {
   const comandos = {
     casca_config: () => ({dir: '/iso', medir: false, pdf: null, livre: false, estadoJson: estado}),
     casca_gravar_estado: ({estadoJson}) => { estado = estadoJson; return null; },
-    casca_livre_diarios_listar: () => diarios,
-    casca_livre_diario_restaurar: () => { estado = JSON.stringify(DO_BACKUP); return null; },
-    casca_livre_diario_concluir: () => { diarios = []; return null; },
+    casca_livre_diarios_listar: (args) => {
+      assert.deepEqual(Object.keys(args), [], 'listar diários não recebe dirCasca nem argumento');
+      return diarios;
+    },
+    casca_livre_diario_restaurar: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'restaurar recebe só token');
+      assert.equal(args.token, TOKEN);
+      estado = JSON.stringify(DO_BACKUP);
+      return null;
+    },
+    casca_livre_diario_concluir: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'concluir recebe só token');
+      assert.equal(args.token, TOKEN);
+      diarios = [];
+      return null;
+    },
     casca_livre_promover_desfazer: () => true,
     casca_xopp_canonico: () => null,
     casca_caminho_real: ({caminho}) => caminho,
   };
   return {
-    invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => comandos[comando]?.(args),
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (comando.startsWith('casca_livre_diario')) {
+        assert.ok(!('dirCasca' in args), `${comando}: dirCasca não existe no contrato`);
+        assert.ok(!JSON.stringify(args).includes('"caminho"'), `${comando}: caminho livre não existe no contrato do diário`);
+      }
+      return comandos[comando]?.(args);
+    },
     estadoGravado: () => JSON.parse(estado),
   };
 }

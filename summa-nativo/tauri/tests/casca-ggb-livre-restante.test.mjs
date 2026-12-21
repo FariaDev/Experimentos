@@ -295,6 +295,27 @@ test('Livre: promoção monta o courseState da Livre, aplica o layout e persiste
   assert.equal(casca.cache.get(id), 'R0dC', 'ggbCache.persist grava o desenho da matéria nova (free-promotion-host.cjs:167)');
   assert.equal(salvo.free.workspaces.s1.promotion.status, 'promoted');
   assert.equal(salvo.free.workspaces.s1.promotion.courseId, id);
+
+  const diarioComandos = casca.comandos.filter(([comando]) => comando.startsWith('casca_livre_diario'));
+  assert.ok(diarioComandos.length >= 5, `esperado ciclo do diário no invoke; veio ${JSON.stringify(diarioComandos)}`);
+  for (const [comando, args] of diarioComandos) {
+    assert.ok(!('dirCasca' in args), `${comando} não recebe dirCasca`);
+    assert.ok(!JSON.stringify(args).includes('"caminho"'), `${comando} não recebe caminho livre`);
+  }
+  const abrir = casca.comandos.find(([comando]) => comando === 'casca_livre_diario_abrir');
+  assert.ok(abrir, 'diário aberto no fluxo de promoção');
+  assert.deepEqual(Object.keys(abrir[1]).sort(), ['arquivos', 'registro', 'token']);
+  assert.deepEqual(abrir[1].arquivos, [{rotulo: 'desk'}, {rotulo: 'config'}],
+    'arquivos do diário só por rótulo, sem caminho');
+  for (const arquivo of abrir[1].arquivos) assert.deepEqual(Object.keys(arquivo), ['rotulo']);
+  const marcar = casca.comandos.filter(([comando]) => comando === 'casca_livre_diario_marcar');
+  assert.deepEqual(marcar.map(([, args]) => args.fase), ['applying', 'committing', 'committed']);
+  for (const [, args] of marcar) assert.deepEqual(Object.keys(args).sort(), ['fase', 'token']);
+  const concluir = casca.comandos.find(([comando]) => comando === 'casca_livre_diario_concluir');
+  assert.deepEqual(Object.keys(concluir[1]), ['token']);
+  const listar = casca.comandos.filter(([comando]) => comando === 'casca_livre_diarios_listar');
+  assert.ok(listar.length >= 1, 'boot lista os diários abertos');
+  for (const [, args] of listar) assert.deepEqual(Object.keys(args), [], 'listar diários sem argumentos');
 });
 
 const SPEC_PECA = normalizarSpecAtividade({
