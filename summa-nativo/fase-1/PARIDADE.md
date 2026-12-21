@@ -1021,9 +1021,24 @@ resto 58).
   processo).
   Followup R12 (DECISÃO D22): `readNotebookPage` real sobre o parser do
   `.xopp` já portado, no contrato `{image}` fiel (prova por
-  `tests/casca-r12-followup.test.mjs` com fixture sintético; par visual
-  do gesto no composer pendente da fatia de capturas — sem caixa nova).
-  **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
+  `tests/casca-r12-followup.test.mjs:236-250` com fixture sintético;
+  `casca-real/shim-boot.mjs:6084`). O par visual do gesto no composer
+  (`tauri/RESULTADO-CADERNO-ANOTACOES.md`, fatia `caderno-anotacoes`,
+  mesclada em `1e656ce`: cartão anexado pela ponte Ambitus → bandeja →
+  reaberto do pending → aba Caderno; 6 pares, 0 CAIXA/TEXTO/ATTR/FALTA/SOBRA
+  >1 px) cobre o cartão anexado pela ponte Ambitus, mas **não exercita
+  `readNotebookPage` pela UI** — fica como critério do Duet se o par basta
+  para o gesto D22 (`notebook-send.mjs`/`readNotebookPage`) ou se exige
+  captura desse gesto (sem sonda nova).
+  **`oklab` já aceito (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares
+  `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa
+  (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`,
+  `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só
+  com delta 0; `oklab` futuro com delta ≠ 0 é correção.
+  **Estado vazio puro do Caderno já capturado:** `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/caderno-vazio-{claro,escuro}-estrutural.txt`
+  → 0 falhas/0 avisos nos 2 temas (tela `scripts/par-telas/caderno-vazio.mjs`,
+  estado `caderno-vazio`, hash igual fiel/porte). O item segue `[~]`
+  aguardando aceite/critério do Duet (sem flip).
 - **Nota R1 (revisão geral B.11, sem caixa própria):** "Fim do dia"
   (`endDaySave`/`resumeClear` + releitura no payload) persistia
   silenciosamente sem gravar no porte; corrigido com comandos Rust
@@ -1115,7 +1130,7 @@ resto 58).
 - **fora: cortado pelo Lucas 18/12 — Backup: "Versionar no Git" (.mesa-git)**: só a parte de versionar o backup em Git saiu do porte (decisão do Duet 18/12; `RESULTADO-CORTE-GIT-BACKUP.md`). Saiu: da 1.5.3 `desk/src/backup-panel.mjs:193-205,426-427,584-585` (checkbox "Versionar no Git", campos `gitRoot`/`gitRemote`, botão `data-bkp-act="git-push"`, mapa/status), `desk/src/study-data/backup-services.cjs:17,147,182-183,206-207,237-250,308,520-521` e `desk/src/study-data/git-backup.cjs`; no porte, `casca-real/backup-metodos-shim.mjs` (`gitStatus`/`guardarGit`/`sanitizarRemoto`/`git` em `backupConfig`/`backupGitPush`), `casca-real/backup-shim.mjs` (`guardarGit`/`versaoNoGit`/`enviarGit`/recuperação Git), `casca-real/backup-regras.mjs` (campos `git`/`gitRoot`/`gitRemote`), `casca-real/backup-textos.mjs` (`err.git.*`/`err.backup.git*` e afins), `src-tauri/src/copiagit.rs` e registros em `lib.rs`/`copia.rs`. O painel vendorizado (`casca-real/src/*`) segue intocado e byte-fiel (673): `casca-real/corte-git-backup.mjs` no shim/`casca.html` esconde por CSS e remove do DOM os controles de Git a cada repintura; `desk.backupGitPush` saiu. **Ficam 1:1**: backup automático/manual, destino, prévia, lista de versões/restauração/compartilhar, validações de caminho do backup e o item `[~]` da prévia/lista acima (não fecha nem sai). `.mesa-git` existente e dados do usuário não são apagados nem alterados (chaves de Git do `mesa-backup.json` preservadas no disco).
 
 ## Configuração, i18n, temas e atalhos (parte config)
-  **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; restam 2 ESTILO `oklab` de serialização dos motores por par — **lacuna aberta com dono (thread), NÃO diferença aceita**, até prova pelo critério de motor (mesmas caixas/retângulos e só borda de glifo/serialização). Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Caderno não capturado — **lacuna, não diferença aceita**.
+  **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; os 2 ESTILO `oklab` por par foram aceitos pelo Duet em 16/12 (`prova-oklab`, delta 0 = serialização do motor; `PARIDADE.md:1033-1037`) — motivo vencido, não é lacuna. Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Estado vazio puro do Caderno:** já capturado 0/0 nos 2 temas em `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/caderno-vazio-{claro,escuro}-estrutural.txt` (tela `scripts/par-telas/caderno-vazio.mjs`) — lacuna de captura coberta. Resta só o critério do Duet sobre o gesto D22 (`PARIDADE.md:1022-1032`): o par cobre o cartão anexado pela ponte Ambitus, não o `readNotebookPage` pela UI (provado por teste); sem flip.
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
