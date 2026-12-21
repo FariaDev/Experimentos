@@ -65,7 +65,7 @@ test('build-macos-assinado.sh rejeita SUMMA_SHIM_PROVA=0 herdado com prova-harne
 
 test('construir-prova-harness.sh é o ponto único executável do .app local com harness', () => {
   const texto = ler(CONSTRUIR_HARNESS);
-  assert.ok(fs.statSync(CONSTRUIR_HARNESS).mode & 0o111, 'script precisa ser executável');
+  if (!SO_WIN32) assert.ok(fs.statSync(CONSTRUIR_HARNESS).mode & 0o111, 'script precisa ser executável');
   assert.match(texto, /export SUMMA_TAURI_FEATURES=prova-harness/);
   assert.match(texto, /export SUMMA_SHIM_PROVA=1/);
   assert.match(texto, /export SUMMA_MAC_BUNDLES="\$\{SUMMA_MAC_BUNDLES:-app\}"/);

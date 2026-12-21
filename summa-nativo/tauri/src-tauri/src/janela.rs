@@ -2519,6 +2519,7 @@ mod testes_revisor_janela {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
         let _trava = crate::prova_envs::TRAVA_ENV_TESTES
