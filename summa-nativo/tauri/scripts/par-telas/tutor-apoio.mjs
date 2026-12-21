@@ -23,6 +23,40 @@ export const PERGUNTA_TUTOR = 'o que é limite?';
 export const RESPOSTA_TUTOR = RESPOSTA_MARKDOWN;
 export const TEXTO_DESLIGADO = 'O tutor está desligado.';
 export const TEXTO_VAZIO = 'Pergunte aqui.';
+/* Estado de erro quando o OpenCode não está instalado (`pt-BR.json`:
+   `tutor.failed.lead`, `err.opencode.notFound`; `tutorstate.core.js:474-535`
+   escolhe `opencodeMissingView` pelo fio i18n `err.opencode.notFound` e monta
+   estes 3 botões, sem `connect`). */
+export const TEXTO_ERRO_TUTOR = 'O tutor não atendeu.';
+export const TEXTO_OPENCODE_NAO_INSTALADO = 'O OpenCode não está instalado.';
+export const BOTOES_ERRO_OPENCODE = Object.freeze([
+  Object.freeze({
+    id: 'state-opencode-install', texto: 'Instalar o OpenCode',
+    title: 'Abre as novidades, onde a Summa instala o OpenCode',
+  }),
+  Object.freeze({
+    id: 'state-log', texto: 'Ver o log',
+    title: 'Abre o registro de erros da Summa',
+  }),
+  Object.freeze({
+    id: 'state-tutor-settings', texto: 'Configurações do tutor',
+    title: 'Abre as Configurações para escolher o programa do tutor e o executável',
+  }),
+]);
+/* Frações na janela 1190×763 (barra de título ~32 px; viewport 1190×731) do
+   estado desligado, medidas no despejo do artefato existente
+   `tutor-desligado-claro-fiel.json` (mesmo padrão de config-apoio.mjs):
+   - #composer-field rect [821,538,352,72] no viewport → centro (997,574) +
+     32 px de barra = (997,606) → 997/1190 = 0.8378, 606/763 = 0.7942 (mesmo
+     rect em tutor-mesa/sessao/lado da recaptura de 20/12);
+   - #connect rect [937,312,116,30] no viewport → centro (995,327) + 32 px =
+     (995,359) → 995/1190 = 0.8361, 359/763 = 0.4705.
+   Ponto de conferência na 1ª captura: o clique do porte precisa cair no
+   composer/#connect ainda no estado desligado e o despejo final precisa sair
+   em `#tutor-state[data-state=error]` com os 3 botões; se a geometria do
+   estado desligado tiver mudado, ajustar só estas frações. */
+export const FRACAO_COMPOSER = Object.freeze({x: '0.8378', y: '0.7942'});
+export const FRACAO_CONECTAR = Object.freeze({x: '0.8361', y: '0.4705'});
 /** Mesmo PATH sem opencode de `capturar-153-tutorreal.mjs` (HOME isolado pelo
  *  `ambienteIsolado`): o binário real do Lucas vive em `~/.opencode/bin`. */
 export const PATH_SEM_OPENCODE = '/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin';
@@ -130,6 +164,25 @@ export async function esperarDesligadoFiel(cdp) {
     const texto = bloco.textContent || '';
     return texto.includes(${JSON.stringify(TEXTO_DESLIGADO)})
       && [...bloco.querySelectorAll('button')].some((botao) => (botao.textContent || '').trim() === 'Chamar o tutor');
+  })()`, 30000);
+}
+
+/** Espera o estado de erro do OpenCode ausente na coluna: `#tutor-state` em
+ *  `error` visível com os textos do lead/motivo e os 3 botões (instalar, log,
+ *  configurações do tutor). */
+export async function esperarErroOpenCodeFiel(cdp) {
+  await cdp.esperar('estado de erro do OpenCode ausente na coluna', `(() => {
+    const bloco = document.querySelector('#tutor-state');
+    if (!bloco || bloco.hidden || bloco.dataset.state !== 'error') return false;
+    const texto = bloco.textContent || '';
+    if (!texto.includes(${JSON.stringify(TEXTO_ERRO_TUTOR)})
+      || !texto.includes(${JSON.stringify(TEXTO_OPENCODE_NAO_INSTALADO)})) return false;
+    const botoes = ${JSON.stringify(BOTOES_ERRO_OPENCODE)};
+    return botoes.every((esperado) => {
+      const botao = bloco.querySelector('button#' + esperado.id);
+      return !!botao && (botao.textContent || '').trim() === esperado.texto
+        && botao.getAttribute('title') === esperado.title;
+    });
   })()`, 30000);
 }
 
