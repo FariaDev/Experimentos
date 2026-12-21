@@ -547,6 +547,23 @@ pub(crate) fn curso_do_dir(dir: &str, course_id: &str) -> Option<CursoResolvido>
     None
 }
 
+/// Matérias achadas no cofre que o `config.json` não lista: com as da config,
+/// formam a lista viva da 1.5.3 (`mergeCourses`), que o backup recebe em
+/// `main.cjs` (`courses:()=>courses`).
+pub(crate) fn cursos_so_do_cofre(dir: &str) -> Vec<CursoResolvido> {
+    let Some(config) = ler_json_objeto(&caminho_config(dir)) else {
+        return Vec::new();
+    };
+    let na_config = cursos_normalizados_da_config(&config);
+    let vault = vault_path_do_config(Some(&config));
+    descobrir_cursos_no_vault(vault.as_deref())
+        .cursos
+        .iter()
+        .filter(|id| !na_config.iter().any(|c| c.id == **id && Path::new(&c.caminho).exists()))
+        .filter_map(|id| curso_do_dir(dir, id))
+        .collect()
+}
+
 /// Basename tolerante a separadores do host (POSIX e Windows): usado no alias
 /// legado de linhas sem `id` (compatibilidade com testes/F4 anteriores; o
 /// renderer deriva o id pelo `slug_do_renderer`).

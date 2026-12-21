@@ -68,6 +68,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2.9.0"
+# Trava de instância única (`requestSingleInstanceLock` da 1.5.3).
+tauri-plugin-single-instance = "2"
 # Atalho global do Conferir no Windows (P0-1): RegisterHotKey do sistema,
 # o equivalente do Carbon do macOS; o registro é só do Rust, sem comando JS.
 tauri-plugin-global-shortcut = "2"

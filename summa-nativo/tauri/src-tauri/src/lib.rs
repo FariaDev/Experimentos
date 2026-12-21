@@ -315,6 +315,11 @@ fn recuperar_restauracao_ou_sair(app: &tauri::AppHandle, dir: &str) {
     }
 }
 
+/// Só a pasta padrão de dados é compartilhada entre aberturas.
+fn trava_instancia_unica(casca_dir: Option<&str>) -> bool {
+    casca_dir.is_none_or(|dir| dir.trim().is_empty())
+}
+
 struct EstadoConfig(Mutex<ConfigInicial>);
 
 /// Valida a pasta da casca lida do estado antes de qualquer IPC de disco.
@@ -2256,6 +2261,22 @@ pub fn run() {
     // AppHandle para o diálogo de falha); antes daqui nenhum caminho
     // cria a pasta do porte (`dir_casca_sem_criar`).
     let construtor = tauri::Builder::default();
+    /* `requestSingleInstanceLock` fiel (`main.cjs:91`): a segunda abertura sai
+       e traz a janela existente para a frente; duas sobre a mesma pasta
+       apagariam o trabalho uma da outra. Primeiro plugin, para sair antes de
+       migrar ou ler. Base isolada não trava, como o `TEST_MODE` da 1.5.3. */
+    let construtor = if trava_instancia_unica(std::env::var("SUMMA_NATIVO_CASCA_DIR").ok().as_deref()) {
+        construtor.plugin(tauri_plugin_single_instance::init(|app, _argumentos, _pasta| {
+            use tauri::Manager as _;
+            if let Some(janela) = app.get_webview_window("principal") {
+                let _ = janela.unminimize();
+                let _ = janela.show();
+                let _ = janela.set_focus();
+            }
+        }))
+    } else {
+        construtor
+    };
     // Plugin updater: produção (B.10, overlay `tauri.updater.conf.json`)
     // e teste (A.4, overlay de teste) pela feature `atualizador`; o build
     // normal nem compila o plugin — ver updater-teste/ e RESULTADO-B10.
@@ -3500,5 +3521,17 @@ mod test_estado_sem_teto {
         assert!(estado.len() > 1_600_000);
         assert_eq!(validar_estado_json(&estado), Ok(()));
         assert!(validar_estado_json("{\"free\":").unwrap_err().contains("esperado JSON válido"));
+    }
+}
+
+#[cfg(test)]
+mod test_instancia_unica {
+    use super::trava_instancia_unica;
+
+    #[test]
+    fn trava_na_pasta_padrao_e_libera_a_base_isolada() {
+        assert!(trava_instancia_unica(None));
+        assert!(trava_instancia_unica(Some(" ")));
+        assert!(!trava_instancia_unica(Some("/tmp/base-isolada")));
     }
 }

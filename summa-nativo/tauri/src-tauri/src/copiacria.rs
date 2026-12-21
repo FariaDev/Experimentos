@@ -34,8 +34,18 @@ fn padrao_resume() -> String {
     "transcript-only".to_string()
 }
 
-/// Matérias lidas do `config.json` do host. O renderer pode mostrar uma
+/// Matérias do host: as do `config.json` e as achadas no cofre. O renderer pode mostrar uma
 /// lista em memória, mas ela não autoriza inclusão no backup (B1).
+fn cursos_do_host(runtime: &Path) -> Vec<CursoMaterial> {
+    let mut cursos = cursos_do_config_host(runtime);
+    for achado in crate::config::cursos_so_do_cofre(&runtime.to_string_lossy()) {
+        if !cursos.iter().any(|c| Path::new(&c.path) == Path::new(&achado.caminho)) {
+            cursos.push(CursoMaterial { id: achado.id, name: achado.nome, path: achado.caminho });
+        }
+    }
+    cursos
+}
+
 fn cursos_do_config_host(runtime: &Path) -> Vec<CursoMaterial> {
     crate::copia::ler_json_tolerante(&runtime.join("config.json"), 64 * 1024 * 1024)
         .and_then(|config| config.get("courses").and_then(Value::as_array).cloned())
@@ -386,7 +396,7 @@ pub(crate) fn criar_backup_host(
     }
     let destino_caminho = crate::copia::destino_backup_host(runtime_real)?;
     assert_destino_fora_runtime(runtime_real, &destino_caminho)?;
-    let cursos = cursos_do_config_host(runtime_real);
+    let cursos = cursos_do_host(runtime_real);
     let raiz_versoes = snapshots_root(&destino_caminho);
     let dir_final = raiz_versoes.join(&versao_id);
     if dir_final.exists() {
@@ -609,6 +619,31 @@ fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), Strin
 mod testes {
     use super::*;
     use crate::copia::fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn backup_inclui_materia_achada_so_no_cofre_e_respeita_a_oculta() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        let cofre = tempfile::tempdir().expect("cofre fake");
+        for nome in ["Achada", "Oculta", "Na Config"] {
+            let pasta = cofre.path().join("Courses").join(nome);
+            fs::create_dir_all(&pasta).unwrap();
+            fs::write(pasta.join("_state.md"), "---\ncourse: x\n---\n").unwrap();
+        }
+        let na_config = cofre.path().join("Courses").join("Na Config");
+        fs::write(
+            runtime.caminho().join("config.json"),
+            json!({
+                "vaultPath": cofre.path().to_string_lossy(),
+                "courses": [{"id": "Na Config", "name": "Na Config", "path": na_config.to_string_lossy()}],
+                "hiddenCourses": [{"id": "Oculta", "path": ""}],
+            }).to_string(),
+        )
+        .unwrap();
+        let ids: Vec<String> = cursos_do_host(&runtime.caminho()).into_iter().map(|c| c.id).collect();
+        assert_eq!(ids, ["Na Config", "Achada"]);
+    }
 
     #[test]
     fn b1_criar_ignora_destino_do_renderer_e_usa_destino_guardado() {
