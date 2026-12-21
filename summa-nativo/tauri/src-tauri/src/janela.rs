@@ -1357,12 +1357,16 @@ pub(crate) fn registrar_concessao_escolha(
     campo: Option<&str>,
     caminho: Option<&str>,
 ) {
-    if tipo != "pdf" {
-        return;
-    }
     let Some(caminho) = caminho.filter(|c| !c.trim().is_empty()) else {
         return;
     };
+    if tipo == "xopp" {
+        concessoes.conceder_xopp(caminho);
+        return;
+    }
+    if tipo != "pdf" {
+        return;
+    }
     if campo == Some("chat") {
         concessoes.conceder_candidato_chat_pdf(caminho);
     } else {

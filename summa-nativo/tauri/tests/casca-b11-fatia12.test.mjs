@@ -275,7 +275,7 @@ function depsCaderno(overrides = {}) {
     statArquivo: async () => ({tamanho: gz.length, ehArquivo: true}),
     arquivoExiste: async () => false,
     pdfAuthorize: async () => null,
-    exportarPagina: async () => 'ZmFrZQ==',
+    exportarPagina: async () => ({png: 'ZmFrZQ==', backgroundIgnored: false}),
     idioma: () => 'pt-BR',
     ...overrides,
   };
@@ -321,6 +321,38 @@ test('fatia12 nº 10 (caderno): leitura completa e recusas fiéis', async () => 
   await assert.rejects(
     () => lerPaginaCaderno({caminho: '/a/caderno.xopp', pagina: 1}, depsCaderno({exportarPagina: async () => { throw new Error('mesa-ler-caderno-erro:o Xournal++ não iniciou: recebido xournalpp'); }})),
     /não iniciou/,
+  );
+});
+
+test('fatia12 regressão S1 (caderno): xml cru vai ao host e backgroundIgnored volta dele', async () => {
+  /** @type {any} */
+  let pedido;
+  const lida = await lerPaginaCaderno({caminho: '/a/caderno.xopp', pagina: 1}, depsCaderno({
+    exportarPagina: async (entrada) => {
+      pedido = entrada;
+      return {png: 'cG5nLWhvc3Q=', backgroundIgnored: true};
+    },
+  }));
+  assert.equal(pedido.xml, XML_CADERNO, 'sem higienização dupla no renderer');
+  assert.deepEqual(pedido.anexos, [], 'os anexos reais são derivados da cópia canônica no host');
+  assert.equal(lida.image, 'cG5nLWhvc3Q=');
+  assert.equal(lida.backgroundIgnored, true);
+});
+
+test('fatia12 regressão S1 (caderno): erro de leitura usa prefixo exato, não substring', async () => {
+  const erroComCodigoNoCaminho = depsCaderno({
+    lerBytes: async () => { throw new Error('ler_xopp: recebido caminho "/a/[badFormat].xopp"; esperado um .xopp existente'); },
+  });
+  await assert.rejects(
+    () => lerPaginaCaderno({caminho: '/a/caderno.xopp', pagina: 1}, erroComCodigoNoCaminho),
+    /arquivo não encontrado/,
+  );
+  const erroBadFormat = depsCaderno({
+    lerBytes: async () => { throw new Error('ler_xopp: [badFormat] gzip inválido'); },
+  });
+  await assert.rejects(
+    () => lerPaginaCaderno({caminho: '/a/caderno.xopp', pagina: 1}, erroBadFormat),
+    /formato não reconhecido/,
   );
 });
 

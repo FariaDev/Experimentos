@@ -23,6 +23,14 @@ fn escrever_pdf(caminho: &Path) -> PathBuf {
     caminho.to_path_buf()
 }
 
+fn escrever_xopp(caminho: &Path) -> PathBuf {
+    if let Some(pai) = caminho.parent() {
+        std::fs::create_dir_all(pai).unwrap();
+    }
+    std::fs::write(caminho, b"xopp sintetico").unwrap();
+    caminho.to_path_buf()
+}
+
 #[test]
 fn separacao_biblioteca_avulso_e_precedencia() {
     let dir = dir_temp("precedencia");
@@ -415,6 +423,75 @@ fn carregar_do_disco_e_filtrar_estado() {
     assert_eq!(final_json["bounds"]["width"], 800);
     assert_eq!(final_json["miniBounds"]["width"].as_f64(), Some(300.0));
     assert_eq!(final_json["miniAlwaysOnTop"], true);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn xopp_carregar_do_disco_dialogo_e_cercear_save() {
+    let dir = dir_temp("xopp-estado");
+    let casca = dir.join("casca");
+    std::fs::create_dir_all(&casca).unwrap();
+    let restaurado = escrever_xopp(&dir.join("restaurado.xopp"));
+    let pendente_bandeja = escrever_xopp(&dir.join("pendente-bandeja.xopp"));
+    let pendente_fila = escrever_xopp(&dir.join("pendente-fila.xopp"));
+    let escolhido = escrever_xopp(&dir.join("escolhido.xopp"));
+    let ataque = escrever_xopp(&dir.join("ataque.xopp"));
+
+    let estado_disco = json!({
+        "study": {"title": "Atual", "xopp": restaurado},
+        "sessionStudies": {"s1": {"title": "Sessão", "xopp": restaurado}},
+        "courseStates": {"c1": {"sessionStudies": {"a.jsonl": {"title": "Matéria", "xopp": restaurado}}}},
+        "free": {"sessions": {"livre": {"study": {"title": "Livre", "xopp": restaurado}}}}
+    });
+    std::fs::write(casca.join("estado.json"), estado_disco.to_string()).unwrap();
+    let pending = json!({
+        "tray": {"notebooks": [{"caminho": pendente_bandeja, "pagina": 1}], "items": []},
+        "fila": {"notebooks": [], "items": [{"notebooks": [{"caminho": pendente_fila, "pagina": 2}]}]}
+    });
+    std::fs::write(casca.join("pending.json"), pending.to_string()).unwrap();
+
+    let concessoes = EstadoConcessoes::novo();
+    carregar_do_disco(&concessoes, &casca, None);
+    for caminho in [&restaurado, &pendente_bandeja, &pendente_fila] {
+        let real = crate::caminho::canonico(caminho).unwrap();
+        assert!(concessoes.autorizado_xopp(&real), "{} não entrou na allowlist", caminho.display());
+    }
+    assert!(!concessoes.autorizado_xopp(&crate::caminho::canonico(&ataque).unwrap()));
+
+    crate::janela::registrar_concessao_escolha(&concessoes, "xopp", None, escolhido.to_str());
+    assert!(concessoes.autorizado_xopp(&crate::caminho::canonico(&escolhido).unwrap()));
+
+    let anterior = json!({
+        "sessionStudies": {"antiga": {"title": "Antiga", "xopp": "/desaparecido/antigo.xopp"}}
+    })
+    .to_string();
+    let entrante = json!({
+        "study": {"title": "Atual", "xopp": ataque},
+        "sessionStudies": {
+            "antiga": {"title": "Antiga", "xopp": "/desaparecido/antigo.xopp"},
+            "ok": {"title": "Ok", "xopp": restaurado},
+            "ruim": {"title": "Ruim", "xopp": ataque}
+        },
+        "courseStates": {"c1": {"sessionStudies": {
+            "ok": {"title": "Ok", "xopp": pendente_fila},
+            "ruim": {"title": "Ruim", "xopp": ataque}
+        }}},
+        "free": {"sessions": {
+            "livre": {"study": {"title": "Livre", "xopp": pendente_bandeja}},
+            "ruim": {"study": {"title": "Ruim", "xopp": ataque}}
+        }}
+    })
+    .to_string();
+    let filtrado: Value = serde_json::from_str(&filtrar_xopps_no_estado(&entrante, &anterior, &concessoes).unwrap()).unwrap();
+    assert_eq!(filtrado["study"]["xopp"], "", "ataque novo zera mantendo a chave");
+    assert_eq!(filtrado["sessionStudies"]["antiga"]["xopp"], "/desaparecido/antigo.xopp", "caminho cru do estado anterior sobrevive à ausência transitória");
+    assert_eq!(filtrado["sessionStudies"]["ok"]["xopp"], json!(restaurado.to_string_lossy()));
+    assert_eq!(filtrado["sessionStudies"]["ruim"]["xopp"], "");
+    assert_eq!(filtrado["courseStates"]["c1"]["sessionStudies"]["ok"]["xopp"], json!(pendente_fila.to_string_lossy()));
+    assert_eq!(filtrado["courseStates"]["c1"]["sessionStudies"]["ruim"]["xopp"], "");
+    assert_eq!(filtrado["free"]["sessions"]["livre"]["study"]["xopp"], json!(pendente_bandeja.to_string_lossy()));
+    assert_eq!(filtrado["free"]["sessions"]["ruim"]["study"]["xopp"], "");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

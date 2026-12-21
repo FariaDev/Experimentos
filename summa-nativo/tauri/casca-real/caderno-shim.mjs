@@ -426,7 +426,7 @@ export async function fundoPdfAusenteCaderno(pageXml, notebookDir, deps) {
 /**
  * Lê uma página do `.xopp` conhecido (porta de `readNotebookPage`).
  * @param {{caminho?: unknown, pagina?: unknown}} args
- * @param {{conhecidos: () => string[], realpath: (p: string) => Promise<string | null>, lerBytes: (file: string) => Promise<Uint8Array>, gunzip: (bytes: Uint8Array) => Promise<string>, statArquivo: (p: string) => Promise<{tamanho: number, ehArquivo: boolean} | null>, arquivoExiste: (p: string) => Promise<boolean>, pdfAuthorize?: (file: string) => Promise<string | null>, exportarPagina: (pedido: {xml: string, file: string, pagina: number, anexos: Array<{source: string, filename: string}>}) => Promise<string>, idioma?: () => string}} deps
+ * @param {{conhecidos: () => string[], realpath: (p: string) => Promise<string | null>, lerBytes: (file: string) => Promise<Uint8Array>, gunzip: (bytes: Uint8Array) => Promise<string>, statArquivo: (p: string) => Promise<{tamanho: number, ehArquivo: boolean} | null>, arquivoExiste: (p: string) => Promise<boolean>, pdfAuthorize?: (file: string) => Promise<string | null>, exportarPagina: (pedido: {xml: string, file: string, pagina: number, anexos: Array<{source: string, filename: string}>}) => Promise<{png: string, backgroundIgnored?: boolean}>, idioma?: () => string}} deps
  */
 export async function lerPaginaCaderno(args, deps) {
   const msg = MSG_CADERNO[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'] || MSG_CADERNO['pt-BR'];
@@ -451,10 +451,10 @@ export async function lerPaginaCaderno(args, deps) {
     bytes = await deps.lerBytes(file);
   } catch (erro) {
     const texto = String(erro instanceof Error ? erro.message : erro || '');
-    if (texto.includes('[zipUnsupported]')) throw Error(msg.zip(base));
-    if (texto.includes('[tooLarge]')) throw Error(msg.tooLarge(base));
-    if (texto.includes('[doctype]')) throw Error(msg.doctype(base));
-    if (texto.includes('[badFormat]')) throw Error(msg.badFormat(base));
+    if (texto.startsWith('ler_xopp: [zipUnsupported]')) throw Error(msg.zip(base));
+    if (texto.startsWith('ler_xopp: [tooLarge]')) throw Error(msg.tooLarge(base));
+    if (texto.startsWith('ler_xopp: [doctype]')) throw Error(msg.doctype(base));
+    if (texto.startsWith('ler_xopp: [badFormat]')) throw Error(msg.badFormat(base));
     throw Error(msg.notFound(base));
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -477,16 +477,17 @@ export async function lerPaginaCaderno(args, deps) {
   if (pages.length === 0) throw Error(msg.noPages(base));
   if (pagina > pages.length) throw Error(msg.pageMissing('', pagina, pages.length));
   const pageXml = pages[pagina - 1];
-  const saneado = await higienizarFundosCaderno(xml, {
-    notebookPath: file,
-    realpath: deps.realpath,
-    pdfAuthorize: deps.pdfAuthorize,
-    arquivoExiste: deps.arquivoExiste,
-    statArquivo: deps.statArquivo,
-  });
+  /* A cópia exportada é relida e higienizada no host a partir de `file`; o
+     renderer passa o XML cru só por compatibilidade de IPC. Refazer a
+     higienização aqui esconderia o `backgroundIgnored` real calculado sobre a
+     cópia canônica (achado MÉDIO da revisão S1-A+B+C). */
   let image;
+  let backgroundIgnored = false;
   try {
-    image = await deps.exportarPagina({xml: saneado.xml, file, pagina, anexos: saneado.attachCopies});
+    const exportado = await deps.exportarPagina({xml, file, pagina, anexos: []});
+    if (!exportado || typeof exportado.png !== 'string') throw Error('retorno de exportação inválido');
+    image = exportado.png;
+    backgroundIgnored = exportado.backgroundIgnored === true;
   } catch (erro) {
     if (erro instanceof Error && /mesa-ler-caderno-erro:/.test(erro.message)) throw erro;
     throw Error(msg.readFailed());
@@ -499,7 +500,7 @@ export async function lerPaginaCaderno(args, deps) {
   return {
     file: base, page: pagina, total: pages.length,
     text: textosDoXmlCaderno(pageXml), latex: latexDoXmlCaderno(pageXml),
-    missingPdf, backgroundIgnored: saneado.backgroundIgnored, image,
+    missingPdf, backgroundIgnored, image,
   };
 }
 

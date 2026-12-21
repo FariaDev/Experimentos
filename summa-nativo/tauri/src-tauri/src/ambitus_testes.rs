@@ -43,7 +43,7 @@ fn subir_mundo_fake(nome: &str) -> MundoFakeAmbitus {
     let emissor_abort: EmissorAbortAmbitus = Arc::new(move |id| {
         let _ = tx_abort.send(id.to_string());
     });
-    let porta = iniciar_com_emissores(interno.clone(), &dir, emissor, emissor_abort)
+    let porta = iniciar_com_emissores(interno.clone(), &dir, emissor, emissor_abort, None)
         .expect("ouvinte fake sobe");
     marcar_pronto(&interno);
     MundoFakeAmbitus {
@@ -124,6 +124,65 @@ fn pedido_http(metodo: &str, caminho: &str, token: &str, content_type: &str, cor
     .into_bytes();
     pedido.extend_from_slice(corpo);
     pedido
+}
+
+#[test]
+fn concessao_xopp_da_ponte_exige_rota_auth_e_json_validos() {
+    let mundo = subir_mundo_fake("concessao-xopp");
+    let concessoes = crate::concessoes::EstadoConcessoes::novo();
+    let caderno = mundo.dir.join("pagina.xopp");
+    std::fs::write(&caderno, b"xopp").unwrap();
+    let caminho = caderno.to_string_lossy().into_owned();
+    let real = crate::caminho::canonico(&caderno).unwrap();
+    let token = mundo.token();
+    let porta = mundo.porta;
+    let montar = |rota: &str, corpo: Vec<u8>, token_pedido: &str| PedidoHttpAmbitus {
+        metodo: "POST".into(),
+        caminho: rota.into(),
+        host: format!("127.0.0.1:{porta}"),
+        token: token_pedido.into(),
+        content_type: "application/json".into(),
+        corpo,
+    };
+
+    let corpo_valido = serde_json::json!({"caminho": caminho, "pagina": 1}).to_string().into_bytes();
+    conceder_xopp_de_pedido_ambitus(&montar("/mandar-pagina", corpo_valido.clone(), "token-errado"), &mundo.interno, &concessoes);
+    assert!(!concessoes.autorizado_xopp(&real), "token errado não concede");
+    conceder_xopp_de_pedido_ambitus(&montar("/ler-tinta", corpo_valido.clone(), &token), &mundo.interno, &concessoes);
+    assert!(!concessoes.autorizado_xopp(&real), "rota errada não concede");
+    let mut tipo_errado = montar("/mandar-pagina", corpo_valido.clone(), &token);
+    tipo_errado.content_type = "application/jsonevil".into();
+    conceder_xopp_de_pedido_ambitus(&tipo_errado, &mundo.interno, &concessoes);
+    assert!(!concessoes.autorizado_xopp(&real), "content-type fora da forma fiel não concede");
+    conceder_xopp_de_pedido_ambitus(&montar("/mandar-pagina", corpo_valido, &token), &mundo.interno, &concessoes);
+    assert!(concessoes.autorizado_xopp(&real), "/mandar-pagina autenticado concede");
+
+    let decimal = mundo.dir.join("decimal.xopp");
+    std::fs::write(&decimal, b"xopp").unwrap();
+    let corpo_decimal = serde_json::json!({"caminho": decimal.to_string_lossy(), "pagina": 1.0}).to_string().into_bytes();
+    conceder_xopp_de_pedido_ambitus(&montar("/mandar-pagina", corpo_decimal, &token), &mundo.interno, &concessoes);
+    assert!(concessoes.autorizado_xopp(&crate::caminho::canonico(&decimal).unwrap()), "página inteira em forma decimal segue o Number.isInteger fiel");
+
+    let outro = mundo.dir.join("resposta.xopp");
+    std::fs::write(&outro, b"xopp").unwrap();
+    let real_outro = crate::caminho::canonico(&outro).unwrap();
+    let corpo_sem_png = serde_json::json!({
+        "pedido": "abc12345", "caminho": outro.to_string_lossy(), "pagina": 1
+    })
+    .to_string()
+    .into_bytes();
+    conceder_xopp_de_pedido_ambitus(&montar("/pagina-atual", corpo_sem_png, &token), &mundo.interno, &concessoes);
+    assert!(!concessoes.autorizado_xopp(&real_outro), "resposta sem PNG válido não concede");
+
+    let corpo_com_png = serde_json::json!({
+        "pedido": "abc12345", "caminho": outro.to_string_lossy(), "pagina": 1,
+        "png": "iVBORw0KGgo="
+    })
+    .to_string()
+    .into_bytes();
+    conceder_xopp_de_pedido_ambitus(&montar("/pagina-atual", corpo_com_png, &token), &mundo.interno, &concessoes);
+    assert!(concessoes.autorizado_xopp(&real_outro), "/pagina-atual completo concede");
+    mundo.limpar();
 }
 
 #[test]

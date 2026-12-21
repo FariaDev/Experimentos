@@ -1298,14 +1298,14 @@ pub fn casca_stat_simples(caminho: String) -> Option<StatSimples> {
     })
 }
 
-/// Teto de bytes comprimidos do `.xopp` lido em `ler_xopp` (distinto do teto
-/// de XML descomprimido `caderno_fundo::NOTEBOOK_MAX_XML_BYTES`, 32 MiB).
-pub const MAX_XOPP_COMPRIMIDO_BYTES: u64 = 64 * 1024 * 1024;
+/// Teto de bytes comprimidos do `.xopp` lido em `ler_xopp`, alinhado ao teto
+/// de XML da 1.5.3 (`notebook-tool.mjs`): 32 MiB no descritor único.
+pub const MAX_XOPP_COMPRIMIDO_BYTES: u64 = crate::caderno_fundo::NOTEBOOK_MAX_XML_BYTES as u64;
 
 fn descomprimir_gzip_com_teto(bytes: &[u8], limite: usize) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut saida = Vec::new();
-    flate2::read::GzDecoder::new(bytes)
+    flate2::read::MultiGzDecoder::new(bytes)
         .take(limite as u64)
         .read_to_end(&mut saida)
         .map_err(|erro| format!("gzip inválido ({erro})"))?;
@@ -1320,14 +1320,15 @@ fn validar_bytes_xopp(bytes: &[u8]) -> Result<String, crate::caderno_fundo::Erro
     )
 }
 
-/// Lê o `.xopp` (base64), como o `ler_pdf`: canonicaliza, confere regular,
-/// teto comprimido (64 MiB) e pré-valida ZIP `PK`, XML <= 32 MiB e `DOCTYPE`/`ENTITY`.
-#[tauri::command]
-pub fn ler_xopp(caminho: String) -> Result<String, String> {
-    let real = crate::caminho::canonico(&caminho).map_err(|erro| {
-        format!("ler_xopp: recebido caminho {caminho:?}; esperado um .xopp existente ({erro}).")
+/// Lê o `.xopp` de um único descritor (`O_NOFOLLOW`/`O_NONBLOCK` em Unix):
+/// stat e leitura não reabrem o caminho, e o teto vale também se o arquivo
+/// crescer depois do stat.
+fn ler_bytes_xopp_com_limite(real: &Path, caminho: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut arq = crate::concessoes::abrir_arquivo_sem_seguir(real).map_err(|erro| {
+        format!("ler_xopp: leitura falhou: {erro}")
     })?;
-    let info = std::fs::metadata(&real).map_err(|erro| format!("ler_xopp: {erro}"))?;
+    let info = arq.metadata().map_err(|erro| format!("ler_xopp: {erro}"))?;
     if !info.is_file() {
         return Err(format!(
             "ler_xopp: recebido caminho {caminho:?}; esperado um arquivo, não uma pasta."
@@ -1340,8 +1341,55 @@ pub fn ler_xopp(caminho: String) -> Result<String, String> {
             MAX_XOPP_COMPRIMIDO_BYTES
         ));
     }
-    let bytes = std::fs::read(&real).map_err(|erro| format!("ler_xopp: leitura falhou: {erro}"))?;
-    validar_bytes_xopp(&bytes).map_err(|erro| format!("ler_xopp: [{}] {erro}", erro.codigo()))?;
+    let mut bytes = Vec::new();
+    arq.take(MAX_XOPP_COMPRIMIDO_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|erro| format!("ler_xopp: leitura falhou: {erro}"))?;
+    if bytes.len() as u64 > MAX_XOPP_COMPRIMIDO_BYTES {
+        return Err(format!(
+            "ler_xopp: [tooLarge] recebido mais de {} bytes; esperado um .xopp de até {} bytes comprimidos.",
+            MAX_XOPP_COMPRIMIDO_BYTES,
+            MAX_XOPP_COMPRIMIDO_BYTES
+        ));
+    }
+    Ok(bytes)
+}
+
+fn autorizar_xopp_canonico(
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<PathBuf, String> {
+    let real = crate::caminho::canonico(caminho).map_err(|erro| {
+        format!("ler_xopp: recebido caminho {caminho:?}; esperado um .xopp existente ({erro}).")
+    })?;
+    if !concessoes.autorizado_xopp(&real) {
+        return Err(format!(
+            "ler_xopp: [forbidden] recebido caminho {caminho:?}; esperado um .xopp conhecido pelo host (diálogo nativo, estado/pending ou ponte Ambitus)."
+        ));
+    }
+    Ok(real)
+}
+
+fn ler_xopp_validado(
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<(PathBuf, Vec<u8>, String), String> {
+    let real = autorizar_xopp_canonico(caminho, concessoes)?;
+    let bytes = ler_bytes_xopp_com_limite(&real, caminho)?;
+    let xml = validar_bytes_xopp(&bytes).map_err(|erro| format!("ler_xopp: [{}] {erro}", erro.codigo()))?;
+    Ok((real, bytes, xml))
+}
+
+/// Lê o `.xopp` (base64), como o `ler_pdf`: canonicaliza, exige caminho na
+/// allowlist canônica do host, confere regular no descritor único, aplica o
+/// teto comprimido de 32 MiB e pré-valida ZIP `PK`, XML <= 32 MiB e
+/// `DOCTYPE`/`ENTITY` em todos os membros gzip concatenados.
+#[tauri::command]
+pub fn ler_xopp(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    caminho: String,
+) -> Result<String, String> {
+    let (_, bytes, _) = ler_xopp_validado(&caminho, &concessoes)?;
     Ok(crate::base64_codificar(&bytes))
 }
 
@@ -1352,6 +1400,15 @@ pub fn ler_xopp(caminho: String) -> Result<String, String> {
 pub struct AnexoCaderno {
     pub de: String,
     pub para: String,
+}
+
+/// Retorno IPC da exportação: PNG em base64 e se algum fundo foi recusado
+/// pela lista branca do host (`backgroundIgnored` no JSON do renderer).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResultadoExportacaoCaderno {
+    pub png: String,
+    pub background_ignored: bool,
 }
 
 fn erro_exportar_caderno(idioma: &str, pt: &str, en: &str) -> String {
@@ -1366,15 +1423,50 @@ fn codigo_erro_spawn(erro: &std::io::Error) -> &'static str {
     }
 }
 
+fn nome_reservado_windows(nome: &str) -> bool {
+    let base = nome.split('.').next().unwrap_or("").to_ascii_uppercase();
+    matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (base.len() == 4
+            && (base.starts_with("COM") || base.starts_with("LPT"))
+            && base.as_bytes()[3].is_ascii_digit()
+            && base.as_bytes()[3] != b'0')
+}
+
+fn truncar_nome_caderno(limpo: &str) -> String {
+    const TETO_BYTES: usize = 120;
+    if limpo.len() <= TETO_BYTES {
+        return limpo.to_string();
+    }
+    let minusculo = limpo.to_ascii_lowercase();
+    let (haste, sufixo) = if minusculo.ends_with(".xopp") {
+        (&limpo[..limpo.len() - 5], ".xopp")
+    } else {
+        (limpo, "")
+    };
+    let orcamento = TETO_BYTES.saturating_sub(sufixo.len());
+    let mut corte = 0;
+    for (indice, ch) in haste.char_indices() {
+        let fim = indice + ch.len_utf8();
+        if fim > orcamento {
+            break;
+        }
+        corte = fim;
+    }
+    format!("{}{sufixo}", &haste[..corte])
+}
+
 fn sanitizar_nome_base_caderno(bruto: &str) -> String {
     let limpo: String = bruto
         .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0' | ':'))
+        .filter(|c| !matches!(c, '/' | '\\' | ':' | '\u{0}'..='\u{1f}' | '\u{7f}'))
         .collect();
-    if limpo.is_empty() || limpo == "." || limpo == ".." {
+    let aparado = limpo.trim_end_matches(['.', ' ']).to_string();
+    let cortado = truncar_nome_caderno(&aparado);
+    let final_limpo = cortado.trim_end_matches(['.', ' ']).to_string();
+    if final_limpo.is_empty() || final_limpo == "." || final_limpo == ".." || nome_reservado_windows(&final_limpo) {
         "caderno.xopp".to_string()
     } else {
-        limpo
+        final_limpo
     }
 }
 
@@ -1390,12 +1482,29 @@ fn autorizar_pdf_canonico<'a>(
     }
 }
 
+/// Resolve o executável só pela configuração/instalação do host; o campo
+/// `xournal_path` do renderer fica na assinatura apenas por compatibilidade.
+fn resolver_binario_exportacao_caderno(
+    dir_casca: &str,
+    executaveis: &crate::executaveis::EstadoExecutaveis,
+    idioma: &str,
+) -> Result<String, String> {
+    let binario = crate::executaveis::resolver_xournal_alvo_do_dir(dir_casca, executaveis);
+    if binario.trim().is_empty() {
+        return Err(erro_exportar_caderno(
+            idioma,
+            "O Xournal++ não está configurado; esperado um caminho válido nas Configurações ou a instalação padrão.",
+            "Xournal++ is not configured; expected a valid path in Settings or the default installation.",
+        ));
+    }
+    Ok(binario)
+}
+
 /// Valida o teto de XML descomprimido (32 MiB) e ausência de `<!DOCTYPE`/`<!ENTITY`
 /// e higieniza `<background>` no host antes de gravar a cópia para o Xournal++.
 fn preparar_exportacao_caderno(
     xml: &str,
-    caminho_caderno: Option<&str>,
-    nome_base: &str,
+    caminho_real: &Path,
     biblioteca: &[PathBuf],
     exatos: &[PathBuf],
     idioma: &str,
@@ -1405,38 +1514,10 @@ fn preparar_exportacao_caderno(
         erro_exportar_caderno(idioma, &msg, &msg)
     })?;
     let autorizar = autorizar_pdf_canonico(biblioteca, exatos);
-    let Some(bruto) = caminho_caderno.map(str::trim).filter(|c| !c.is_empty()) else {
-        // Sem caminho canônico do `.xopp`, nega `attach` e `pixmap` absoluto (fail-closed):
-        // `\0` nunca aparece em `filename` validado por `tag_absoluto`.
-        const PASTA_NEGADA_ENTRADA: &str = "/\0";
-        const PASTA_NEGADA_REAL: &str = "/\0negado";
-        return Ok(crate::caderno_fundo::higienizar_fundos_com(
-            xml,
-            Path::new(nome_base),
-            Path::new(PASTA_NEGADA_ENTRADA),
-            cfg!(target_os = "linux"),
-            autorizar,
-            |p| {
-                if p == Path::new(PASTA_NEGADA_ENTRADA) {
-                    Some(PathBuf::from(PASTA_NEGADA_REAL))
-                } else {
-                    crate::caminho::canonico(p).ok()
-                }
-            },
-            |_| false,
-        ));
-    };
-    let real = crate::caminho::canonico(bruto).map_err(|_| {
-        erro_exportar_caderno(
-            idioma,
-            "Não foi possível ler o caderno. Confira o caminho e tente de novo.",
-            "Could not read the notebook. Check the path and try again.",
-        )
-    })?;
-    let dir = real.parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = caminho_real.parent().map(Path::to_path_buf).unwrap_or_default();
     Ok(crate::caderno_fundo::higienizar_fundos(
         xml,
-        &real,
+        caminho_real,
         &dir,
         autorizar,
         |p| crate::caminho::canonico(p).ok(),
@@ -1450,31 +1531,51 @@ fn preparar_exportacao_caderno(
 pub fn casca_caderno_exportar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
     xml: String,
     pagina: u32,
-    xournal_path: String,
+    xournal_path: Option<String>,
     anexos: Option<Vec<AnexoCaderno>>,
     nome_base: String,
     idioma: String,
     caminho: Option<String>,
     sessao: Option<String>,
-) -> Result<String, String> {
+) -> Result<ResultadoExportacaoCaderno, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
+    /* Compatibilidade de IPC: o renderer ainda envia estes campos, mas o host
+       não executa caminho de binário nem higieniza XML vindos dele. O caderno
+       é relido do `caminho` autorizado e os anexos saem da cópia canônica. */
+    let _ = xml;
+    let _ = xournal_path;
     let _ = anexos;
     let nome_base = sanitizar_nome_base_caderno(&nome_base);
     let dir_casca = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let caminho_txt = caminho.as_deref().map(str::trim).filter(|c| !c.is_empty()).ok_or_else(|| {
+        erro_exportar_caderno(
+            &idioma,
+            "Não foi possível ler o caderno. Confira o caminho e tente de novo.",
+            "Could not read the notebook. Check the path and try again.",
+        )
+    })?;
+    let (real, _bytes, xml_lido) = ler_xopp_validado(caminho_txt, &concessoes).map_err(|_| {
+        erro_exportar_caderno(
+            &idioma,
+            "Não foi possível ler o caderno. Confira o caminho e tente de novo.",
+            "Could not read the notebook. Check the path and try again.",
+        )
+    })?;
     let biblioteca = concessoes.biblioteca_pdf();
     let exatos = concessoes.exatos_com_chat(Path::new(&dir_casca), sessao.as_deref());
     let higienizado = preparar_exportacao_caderno(
-        &xml,
-        caminho.as_deref(),
-        &nome_base,
+        &xml_lido,
+        &real,
         &biblioteca,
         &exatos,
         &idioma,
     )?;
+    let binario = resolver_binario_exportacao_caderno(&dir_casca, &executaveis, &idioma)?;
     let unico = format!(
         "mesa-ler-caderno-{}-{}",
         std::process::id(),
@@ -1484,7 +1585,7 @@ pub fn casca_caderno_exportar(
             .unwrap_or(0)
     );
     let dir = std::env::temp_dir().join(&unico);
-    let resultado = (|| -> Result<String, String> {
+    let resultado = (|| -> Result<ResultadoExportacaoCaderno, String> {
         std::fs::create_dir_all(&dir)
             .map_err(|_| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again."))?;
         let copia = dir.join(&nome_base);
@@ -1507,11 +1608,6 @@ pub fn casca_caderno_exportar(
                 )
             })?;
         }
-        let binario = if xournal_path.trim().is_empty() {
-            "xournalpp".to_string()
-        } else {
-            xournal_path
-        };
         let binario_nome = Path::new(&binario)
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -1589,7 +1685,10 @@ pub fn casca_caderno_exportar(
         let bytes = std::fs::read(&png).map_err(|_| {
             erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again.")
         })?;
-        Ok(crate::base64_codificar(&bytes))
+        Ok(ResultadoExportacaoCaderno {
+            png: crate::base64_codificar(&bytes),
+            background_ignored: higienizado.background_ignored,
+        })
     })();
     let _ = std::fs::remove_dir_all(&dir);
     resultado
@@ -1669,6 +1768,13 @@ mod testes {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    fn gzip_teste(bytes: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(bytes).unwrap();
+        gz.finish().unwrap()
     }
 
     #[test]
@@ -2125,31 +2231,77 @@ mod testes {
 
     #[test]
     fn caderno_exportar_sanitiza_nome_base_e_valida_bytes_xopp() {
-        use std::io::Write;
-
         assert_eq!(sanitizar_nome_base_caderno("a/b\\c:d\0.xopp"), "abcd.xopp");
         assert_eq!(sanitizar_nome_base_caderno(".."), "caderno.xopp");
         assert_eq!(sanitizar_nome_base_caderno("."), "caderno.xopp");
         assert_eq!(sanitizar_nome_base_caderno(""), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("a\r\n\t\x7f.xopp"), "a.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("notas.  "), "notas");
+        assert_eq!(sanitizar_nome_base_caderno("CON.xopp"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("com9"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("LPT2.XOPP"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("COM0.xopp"), "COM0.xopp");
+        let longo = format!("{}.xopp", "é".repeat(100));
+        let saneado = sanitizar_nome_base_caderno(&longo);
+        assert!(saneado.len() <= 120, "{} bytes", saneado.len());
+        assert!(saneado.ends_with(".xopp"), "{saneado}");
 
         assert_eq!(
             validar_bytes_xopp(&[0x50, 0x4b, 0x03, 0x04]).unwrap_err().codigo(),
             "zipUnsupported"
         );
-        let mut gz_ok = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        gz_ok.write_all(b"<xournal><page/></xournal>").unwrap();
-        let bytes_ok = gz_ok.finish().unwrap();
+        let bytes_ok = gzip_teste(b"<xournal><page/></xournal>");
         assert_eq!(validar_bytes_xopp(&bytes_ok).unwrap(), "<xournal><page/></xournal>");
 
-        let mut gz_doc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        gz_doc.write_all(b"<!DOCTYPE x><xournal/>").unwrap();
-        let bytes_doc = gz_doc.finish().unwrap();
+        let bytes_doc = gzip_teste(b"<!DOCTYPE x><xournal/>");
         assert_eq!(validar_bytes_xopp(&bytes_doc).unwrap_err().codigo(), "doctype");
 
-        let mut gz_low = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        gz_low.write_all(b"<!doctype x><xournal/>").unwrap();
-        let bytes_low = gz_low.finish().unwrap();
+        let bytes_low = gzip_teste(b"<!doctype x><xournal/>");
         assert!(validar_bytes_xopp(&bytes_low).is_ok());
+    }
+
+    #[test]
+    fn exportacao_caderno_resolve_xournal_somente_pelo_host() {
+        let dir = dir_teste("xournal-host");
+        std::fs::write(dir.join("config.json"), r#"{"xournalPath":"/host/xournalpp"}"#).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let binario = resolver_binario_exportacao_caderno(&dir.to_string_lossy(), &executaveis, "pt-BR").unwrap();
+        assert_eq!(binario, "/host/xournalpp");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xopp_multigzip_rejeita_doctype_e_teto_no_segundo_membro() {
+        let mut com_doctype = gzip_teste(b"<xournal><page/></xournal>");
+        com_doctype.extend(gzip_teste(b"<!DOCTYPE x>"));
+        assert_eq!(validar_bytes_xopp(&com_doctype).unwrap_err().codigo(), "doctype");
+
+        let mut grande = gzip_teste(b"x");
+        grande.extend(gzip_teste(&vec![b'a'; crate::caderno_fundo::NOTEBOOK_MAX_XML_BYTES]));
+        assert_eq!(validar_bytes_xopp(&grande).unwrap_err().codigo(), "tooLarge");
+    }
+
+    #[test]
+    fn xopp_allowlist_canonica_e_teto_comprimido_no_descritor() {
+        let dir = dir_teste("xopp-allowlist");
+        let arquivo = dir.join("notas.xopp");
+        std::fs::write(&arquivo, gzip_teste(b"<xournal><page/></xournal>")).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::default();
+
+        let negado = autorizar_xopp_canonico(&arquivo.to_string_lossy(), &concessoes).unwrap_err();
+        assert!(negado.contains("[forbidden]"), "{negado}");
+        let real = concessoes.conceder_xopp(&arquivo).unwrap();
+        assert_eq!(autorizar_xopp_canonico(&arquivo.to_string_lossy(), &concessoes).unwrap(), real);
+        let (_real, bytes, xml) = ler_xopp_validado(&arquivo.to_string_lossy(), &concessoes).unwrap();
+        assert_eq!(xml, "<xournal><page/></xournal>");
+        assert_eq!(bytes, gzip_teste(b"<xournal><page/></xournal>"));
+
+        let grande = dir.join("grande.xopp");
+        std::fs::File::create(&grande).unwrap().set_len(MAX_XOPP_COMPRIMIDO_BYTES + 1).unwrap();
+        concessoes.conceder_xopp(&grande).unwrap();
+        let erro = ler_xopp_validado(&grande.to_string_lossy(), &concessoes).unwrap_err();
+        assert!(erro.contains("[tooLarge]"), "{erro}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2174,8 +2326,7 @@ mod testes {
         );
         let res = preparar_exportacao_caderno(
             &xml_dec,
-            Some(&caderno_real.to_string_lossy()),
-            "notas.xopp",
+            &caderno_real,
             &biblioteca,
             &exatos,
             "pt-BR",
@@ -2194,8 +2345,7 @@ mod testes {
         let xml_sem_caminho = r#"<xournal><page><background type="pixmap" domain="absolute" filename="img.png"/></page><page><background type="pixmap" domain="attach" filename="anexo.png"/></page></xournal>"#;
         let res_sem = preparar_exportacao_caderno(
             xml_sem_caminho,
-            None,
-            "notas.xopp",
+            &caderno_real,
             &biblioteca,
             &exatos,
             "pt-BR",
@@ -2207,9 +2357,9 @@ mod testes {
         assert!(!res_sem.xml.contains("anexo.png"));
 
         let gigante = "a".repeat(crate::caderno_fundo::NOTEBOOK_MAX_XML_BYTES + 1);
-        let err_lim = preparar_exportacao_caderno(&gigante, None, "notas.xopp", &biblioteca, &exatos, "pt-BR").unwrap_err();
+        let err_lim = preparar_exportacao_caderno(&gigante, &caderno_real, &biblioteca, &exatos, "pt-BR").unwrap_err();
         assert!(err_lim.contains("mesa-ler-caderno-erro:"), "{err_lim}");
-        let err_doc = preparar_exportacao_caderno("<!DOCTYPE x><xournal/>", None, "notas.xopp", &biblioteca, &exatos, "pt-BR").unwrap_err();
+        let err_doc = preparar_exportacao_caderno("<!DOCTYPE x><xournal/>", &caderno_real, &biblioteca, &exatos, "pt-BR").unwrap_err();
         assert!(err_doc.contains("DOCTYPE"), "{err_doc}");
         let _ = std::fs::remove_dir_all(&dir);
     }

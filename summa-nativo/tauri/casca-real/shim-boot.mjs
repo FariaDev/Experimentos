@@ -3770,7 +3770,12 @@ async function lerResumeDoPayload(dados) {
   const permitidos = new Set(bibliotecaParaRetomada());
   const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
     .filter((/** @type {any} */ ref) => permitidos.has(ref?.path));
-  const xopp = typeof bruto.xopp === 'string' && conjuntoXopp.tem(bruto.xopp) ? bruto.xopp : '';
+  /* O host (`retomada.rs`) já filtrou e reconcedeu o xopp do resume.json
+     validado; autorizar aqui só reflete a fronteira do host no renderer,
+     mantendo o "Retomar" com caderno depois de reabrir a mesa. */
+  const xoppBruto = typeof bruto.xopp === 'string' ? bruto.xopp : '';
+  if (xoppBruto) await conjuntoXopp.autorizar(xoppBruto);
+  const xopp = xoppBruto && conjuntoXopp.tem(xoppBruto) ? xoppBruto : '';
   return {...bruto, xopp, pages};
 }
 
@@ -4634,16 +4639,16 @@ async function lerPaginaCadernoComMundo(caminho, pagina) {
       arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
       pdfAuthorize: pdfAutorizarExecutor12,
       exportarPagina: async ({xml, file, pagina: paginaExportada, anexos}) => {
-        const png = await invoke('casca_caderno_exportar', {
+        const exportado = await invoke('casca_caderno_exportar', {
           xml, pagina: paginaExportada,
           xournalPath: await xournalPathExecutor12(),
           anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
-          nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+          nomeBase: nomeBaseCaderno12(file),
           idioma: idioma12,
           caminho: file,
           sessao: sessaoB7(),
         });
-        return String(png || '');
+        return {png: String(exportado?.png || ''), backgroundIgnored: exportado?.backgroundIgnored === true};
       },
       idioma: () => idioma12,
     },
@@ -4703,19 +4708,24 @@ async function montarDepsCaderno() {
 /**
  * @param {any} pedido página a exportar ({xml, file, pagina, anexos})
  * @param {string} idioma12 idioma do conversor
- * @returns {Promise<string>} PNG em base64
+ * @returns {Promise<{png: string, backgroundIgnored: boolean}>} PNG em base64 e recusa real do host
  */
 async function exportarPaginaCaderno12(pedido, idioma12) {
-  const png = await invoke('casca_caderno_exportar', {
+  const exportado = await invoke('casca_caderno_exportar', {
     xml: pedido.xml, pagina: pedido.pagina,
     xournalPath: await xournalPathExecutor12(),
     anexos: pedido.anexos.map((/** @type {any} */ a) => ({de: a.source, para: a.filename})),
-    nomeBase: String(pedido.file).split('/').pop() || 'caderno.xopp',
+    nomeBase: nomeBaseCaderno12(pedido.file),
     idioma: idioma12,
     caminho: pedido.file,
     sessao: sessaoB7(),
   });
-  return String(png || '');
+  return {png: String(exportado?.png || ''), backgroundIgnored: exportado?.backgroundIgnored === true};
+}
+
+/** Nome final do `.xopp` mesmo com separador Windows (`C:\pasta\a.xopp`). */
+function nomeBaseCaderno12(file) {
+  return String(file).split(/[/\\]/).pop() || 'caderno.xopp';
 }
 
 let pdfjsExecutorCache = null;

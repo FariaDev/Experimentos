@@ -71,7 +71,7 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'casca_escolher': return {caminho: '/tmp/caderno.xopp', nativo: true};
       case 'casca_stat_simples': return {tamanho: GZ_CADERNO.length, mtimeMs: 0, ehArquivo: true};
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
-      case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
+      case 'casca_caderno_exportar': return {png: 'UE5HLUZPEFRVUkE=', backgroundIgnored: false};
       case 'casca_pdf_resolver': return null;
       case 'casca_estudo_ler': return estudoSrv.get(String(args?.nome || '')) ?? null;
       case 'casca_estudo_gravar':

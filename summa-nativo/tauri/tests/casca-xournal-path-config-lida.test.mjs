@@ -23,6 +23,7 @@ const GZ_CADERNO = zlib.gzipSync(Buffer.from(XML_CADERNO, 'utf8'));
 /** @type {any} */
 let lida = {existe: true, config: {xournalPath: ''}, vault_existe: false, caminhos_cursos_existentes: []};
 let falharConfigLer = false;
+let caminhoXoppEscolhido = '/tmp/caderno.xopp';
 /** @type {Array<[string, any]>} */
 const comandos = [];
 /* `invoke('comando')` do @tauri-apps/api entrega `{}` ao internals; zero-arg
@@ -51,12 +52,12 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'casca_xournal_versao': return '1.2.7\n';
       case 'casca_xournal_ultima_pagina': return '';
       case 'casca_xournal_ultima_json': return '{}';
-      case 'casca_escolher': return {caminho: '/tmp/caderno.xopp', nativo: true};
+      case 'casca_escolher': return {caminho: caminhoXoppEscolhido, nativo: true};
       case 'casca_xopp_canonico':
       case 'casca_caminho_real': return args?.caminho;
       case 'casca_stat_simples': return {tamanho: GZ_CADERNO.length, mtimeMs: 0, ehArquivo: true};
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
-      case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
+      case 'casca_caderno_exportar': return {png: 'UE5HLUZPEFRVUkE=', backgroundIgnored: false};
       case 'casca_pdf_resolver': return null;
       case 'casca_estudo_ler': return null;
       case 'casca_conversa_turno_ler': return null;
@@ -169,6 +170,20 @@ test('readNotebookPage: Linux virgem exporta com o xournal_path_linux detectado'
   const r = await desk.readNotebookPage({caminho: '/tmp/caderno.xopp', pagina: 1});
   assert.equal(r.image, 'UE5HLUZPEFRVUkE=');
   assert.equal(ultimoArg('casca_caderno_exportar', 'xournalPath'), '/usr/bin/xournalpp');
+});
+
+test('readNotebookPage regressão S1: nomeBase corta separador Windows', async () => {
+  lida = {existe: true, config: {xournalPath: '/usr/bin/xournalpp'}, vault_existe: false};
+  caminhoXoppEscolhido = 'C:\\pasta\\caderno.xopp';
+  try {
+    await desk.init();
+    assert.equal(await desk.pickXopp(), caminhoXoppEscolhido);
+    comandos.length = 0;
+    await desk.readNotebookPage({caminho: caminhoXoppEscolhido, pagina: 1});
+    assert.equal(ultimoArg('casca_caderno_exportar', 'nomeBase'), 'caderno.xopp');
+  } finally {
+    caminhoXoppEscolhido = '/tmp/caderno.xopp';
+  }
 });
 
 test('shim-boot: nenhum leitor plano antigo de xournalPath em casca_config_ler', () => {

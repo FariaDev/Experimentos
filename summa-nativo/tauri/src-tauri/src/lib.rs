@@ -1327,6 +1327,7 @@ fn casca_gravar_estado(
         }
     };
     let filtrado = concessoes::filtrar_pdfs_no_estado(&estado_json, &anterior, &concessoes)?;
+    let filtrado = concessoes::filtrar_xopps_no_estado(&filtrado, &anterior, &concessoes)?;
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&filtrado, limites)
             .unwrap_or_else(|_| filtrado.clone()),
@@ -2432,7 +2433,8 @@ pub fn run() {
                 {
                     use tauri::Manager;
                     let transporte = app.state::<ambitus::TransporteAmbitus>();
-                    match ambitus::iniciar(&transporte, app.handle(), &dir_casca()) {
+                    let concessoes_vivas = app.state::<concessoes::EstadoConcessoes>().inner().clone();
+                    match ambitus::iniciar(&transporte, app.handle(), &dir_casca(), concessoes_vivas) {
                         Ok(porta) => {
                             diag!("[casca-ambitus] ponte no ar porta={porta}")
                         }

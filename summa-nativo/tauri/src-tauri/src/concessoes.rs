@@ -14,7 +14,7 @@
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 struct ConjuntosConcessao {
@@ -22,14 +22,24 @@ struct ConjuntosConcessao {
     avulsos_pdf: HashSet<PathBuf>,
     candidatos_chat_pdf: HashSet<PathBuf>,
     soltos_reais_pdf: HashSet<PathBuf>,
+    xopp: HashSet<PathBuf>,
 }
 
-#[derive(Default)]
-pub struct EstadoConcessoes(Mutex<ConjuntosConcessao>);
+/* `Arc` interno: o ouvinte Ambitus recebe uma cópia do mesmo estado vivo sem
+   virar dono de um segundo conjunto divergente. */
+#[derive(Default, Clone)]
+pub struct EstadoConcessoes(Arc<Mutex<ConjuntosConcessao>>);
 
 fn pdf_regular_canonico(caminho: &Path) -> Option<PathBuf> {
     let real = crate::caminho::canonico(caminho).ok()?;
     let ext_ok = real.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    let regular = std::fs::symlink_metadata(&real).is_ok_and(|m| m.file_type().is_file());
+    (ext_ok && regular).then_some(real)
+}
+
+fn xopp_regular_canonico(caminho: &Path) -> Option<PathBuf> {
+    let real = crate::caminho::canonico(caminho).ok()?;
+    let ext_ok = real.extension().is_some_and(|e| e.eq_ignore_ascii_case("xopp"));
     let regular = std::fs::symlink_metadata(&real).is_ok_and(|m| m.file_type().is_file());
     (ext_ok && regular).then_some(real)
 }
@@ -89,6 +99,15 @@ impl EstadoConcessoes {
         let real = pdf_regular_canonico(caminho.as_ref())?;
         let mut conjuntos = self.0.lock().ok()?;
         conjuntos.candidatos_chat_pdf.insert(real.clone());
+        Some(real)
+    }
+
+    /// Concede um `.xopp` entregue por fonte confiável do host (diálogo nativo,
+    /// estado/pending gravados pelo host ou página validada da ponte Ambitus).
+    pub fn conceder_xopp(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        let real = xopp_regular_canonico(caminho.as_ref())?;
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos.xopp.insert(real.clone());
         Some(real)
     }
 
@@ -180,6 +199,13 @@ impl EstadoConcessoes {
             .unwrap_or(false)
     }
 
+    pub fn autorizado_xopp(&self, canonico: &Path) -> bool {
+        self.0
+            .lock()
+            .map(|c| c.xopp.contains(canonico))
+            .unwrap_or(false)
+    }
+
     pub fn autorizado_chat_contar(&self, canonico: &Path) -> bool {
         self.0
             .lock()
@@ -222,6 +248,13 @@ impl EstadoConcessoes {
                     .cloned()
                     .collect()
             })
+            .unwrap_or_default()
+    }
+
+    fn xopps_canonicos(&self) -> HashSet<PathBuf> {
+        self.0
+            .lock()
+            .map(|c| c.xopp.iter().cloned().collect())
             .unwrap_or_default()
     }
 }
@@ -293,6 +326,96 @@ fn coletar_pdfs_paineis_do_estado(estado: &Value) -> HashSet<String> {
     crus
 }
 
+
+fn xopp_de_estudo(obj: &serde_json::Map<String, Value>, crus: &mut HashSet<String>) {
+    if let Some(caminho) = obj
+        .get("xopp")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        crus.insert(caminho.to_string());
+    }
+}
+
+fn coletar_xopps_container(valor: &Value, crus: &mut HashSet<String>) {
+    let Some(obj) = valor.as_object() else {
+        return;
+    };
+    if let Some(estudo) = obj.get("study").and_then(Value::as_object) {
+        xopp_de_estudo(estudo, crus);
+    }
+    if let Some(estudos) = obj.get("sessionStudies").and_then(Value::as_object) {
+        for estudo in estudos.values().filter_map(Value::as_object) {
+            xopp_de_estudo(estudo, crus);
+        }
+    }
+}
+
+fn coletar_xopps_paineis_do_estado(estado: &Value) -> HashSet<String> {
+    let mut crus = HashSet::new();
+    coletar_xopps_container(estado, &mut crus);
+    let Some(obj) = estado.as_object() else {
+        return crus;
+    };
+    if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
+        for curso in cursos.values() {
+            coletar_xopps_container(curso, &mut crus);
+        }
+    }
+    if let Some(sessoes) = obj
+        .get("free")
+        .and_then(|f| f.get("sessions"))
+        .and_then(Value::as_object)
+    {
+        for sessao in sessoes.values() {
+            coletar_xopps_container(sessao, &mut crus);
+        }
+    }
+    crus
+}
+
+fn coletar_caminhos_notebooks(lista: Option<&Vec<Value>>, crus: &mut HashSet<String>) {
+    let Some(itens) = lista else { return };
+    for item in itens {
+        let caminho = match item {
+            Value::String(texto) => Some(texto.as_str()),
+            Value::Object(obj) => obj
+                .get("caminho")
+                .or_else(|| obj.get("path"))
+                .and_then(Value::as_str),
+            _ => None,
+        };
+        if let Some(caminho) = caminho.map(str::trim).filter(|s| !s.is_empty()) {
+            crus.insert(caminho.to_string());
+        }
+    }
+}
+
+/// O `pending.json` gravado pelo host já passou pelo normalizador que exige
+/// arquivo existente; aqui só a extensão/existência do `.xopp` entra na
+/// concessão, como no `authorizePendingNotebooks` fiel.
+fn conceder_xopps_pendentes(concessoes: &EstadoConcessoes, dir_casca: &Path) {
+    let Ok(texto) = crate::config::ler_texto_com_retry(&dir_casca.join("pending.json")) else {
+        return;
+    };
+    let Ok(valor) = serde_json::from_str::<Value>(&texto) else {
+        return;
+    };
+    let mut crus = HashSet::new();
+    for entrada in valor.as_object().into_iter().flat_map(|obj| obj.values()) {
+        coletar_caminhos_notebooks(entrada.get("notebooks").and_then(Value::as_array), &mut crus);
+        if let Some(itens) = entrada.get("items").and_then(Value::as_array) {
+            for item in itens {
+                coletar_caminhos_notebooks(item.get("notebooks").and_then(Value::as_array), &mut crus);
+            }
+        }
+    }
+    for caminho in crus {
+        concessoes.conceder_xopp(caminho);
+    }
+}
+
 fn coletar_materiais_livres(estado: &Value, dir_casca: &Path, saida: &mut Vec<PathBuf>) {
     let Some(livre) = estado.get("free").and_then(Value::as_object) else {
         return;
@@ -332,33 +455,35 @@ pub fn carregar_do_disco(
             concessoes.conceder_biblioteca_pdf(dir_casca.join("livros").join(id).join("livro.pdf"));
         }
     }
-    let Ok(texto) = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json")) else {
-        return;
-    };
-    let Ok(estado) = serde_json::from_str::<Value>(&texto) else {
-        return;
-    };
-    let mut materiais_livres = Vec::new();
-    coletar_materiais_livres(&estado, dir_casca, &mut materiais_livres);
-    concessoes.conceder_biblioteca_pdfs(materiais_livres);
+    if let Ok(texto) = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json")) {
+        if let Ok(estado) = serde_json::from_str::<Value>(&texto) {
+            let mut materiais_livres = Vec::new();
+            coletar_materiais_livres(&estado, dir_casca, &mut materiais_livres);
+            concessoes.conceder_biblioteca_pdfs(materiais_livres);
 
-    let mut restaurados = HashSet::new();
-    if let Some(obj) = estado.as_object() {
-        coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
-        coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
-        if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
-            for curso in cursos.values() {
-                coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
-                coletar_de_session_studies(
-                    curso.get("sessionStudies").and_then(Value::as_object),
-                    &mut restaurados,
-                );
+            let mut restaurados = HashSet::new();
+            if let Some(obj) = estado.as_object() {
+                coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
+                coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
+                if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
+                    for curso in cursos.values() {
+                        coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
+                        coletar_de_session_studies(
+                            curso.get("sessionStudies").and_then(Value::as_object),
+                            &mut restaurados,
+                        );
+                    }
+                }
+            }
+            for caminho in restaurados {
+                concessoes.conceder_avulso_pdf(caminho);
+            }
+            for caminho in coletar_xopps_paineis_do_estado(&estado) {
+                concessoes.conceder_xopp(caminho);
             }
         }
     }
-    for caminho in restaurados {
-        concessoes.conceder_avulso_pdf(caminho);
-    }
+    conceder_xopps_pendentes(concessoes, dir_casca);
 }
 
 fn caminho_pdf_permitido(
@@ -472,6 +597,105 @@ pub(crate) fn filtrar_pdfs_no_estado(
                 if let Some(lista) = sessao.get_mut("pdfs").and_then(Value::as_array_mut) {
                     filtrar_lista_pdfs(lista, &permitidos_canon, &anterior_crus);
                 }
+            }
+        }
+    }
+    serde_json::to_string(&valor).map_err(|e| {
+        format!("casca_gravar_estado: serialização falhou ({e}); esperado estado JSON válido.")
+    })
+}
+
+
+fn caminho_xopp_permitido(
+    bruto: &str,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) -> bool {
+    if anterior_crus.contains(bruto) {
+        return true;
+    }
+    crate::caminho::canonico(bruto)
+        .ok()
+        .is_some_and(|real| permitidos_canon.contains(&real))
+}
+
+/// O `cercearNaoAutorizado` do save fiel: o campo volta aparado quando é
+/// autorizado; qualquer outra forma vira string vazia, nunca remove a chave.
+fn filtrar_campo_xopp(
+    obj: &mut serde_json::Map<String, Value>,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) {
+    let Some(valor) = obj.get("xopp") else {
+        return;
+    };
+    let efetivo = valor
+        .as_str()
+        .map(str::trim)
+        .filter(|caminho| !caminho.is_empty())
+        .filter(|caminho| caminho_xopp_permitido(caminho, permitidos_canon, anterior_crus))
+        .unwrap_or("")
+        .to_string();
+    obj.insert("xopp".to_string(), Value::String(efetivo));
+}
+
+fn filtrar_xopps_container(
+    valor: &mut Value,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) {
+    let Some(obj) = valor.as_object_mut() else {
+        return;
+    };
+    if let Some(estudo) = obj.get_mut("study").and_then(Value::as_object_mut) {
+        filtrar_campo_xopp(estudo, permitidos_canon, anterior_crus);
+    }
+    if let Some(estudos) = obj.get_mut("sessionStudies").and_then(Value::as_object_mut) {
+        for estudo in estudos.values_mut().filter_map(Value::as_object_mut) {
+            filtrar_campo_xopp(estudo, permitidos_canon, anterior_crus);
+        }
+    }
+}
+
+/// Remove `.xopp` injetado pelo renderer em `study`/`sessionStudies` do topo,
+/// das matérias e das sessões livres. Segue a mesma regra de persistência dos
+/// PDFs: caminho cru presente no estado anterior sobrevive a uma ausência
+/// transitória do arquivo, mas caminho novo fora da concessão do host zera.
+pub(crate) fn filtrar_xopps_no_estado(
+    estado_json: &str,
+    anterior_json: &str,
+    concessoes: &EstadoConcessoes,
+) -> Result<String, String> {
+    let mut valor: Value = serde_json::from_str(estado_json).map_err(|e| {
+        format!("casca_gravar_estado: recebido JSON inválido ({e}); esperado objeto JSON.")
+    })?;
+    let anterior_crus = if anterior_json.trim().is_empty() {
+        HashSet::new()
+    } else {
+        serde_json::from_str::<Value>(anterior_json)
+            .map(|v| coletar_xopps_paineis_do_estado(&v))
+            .unwrap_or_default()
+    };
+    let mut permitidos_canon = concessoes.xopps_canonicos();
+    for bruto in &anterior_crus {
+        if let Ok(real) = crate::caminho::canonico(bruto) {
+            permitidos_canon.insert(real);
+        }
+    }
+    filtrar_xopps_container(&mut valor, &permitidos_canon, &anterior_crus);
+    if let Some(obj) = valor.as_object_mut() {
+        if let Some(cursos) = obj.get_mut("courseStates").and_then(Value::as_object_mut) {
+            for curso in cursos.values_mut() {
+                filtrar_xopps_container(curso, &permitidos_canon, &anterior_crus);
+            }
+        }
+        if let Some(sessoes) = obj
+            .get_mut("free")
+            .and_then(|f| f.get_mut("sessions"))
+            .and_then(Value::as_object_mut)
+        {
+            for sessao in sessoes.values_mut() {
+                filtrar_xopps_container(sessao, &permitidos_canon, &anterior_crus);
             }
         }
     }

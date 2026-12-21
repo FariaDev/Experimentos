@@ -216,6 +216,7 @@ fn iniciar_com_emissores(
     dir_casca: &Path,
     emissor: EmissorAmbitus,
     emissor_abort: EmissorAbortAmbitus,
+    concessoes: Option<crate::concessoes::EstadoConcessoes>,
 ) -> Result<u16, String> {
     let ouvinte = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("ambitus: escutar em 127.0.0.1 falhou: {e}"))?;
@@ -246,7 +247,8 @@ fn iniciar_com_emissores(
                     let interno2 = interno.clone();
                     let emissor2 = emissor.clone();
                     let abort2 = emissor_abort.clone();
-                    std::thread::spawn(move || atender_fluxo(fluxo, interno2, emissor2, abort2));
+                    let concessoes2 = concessoes.clone();
+                    std::thread::spawn(move || atender_fluxo(fluxo, interno2, emissor2, abort2, concessoes2));
                 }
                 Err(_) => continue,
             }
@@ -260,6 +262,7 @@ pub fn iniciar(
     transporte: &TransporteAmbitus,
     app: &tauri::AppHandle,
     dir_casca: &str,
+    concessoes: crate::concessoes::EstadoConcessoes,
 ) -> Result<u16, String> {
     use tauri::Emitter;
     let app_pedido = app.clone();
@@ -275,6 +278,7 @@ pub fn iniciar(
         Path::new(dir_casca),
         emissor,
         emissor_abort,
+        Some(concessoes),
     )
 }
 
@@ -561,16 +565,164 @@ fn esperar_resposta(
     desfecho
 }
 
+/* A concessão de `.xopp` da ponte nasce no host, não no renderer: só um
+   pedido autenticado como a rota fiel e com o mesmo JSON válido pode entrar
+   na allowlist. O shim repete a validação completa antes de usar a página. */
+fn token_confere_ambitus(dado: &str, esperado: &str) -> bool {
+    let (a, b) = (dado.as_bytes(), esperado.as_bytes());
+    if a.len() != b.len() || b.is_empty() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn rota_ambitus(caminho: &str) -> &str {
+    caminho.split(['?', '#']).next().unwrap_or("")
+}
+
+fn caminho_xopp_ambitus_valido(caminho: &str) -> bool {
+    let bytes = caminho.as_bytes();
+    let windows = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\');
+    caminho.len() <= 4096
+        && (caminho.starts_with('/') || windows)
+        && caminho.to_ascii_lowercase().ends_with(".xopp")
+        && !caminho.bytes().any(|b| matches!(b, 0 | b'\r' | b'\n'))
+}
+
+fn pagina_ambitus_valida(valor: Option<&Value>) -> bool {
+    valor
+        .and_then(Value::as_f64)
+        .is_some_and(|pagina| pagina.is_finite() && pagina.fract() == 0.0 && (1.0..=100_000.0).contains(&pagina))
+}
+
+fn base64_padrao_estrito(texto: &str) -> bool {
+    if texto.is_empty() || texto.len() % 4 != 0 {
+        return false;
+    }
+    let primeiro_pad = texto.bytes().position(|b| b == b'=');
+    let corpo_ok = texto
+        .bytes()
+        .take(primeiro_pad.unwrap_or(texto.len()))
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'));
+    let padding_ok = primeiro_pad.is_none_or(|pos| {
+        texto.len() - pos <= 2 && texto.bytes().skip(pos).all(|b| b == b'=')
+    });
+    corpo_ok && padding_ok
+}
+
+fn png_base64_ambitus_valido(valor: Option<&Value>) -> bool {
+    const ASSINATURA_PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+    let Some(texto) = valor.and_then(Value::as_str).filter(|s| base64_padrao_estrito(s)) else {
+        return false;
+    };
+    let Ok(bytes) = crate::estudo::base64_decodificar(texto) else {
+        return false;
+    };
+    bytes.len() <= 8 * 1024 * 1024 && bytes.starts_with(ASSINATURA_PNG)
+}
+
+fn recorte_ambitus_valido(valor: Option<&Value>, tem_png: bool) -> bool {
+    let Some(valor) = valor else {
+        return true;
+    };
+    let Some(obj) = valor.as_object().filter(|_| tem_png) else {
+        return false;
+    };
+    let numero = |nome: &str| obj.get(nome).and_then(Value::as_f64).filter(|n| n.is_finite());
+    match (numero("x"), numero("y"), numero("largura"), numero("altura")) {
+        (Some(x), Some(y), Some(largura), Some(altura)) => {
+            x >= 0.0 && y >= 0.0 && largura > 0.0 && altura > 0.0
+        }
+        _ => false,
+    }
+}
+
+fn pedido_ambitus_autenticado(pedido: &PedidoHttpAmbitus, interno: &InternoAmbitus) -> bool {
+    let (token, porta) = identidade_corrente(interno);
+    let host_ok = pedido.host == format!("127.0.0.1:{porta}") || pedido.host == format!("localhost:{porta}");
+    host_ok && token_confere_ambitus(&pedido.token, &token)
+}
+
+fn json_pagina_ambitus(corpo: &[u8]) -> Option<serde_json::Map<String, Value>> {
+    if corpo.len() > TETO_CORPO {
+        return None;
+    }
+    serde_json::from_slice::<Value>(corpo).ok()?.as_object().cloned()
+}
+
+fn conceder_xopp_do_json_pagina(
+    obj: &serde_json::Map<String, Value>,
+    png_obrigatorio: bool,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) {
+    if !pagina_ambitus_valida(obj.get("pagina")) {
+        return;
+    }
+    let png = obj.get("png");
+    if png_obrigatorio && !png_base64_ambitus_valido(png) {
+        return;
+    }
+    if png.is_some() && !png_base64_ambitus_valido(png) {
+        return;
+    }
+    if !recorte_ambitus_valido(obj.get("recorte"), png_base64_ambitus_valido(png)) {
+        return;
+    }
+    let Some(caminho) = obj.get("caminho").and_then(Value::as_str) else {
+        return;
+    };
+    if caminho_xopp_ambitus_valido(caminho) {
+        concessoes.conceder_xopp(caminho);
+    }
+}
+
+fn conceder_xopp_de_pedido_ambitus(
+    pedido: &PedidoHttpAmbitus,
+    interno: &InternoAmbitus,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) {
+    if !pedido_ambitus_autenticado(pedido, interno)
+        || pedido.metodo != "POST"
+        || !(pedido.content_type == "application/json" || pedido.content_type.starts_with("application/json;"))
+    {
+        return;
+    }
+    let rota = rota_ambitus(&pedido.caminho);
+    if rota != "/mandar-pagina" && rota != "/pagina-atual" {
+        return;
+    }
+    let Some(obj) = json_pagina_ambitus(&pedido.corpo) else {
+        return;
+    };
+    if rota == "/pagina-atual" {
+        let id_ok = obj
+            .get("pedido")
+            .and_then(Value::as_str)
+            .is_some_and(|id| (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+        if !id_ok || obj.get("erro").is_some() {
+            return;
+        }
+    }
+    conceder_xopp_do_json_pagina(&obj, rota == "/pagina-atual", concessoes);
+}
+
 /// Atende um fluxo: lê, entrega ao shim, espera e escreve a resposta.
 fn atender_fluxo(
     fluxo: TcpStream,
     interno: Arc<InternoAmbitus>,
     emissor: EmissorAmbitus,
     emissor_abort: EmissorAbortAmbitus,
+    concessoes: Option<crate::concessoes::EstadoConcessoes>,
 ) {
     let Some(pedido) = ler_pedido_http(&fluxo) else {
         return;
     };
+    if let Some(concessoes) = concessoes.as_ref() {
+        conceder_xopp_de_pedido_ambitus(&pedido, &interno, concessoes);
+    }
     let id = hex_de(&aleatorios(16).unwrap_or_default());
     let (remetente, receptor) = channel();
     if let Ok(mut pendentes) = interno.pendentes.lock() {

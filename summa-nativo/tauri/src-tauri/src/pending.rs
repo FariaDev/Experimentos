@@ -178,7 +178,11 @@ fn normalizar_cadernos(bruto: &Value) -> Vec<Value> {
             continue;
         }
         let caminho = texto(item.get("caminho")).trim().to_string();
-        if caminho.is_empty() || caminho.len() > MAX_PATH || !std::path::Path::new(&caminho).is_file() {
+        if caminho.is_empty()
+            || caminho.len() > MAX_PATH
+            || !caminho.to_ascii_lowercase().ends_with(".xopp")
+            || !std::path::Path::new(&caminho).is_file()
+        {
             continue;
         }
         let pagina_num = item.get("pagina").and_then(|v| v.as_f64()).unwrap_or(f64::NAN);
@@ -601,6 +605,66 @@ pub fn ler(dir: &str, sessao: &str) -> VistaPending {
     }
 }
 
+fn caminho_caderno_concedido(caminho: &str, concessoes: &crate::concessoes::EstadoConcessoes) -> bool {
+    crate::caminho::canonico(caminho)
+        .ok()
+        .is_some_and(|real| concessoes.autorizado_xopp(&real))
+}
+
+fn filtrar_cadernos_concedidos(
+    cadernos: Vec<Value>,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Vec<Value> {
+    cadernos
+        .into_iter()
+        .filter(|caderno| {
+            caderno
+                .get("caminho")
+                .and_then(Value::as_str)
+                .is_some_and(|caminho| caminho_caderno_concedido(caminho, concessoes))
+        })
+        .collect()
+}
+
+fn item_fila_tem_conteudo(obj: &serde_json::Map<String, Value>) -> bool {
+    let texto_ok = obj.get("text").and_then(Value::as_str).is_some_and(|t| !t.is_empty());
+    let lista_ok = |nome: &str| {
+        obj.get(nome)
+            .and_then(Value::as_array)
+            .is_some_and(|lista| !lista.is_empty())
+    };
+    texto_ok || lista_ok("images") || lista_ok("pdfs") || lista_ok("notebooks")
+}
+
+/* O payload do pending vem do renderer. O host só o transforma em fonte de
+   concessão depois de confrontar cada `.xopp` com a allowlist viva — o mesmo
+   cerceamento do save de PDFs/xopp, aplicado antes de gravar a bandeja/fila. */
+fn filtrar_itens_cadernos_concedidos(
+    itens: Vec<Value>,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Vec<Value> {
+    itens
+        .into_iter()
+        .filter_map(|mut item| {
+            let Some(obj) = item.as_object_mut() else {
+                return None;
+            };
+            let notebooks = obj
+                .get("notebooks")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let filtrados = filtrar_cadernos_concedidos(notebooks, concessoes);
+            if filtrados.is_empty() {
+                obj.remove("notebooks");
+            } else {
+                obj.insert("notebooks".into(), json!(filtrados));
+            }
+            item_fila_tem_conteudo(obj).then_some(item)
+        })
+        .collect()
+}
+
 fn erro_contagem(nome: &str, recebido: &Value, esperado: &str) -> String {
     format!("{nome}: recebido {recebido}; esperado {esperado}.")
 }
@@ -610,13 +674,13 @@ pub fn casca_pending_ler(dir_casca: String, sessao: String) -> VistaPending {
     ler(&dir_casca, &sessao)
 }
 
-#[tauri::command]
-pub fn casca_tray_gravar(
+fn casca_tray_gravar_com_concessao(
     dir_casca: String,
     sessao: String,
     images: Value,
     pdfs: Option<Value>,
     notebooks: Option<Value>,
+    concessoes: &crate::concessoes::EstadoConcessoes,
 ) -> Result<ResultadoPending, String> {
     if images.as_array().map(|a| a.len()).unwrap_or(usize::MAX) > 16 {
         return Err(erro_contagem("casca_tray_gravar images", &images, "array(0..16)"));
@@ -634,29 +698,52 @@ pub fn casca_tray_gravar(
         atual.items,
         normalizar_imagens(&images),
         normalizar_pdfs(&pdfs_brutos),
-        normalizar_cadernos(&cadernos_brutos),
+        filtrar_cadernos_concedidos(normalizar_cadernos(&cadernos_brutos), concessoes),
     );
     firmar(&dir_casca, &sessao, ajuste, None)
 }
 
 #[tauri::command]
-pub fn casca_fila_gravar(
+pub fn casca_tray_gravar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    dir_casca: String,
+    sessao: String,
+    images: Value,
+    pdfs: Option<Value>,
+    notebooks: Option<Value>,
+) -> Result<ResultadoPending, String> {
+    casca_tray_gravar_com_concessao(dir_casca, sessao, images, pdfs, notebooks, &concessoes)
+}
+
+fn casca_fila_gravar_com_concessao(
     dir_casca: String,
     sessao: String,
     items: Value,
     held: Option<bool>,
+    concessoes: &crate::concessoes::EstadoConcessoes,
 ) -> Result<ResultadoPending, String> {
     if items.as_array().map(|a| a.len()).unwrap_or(usize::MAX) > 200 {
         return Err(erro_contagem("casca_fila_gravar items", &items, "array(0..200)"));
     }
     let atual = ler(&dir_casca, &sessao);
     let ajuste = ajustar_fila(
-        normalizar_itens(&items),
+        filtrar_itens_cadernos_concedidos(normalizar_itens(&items), concessoes),
         atual.attachments,
         atual.pdfs,
-        atual.notebooks,
+        filtrar_cadernos_concedidos(atual.notebooks, concessoes),
     );
     firmar(&dir_casca, &sessao, ajuste, held)
+}
+
+#[tauri::command]
+pub fn casca_fila_gravar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    dir_casca: String,
+    sessao: String,
+    items: Value,
+    held: Option<bool>,
+) -> Result<ResultadoPending, String> {
+    casca_fila_gravar_com_concessao(dir_casca, sessao, items, held, &concessoes)
 }
 
 #[cfg(test)]
@@ -670,12 +757,33 @@ mod testes_pending {
         dir.to_string_lossy().into_owned()
     }
 
+    fn gravar_bandeja_teste(
+        dir: String,
+        sessao: String,
+        images: Value,
+        pdfs: Option<Value>,
+        notebooks: Option<Value>,
+    ) -> Result<ResultadoPending, String> {
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        super::casca_tray_gravar_com_concessao(dir, sessao, images, pdfs, notebooks, &concessoes)
+    }
+
+    fn gravar_fila_teste(
+        dir: String,
+        sessao: String,
+        items: Value,
+        held: Option<bool>,
+    ) -> Result<ResultadoPending, String> {
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        super::casca_fila_gravar_com_concessao(dir, sessao, items, held, &concessoes)
+    }
+
     #[test]
     fn bandeja_sobrevive_a_releitura_como_reinicio() {
         let dir = dir_teste("bandeja");
         let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "mimeType": "image/png", "name": "a.png"}]);
         let pdfs = json!([{"path": "/tmp/Apostila.pdf", "name": "Apostila.pdf", "pages": 12}]);
-        let salvo = super::casca_tray_gravar(dir.clone(), "sessao-1".into(), imagem, Some(pdfs), None).unwrap();
+        let salvo = gravar_bandeja_teste(dir.clone(), "sessao-1".into(), imagem, Some(pdfs), None).unwrap();
         assert_eq!(salvo.attachments.len(), 1);
         assert_eq!(salvo.pdfs.len(), 1);
         let relido = ler(&dir, "sessao-1");
@@ -692,14 +800,14 @@ mod testes_pending {
         std::fs::write(&ocupado, b"x").unwrap();
         let dir_ruim = ocupado.to_string_lossy().into_owned();
         let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "mimeType": "image/png", "name": "a.png"}]);
-        let erro = super::casca_tray_gravar(dir_ruim.clone(), "s".into(), imagem.clone(), None, None);
+        let erro = gravar_bandeja_teste(dir_ruim.clone(), "s".into(), imagem.clone(), None, None);
         assert!(erro.is_err(), "escrita impossível tem de virar Err nomeado: {erro:?}");
         // O mesmo dir vira pasta real e a MESMA carga é firmada de novo:
         // a dedupe não pode suprimir a escrita — a falha anterior não foi
         // marcada como gravada.
         std::fs::remove_file(&ocupado).unwrap();
         std::fs::create_dir_all(&ocupado).unwrap();
-        let salvo = super::casca_tray_gravar(dir_ruim.clone(), "s".into(), imagem, None, None).unwrap();
+        let salvo = gravar_bandeja_teste(dir_ruim.clone(), "s".into(), imagem, None, None).unwrap();
         assert_eq!(salvo.attachments.len(), 1);
         let relido = ler(&dir_ruim, "s");
         assert_eq!(relido.attachments.len(), 1, "a segunda firma tem de ter gravado de verdade");
@@ -709,10 +817,10 @@ mod testes_pending {
     fn fila_e_bandeja_compartilham_a_entrada() {
         let dir = dir_teste("fila");
         let itens = json!([{"id": "fila-0", "text": "pergunta", "refs": [], "images": []}]);
-        let salvo = super::casca_fila_gravar(dir.clone(), "s".into(), itens, Some(true)).unwrap();
+        let salvo = gravar_fila_teste(dir.clone(), "s".into(), itens, Some(true)).unwrap();
         assert_eq!(salvo.items.len(), 1);
         assert!(salvo.held);
-        let bandeja = super::casca_tray_gravar(
+        let bandeja = gravar_bandeja_teste(
             dir.clone(),
             "s".into(),
             json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "name": "x.png"}]),
@@ -729,10 +837,10 @@ mod testes_pending {
     fn contagens_acima_do_teto_do_host_sao_recusadas() {
         let dir = dir_teste("teto");
         let muitas = Value::Array(vec![json!({}); 17]);
-        let erro = super::casca_tray_gravar(dir.clone(), "s".into(), muitas, None, None).unwrap_err();
+        let erro = gravar_bandeja_teste(dir.clone(), "s".into(), muitas, None, None).unwrap_err();
         assert!(erro.contains("array(0..16)"), "erro: {erro}");
         let itens = Value::Array(vec![json!({}); 201]);
-        assert!(super::casca_fila_gravar(dir, "s".into(), itens, None).is_err());
+        assert!(gravar_fila_teste(dir, "s".into(), itens, None).is_err());
     }
 
     #[test]
@@ -749,7 +857,7 @@ mod testes_pending {
     fn imagem_invalida_cai_fora_e_valida_fica_com_proveniencia() {
         let dir = dir_teste("imagem");
         let salvar = |imagens: Value| {
-            super::casca_tray_gravar(dir.clone(), "s".into(), imagens, None, None).unwrap()
+            gravar_bandeja_teste(dir.clone(), "s".into(), imagens, None, None).unwrap()
         };
         assert_eq!(salvar(json!([{"dataUrl": "sem-data-url"}])).attachments.len(), 0);
         let bom = salvar(json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "capturedAt": 7, "exercise": "ex 3"}]));
@@ -760,8 +868,8 @@ mod testes_pending {
     #[test]
     fn esvaziar_a_bandeja_apaga_a_entrada() {
         let dir = dir_teste("esvazia");
-        super::casca_tray_gravar(dir.clone(), "s".into(), json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]), None, None).unwrap();
-        let vazio = super::casca_tray_gravar(dir.clone(), "s".into(), json!([]), None, None).unwrap();
+        gravar_bandeja_teste(dir.clone(), "s".into(), json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]), None, None).unwrap();
+        let vazio = gravar_bandeja_teste(dir.clone(), "s".into(), json!([]), None, None).unwrap();
         assert!(vazio.attachments.is_empty());
         assert!(ler(&dir, "s").attachments.is_empty());
     }
@@ -772,13 +880,49 @@ mod testes_pending {
         // pasta NAO pode suprimir a escrita desta pasta.
         let dir1 = dir_teste("dedupe1");
         let dir2 = dir_teste("dedupe2");
-        super::casca_tray_gravar(dir1.clone(), "s".into(), json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]), None, None).unwrap();
-        super::casca_tray_gravar(dir2.clone(), "s".into(), json!([]), None, None).unwrap();
-        super::casca_tray_gravar(dir1.clone(), "s".into(), json!([]), None, None).unwrap();
+        gravar_bandeja_teste(dir1.clone(), "s".into(), json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]), None, None).unwrap();
+        gravar_bandeja_teste(dir2.clone(), "s".into(), json!([]), None, None).unwrap();
+        gravar_bandeja_teste(dir1.clone(), "s".into(), json!([]), None, None).unwrap();
         assert!(
             ler(&dir1, "s").attachments.is_empty(),
             "a escrita da pasta 1 aconteceu apesar da carga igual na pasta 2"
         );
+    }
+
+    #[test]
+    fn cadernos_do_pending_so_persistem_na_allowlist_do_host() {
+        let dir = dir_teste("cadernos-allowlist");
+        let permitido = std::path::Path::new(&dir).join("permitido.xopp");
+        let ataque = std::path::Path::new(&dir).join("ataque.xopp");
+        let disfarcado = std::path::Path::new(&dir).join("disfarcado.txt");
+        std::fs::write(&permitido, b"xopp").unwrap();
+        std::fs::write(&ataque, b"xopp").unwrap();
+        std::fs::write(&disfarcado, b"txt").unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        concessoes.conceder_xopp(&permitido).unwrap();
+        let cartao = |caminho: &std::path::Path| json!({"caminho": caminho.to_string_lossy(), "pagina": 1});
+
+        let salvo = super::casca_tray_gravar_com_concessao(
+            dir.clone(),
+            "s".into(),
+            json!([]),
+            None,
+            Some(json!([cartao(&permitido), cartao(&ataque), cartao(&disfarcado)])),
+            &concessoes,
+        )
+        .unwrap();
+        assert_eq!(salvo.notebooks.len(), 1, "só o caminho concedido pelo host persiste");
+        assert_eq!(salvo.notebooks[0]["caminho"], json!(permitido.to_string_lossy()));
+
+        let itens = json!([
+            {"id": "com-caderno", "text": "", "refs": [], "images": [], "notebooks": [cartao(&permitido)]},
+            {"id": "so-ataque", "text": "", "refs": [], "images": [], "notebooks": [cartao(&ataque)]},
+        ]);
+        let fila = super::casca_fila_gravar_com_concessao(dir.clone(), "s".into(), itens, None, &concessoes).unwrap();
+        assert_eq!(fila.items.len(), 1, "item que só tinha caderno não autorizado cai inteiro");
+        assert_eq!(fila.items[0]["id"], json!("com-caderno"));
+        assert_eq!(fila.items[0]["notebooks"].as_array().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(std::path::Path::new(&dir));
     }
 
     #[test]
@@ -788,7 +932,7 @@ mod testes_pending {
         let _ = std::fs::remove_dir_all(&destino);
         std::fs::create_dir_all(&destino).unwrap();
         let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8="}]);
-        let erro = super::casca_tray_gravar(dir.clone(), "s".into(), imagem, None, None).unwrap_err();
+        let erro = gravar_bandeja_teste(dir.clone(), "s".into(), imagem, None, None).unwrap_err();
         assert!(destino.is_dir(), "destino preservado");
         assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
         let sobras: Vec<String> = std::fs::read_dir(&dir)

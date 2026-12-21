@@ -236,26 +236,78 @@ pub fn limpar_registro(dir: &Path, curso_id: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+fn xopp_concedido(caminho: &str, concessoes: &crate::concessoes::EstadoConcessoes) -> bool {
+    crate::caminho::canonico(caminho)
+        .ok()
+        .is_some_and(|real| concessoes.autorizado_xopp(&real))
+}
+
+/// O `resume.json` só é escrito pelo host com o xopp já filtrado pela
+/// allowlist viva no momento da gravação — armazenamento validado como o
+/// `estado.json`. Reler reconcede o caminho (o arquivo ainda precisa existir
+/// e ser regular, porque `conceder_xopp` canonicaliza de verdade); o que
+/// falha some do payload, como o filtro do host fiel.
+fn conceder_xopp_da_retomada(caminho: &str, concessoes: &crate::concessoes::EstadoConcessoes) -> bool {
+    crate::caminho::canonico(caminho)
+        .ok()
+        .is_some_and(|real| concessoes.autorizado_xopp(&real) || concessoes.conceder_xopp(&real).is_some())
+}
+
+fn ler_registro_com_concessao(
+    dir_casca: &str,
+    curso_id: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Option<RegistroRetomada> {
+    let mut registro = ler_registro(Path::new(dir_casca), curso_id)?;
+    if !registro.xopp.is_empty() && !conceder_xopp_da_retomada(&registro.xopp, concessoes) {
+        registro.xopp.clear();
+    }
+    Some(registro)
+}
+
+fn gravar_registro_com_concessao(
+    dir_casca: &str,
+    curso_id: &str,
+    registro: &Value,
+    biblioteca: &[String],
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<RegistroRetomada, String> {
+    let mut filtrado = registro.clone();
+    let mut xopps = Vec::new();
+    if let Some(obj) = filtrado.as_object_mut() {
+        let xopp = texto_de(obj.get("xopp"));
+        if !xopp.is_empty() && xopp_concedido(&xopp, concessoes) {
+            obj.insert("xopp".into(), Value::String(xopp.clone()));
+            xopps.push(xopp);
+        } else {
+            obj.insert("xopp".into(), Value::String(String::new()));
+        }
+    }
+    gravar_registro(Path::new(dir_casca), curso_id, &filtrado, biblioteca, &xopps)
+}
+
 #[tauri::command]
-pub fn casca_retomada_ler(dir_casca: String, curso_id: String) -> Option<RegistroRetomada> {
-    ler_registro(Path::new(&dir_casca), &curso_id)
+pub fn casca_retomada_ler(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    dir_casca: String,
+    curso_id: String,
+) -> Option<RegistroRetomada> {
+    ler_registro_com_concessao(&dir_casca, &curso_id, &concessoes)
 }
 
 #[tauri::command]
 pub fn casca_retomada_gravar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     curso_id: String,
     registro: Value,
     biblioteca: Vec<String>,
     xopps_autorizados: Vec<String>,
 ) -> Result<RegistroRetomada, String> {
-    gravar_registro(
-        Path::new(&dir_casca),
-        &curso_id,
-        &registro,
-        &biblioteca,
-        &xopps_autorizados,
-    )
+    /* Compatibilidade de IPC: a lista crua do renderer não decide mais nada;
+       a fronteira é a concessão canônica viva do host. */
+    let _ = xopps_autorizados;
+    gravar_registro_com_concessao(&dir_casca, &curso_id, &registro, &biblioteca, &concessoes)
 }
 
 #[tauri::command]
@@ -455,6 +507,62 @@ mod test_retomada {
         assert_eq!(ler_registro(&dir, "B").unwrap().stopped, "c");
         assert_eq!(limpar_registro(&dir, "A").unwrap(), false);
         assert_eq!(ler_registro(&dir, "constructor"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gravar_com_concessao_filtra_xopp_pela_allowlist_do_host() {
+        let dir = pasta_temporaria();
+        let caderno = dir.join("caderno.xopp");
+        std::fs::write(&caderno, b"x").unwrap();
+        let caminho = caderno.to_string_lossy().into_owned();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let registro = json!({"stopped": "a", "next": "b", "xopp": caminho});
+
+        let sem_concessao = gravar_registro_com_concessao(
+            dir.to_str().unwrap(), "A", &registro, &bib(), &concessoes,
+        )
+        .unwrap();
+        assert_eq!(sem_concessao.xopp, "", "xopp fora da allowlist não entra no resume.json");
+        assert_eq!(ler_registro(&dir, "A").unwrap().xopp, "");
+
+        concessoes.conceder_xopp(&caderno).unwrap();
+        let com_concessao = gravar_registro_com_concessao(
+            dir.to_str().unwrap(), "A", &registro, &bib(), &concessoes,
+        )
+        .unwrap();
+        assert_eq!(com_concessao.xopp, caminho, "xopp concedido persiste");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ler_reconcede_xopp_do_resume_validado_e_limpa_inexistente() {
+        let dir = pasta_temporaria();
+        let caderno = dir.join("retomado.xopp");
+        std::fs::write(&caderno, b"x").unwrap();
+        let caminho = caderno.to_string_lossy().into_owned();
+        gravar_registro(
+            &dir, "A",
+            &json!({"stopped": "a", "next": "b", "xopp": caminho}),
+            &bib(), &[caminho.clone()],
+        )
+        .unwrap();
+
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let lido = ler_registro_com_concessao(dir.to_str().unwrap(), "A", &concessoes).unwrap();
+        assert_eq!(lido.xopp, caminho);
+        let real = crate::caminho::canonico(&caderno).unwrap();
+        assert!(concessoes.autorizado_xopp(&real), "releitura reconcede o xopp validado pelo host");
+
+        let sumido = dir.join("sumido.xopp").to_string_lossy().into_owned();
+        gravar_registro(
+            &dir, "B",
+            &json!({"stopped": "a", "next": "b", "xopp": sumido}),
+            &bib(), &[sumido],
+        )
+        .unwrap();
+        let lido = ler_registro_com_concessao(dir.to_str().unwrap(), "B", &concessoes).unwrap();
+        assert_eq!(lido.xopp, "", "arquivo inexistente não é concedido nem devolvido");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

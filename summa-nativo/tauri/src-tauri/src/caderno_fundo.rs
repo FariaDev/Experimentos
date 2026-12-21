@@ -11,7 +11,7 @@
 //! - `canonico`: `|p| crate::caminho::canonico(p).ok()`
 //! - `autorizar_pdf`: `|p| resolver_pdf_com(&p.to_string_lossy(), &bib, &exatos).ok().map(|r| r.caminho)`
 //! - descompressão gzip com teto via `flate2`:
-//!   `descomprimir_e_validar_xml(&bytes, NOTEBOOK_MAX_XML_BYTES, |b, lim| { let mut out = Vec::new(); flate2::read::GzDecoder::new(b).take(lim as u64).read_to_end(&mut out).map_err(|e| e.to_string())?; Ok(out) })`
+//!   `descomprimir_e_validar_xml(&bytes, NOTEBOOK_MAX_XML_BYTES, |b, lim| { let mut out = Vec::new(); flate2::read::MultiGzDecoder::new(b).take(lim as u64).read_to_end(&mut out).map_err(|e| e.to_string())?; Ok(out) })`
 
 use std::collections::HashMap;
 use std::fmt;
@@ -144,6 +144,7 @@ where
 }
 
 /// Wrapper padrão para `std::fs::canonicalize` removendo prefixo verbatim do Windows (`\\?\`).
+#[cfg(test)]
 pub fn canonico_sem_prefixo_windows(caminho: &Path) -> Option<PathBuf> {
     let real = std::fs::canonicalize(caminho).ok()?;
     let texto = real.to_string_lossy();
@@ -489,6 +490,9 @@ where
             resolved
         };
         let final_str = final_path.to_string_lossy();
+        if final_str.bytes().any(|b| matches!(b, 0 | b'\n' | b'\r')) {
+            return ResultadoTag::branco();
+        }
         let esc = escapar_atributo(&final_str);
         let extra = extra_pageno(tipo, attrs);
         ResultadoTag::aceito(format!(r#"<background type="{tipo}" domain="absolute" filename="{esc}"{extra}/>"#), None)
@@ -607,6 +611,7 @@ pub fn higienizar_fundos(
 }
 
 /// Valida magic ZIP, teto de XML e ausência de `DOCTYPE`/`ENTITY`, e higieniza os fundos.
+#[cfg(test)]
 pub fn validar_e_higienizar_xml(
     bytes_brutos: &[u8],
     xml: &str,
@@ -858,6 +863,34 @@ mod testes {
         assert!(arquivo_imediato(r"c:/AULA/x.png", r"C:\aula", false));
         assert!(!arquivo_imediato(r"C:\aula\sub\x.png", r"C:\aula", false));
         assert!(sob_diretorio("/a/b", "/", true) && arquivo_imediato("/a", "/", true) && !arquivo_imediato("/a/b", "/", true));
+    }
+
+    #[test]
+    fn pixmap_absoluto_resolvido_com_quebra_de_linha_vira_fundo_branco() {
+        let alvo = PathBuf::from("/tmp/aula/perigoso\n.png");
+        let canonico_alvo = {
+            let alvo = alvo.clone();
+            move |p: &Path| {
+                if p == Path::new("/tmp/aula/limpo.png") {
+                    Some(alvo.clone())
+                } else {
+                    canonico_identidade(p)
+                }
+            }
+        };
+        let xml = xml_pagina(r#"<background type="pixmap" domain="absolute" filename="limpo.png"/>"#);
+        let res = higienizar_fundos_com(
+            &xml,
+            Path::new("/tmp/aula/c.xopp"),
+            Path::new("/tmp/aula"),
+            true,
+            negar_pdf,
+            canonico_alvo,
+            sempre_regular,
+        );
+        assert!(res.background_ignored);
+        assert!(res.xml.contains(FUNDO_BRANCO));
+        assert!(!res.xml.contains("perigoso"));
     }
 
     #[test]
