@@ -46,6 +46,10 @@ function criarRustFalso() {
       diarios = [];
       return null;
     },
+    casca_livre_promover_listar: (args) => {
+      assert.deepEqual(Object.keys(args), [], 'listar planos não recebe caminho nem token');
+      return [];
+    },
     casca_livre_promover_desfazer: (args) => {
       assert.deepEqual(Object.keys(args), ['token'], 'desfazer recebe só token');
       assert.equal(args.token, TOKEN);

@@ -9,6 +9,7 @@
 //! guardas de caminho, a cópia verificada por sha256 e o rename atômico.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -27,6 +28,10 @@ pub(crate) const PASTA_PROMOCOES: &str = "free-promotions";
 pub(crate) const PASTA_PLANOS: &str = "planos";
 /// Teto do plano JSON no host (materiais nomeados até 4096 bytes e 500 itens).
 const MAX_PLANO_BYTES: usize = 16 * 1024 * 1024;
+/// Teto de planos varridos pela listagem do host (fail-closed).
+const MAX_PLANOS_VARREDURA: usize = 256;
+/// Teto de entradas totais em `planos/` (nomes fora do molde também contam).
+const MAX_ENTRADAS_PLANOS: usize = 1024;
 /// Tentativas de nome candidato (o `MAX_ATTEMPTS` fiel:
 /// `free-workspace-record.cjs:26` = 500, nos laços da promoção e da cópia).
 const MAX_TENTATIVAS: usize = 500;
@@ -1075,6 +1080,130 @@ pub fn casca_livre_promover_esquecer(
     crate::remetente::garantir_remetente(&webview, comando)?;
     let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
     esquecer_em(Path::new(&dir_host), &token)
+}
+
+/// Lista os planos host de `<casca>/free-promotions/planos/` sem escrever nem
+/// apagar nada (varredura segura do boot, F6b): nomes fora do molde
+/// `<token>.json` são ignorados; cada plano é validado como `ler_plano_host`
+/// (sem seguir symlink, arquivo comum, teto e campos) e marcado
+/// `invalido: true` quando falha; o válido devolve token, status e se palco
+/// e pasta existem agora (`lstat` sem seguir link; erro de leitura vira
+/// inválido, fail-closed).
+pub(crate) fn listar_planos_em(dir_host: &Path) -> Result<Value, String> {
+    let comando = "casca_livre_promover_listar";
+    validar_dir_host(dir_host, comando)?;
+    let raiz = dir_host.join(PASTA_PROMOCOES);
+    let meta_raiz = match std::fs::symlink_metadata(&raiz) {
+        Ok(meta) => meta,
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(Value::Array(vec![]));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: listar {} falhou: {e}",
+                raiz.display()
+            ));
+        }
+    };
+    if meta_raiz.file_type().is_symlink() || !meta_raiz.is_dir() {
+        return Err(format!(
+            "{comando}: {} não é pasta comum; esperado a raiz de promoções do host.",
+            raiz.display()
+        ));
+    }
+    let planos = raiz.join(PASTA_PLANOS);
+    let meta_planos = match std::fs::symlink_metadata(&planos) {
+        Ok(meta) => meta,
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(Value::Array(vec![]));
+        }
+        Err(e) => {
+            return Err(format!(
+                "{comando}: listar {} falhou: {e}",
+                planos.display()
+            ));
+        }
+    };
+    if meta_planos.file_type().is_symlink() || !meta_planos.is_dir() {
+        return Err(format!(
+            "{comando}: {} não é pasta comum; esperado a pasta de planos do host.",
+            planos.display()
+        ));
+    }
+    let mut entradas = 0usize;
+    let mut tokens: Vec<String> = Vec::new();
+    for entrada in std::fs::read_dir(&planos)
+        .map_err(|e| format!("{comando}: listar {} falhou: {e}", planos.display()))?
+    {
+        let entrada = entrada
+            .map_err(|e| format!("{comando}: listar {} falhou: {e}", planos.display()))?;
+        entradas += 1;
+        if entradas > MAX_ENTRADAS_PLANOS {
+            return Err(format!(
+                "{comando}: {} tem mais de {MAX_ENTRADAS_PLANOS} entradas; esperado varredura limitada.",
+                planos.display()
+            ));
+        }
+        let nome = entrada.file_name().to_string_lossy().into_owned();
+        let Some(token) = nome.strip_suffix(".json") else {
+            continue;
+        };
+        if !token_valido(token) {
+            continue;
+        }
+        tokens.push(token.to_string());
+        if tokens.len() > MAX_PLANOS_VARREDURA {
+            return Err(format!(
+                "{comando}: {} tem mais de {MAX_PLANOS_VARREDURA} planos; esperado varredura limitada.",
+                planos.display()
+            ));
+        }
+    }
+    tokens.sort();
+    let mut itens = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        let lido = ler_plano_host(dir_host, &token, comando).and_then(|plano| {
+            let palco = lstat_ou_ausente(Path::new(&plano.staging_path))?.is_some();
+            let pasta = lstat_ou_ausente(Path::new(&plano.folder_path))?.is_some();
+            Ok((plano.status, palco, pasta))
+        });
+        match lido {
+            Ok((status, palco, pasta)) => itens.push(serde_json::json!({
+                "token": token,
+                "status": status,
+                "palco": palco,
+                "pasta": pasta,
+            })),
+            Err(_) => itens.push(serde_json::json!({
+                "token": token,
+                "invalido": true,
+            })),
+        }
+    }
+    Ok(Value::Array(itens))
+}
+
+/// Lista os planos host da promoção para a recuperação de órfãos no boot;
+/// sem token nem caminho livre do renderer.
+#[tauri::command]
+pub fn casca_livre_promover_listar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    webview: tauri::Webview,
+) -> Result<Value, String> {
+    let comando = "casca_livre_promover_listar";
+    crate::remetente::garantir_remetente(&webview, comando)?;
+    let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    listar_planos_em(Path::new(&dir_host))
 }
 
 /// Copia um material livre para `<curso>/Materiais da Mesa/` com nome
@@ -2131,6 +2260,242 @@ mod testes {
         assert!(esquecer_em(&casca, token).unwrap_err().contains("não é pasta comum"));
         assert!(alvo_plano.is_file(), "esquecer não apaga o plano no alvo do symlink");
         assert!(plano_em(&casca, token).unwrap_err().contains("não é pasta comum"));
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    fn retrato_pasta(dir: &Path) -> Vec<(String, String)> {
+        let mut nomes: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        nomes.sort();
+        let mut saida = Vec::new();
+        for nome in nomes {
+            let caminho = dir.join(&nome);
+            let meta = std::fs::symlink_metadata(&caminho).unwrap();
+            let descricao = if meta.file_type().is_symlink() {
+                format!("link:{:?}", std::fs::read_link(&caminho).unwrap())
+            } else if meta.is_dir() {
+                "dir".to_string()
+            } else if meta.len() <= 1_000_000 {
+                format!("file:{:?}", std::fs::read(&caminho).unwrap())
+            } else {
+                format!("file:len={}", meta.len())
+            };
+            saida.push((nome, descricao));
+        }
+        saida
+    }
+
+    #[test]
+    fn listar_planos_devolve_validos_com_status_e_alvos_e_marca_invalidos_sem_tocar_disco() {
+        let casca = dir_temporario("listar-planos");
+        let pais: Vec<PathBuf> = (0..6).map(|i| casca.join(format!("pai-{i}"))).collect();
+        for pai in &pais {
+            std::fs::create_dir_all(pai).unwrap();
+        }
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+        let token_preparado = "111111111111111111111111";
+        let token_promovido = "222222222222222222222222";
+        let token_invalido = "333333333333333333333333";
+        let token_adulterado = "444444444444444444444444";
+        let token_grande = "555555555555555555555555";
+        let token_pasta = "666666666666666666666666";
+
+        let valor_preparado = plano_valido_json(&casca, &pais[0], token_preparado);
+        gravar_plano_json(&casca, token_preparado, &valor_preparado);
+        let palco_preparado = pais[0].join(format!("{PREFIXO_PALCO}{token_preparado}"));
+        std::fs::create_dir_all(&palco_preparado).unwrap();
+        std::fs::write(palco_preparado.join("marca.txt"), b"palco").unwrap();
+
+        let mut valor_promovido = plano_valido_json(&casca, &pais[1], token_promovido);
+        valor_promovido["status"] = serde_json::json!("promoted");
+        gravar_plano_json(&casca, token_promovido, &valor_promovido);
+        std::fs::create_dir_all(pais[1].join("Calculo").join("materials")).unwrap();
+
+        let caminho_invalido = caminho_plano(&casca, token_invalido);
+        std::fs::write(&caminho_invalido, b"{quebrado").unwrap();
+
+        let mut valor_adulterado = plano_valido_json(&casca, &pais[3], token_adulterado);
+        valor_adulterado["status"] = serde_json::json!("voando");
+        gravar_plano_json(&casca, token_adulterado, &valor_adulterado);
+
+        let caminho_grande = caminho_plano(&casca, token_grande);
+        let arquivo_grande = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .open(&caminho_grande)
+            .unwrap();
+        arquivo_grande.set_len((MAX_PLANO_BYTES as u64) + 1).unwrap();
+        drop(arquivo_grande);
+
+        let caminho_pasta = caminho_plano(&casca, token_pasta);
+        std::fs::create_dir_all(&caminho_pasta).unwrap();
+
+        let planos = casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+        for nome in [
+            "fora.json",
+            "AAAAAAAAAAAAAAAAAAAAAAAA.json",
+            "abc.json",
+            "111111111111111111111111.json.tmp",
+            "nota.txt",
+            "zzzzzzzzzzzzzzzzzzzzzzzz.json",
+        ] {
+            std::fs::write(planos.join(nome), b"{}").unwrap();
+        }
+        std::fs::create_dir_all(planos.join("subpasta")).unwrap();
+
+        let antes = retrato_pasta(&planos);
+        let lista = listar_planos_em(&casca).unwrap();
+        let depois = retrato_pasta(&planos);
+        assert_eq!(antes, depois, "listar não escreve nem apaga nada");
+        let itens = lista.as_array().unwrap();
+        assert_eq!(itens.len(), 6, "nomes fora do molde são ignorados: {lista}");
+        let tokens: Vec<&str> = itens
+            .iter()
+            .map(|item| item["token"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            tokens,
+            vec![
+                token_preparado,
+                token_promovido,
+                token_invalido,
+                token_adulterado,
+                token_grande,
+                token_pasta,
+            ],
+            "tokens válidos em ordem"
+        );
+        let preparado = &itens[0];
+        let mut chaves: Vec<&str> = preparado
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        chaves.sort();
+        assert_eq!(chaves, vec!["palco", "pasta", "status", "token"]);
+        assert_eq!(preparado["status"], "prepared");
+        assert_eq!(preparado["palco"], true);
+        assert_eq!(preparado["pasta"], false);
+        let promovido = &itens[1];
+        assert_eq!(promovido["status"], "promoted");
+        assert_eq!(promovido["palco"], false);
+        assert_eq!(promovido["pasta"], true);
+        for item in &itens[2..] {
+            assert_eq!(item["invalido"], true, "{item}");
+            assert!(item.get("status").is_none(), "{item}");
+            assert!(item.get("palco").is_none() && item.get("pasta").is_none(), "{item}");
+        }
+        let texto = lista.to_string();
+        for proibido in ["parentDir", "folderPath", "stagingPath", "materiais"] {
+            assert!(!texto.contains(proibido), "listagem não expõe {proibido}: {texto}");
+        }
+        let pai0_txt = pais[0].to_string_lossy().into_owned();
+        assert!(!texto.contains(pai0_txt.as_str()), "{texto}");
+        assert_eq!(std::fs::read(&caminho_invalido).unwrap(), b"{quebrado");
+        assert!(caminho_pasta.is_dir());
+        assert_eq!(
+            std::fs::symlink_metadata(&caminho_grande).unwrap().len(),
+            (MAX_PLANO_BYTES as u64) + 1
+        );
+        assert!(palco_preparado.is_dir());
+        assert!(pais[1].join("Calculo").is_dir());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn listar_planos_sem_raiz_ou_sem_planos_devolve_vazio_e_ignora_nomes_fora_do_molde() {
+        let casca = tempfile::tempdir().unwrap();
+        let host = casca.path();
+        assert_eq!(listar_planos_em(host).unwrap(), serde_json::json!([]));
+        let planos = host.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+        std::fs::create_dir_all(&planos).unwrap();
+        for nome in ["fora.json", "ABCDEF0123456789abcdef0123.json", "curto.json", "semjson"] {
+            std::fs::write(planos.join(nome), b"{}").unwrap();
+        }
+        let antes = retrato_pasta(&planos);
+        assert_eq!(listar_planos_em(host).unwrap(), serde_json::json!([]));
+        assert_eq!(antes, retrato_pasta(&planos));
+
+        let raiz_arquivo = tempfile::tempdir().unwrap();
+        std::fs::write(raiz_arquivo.path().join(PASTA_PROMOCOES), b"nao e pasta").unwrap();
+        assert!(listar_planos_em(raiz_arquivo.path()).unwrap_err().contains("não é pasta comum"));
+
+        let planos_arquivo = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(planos_arquivo.path().join(PASTA_PROMOCOES)).unwrap();
+        std::fs::write(
+            planos_arquivo.path().join(PASTA_PROMOCOES).join(PASTA_PLANOS),
+            b"nao e pasta",
+        )
+        .unwrap();
+        assert!(listar_planos_em(planos_arquivo.path()).unwrap_err().contains("não é pasta comum"));
+
+        assert!(listar_planos_em(Path::new("relativo")).unwrap_err().contains("caminho da casca"));
+        assert!(listar_planos_em(Path::new("")).unwrap_err().contains("caminho da casca"));
+    }
+
+    #[test]
+    fn listar_planos_respeita_teto_de_planos_fail_closed() {
+        let casca = tempfile::tempdir().unwrap();
+        let host = casca.path();
+        let planos = host.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+        std::fs::create_dir_all(&planos).unwrap();
+        for indice in 0..(MAX_PLANOS_VARREDURA + 1) {
+            let token = format!("{indice:024x}");
+            std::fs::write(planos.join(format!("{token}.json")), b"{}").unwrap();
+        }
+        let erro = listar_planos_em(host).unwrap_err();
+        assert!(erro.contains("planos") && erro.contains("varredura limitada"), "{erro}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn listar_planos_marca_symlink_e_leitura_negada_como_invalidos_sem_seguir_nem_apagar() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let casca = dir_temporario("listar-links");
+        let pai_ok = casca.join("pai-ok");
+        let pai_negado = casca.join("pai-negado");
+        let fora = casca.join("fora");
+        std::fs::create_dir_all(&pai_ok).unwrap();
+        std::fs::create_dir_all(&pai_negado).unwrap();
+        std::fs::create_dir_all(&fora).unwrap();
+        let _ = material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um");
+
+        let token_link = "777777777777777777777777";
+        let token_negado = "888888888888888888888888";
+        let alvo_fora = fora.join("plano-fora.json");
+        let valor_link = plano_valido_json(&casca, &pai_ok, token_link);
+        std::fs::write(&alvo_fora, serde_json::to_vec(&valor_link).unwrap()).unwrap();
+        let planos = casca.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
+        std::fs::create_dir_all(&planos).unwrap();
+        symlink(&alvo_fora, planos.join(format!("{token_link}.json"))).unwrap();
+
+        let valor_negado = plano_valido_json(&casca, &pai_negado, token_negado);
+        gravar_plano_json(&casca, token_negado, &valor_negado);
+        std::fs::create_dir_all(pai_negado.join(format!("{PREFIXO_PALCO}{token_negado}"))).unwrap();
+        std::fs::set_permissions(&pai_negado, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let antes = retrato_pasta(&planos);
+        let lista = listar_planos_em(&casca);
+        std::fs::set_permissions(&pai_negado, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let lista = lista.unwrap();
+        let depois = retrato_pasta(&planos);
+        assert_eq!(antes, depois);
+        let itens = lista.as_array().unwrap();
+        assert_eq!(itens.len(), 2, "{lista}");
+        let por_token = |token: &str| itens
+            .iter()
+            .find(|item| item["token"].as_str() == Some(token))
+            .cloned();
+        assert_eq!(por_token(token_link).unwrap()["invalido"], true);
+        assert_eq!(por_token(token_negado).unwrap()["invalido"], true, "lstat negado vira inválido");
+        assert!(alvo_fora.is_file(), "symlink não é seguido nem apagado");
+        assert_eq!(
+            std::fs::read(&alvo_fora).unwrap(),
+            serde_json::to_vec(&valor_link).unwrap()
+        );
+        assert!(planos.join(format!("{token_link}.json")).symlink_metadata().is_ok());
         std::fs::remove_dir_all(&casca).ok();
     }
 }

@@ -187,12 +187,95 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
         logarLivre(`promoção em conflito preservada: ${id}`);
         return;
       }
-      if (state === 'committed' && idsConhecidos.has(promotion.courseId)) return;
+      if (state === 'committed' && idsConhecidos.has(promotion.courseId)) {
+        try { await deps.esquecerPlanoPromocao?.(promotion.token); }
+        catch (erro) { logarLivre(`plano da promoção ${promotion.token} não esquecido: ${textoDoErro(erro)}`); }
+        return;
+      }
       await store.desfazerPromocaoStore(id);
       logarLivre(`promoção sem diário desfeita: ${id}`);
     } catch (erro) {
       try { await store.desfazerPromocaoStore(id); } catch { /* 1.5.3: o erro original é registrado logo abaixo */ }
       logarLivre(`recuperação ${id}: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /**
+   * Tokens de promoção ainda referenciados por alguma sessão (registros
+   * correntes e promovidos que o modelo expõe, mais o bruto do estado) ou
+   * por diário aberto/inválido: a varredura de órfãos não toca neles.
+   * @param {Array<Record<string, any>>} abertos @returns {Promise<Set<string>>}
+   */
+  async function tokensReferenciados(abertos) {
+    const tokens = new Set();
+    for (const registro of sessoes.listar()) {
+      const token = registro?.promotion?.token;
+      if (typeof token === 'string' && token) tokens.add(token);
+    }
+    for (const item of abertos) {
+      if (item && typeof item.token === 'string' && item.token) tokens.add(item.token);
+    }
+    try {
+      if (typeof deps.lerDesk !== 'function') return tokens;
+      const desk = await deps.lerDesk();
+      const workspaces = desk && typeof desk === 'object' && desk.free && typeof desk.free === 'object'
+        && desk.free.workspaces && typeof desk.free.workspaces === 'object' && !Array.isArray(desk.free.workspaces)
+        ? desk.free.workspaces : {};
+      for (const registro of Object.values(workspaces)) {
+        const token = registro && typeof registro === 'object' && registro.promotion && typeof registro.promotion === 'object'
+          ? registro.promotion.token : '';
+        if (typeof token === 'string' && token) tokens.add(token);
+      }
+    } catch { /* sem estado bruto: vale o modelo de sessões */ }
+    return tokens;
+  }
+
+  /**
+   * Reconcilia planos host órfãos (nenhuma sessão/diário os referencia),
+   * espelhando a decisão conservadora de `recoverPromotion`/`rollbackPromotion`
+   * da 1.5.3: em `prepared` sem pasta de destino desfaz o palco e esquece o
+   * plano (ou só esquece quando não há palco); pasta presente, status
+   * `committing`/`promoted` sem registro, plano inválido ou falha ficam
+   * preservados e logados. Só usa comandos por token, nunca caminho.
+   * @param {Set<string>} referenciados
+   */
+  async function reconciliarPlanosOrfaos(referenciados) {
+    let planos;
+    try {
+      planos = await deps.listarPlanosPromocao();
+    } catch (erro) {
+      logarLivre(`planos de promoção não varridos: ${textoDoErro(erro)}`);
+      return;
+    }
+    if (!Array.isArray(planos)) return;
+    for (const item of planos) {
+      const token = item && typeof item.token === 'string' ? item.token : '';
+      if (!token) continue;
+      if (item.invalido === true) {
+        logarLivre(`plano de promoção ${token} inválido; preservado`);
+        continue;
+      }
+      if (typeof item.status !== 'string' || typeof item.palco !== 'boolean' || typeof item.pasta !== 'boolean') {
+        logarLivre(`plano de promoção ${token} inválido; preservado`);
+        continue;
+      }
+      if (referenciados.has(token)) continue;
+      if (item.status !== 'prepared' || item.pasta) {
+        logarLivre(`plano de promoção órfão ${token} em conflito; preservado`);
+        continue;
+      }
+      try {
+        if (item.palco) {
+          await deps.desfazerPromocaoDisco(token);
+          await deps.esquecerPlanoPromocao(token);
+          logarLivre(`plano de promoção órfão ${token} desfeito`);
+        } else {
+          await deps.esquecerPlanoPromocao(token);
+          logarLivre(`plano de promoção órfão ${token} limpo`);
+        }
+      } catch (erro) {
+        logarLivre(`plano de promoção órfão ${token} preservado: ${textoDoErro(erro)}`);
+      }
     }
   }
 
@@ -217,6 +300,7 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
       if (status === 'prepared') await removerStagingOrfao(id);
       if (status === 'committing') await recuperarSemDiario(id, idsConhecidos);
     }
+    await reconciliarPlanosOrfaos(await tokensReferenciados(abertos));
     return acoes.filter(({action}) => action === 'completed' || action === 'rolled-back').length;
   }
 
