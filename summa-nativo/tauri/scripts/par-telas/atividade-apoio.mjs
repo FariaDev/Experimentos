@@ -84,14 +84,18 @@ export const OPCOES_PECA = Object.freeze({
 });
 
 /* Fração do botão "Abrir" do cartão em janela 1100×700 (barra de título de
-   32 px; viewport 1100×668). AINDA NÃO MEDIDA EM CAPTURA: derivada da
-   geometria registrada em despejos anteriores (#chat [710,44,390], #messages
-   [710,84,390] com padding 10/12 → cartão em x=722, y=104; slot com margem 10,
-   poster 48 e botão 28 centrado → centro em y=128 na viewport + 32 da barra =
-   160 na janela; botão com ~68 px de largura → centro x≈756). A 1ª execução
-   real deve conferir o retângulo do botão; se o WebKit medir outro ponto,
-   ajustar SÓ estas frações (porte.ops das duas telas), sem tocar produto/CSS. */
-export const FRACAO_ABRIR_CARTAO = Object.freeze({x: '0.6873', y: '0.2286'});
+   32 px; viewport 1100×668), MEDIDA nas primeiras capturas reais de 21/12/2026:
+   - atividade-chat claro: o despejo do porte com o cartão inicial mostra o
+     botão data-act="open" em rect [823,114,64,28] na viewport → centro
+     (855,128) + 32 px da barra = (855,160) na janela 1100×700 → x=855/1100=
+     0.77727, y=160/700=0.22857 (clique da fiel: (855,128)).
+   - peca claro: o clique da fiel no botão (data-act="open", não "Abrir no
+     quadro") foi (834,128) → (834,160) → x=834/1100=0.75818, y=0.22857.
+   A 1ª tentativa do porte com a fração derivada (0.6873) errou o clique em
+   atividade-chat (o pôster tem texto antes do botão); ajustadas SÓ estas
+   frações (porte.ops), sem tocar produto/CSS. */
+export const FRACAO_ABRIR_CARTAO = Object.freeze({x: '0.77727', y: '0.22857'});
+export const FRACAO_ABRIR_CARTAO_PECA = Object.freeze({x: '0.75818', y: '0.22857'});
 
 const TITULO_ATIVIDADE = ATIVIDADE_CHAT_PAR.spec.title;
 const ALTERNATIVA_ATIVIDADE = ATIVIDADE_CHAT_PAR.spec.alternativeMarkdown;

@@ -39,9 +39,9 @@ export default {
     await aguardar(800);
   },
   porte: {
-    /* Clique em "Abrir" com fração derivada de despejos anteriores (ver
-       FRACAO_ABRIR_CARTAO em atividade-apoio.mjs); a 1ª captura real confere o
-       retângulo e, se o WebKit medir outro ponto, ajustar só estas frações. */
+    /* Clique em "Abrir" com fração MEDIDA na 1ª captura real (ver
+       FRACAO_ABRIR_CARTAO em atividade-apoio.mjs; centro (855,160) na janela
+       1100×700), sem tocar produto/CSS. */
     ops: [
       'activate', 'click', FRACAO_ABRIR_CARTAO.x, FRACAO_ABRIR_CARTAO.y, 'wait', '2000',
     ],
