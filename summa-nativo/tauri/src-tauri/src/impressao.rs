@@ -154,12 +154,15 @@ async fn capturar_wl(
     largura: u32,
     altura: u32,
 ) -> Result<String, String> {
-    use crate::impressao_documentos::{url_documento_impressao, DocumentosImpressao};
+    use crate::impressao_documentos::{
+        url_documento_impressao, DocumentosImpressao, RemocaoImpressao,
+    };
     use tauri::Manager;
 
     let pagina = pagina_para_snapshot(svg, largura, altura);
     let documentos = (*app.state::<DocumentosImpressao>().inner()).clone();
     let token = documentos.guardar(pagina)?;
+    let _remocao = RemocaoImpressao::novo(documentos, token.clone());
     let url: tauri::Url = url_documento_impressao(&token).parse().map_err(|e| {
         format!("casca_mesa_imprimir: a página da impressão não virou URL ({e}).")
     })?;
@@ -176,7 +179,6 @@ async fn capturar_wl(
         captura
     }
     .await;
-    documentos.remover(&token);
     resultado
 }
 

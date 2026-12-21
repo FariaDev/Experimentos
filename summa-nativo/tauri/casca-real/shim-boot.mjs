@@ -18,6 +18,7 @@ import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from '.
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit, plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecaoFocoEnvioWebKit} from './envio-foco-shim.mjs';
@@ -4219,26 +4220,12 @@ const nomesFerramentasTutorSse = new Map();
 
 /** Observa o par `input.started`/`tool.called` do SSE para `criar_atividade`/`criar_peca`. */
 function observarChamadaAtividadeSse(quadro) {
-  if (!quadro) return;
-  const dados = quadro.data && typeof quadro.data === 'object' ? quadro.data : {};
-  const id = String(dados.id || '');
-  if (!id) return;
-  if (quadro.type === 'session.tool.input.started') {
-    nomesFerramentasTutorSse.set(id, String(dados.name || 'tool'));
-    if (nomesFerramentasTutorSse.size > 256) {
-      const maisAntigo = nomesFerramentasTutorSse.keys().next().value;
-      if (maisAntigo) nomesFerramentasTutorSse.delete(maisAntigo);
-    }
-    return;
-  }
-  if (quadro.type !== 'session.tool.called') return;
-  const nome = String(dados.name || nomesFerramentasTutorSse.get(id) || '');
-  nomesFerramentasTutorSse.delete(id);
-  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(nome);
-  if (!ferramenta) return;
-  const args = dados.input && typeof dados.input === 'object' ? dados.input : {};
-  const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
-  chamadasAtividadeTutor.observar(hash, id);
+  observarFerramentaTutorSse(quadro, nomesFerramentasTutorSse, (nome, args, id) => {
+    const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(nome);
+    if (!ferramenta) return;
+    const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
+    chamadasAtividadeTutor.observar(hash, id);
+  });
 }
 
 /** Resolve o `toolCallId` da chamada MCP: o do pedido ou o reivindicado do SSE. */
