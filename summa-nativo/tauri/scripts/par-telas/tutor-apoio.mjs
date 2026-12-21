@@ -180,8 +180,9 @@ export async function esperarErroOpenCodeFiel(cdp) {
     const botoes = ${JSON.stringify(BOTOES_ERRO_OPENCODE)};
     return botoes.every((esperado) => {
       const botao = bloco.querySelector('button#' + esperado.id);
+      const dica = botao && (botao.getAttribute('title') ?? botao.getAttribute('data-tip'));
       return !!botao && (botao.textContent || '').trim() === esperado.texto
-        && botao.getAttribute('title') === esperado.title;
+        && dica === esperado.title;
     });
   })()`, 30000);
 }

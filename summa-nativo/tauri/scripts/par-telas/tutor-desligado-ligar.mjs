@@ -25,7 +25,12 @@ export default {
     await esperarDesligadoFiel(cdp);
     await clicarSeletorFiel(cdp, '#connect');
     await esperarErroOpenCodeFiel(cdp);
-    await aguardar(800);
+    await cdp.avaliar(`(() => {
+      const ativo = document.activeElement;
+      if (ativo && ativo.closest && ativo.closest('#tutor-state')) ativo.blur();
+      return true;
+    })()`);
+    await aguardar(100);
   },
   porte: {
     /* Centro de #connect no estado desligado: (0.8361, 0.4705) na janela
