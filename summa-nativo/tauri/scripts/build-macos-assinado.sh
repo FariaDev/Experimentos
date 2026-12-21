@@ -67,7 +67,7 @@ esac
 # Disco: parar abaixo de 25 GB decimais livres (piso do Duet, 13/12:
 # 24.414.063 KiB; o valor antigo 26.214.400 era 25 GiB, acima do piso).
 livre_kib=$(df -k / | awk 'NR==2 {print $4}')
-minimo_kib=24414063
+minimo_kib="${SUMMA_MAC_MINIMO_KIB:-24414063}"
 if [ "$livre_kib" -lt "$minimo_kib" ]; then
   echo "erro: disco com ${livre_kib} KiB livres em /, esperado >= ${minimo_kib} KiB (25 GB)" >&2
   exit 1
