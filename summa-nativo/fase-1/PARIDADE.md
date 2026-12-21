@@ -778,7 +778,7 @@ resto 58).
 
 ## Conferir (parte Conferir)
 
-- [~] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+- [x] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
   - **reaberto 20/12 (auditoria):** registro sanitizado versionado em `tauri/RESULTADO-XOURNAL-HAIKU-1912.md` e frases velhas limpas; resta a prova de envio real no Windows (decisão/ambiente Duet/Lucas; hoje só captura nativa) — sem flip.
   **Fechado em 19/12 (OK Duet):** envio real com `claude-haiku-5-5` aceito em 19/12 15:53 (imagem sintética transcrita com o código certo; login e configurações iguais antes e depois; registro em `orq5/xournal-Bp-artefatos/RESULTADO-haiku-home-real-1912.md`). **Linux:** a 1.5.3 também não captura janela no Linux (`boot-host.mts:239/244`); o porte `conferir.rs` devolve erro de plataforma igual.
   Captura em Rust (ScreenCaptureKit no macOS, PrintWindow no Windows) e
@@ -798,6 +798,9 @@ resto 58).
   aceitar macOS e2e + captura nativa Windows, fecha, senão vai para o
   Roteiro do Lucas. O item segue `[~]` aguardando essa decisão/aceite; sem
   flip.
+  **Fechado em 21/12 (decisão do Lucas):** aceito com o envio real provado no
+  macOS e a captura nativa provada no Windows. O envio real no Windows não foi
+  testado: não há máquina Windows disponível.
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
   caixa própria):** no Windows o item Conferir nasce desabilitado e o
   atalho global não registra (captura Windows ainda sem helper GDI —

@@ -6428,4 +6428,8 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - D3 (a fazer): instância única (G5), backup de matérias achadas no cofre (M4), restauração de backup da 1.5.3 (M5).
 - **Atividades (L1011) seguem `[~]`:** as capturas foram aceitas, mas a imagem da peça (`pecainspect`) trava no app. Só vira `[x]` com ela provada.
 - **Faltam além disso:** geometria, Xournal++ e configurações dependem do Lucas (`DEVIN.md` §8, passos 16, 24 e 25, e a decisão sobre o Xournal++ no Windows).
-- **Placar:** `55 [x] / 4 [~] / 0 [ ]`.
+- **Decisões do Lucas (21/12, noite):**
+  - Merge de B, A e C autorizado, um por vez, com o CI verde no commit exato. Ele pediu para seguir as recomendações da orquestradora sem esperar por ele; os lotes de correção entram pelas mesmas condições, mais a suíte do Mac quando mexem no app.
+  - Xournal++ fechado sem o envio real no Windows.
+  - F8 (ACL do app, que limita os comandos por janela) vai para a fase 2.
+- **Placar:** `56 [x] / 3 [~] / 0 [ ]` (geometria, atividades e configurações).
