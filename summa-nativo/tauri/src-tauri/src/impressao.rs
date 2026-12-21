@@ -113,7 +113,7 @@ async fn abrir_janela_escondida(
     largura: u32,
     altura: u32,
     url: tauri::WebviewUrl,
-) -> Result<tauri::WebviewWindow, String> {
+) -> Result<JanelaImpressaoEscondida, String> {
     use std::sync::mpsc;
     use tauri::WebviewWindowBuilder;
 
