@@ -16,7 +16,7 @@ fn valida(metodo: &str, rota: &str, corpo: Option<&str>, runtime: &Path) -> Resu
 fn rotas_legitimas_inventariadas_passam_na_allowlist() {
     let (_tmp, conversa) = runtime_com_conversa();
     let runtime = conversa.parent().unwrap().parent().unwrap();
-    let pasta = conversa.to_string_lossy().replace('%', "%25").replace('/', "%2F");
+    let pasta = codificar_componente_query(&conversa.to_string_lossy());
     let casos = [
         ("GET", "/api/model", None),
         ("GET", "/api/model/default", None),
