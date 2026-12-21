@@ -21,6 +21,7 @@ mod abrir_so;
 mod adocao;
 mod ambitus;
 mod aparencia;
+mod atualizacao_segura;
 mod barra_titulo;
 mod caderno_fundo;
 mod cadernos;
