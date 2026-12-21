@@ -1431,11 +1431,7 @@ fn ler_pdf(
     sessao: Option<String>,
     finalidade: Option<String>,
 ) -> Result<String, String> {
-    let dir = estado
-        .0
-        .lock()
-        .map(|c| c.casca_dir.clone())
-        .unwrap_or_default();
+    let dir = casca_dir_do_estado(&estado, "ler_pdf")?;
     let fin = finalidade.as_deref().unwrap_or("leitor");
     let canonico = concessoes::autorizar_leitura_pdf(
         std::path::Path::new(&dir),
