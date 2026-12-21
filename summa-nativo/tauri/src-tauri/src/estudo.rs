@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::config::{gravar_atomico, gravar_atomico_privado, ler_bytes_com_retry};
+use crate::protocolo_custom::{autoridade_custom, html_com_prelude, TAURI_LOCKDOWN_HTML};
 
 /// Arquivos JSON do estudo (pasta `estudo/` da pasta isolada). Lista fechada:
 /// nome fora daqui é recusado com o valor recebido e o esperado.
@@ -992,18 +993,42 @@ pub fn casca_curso_notas_criar(
 
 /* ---- Documento da atividade (`mesa-activity://`) ---- */
 
+/// CSP fixa do documento de atividade, a mesma lista montada pelo shim da
+/// 1.5.3. Também vai em header na resposta: direct invoke não consegue servir
+/// documento sem ela, e nada aqui abre `ipc:`/`ipc.localhost` nem rede externa.
+pub const CSP_ATIVIDADE: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; trusted-types default mesa-activity-policy; require-trusted-types-for 'script'";
+const MAX_ACTIVITY_HOST: usize = 78;
+
+/// Meta CSP + lockdown específico do Tauri antes de qualquer conteúdo. O shim
+/// legítimo já traz o lockdown da 1.5.3; esta camada do host é deliberadamente
+/// repetida na gravação e na resposta porque o documento gravado por direct
+/// invoke pode omiti-lo e arquivos antigos podem existir de antes do hardening.
+fn envelope_atividade(html: &str) -> Vec<u8> {
+    let mut prelude = String::with_capacity(CSP_ATIVIDADE.len() + TAURI_LOCKDOWN_HTML.len() + 64);
+    prelude.push_str("<meta http-equiv=\"Content-Security-Policy\" content=\"");
+    prelude.push_str(CSP_ATIVIDADE);
+    prelude.push_str("\">");
+    prelude.push_str(TAURI_LOCKDOWN_HTML);
+    html_com_prelude(html, &prelude)
+}
+
 fn id_atividade_valido(id: &str) -> bool {
-    // `act-<hex>` do store (o shim gera assim); aceita também o hex puro.
-    let resto = id.strip_prefix("act-").unwrap_or(id);
-    !resto.is_empty()
-        && resto.len() <= 64
-        && resto.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    // Formato canônico da fiel (`act`/`pv`); `prv` é a exceção documentada de
+    // compatibilidade do porte, que já emitiu prévias com esse prefixo.
+    let resto = id
+        .strip_prefix("act-")
+        .or_else(|| id.strip_prefix("pv-"))
+        .or_else(|| id.strip_prefix("prv-"));
+    let Some(resto) = resto else { return false };
+    (3..=64).contains(&resto.len())
+        && resto.bytes().next().is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && resto.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn caminho_doc_atividade(dir: &Path, id: &str, versao: u64) -> Result<PathBuf, String> {
     if !id_atividade_valido(id) {
         return Err(format!(
-            "casca_atividade_doc: recebido id {id:?}; esperado id de atividade opaco (act-<id>)."
+            "casca_atividade_doc: recebido id {id:?}; esperado (act|pv|prv)-<id minúsculo de 3 a 64 caracteres>."
         ));
     }
     if versao == 0 || versao > 1_000_000 {
@@ -1026,7 +1051,7 @@ pub fn gravar_doc_atividade(dir: &Path, id: &str, versao: u64, html: &str) -> Re
         std::fs::create_dir_all(pai)
             .map_err(|e| format!("casca_atividade_doc_gravar: criar {} falhou: {e}", pai.display()))?;
     }
-    gravar_atomico(&caminho, html.as_bytes())
+    gravar_atomico(&caminho, &envelope_atividade(html))
         .map_err(|e| format!("casca_atividade_doc_gravar: escrita falhou: {e}"))
 }
 
@@ -1199,43 +1224,86 @@ pub fn casca_pdf_resolver(
     resolver_pdf_com(&caminho, &biblioteca, &exatos)
 }
 
-/// O manipulador do esquema `mesa-activity`: serve o documento gravado pelo
-/// shim para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3).
+/// Id e versão do host canônico da atividade. A versão é o sufixo final
+/// `--v<dígitos>`, 1..1.000.000 sem zero à esquerda; o id segue o formato do
+/// store e o host inteiro cabe no teto de 78 bytes da #89.
+fn parse_host_atividade(host: &str) -> Option<(String, u64)> {
+    if host.is_empty() || host.len() > MAX_ACTIVITY_HOST {
+        return None;
+    }
+    let (id, texto) = host.rsplit_once("--v")?;
+    if texto.is_empty() || texto.len() > 7 || !texto.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if texto.len() > 1 && texto.starts_with('0') {
+        return None;
+    }
+    let versao: u64 = texto.parse().ok()?;
+    if !(1..=1_000_000).contains(&versao) || !id_atividade_valido(id) {
+        return None;
+    }
+    Some((id.to_string(), versao))
+}
+
+/// Query estrita do artefato: somente `theme=system|light|dark` e o acento
+/// enumerado pelo núcleo atual (`graphite`/`violet`), sem repetição nem par solto.
+fn query_atividade_valida(query: Option<&str>) -> bool {
+    let Some(query) = query else { return true };
+    if query.is_empty() {
+        return true;
+    }
+    let mut tema_visto = false;
+    let mut acento_visto = false;
+    for par in query.split('&') {
+        let Some((chave, valor)) = par.split_once('=') else { return false };
+        let valido = match chave {
+            "theme" if !tema_visto => {
+                tema_visto = true;
+                matches!(valor, "system" | "light" | "dark")
+            }
+            "accent" if !acento_visto => {
+                acento_visto = true;
+                matches!(valor, "graphite" | "violet")
+            }
+            _ => false,
+        };
+        if !valido {
+            return false;
+        }
+    }
+    true
+}
+
+/// O manipulador do esquema `mesa-activity`: serve somente o documento gravado
+/// para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3). O
+/// wry reverte o workaround do Windows antes daqui, então a validação é sempre
+/// na autoridade canônica `mesa-activity://`, sem userinfo/porta/hash.
 pub fn responder_atividade(
     dir: &Path,
     pedido: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
     let uri = pedido.uri();
-    let host = uri.host().unwrap_or("");
-    let caminho = uri.path();
+    let resolvido = autoridade_custom(uri, "mesa-activity").and_then(parse_host_atividade);
+    let forma_valida = uri.path() == "/index.html" && query_atividade_valida(uri.query());
     let corpo: Vec<u8>;
     let mut tipo = "text/plain; charset=utf-8";
     let mut status = tauri::http::StatusCode::OK;
-    let resolvido = (|| -> Option<(String, u64)> {
-        let (id, versao) = host.rsplit_once("--v")?;
-        let versao: u64 = versao.parse().ok()?;
-        Some((id.to_string(), versao))
-    })();
-    match resolvido {
-        Some((id, versao)) if caminho.ends_with("index.html") || caminho == "/" => {
-            match caminho_doc_atividade(dir, &id, versao) {
-                Ok(arquivo) => match ler_bytes_com_retry(&arquivo) {
-                    Ok(bytes) => {
-                        corpo = bytes;
-                        tipo = "text/html; charset=utf-8";
-                    }
-                    Err(_) => {
-                        status = tauri::http::StatusCode::NOT_FOUND;
-                        corpo = "não encontrado".as_bytes().to_vec();
-                    }
-                },
-                Err(_) => {
+    match resolvido.filter(|_| forma_valida) {
+        Some((id, versao)) => {
+            let arquivo = caminho_doc_atividade(dir, &id, versao)
+                .expect("host estrito de atividade produziu caminho inválido");
+            match ler_bytes_com_retry(&arquivo).ok().and_then(|bytes| String::from_utf8(bytes).ok()) {
+                Some(html) => {
+                    corpo = envelope_atividade(&html);
+                    tipo = "text/html; charset=utf-8";
+                }
+                None => {
                     status = tauri::http::StatusCode::NOT_FOUND;
                     corpo = "não encontrado".as_bytes().to_vec();
                 }
             }
         }
-        _ => {
+        None => {
             status = tauri::http::StatusCode::NOT_FOUND;
             corpo = "não encontrado".as_bytes().to_vec();
         }
@@ -1243,6 +1311,7 @@ pub fn responder_atividade(
     tauri::http::Response::builder()
         .status(status)
         .header(tauri::http::header::CONTENT_TYPE, tipo)
+        .header(tauri::http::header::CONTENT_SECURITY_POLICY, CSP_ATIVIDADE)
         .body(corpo)
         .expect("resposta vazia do protocolo mesa-activity")
 }
@@ -2037,13 +2106,84 @@ mod testes {
     }
 
     #[test]
-    fn doc_atividade_grava_e_recusa_id_ruim() {
+    fn doc_atividade_grava_com_envelope_e_recusa_id_ruim() {
         let dir = dir_teste("doc");
-        gravar_doc_atividade(&dir, "act-abc123", 1, "<html>ok</html>").unwrap();
+        gravar_doc_atividade(&dir, "act-abc123", 1, "<html><script>window.x=1</script></html>").unwrap();
         let caminho = caminho_doc_atividade(&dir, "act-abc123", 1).unwrap();
-        assert!(caminho.is_file());
+        let gravado = std::fs::read_to_string(&caminho).unwrap();
+        assert!(gravado.contains("Content-Security-Policy"), "direct invoke sai com CSP no envelope");
+        assert!(gravado.contains("data-mesa-tauri-lockdown"), "direct invoke sai com lockdown Tauri");
+        assert!(gravado.find("data-mesa-tauri-lockdown").unwrap() < gravado.find("window.x=1").unwrap());
+        for id_ruim in ["../fora", "abc123", "act-ABC123", "act-ab", "act-", "x-act-abc123"] {
+            assert!(gravar_doc_atividade(&dir, id_ruim, 1, "x").is_err(), "{id_ruim}");
+        }
         let ruim = gravar_doc_atividade(&dir, "../fora", 1, "x").unwrap_err();
-        assert!(ruim.contains("id de atividade"), "{ruim}");
+        assert!(ruim.contains("(act|pv|prv)"), "{ruim}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn pedido_atividade(bruta: &str) -> tauri::http::Request<Vec<u8>> {
+        tauri::http::Request::builder()
+            .uri(bruta)
+            .body(Vec::new())
+            .expect("pedido de teste do protocolo mesa-activity")
+    }
+
+    #[test]
+    fn host_atividade_segue_forma_canonica_e_compatibilidade_prv() {
+        assert_eq!(parse_host_atividade("act-abc123--v1"), Some(("act-abc123".to_string(), 1)));
+        assert_eq!(parse_host_atividade("pv-abc123--v1000000"), Some(("pv-abc123".to_string(), 1_000_000)));
+        assert_eq!(parse_host_atividade("prv-abc123--v2"), Some(("prv-abc123".to_string(), 2)));
+        for host in [
+            "", "act-abc123", "act-abc123--v0", "act-abc123--v01", "act-abc123--v1000001",
+            "ACT-abc123--v1", "evil--v1", "act-ab--v1", "act-abc123--v99999999",
+        ] {
+            assert_eq!(parse_host_atividade(host), None, "{host}");
+        }
+        let longo = format!("act-{}--v1", "a".repeat(65));
+        assert_eq!(parse_host_atividade(&longo), None, "host acima do teto");
+        assert!(query_atividade_valida(None));
+        assert!(query_atividade_valida(Some("theme=dark&accent=violet")));
+        assert!(query_atividade_valida(Some("theme=system&accent=graphite")));
+        for query in ["theme=sepia", "accent=blue", "x=1", "theme=dark&theme=light", "solto", "theme=dark;accent=violet"] {
+            assert!(!query_atividade_valida(Some(query)), "{query}");
+        }
+    }
+
+    #[test]
+    fn responder_atividade_valida_host_path_query_e_sempre_tem_csp() {
+        let dir = dir_teste("doc-resposta");
+        let arquivo = caminho_doc_atividade(&dir, "act-abc123", 1).unwrap();
+        std::fs::create_dir_all(arquivo.parent().unwrap()).unwrap();
+        std::fs::write(&arquivo, "<!doctype html><html><body>legítimo</body></html>").unwrap();
+        let boa = responder_atividade(&dir, pedido_atividade("mesa-activity://act-abc123--v1/index.html?theme=dark&accent=violet"));
+        assert_eq!(boa.status(), tauri::http::StatusCode::OK);
+        assert_eq!(
+            boa.headers().get(tauri::http::header::CONTENT_SECURITY_POLICY).and_then(|v| v.to_str().ok()),
+            Some(CSP_ATIVIDADE),
+            "CSP sempre presente no header, inclusive sem passar pelo shim"
+        );
+        let corpo = String::from_utf8_lossy(boa.body()).to_string();
+        assert!(corpo.contains("data-mesa-tauri-lockdown"));
+        assert!(corpo.contains("legítimo"));
+        assert!(!CSP_ATIVIDADE.contains("ipc:") && !CSP_ATIVIDADE.contains("ipc.localhost"));
+        for bruta in [
+            "mesa-activity://evil--v1/index.html",
+            "mesa-activity://act-ABC123--v1/index.html",
+            "mesa-activity://act-abc123--v01/index.html",
+            "mesa-activity://act-abc123--v0/index.html",
+            "mesa-activity://act-abc123--v1000001/index.html",
+            "mesa-activity://user@act-abc123--v1/index.html",
+            "mesa-activity://act-abc123--v1:443/index.html",
+            "mesa-activity://act-abc123--v1/",
+            "mesa-activity://act-abc123--v1/pasta/index.html",
+            "mesa-activity://act-abc123--v1/index.html?theme=sepia",
+            "mesa-activity://act-abc123--v1/index.html?theme=dark&x=1",
+        ] {
+            let resposta = responder_atividade(&dir, pedido_atividade(bruta));
+            assert_eq!(resposta.status(), tauri::http::StatusCode::NOT_FOUND, "{bruta}");
+            assert!(resposta.headers().contains_key(tauri::http::header::CONTENT_SECURITY_POLICY), "até o 404 leva CSP: {bruta}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

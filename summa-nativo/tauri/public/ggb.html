@@ -17,10 +17,11 @@
   <div id="ggb-error"></div>
   <script>
     window.__ggbReady=false;
-    // Pacote offline (#55): a Mesa serve o GeoGebra baixado pelo `setup` em `mesa-ggb://`,
-    // e a sessão do applet não tem rede. Sem o pacote, o applet é o da web.
-    const OFFLINE=location.protocol==='mesa-ggb:';
-    const OFFLINE_CODEBASE='mesa-ggb://app/pack/HTML5/5.0/web3d/';
+    // Pacote offline (#55): a Mesa serve o GeoGebra baixado pelo `setup` no
+    // protocolo próprio. O modo é host-authoritative: `ggb.rs` substitui este
+    // literal ao servir a página; query do renderer nunca decide online/offline.
+    const OFFLINE=false;
+    const OFFLINE_CODEBASE='/pack/HTML5/5.0/web3d/';
     if(OFFLINE)document.getElementById('ggb-loading-hint').textContent='pacote local, sem internet';
     /* Guarda de rede GGB-05 — início. Equivalente fiel do filtro de sessão do
        Electron (`ggbOnlineAllowed`/`blockNetwork` de ggb-pack-protocol.cjs,
@@ -31,19 +32,39 @@
        antes do deployggb, e a recusa avisa o pai pela ponte para o log fiel
        (o pai corta em 5 por documento, como o host). */
     const GGB_REDE_PROTOCOLOS=new Set(['http:','https:','ws:','wss:','ftp:']);
+    /* `URL.origin` é `null` para esquema customizado no JS, mas a origem real
+       serializada pelo webview carrega esquema+autoridade. O alvo do
+       postMessage sai do referrer do documento que embutiu esta página;
+       sem referrer legível a ponte não posta — nunca cai para `*`. */
+    function ggbOrigemDeUrlTexto(texto){
+      try{
+        const u=new URL(String(texto));
+        if(u.origin&&u.origin!=='null')return u.origin;
+        const achado=/^([a-z][a-z0-9+.-]*):\/\/([^\/?#]+)/i.exec(u.href);
+        return achado?achado[1].toLowerCase()+'://'+achado[2].toLowerCase():'';
+      }catch(e){return '';}
+    }
+    function ggbOrigemDoPai(){return ggbOrigemDeUrlTexto((typeof document!=='undefined'&&document.referrer)||'');}
+    function ggbOrigemPropria(u){
+      const host=String(u.hostname||'').toLowerCase();
+      if(u.username||u.password||u.port)return false;
+      if(u.protocol==='mesa-ggb:')return host==='app';
+      /* Windows/wry: `mesa-ggb://app/...` aparece como `http(s)://mesa-ggb.app/...`.
+         A checagem é do host exato, nunca uma saída ampla por `http:`. */
+      return (u.protocol==='http:'||u.protocol==='https:')&&host==='mesa-ggb.app';
+    }
     function ggbRedePermitida(bruta){
       let u;try{u=new URL(String(bruta),location.href);}catch(e){return false;}
       const p=u.protocol.toLowerCase();
-      if(p===location.protocol)return true;
-      if(OFFLINE)return !GGB_REDE_PROTOCOLOS.has(p);
       if(p==='data:'||p==='blob:')return true;
+      if(ggbOrigemPropria(u))return true;
+      if(OFFLINE)return false;
       if(GGB_REDE_PROTOCOLOS.has(p))return /(^|\.)geogebra\.org$/i.test(u.hostname);
-      if(p==='mesa-ggb:')return true;
       return false;
     }
     function ggbRedeRecusar(bruta){
-      let alvo='*';
-      try{const ref=document.referrer||'';if(ref)alvo=new URL(ref).origin;}catch(e){}
+      const alvo=ggbOrigemDoPai();
+      if(!alvo)return;
       try{window.parent.postMessage({origem:'summa-ggb',tipo:'summa-ggb-rede-recusada',url:String(bruta),offline:OFFLINE},alvo);}catch(e){}
     }
     function ggbRedeErro(bruta){return new TypeError('rede recusada no GeoGebra: '+String(bruta));}
@@ -151,7 +172,7 @@
     }catch(e){ggbFail('('+e.message+')');}
     }
     const loader=document.createElement('script');
-    loader.src=OFFLINE?'mesa-ggb://app/pack/deployggb.js':'https://www.geogebra.org/apps/deployggb.js';
+    loader.src=OFFLINE?'/pack/deployggb.js':'https://www.geogebra.org/apps/deployggb.js';
     loader.onload=startApplet;
     document.head.append(loader);
   </script>
@@ -165,14 +186,22 @@
 (function () {
   var ORIGEM_PAGINA = 'summa-ggb';
   /* Origem-alvo explícita para o pai: a do documento que embutiu esta
-     página (referrer). Sem referrer legível, '*' como antes. */
+     página (referrer), inclusive quando `URL.origin` devolve `null` para o
+     esquema customizado. Sem referrer legível a mensagem não sai: `*` aqui
+     entregaria comandos e snapshots do quadro para qualquer origem. */
   var ORIGEM_DO_PAI = (function () {
+    /* Este bloco também é exercido isolado em VM; por isso carrega a sua
+       cópia mínima da serialização em vez de depender do script principal. */
     try {
       var ref = (typeof document !== 'undefined' && document.referrer) || '';
-      return ref ? new URL(ref).origin : '*';
-    } catch (erro) { return '*'; }
+      var u = new URL(String(ref));
+      if (u.origin && u.origin !== 'null') return u.origin;
+      var achado = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#]+)/i.exec(u.href);
+      return achado ? achado[1].toLowerCase() + '://' + achado[2].toLowerCase() : '';
+    } catch (erro) { return ''; }
   })();
   function postar(mensagem) {
+    if (!ORIGEM_DO_PAI) return;
     window.parent.postMessage(Object.assign({origem: ORIGEM_PAGINA}, mensagem), ORIGEM_DO_PAI);
   }
   function apiPronta() {
@@ -269,6 +298,10 @@
   });
   window.addEventListener('message', function (evento) {
     if (evento.source !== window.parent) return;
+    /* `source` sozinho não basta: o mesmo contentWindow continua o mesmo se
+       o documento navegar. A origem precisa ser exatamente a do pai real
+       desta plataforma (derivada do referrer, nunca uma literal de macOS). */
+    if (!ORIGEM_DO_PAI || evento.origin !== ORIGEM_DO_PAI) return;
     var dados = evento.data;
     if (!dados || dados.origem !== 'summa-ggb-pai' || typeof dados.id !== 'string') return;
     try {

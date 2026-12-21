@@ -286,9 +286,12 @@ export function criarImpressora(deps = {}) {
     const quadro = documentoRef.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
     quadro.title = titulo;
-    /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
-       impressão nunca fica pronta (medido na sonda). O documento já nasce
-       com o lockdown da atividade; é o mesmo regime do medidor. */
+    /* `allow-same-origin` sem `allow-scripts`: a folha/figura impressa é
+       a variante estática montada no host, então o pai continua lendo
+       `contentDocument` e nenhum script embutido no HTML roda. Sem a
+       permissão de mesma origem a origem opaca tornaria a impressão
+       impossível (medido na sonda). */
+    quadro.setAttribute('sandbox', 'allow-same-origin');
     quadro.setAttribute('referrerpolicy', 'no-referrer');
     (documentoRef.body || documentoRef.documentElement).appendChild(quadro);
     try {

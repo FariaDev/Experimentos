@@ -101,6 +101,8 @@ function montarGuardaDaPagina(offline, href) {
   const bloco = html.slice(inicio, fim + marcaFim.length);
   /** @type {any[]} */
   const postadas = [];
+  /** @type {string[]} */
+  const alvosPostados = [];
   /** @type {any[]} */
   const fetches = [];
   /** @type {any[]} */
@@ -119,28 +121,37 @@ function montarGuardaDaPagina(offline, href) {
     Worker: FakeWorker,
     HTMLImageElement: FakeImagem,
     navigator: {sendBeacon: (/** @type {any} */ url) => { beacons.push(url); return true; }},
-    parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
+    parent: {postMessage: (/** @type {any} */ msg, /** @type {string} */ alvo) => { postadas.push(msg); alvosPostados.push(alvo); }},
   };
   const protocolo = new URL(href).protocol;
   const contexto = vm.createContext({
     window: janelaFalsa,
     location: {protocol: protocolo, href, origin: new URL(href).origin},
-    document: {referrer: ''},
+    document: {referrer: 'tauri://localhost/casca.html'},
     URL, Event: FakeEvento, console, setTimeout, clearTimeout,
   });
   vm.runInContext(`const OFFLINE=${offline};\n${bloco}`, contexto);
   const recusadas = () => postadas.filter((m) => m.tipo === 'summa-ggb-rede-recusada');
-  return {janelaFalsa, postadas, fetches, beacons, recusadas};
+  return {janelaFalsa, postadas, alvosPostados, fetches, beacons, recusadas};
 }
 
+test('GGB-05 fonte: sem saída cega pelo protocolo da origem e sem ggb.html same-origin no quadro', () => {
+  const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const pagina = readFileSync(path.join(raiz, 'public', 'ggb.html'), 'utf8');
+  assert.equal(pagina.includes('p===location.protocol'), false, 'a saída cega da origem http: foi removida');
+  assert.match(pagina, /host==='mesa-ggb\.app'/, 'a exceção do Windows é o host exato do workaround');
+  const quadro = readFileSync(path.join(raiz, 'casca-real', 'ggb-quadro.mjs'), 'utf8');
+  assert.equal(quadro.includes("'./ggb.html'"), false, 'o quadro nunca embute ggb.html na autoridade da casca');
+});
+
 test('GGB-05 online: geogebra.org passa; sink, file: e javascript: são recusados na página', async () => {
-  const {janelaFalsa, fetches, beacons, recusadas} = montarGuardaDaPagina(false, 'tauri://localhost/ggb.html');
+  const {janelaFalsa, alvosPostados, fetches, beacons, recusadas} = montarGuardaDaPagina(false, 'mesa-ggb://app/ggb.html');
   const fetch = janelaFalsa.fetch;
   assert.deepEqual(await fetch('https://www.geogebra.org/apps/deployggb.js'), {ok: true});
   assert.deepEqual(await fetch('wss://cdn.geogebra.org/socket'), {ok: true});
   assert.deepEqual(await fetch('data:image/png;base64,iVBORw0='), {ok: true});
   assert.deepEqual(await fetch('mesa-ggb://app/pack/deployggb.js'), {ok: true});
-  assert.deepEqual(await fetch('./ggb.html'), {ok: true}, 'a própria origem (o file: do app na fiel) passa');
+  assert.deepEqual(await fetch('./ggb.html'), {ok: true}, 'a própria autoridade canônica passa');
   await assert.rejects(fetch('https://sink.exemplo/p.png?d=DADOS'), /rede recusada no GeoGebra: https:\/\/sink\.exemplo\/p\.png\?d=DADOS/);
   await assert.rejects(fetch('https://geogebra.org.evil.example/x'), /rede recusada/);
   await assert.rejects(fetch('http://127.0.0.1:9/p.png'), /rede recusada/);
@@ -155,6 +166,7 @@ test('GGB-05 online: geogebra.org passa; sink, file: e javascript: são recusado
   assert.throws(() => new janelaFalsa.WebSocket('wss://sink.exemplo/socket'), /rede recusada/);
   assert.throws(() => new janelaFalsa.EventSource('https://sink.exemplo/eventos'), /rede recusada/);
   assert.throws(() => new janelaFalsa.Worker('https://sink.exemplo/worker.js'), /rede recusada/);
+  await assert.rejects(fetch('http://evil.example/ggb.html'), /rede recusada/, 'sem saída cega por http: mesmo quando a origem do Windows é http');
   const workerBom = new janelaFalsa.Worker('blob:tauri://localhost/1234');
   assert.equal(workerBom.urlFake, 'blob:tauri://localhost/1234');
   const xhrBom = new janelaFalsa.XMLHttpRequest();
@@ -178,6 +190,19 @@ test('GGB-05 online: geogebra.org passa; sink, file: e javascript: são recusado
   assert.ok(urls.includes('https://sink.exemplo/p.png?d=DADOS'), 'o sink avisou o pai');
   assert.ok(urls.includes('file:///etc/passwd'));
   assert.ok(recusadas().every((m) => m.origem === 'summa-ggb' && m.offline === false), 'origem e modo certos (outro realm do vm)');
+  assert.ok(alvosPostados.length > 0 && alvosPostados.every((alvo) => alvo === 'tauri://localhost'), 'alvo explícito do pai, nunca curinga');
+});
+
+test('GGB-05 origem http do Windows: só mesa-ggb.app é próprio; evil não passa pelo protocolo http', async () => {
+  const {janelaFalsa, fetches} = montarGuardaDaPagina(false, 'http://mesa-ggb.app/ggb.html');
+  const fetch = janelaFalsa.fetch;
+  assert.deepEqual(await fetch('/pack/deployggb.js'), {ok: true}, 'relativo na origem workaround passa');
+  assert.deepEqual(await fetch('http://mesa-ggb.app/pack/deployggb.js'), {ok: true});
+  await assert.rejects(fetch('http://evil.example/p.png'), /rede recusada/);
+  await assert.rejects(fetch('http://mesa-ggb.app.evil.example/p.png'), /rede recusada/);
+  await assert.rejects(fetch('http://user@mesa-ggb.app/pack/deployggb.js'), /rede recusada/);
+  await assert.rejects(fetch('http://127.0.0.1:9/p.png'), /rede recusada/);
+  assert.deepEqual(fetches, ['/pack/deployggb.js', 'http://mesa-ggb.app/pack/deployggb.js']);
 });
 
 test('GGB-05 offline forçado: nem o geogebra.org sai; mesa-ggb: e data: passam', async () => {
@@ -248,10 +273,14 @@ class FakeIframeDoQuadro {
     this.contentWindow = {};
     /** @type {Record<string, (evento: any) => void>} */
     this.ouvintes = {};
+    /** @type {Record<string, string>} */
+    this.atributos = {};
   }
 
   /** @param {string} tipo @param {(evento: any) => void} fn */
   addEventListener(tipo, fn) { this.ouvintes[tipo] = fn; }
+  /** @param {string} nome @param {string} valor */
+  setAttribute(nome, valor) { this.atributos[nome] = String(valor); }
 }
 
 test('GGB-05 quadro: recusa vira o log fiel e o teto de 5 recomeça no documento novo', async () => {
@@ -279,17 +308,24 @@ test('GGB-05 quadro: recusa vira o log fiel e o teto de 5 recomeça no documento
   });
   await metodos.ggbShow({visible: true, covered: false, rect: [0, 0, 800, 600]});
   assert.equal(typeof ouvintesDaJanela.message, 'function', 'o quadro ouviu a janela');
-  const recusar = (/** @type {string} */ url) => ouvintesDaJanela.message({
+  assert.equal(iframe.src, 'mesa-ggb://app/ggb.html', 'mesmo online o quadro nunca usa ./ggb.html same-origin');
+  assert.equal(iframe.sandbox, 'allow-scripts allow-same-origin');
+  const recusarComOrigem = (/** @type {string} */ url, /** @type {string} */ origin) => ouvintesDaJanela.message({
+    origin,
     source: iframe.contentWindow,
     data: {origem: 'summa-ggb', tipo: 'summa-ggb-rede-recusada', url, offline: false},
   });
-  for (let i = 0; i < 7; i++) recusar(`https://sink.exemplo/${i}.png`);
+  const recusar = (/** @type {string} */ url) => recusarComOrigem(url, 'mesa-ggb://app');
+  recusarComOrigem('https://sink.exemplo/origem-errada.png', 'mesa-ggb://evil');
+  recusarComOrigem('https://sink.exemplo/origem-opaca.png', 'null');
   const redes = () => logs.filter(([nome]) => nome === 'ggbRedeRecusada');
+  assert.equal(redes().length, 0, 'origem errada/opaca nem chega à ponte');
+  for (let i = 0; i < 7; i++) recusar(`https://sink.exemplo/${i}.png`);
   assert.equal(redes().length, 5, 'sete recusas, cinco logs (o teto fiel)');
   assert.equal(redes()[0][1], 'rede recusada no GeoGebra online: https://sink.exemplo/0.png');
   iframe.ouvintes.load({type: 'load'});
   recusar('https://sink.exemplo/depois-do-reload.png');
   assert.equal(redes().length, 6, 'documento novo recomeça a contagem');
   assert.equal(redes().at(-1)?.[1], 'rede recusada no GeoGebra online: https://sink.exemplo/depois-do-reload.png');
-  ouvintesDaJanela.message({source: iframe.contentWindow, data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}});
+  ouvintesDaJanela.message({origin: 'mesa-ggb://app', source: iframe.contentWindow, data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}});
 });

@@ -52,7 +52,7 @@ function montarPagina(/** @type {Array<{w: number, h: number, dataUrl?: string, 
     parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
   };
   const documentoFalso = {
-    referrer: '',
+    referrer: 'tauri://localhost/casca.html',
     getElementById: (/** @type {string} */ id) => id === 'ggb' ? raiz : null,
   };
   const contexto = vm.createContext({
@@ -65,7 +65,7 @@ function montarPagina(/** @type {Array<{w: number, h: number, dataUrl?: string, 
   vm.runInContext(blocoDaPonte(), contexto);
   const pedirCaptura = () => {
     for (const ouvir of ouvintes) {
-      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'captura'}, source: janelaFalsa.parent});
+      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'captura'}, origin: 'tauri://localhost', source: janelaFalsa.parent});
     }
     return postadas.find((m) => m.id === 'pedido-1');
   };

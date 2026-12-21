@@ -206,7 +206,7 @@ test('resetRestored do host GeoGebra reaplica o snapshot novo na próxima abertu
     /** @param {Record<string, any>} mensagem */
     postMessage: (mensagem) => {
       const resposta = pagina.atender(mensagem);
-      if (resposta) queueMicrotask(() => ouvinteMensagem?.({data: resposta, source: conteudoFake}));
+      if (resposta) queueMicrotask(() => ouvinteMensagem?.({origin: 'mesa-ggb://app', data: resposta, source: conteudoFake}));
     },
   };
   const janelaFake = {
@@ -242,7 +242,7 @@ test('resetRestored do host GeoGebra reaplica o snapshot novo na próxima abertu
     });
     await metodos.ggbShow({visible: true, rect: {x: 0, y: 0, width: 800, height: 600}});
     ouvinteLoad?.({});
-    ouvinteMensagem?.({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+    ouvinteMensagem?.({origin: 'mesa-ggb://app', data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
     await new Promise((resolver) => setTimeout(resolver, 0));
     assert.deepEqual(pagina.restaurados, ['QUJD'], 'a primeira abertura restaura o snapshot da matéria');
     await metodos.ggbShow({visible: true, rect: {x: 0, y: 0, width: 800, height: 600}});

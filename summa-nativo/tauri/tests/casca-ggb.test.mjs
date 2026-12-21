@@ -154,7 +154,10 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
   const fim = html.indexOf('</script>', inicio);
   assert.ok(inicio > 0 && fim > inicio, 'o bloco da ponte existe no ggb.html');
   const bloco = html.slice(html.lastIndexOf('<script>', inicio) + '<script>'.length, fim);
-  for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf']) {
+  for (const [referrer, origemPai] of [
+    ['tauri://localhost/casca.html', 'tauri://localhost'],
+    ['http://tauri.localhost/casca.html', 'http://tauri.localhost'],
+  ]) for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf']) {
     /** @type {Array<(ev: any) => void>} */
     const ouvintes = [];
     /** @type {any[]} */
@@ -170,13 +173,19 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
       addEventListener: (/** @type {string} */ _tipo, /** @type {(ev: any) => void} */ fn) => ouvintes.push(fn),
       parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
     };
-    const contexto = vm.createContext({window: janelaFalsa, setInterval, clearInterval, setTimeout, clearTimeout});
+    const contexto = vm.createContext({
+      window: janelaFalsa,
+      document: {referrer},
+      URL, setInterval, clearInterval, setTimeout, clearTimeout,
+    });
     vm.runInContext(bloco, contexto);
     for (const ouvir of ouvintes) {
-      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'resumo'}, origin: 'tauri://localhost', source: janelaFalsa.parent});
+      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-1', comando: 'resumo'}, origin: origemPai, source: janelaFalsa.parent});
       ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-de-outra-fonte', comando: 'resumo'}, origin: 'https://exemplo.invalid', source: {postMessage: () => {}}});
+      ouvir({data: {origem: 'summa-ggb-pai', tipo: 'summa-ggb-pedido', id: 'pedido-de-origem-errada', comando: 'resumo'}, origin: 'https://exemplo.invalid', source: janelaFalsa.parent});
     }
     assert.equal(postadas.some((m) => m.id === 'pedido-de-outra-fonte'), false, 'mensagem de outra fonte é ignorada');
+    assert.equal(postadas.some((m) => m.id === 'pedido-de-origem-errada'), false, 'mesma janela com origem errada é ignorada');
     const resposta = postadas.find((m) => m.id === 'pedido-1');
     assert.equal(resposta?.ok, true, `resumo responde para nomes=${JSON.stringify(nomes)}`);
     // Fiel ao geogebra-host.cjs da 1.5.3: split('\n') — "A,B,f" e "A B f"

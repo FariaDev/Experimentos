@@ -434,7 +434,7 @@ function montarQuadroFake() {
   const conteudoFake = {
     /** @param {Record<string, any>} mensagem */
     postMessage: (mensagem) => pagina.atender(mensagem, (resposta) => {
-      queueMicrotask(() => ouvinteMensagem({data: resposta, source: conteudoFake}));
+      queueMicrotask(() => ouvinteMensagem({origin: 'mesa-ggb://app', data: resposta, source: conteudoFake}));
     }),
   };
   const iframeFake = {
@@ -460,7 +460,7 @@ function montarQuadroFake() {
   return {
     carregarEPronto() {
       ouvinteLoad({type: 'load'});
-      ouvinteMensagem({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+      ouvinteMensagem({origin: 'mesa-ggb://app', data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
     },
     restaurarGlobais() {
       globalThis.document = documentAnterior;

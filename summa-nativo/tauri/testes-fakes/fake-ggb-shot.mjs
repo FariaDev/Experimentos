@@ -74,7 +74,7 @@ export class QuadroGgbShotFake {
   }
   /** @param {any} dados */
   difundirMensagem(dados) {
-    for (const fn of this.ouvintesMensagem) fn({data: dados, source: this.conteudo});
+    for (const fn of this.ouvintesMensagem) fn({data: dados, source: this.conteudo, origin: 'mesa-ggb://app'});
   }
   /** Instala documento/janela fake nos globais que o quadro lê. */
   instalar() {

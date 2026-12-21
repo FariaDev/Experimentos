@@ -2,8 +2,8 @@
 /* GeoGebra da casca (Etapa B.4): o iframe do applet sobre o DOM e os
    métodos `desk.ggb*` que o `ggb.mjs` copiado espera — o lugar da
    WebContentsView do Electron (geogebra-host.cjs) no porte. A página é a
-   mesma `ggb.html` (web em `./ggb.html`, offline em `mesa-ggb://app/`); o
-   pai fala com ela pela ponte de `ggb-shim.mjs`. O retângulo vem do
+   mesma `ggb.html`, sempre fora da autoridade da casca em
+   `mesa-ggb://app/` (online ou offline); o pai fala com ela pela ponte de `ggb-shim.mjs`. O retângulo vem do
    renderer (`sendGgbRect`): o iframe é `position:fixed` nele e segue o
    `covered` que o renderer manda (carregando, diálogo aberto, aba fora).
    Sem DOM (teste em Node), os métodos respondem os formatos vazios do host
@@ -12,6 +12,7 @@ import {
   criarPonteQuadro, criarQuadroGuardado, notaDoQuadro, textoRedeRecusadaGgb,
 } from './ggb-shim.mjs';
 import {criarCapturasGgb} from './ggb-capturas.mjs';
+import {origemDeUrlTexto, origemMesaGgb, origemPostMessageAceita, urlMesaGgb} from './protocolo-custom.mjs';
 import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 
 /** Chave da matéria única da casca (o curso semeado da B.1). */
@@ -90,7 +91,7 @@ export function criarMetodosGgbQuadro(deps) {
 
   /** @returns {string} a URL do documento do applet no modo corrente */
   function urlDoQuadro() {
-    return configGgb().offline ? 'mesa-ggb://app/ggb.html' : './ggb.html';
+    return urlMesaGgb('/ggb.html');
   }
 
   /** @returns {Promise<Record<string, any>>} resumo do applet para o quadro guardado */
@@ -229,15 +230,20 @@ export function criarMetodosGgbQuadro(deps) {
     quadroEl = document.createElement('iframe');
     quadroEl.id = 'casca-ggb-quadro';
     quadroEl.title = 'GeoGebra';
+    /* A autoridade do applet fica separada da casca. `allow-same-origin` é
+       necessário para a ponte ter uma origem endereçável no protocolo próprio;
+       mesmo assim o documento segue cross-origin do parent. Medir no spike da
+       child webview se dá para remover esta permissão; se a origem ficar opaca,
+       a ponte estrita para de aceitar mensagens até o isolamento definitivo. */
+    quadroEl.sandbox = 'allow-scripts allow-same-origin';
     quadroEl.style.cssText = 'position:fixed;z-index:4;border:0;background:#fff;visibility:hidden';
     ponte = criarPonteQuadro({
-      // Origem-alvo explícita: a do src do próprio iframe; '*' só se o src
-      // ainda não dá uma origem legível (antes da primeira navegação).
+      // Origem-alvo explícita: a do src do próprio iframe na plataforma real
+      // (`mesa-ggb://app` ou `http(s)://mesa-ggb.app`), nunca '*'.
       enviar: (mensagem) => {
         const destino = quadroEl?.contentWindow;
         if (!destino) return;
-        let origemAlvo = '*';
-        try { origemAlvo = new URL(quadroEl?.src || '', window.location.href).origin; } catch { origemAlvo = '*'; }
+        const origemAlvo = origemDeUrlTexto(quadroEl?.src || '') || origemMesaGgb();
         destino.postMessage(mensagem, origemAlvo);
       },
       aoPronto,
@@ -256,6 +262,8 @@ export function criarMetodosGgbQuadro(deps) {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('message', (evento) => {
         if (quadroEl && evento.source !== quadroEl.contentWindow) return;
+        const esperada = origemDeUrlTexto(quadroEl?.src || '') || origemMesaGgb();
+        if (!origemPostMessageAceita(evento.origin, esperada)) return;
         ponte?.receber(evento.data);
       });
     }

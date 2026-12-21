@@ -7,6 +7,7 @@
 //! `<pasta de dados>/geogebra` (R16 — o `runtime/geogebra` da instalada
 //! fiel) ou em `SUMMA_NATIVO_GGB_PACK`.
 
+use crate::protocolo_custom::{autoridade_custom_canonica, html_com_lockdown_tauri};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
@@ -22,10 +23,32 @@ pub const PACK_SHA256: &str = "b4bd731751d1e60f939481063f791ec5587eca254749d49da
 /// Arquivo de entrada conferido na leitura do pacote (`ENTRY`).
 pub(crate) const PACK_ENTRY: &str = "GeoGebra/deployggb.js";
 /// A página do applet (`public/ggb.html`, a mesma da fatia, com a ponte B.4),
-/// embutida no binário e servida em `mesa-ggb://app/ggb.html` no modo offline.
+/// embutida no binário e servida em `mesa-ggb://app/ggb.html` nos dois modos;
+/// o Rust substitui o marcador de modo antes de responder.
 const PAGINA_GGB: &str = include_str!("../../public/ggb.html");
 /// Teto do base64 de uma construção guardada (`KEPT_MAX_B64` do host).
 const KEPT_MAX_B64: usize = 400_000;
+
+/* CSP por modo, servida pelo host em TODA resposta do protocolo. Não há
+   `ipc:` nem `http(s)://ipc.localhost` em connect-src: no Windows isso impede
+   o transporte fetch preferencial do Tauri e força medir/usar conscientemente
+   o fallback de origem. `unsafe-inline` é exigido pela própria `ggb.html` da
+   1.5.3; `unsafe-eval` fica de fora até a medição funcional exigir o contrário. */
+const CSP_GGB_OFFLINE: &str = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'none'";
+const CSP_GGB_ONLINE: &str = "default-src 'none'; script-src 'self' 'unsafe-inline' https://geogebra.org https://*.geogebra.org; style-src 'self' 'unsafe-inline' https://geogebra.org https://*.geogebra.org; img-src 'self' data: blob: https://geogebra.org https://*.geogebra.org; font-src 'self' data: blob: https://geogebra.org https://*.geogebra.org; connect-src 'self' data: blob: https://geogebra.org https://*.geogebra.org wss://geogebra.org wss://*.geogebra.org; worker-src 'self' blob:; media-src 'self' data: blob: https://geogebra.org https://*.geogebra.org; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'none'";
+
+/// A política do modo decidido pelo host (`pack_instalado`), nunca por query.
+pub fn csp_ggb(offline: bool) -> &'static str {
+    if offline { CSP_GGB_OFFLINE } else { CSP_GGB_ONLINE }
+}
+
+/// Página final servida pelo host: modo authoritative + lockdown Tauri antes
+/// de qualquer script do applet. O marcador existe uma única vez no fonte.
+pub fn pagina_ggb_host(offline: bool) -> Vec<u8> {
+    let modo = if offline { "const OFFLINE=true;" } else { "const OFFLINE=false;" };
+    let html = PAGINA_GGB.replacen("const OFFLINE=false;", modo, 1);
+    html_com_lockdown_tauri(&html)
+}
 
 /// A pasta efetiva do pacote: `SUMMA_NATIVO_GGB_PACK` (não vazia) manda;
 /// sem ela, `<pasta de dados>/geogebra` — dentro dos dados do usuário,
@@ -268,13 +291,26 @@ pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
 }
 
 /// O manipulador do esquema `mesa-ggb`, para `register_uri_scheme_protocol`.
+/// O wry reverte o workaround do Windows antes daqui; por isso a autoridade
+/// canônica é sempre `mesa-ggb://app`, sem userinfo, porta nem outro host.
 pub fn responder(
     raiz_pack: &Path,
     pedido: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
-    let (status, tipo, corpo) = atender_pedido(raiz_pack, pedido.uri().path());
+    let offline = pack_instalado(raiz_pack);
+    let host_valido = autoridade_custom_canonica(pedido.uri(), "mesa-ggb", "app");
+    let caminho = pedido.uri().path();
+    let (status, tipo, mut corpo) = if host_valido {
+        atender_pedido(raiz_pack, caminho)
+    } else {
+        (404, "text/plain; charset=utf-8", "não encontrado".as_bytes().to_vec())
+    };
+    if status == 200 && caminho == "/ggb.html" {
+        corpo = pagina_ggb_host(offline);
+    }
     let mut construtor = tauri::http::Response::builder()
-        .header(tauri::http::header::CONTENT_TYPE, tipo);
+        .header(tauri::http::header::CONTENT_TYPE, tipo)
+        .header(tauri::http::header::CONTENT_SECURITY_POLICY, csp_ggb(offline));
     if status == 404 {
         construtor = construtor.status(tauri::http::StatusCode::NOT_FOUND);
     }
@@ -382,10 +418,10 @@ pub fn casca_ggb_guardados_gravar(
 #[cfg(test)]
 mod test_ggb {
     use super::{
-        atender_pedido, construcao_valida, diretorio_do_pack_de, ggb_online_permitido,
-        nome_arquivo_guardadas, pack_instalado, rede_offline_bloqueada, rede_permitida,
-        resolver_pacote, texto_rede_recusada, tipo_mime, ConstrucaoGuardada, PACK_SHA256,
-        PACK_VERSION,
+        atender_pedido, construcao_valida, csp_ggb, diretorio_do_pack_de, ggb_online_permitido,
+        nome_arquivo_guardadas, pack_instalado, pagina_ggb_host, rede_offline_bloqueada,
+        rede_permitida, resolver_pacote, responder, texto_rede_recusada, tipo_mime,
+        ConstrucaoGuardada, PACK_SHA256, PACK_VERSION,
     };
     use std::path::PathBuf;
 
@@ -454,6 +490,70 @@ mod test_ggb {
         let (status, _, _) = atender_pedido(&pasta, "/outra");
         assert_eq!(status, 404);
         let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    fn pedido_uri(bruta: &str) -> tauri::http::Request<Vec<u8>> {
+        tauri::http::Request::builder()
+            .uri(bruta)
+            .body(Vec::new())
+            .expect("pedido de teste do protocolo mesa-ggb")
+    }
+
+    fn instalar_pack_falso(pasta: &std::path::Path) {
+        std::fs::create_dir_all(pasta.join("GeoGebra")).unwrap();
+        std::fs::write(pasta.join("GeoGebra/deployggb.js"), "// loader").unwrap();
+        let info = format!(r#"{{"version":"{PACK_VERSION}","sha256":"{PACK_SHA256}"}}"#);
+        std::fs::write(pasta.join("pack.json"), &info).unwrap();
+    }
+
+    #[test]
+    fn responder_exige_host_canonico_sem_userinfo_nem_porta() {
+        let pasta = pasta_teste("host");
+        let boa = responder(&pasta, pedido_uri("mesa-ggb://app/ggb.html"));
+        assert_eq!(boa.status(), tauri::http::StatusCode::OK);
+        assert!(boa.headers().contains_key(tauri::http::header::CONTENT_SECURITY_POLICY));
+        for bruta in [
+            "mesa-ggb://evil/ggb.html",
+            "mesa-ggb://user@app/ggb.html",
+            "mesa-ggb://app:443/ggb.html",
+            "mesa-ggb://app.evil.example/ggb.html",
+        ] {
+            let resposta = responder(&pasta, pedido_uri(bruta));
+            assert_eq!(resposta.status(), tauri::http::StatusCode::NOT_FOUND, "{bruta}");
+        }
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn modo_da_pagina_eh_decidido_pelo_pack_nunca_pela_query() {
+        let pasta = pasta_teste("modo-host");
+        let online = responder(&pasta, pedido_uri("mesa-ggb://app/ggb.html?mode=offline"));
+        let texto_online = String::from_utf8_lossy(online.body()).to_string();
+        assert!(texto_online.contains("const OFFLINE=false;"), "sem pack o host serve online mesmo com query adulterada");
+        assert!(texto_online.find("data-mesa-tauri-lockdown").unwrap() < texto_online.find("loader.src").unwrap());
+        instalar_pack_falso(&pasta);
+        let offline = responder(&pasta, pedido_uri("mesa-ggb://app/ggb.html?mode=online"));
+        let texto_offline = String::from_utf8_lossy(offline.body()).to_string();
+        assert!(texto_offline.contains("const OFFLINE=true;"), "com pack o host serve offline mesmo com query adulterada");
+        assert!(!texto_offline.contains("const OFFLINE=false;"), "marcador não fica ambíguo");
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn csp_offline_e_online_fecham_ipc_objetos_frames_e_formularios() {
+        for csp in [csp_ggb(true), csp_ggb(false)] {
+            assert!(csp.contains("object-src 'none'"));
+            assert!(csp.contains("frame-src 'none'"));
+            assert!(csp.contains("form-action 'none'"));
+            assert!(csp.contains("base-uri 'none'"));
+            assert!(!csp.contains("ipc:"), "{csp}");
+            assert!(!csp.contains("ipc.localhost"), "{csp}");
+        }
+        assert!(!csp_ggb(true).contains("geogebra.org"), "offline sem rede externa");
+        assert!(csp_ggb(false).contains("https://*.geogebra.org"));
+        assert!(csp_ggb(false).contains("wss://*.geogebra.org"));
+        assert!(!csp_ggb(false).contains("http://geogebra.org"), "online não rebaixa para http");
+        assert!(String::from_utf8_lossy(&pagina_ggb_host(true)).contains("const OFFLINE=true;"));
     }
 
     #[test]

@@ -119,7 +119,7 @@ function montarQuadroGgb({offline = false, falharGuardadas = false} = {}) {
       const resposta = responder(mensagem);
       if (!resposta) return;
       queueMicrotask(() => {
-        ouvintesJanela.message?.({source: contentWindow, data: resposta});
+        ouvintesJanela.message?.({origin: 'mesa-ggb://app', source: contentWindow, data: resposta});
       });
     },
   };
@@ -174,6 +174,7 @@ test('logs 1.5.3 ggb: rede recusada online e offline grava ggb/info com teto de 
       await cena.metodos.ggbShow({visible: true, covered: false, rect: [0, 0, 800, 600]});
       for (let i = 0; i < 7; i++) {
         cena.ouvintesJanela.message({
+          origin: 'mesa-ggb://app',
           source: cena.iframe.contentWindow,
           data: {origem: 'summa-ggb', tipo: 'summa-ggb-rede-recusada', url: `https://sink.exemplo/${i}.png`, offline},
         });
@@ -183,6 +184,7 @@ test('logs 1.5.3 ggb: rede recusada online e offline grava ggb/info com teto de 
       assert.deepEqual(cena.logs[0], {area: 'ggb', level: 'info', msg: esperado});
       cena.iframe.ouvintes.load({type: 'load'});
       cena.ouvintesJanela.message({
+        origin: 'mesa-ggb://app',
         source: cena.iframe.contentWindow,
         data: {origem: 'summa-ggb', tipo: 'summa-ggb-rede-recusada', url: 'https://sink.exemplo/novo.png', offline},
       });
@@ -190,6 +192,7 @@ test('logs 1.5.3 ggb: rede recusada online e offline grava ggb/info com teto de 
       assert.equal(cena.logs[5].msg, `rede recusada no GeoGebra ${offline ? 'offline' : 'online'}: https://sink.exemplo/novo.png`);
       /* Pronto encerra o prazo/sonda do documento novo e não deixa timer vivo. */
       cena.ouvintesJanela.message({
+        origin: 'mesa-ggb://app',
         source: cena.iframe.contentWindow,
         data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'},
       });

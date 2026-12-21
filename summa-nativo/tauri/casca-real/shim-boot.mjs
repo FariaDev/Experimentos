@@ -62,6 +62,7 @@ import {alturaCapturaPeca, criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente
 import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
+import {instalarReescritaIframesMesa, origemSandboxPostMessageAceita, urlMesaActivity} from './protocolo-custom.mjs';
 import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
@@ -118,6 +119,12 @@ import {instalarMenuAlt} from './menu-alt-shim.mjs';
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
 import {lerDescritoresLateraisBusca} from './loja-lateral.mjs';
+
+/* O renderer fiel em casca-real/src monta iframes de atividade com a URL
+   canônica. No Windows o WebView2 só os carrega na forma workaround do wry;
+   esta adaptação reescreve só `src` de iframe mesa-* sem alterar o arquivo
+   vendorizado (zero diff em casca-real/src). */
+instalarReescritaIframesMesa();
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -4953,6 +4960,8 @@ async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
     const quadro = document.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${capturar ? largura : 760}px;height:900px;visibility:hidden;border:0`;
     quadro.title = 'Análise de peça';
+    quadro.sandbox = 'allow-scripts';
+    quadro.referrerPolicy = 'no-referrer';
     const resultado = await new Promise((resolve, reject) => {
       const prazo = setTimeout(() => {
         window.removeEventListener('message', aoReceber);
@@ -4961,6 +4970,7 @@ async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
       /** @param {MessageEvent} evento */
       const aoReceber = (evento) => {
         if (evento.source !== quadro.contentWindow) return;
+        if (!origemSandboxPostMessageAceita(evento.origin)) return;
         const dados = evento.data;
         if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
         clearTimeout(prazo);
@@ -9176,7 +9186,9 @@ async function sondarProvaLateral(modo) {
       const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
       registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
       const moldura = document.createElement('iframe');
-      moldura.src = `mesa-activity://${publicado.id}--v${publicado.version}/index.html`;
+      moldura.src = urlMesaActivity(publicado.id, publicado.version, '/index.html');
+      moldura.sandbox = 'allow-scripts';
+      moldura.referrerPolicy = 'no-referrer';
       moldura.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:transparent';
       document.body.appendChild(moldura);
       await new Promise((resolver) => setTimeout(resolver, 3000));

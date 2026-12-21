@@ -211,7 +211,7 @@ test('R7: a ponte ignora mensagem de outra origem e url não-texto', () => {
 /** O documento fake da página do applet: só o clique capturado importa aqui. */
 class FakeDocumentoDoAplet {
   constructor() {
-    this.referrer = '';
+    this.referrer = 'tauri://localhost/casca.html';
     /** @type {Array<{tipo: string, fn: (evento: any) => void, captura: any}>} */
     this.ouvintes = [];
   }
@@ -229,10 +229,12 @@ function montarPaginaDoAplet() {
   const bloco = html.slice(html.lastIndexOf('<script>', inicio) + '<script>'.length, fim);
   /** @type {any[]} */
   const postadas = [];
+  /** @type {string[]} */
+  const alvosPostados = [];
   const documento = new FakeDocumentoDoAplet();
   const janelaFalsa = {
     __ggbReady: false,
-    parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
+    parent: {postMessage: (/** @type {any} */ msg, /** @type {string} */ alvo) => { postadas.push(msg); alvosPostados.push(alvo); }},
     addEventListener: () => {},
   };
   const contexto = vm.createContext({
@@ -246,7 +248,7 @@ function montarPaginaDoAplet() {
   vm.runInContext(bloco, contexto);
   const clique = documento.ouvintes.find((o) => o.tipo === 'click');
   assert.ok(clique, 'a guarda registrou o clique no documento');
-  return {janelaFalsa, postadas, clique};
+  return {janelaFalsa, postadas, alvosPostados, clique};
 }
 
 /** A âncora fake do clique: `closest('a[href]')` devolve a si mesma. */
@@ -258,7 +260,7 @@ class FakeAncoraDoClique {
 }
 
 test('R7 ggb.html: window.open de https pede confirmação ao pai e nunca abre janela', () => {
-  const {janelaFalsa, postadas} = montarPaginaDoAplet();
+  const {janelaFalsa, postadas, alvosPostados} = montarPaginaDoAplet();
   assert.equal(typeof janelaFalsa.open, 'function', 'a guarda trocou o window.open');
   assert.equal(janelaFalsa.open('https://exemplo.com/ajuda'), null);
   const pedido = postadas.at(-1);
@@ -266,6 +268,7 @@ test('R7 ggb.html: window.open de https pede confirmação ao pai e nunca abre j
     JSON.stringify({origem: 'summa-ggb', tipo: 'summa-ggb-link-externo', url: 'https://exemplo.com/ajuda'}), 'mensagem da ponte com o endereço certo (outro realm do vm)');
   assert.equal(janelaFalsa.open('/guia'), null);
   assert.equal(postadas.at(-1).url, 'https://www.geogebra.org/guia', 'relativo resolve contra a página do applet');
+  assert.ok(alvosPostados.every((alvo) => alvo === 'tauri://localhost'), 'a ponte posta só na origem explícita do pai');
 });
 
 test('R7 ggb.html: window.open não-https é negado sem pedir nada', () => {
@@ -409,7 +412,7 @@ async function mostrarQuadroEPostarLink(/** @type {string} */ url) {
     assert.ok(quadro, 'o iframe do quadro foi criado pelo ggbShow real');
     const dado = {origem: GGB_ORIGEM_PAGINA, tipo: 'summa-ggb-link-externo', url};
     for (const ouvinte of ouvintesJanelaR7.filter((o) => o.tipo === 'message')) {
-      ouvinte.fn({source: quadro.contentWindow, data: dado});
+      ouvinte.fn({origin: 'mesa-ggb://app', source: quadro.contentWindow, data: dado});
     }
   } finally {
     if (anterior === undefined) delete /** @type {any} */ (globalThis).document;

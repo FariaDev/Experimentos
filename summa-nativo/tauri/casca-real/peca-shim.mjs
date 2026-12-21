@@ -21,6 +21,7 @@ import {transporte} from './src/quadro/kit-roteiro/transporte.mjs';
 import {QUADRO_CORE_TEXTO, CSS_ROTEIRO, TEXTOS_ROTEIRO_PT, TEXTOS_ROTEIRO_EN} from './peca-lib-gerada.mjs';
 import {sha256HexTexto, normalizarSpecAtividade, marcarErroCatalogo} from './cartao-atividades-shim.mjs';
 import {descreverRecebido} from './figura-shim.mjs';
+import {urlMesaActivity} from './protocolo-custom.mjs';
 
 const MAX_TITULO_PECA = 160;
 const MAX_ROTEIRO_PECA = 32768;
@@ -508,9 +509,7 @@ export function verificarRoteiro(peca, entradas, idioma) {
  * @example urlDocumentoMesaActivity('act-a1', 1, 'win32') // 'http://mesa-activity.act-a1--v1/index.html'
  */
 export function urlDocumentoMesaActivity(id, versao, plataforma) {
-  const host = `${id}--v${versao}`;
-  const url = `mesa-activity://${host}/index.html`;
-  return plataforma === 'win32' ? url.replace('mesa-activity://', 'http://mesa-activity.') : url;
+  return urlMesaActivity(id, versao, '/index.html', {windows: plataforma === 'win32'});
 }
 
 /** Métodos do runtime de peças com idioma injetado. */

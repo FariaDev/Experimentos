@@ -1,0 +1,103 @@
+//! Fronteiras compartilhadas dos protocolos customizados `mesa-ggb` e
+//! `mesa-activity`: validação da autoridade canônica recebida pelo handler
+//! (o wry reverte o workaround do Windows antes de chamar o Rust) e o
+//! prelude mínimo que tenta cortar as bridges do Tauri em documentos de
+//! conteúdo não confiável. O prelude é defesa em profundidade até a child
+//! webview isolada; ele não substitui CSP nem o spike de isolamento.
+
+use tauri::http::Uri;
+
+/// Prelude mínimo, sempre inserido pelo host antes do HTML servido. Cada
+/// passo tem `try/catch`: algumas bridges são não configuráveis conforme o
+/// webview, e `postMessage` precisa continuar intacto para a ponte do quadro.
+pub const TAURI_LOCKDOWN_HTML: &str = r##"<script data-mesa-tauri-lockdown="1">(()=>{'use strict';try{if(window.__MESA_TAURI_LOCKDOWN__===true)return;Object.defineProperty(window,'__MESA_TAURI_LOCKDOWN__',{value:true,writable:false,configurable:false});}catch(e){}
+const neutro=function(alvo,nome){try{if(!alvo)return;const d=Object.getOwnPropertyDescriptor(alvo,nome);if(!d)return;if(d.configurable){Object.defineProperty(alvo,nome,{value:undefined,writable:false,configurable:false});}else if(d.writable){alvo[nome]=undefined;}}catch(e){}};
+const metodoMorto=function(alvo,nome){try{if(!alvo)return;const d=Object.getOwnPropertyDescriptor(alvo,nome);if(!d)return;if(d.configurable){Object.defineProperty(alvo,nome,{value:function(){throw new Error('bridge do Tauri indisponível neste documento');},writable:false,configurable:false});}else if(d.writable){alvo[nome]=function(){throw new Error('bridge do Tauri indisponível neste documento');};}}catch(e){}};
+try{const interno=window.__TAURI_INTERNALS__;neutro(window,'__TAURI__');neutro(window,'__TAURI_INTERNALS__');if(interno){for(const nome of ['invoke','ipc','postMessage','convertFileSrc','runCallback'])metodoMorto(interno,nome);}}catch(e){}
+try{const ipc=window.ipc;neutro(window,'ipc');if(ipc)metodoMorto(ipc,'postMessage');}catch(e){}
+try{const chrome=window.chrome;const webview=chrome&&chrome.webview;if(chrome)neutro(chrome,'webview');if(webview){metodoMorto(webview,'postMessage');metodoMorto(webview,'addEventListener');metodoMorto(webview,'removeEventListener');}}catch(e){}
+})();</script>"##;
+
+/// Autoridade canônica sem userinfo nem porta, ou `None` fora do esquema,
+/// com hash, userinfo ou porta. Como `Authority::host` não inclui userinfo
+/// nem porta, a igualdade com `as_str` é a prova estrita da forma canônica.
+pub fn autoridade_custom<'a>(uri: &'a Uri, esquema: &str) -> Option<&'a str> {
+    if uri.scheme_str() != Some(esquema) || uri.to_string().contains('#') {
+        return None;
+    }
+    let autoridade = uri.authority()?;
+    (autoridade.as_str() == autoridade.host()).then_some(autoridade.as_str())
+}
+
+/// A autoridade canônica é exatamente a esperada, byte a byte e minúscula.
+pub fn autoridade_custom_canonica(uri: &Uri, esquema: &str, esperada: &str) -> bool {
+    autoridade_custom(uri, esquema) == Some(esperada)
+}
+
+/// Posição logo depois do doctype inicial, preservando a declaração para
+/// não derrubar o documento legítimo para quirks mode; sem doctype, zero.
+fn depois_doctype(html: &str) -> usize {
+    let inicio = html.len() - html.trim_start().len();
+    let resto = &html[inicio..];
+    let prefixo = resto.get(..10).unwrap_or("");
+    if prefixo.len() < 10 || !prefixo.eq_ignore_ascii_case("<!doctype") {
+        return 0;
+    }
+    resto.find('>').map(|fim| inicio + fim + 1).unwrap_or(0)
+}
+
+/// O documento servido com `prelude` antes de qualquer marca de conteúdo,
+/// depois do doctype quando ele existe (ou no byte zero). Inserir assim não
+/// depende de parsear HTML arbitrário para achar `<head>` real. O prelude
+/// precisa ser HTML curto e confiável do host — nunca conteúdo do renderer.
+pub fn html_com_prelude(html: &str, prelude: &str) -> Vec<u8> {
+    let pos = depois_doctype(html);
+    let mut saida = Vec::with_capacity(html.len() + prelude.len());
+    saida.extend_from_slice(html[..pos].as_bytes());
+    saida.extend_from_slice(prelude.as_bytes());
+    saida.extend_from_slice(html[pos..].as_bytes());
+    saida
+}
+
+/// O documento servido com o prelude antes de qualquer marca de conteúdo.
+/// Inserir depois do doctype (ou no byte zero) garante ordem mesmo quando o
+/// HTML cru tem `<head>` falso em comentário: não dependemos de parsear o
+/// documento arbitrário para encontrar a tag real.
+pub fn html_com_lockdown_tauri(html: &str) -> Vec<u8> {
+    html_com_prelude(html, TAURI_LOCKDOWN_HTML)
+}
+
+#[cfg(test)]
+mod testes_protocolo_custom {
+    use super::{autoridade_custom, autoridade_custom_canonica, html_com_lockdown_tauri};
+
+    fn uri(texto: &str) -> tauri::http::Uri {
+        texto.parse().expect("uri de teste")
+    }
+
+    #[test]
+    fn autoridade_exige_esquema_host_sem_credencial_porta_nem_hash() {
+        assert!(autoridade_custom_canonica(&uri("mesa-ggb://app/ggb.html"), "mesa-ggb", "app"));
+        for bruta in [
+            "mesa-ggb://evil/ggb.html",
+            "mesa-ggb://user@app/ggb.html",
+            "mesa-ggb://app:443/ggb.html",
+            "https://app/ggb.html",
+        ] {
+            assert!(!autoridade_custom_canonica(&uri(bruta), "mesa-ggb", "app"), "{bruta}");
+        }
+        assert_eq!(autoridade_custom(&uri("mesa-activity://act-abc--v2/index.html"), "mesa-activity"), Some("act-abc--v2"));
+    }
+
+    #[test]
+    fn lockdown_entra_depois_do_doctype_e_antes_do_conteudo() {
+        let html = html_com_lockdown_tauri("<!doctype html><html><head><script>1</script></head></html>");
+        let texto = String::from_utf8(html).unwrap();
+        assert!(texto.starts_with("<!doctype html><script data-mesa-tauri-lockdown"));
+        assert!(texto.find("data-mesa-tauri-lockdown").unwrap() < texto.find("<script>1</script>").unwrap());
+        let cru = String::from_utf8(html_com_lockdown_tauri("<html><body>x</body></html>")).unwrap();
+        assert!(cru.starts_with("<script data-mesa-tauri-lockdown"));
+        let unicode = String::from_utf8(html_com_lockdown_tauri("áéíóúçãõ<html><body>x</body></html>")).unwrap();
+        assert!(unicode.starts_with("<script data-mesa-tauri-lockdown"), "html não ASCII não pode derrubar a resposta");
+    }
+}

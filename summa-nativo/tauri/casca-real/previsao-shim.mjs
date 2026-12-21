@@ -8,6 +8,8 @@
    `previsualizar_atividade` do MCP mesa. Sem janela (teste Node), a medição
    devolve o erro nomeado em vez de fingir altura. */
 
+import {origemSandboxPostMessageAceita, urlMesaActivity} from './protocolo-custom.mjs';
+
 /* O mapa de níveis do `consoleOf` fiel (`activity-preview.cjs`): o log do
    runtime chega como `notifications/message` com `logger: 'console.…'` e o
    nível sai como o host expõe à ferramenta. */
@@ -50,7 +52,7 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
       throw new Error(`gravarDocumento indisponível para ${idDoc}; esperado a fiação de casca_atividade_doc_gravar.`);
     }
     await gravarDocumento(idDoc, versao, documentoHtml);
-    return `mesa-activity://${idDoc}--v${versao}/index.html`;
+    return urlMesaActivity(idDoc, versao, '/index.html');
   }
 
   let contador = 0;
@@ -78,6 +80,8 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     const quadro = document.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${larguraLimpa}px;height:900px;visibility:hidden;border:0`;
     quadro.title = 'Prévia de atividade';
+    quadro.sandbox = 'allow-scripts';
+    quadro.referrerPolicy = 'no-referrer';
     /** @type {string[]} */
     const erros = [];
     /** @type {{level: string, text: string}[]} */
@@ -88,6 +92,7 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     /** @param {MessageEvent} evento */
     const aoReceber = (evento) => {
       if (evento.source !== quadro.contentWindow) return;
+      if (!origemSandboxPostMessageAceita(evento.origin)) return;
       const dados = evento.data;
       if (!dados || typeof dados !== 'object') return;
       if (dados.v === 1 && dados.type === 'ready' && dados.payload && typeof dados.payload.height === 'number') {
@@ -166,12 +171,16 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     const quadro = document.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:720px;visibility:hidden;border:0`;
     quadro.title = 'Figura do tutor';
+    /* A figura é a variante estática (`js: ''`): `allow-same-origin` sem
+       `allow-scripts` mantém o DOM legível para medir e bloqueia qualquer
+       script embutido no HTML recebido. */
+    quadro.sandbox = 'allow-same-origin';
+    quadro.referrerPolicy = 'no-referrer';
     (document.body || document.documentElement).appendChild(quadro);
     try {
       /* O documento da figura é a variante ESTÁTICA (HTML inline na raiz,
-         montada pelo executor): sob `srcdoc` o WebKit não executa script
-         inline nenhum, mas a medição só lê o DOM — mesma origem, sem
-         depender de script. O `readyState 'complete'` sozinho lê o
+         montada pelo executor): a medição só lê o DOM e o sandbox acima
+         bloqueia script embutido. O `readyState 'complete'` sozinho lê o
          documento em branco inicial do iframe antes do srcdoc montar
          (medido: altura 0, plots 0) — espera o evento `load` (registrado
          antes do srcdoc) e a raiz ganhar altura estável, como o settle
@@ -248,12 +257,15 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     const quadro = document.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${LARGURAS_QUADRO[0]}px;height:900px;visibility:hidden;border:0`;
     quadro.title = 'Medição da atividade';
+    quadro.sandbox = 'allow-scripts';
+    quadro.referrerPolicy = 'no-referrer';
     let altura = 0;
     let pronto = false;
     let tamanhos = 0;
     /** @param {MessageEvent} evento */
     const aoReceber = (evento) => {
       if (evento.source !== quadro.contentWindow) return;
+      if (!origemSandboxPostMessageAceita(evento.origin)) return;
       const dados = evento.data;
       if (!dados || typeof dados !== 'object') return;
       if (dados.v === 1 && dados.type === 'ready' && dados.payload && typeof dados.payload.height === 'number') {

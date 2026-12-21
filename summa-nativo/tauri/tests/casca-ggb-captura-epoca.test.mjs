@@ -129,7 +129,7 @@ function montarQuadroFake(desenhoInicial) {
     /** @param {Record<string, any>} mensagem */
     postMessage: (mensagem) => {
       const entregar = (/** @type {Record<string, any>} */ resposta) => {
-        queueMicrotask(() => ouvinteMensagem({data: resposta, source: conteudoFake}));
+        queueMicrotask(() => ouvinteMensagem({origin: 'mesa-ggb://app', data: resposta, source: conteudoFake}));
       };
       if (pagina.segurarComandoBase64 && mensagem.origem === 'summa-ggb-pai' && mensagem.comando === 'base64') {
         pagina.comandosBase64Segurados.push(() => pagina.atender(mensagem, entregar));
@@ -161,7 +161,7 @@ function montarQuadroFake(desenhoInicial) {
     /** Simula o documento do applet carregado e pronto. */
     carregarEPronto() {
       ouvinteLoad({type: 'load'});
-      ouvinteMensagem({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+      ouvinteMensagem({origin: 'mesa-ggb://app', data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
     },
     soltarComandoBase64() {
       pagina.comandosBase64Segurados.shift()?.();
@@ -360,7 +360,8 @@ test('ponte real do ggb.html: restaurar e epoca carimbam window.__ggbEpoch e bas
     parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
   };
   const contexto = vm.createContext({
-    window: janelaFalsa, setInterval: () => 0, clearInterval: () => {}, setTimeout, clearTimeout,
+    window: janelaFalsa, document: {referrer: 'tauri://localhost/casca.html'}, URL,
+    setInterval: () => 0, clearInterval: () => {}, setTimeout, clearTimeout,
   });
   vm.runInContext(bloco, contexto);
   const pedir = (/** @type {string} */ comando, /** @type {Record<string, any>} */ argumentos) => {
@@ -368,6 +369,7 @@ test('ponte real do ggb.html: restaurar e epoca carimbam window.__ggbEpoch e bas
       ouvir({
         data: {origem: 'summa-ggb-pai', tipo: 'comando', id: `pedido-${postadas.length + 1}`, comando, argumentos},
         source: janelaFalsa.parent,
+        origin: 'tauri://localhost',
       });
     }
     return postadas.at(-1);

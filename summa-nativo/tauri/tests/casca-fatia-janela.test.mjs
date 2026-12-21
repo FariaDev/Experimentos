@@ -67,7 +67,7 @@ async function montar(capturarVista) {
   const conteudoFake = {
     postMessage: (/** @type {Record<string, any>} */ mensagem) => {
       const resposta = pagina.atender(mensagem);
-      if (resposta && handlerMensagem) handlerMensagem({data: resposta, source: conteudoFake});
+      if (resposta && handlerMensagem) handlerMensagem({origin: 'mesa-ggb://app', data: resposta, source: conteudoFake});
     },
   };
   /** @type {((evento: any) => void) | null} */
@@ -104,7 +104,7 @@ async function montar(capturarVista) {
     // ggbRetry cria o quadro (como o boot faria no primeiro uso).
     await metodos.ggbRetry();
     handlerLoad?.({});
-    handlerMensagem?.({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+    handlerMensagem?.({origin: 'mesa-ggb://app', data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
     return {
       metodos, logs, pagina,
       restaurar: () => {

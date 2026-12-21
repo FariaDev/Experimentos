@@ -69,6 +69,7 @@ mod monitores;
 mod notificacao;
 mod notificacao_linux;
 mod processo;
+mod protocolo_custom;
 mod promocao;
 mod prova_envs;
 mod promocao_alvos;

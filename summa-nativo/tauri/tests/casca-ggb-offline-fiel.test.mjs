@@ -1,7 +1,8 @@
 // @ts-check
-/* Setup offline do GeoGebra como a 1.5.3: a dica da janela offline de
-   public/ggb.html é a mesma frase de desk/ggb.html:41 (sem comando
-   inventado do porte); o aviso online segue o da fiel. */
+/* Setup offline do GeoGebra como a 1.5.3: a dica da janela offline do HTML
+   servido pelo host é a mesma frase de desk/ggb.html:41 (sem comando
+   inventado do porte); o aviso online segue o da fiel. O modo é decidido no
+   Rust, então este teste aplica a mesma substituição do marcador antes da VM. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -12,15 +13,18 @@ import {fileURLToPath} from 'node:url';
 const HTML = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'ggb.html'), 'utf8');
 
 /**
- * Executa o script principal do ggb.html numa VM mínima e devolve o
- * callback do aviso de 20 s (o `setTimeout` que mostra `#ggb-error`).
- * @param {string} protocolo
+ * Executa o script principal do ggb.html servido pelo host numa VM mínima e
+ * devolve o callback do aviso de 20 s (o `setTimeout` que mostra `#ggb-error`).
+ * @param {boolean} offline
  */
-function montarPagina(protocolo) {
-  const inicio = HTML.indexOf('<script>');
-  const fim = HTML.indexOf('</script>', inicio);
+function montarPagina(offline) {
+  const marcador = 'const OFFLINE=false;';
+  assert.ok(HTML.includes(marcador), 'o marcador host-authoritative existe no fonte');
+  const htmlServido = offline ? HTML.replace(marcador, 'const OFFLINE=true;') : HTML;
+  const inicio = htmlServido.indexOf('<script>');
+  const fim = htmlServido.indexOf('</script>', inicio);
   assert.ok(inicio >= 0 && fim > inicio, 'o script principal do ggb.html existe');
-  const bloco = HTML.slice(inicio + '<script>'.length, fim);
+  const bloco = htmlServido.slice(inicio + '<script>'.length, fim);
   /** @type {Record<string, {textContent: string, style: Record<string, string>}>} */
   const elementos = {};
   /** @param {string} id */
@@ -40,7 +44,7 @@ function montarPagina(protocolo) {
   const contexto = vm.createContext({
     window: janelaFalsa,
     document: documentoFalso,
-    location: {protocol: protocolo},
+    location: {protocol: 'mesa-ggb:', href: 'mesa-ggb://app/ggb.html'},
     URL,
     setTimeout: (/** @type {() => void} */ fn, /** @type {number} */ ms) => {
       timers.push({ms, fn});
@@ -54,7 +58,7 @@ function montarPagina(protocolo) {
 }
 
 test('janela offline do porte mostra a mesma dica da 1.5.3, sem comando inventado', () => {
-  const {elementos, timers} = montarPagina('mesa-ggb:');
+  const {elementos, timers} = montarPagina(true);
   const prazo = timers.find((t) => t.ms === 20000);
   assert.ok(prazo, 'a página agenda o aviso de 20 s');
   prazo.fn();
@@ -67,7 +71,7 @@ test('janela offline do porte mostra a mesma dica da 1.5.3, sem comando inventad
 });
 
 test('janela online mantém o aviso de conexão da 1.5.3', () => {
-  const {elementos, timers} = montarPagina('tauri://localhost');
+  const {elementos, timers} = montarPagina(false);
   const prazo = timers.find((t) => t.ms === 20000);
   assert.ok(prazo, 'a página agenda o aviso de 20 s');
   prazo.fn();

@@ -32,6 +32,24 @@ test('o CSP permite executar o shim embutido antes do renderer', () => {
   const scripts = politica.split(';').map((diretiva) => diretiva.trim().split(/\s+/))
     .find(([nome]) => nome === 'script-src');
   assert.ok(scripts?.includes(`'sha256-${hash}'`), `script-src não permite o shim: sha256-${hash}`);
+  const frames = politica.split(';').map((diretiva) => diretiva.trim().split(/\s+/))
+    .find(([nome]) => nome === 'frame-src');
+  assert.deepEqual(frames, [
+    'frame-src', 'mesa-ggb:', 'mesa-activity:',
+    'http://mesa-ggb.app/ggb.html', 'http://*/index.html',
+  ], 'frame-src mínimo G1/AT1: sem self e com só as pontas reais do wry');
+});
+
+test('iframes de documento de conteúdo usam sandbox mínimo', () => {
+  const ggb = ler('casca-real/ggb-quadro.mjs');
+  assert.match(ggb, /quadroEl\.sandbox = 'allow-scripts allow-same-origin'/, 'GGB mantém origem endereçável sem permissões extras');
+  const previsao = ler('casca-real/previsao-shim.mjs');
+  assert.equal((previsao.match(/quadro\.sandbox = 'allow-scripts'/g) || []).length, 2, 'prévias/medidor de atividade executam o runtime em origem opaca');
+  assert.match(previsao, /quadro\.sandbox = 'allow-same-origin'/, 'figura estática srcdoc não executa script');
+  const boot = ler('casca-real/shim-boot.mjs');
+  assert.equal((boot.match(/\.sandbox = 'allow-scripts'/g) || []).length, 2, 'peça e sonda publicada usam origem opaca');
+  const impressao = ler('casca-real/impressao-shim.mjs');
+  assert.match(impressao, /setAttribute\('sandbox', 'allow-same-origin'\)/, 'impressão estática não executa script');
 });
 
 test('a fonte do despejo está entre marcadores e não chama a costura', () => {
