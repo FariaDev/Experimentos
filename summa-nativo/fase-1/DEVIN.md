@@ -710,6 +710,29 @@ anote qualquer desvio com foto curta.
     real, chave real em CI) foram descartadas pelo Duet. Sem essa prova o
     item L1167 segue `[~]`.
 
+26. **Caderno — enviar uma página ao tutor pela UI (D22) — passo final do
+    Lucas** (Onda 0; item L1020; decisão do Duet 21/12 11:15, item 4):
+    com o app instalado, perfil/base isolado quando possível
+    (`SUMMA_NATIVO_CASCA_DIR` próprio), o tutor ligado em um modelo que
+    aceite imagens (um grátis serve; **sem exigir chave do cofre**) e o
+    Ambitus (`/Applications/Ambitus.app`) aberto e ligado à Summa, abra
+    nele um `.xopp` sintético de 2 páginas com uma anotação visível —
+    dados sintéticos, nunca dados reais ou pessoais — e use o gesto de
+    enviar a página ao tutor (botão de enviar página do Ambitus); o
+    cartão do caderno (“pág. N”) aparece na bandeja do tutor. **Feche e
+    reabra o app** com o mesmo perfil (o cartão volta do `pending` e o
+    envio relê a página pelo `readNotebookPage`, como no estado
+    reaberto), escreva uma pergunta curta e envie ao tutor uma vez com o
+    cartão. Esperado: a imagem da página aparece na mensagem enviada,
+    sem imagem quebrada nem toast de erro; se o modelo tiver visão, a
+    resposta menciona o conteúdo sintético. Registro: foto da mensagem
+    com a imagem visível; se o app for aberto pelo terminal com
+    `SUMMA_NATIVO_DEBUG=1`, o `desk.log` do perfil registra
+    `SUMMA_CASCA REAL desk.readNotebookPage` com o caminho do `.xopp` e
+    `p.N` — é a prova direta do gesto de UI que o par visual não
+    exercitou. Se a página não render ou o envio falhar, registre foto e
+    o item L1020 volta a critério do Duet.
+
 ## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch

@@ -21,7 +21,7 @@ resto 58).
   `SUMMA_NATIVO_CASCA=1`); fatia intacta sem a variável.
 - [x] Leitores vazios ("Nenhum material" / "Solte um PDF aqui") com
   botões Abrir/Pasta/Pedir ao tutor.
-- [~] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
+- [x] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
   - **reaberto 20/12 (auditoria):** falta par visual do gesto desligado (foco/enviar/Ligar/troca) nos 2 temas + corrigir ou aceitar as 17 falhas/tema do `#check` (gate `captureAvailable: fatos.ligado &&`).
   - **nota 21/12 (capturas P0/P1/P2; aguarda aceite do Duet):** P0 `tutor-desligado` claro/escuro recapturado em `9647032b` (`orq5/rodada-reabertos-9647032b/`): 0 falhas, 1 aviso `SERIALIZACAO oklab delta 0` por tema, hashes fiel=porte=declarado `add216bb…` (o artefato antigo com 17 falhas/tema era pré-`80868685`/comparador antigo). P1 parcial: `tutor-desligado-foco` claro/escuro 0 falhas, mesmo hash `add216bb…` (1 aviso `oklab` delta 0/tema); `tutor-desligado-ligar` claro pendente por falha na fiel (`ERRO_CDP_TIMEOUT` esperando o erro do OpenCode após clique `#connect`; diagnóstico em andamento) e escuro não rodou. L24-P2 (`enviar`/`troca`) vetado pelo Duet (registrar a cobertura pelas provas Node R12/D21 existentes). Item segue `[~]` aguardando aceite do Duet; sem flip.
   Followup R12/S1 (`tauri/RESULTADO-B11-R12-FOLLOWUP.md`, DECISÃO D21):
@@ -30,6 +30,11 @@ resto 58).
   `result.models`); prova por `tests/casca-r12-followup.test.mjs`. O par
   visual do gesto desligado segue pendente (dono: fatia de capturas) —
   nenhuma caixa nova por esta nota.
+  **Fechado em 21/12:** `tutor-desligado`, `tutor-desligado-foco` e
+  `tutor-desligado-ligar` com 0 falhas nos 2 temas (hash `add216bb…`; só o
+  aviso `oklab` de delta 0). `ligar` foi medido no binário `5cf92d0e` (md5
+  `4bc17f56…`; `orq5/onda2-capturas-p2-ligar.md`). Enviar e trocar com o tutor
+  desligado ficam provados por `tests/casca-r12-followup.test.mjs`, sem captura.
 - [x] Calculadora na faixa inferior (Bend calcview).
 - [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`). — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta par fiel×porte limpo/aceito nos 2 temas após as correções de barra/cromo (hoje `mesa-{claro,escuro}` com 12 CAIXA/tema) + revalidação de campo (Windows: dark→salvar→reabrir).
@@ -293,7 +298,7 @@ resto 58).
   **Atualização 19/12 (`528498c2` + `7fea6fcd`, fiel 1.5.3 Linux real no run `50544754706`):** `528498c2` ajustou o `pre` Linux para `71,5 px` (saiu de −2,5 para −1 px contra a fiel Linux real, que mede `pre = 72,5 px` e `codeblock = 103,5 px`); `7fea6fcd` levou ao gate manual `medir_tutor_linux=true` a captura da fiel 1.5.3 Linux real no mesmo run (`chrome-sandbox` com `chown root:root` + `chmod 4755`, sandbox ligado). Contra a fiel Linux real (`50544754706`), o **KaTeX Linux** deu `Δx = 5.356934 px` (folha `5.585938 px`), `Δy = 0.40625 px`, `Δh = 0 px`, `Δw = 0.5625 px` excl. `b4`, 7/7 blocos, `linhas [1,1,1,1,1,1,1]`, `textoIgual=true`, `tokensQuantidadeIgual=true`, `tokensTextoIgual=true` nos 2 temas — **aceito pelo Duet (19/12 19:2x)** pela regra de saída do Lucas (15:56) e registrado em `orq5/fase-2-diferencas.md` (`b4 Δw +10 px` fica **fora**, é scrollbar overlay). A altura de linha do `pre` (`71,5 × 72,5 px`, slice `t3/tutor-linux-pre-lh-725` `0a27a654` na fila) e a scrollbar overlay (`+10/+11 px`, dossiê `6291b9be`) seguem na fase 1; o item segue `[~]`.
   **Atualização 20/12 (`926b30c3`, Opção A scrollbar Linux):** a reserva horizontal passou a bater com a fiel Linux (`#messages` sem rolagem `366×366`, `pre` com rolagem `354×354`, Δ=0 nos 2 temas; artefato `orq5/opcao-a-d06a31c1-50639016634/`). A diferença de quebra/deslocamento `21 px` de `katex[3]` segue aceita/registrada para fase 2 (`orq5/fase-2-diferencas.md` nº 5). O item permanece `[~]` porque a altura do `pre` Linux segue `71,5 × 72,5 px` e `t3/tutor-linux-pre-lh-725` (`0a27a654`) não está no topo `bb37bc05`.
 
-- [~] Host OpenCode (processo, providers/modelos, cancelamento)
+- [x] Host OpenCode (processo, providers/modelos, cancelamento)
   **`display: flow-root × -webkit-box` aceita pelo Duet (19/12, Lote Q `1ebebfc1`):** em `opencode-popover` (recaptura `orq5/recaptura-lote-q-harness/`; reproduzida em `orq5/recaptura-08712522/` com 0 falhas/82 avisos estritos por tema), 81 ocorrências/tema são só serialização de motor com **0 CAIXA/TEXTO/FALTA/SOBRA nos 2 temas**; a 82ª falha/tema é `background-color` `oklab` com delta 0/0/0/0 sRGB 8 bits e alfa (claro `rgb(224,80,138) α=0.16`, escuro `rgb(219,39,119) α=0.16`, `classe: "serializacao"` via `compararCorEfetiva`). Se `display: flow-root × -webkit-box` aparecer em outra tela com caixa diferente, é correção.
   **`oklab` sai da lista de motivos (Duet 16/12 20:25 BRT, `prova-oklab`):** os pares `oklab` deste item dão a mesma cor efetiva em sRGB 8 bits e alfa (delta 0 por canal; `tauri/RESULTADO-PROVA-OKLAB.md`, `scripts/comparar-cor-efetiva.mjs`) = serialização do motor. Vale só com delta 0; `oklab` futuro com delta ≠ 0 é correção. O item segue `[~]` pelos outros motivos.
   **Catálogo de modelos diverge (Duet 16/12 10:22 → resolvido no código em 19/12; `[~]` só por aceite do Duet das capturas já existentes + scrollbar Linux):** `item11-catalogo-92-126` (19/12) confirmou que os 3 pontos antigos já estão corrigidos no HEAD: (a) catálogo `92×126` (`opencode-catalogo` `d9f23e9f`, r1–r4; prova pareada `124=124` no `connect` e `90=90` no `settings`, 0 divergências por chave e 7/7 aceites/recusas; `RESULTADO-OPENCODE-CATALOGO.md`); (b) título/sufixo da sessão (`"Sessão de…"` × `"Conversa 1"`, `"Plano · agora…"`: `rotuloDaSessao`/`rotuloDataHoraTutor` e `semearPlanoSeVazio`/`planoSemeado` ausentes de `casca-real/*.mjs`); (c) 636 CAIXA fora da vista do popover de modelos (`opencode-popover-rolagem` `99c9c92f`, r1–r4; `modelos-rolagem-shim.mjs`, 0 CAIXA nas 10 posições em macOS/`win32`; `RESULTADO-OPENCODE-POPOVER-ROLAGEM.md`). **Dossiê 19/12 (`host-opencode-dossie`, OK Duet 12:2x):** 8/8 branches legadas (`pasta-por-conversa`, `mcp-tinta-pasta-fiel`, `tinta-sessao-fiel`, `mcp-config-fiel`, `descritor-conversa-fiel`, `descritor-lateral-fiel`, `cadernos-modo-teste`, `cadernos-modo-teste-limpo`) **arquivadas** (zero código faltante; mantidas no `origin`, nada apagado). **Capturas finais já existem em artefatos `orq5/` (fora do repo; feitas em bases anteriores ao topo atual):** `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/opencode-chip-{claro,escuro}-estrutural.txt` e `opencode-provedores-{claro,escuro}-estrutural.txt` → **0 falhas/0 avisos**; `orq5/capturas-lote-m-ea239543/capturas-prova-altura-linha/opencode-provedores-conectado-{claro,escuro}-estrutural.txt` → **0/0**; `orq5/recaptura-08712522/capturas-prova-altura-linha/opencode-popover-{claro,escuro}-estrutural.txt` → **0 falhas/82 avisos de métrica estritos** por tema (serialização do motor já aceita: `display: flow-root × -webkit-box` e `oklab` delta 0, `ESTADO.md:6178`; ver linha 296). A scrollbar overlay no Linux segue registrada para fase 2 (`orq5/fase-2-diferencas.md` nº 4; dossiê `GTK_OVERLAY_SCROLLING=0` em `t3/scrollbar-classica-linux-dossie` `6291b9be`; medição `19296505`/run `50544683337`). **Item segue `[~]` aguardando aceite do Duet (sem flip):** se o Duet exigir captura no topo exato, repetir as 4 telas × 2 temas; as lacunas menores antigas (detecção de resposta no DOM da fiel sob contenção; catálogo vivo sem dump JSON) seguem registradas como limites de harness/prova (decisão do Duet se bastam como nota).
@@ -332,6 +337,15 @@ resto 58).
   Secret Service no Linux e Credential Manager no Windows (prova de campo
   do Windows pendente, abaixo); o fluxo de gravação pela tela de
   provedores segue via login do serve).
+  **Fechado em 21/12 pela regra de saída nº 2 (até 2 px):** recaptura no topo
+  `82e622fe` (`orq5/onda2-capturas-l295.md`): chip, provedores e provedores
+  conectados com 0 falhas e 0 avisos nos 2 temas. No popover de modelos com
+  barra overlay, as 604 caixas diferentes têm no máximo 2 px de largura ou
+  posição (linha 306 × 304), altura igual e nenhum texto, atributo ou elemento
+  diferente; os 71 `display` são a serialização já aceita acima. A causa é a
+  compensação de 4 px feita para a barra clássica
+  (`orq5/diag-l295-popover-overlay.md`); corrigir fica em
+  `orq5/fase-2-diferencas.md`.
 - [x] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; fechado como diferença aceita (nota abaixo).
     **Nota 2026-12-19 (fatia notencrypted-pin; decisão do Duet 19/12):**
     **diferença aceita** — só a linha do `desk.log` `chave não guardada:
@@ -1017,7 +1031,7 @@ resto 58).
   fechou na B.11 fatia 12 (`tauri/RESULTADO-B11-FATIA12.md`).
   Captura da página da prova para gerar itens (B.7 nº 4): DECISÃO
   B.8 nº 10, dono parte chat/prova.
-- [~] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
+- [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
   Followup R12 (DECISÃO D22): `readNotebookPage` real sobre o parser do
@@ -1038,8 +1052,19 @@ resto 58).
   com delta 0; `oklab` futuro com delta ≠ 0 é correção.
   **Estado vazio puro do Caderno já capturado:** `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/caderno-vazio-{claro,escuro}-estrutural.txt`
   → 0 falhas/0 avisos nos 2 temas (tela `scripts/par-telas/caderno-vazio.mjs`,
-  estado `caderno-vazio`, hash igual fiel/porte). O item segue `[~]`
-  aguardando aceite/critério do Duet (sem flip).
+  estado `caderno-vazio`, hash igual fiel/porte).
+  **Fechamento 21/12 (Duet 21/12 11:15 BRT, item 4; pós-Lote 3 em
+  fase-1, binário `5cf92d0e`/md5 `4bc17f56caf4f06b4520c23d0cb804ed`):**
+  D22 aceita: fecha com nota + flip. Provas do item (pares de 15/12 e
+  estado vazio já registrado acima, sem recaptura no Lote 3): teste
+  `tests/casca-r12-followup.test.mjs:236-253` (fixture sintético); par
+  visual `tauri/RESULTADO-CADERNO-ANOTACOES.md` (6 pares, 0
+  CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px; cartão anexado pela ponte Ambitus →
+  bandeja → reaberto do pending → aba Caderno); estado vazio puro 0/0 nos
+  2 temas acima. **Limite:** o par não exercita `readNotebookPage`/
+  `notebook-send` pela UI; a prova desse gesto fica no Roteiro do Lucas
+  (`DEVIN.md §8` passo 26: enviar uma página do Caderno ao tutor uma vez e
+  ver a imagem chegar). Item marcado `[x]`.
 - **Nota R1 (revisão geral B.11, sem caixa própria):** "Fim do dia"
   (`endDaySave`/`resumeClear` + releitura no payload) persistia
   silenciosamente sem gravar no porte; corrigido com comandos Rust
@@ -1131,7 +1156,7 @@ resto 58).
 - **fora: cortado pelo Lucas 18/12 — Backup: "Versionar no Git" (.mesa-git)**: só a parte de versionar o backup em Git saiu do porte (decisão do Duet 18/12; `RESULTADO-CORTE-GIT-BACKUP.md`). Saiu: da 1.5.3 `desk/src/backup-panel.mjs:193-205,426-427,584-585` (checkbox "Versionar no Git", campos `gitRoot`/`gitRemote`, botão `data-bkp-act="git-push"`, mapa/status), `desk/src/study-data/backup-services.cjs:17,147,182-183,206-207,237-250,308,520-521` e `desk/src/study-data/git-backup.cjs`; no porte, `casca-real/backup-metodos-shim.mjs` (`gitStatus`/`guardarGit`/`sanitizarRemoto`/`git` em `backupConfig`/`backupGitPush`), `casca-real/backup-shim.mjs` (`guardarGit`/`versaoNoGit`/`enviarGit`/recuperação Git), `casca-real/backup-regras.mjs` (campos `git`/`gitRoot`/`gitRemote`), `casca-real/backup-textos.mjs` (`err.git.*`/`err.backup.git*` e afins), `src-tauri/src/copiagit.rs` e registros em `lib.rs`/`copia.rs`. O painel vendorizado (`casca-real/src/*`) segue intocado e byte-fiel (673): `casca-real/corte-git-backup.mjs` no shim/`casca.html` esconde por CSS e remove do DOM os controles de Git a cada repintura; `desk.backupGitPush` saiu. **Ficam 1:1**: backup automático/manual, destino, prévia, lista de versões/restauração/compartilhar, validações de caminho do backup e o item `[~]` da prévia/lista acima (não fecha nem sai). `.mesa-git` existente e dados do usuário não são apagados nem alterados (chaves de Git do `mesa-backup.json` preservadas no disco).
 
 ## Configuração, i18n, temas e atalhos (parte config)
-  **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; os 2 ESTILO `oklab` por par foram aceitos pelo Duet em 16/12 (`prova-oklab`, delta 0 = serialização do motor; `PARIDADE.md:1034-1038`) — motivo vencido, não é lacuna. Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Estado vazio puro do Caderno:** já capturado 0/0 nos 2 temas em `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/caderno-vazio-{claro,escuro}-estrutural.txt` (tela `scripts/par-telas/caderno-vazio.mjs`) — lacuna de captura coberta. Resta só o critério do Duet sobre o gesto D22 (`PARIDADE.md:1023-1033`): o par cobre o cartão anexado pela ponte Ambitus, não o `readNotebookPage` pela UI (provado por teste); sem flip.
+  **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item seguiu `[~]` até o fechamento D22 em 21/12, ver L1020):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; os 2 ESTILO `oklab` por par foram aceitos pelo Duet em 16/12 (`prova-oklab`, delta 0 = serialização do motor; `PARIDADE.md:1034-1038`) — motivo vencido, não é lacuna. Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Estado vazio puro do Caderno:** já capturado 0/0 nos 2 temas em `orq5/rodada-unica-225404e0/capturas-prova-altura-linha/caderno-vazio-{claro,escuro}-estrutural.txt` (tela `scripts/par-telas/caderno-vazio.mjs`) — lacuna de captura coberta. O critério do Duet sobre o gesto D22 (`PARIDADE.md:1023-1033`) foi aceito em 21/12 (fechamento em L1020): o par cobre o cartão anexado pela ponte Ambitus, não o `readNotebookPage`/`notebook-send` pela UI (provado por teste); a prova UI ficou no Roteiro do Lucas (`DEVIN.md §8` passo 26).
 
 - [x] Boot pt-BR e tema claro/escuro (recorte B.1).
 - [x] `getConfig`/`saveConfig`/`settings` reais no shim sobre o
@@ -1217,11 +1242,14 @@ resto 58).
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
-- [~] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
+- [x] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
   - **reaberto 20/12 (auditoria):** falta recapturar menu nativo sem semente B.7 (fecha L64) + gestuar combos com Shift/Option no editor (captura, conflito, persistência).
   - **nota 21/12 (menu rerun/editor; aguarda aceite do Duet):** `menu-pt`/`menu-en` claro/escuro rerodados no HEAD `9647032b` (`orq5/rodada-reabertos-9647032b/`): 4/4 exit 0, 0 falhas / 0 avisos de métrica, AX/rótulos `pt-BR` (`Estudar`/`Conferir Xournal++`) e `en-US` (`Study`/`Check Xournal++`) corretos, hash `76fcf913…`; `accelerators=8` no HEAD por Sair custom (`44bdabfa`), artefato antigo `08712522` tinha 7. Editor Shift/Option: Duet 09:21 aceitou B.6 (relaunch ⌘J/⌘K) + prova unitária (`tests/casca-atalhos-shift-option.test.mjs`, `60e182d6`) com `casca-real/src/keys.mjs` byte-idêntico à 1.5.3 e **não construir harness novo**. Item segue `[~]` aguardando aceite do Duet.
   grava/conflita/persiste remap (B.6); menu nativo com os accelerators
   remapeados fechado na B.9 (re-sincroniza a cada `setKeymap`).
+  **Fechado em 21/12:** menus em pt e en, claro e escuro, com 0 falhas no
+  `9647032b` (`orq5/rodada-reabertos-9647032b/`); Shift/Option no editor por
+  `tests/casca-atalhos-shift-option.test.mjs`, com `keys.mjs` byte-idêntico à 1.5.3.
 - [x] Setup de primeira abertura funcional (criar matéria/curso)
   (B.6, runtime virgem dos dois lados). Par visual refeito na F4 com
   mesmo tamanho/tema/idioma nos dois temas — ver a nota do item do

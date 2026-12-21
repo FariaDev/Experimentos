@@ -6417,3 +6417,15 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Rodando/onde parou:** CI builds `50826978343` in_progress; watch background `ci-watch-trem3-3c82d4ff.log` (PID 11290/11292; deve encerrar ao terminar; não é subagente). **Nenhum subagente ativo, nenhum cargo/suíte/GUI/app rodando** (`pgrep` limpo). **`pecainspect`:** fiel OK 800×156 nos 2 temas (`rodada-reabertos-9647032b/pecainspect/{claro,escuro}/fiel-fixture.{png,json}`); porte travou em `sondaDispatch modo="pecainspect" respondeu=true` → `sondaPI inicio da sonda do piece-inspect` sem `captura ok`/`folha na tela` em 90 s (2 tentativas claro; escuro não rodou); causa não diagnosticada; plano `onda2-pecainspect-plano.md`.
 - **Fila/decisões pendentes para o Duet:** (1) conferir CI builds `50826978343`; verde 6/6 sem rerun + fase-1 `9647032b` → ff-only Lote 3 `3c82d4ff` (se falhar, parar/log); (2) aplicar flips aceitos via lote docs/CI+ff (nota com binário `5cf92d0e`); (3) decidir L295 popover (fix shim/CSS + recaptura ou aceite/escopo); (4) retomar `pecainspect` (investigar travamento); (5) executar Lotes A/B/C conforme plano. Artefatos da rodada: **229 arquivos**, `MANIFEST.sha256` 229/229 OK, sha256 `a450fa5855ddc3b4e4936e790aabfd3d4e34278a351e77eea946c12b73aaca05`.
 - **Placar:** **`51 [x] / 8 [~] / 0 [ ]`** (sem flips).
+
+### 21/12 (noite) — Orquestradora 7: auditoria, correções de dados e lotes A/B/C
+
+- **Mesclado:** `fase-1` em `fcf0d195`. Nada novo entrou; merge depende do Lucas.
+- **Pilha de lotes, cada um `ff-only` sobre o anterior:** B (`t3/reabertos-lote-b`, docs), A (`t3/reabertos-lote-a`, testes e harness), C (`t3/reabertos-lote-c`, este), D1 (`t3/dados-boot`, correções no app).
+- **Auditoria (`orq7/auditoria-fase-1.md`):** 5 achados graves e 5 médios, conferidos no código; as 10 lacunas de IPC fecharam. Passam na frente da fila:
+  - D1 (`t3/dados-boot`): restauração interrompida desfeita no boot (G1), estado sem teto de 1 MB (G2), backup automático no boot (G4), favoritos (M1) e impressão com a janela encoberta.
+  - D2 (executor, `orq7/briefing-exec-dados-1.md`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
+  - D3 (a fazer): instância única (G5), backup de matérias achadas no cofre (M4), restauração de backup da 1.5.3 (M5).
+- **Atividades (L1011) seguem `[~]`:** as capturas foram aceitas, mas a imagem da peça (`pecainspect`) trava no app. Só vira `[x]` com ela provada.
+- **Faltam além disso:** geometria, Xournal++ e configurações dependem do Lucas (`DEVIN.md` §8, passos 16, 24 e 25, e a decisão sobre o Xournal++ no Windows).
+- **Placar:** `55 [x] / 4 [~] / 0 [ ]`.
