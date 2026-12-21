@@ -569,6 +569,18 @@ test('fabrica: favoritos salvam na loja do curso e voltam no getConfig', async (
   assert.equal(relido.bookmarks[0].page, 2);
 });
 
+test('favoritos: o segundo da matéria grava e a remoção acha a lista existente', async () => {
+  const {deps} = depsFalsosMetodos();
+  const fabrica = criarMetodosConfig(deps);
+  await fabrica.metodos.getConfig();
+  const segundo = {name: 'Derivadas', path: '/x.pdf', page: 9};
+  await fabrica.metodos.bookmarksSave({mode: 'add', courseId: 'calc', item: {name: 'Limites', path: '/x.pdf', page: 2}});
+  const dois = await fabrica.metodos.bookmarksSave({mode: 'add', courseId: 'calc', item: segundo});
+  assert.deepEqual(dois.map((/** @type {any} */ item) => item.page).sort(), [2, 9]);
+  const um = await fabrica.metodos.bookmarksSave({mode: 'remove', courseId: 'calc', item: dois.find((/** @type {any} */ item) => item.page === 9)});
+  assert.deepEqual(um.map((/** @type {any} */ item) => item.page), [2]);
+});
+
 test('pdf preferido: o token do painel vence; sem token, o primeiro livre', () => {
   const biblioteca = [
     {name: 'a.pdf', path: '/m/a.pdf', folder: ''},

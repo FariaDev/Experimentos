@@ -109,3 +109,27 @@ fn backup_da_153_sem_restaurar_configuracoes_nao_toca_na_config() {
     assert_eq!(saida["snapshotId"], json!(cenario.texto("snapshotId")));
     assert_eq!(cenario.config(), atual);
 }
+
+/// Queda no meio da restauração: o boot devolve o estado anterior antes de
+/// qualquer leitura, e o boot seguinte não mexe no que foi escrito depois.
+#[test]
+fn boot_desfaz_a_restauracao_interrompida_uma_vez_so() {
+    let cenario = Cenario::montar("boot", r#"{"courses":[]}"#);
+    let runtime = &cenario.runtime;
+    let gravar = |alvo: PathBuf, texto: &str| {
+        fs::create_dir_all(alvo.parent().unwrap()).unwrap();
+        fs::write(alvo, texto).unwrap();
+    };
+    gravar(pre_dir(runtime, PLANO).join("estado.json"), r#"{"v":"antes"}"#);
+    gravar(runtime.join("estado.json"), r#"{"v":"meia restauração"}"#);
+    let diario = json!({"planId": PLANO, "finished": false, "replaced": [{"path": "estado.json"}], "created": []});
+    gravar(diario_arquivo(runtime, PLANO), &diario.to_string());
+
+    assert_eq!(recuperar_no_boot(runtime), Ok(1));
+    let estado = runtime.join("estado.json");
+    assert_eq!(fs::read_to_string(&estado).unwrap(), r#"{"v":"antes"}"#);
+
+    fs::write(&estado, r#"{"v":"depois da queda"}"#).unwrap();
+    assert_eq!(recuperar_no_boot(runtime), Ok(0));
+    assert_eq!(fs::read_to_string(&estado).unwrap(), r#"{"v":"depois da queda"}"#);
+}

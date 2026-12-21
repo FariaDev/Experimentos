@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F/0rj1Hg7WyLAl/JA6VvwyfvHCI+KDeVZMO/AARcFgU=' 'wasm-unsafe-eval' 'sha256-F/0rj1Hg7WyLAl/JA6VvwyfvHCI+KDeVZMO/AARcFgU=' 'sha256-F/0rj1Hg7WyLAl/JA6VvwyfvHCI+KDeVZMO/AARcFgU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ez+dOXetQsxA9qJKNDcP/5lRArjzC2wIcblfHvBKdWE=' 'wasm-unsafe-eval' 'sha256-ez+dOXetQsxA9qJKNDcP/5lRArjzC2wIcblfHvBKdWE=' 'sha256-ez+dOXetQsxA9qJKNDcP/5lRArjzC2wIcblfHvBKdWE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -11058,7 +11058,7 @@ function criarMetodosConfig(deps) {
         deps.registrarChamada('bookmarksLerFalha', String(erro));
       }
       const cursoId = String(payload?.courseId || '');
-      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[courseId] : [], payload || {});
+      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[cursoId] : [], payload || {});
       if (cursoId) loja[cursoId] = lista;
       try {
         await deps.invoke('casca_bookmarks_gravar', {storeJson: JSON.stringify(loja)});
@@ -29254,7 +29254,13 @@ function criarImpressora(deps = {}) {
       if (viewFilho?.document?.fonts?.ready) {
         await Promise.race([viewFilho.document.fonts.ready, esperarMs(1500)]);
       }
-      await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
+      /* Teto na espera: com a janela encoberta ou minimizada o WebKit suspende
+         os quadros, e a impressão pedida pelo tutor nunca voltaria (a janela
+         oculta da 1.5.3 captura com `backgroundThrottling: false`). */
+      await Promise.race([
+        new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); }),
+        esperarMs(500),
+      ]);
       await esperarMs(80);
       return {quadro, filho, viewFilho};
     } catch (erro) {
@@ -47510,9 +47516,10 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
 };
 
 /* B.11 R3: backup/share — fábrica preguiçosa (o runtime é a casca isolada,
-   conhecida depois do `lerConfigCasca`); a recuperação de restaurações
-   interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
-   nascem com a primeira chamada. */
+   conhecida depois do `lerConfigCasca`). O tique do automático nasce no
+   boot; a restauração interrompida é desfeita pelo host antes da janela
+   (`restauracao::recuperar_no_boot`), nunca daqui: depois do boot ela
+   apagaria o que o aluno já escreveu. */
 let backupCasca = null;
 
 /** A matéria ativa do Backup/Compartilhar no boot (`boot-host.mts:127` +
@@ -47662,25 +47669,27 @@ function backupPreguicoso() {
         return restaurarPendentesDaMesa(dados);
       },
     });
-    void backupCasca.recuperar().then((restauracoes) => {
-      if (Array.isArray(restauracoes) && restauracoes.length > 0) {
-        registrarReal('backupRecuperar', `restaurações recuperadas: ${restauracoes.length}`);
-      }
-    }).catch(() => {});
-    setInterval(() => {
-      /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
-         o tique só pula (nem erro, nem log, nem `auto()`). */
-      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
-         (a guarda de ocupado), com a frase crua e o filtro. A falha do
-         snapshot já é logada dentro do próprio automático. */
-      void backupCasca.auto().catch((erro) => {
-        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
-        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
-      });
-    }, 60000)?.unref?.();
   }
   return backupCasca.metodos;
+}
+
+/** O tique de 60 s do backup automático (`main.cjs:286-289`), armado no boot da janela principal. */
+function armarBackupAutomatico() {
+  setInterval(() => {
+    /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
+       o tique só pula (nem erro, nem log, nem `auto()`). */
+    if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
+    /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+       (a guarda de ocupado), com a frase crua e o filtro. A falha do
+       snapshot já é logada dentro do próprio automático. */
+    void lerConfigCasca().then(() => {
+      backupPreguicoso();
+      return backupCasca.auto();
+    }).catch((/** @type {unknown} */ erro) => {
+      const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+      if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+    });
+  }, 60000)?.unref?.();
 }
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
@@ -51241,6 +51250,7 @@ escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
    de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
    do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
+  armarBackupAutomatico();
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined') return;
     void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {

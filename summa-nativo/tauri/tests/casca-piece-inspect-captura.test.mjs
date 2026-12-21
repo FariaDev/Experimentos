@@ -159,6 +159,30 @@ test('medirFolha lê a altura como o measure do runtime (body + margens; scrollH
   await assert.rejects(semJanela.medirFolha('<html></html>', 800), /impressão indisponível sem janela/);
 });
 
+test('medirFolha termina com a janela encoberta: requestAnimationFrame que nunca chama não prende a impressão', async () => {
+  /* O macOS suspende os quadros da página encoberta ou minimizada; a janela
+     de prévia da 1.5.3 captura com `backgroundThrottling: false`. */
+  const filho = {
+    readyState: 'complete',
+    body: {getBoundingClientRect: () => ({height: 321})},
+    documentElement: {scrollHeight: 900, clientHeight: 900},
+    defaultView: {
+      document: {fonts: {}},
+      getComputedStyle: () => ({marginTop: '0px', marginBottom: '0px'}),
+      requestAnimationFrame: () => 1,
+    },
+  };
+  const quadro = {
+    style: {}, title: '', setAttribute: () => {}, remove: () => {}, contentDocument: filho,
+    addEventListener: (/** @type {string} */ _evento, /** @type {() => void} */ cb) => cb(),
+    set srcdoc(/** @type {string} */ _valor) {},
+  };
+  const documentoRef = /** @type {any} */ ({createElement: () => quadro, body: {appendChild: () => {}}});
+  const impressora = criarImpressora({documentoRef, registrarReal: () => {}, capturar: null});
+  const prazo = new Promise((resolve) => setTimeout(() => resolve('preso'), 4000));
+  assert.equal(await Promise.race([impressora.medirFolha('<html></html>', 800), prazo]), 321);
+});
+
 /** Medidor falso nomeado (Node não monta iframe): prévia/publicação. */
 const medidorFalso = {
   consoleMessages: [],

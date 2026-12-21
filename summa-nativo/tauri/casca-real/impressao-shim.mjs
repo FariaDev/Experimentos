@@ -314,7 +314,13 @@ export function criarImpressora(deps = {}) {
       if (viewFilho?.document?.fonts?.ready) {
         await Promise.race([viewFilho.document.fonts.ready, esperarMs(1500)]);
       }
-      await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
+      /* Teto na espera: com a janela encoberta ou minimizada o WebKit suspende
+         os quadros, e a impressão pedida pelo tutor nunca voltaria (a janela
+         oculta da 1.5.3 captura com `backgroundThrottling: false`). */
+      await Promise.race([
+        new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); }),
+        esperarMs(500),
+      ]);
       await esperarMs(80);
       return {quadro, filho, viewFilho};
     } catch (erro) {

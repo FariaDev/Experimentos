@@ -2084,10 +2084,25 @@ pub fn casca_copia_cancelar(runtime: String, plan_id: String) -> Result<Value, S
 pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    let diario_dir = estado_dir(&runtime_real).join("journal");
+    Ok(json!(recuperar_pendentes(&runtime_real)))
+}
+
+/// `recoverRestore` no boot (`boot-host.mts:69-72` da 1.5.3): desfaz a
+/// restauração interrompida antes da primeira leitura do estado. Devolve
+/// quantas desfez; se alguma falhar, o app não pode abrir sobre a mistura.
+pub fn recuperar_no_boot(runtime: &Path) -> Result<usize, String> {
+    let recuperados = recuperar_pendentes(runtime);
+    match recuperados.iter().find(|r| r["ok"] != json!(true)) {
+        Some(falha) => Err(falha["error"].as_str().unwrap_or_default().to_string()),
+        None => Ok(recuperados.len()),
+    }
+}
+
+fn recuperar_pendentes(runtime_real: &Path) -> Vec<Value> {
+    let diario_dir = estado_dir(runtime_real).join("journal");
     let mut recuperados: Vec<Value> = Vec::new();
     let Ok(entradas) = fs::read_dir(&diario_dir) else {
-        return Ok(json!(recuperados));
+        return recuperados;
     };
     let mut nomes: Vec<String> = entradas
         .filter_map(|e| e.ok())
@@ -2110,13 +2125,13 @@ pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
         if !eh_id_plano(&plan_id) {
             continue;
         }
-        let mut resultado = rollback_interno(&runtime_real, &plan_id);
+        let mut resultado = rollback_interno(runtime_real, &plan_id);
         if let Some(obj) = resultado.as_object_mut() {
             obj.insert("planId".to_string(), json!(plan_id));
         }
         recuperados.push(resultado);
     }
-    Ok(json!(recuperados))
+    recuperados
 }
 
 #[cfg(test)]

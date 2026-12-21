@@ -7162,9 +7162,10 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
 };
 
 /* B.11 R3: backup/share — fábrica preguiçosa (o runtime é a casca isolada,
-   conhecida depois do `lerConfigCasca`); a recuperação de restaurações
-   interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
-   nascem com a primeira chamada. */
+   conhecida depois do `lerConfigCasca`). O tique do automático nasce no
+   boot; a restauração interrompida é desfeita pelo host antes da janela
+   (`restauracao::recuperar_no_boot`), nunca daqui: depois do boot ela
+   apagaria o que o aluno já escreveu. */
 let backupCasca = null;
 
 /** A matéria ativa do Backup/Compartilhar no boot (`boot-host.mts:127` +
@@ -7314,25 +7315,27 @@ function backupPreguicoso() {
         return restaurarPendentesDaMesa(dados);
       },
     });
-    void backupCasca.recuperar().then((restauracoes) => {
-      if (Array.isArray(restauracoes) && restauracoes.length > 0) {
-        registrarReal('backupRecuperar', `restaurações recuperadas: ${restauracoes.length}`);
-      }
-    }).catch(() => {});
-    setInterval(() => {
-      /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
-         o tique só pula (nem erro, nem log, nem `auto()`). */
-      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
-         (a guarda de ocupado), com a frase crua e o filtro. A falha do
-         snapshot já é logada dentro do próprio automático. */
-      void backupCasca.auto().catch((erro) => {
-        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
-        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
-      });
-    }, 60000)?.unref?.();
   }
   return backupCasca.metodos;
+}
+
+/** O tique de 60 s do backup automático (`main.cjs:286-289`), armado no boot da janela principal. */
+function armarBackupAutomatico() {
+  setInterval(() => {
+    /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
+       o tique só pula (nem erro, nem log, nem `auto()`). */
+    if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
+    /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+       (a guarda de ocupado), com a frase crua e o filtro. A falha do
+       snapshot já é logada dentro do próprio automático. */
+    void lerConfigCasca().then(() => {
+      backupPreguicoso();
+      return backupCasca.auto();
+    }).catch((/** @type {unknown} */ erro) => {
+      const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+      if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+    });
+  }, 60000)?.unref?.();
 }
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
@@ -10893,6 +10896,7 @@ escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
    de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
    do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
+  armarBackupAutomatico();
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined') return;
     void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {

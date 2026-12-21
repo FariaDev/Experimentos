@@ -675,7 +675,7 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('bookmarksLerFalha', String(erro));
       }
       const cursoId = String(payload?.courseId || '');
-      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[courseId] : [], payload || {});
+      const lista = modificarFavoritosConfig(Array.isArray(loja[cursoId]) ? loja[cursoId] : [], payload || {});
       if (cursoId) loja[cursoId] = lista;
       try {
         await deps.invoke('casca_bookmarks_gravar', {storeJson: JSON.stringify(loja)});

@@ -288,6 +288,33 @@ fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
         .blocking_show();
 }
 
+/// Restauração interrompida por queda volta ao estado anterior antes de
+/// qualquer leitura da pasta; se não der, o app não abre, como na 1.5.3
+/// (`boot-host.mts:69-72`).
+fn recuperar_restauracao_ou_sair(app: &tauri::AppHandle, dir: &str) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    match restauracao::recuperar_no_boot(std::path::Path::new(dir)) {
+        Ok(0) => {}
+        Ok(quantas) => diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}"),
+        Err(erro) => {
+            eprintln!("[backup] a restauração interrompida não foi recuperada: {erro}");
+            /* `err.restore.interrupted` do catálogo (`backup-textos.mjs`). */
+            let mensagem = if idioma_resolvido_do_processo().starts_with("en") {
+                "Could not recover the interrupted restore. The recovery data was kept."
+            } else {
+                "Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados."
+            };
+            let _ = app.dialog()
+                .message(mensagem)
+                .title("Summa")
+                .kind(MessageDialogKind::Error)
+                .buttons(MessageDialogButtons::Ok)
+                .blocking_show();
+            std::process::exit(1);
+        }
+    }
+}
+
 struct EstadoConfig(Mutex<ConfigInicial>);
 
 /// Valida a pasta da casca lida do estado antes de qualquer IPC de disco.
@@ -1317,10 +1344,17 @@ fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limite
     })
 }
 
+fn validar_estado_json(estado_json: &str) -> Result<(), String> {
+    serde_json::from_str::<serde::de::IgnoredAny>(estado_json).map(drop).map_err(|erro| {
+        format!("casca_gravar_estado: recebido {} bytes; esperado JSON válido: {erro}", estado_json.len())
+    })
+}
+
 /// Grava o estado da casca na pasta isolada (B.1), com escrita atômica
 /// (temporário vizinho único + rename, o `atomicWrite` fiel) compartilhada
-/// com o `gravar_mini`. Recusa JSON inválido ou
-/// grande demais dizendo o tamanho recebido e o limite esperado. Com a
+/// com o `gravar_mini`. Recusa só JSON inválido: sem teto de tamanho, como o
+/// `persistDeskPayload` fiel — o estado leva as sessões Livres e as
+/// construções do GeoGebra, e recusar o save perdia tudo dali em diante. Com a
 /// casca real ligada, o save funde os bounds atuais da janela no estado
 /// (o `bounds` do `deskPayload` fiel, calculado a cada `persist`): é um
 /// dos gatilhos de gravação da 1.5.3 — os outros são o fechar a janela
@@ -1333,13 +1367,7 @@ fn casca_gravar_estado(
     concessoes: State<'_, concessoes::EstadoConcessoes>,
     estado_json: String,
 ) -> Result<(), String> {
-    const LIMITE: usize = 1_000_000;
-    if estado_json.len() > LIMITE || serde_json::from_str::<serde_json::Value>(&estado_json).is_err() {
-        return Err(format!(
-            "casca_gravar_estado: recebido {} bytes; esperado JSON válido de até {LIMITE} bytes.",
-            estado_json.len()
-        ));
-    }
+    validar_estado_json(&estado_json)?;
     let dir = dir_casca();
     let caminho_estado = format!("{dir}/estado.json");
     /* O estado anterior alimenta bounds/mini fundidos no save: erro de
@@ -2454,6 +2482,7 @@ pub fn run() {
             migrar_pasta_propria_uma_vez(app.handle());
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
+            recuperar_restauracao_ou_sair(app.handle(), &dir_boot);
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
@@ -3453,5 +3482,23 @@ mod test_ciclo_estudo {
         assert_eq!(ociosidade_ms_de_segundos(-1.0), None);
         assert_eq!(ociosidade_ms_de_segundos(f64::NAN), None);
         assert_eq!(ociosidade_ms_de_segundos(f64::INFINITY), None);
+    }
+}
+
+#[cfg(test)]
+mod test_estado_sem_teto {
+    use super::validar_estado_json;
+
+    /// Quatro sessões Livres com a construção máxima do GeoGebra (400 mil
+    /// caracteres cada) passam de 1 MB e a 1.5.3 grava.
+    #[test]
+    fn estado_acima_de_um_megabyte_grava() {
+        let sessoes: serde_json::Map<String, serde_json::Value> = (0..4)
+            .map(|i| (format!("livre-{i}"), serde_json::json!({"ggbBase64": "A".repeat(400_000)})))
+            .collect();
+        let estado = serde_json::json!({"free": {"sessions": sessoes}}).to_string();
+        assert!(estado.len() > 1_600_000);
+        assert_eq!(validar_estado_json(&estado), Ok(()));
+        assert!(validar_estado_json("{\"free\":").unwrap_err().contains("esperado JSON válido"));
     }
 }
