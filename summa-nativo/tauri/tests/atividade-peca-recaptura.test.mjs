@@ -27,8 +27,8 @@ import {criarMetodosCartaoAtividades, normalizarSpecAtividade} from '../casca-re
 import {CSS_ROTEIRO} from '../casca-real/peca-lib-gerada.mjs';
 import {montarCorpoPeca, normalizarPeca, verificarRoteiro} from '../casca-real/peca-shim.mjs';
 import {
-  ATIVIDADE_CHAT_PAR, ATIVIDADE_PECA_PAR, FRACAO_ABRIR_CARTAO, OPCOES_ATIVIDADE_CHAT,
-  OPCOES_PECA, PECA_PAR, validarAtividadeChat, validarPeca,
+  ATIVIDADE_CHAT_PAR, ATIVIDADE_PECA_PAR, FRACAO_ABRIR_CARTAO, FRACAO_ABRIR_CARTAO_PECA,
+  OPCOES_ATIVIDADE_CHAT, OPCOES_PECA, PECA_PAR, validarAtividadeChat, validarPeca,
 } from '../scripts/par-telas/atividade-apoio.mjs';
 import {NOMES_TELAS, TELAS} from '../scripts/par-telas/index.mjs';
 import {projetarActivitiesFiel, projetarActivitiesPorte} from '../scripts/estado-travado-projecao.mjs';
@@ -450,6 +450,12 @@ test('telas atividade-chat e peca: registro, opções, teto de linhas e ops sem 
   }
   assert.ok(Number(FRACAO_ABRIR_CARTAO.x) > 0 && Number(FRACAO_ABRIR_CARTAO.x) < 1);
   assert.ok(Number(FRACAO_ABRIR_CARTAO.y) > 0 && Number(FRACAO_ABRIR_CARTAO.y) < 1);
+  assert.ok(Number(FRACAO_ABRIR_CARTAO_PECA.x) > 0 && Number(FRACAO_ABRIR_CARTAO_PECA.x) < 1);
+  assert.ok(Number(FRACAO_ABRIR_CARTAO_PECA.y) > 0 && Number(FRACAO_ABRIR_CARTAO_PECA.y) < 1);
+  assert.deepEqual(esperado.atividadeChat.porte.ops,
+    ['activate', 'click', FRACAO_ABRIR_CARTAO.x, FRACAO_ABRIR_CARTAO.y, 'wait', '2000']);
+  assert.deepEqual(esperado.peca.porte.ops,
+    ['activate', 'click', FRACAO_ABRIR_CARTAO_PECA.x, FRACAO_ABRIR_CARTAO_PECA.y, 'wait', '2000']);
   const dirParTelas = path.join(RAIZ_TAURI, 'scripts', 'par-telas');
   for (const nome of ['atividade-apoio.mjs', 'atividade-chat.mjs', 'peca.mjs']) {
     const linhas = readFileSync(path.join(dirParTelas, nome), 'utf8').split('\n');
