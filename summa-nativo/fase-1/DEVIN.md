@@ -688,6 +688,26 @@ anote qualquer desvio com foto curta.
     Registrar foto/medida e devolver a preferência; sem essa prova o item
     L1167 segue `[~]`.
 
+25. **OpenCode — chave real no cofre (Keychain) pela UI — passo final do
+    Lucas** (Onda 0; item L1167; decisão do Duet 21/12 09:21, item 8):
+    com o app instalado e, quando possível, base/perfil isolado
+    (`SUMMA_NATIVO_CASCA_DIR` próprio; o serviço do cofre deriva da pasta),
+    abra Configurações → “Modelos gratuitos (OpenCode Zen)”, cole uma chave
+    de teste válida e descartável (nunca a principal; **nunca** em
+    CI/automação) e clique em “Testar e guardar” (Salvar). Esperado: status
+    “A chave foi guardada…”, campo somente leitura com a máscara
+    (`sk-••••abcd`) e “Testar”/“Remover” visíveis; feche e reabra o app,
+    volte ao bloco e confira o campo salvo/somente leitura (após reabrir a
+    máscara é `••••` genérica, pois o status não lê a chave) — persistiu no
+    Keychain. Ao final, clique em “Remover”, confirme e confira o campo
+    vazio com “Testar e guardar” de volta (chave de teste apagada; limpe
+    também a área de transferência). Não usar `auth.json`, `opencode.db`,
+    “Usar a chave do OpenCode deste computador” nem dados reais.
+    **Automação (DeepSeek):** fica na Opção D (teste DOM/FFI com `invoke`
+    fake); as Opções A/B/C (script novo, costura Rust no teste do HTTPS
+    real, chave real em CI) foram descartadas pelo Duet. Sem essa prova o
+    item L1167 segue `[~]`.
+
 ## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch
