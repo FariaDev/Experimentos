@@ -16,6 +16,7 @@ import {fileURLToPath} from 'node:url';
 
 import {FAKE_OPENCODE_PADRAO} from '../scripts/par-estrutural.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
+import {validarErroOpenCodeAusente} from '../scripts/par-telas/tutor-validar.mjs';
 import {
   INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, conferirEstadoTravado, hashEstadoAtual, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
@@ -32,10 +33,11 @@ const PATH_SEM_OPENCODE = '/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin';
 const ID_SESSAO_ANTERIOR = '00000000-0000-4000-8000-000000000003';
 const ID_LATERAL = 'sc-00000000-0000-4000-8000-000000000002';
 const UUID_LATERAL = '00000000-0000-4000-8000-000000000002';
-const TELAS_NOVAS = ['tutor-desligado', 'tutor-lado', 'tutor-mesa', 'tutor-sessao'];
+const TELAS_NOVAS = ['tutor-desligado', 'tutor-desligado-foco', 'tutor-desligado-ligar', 'tutor-lado', 'tutor-mesa', 'tutor-sessao'];
 const TELAS_TUTOR = [...TELAS_NOVAS, 'tutor-state'];
 const ESCOPOS_ESPERADOS = Object.freeze({
-  'tutor-desligado': '#chat', 'tutor-lado': '#sidechat', 'tutor-mesa': '#chat',
+  'tutor-desligado': '#chat', 'tutor-desligado-foco': '#chat', 'tutor-desligado-ligar': '#chat',
+  'tutor-lado': '#sidechat', 'tutor-mesa': '#chat',
   'tutor-sessao': '#chat', 'tutor-state': '#tutor-state',
 });
 const MARCADORES_B7 = [/·\s*agora/, /Caderno\s+1/, /Simulado sintético B\.7/, /Plano sintético/,
@@ -82,7 +84,7 @@ function conferirPar(nome, fiel, porte) {
   }
 }
 
-test('definicoes: tutor-desligado, tutor-lado, tutor-mesa, tutor-sessao e tutor-state existem com estado sem B.7, escopo, fluxo e validadores', () => {
+test('definicoes: tutor-desligado, tutor-desligado-foco, tutor-desligado-ligar, tutor-lado, tutor-mesa, tutor-sessao e tutor-state existem com estado sem B.7, escopo, fluxo e validadores', () => {
   for (const nome of TELAS_TUTOR) {
     const def = TELAS[nome];
     assert.ok(def, `${nome}: tela ausente em scripts/par-telas/index.mjs; esperado definicao registrada`);
@@ -99,22 +101,39 @@ test('definicoes: tutor-desligado, tutor-lado, tutor-mesa, tutor-sessao e tutor-
       return true;
     }, `${nome}: validar recusa despejo vazio nomeando recebido/esperado`);
   }
-  for (const nome of ['tutor-lado', 'tutor-sessao']) {
+  for (const nome of ['tutor-lado', 'tutor-sessao', 'tutor-desligado-foco', 'tutor-desligado-ligar']) {
     assert.ok(TELAS[nome].porte.ops.includes('click'), `${nome}: o porte clica a tela como a fiel`);
   }
-  assert.equal(TELAS['tutor-desligado'].ambienteFiel?.LEARNING_DESK_OPENCODE, '',
-    'tutor-desligado: fiel sem LEARNING_DESK_OPENCODE');
-  assert.equal(TELAS['tutor-desligado'].ambientePorte?.SUMMA_NATIVO_TUTOR_FAKE, '0',
-    'tutor-desligado: porte desliga SUMMA_NATIVO_TUTOR_FAKE (Rust exige "1" para ligar)');
+  for (const nome of ['tutor-desligado', 'tutor-desligado-foco', 'tutor-desligado-ligar']) {
+    assert.equal(TELAS[nome].ambienteFiel?.LEARNING_DESK_OPENCODE, '',
+      `${nome}: fiel sem LEARNING_DESK_OPENCODE`);
+    assert.equal(TELAS[nome].ambienteFiel?.LEARNING_DESK_OPENCODE_SHELL, '',
+      `${nome}: fiel sem shell de login do opencode`);
+    assert.equal(TELAS[nome].ambienteFiel?.PATH, PATH_SEM_OPENCODE,
+      `${nome}: fiel com PATH sem opencode`);
+    assert.equal(TELAS[nome].ambientePorte?.SUMMA_NATIVO_TUTOR_FAKE, '0',
+      `${nome}: porte desliga SUMMA_NATIVO_TUTOR_FAKE (Rust exige "1" para ligar)`);
+    assert.equal(TELAS[nome].ambientePorte?.LEARNING_DESK_OPENCODE, '',
+      `${nome}: porte sem LEARNING_DESK_OPENCODE`);
+    assert.equal(TELAS[nome].opcoesEstado, TELAS['tutor-desligado'].opcoesEstado,
+      `${nome}: mesma semente do tutor-desligado`);
+  }
+  for (const nome of ['tutor-desligado-foco', 'tutor-desligado-ligar']) {
+    assert.equal(TELAS[nome].validar, validarErroOpenCodeAusente, `${nome}: validador de erro do OpenCode ausente`);
+    assert.ok(TELAS[nome].porte.ops.includes('activate'), `${nome}: ativa a janela antes do clique`);
+    assert.ok(TELAS[nome].porte.ops.some((op, i) => op === 'click' && typeof TELAS[nome].porte.ops[i + 1] === 'string'
+      && /^0\.\d+$/.test(TELAS[nome].porte.ops[i + 1]) && typeof TELAS[nome].porte.ops[i + 2] === 'string'
+      && /^0\.\d+$/.test(TELAS[nome].porte.ops[i + 2])), `${nome}: clique em frações da janela`);
+  }
 });
 
-test('semente sem B.7: as cinco telas do Tutor real dão o mesmo hash nos dois lados, tema/instante/janela coerentes e nenhum marcador B.7', () => {
+test('semente sem B.7: as telas do Tutor real dão o mesmo hash nos dois lados, tema/instante/janela coerentes e nenhum marcador B.7', () => {
   for (const nome of TELAS_TUTOR) {
     for (const tema of ['claro', 'escuro']) {
       comBase((base) => {
         const {fiel, porte} = montarPar(base, nome, tema);
         conferirPar(nome, fiel, porte);
-        const tituloEstudo = nome === 'tutor-desligado' ? '' : ESTUDO_TITULO;
+        const tituloEstudo = nome.startsWith('tutor-desligado') ? '' : ESTUDO_TITULO;
         for (const [lado, montado, arquivoEstado] of [
           ['fiel', fiel, path.join(fiel.raiz, 'desk.json')],
           ['porte', porte, path.join(porte.raiz, 'estado.json')],
@@ -370,6 +389,33 @@ test('congelarDataFiel: trava new Date() e Date.now() no instante congelado pres
   assert.equal(new janela.Date(1234).getTime(), 1234, 'new Date(ms) preserva o argumento');
 });
 
+test('apoio do erro do OpenCode ausente: constantes reais, frações e esperarErroOpenCodeFiel', async () => {
+  const apoio = await import('../scripts/par-telas/tutor-apoio.mjs');
+  assert.equal(apoio.TEXTO_ERRO_TUTOR, 'O tutor não atendeu.');
+  assert.equal(apoio.TEXTO_OPENCODE_NAO_INSTALADO, 'O OpenCode não está instalado.');
+  assert.deepEqual(apoio.BOTOES_ERRO_OPENCODE.map((b) => [b.id, b.texto, b.title]), [
+    ['state-opencode-install', 'Instalar o OpenCode', 'Abre as novidades, onde a Summa instala o OpenCode'],
+    ['state-log', 'Ver o log', 'Abre o registro de erros da Summa'],
+    ['state-tutor-settings', 'Configurações do tutor', 'Abre as Configurações para escolher o programa do tutor e o executável'],
+  ]);
+  for (const fracao of [apoio.FRACAO_COMPOSER, apoio.FRACAO_CONECTAR]) {
+    for (const valor of [fracao.x, fracao.y]) {
+      const n = Number(valor);
+      assert.ok(Number.isFinite(n) && n > 0 && n < 1, `fração ${JSON.stringify(valor)} entre 0 e 1`);
+    }
+  }
+  assert.equal(typeof apoio.esperarErroOpenCodeFiel, 'function', 'tutor-apoio exporta esperarErroOpenCodeFiel');
+  const chamadas = [];
+  const cdp = {esperar: async (rotulo, expressao, tempo) => { chamadas.push({rotulo, expressao, tempo}); }};
+  await apoio.esperarErroOpenCodeFiel(cdp);
+  assert.equal(chamadas.length, 1, 'espera uma condição só');
+  assert.equal(chamadas[0].tempo, 30000, 'timeout 30000');
+  for (const termo of ['#tutor-state', "dataset.state !== 'error'", apoio.TEXTO_ERRO_TUTOR,
+    apoio.TEXTO_OPENCODE_NAO_INSTALADO, ...apoio.BOTOES_ERRO_OPENCODE.flatMap((b) => [b.id, b.texto, b.title])]) {
+    assert.ok(chamadas[0].expressao.includes(termo), `expressão cita ${JSON.stringify(termo)}`);
+  }
+});
+
 function linha(caminho, tag, texto = '', attrs = {}) {
   return {caminho, tag, texto, attrs};
 }
@@ -401,6 +447,36 @@ function linhasDesligado() {
       id: 'model-indicator', 'aria-label': 'Tutor desligado. Modelo e esforço.',
     }),
     linha(`${BASE_CHAT}>div:nth-of-type(7)>div:nth-of-type(5)>button:nth-of-type(2)>span:nth-of-type(4)>span:nth-of-type(1)`, 'span', 'Tutor desligado', {}),
+    linha(`${BASE_CHAT}>div:nth-of-type(7)>div:nth-of-type(5)>button:nth-of-type(3)`, 'button', '', {id: 'send', 'aria-label': 'Enviar mensagem'}),
+  ];
+}
+
+function linhasErroOpenCode() {
+  const tutor = `${BASE_CHAT}>div:nth-of-type(4)`;
+  return [
+    linha(BASE_CHAT, 'section', '', {id: 'chat'}),
+    linha(`${BASE_CHAT}>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)`, 'button', '', {
+      id: 'session-title', 'aria-label': 'Sessão: Sessão de 14/12, 12:00. Abrir a lista de sessões da matéria', title: 'Sessões da matéria',
+    }),
+    linha(tutor, 'div', '', {id: 'tutor-state'}),
+    linha(`${tutor}>div:nth-of-type(1)>p:nth-of-type(1)`, 'p', 'O tutor não atendeu.', {}),
+    linha(`${tutor}>div:nth-of-type(1)>p:nth-of-type(2)`, 'p', 'O OpenCode não está instalado.', {}),
+    linha(`${tutor}>div:nth-of-type(2)>button:nth-of-type(1)`, 'button', 'Instalar o OpenCode', {
+      id: 'state-opencode-install', title: 'Abre as novidades, onde a Summa instala o OpenCode',
+    }),
+    linha(`${tutor}>div:nth-of-type(2)>button:nth-of-type(2)`, 'button', 'Ver o log', {
+      id: 'state-log', title: 'Abre o registro de erros da Summa',
+    }),
+    linha(`${tutor}>div:nth-of-type(2)>button:nth-of-type(3)`, 'button', 'Configurações do tutor', {
+      id: 'state-tutor-settings', title: 'Abre as Configurações para escolher o programa do tutor e o executável',
+    }),
+    linha(`${BASE_CHAT}>div:nth-of-type(7)>div:nth-of-type(4)>summa-composer:nth-of-type(1)`, 'summa-composer', '', {
+      id: 'composer-field', 'aria-label': 'Mensagem para o tutor',
+      placeholder: 'Pode ir escrevendo: vai assim que ele atender…',
+    }),
+    linha(`${BASE_CHAT}>div:nth-of-type(7)>div:nth-of-type(5)>button:nth-of-type(2)`, 'button', '', {
+      id: 'model-indicator', 'aria-label': 'Tutor sem resposta. Modelo e esforço.',
+    }),
     linha(`${BASE_CHAT}>div:nth-of-type(7)>div:nth-of-type(5)>button:nth-of-type(3)`, 'button', '', {id: 'send', 'aria-label': 'Enviar mensagem'}),
   ];
 }
@@ -531,6 +607,47 @@ test('validador tutor-desligado: aceita convite, composer-hint e chip desligado;
   recusaComRecebidoEEsperado(
     () => def.validar(base, {lado: 'fiel', todas: [...base, linha('body>header', 'span', 'Simulado sintético B.7', {})]}),
     /B\.7/, 'tutor-desligado: recusa B.7 no despejo completo');
+});
+
+test('validador tutor-desligado-foco/ligar: aceita erro do OpenCode ausente com 3 botões sem connect; recusa ausências, troca, convite desligado e B.7', () => {
+  for (const nome of ['tutor-desligado-foco', 'tutor-desligado-ligar']) {
+    const def = TELAS[nome];
+    assert.ok(def, `tela ${nome} ausente`);
+    assert.equal(def.validar, validarErroOpenCodeAusente, `${nome}: usa validarErroOpenCodeAusente`);
+    const base = linhasErroOpenCode();
+    def.validar(base, {lado: 'fiel'});
+    def.validar(base, {lado: 'porte'});
+    validarErroOpenCodeAusente(base, {lado: 'fiel', tela: nome});
+    for (const id of ['state-opencode-install', 'state-log', 'state-tutor-settings']) {
+      recusaComRecebidoEEsperado(
+        () => def.validar(base.filter((l) => l.attrs?.id !== id), {lado: 'fiel'}),
+        new RegExp(id), `${nome}: recusa ausência de #${id}`);
+    }
+    recusaComRecebidoEEsperado(
+      () => def.validar(base.map((l) => (l.attrs?.id === 'state-log' ? {...l, attrs: {...l.attrs, title: 'Outro título'}} : l)), {lado: 'fiel'}),
+      /state-log|Abre o registro de erros da Summa/, `${nome}: recusa troca do title de #state-log`);
+    recusaComRecebidoEEsperado(
+      () => def.validar(base.map((l) => (l.attrs?.id === 'state-tutor-settings' ? {...l, texto: 'Configurações'} : l)), {lado: 'porte'}),
+      /state-tutor-settings|Configurações do tutor/, `${nome}: recusa troca do texto de #state-tutor-settings`);
+    recusaComRecebidoEEsperado(
+      () => def.validar([...base, linha(`${BASE_CHAT}>div:nth-of-type(4)>div:nth-of-type(2)>button:nth-of-type(4)`, 'button', 'Chamar o tutor', {id: 'connect', title: 'Liga o tutor desta sessão'})], {lado: 'fiel'}),
+      /connect|Chamar o tutor/, `${nome}: recusa #connect visível no estado de erro`);
+    recusaComRecebidoEEsperado(
+      () => def.validar([...base, linha(`${BASE_CHAT}>div:nth-of-type(4)>div:nth-of-type(1)>p:nth-of-type(3)`, 'p', 'O tutor está desligado.', {})], {lado: 'fiel'}),
+      /O tutor está desligado|desligado/, `${nome}: recusa convite do estado desligado`);
+    recusaComRecebidoEEsperado(
+      () => def.validar(base.map((l) => (l.attrs?.id === 'composer-field' ? {...l, attrs: {...l.attrs, placeholder: 'Ou escreva: o tutor liga para responder…'}} : l)), {lado: 'fiel'}),
+      /Pode ir escrevendo|placeholder/i, `${nome}: recusa placeholder do estado desligado`);
+    recusaComRecebidoEEsperado(
+      () => def.validar(base.map((l) => (l.attrs?.id === 'model-indicator' ? {...l, attrs: {...l.attrs, 'aria-label': 'Tutor desligado. Modelo e esforço.'}} : l)), {lado: 'porte'}),
+      /Tutor sem resposta|model-indicator/, `${nome}: recusa chip desligado`);
+    recusaComRecebidoEEsperado(
+      () => def.validar(base.filter((l) => l.attrs?.id !== 'send'), {lado: 'fiel'}),
+      /send|Enviar mensagem/, `${nome}: recusa ausência de #send`);
+    recusaComRecebidoEEsperado(
+      () => def.validar(base, {lado: 'fiel', todas: [...base, linha('body>header', 'span', 'Simulado sintético B.7', {})]}),
+      /B\.7/, `${nome}: recusa B.7 no despejo completo`);
+  }
 });
 
 test('validador tutor-mesa: aceita turno com markdown/KaTeX e chip ligado; recusa ausências, desligado e B.7', () => {

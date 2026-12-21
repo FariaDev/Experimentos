@@ -40,6 +40,8 @@ import setupVirgem1100 from './setup-virgem-1100.mjs';
 import sidechatChip from './sidechat-chip.mjs';
 import sidechatLateral from './sidechat-lateral.mjs';
 import tutorDesligado from './tutor-desligado.mjs';
+import tutorDesligadoFoco from './tutor-desligado-foco.mjs';
+import tutorDesligadoLigar from './tutor-desligado-ligar.mjs';
 import tutorLado from './tutor-lado.mjs';
 import tutorMesa from './tutor-mesa.mjs';
 import tutorSessao from './tutor-sessao.mjs';
@@ -85,6 +87,8 @@ export const TELAS = Object.freeze({
   'sidechat-chip': sidechatChip,
   'sidechat-lateral': sidechatLateral,
   'tutor-desligado': tutorDesligado,
+  'tutor-desligado-foco': tutorDesligadoFoco,
+  'tutor-desligado-ligar': tutorDesligadoLigar,
   'tutor-lado': tutorLado,
   'tutor-mesa': tutorMesa,
   'tutor-sessao': tutorSessao,

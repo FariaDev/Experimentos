@@ -6,12 +6,20 @@
    `validarSemMarcadoresB7` em `contexto.todas` (despejo completo). */
 import {INSTANTE_CONGELADO_MS} from '../semente-estado-travado.mjs';
 import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
+import {BOTOES_ERRO_OPENCODE, TEXTO_ERRO_TUTOR, TEXTO_OPENCODE_NAO_INSTALADO} from './tutor-apoio.mjs';
 
 const PERGUNTA = 'o que é limite?';
 const TEXTO_DESLIGADO = 'O tutor está desligado.';
 const TEXTO_VAZIO = 'Pergunte aqui.';
+const TEXTO_CHAMAR_TUTOR = 'Chamar o tutor';
 const HINT_DESLIGADO = 'Ou escreva: o tutor liga para responder…';
 const HINT_LIGADO = 'Pergunte…';
+/* Em `error`, `composerHint` devolve `composer.hint.calling`
+   (`tutorstate.core.js:551-569`; `pt-BR.json:526`), não o hint desligado.
+   O chip usa `indicator.hint.status` com `tutor.link.error`
+   (`pt-BR.json:1654,3075`). */
+const HINT_ERRO_OPENCODE = 'Pode ir escrevendo: vai assim que ele atender…';
+const CHIP_ERRO_OPENCODE = 'Tutor sem resposta. Modelo e esforço.';
 const CHIP_DESLIGADO = 'Tutor desligado. Modelo e esforço.';
 const MARCA_RESPOSTA = 'Limite de uma função';
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -107,6 +115,52 @@ export function validarDesligado(linhas, contexto = {}) {
   exigir(!!enviar && enviar.attrs?.['aria-label'] === 'Enviar mensagem', tela, lado,
     JSON.stringify(enviar?.attrs ?? null), '#send com aria-label "Enviar mensagem"');
   cabecalhoSessao(lista, tela, lado);
+  validarSemMarcadoresB7(contexto?.todas ?? lista, tela, lado);
+}
+
+/** Gestos `foco` e `Ligar` do tutor desligado (`tutor-desligado-foco` e
+ *  `tutor-desligado-ligar`): o connect recusa com `err.opencode.notFound` e a
+ *  coluna pinta `#tutor-state` em erro com os 3 botões do OpenCode ausente
+ *  (`tutorstate.core.js:474-535`), sem `#connect` nem o convite desligado;
+ *  composer mantém o hint de chamada e o chip fica "Tutor sem resposta". O
+ *  despejo não guarda `class`/`data-state`; a prova é id/texto/aria-label/title. */
+export function validarErroOpenCodeAusente(linhas, contexto = {}) {
+  const lista = listaDe(linhas);
+  const lado = contexto?.lado ?? '?';
+  const tela = String(contexto?.tela || 'tutor-desligado-foco/ligar');
+  exigir(lista.length > 0, tela, lado, 'despejo sem linhas no escopo #chat', 'o bloco do Tutor real (#chat)');
+  exigirEscopoChat(lista, tela, lado);
+  const bloco = porId(lista, 'tutor-state');
+  exigir(!!bloco && bloco.tag === 'div', tela, lado,
+    JSON.stringify({tag: bloco?.tag ?? null, attrs: bloco?.attrs ?? null}),
+    'div#tutor-state (estado de erro do OpenCode ausente) no #chat');
+  exigirTextos(lista, [TEXTO_ERRO_TUTOR, TEXTO_OPENCODE_NAO_INSTALADO], tela, lado);
+  for (const esperado of BOTOES_ERRO_OPENCODE) {
+    const botao = porId(lista, esperado.id);
+    exigir(!!botao && botao.tag === 'button' && String(botao.texto || '').trim() === esperado.texto
+      && botao.attrs?.title === esperado.title, tela, lado,
+    JSON.stringify({tag: botao?.tag ?? null, texto: botao?.texto ?? null, attrs: botao?.attrs ?? null}),
+    `button#${esperado.id} com o texto ${JSON.stringify(esperado.texto)} e title ${JSON.stringify(esperado.title)}`);
+  }
+  const connect = porId(lista, 'connect');
+  exigir(!connect, tela, lado,
+    JSON.stringify({tag: connect?.tag ?? null, texto: connect?.texto ?? null, attrs: connect?.attrs ?? null}),
+    'estado de erro sem #connect (sem o botão "Chamar o tutor" visível)');
+  for (const proibido of [TEXTO_DESLIGADO, TEXTO_CHAMAR_TUTOR]) {
+    exigir(!textoDe(lista).includes(proibido), tela, lado,
+      `o texto ${JSON.stringify(proibido)}`,
+      `estado de erro sem o texto ${JSON.stringify(proibido)} (convite desligado ausente)`);
+  }
+  const campo = porId(lista, 'composer-field');
+  exigir(!!campo && campo.attrs?.placeholder === HINT_ERRO_OPENCODE && campo.attrs?.['aria-label'] === 'Mensagem para o tutor',
+    tela, lado, JSON.stringify(campo?.attrs ?? null),
+    `#composer-field com placeholder ${JSON.stringify(HINT_ERRO_OPENCODE)} e aria-label "Mensagem para o tutor"`);
+  const chip = porId(lista, 'model-indicator');
+  exigir(!!chip && chip.attrs?.['aria-label'] === CHIP_ERRO_OPENCODE, tela, lado,
+    JSON.stringify(chip?.attrs ?? null), `chip #model-indicator com aria-label ${JSON.stringify(CHIP_ERRO_OPENCODE)}`);
+  const enviar = porId(lista, 'send');
+  exigir(!!enviar && enviar.attrs?.['aria-label'] === 'Enviar mensagem', tela, lado,
+    JSON.stringify(enviar?.attrs ?? null), '#send com aria-label "Enviar mensagem"');
   validarSemMarcadoresB7(contexto?.todas ?? lista, tela, lado);
 }
 
