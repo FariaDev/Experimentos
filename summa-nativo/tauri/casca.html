@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q=' 'wasm-unsafe-eval' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q=' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fIQNzwLqkOcSs/px9AUHr572t+cnJtp97TSEC9YUET8=' 'wasm-unsafe-eval' 'sha256-fIQNzwLqkOcSs/px9AUHr572t+cnJtp97TSEC9YUET8=' 'sha256-fIQNzwLqkOcSs/px9AUHr572t+cnJtp97TSEC9YUET8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -6981,8 +6981,9 @@ async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
    (`opencode-adapter.cjs:250-252`, `opencode-mcp.cjs:91-101`) e é feito no
    connect/preparo de cada conversa, antes do `POST /api/session`
    (`openSession`), e conferido antes de cada envio (`ensureMesaMcp`,
-   `opencode-mcp-recovery.cjs`). Aqui ficam o PUT + espera pelo `connected`,
-   a consulta GET e a religação com DELETE + PUT quando o MCP caiu. */
+   `opencode-mcp-recovery.cjs`). Aqui ficam a chamada host de registro, a
+   espera pelo `connected` pela consulta GET e a religação com `replace` quando
+   o MCP caiu; o DELETE/PUT executável acontece só no host. */
 
 
 const MCP_TIMEOUT_MS = 10000;
@@ -7146,22 +7147,19 @@ async function registrarMcpMesaNaPasta({
   registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
 }) {
   try {
-    const local = consultaDaPasta(pasta);
-    const registro = await invoke('casca_mesa_registro', {pasta});
-    if (!registro || !Array.isArray(registro.command) || !registro.environment || typeof registro.environment !== 'object') {
+    /* T1/S2-H: o corpo do PUT (command/environment) nasce e trafega só no
+       host; este renderer entrega exclusivamente pasta+replace ao comando de
+       alto nível. O polling de leitura continua no transporte porque não
+       executa nem muta nada além da consulta já permitida. */
+    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace});
+    if (!registro || typeof registro.status !== 'number' || typeof registro.connected !== 'boolean') {
       const recebido = registro && typeof registro === 'object'
-        ? {command: Array.isArray(registro.command) ? 'lista' : typeof registro.command, environment: typeof registro.environment}
+        ? {status: typeof registro.status, connected: typeof registro.connected}
         : registro;
-      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_registro; esperado {command: string[], environment: objeto}.`);
+      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_mcp_registrar; esperado {status: número, connected: boolean}.`);
     }
-    if (replace) await tutorHttp('DELETE', `/api/experimental/mcp/mesa${local}`).catch(() => null);
-    /* O corpo segue o `mesaMcpConfig` fiel: campos, ordem e valores, sem
-       `cwd`; a pasta da conversa vai só em `location[directory]` (`local`). */
-    const resposta = await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
-      config: {type: 'local', command: registro.command, environment: registro.environment, enabled: true, codemode: false},
-    }).catch(() => ({status: 0, payload: null}));
-    if (!resposta || resposta.status < 200 || resposta.status >= 300) {
-      const status = resposta?.status ? String(resposta.status) : 'sem resposta';
+    if (registro.status < 200 || registro.status >= 300) {
+      const status = String(registro.status);
       registrarChamada('mcpMesa', `MCP mesa não registrou na pasta da conversa: HTTP ${status}`);
       return {connected: false, status};
     }
@@ -7176,8 +7174,8 @@ async function registrarMcpMesaNaPasta({
 }
 
 /**
- * Confere o MCP `mesa` antes do envio e religa com DELETE + PUT quando caiu
- * (o `ensureMesaMcp` fiel); nunca lança.
+ * Confere o MCP `mesa` antes do envio e religa pelo comando host com
+ * `replace` quando caiu (o `ensureMesaMcp` fiel); nunca lança.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
  *   registrarReal?: (n: string, d: unknown) => void,
@@ -7196,6 +7194,162 @@ async function garantirMcpMesaNaPasta(deps) {
     registrarChamada('mcpMesa', `conferência do MCP mesa falhou: ${erro}`);
     return {connected: false, status: 'error'};
   }
+}
+
+/* Nome das ferramentas do SSE do tutor, separado do boot para ser provado em
+   Node: `session.tool.called` chega sem nome e o fallback `message.part.*`
+   segue a leitura da 1.5.3 (`opencode-events.cjs:271`). Ids não-string nunca
+   são convertidos — `String(objeto)` cunhava a chave falsa "[object Object]".
+   O id para no teto de 160 do `toolCallId` (`shim-boot.mjs:4199`); nomes
+   acima de 128 são ignorados sem descartar o id, porque a 1.5.3 não trunca
+   nomes e um fallback errado é pior que o nome real anterior. */
+
+const ID_FERRAMENTA_MAX = 160;
+const NOME_FERRAMENTA_MAX = 128;
+const IDS_AVISADOS_MAX = 256;
+
+/* O mesmo início pode chegar por `message.part.*` e `session.tool.called`;
+   a memória passada pelo chamador é a chave natural do conjunto, sem estado
+   global vazando entre testes ou sessões. */
+/** @type {WeakMap<Map<string, string>, Map<string, {nomeReal: boolean, temEntrada: boolean}>>} */
+const chamadasAvisadasPorMemoria = new WeakMap();
+
+/** @param {unknown} valor @returns {Record<string, unknown> | null} */
+function registroSseDe(valor) {
+  return valor && typeof valor === 'object' && !Array.isArray(valor)
+    ? /** @type {Record<string, unknown>} */ (valor)
+    : null;
+}
+
+/** @param {unknown} valor @returns {string} */
+function textoFerramentaSse(valor) {
+  return typeof valor === 'string' && valor !== '' ? valor : '';
+}
+
+/** Nome aceito na memória; fora do teto é ignorado, nunca truncado. @param {unknown} valor @returns {string} */
+function nomeFerramentaSse(valor) {
+  const texto = textoFerramentaSse(valor);
+  return texto.length <= NOME_FERRAMENTA_MAX ? texto : '';
+}
+
+/**
+ * Fonte normalizada do evento: `session.tool.*` usa o próprio `data`;
+ * `message.part.updated|delta` usa `data.part` (ou o próprio `data`, como o
+ * leitor fiel) e só quando a parte é de ferramenta.
+ * @param {unknown} quadro
+ * @returns {{fase: 'inicio' | 'chamada', fonte: Record<string, unknown>, nomeDaParte?: boolean, estado?: Record<string, unknown>} | null}
+ */
+function ferramentaDoQuadroSse(quadro) {
+  const envelope = registroSseDe(quadro);
+  if (!envelope || typeof envelope.type !== 'string') return null;
+  const dados = registroSseDe(envelope.data) || {};
+  if (envelope.type === 'session.tool.input.started') return {fase: 'inicio', fonte: dados, nomeDaParte: false};
+  if (envelope.type === 'session.tool.called') return {fase: 'chamada', fonte: dados};
+  if (envelope.type !== 'message.part.updated' && envelope.type !== 'message.part.delta') return null;
+  const parte = registroSseDe(dados.part) || dados;
+  if (parte.type !== 'tool') return null;
+  return {fase: 'inicio', fonte: parte, nomeDaParte: true, estado: registroSseDe(parte.state) || {}};
+}
+
+/** @param {Record<string, unknown>} parte @param {Record<string, unknown>} estado @returns {string} */
+function statusDaParte(parte, estado) {
+  const status = estado.status || parte.status;
+  return typeof status === 'string' ? status : '';
+}
+
+/** Mantém no máximo 256 ids, removendo o mais antigo primeiro. @param {Map<string, string>} nomesFerramentas */
+function podarNomesFerramentas(nomesFerramentas) {
+  if (nomesFerramentas.size <= 256) return;
+  const maisAntigo = nomesFerramentas.keys().next().value;
+  if (maisAntigo) nomesFerramentas.delete(maisAntigo);
+}
+
+/**
+ * Avisa uma vez por id nesta memória, mas permite reaviso se um quadro
+ * anterior chegou incompleto (`'tool'` ou `{}`) e o seguinte trouxe nome
+ * real ou entrada preenchida; duplicar a mesma invocação completa continua
+ * bloqueado para não fazer outra peça herdar o id.
+ * @param {Map<string, string>} nomesFerramentas
+ * @param {(nome: string, entrada: Record<string, unknown>, id: string) => void} aoChamada
+ * @param {string} nome @param {Record<string, unknown>} entrada @param {string} id
+ */
+function avisarChamadaUmaVez(nomesFerramentas, aoChamada, nome, entrada, id) {
+  let avisados = chamadasAvisadasPorMemoria.get(nomesFerramentas);
+  if (!avisados) {
+    avisados = new Map();
+    chamadasAvisadasPorMemoria.set(nomesFerramentas, avisados);
+  }
+  const nomeReal = nome !== 'tool';
+  const temEntrada = Object.keys(entrada).length > 0;
+  const anterior = avisados.get(id);
+  const melhoraNome = !anterior || (!anterior.nomeReal && nomeReal);
+  const melhoraEntrada = !anterior || (!anterior.temEntrada && temEntrada);
+  if (!melhoraNome && !melhoraEntrada) return;
+  avisados.set(id, {
+    nomeReal: Boolean(anterior?.nomeReal) || nomeReal,
+    temEntrada: Boolean(anterior?.temEntrada) || temEntrada,
+  });
+  if (avisados.size > IDS_AVISADOS_MAX) {
+    const maisAntigo = avisados.keys().next().value;
+    if (maisAntigo) avisados.delete(maisAntigo);
+  }
+  aoChamada(nome, entrada, id);
+}
+
+/** @param {{fase: 'inicio' | 'chamada', fonte: Record<string, unknown>, nomeDaParte?: boolean}} alvo @param {Record<string, unknown>} fonte @returns {string} */
+function nomeVistoDoAlvo(alvo, fonte) {
+  return alvo.nomeDaParte
+    ? nomeFerramentaSse(fonte.tool) || nomeFerramentaSse(fonte.name)
+    : nomeFerramentaSse(fonte.name) || nomeFerramentaSse(fonte.tool);
+}
+
+/** @param {Map<string, string>} nomesFerramentas @param {string} id @param {boolean} nomeDaParte @param {string} nomeVisto @returns {string} */
+function memorizarNomeFerramenta(nomesFerramentas, id, nomeDaParte, nomeVisto) {
+  const anterior = nomesFerramentas.get(id) || '';
+  const anteriorPreservado = nomeDaParte ? anterior : '';
+  const nome = nomeVisto || anteriorPreservado || 'tool';
+  nomesFerramentas.set(id, nome);
+  podarNomesFerramentas(nomesFerramentas);
+  return nome;
+}
+
+/** @param {Map<string, string>} nomesFerramentas @param {(nome: string, entrada: Record<string, unknown>, id: string) => void} aoChamada @param {Record<string, unknown>} fonte @param {Record<string, unknown>} estado @param {string} id @param {string} nome */
+function observarParteFerramenta(nomesFerramentas, aoChamada, fonte, estado, id, nome) {
+  const status = statusDaParte(fonte, estado);
+  if (status === 'completed' || status === 'error') {
+    nomesFerramentas.delete(id);
+    return;
+  }
+  if (status !== 'running' && status !== 'pending') return;
+  const entrada = registroSseDe(estado.input ?? fonte.input) || {};
+  avisarChamadaUmaVez(nomesFerramentas, aoChamada, nome, entrada, id);
+}
+
+/** @param {Map<string, string>} nomesFerramentas @param {(nome: string, entrada: Record<string, unknown>, id: string) => void} aoChamada @param {Record<string, unknown>} fonte @param {string} id */
+function observarChamadaDireta(nomesFerramentas, aoChamada, fonte, id) {
+  const nome = nomeFerramentaSse(fonte.name) || nomeFerramentaSse(fonte.tool) || nomesFerramentas.get(id) || '';
+  nomesFerramentas.delete(id);
+  if (!nome) return;
+  avisarChamadaUmaVez(nomesFerramentas, aoChamada, nome, registroSseDe(fonte.input) || {}, id);
+}
+
+/**
+ * Atualiza a memória id → nome e avisa a chamada consumida. Em parte de
+ * ferramenta, `running`/`pending` já é a chamada da 1.5.3; `completed`/`error`
+ * encerra o id para que a memória não cresça com parte final repetida.
+ * @param {unknown} quadro quadro SSE `{type,data}`
+ * @param {Map<string, string>} nomesFerramentas memória id → nome
+ * @param {(nome: string, entrada: Record<string, unknown>, id: string) => void} aoChamada
+ */
+function observarFerramentaTutorSse(quadro, nomesFerramentas, aoChamada) {
+  const alvo = ferramentaDoQuadroSse(quadro);
+  if (!alvo) return;
+  const {fonte} = alvo;
+  const id = alvo.nomeDaParte === true ? fonte.id || fonte.callID : fonte.id;
+  if (typeof id !== 'string' || id === '' || id.length > ID_FERRAMENTA_MAX) return;
+  if (alvo.fase !== 'inicio') return observarChamadaDireta(nomesFerramentas, aoChamada, fonte, id);
+  const nome = memorizarNomeFerramenta(nomesFerramentas, id, alvo.nomeDaParte === true, nomeVistoDoAlvo(alvo, fonte));
+  if (alvo.nomeDaParte === true) observarParteFerramenta(nomesFerramentas, aoChamada, fonte, alvo.estado || {}, id, nome);
 }
 
 /* Utilitários de UUID das sessões do tutor.
@@ -10508,16 +10662,35 @@ function criarMetodosConfig(deps) {
   }
 
   /**
-   * Um diálogo de arquivo/pasta pela costura única do Rust.
+   * Um diálogo de arquivo/pasta pela costura única do Rust. `campo` identifica
+   * ao host qual executável o seletor entregou (sem ele, o Rust não lembra o
+   * caminho — a regra fail-closed do S1-A).
    * @param {'pdf' | 'pasta' | 'xopp' | 'executavel'} tipo
    * @param {string} titulo
+   * @param {string} [campo]
    * @returns {Promise<string | null>}
    */
-  async function invocarEscolha(tipo, titulo) {
-    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo}));
+  async function invocarEscolha(tipo, titulo, campo) {
+    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo, ...(campo ? {campo} : {})}));
     const caminho = resposta && typeof resposta.caminho === 'string' ? resposta.caminho : null;
     deps.registrarReal(`escolher:${tipo}`, resposta?.nativo === true ? 'painel nativo' : (caminho ? 'costura de prova' : 'cancelado'));
     return caminho;
+  }
+
+  /**
+   * O objeto realmente gravado pelo Rust. Harnesses antigos devolviam
+   * `undefined`/`{ok:true}` no invoke falso; neles vale o objeto enviado.
+   * @param {unknown} retorno
+   * @param {Record<string, any>} enviada
+   * @returns {Record<string, any>}
+   */
+  function configGravadaEfetiva(retorno, enviada) {
+    const registro = retorno && typeof retorno === 'object' && !Array.isArray(retorno)
+      ? /** @type {Record<string, any>} */ (retorno)
+      : null;
+    const pareceConfig = !!registro && typeof registro.vaultPath === 'string'
+      && typeof registro.runtimePath === 'string' && Array.isArray(registro.courses);
+    return pareceConfig ? registro : enviada;
   }
 
   /**
@@ -10575,6 +10748,7 @@ function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
+      let gravadaConfig;
       const normalizada = normalizarConfig(recebida, {
         guardada: configGuardada,
         entregues: executaveisEntregues,
@@ -10600,7 +10774,7 @@ function criarMetodosConfig(deps) {
         entregues: executaveisEntregues,
       });
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
+        gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
@@ -10613,18 +10787,19 @@ function criarMetodosConfig(deps) {
       /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
       registrarLogFiel('config', 'info', 'configurações salvas');
       const anterior = configGuardada;
-      const mudouOpenCode = salva.opencodePath !== anterior?.opencodePath;
-      configGuardada = salva;
+      const efetiva = configGravadaEfetiva(gravadaConfig, salva);
+      const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
+      configGuardada = efetiva;
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
          depois de gravar. */
-      atualizarCursosVivos(salva, plataforma);
+      atualizarCursosVivos(efetiva, plataforma);
       /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
          config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
       if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('configuração salva');
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(salva, mudouOpenCode);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(efetiva, mudouOpenCode);
       return construirDadosIniciais();
     }),
     switchCourse: async (/** @type {any} */ id) => {
@@ -10770,7 +10945,7 @@ function criarMetodosConfig(deps) {
       if (tipo !== 'xournal' && tipo !== 'opencode') {
         throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
       }
-      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo));
+      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo), tipo);
       if (caminho) {
         const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
         if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());
@@ -10796,13 +10971,14 @@ function criarMetodosConfig(deps) {
         {...base, desk: {...base.desk, calculator: visivel === true}},
         {guardada: base, entregues: executaveisEntregues},
       );
+      let gravada;
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+        gravada = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
         deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
-      configGuardada = normalizada;
+      configGuardada = configGravadaEfetiva(gravada, normalizada);
     },
     badge: async (/** @type {any} */ total) => {
       deps.registrarReal('badge', String(total));
@@ -10905,11 +11081,12 @@ function criarMetodosConfig(deps) {
     if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
     const next = normalizarConfig({...base, courses: [...(Array.isArray(base.courses) ? base.courses : []), curso]}, {guardada: base});
-    await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
-    configGuardada = next;
+    const gravada = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
+    const efetiva = configGravadaEfetiva(gravada, next);
+    configGuardada = efetiva;
     await atualizarVaultExiste();
-    atualizarCursosVivos(next, plataformaConfig());
-    return next;
+    atualizarCursosVivos(efetiva, plataformaConfig());
+    return efetiva;
   };
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
@@ -11438,7 +11615,7 @@ function criarMetodosProvedores(deps) {
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
-          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave}, 30000);
+          const resposta = await tutorHttp('POST', `/api/integration/${encodeURIComponent(id)}/connect/key`, {key: chave}, 30000);
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
@@ -11481,7 +11658,7 @@ function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviderLoginStatus', id);
       try {
-        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
+        const resposta = await tutorHttp('GET', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         if (resposta.status === 404) {
           await removerTentativaOAuth(id);
           return {status: 'expired'};
@@ -11509,7 +11686,7 @@ function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: false, outcome: 'expired'};
       if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
       try {
-        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
+        const resposta = await tutorHttp('POST', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         await removerTentativaOAuth(id);
         /* opencode-providers-host.cjs:243: código OAuth concluído vai ao log fiel. */
@@ -11538,7 +11715,7 @@ function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: true};
       await removerTentativaOAuth(id);
       try {
-        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
+        await tutorHttp('DELETE', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         /* opencode-providers-host.cjs:275: cancelamento confirmado vai ao log fiel. */
         registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelado`);
       } catch (erro) {
@@ -19774,6 +19951,24 @@ function verificarRoteiro(peca, entradas, idioma) {
   return resultado.passos;
 }
 
+/**
+ * URL de um documento `mesa-activity` na plataforma do porte. No Windows o
+ * wry/WebView2 intercepta `http(s)://mesa-activity.<host>` e reverte o pedido
+ * ao protocolo customizado (`wry custom_protocol_workaround`): navegações de
+ * iframe criadas depois do boot precisam nascer já nessa forma; nos outros
+ * sistemas o esquema customizado é usado direto.
+ * @param {string} id id interno já validado/mintado pelo porte
+ * @param {number} versao revisão do documento
+ * @param {string} plataforma plataforma no formato Node (`win32`, `darwin`, `linux`)
+ * @returns {string} URL navegável do documento
+ * @example urlDocumentoMesaActivity('act-a1', 1, 'win32') // 'http://mesa-activity.act-a1--v1/index.html'
+ */
+function urlDocumentoMesaActivity(id, versao, plataforma) {
+  const host = `${id}--v${versao}`;
+  const url = `mesa-activity://${host}/index.html`;
+  return plataforma === 'win32' ? url.replace('mesa-activity://', 'http://mesa-activity.') : url;
+}
+
 /** Métodos do runtime de peças com idioma injetado. */
 function criarMetodosPeca(deps = {}) {
   const idioma = () => (deps.idioma?.() === 'en' ? 'en' : 'pt-BR');
@@ -20873,7 +21068,7 @@ async function fundoPdfAusenteCaderno(pageXml, notebookDir, deps) {
 /**
  * Lê uma página do `.xopp` conhecido (porta de `readNotebookPage`).
  * @param {{caminho?: unknown, pagina?: unknown}} args
- * @param {{conhecidos: () => string[], realpath: (p: string) => Promise<string | null>, lerBytes: (file: string) => Promise<Uint8Array>, gunzip: (bytes: Uint8Array) => Promise<string>, statArquivo: (p: string) => Promise<{tamanho: number, ehArquivo: boolean} | null>, arquivoExiste: (p: string) => Promise<boolean>, pdfAuthorize?: (file: string) => Promise<string | null>, exportarPagina: (pedido: {xml: string, file: string, pagina: number, anexos: Array<{source: string, filename: string}>}) => Promise<string>, idioma?: () => string}} deps
+ * @param {{conhecidos: () => string[], realpath: (p: string) => Promise<string | null>, lerBytes: (file: string) => Promise<Uint8Array>, gunzip: (bytes: Uint8Array) => Promise<string>, statArquivo: (p: string) => Promise<{tamanho: number, ehArquivo: boolean} | null>, arquivoExiste: (p: string) => Promise<boolean>, pdfAuthorize?: (file: string) => Promise<string | null>, exportarPagina: (pedido: {xml: string, file: string, pagina: number, anexos: Array<{source: string, filename: string}>}) => Promise<{png: string, backgroundIgnored?: boolean}>, idioma?: () => string}} deps
  */
 async function lerPaginaCaderno(args, deps) {
   const msg = MSG_CADERNO[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'] || MSG_CADERNO['pt-BR'];
@@ -20896,7 +21091,12 @@ async function lerPaginaCaderno(args, deps) {
   let bytes;
   try {
     bytes = await deps.lerBytes(file);
-  } catch {
+  } catch (erro) {
+    const texto = String(erro instanceof Error ? erro.message : erro || '');
+    if (texto.startsWith('ler_xopp: [zipUnsupported]')) throw Error(msg.zip(base));
+    if (texto.startsWith('ler_xopp: [tooLarge]')) throw Error(msg.tooLarge(base));
+    if (texto.startsWith('ler_xopp: [doctype]')) throw Error(msg.doctype(base));
+    if (texto.startsWith('ler_xopp: [badFormat]')) throw Error(msg.badFormat(base));
     throw Error(msg.notFound(base));
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -20919,16 +21119,17 @@ async function lerPaginaCaderno(args, deps) {
   if (pages.length === 0) throw Error(msg.noPages(base));
   if (pagina > pages.length) throw Error(msg.pageMissing('', pagina, pages.length));
   const pageXml = pages[pagina - 1];
-  const saneado = await higienizarFundosCaderno(xml, {
-    notebookPath: file,
-    realpath: deps.realpath,
-    pdfAuthorize: deps.pdfAuthorize,
-    arquivoExiste: deps.arquivoExiste,
-    statArquivo: deps.statArquivo,
-  });
+  /* A cópia exportada é relida e higienizada no host a partir de `file`; o
+     renderer passa o XML cru só por compatibilidade de IPC. Refazer a
+     higienização aqui esconderia o `backgroundIgnored` real calculado sobre a
+     cópia canônica (achado MÉDIO da revisão S1-A+B+C). */
   let image;
+  let backgroundIgnored = false;
   try {
-    image = await deps.exportarPagina({xml: saneado.xml, file, pagina, anexos: saneado.attachCopies});
+    const exportado = await deps.exportarPagina({xml, file, pagina, anexos: []});
+    if (!exportado || typeof exportado.png !== 'string') throw Error('retorno de exportação inválido');
+    image = exportado.png;
+    backgroundIgnored = exportado.backgroundIgnored === true;
   } catch (erro) {
     if (erro instanceof Error && /mesa-ler-caderno-erro:/.test(erro.message)) throw erro;
     throw Error(msg.readFailed());
@@ -20941,7 +21142,7 @@ async function lerPaginaCaderno(args, deps) {
   return {
     file: base, page: pagina, total: pages.length,
     text: textosDoXmlCaderno(pageXml), latex: latexDoXmlCaderno(pageXml),
-    missingPdf, backgroundIgnored: saneado.backgroundIgnored, image,
+    missingPdf, backgroundIgnored, image,
   };
 }
 
@@ -36822,7 +37023,7 @@ function criarComponentesAtualizador(deps) {
       manual, testMode: fatos.testMode === true, systemNode: fatos.systemNode === true,
       platform: fatos.platform,
       opencodeVersion: String(opencode.versao || ''), opencodeFound: opencode.encontrado === true,
-      lerVersaoXournal: async (alvo) => String(await deps.invoke('casca_xournal_versao', {alvo}) || ''),
+      lerVersaoXournal: async () => String(await deps.invoke('casca_xournal_versao') || ''),
       buscarLocalizacaoUltima: async () => String(await deps.invoke('casca_xournal_ultima_pagina') || ''),
       buscarJsonUltima: buscarJsonCompartilhado,
       gravarUltima: fatos.gravarUltima,
@@ -40324,7 +40525,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
      vem do File do preload) e os pickers irmãos (pdf-host.cjs:18,
      livros-host.cjs:113) abrem sem `title` — o fallback do porte segue
      o padrão do SO, como eles. */
-  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: ''});
+  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: '', campo: 'chat'});
   const caminho = escolha?.caminho;
   if (typeof caminho !== 'string' || !caminho) {
     throw new Error('Solte uma imagem ou um PDF deste computador.');
@@ -42604,7 +42805,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
-  lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho})),
+  lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'chat-contar'})),
   codificarB64: bytesParaBase64,
   gravarMaterial: (/** @type {any} */ pedido) => invoke('casca_free_material_gravar', {
     dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, nome: pedido.nome, base64: pedido.base64,
@@ -43538,7 +43739,12 @@ async function lerResumeDoPayload(dados) {
   const permitidos = new Set(bibliotecaParaRetomada());
   const pages = (Array.isArray(bruto.pages) ? bruto.pages : [])
     .filter((/** @type {any} */ ref) => permitidos.has(ref?.path));
-  const xopp = typeof bruto.xopp === 'string' && conjuntoXopp.tem(bruto.xopp) ? bruto.xopp : '';
+  /* O host (`retomada.rs`) já filtrou e reconcedeu o xopp do resume.json
+     validado; autorizar aqui só reflete a fronteira do host no renderer,
+     mantendo o "Retomar" com caderno depois de reabrir a mesa. */
+  const xoppBruto = typeof bruto.xopp === 'string' ? bruto.xopp : '';
+  if (xoppBruto) await conjuntoXopp.autorizar(xoppBruto);
+  const xopp = xoppBruto && conjuntoXopp.tem(xoppBruto) ? xoppBruto : '';
   return {...bruto, xopp, pages};
 }
 
@@ -43972,17 +44178,22 @@ function hashParamsPeca(raw) {
   try { return obterPeca12().montarPayloadPeca(raw).paramsHash; } catch { return ''; }
 }
 
-/** Observa `session.tool.called` do SSE para `criar_atividade`/`criar_peca`. */
+/* Nome das ferramentas visto em `session.tool.input.started`: no contrato SSE
+   do OpenCode, `session.tool.called` traz só `id`/`input`; a 1.5.3 recompõe o
+   nome pelo id (`opencode-events.cjs:145-190`) antes de alimentar o livro de
+   atividades. Sem esta memória o hash nunca casa e o porte cunha o fallback
+   `opencode-mcp:…` medido na R4-12 Linux. */
+/** @type {Map<string, string>} */
+const nomesFerramentasTutorSse = new Map();
+
+/** Observa o par `input.started`/`tool.called` do SSE para `criar_atividade`/`criar_peca`. */
 function observarChamadaAtividadeSse(quadro) {
-  if (!quadro || quadro.type !== 'session.tool.called') return;
-  const dados = quadro.data && typeof quadro.data === 'object' ? quadro.data : {};
-  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(String(dados.name || ''));
-  if (!ferramenta) return;
-  const id = String(dados.id || '');
-  if (!id) return;
-  const args = dados.input && typeof dados.input === 'object' ? dados.input : {};
-  const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
-  chamadasAtividadeTutor.observar(hash, id);
+  observarFerramentaTutorSse(quadro, nomesFerramentasTutorSse, (nome, args, id) => {
+    const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(nome);
+    if (!ferramenta) return;
+    const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
+    chamadasAtividadeTutor.observar(hash, id);
+  });
 }
 
 /** Resolve o `toolCallId` da chamada MCP: o do pedido ou o reivindicado do SSE. */
@@ -44272,15 +44483,11 @@ async function executarPedidoMesa(pedido) {
     }
   }
   if (pedido.kind === 'pdf-page') {
-    /* DECISÃO B.11 nº 10 (fatia 12): autoriza no resolver Rust (espelho de
-       `resolveTutorPdf`), lê os bytes pelo `ler_pdf` existente e extrai o
-       texto/páginas pelo pdf.js da janela (pdfpagina-shim). */
+    /* S1-B: o host deriva biblioteca e exatos (avulsos + chatpdf da sessão);
+       o renderer só envia caminho e sessão corrente. */
     const resolvido = await invoke('casca_pdf_resolver', {
       caminho: String(plano.path || ''),
-      biblioteca: bibliotecasPdf12(),
-      /* R4: os anexados pela bandeja desta sessão leem como `exact`
-         (o `grants.exact` do `resolveTutorPdfArg` fiel). */
-      exatos: await concedidosChatPdf12(),
+      sessao: sessaoB7(),
     });
     statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
@@ -44406,14 +44613,16 @@ async function lerPaginaCadernoComMundo(caminho, pagina) {
       arquivoExiste: async (p) => (await statExecutor12(p)) !== null,
       pdfAuthorize: pdfAutorizarExecutor12,
       exportarPagina: async ({xml, file, pagina: paginaExportada, anexos}) => {
-        const png = await invoke('casca_caderno_exportar', {
+        const exportado = await invoke('casca_caderno_exportar', {
           xml, pagina: paginaExportada,
           xournalPath: await xournalPathExecutor12(),
           anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
-          nomeBase: String(file).split('/').pop() || 'caderno.xopp',
+          nomeBase: nomeBaseCaderno12(file),
           idioma: idioma12,
+          caminho: file,
+          sessao: sessaoB7(),
         });
-        return String(png || '');
+        return {png: String(exportado?.png || ''), backgroundIgnored: exportado?.backgroundIgnored === true};
       },
       idioma: () => idioma12,
     },
@@ -44473,59 +44682,24 @@ async function montarDepsCaderno() {
 /**
  * @param {any} pedido página a exportar ({xml, file, pagina, anexos})
  * @param {string} idioma12 idioma do conversor
- * @returns {Promise<string>} PNG em base64
+ * @returns {Promise<{png: string, backgroundIgnored: boolean}>} PNG em base64 e recusa real do host
  */
 async function exportarPaginaCaderno12(pedido, idioma12) {
-  const png = await invoke('casca_caderno_exportar', {
+  const exportado = await invoke('casca_caderno_exportar', {
     xml: pedido.xml, pagina: pedido.pagina,
     xournalPath: await xournalPathExecutor12(),
     anexos: pedido.anexos.map((/** @type {any} */ a) => ({de: a.source, para: a.filename})),
-    nomeBase: String(pedido.file).split('/').pop() || 'caderno.xopp',
+    nomeBase: nomeBaseCaderno12(pedido.file),
     idioma: idioma12,
+    caminho: pedido.file,
+    sessao: sessaoB7(),
   });
-  return String(png || '');
+  return {png: String(exportado?.png || ''), backgroundIgnored: exportado?.backgroundIgnored === true};
 }
 
-/**
- * Os `exact` do resolver do tutor: concessões `attachChatPDF` da sessão
- * (R4) + avulsos do leitor (P0) — o `pdfGrants.resolveArgs(chatGrants)`
- * fiel soma os dois (`exact: [...singles, ...chat]`). Avulso vale só por
- * inteiro, nunca a pasta. Falha de leitura do chat vira lista vazia
- * (o resolver segue com a biblioteca e os avulsos).
- * @returns {Promise<string[]>} caminhos concedidos por inteiro
- */
-async function concedidosChatPdf12() {
-  let doChat = [];
-  try {
-    const lista = await invoke('casca_chat_pdf_concedidos', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
-    });
-    doChat = Array.isArray(lista) ? lista.filter((/** @type {any} */ x) => typeof x === 'string') : [];
-  } catch {
-    doChat = [];
-  }
-  return [...new Set([...concessoesLeitor.avulsos(), ...doChat])];
-}
-
-/** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
-function bibliotecasPdf12() {
-  const lista = [];
-  const pdfs = estadoEmMemoria.pdfs;
-  if (Array.isArray(pdfs)) {
-    for (const entrada of pdfs) {
-      const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
-      if (typeof caminho === 'string' && caminho) lista.push(caminho);
-    }
-  }
-  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) lista.push(configCasca.pdf);
-  const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
-  if (dir) {
-    for (const entrada of caminhosLivroB7) {
-      const id = entrada.startsWith('livro:') ? entrada.slice(6) : '';
-      if (/^[0-9a-f]{64}$/.test(id)) lista.push(`${dir}/livros/${id}/livro.pdf`);
-    }
-  }
-  return lista;
+/** Nome final do `.xopp` mesmo com separador Windows (`C:\pasta\a.xopp`). */
+function nomeBaseCaderno12(file) {
+  return String(file).split(/[/\\]/).pop() || 'caderno.xopp';
 }
 
 let pdfjsExecutorCache = null;
@@ -44555,7 +44729,7 @@ function urlsPdfjsExecutor() {
  * (páginas `{page,text}`, texto colapsado e título dos metadados). */
 async function lerTextoPdfBusca(caminho) {
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'tutor', sessao: sessaoB7()}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const doc = await loading.promise;
@@ -44589,7 +44763,7 @@ async function contarPaginasChatPdf(caminho) {
   const costura = globalThis.__summaContarPaginasPdf;
   if (typeof costura === 'function') return await costura(caminho);
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'chat-contar'}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const documento = await loading.promise;
@@ -44605,7 +44779,7 @@ async function contarPaginasChatPdf(caminho) {
 /** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
 async function renderizarPaginaExecutor({file, page, girar, recorte, ampliar, marcas}) {
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const doc = await loading.promise;
@@ -44627,7 +44801,7 @@ function obterLeitorPdf12() {
   if (!leitorPdf12) {
     leitorPdf12 = criarLeitorPaginasPdf({
       carregarPdfjs: carregarPdfjsExecutor,
-      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file})),
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()})),
       statArquivo: (file) => statPdf12.get(file) || null,
       renderPage: renderizarPaginaExecutor,
       urlsPdfjs: urlsPdfjsExecutor(),
@@ -44662,8 +44836,8 @@ async function statExecutor12(caminho) {
 async function pdfAutorizarExecutor12(resolvido) {
   try {
     const resposta = await invoke('casca_pdf_resolver', {
-      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(),
-      exatos: await concedidosChatPdf12(),
+      caminho: String(resolvido || ''),
+      sessao: sessaoB7(),
     });
     return resposta?.caminho || null;
   } catch {
@@ -44690,7 +44864,8 @@ async function xournalPathExecutor12() {
  * o CSP da casca bloqueia o `new Function` local (e o script inline de um
  * `srcdoc`), então — como a janela oculta sandboxada da fiel — a gravação
  * dupla roda num documento de análise servido pelo protocolo
- * `mesa-activity://` (lib inline, roteiro como código literal) e volta por
+ * `mesa-activity` na origem da plataforma (no Windows, o host de workaround
+ * do WebView2; lib inline, roteiro como código literal) e volta por
  * postMessage. O documento temporário é gravado pelo comando do card
  * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
  * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
@@ -44758,7 +44933,7 @@ async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
         resolve(dados.payload);
       };
       window.addEventListener('message', aoReceber);
-      quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+      quadro.src = urlDocumentoMesaActivity(idAnalise, 1, plataformaAtual());
       (document.body || document.documentElement).appendChild(quadro);
     }).finally(() => quadro.remove());
     if (resultado?.erro) {
@@ -45819,13 +45994,14 @@ const deskReal = {
     if (!caminho) {
       throw new Error('Solte um arquivo PDF local neste leitor.');
     }
-    const validado = await invoke('casca_pdf_soltado_validar', {caminho});
+    const emLivre = estadoEmMemoria.courseId === ID_LIVRE;
+    const validado = await invoke('casca_pdf_soltado_validar', {caminho, promoverLeitor: !emLivre});
     const caminhoValidado = validado?.path || caminho;
-    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39): soltar
-       na mesa livre importa o PDF como material gerenciado da sessão,
-       foca no painel pedido e devolve o `initialData`; fora do Livre,
-       concede como avulso no ato (P0 do editor). */
-    if (estadoEmMemoria.courseId === ID_LIVRE) {
+    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39 + pdf-host.cjs:49):
+       soltar na mesa livre importa o PDF como material gerenciado da sessão,
+       foca no painel pedido e devolve o `initialData` sem promover o original
+       para `avulsos_pdf`; fora do Livre, concede como avulso no ato (P0 do editor). */
+    if (emLivre) {
       const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
       await focarEPersistirMaterialLivre(importado.material ?? importado, indicePainel);
       await reiniciarConcessoesLeitor();
@@ -46040,7 +46216,7 @@ const deskReal = {
     const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
     if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
     try {
-      await invoke('casca_abrir_caminho', {caminho: alvo});
+      await invoke('casca_abrir_caminho');
     } catch (erro) {
       registrarChamada('openXournal', `falha ao abrir ${alvo}: ${String(erro).slice(0, 80)}`);
       throw new Error(`Não foi possível abrir o Xournal++ (${String(erro).slice(0, 60)}). O caminho nas Configurações deve apontar para o executável do Xournal++; recebido ${alvo}.`);
