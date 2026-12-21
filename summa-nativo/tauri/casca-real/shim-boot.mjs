@@ -2997,6 +2997,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   conferirPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_conferir', {token}),
   devolverPalcoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_devolver', {token}),
   esquecerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_esquecer', {token}),
+  listarPlanosPromocao: () => invoke('casca_livre_promover_listar'),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),

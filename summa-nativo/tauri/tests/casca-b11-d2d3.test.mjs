@@ -237,6 +237,16 @@ function discoFalsoD2D3() {
       disco.esquecidos.push(token);
       disco.planos.delete(token);
     },
+    listarPlanosPromocao: async () => [...disco.planos.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([token, plano]) => (plano && plano.invalido === true
+        ? {token, invalido: true}
+        : {
+            token,
+            status: plano.status,
+            palco: disco.palcos.has(plano.stagingPath),
+            pasta: disco.pastas.has(plano.folderPath),
+          })),
     abrirDiario: async ({token, arquivos, registro}) => {
       for (const arquivo of arquivos) {
         assert.deepEqual(Object.keys(arquivo), ['rotulo'], 'abrirDiario só recebe rótulo (sem caminho)');
@@ -1182,4 +1192,153 @@ test('D3: rollback que limpa promotion esquece o plano host pelo token do host',
   assert.equal(cena.disco.planos.has(token), false, 'plano host removido ao limpar promotion');
   assert.equal(cena.disco.palcos.size, 0);
   assert.equal(cena.sessoes.buscar('s1').promotion, null);
+});
+
+test('F6b boot: plano host órfão prepared com palco é desfeito e esquecido; sem palco é limpo', async () => {
+  const tokenComPalco = 'a1'.repeat(12);
+  const tokenSemPalco = 'b2'.repeat(12);
+  const cena = montarD2D3();
+  const planoComPalco = await planoNoPalco(cena, tokenComPalco, 'ComPalco');
+  const planoSemPalco = await planoNoPalco(cena, tokenSemPalco, 'SemPalco');
+  cena.disco.palcos.delete(planoSemPalco.stagingPath);
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.palcos.has(planoComPalco.stagingPath), false);
+  assert.equal(cena.disco.planos.size, 0);
+  assert.deepEqual(cena.disco.esquecidos, [tokenComPalco, tokenSemPalco]);
+  assert.equal(cena.disco.ordem.filter((passo) => passo === 'desfazer').length, 1);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `plano de promoção órfão ${tokenComPalco} desfeito`},
+    {area: 'free', level: 'info', msg: `plano de promoção órfão ${tokenSemPalco} limpo`},
+  ]);
+});
+
+test('F6b boot: plano host órfão em conflito ou promoted é preservado e logado', async () => {
+  const cena = montarD2D3();
+  const tokenPasta = 'c1'.repeat(12);
+  const tokenAmbos = 'c2'.repeat(12);
+  const tokenCommitting = 'c3'.repeat(12);
+  const tokenPromoted = 'c4'.repeat(12);
+  const planoPasta = await planoNoPalco(cena, tokenPasta, 'SoPasta');
+  cena.disco.palcos.delete(planoPasta.stagingPath);
+  cena.disco.pastas.set(planoPasta.folderPath, ['do aluno']);
+  const planoAmbos = await planoNoPalco(cena, tokenAmbos, 'Ambos');
+  cena.disco.pastas.set(planoAmbos.folderPath, ['do aluno']);
+  const planoCommitting = await planoNoPalco(cena, tokenCommitting, 'Committing');
+  cena.disco.planos.get(tokenCommitting).status = 'committing';
+  cena.disco.palcos.delete(planoCommitting.stagingPath);
+  cena.disco.pastas.set(planoCommitting.folderPath, []);
+  const planoPromoted = await planoNoPalco(cena, tokenPromoted, 'Promoted');
+  cena.disco.planos.get(tokenPromoted).status = 'promoted';
+  cena.disco.palcos.delete(planoPromoted.stagingPath);
+  cena.disco.pastas.set(planoPromoted.folderPath, []);
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.planos.size, 4, 'nenhum plano em conflito é esquecido');
+  assert.deepEqual(cena.disco.esquecidos, []);
+  assert.equal(cena.disco.ordem.includes('desfazer'), false);
+  assert.equal(cena.disco.palcos.has(planoAmbos.stagingPath), true);
+  assert.deepEqual(cena.disco.pastas.get(planoPasta.folderPath), ['do aluno']);
+  assert.deepEqual(cena.disco.logs, [tokenPasta, tokenAmbos, tokenCommitting, tokenPromoted].map((token) => ({
+    area: 'free', level: 'info', msg: `plano de promoção órfão ${token} em conflito; preservado`,
+  })));
+});
+
+test('F6b boot: plano host órfão inválido é preservado e logado sem tocar disco', async () => {
+  const tokenInvalido = 'd1'.repeat(12);
+  const tokenMalformado = 'd2'.repeat(12);
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      listarPlanosPromocao: async () => [
+        {token: tokenInvalido, invalido: true},
+        {token: tokenMalformado, status: 'prepared'},
+      ],
+    },
+  });
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.deepEqual(cena.disco.esquecidos, []);
+  assert.equal(cena.disco.ordem.includes('desfazer'), false);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `plano de promoção ${tokenInvalido} inválido; preservado`},
+    {area: 'free', level: 'info', msg: `plano de promoção ${tokenMalformado} inválido; preservado`},
+  ]);
+});
+
+test('F6b boot: token referenciado por sessão promovida ou diário inválido não é tocado pela varredura', async () => {
+  const tokenSessao = 'e1'.repeat(12);
+  const tokenDiario = 'e2'.repeat(12);
+  const tokenOrfao = 'e3'.repeat(12);
+  const cena = montarD2D3();
+  const planoOrfao = await planoNoPalco(cena, tokenOrfao, 'Orfa');
+  const planoSessao = await planoNoPalco(cena, tokenSessao, 'Promovida');
+  const planoDiario = await planoNoPalco(cena, tokenDiario, 'Diario');
+  const registro = cena.sessoes.buscar('s1');
+  cena.sessoes.gravarRegistro(registro, {
+    promotion: {...planoSessao, status: 'promoted', stagingPath: '', courseId: 'curso-novo-1', courseName: 'Física Nova'},
+  }, registro.rev);
+  cena.disco.planos.get(tokenSessao).status = 'promoted';
+  cena.disco.palcos.delete(planoSessao.stagingPath);
+  cena.disco.pastas.set(planoSessao.folderPath, []);
+  const listarBase = cena.deps.listarDiarios;
+  cena.deps.listarDiarios = async () => [{token: tokenDiario, invalido: true}, ...(await listarBase())];
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.planos.has(tokenSessao), true, 'promovida referenciada fica intacta');
+  assert.equal(cena.disco.planos.has(tokenDiario), true, 'diário inválido preserva o plano do token');
+  assert.equal(cena.disco.planos.has(tokenOrfao), false, 'órfão sem referência é limpo');
+  assert.equal(cena.disco.palcos.has(planoOrfao.stagingPath), false);
+  assert.equal(cena.disco.palcos.has(planoDiario.stagingPath), true);
+  assert.deepEqual(cena.disco.esquecidos, [tokenOrfao]);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `diário ${tokenDiario} inválido; preservado`},
+    {area: 'free', level: 'info', msg: `plano de promoção órfão ${tokenOrfao} desfeito`},
+  ]);
+});
+
+test('F6b boot: falha ao desfazer plano órfão preserva plano e palco com log', async () => {
+  const token = 'f1'.repeat(12);
+  const cena = montarD2D3({
+    sobrescreverDeps: {desfazerPromocaoDisco: async () => { throw new Error('palco preso'); }},
+  });
+  const plano = await planoNoPalco(cena, token);
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.planos.has(token), true);
+  assert.equal(cena.disco.palcos.has(plano.stagingPath), true);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `plano de promoção órfão ${token} preservado: palco preso`},
+  ]);
+});
+
+test('F6b lifecycle: falha ao gravar o registro da promoção desfaz palco e plano host', async () => {
+  let gravacoes = 0;
+  const cena = montarD2D3({
+    sobrescreverDepsSessoes: {gravarEstado: async () => {
+      gravacoes += 1;
+      if (gravacoes === 2) throw new Error('disco cheio');
+    }},
+  });
+  await assert.rejects(cena.materiais.promover('Física Nova'), /disco cheio/);
+  const token = 'a'.repeat(32);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  assert.equal(cena.disco.palcos.size, 0);
+  assert.equal(cena.disco.planos.has(token), false);
+  assert.deepEqual(cena.disco.esquecidos, [token]);
+  assert.deepEqual(cena.disco.logs, []);
+});
+
+test('F6b lifecycle: se o palco não sai na falha da gravação, o plano fica para a varredura do boot', async () => {
+  let gravacoes = 0;
+  const cena = montarD2D3({
+    sobrescreverDepsSessoes: {gravarEstado: async () => {
+      gravacoes += 1;
+      if (gravacoes === 2) throw new Error('disco cheio');
+    }},
+    sobrescreverDeps: {desfazerPromocaoDisco: async () => { throw new Error('palco preso'); }},
+  });
+  await assert.rejects(cena.materiais.promover('Física Nova'), /disco cheio/);
+  const token = 'a'.repeat(32);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  assert.equal(cena.disco.planos.has(token), true, 'plano fica para o boot tentar de novo');
+  assert.equal(cena.disco.palcos.size, 1);
+  assert.deepEqual(cena.disco.esquecidos, []);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: 'rollback da promoção falhou: palco preso'},
+  ]);
 });

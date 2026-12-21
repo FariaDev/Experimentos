@@ -2641,6 +2641,7 @@ pub fn run() {
             promocao::casca_livre_promover_commit,
             promocao::casca_livre_promover_desfazer,
             promocao::casca_livre_promover_esquecer,
+            promocao::casca_livre_promover_listar,
             promocao_alvos::casca_livre_promover_alvo,
             promocao_alvos::casca_livre_promover_conferir,
             promocao_alvos::casca_livre_promover_devolver,

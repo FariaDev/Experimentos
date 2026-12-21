@@ -685,4 +685,73 @@ mod testes {
             assert!(lib.contains(registro), "lib.rs sem {registro}");
         }
     }
+
+    #[test]
+    fn comando_f6b_listar_planos_chama_guarda_primeiro_e_nao_recebe_caminho_livre() {
+        let promocao = include_str!("promocao.rs");
+        let lib = include_str!("lib.rs");
+        let comando = "casca_livre_promover_listar";
+        let inicio = promocao
+            .find(&format!("pub fn {comando}("))
+            .unwrap_or_else(|| panic!("comando {comando} ausente em promocao.rs"));
+        let corpo_inicio = promocao[inicio..]
+            .find('{')
+            .map(|i| inicio + i)
+            .unwrap_or_else(|| panic!("{comando} sem corpo"));
+        let assinatura = &promocao[inicio..corpo_inicio];
+        for obrigatorio in [
+            "estado: tauri::State<'_, crate::EstadoConfig>",
+            "webview: tauri::Webview",
+        ] {
+            assert!(
+                assinatura.contains(obrigatorio),
+                "{comando}: assinatura sem {obrigatorio}: {assinatura}"
+            );
+        }
+        for proibido in [
+            "dir_casca",
+            "dirCasca",
+            "token",
+            "plano",
+            "caminho",
+            "parent_dir",
+            "sessao_id",
+            "staging",
+        ] {
+            assert!(
+                !assinatura.contains(proibido),
+                "{comando}: assinatura aceita {proibido}: {assinatura}"
+            );
+        }
+        let pos_guarda = promocao[corpo_inicio..]
+            .find("crate::remetente::garantir_remetente(&webview, comando)?;")
+            .map(|i| corpo_inicio + i)
+            .unwrap_or_else(|| panic!("{comando}: não chama garantir_remetente"));
+        let prefixo = promocao[corpo_inicio + 1..pos_guarda].trim();
+        assert_eq!(
+            prefixo,
+            format!("let comando = \"{comando}\";"),
+            "{comando}: a guarda de remetente deve ser a primeira instrução depois de `let comando`"
+        );
+        let pos_estado = promocao[corpo_inicio..]
+            .find("crate::casca_dir_do_estado(&estado, comando)?;")
+            .map(|i| corpo_inicio + i)
+            .unwrap_or_else(|| panic!("{comando}: não lê o diretório do estado do host"));
+        assert!(
+            pos_guarda < pos_estado,
+            "{comando}: a guarda deve vir antes do estado/leitura de disco"
+        );
+        let pos_nucleo = promocao[corpo_inicio..]
+            .find("listar_planos_em(Path::new(&dir_host))")
+            .map(|i| corpo_inicio + i)
+            .unwrap_or_else(|| panic!("{comando}: não chama o núcleo listar_planos_em"));
+        assert!(
+            pos_estado < pos_nucleo,
+            "{comando}: núcleo listar_planos_em deve receber o diretório derivado do estado"
+        );
+        assert!(
+            lib.contains("promocao::casca_livre_promover_listar,"),
+            "lib.rs sem promocao::casca_livre_promover_listar,"
+        );
+    }
 }

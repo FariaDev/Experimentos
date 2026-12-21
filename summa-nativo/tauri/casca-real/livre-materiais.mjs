@@ -541,8 +541,26 @@ function criarMateriaisLivres(sessoes, deps) {
       const fresco = sessoes.buscar(registro.id) || tituloAtual;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
       plano.at = deps.agoraIso();
-      sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
-      await sessoes.persistir();
+      try {
+        sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
+        await sessoes.persistir();
+      } catch (erro) {
+        /* Falha entre preparar e gravar o registro: o plano/palco do host
+           não pode ficar órfão; limpa por token e mantém o erro original. */
+        const atual = sessoes.buscar(registro.id);
+        if (atual && atual.promotion && atual.promotion.token === token) {
+          try { sessoes.gravarRegistro(atual, {promotion: null}); }
+          catch { /* a memória fica com o erro original */ }
+        }
+        let palcoDesfeito = false;
+        try { await deps.desfazerPromocaoDisco(token); palcoDesfeito = true; }
+        catch (falha) { registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`); }
+        if (palcoDesfeito) {
+          try { await deps.esquecerPlanoPromocao?.(token); }
+          catch (falha) { registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`); }
+        }
+        throw erro;
+      }
       /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
          a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
       let comprometida = false;
