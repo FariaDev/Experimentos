@@ -6,6 +6,11 @@ histórico: consulte por busca, não leia inteiro.
 
 ## Regras em vigor 18/12 (Duet/Lucas; valem para o restante da fase 1)
 
+**Desde 21/12 o Duet não participa mais.** Onde este arquivo e o `PARIDADE.md`
+pedem OK ou decisão do Duet: merge e corte de escopo são do Lucas; o resto
+(aceite de evidência, `[~]`→`[x]`, ordem da fila) a orquestradora decide pelos
+critérios escritos aqui e registra o motivo. O que o Duet já aceitou continua valendo.
+
 1. **CI sem instaladores por fatia:** CI de cada fatia = build do app + testes nos 3 SOs, SEM gerar instaladores (NSIS/dmg/msi etc.). Instaladores só quando a fatia toca atualizador, empacotamento ou o próprio workflow, e uma vez por dia no topo da fase-1 (agendado; o GitHub só dispara `schedule` a partir do branch padrão `main`, e não se escreve em `main` — se o diário não rodar só na fase-1, trazer DECISÃO PARA O DUET com opções). Mostrar o diff do workflow ao Duet antes de mesclar; nada de afrouxar testes nem pular etapas além dos instaladores.
 2. **Código morto (regra A):** item, tela ou estado que nenhum caminho real da v1.5.3 alcança (prova por `git grep` com `file:line` de quem chama, ou ausência de chamador) sai do porte; marcar no `PARIDADE.md` como "fora: inalcançável na 1.5.3" com a prova; não precisa de captura; listar cada um no MARCO para o Duet conferir; na dúvida, não cortar.
 3. **Funções antigas (regra B):** `orq5/candidatos-corte.md` com até 15 itens (nome em português simples, onde aparece para o usuário, custo em `[~]`/fatias que destrava, por que pode ser antiga); só levantamento read-only, nada cortado; o Lucas escolhe; até lá tudo segue no 1:1; colar o arquivo inteiro no MARCO.

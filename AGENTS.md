@@ -17,7 +17,7 @@ Paridade é o critério: repita também os defeitos da 1.5.3, salvo perda de dad
 
 ## Travas
 
-- **Merge na `fase-1` só com OK do Duet ou do Lucas**, uma fatia por vez, `--ff-only`, com o CI dos 3 sistemas verde no commit exato.
+- **Merge na `fase-1` só com OK do Lucas**, uma fatia por vez, `--ff-only`, com o CI dos 3 sistemas verde no commit exato.
 - **Commits sem `Co-Authored-By`**, mesmo que a ferramenta sugira.
 - **Nunca use dados reais do Lucas.** Todo lançamento do app ou da 1.5.3 passa por `tauri/scripts/isolamento-captura.mjs`, e `cargo test` roda com `HOME` temporário: sem isso o app lê e grava na pasta padrão de dados.
 - `~/Developer/summa` e `FariaDev/summa` são só leitura aqui.
