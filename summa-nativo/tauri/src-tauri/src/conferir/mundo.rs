@@ -117,7 +117,7 @@ fn texto_de(valor: CFTypeRef) -> String {
 /// Trilha de depuração do mundo (`SUMMA_NATIVO_CONFERIR_TRACE=1`):
 /// JSON por linha no stderr, para isolar em que passo o FFI cai.
 fn trilha(etapa: &str) {
-    if std::env::var("SUMMA_NATIVO_CONFERIR_TRACE").as_deref() == Ok("1") {
+    if crate::prova_envs::conferir_trace() {
         eprintln!("{{\"conferir\":\"{etapa}\"}}");
     }
 }

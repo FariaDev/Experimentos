@@ -133,10 +133,14 @@ test('o app normal segue conferindo a lista Zen no boot (refreshLive fiel, main.
   assert.ok(!shim.includes('SUMMA_NATIVO_SEM_REDE'), 'o shim não decide rede; quem decide é o comando Rust');
   const tutorRs = readFileSync(new URL('../src-tauri/src/tutor.rs', import.meta.url), 'utf8');
   const corpo = tutorRs.slice(tutorRs.indexOf('pub async fn casca_zen_ao_vivo'));
-  const marcador = corpo.indexOf('zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE")');
-  assert.ok(marcador > 0, 'casca_zen_ao_vivo confere SUMMA_NATIVO_SEM_REDE');
+  const marcador = corpo.indexOf('crate::prova_envs::sem_rede_zen()');
+  assert.ok(marcador > 0, 'casca_zen_ao_vivo confere a costura SEM_REDE pelo acessor do ramo Zen');
   assert.ok(marcador < corpo.indexOf('.get(ZEN_MODELS_URL)'),
     'o marcador é conferido antes do GET');
+  const provaEnvs = readFileSync(new URL('../src-tauri/src/prova_envs.rs', import.meta.url), 'utf8');
+  assert.match(provaEnvs,
+    /costura_flag_um!\(sem_rede_zen, "SUMMA_NATIVO_SEM_REDE", any\(feature = "prova-motores", feature = "prova-zen", debug_assertions\)\)/,
+    'acessor do ramo Zen usa o predicado ampliado prova-motores/prova-zen/debug');
 });
 
 test('ambienteIsolado preserva o pack GeoGebra compartilhado só-leitura', () => {

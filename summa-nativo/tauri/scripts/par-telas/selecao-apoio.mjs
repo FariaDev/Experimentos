@@ -332,16 +332,17 @@ export function estadoRelogioProvaNoLog(texto, instanteMs) {
   return {encontrado: valores.length > 0, congelado, ok: congelado === String(instanteMs)};
 }
 
-/** Exige o relógio congelado da prova no porte: build local com a feature
- *  `prova-relogio` e `SUMMA_NATIVO_RELOGIO_PROVA` no mesmo instante do seed. */
+/** Exige o relógio congelado da prova no porte: build local com a meta-feature
+ *  `prova-harness` (a leaf `prova-relogio` serve só a recorte estreito) e
+ *  `SUMMA_NATIVO_RELOGIO_PROVA` no mesmo instante do seed. */
 export function validarRelogioProvaCongelado(texto, instanteMs, contexto = {}) {
   const lado = contexto.lado ?? 'porte';
   const achado = estadoRelogioProvaNoLog(texto, instanteMs);
   if (!achado.encontrado) {
-    throw erro('relogio-prova', lado, 'linha relogioProva ausente no desk.log', `relogioProva "congelado=${instanteMs}" (build de prova local com SUMMA_TAURI_FEATURES=prova-relogio)`);
+    throw erro('relogio-prova', lado, 'linha relogioProva ausente no desk.log', `relogioProva "congelado=${instanteMs}" (build de prova local com SUMMA_TAURI_FEATURES=prova-harness)`);
   }
   if (!achado.ok) {
-    throw erro('relogio-prova', lado, `congelado=${achado.congelado}`, `congelado=${instanteMs} (build de prova local com SUMMA_TAURI_FEATURES=prova-relogio; inativo = feature ausente)`);
+    throw erro('relogio-prova', lado, `congelado=${achado.congelado}`, `congelado=${instanteMs} (build de prova local com SUMMA_TAURI_FEATURES=prova-harness; inativo = feature ausente)`);
   }
   return {ok: true, congelado: achado.congelado};
 }

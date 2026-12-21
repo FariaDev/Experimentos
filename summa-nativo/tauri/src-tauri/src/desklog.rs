@@ -17,7 +17,7 @@ pub(crate) static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
 /// `window.__SUMMA_DEBUG__` no renderer (`src/main.js:41`). Fonte única do
 /// gate de diagnóstico (stderr e `desk.log`).
 pub fn debug_ligado() -> bool {
-    std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1")
+    crate::prova_envs::debug()
 }
 
 fn caminho_log(dir: &str) -> String {
@@ -576,7 +576,7 @@ fn gravar_log_legivel(dir_casca: &str) -> Result<String, String> {
 #[tauri::command]
 pub fn casca_abrir_log() -> Result<ResultadoLog, String> {
     let legivel = gravar_log_legivel(&crate::dir_casca())?;
-    if std::env::var("SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR").as_deref() == Ok("1") {
+    if crate::prova_envs::casca_log_sem_abrir() {
         diag!("[casca-log] legivel gravado sem abrir caminho={legivel}");
         return Ok(ResultadoLog { ok: true, caminho: legivel });
     }

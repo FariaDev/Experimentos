@@ -340,7 +340,7 @@ fn em_teste_ou_copia_isolada(sem_rede: Option<&OsStr>, casca_dir: Option<&OsStr>
 
 fn xournal_plugin_dirs_do_ambiente() -> Vec<PathBuf> {
     let em_teste = em_teste_ou_copia_isolada(
-        std::env::var_os("SUMMA_NATIVO_SEM_REDE").as_deref(),
+        crate::prova_envs::sem_rede().then_some(OsStr::new("1")),
         std::env::var_os("SUMMA_NATIVO_CASCA_DIR").as_deref(),
     );
     if em_teste {

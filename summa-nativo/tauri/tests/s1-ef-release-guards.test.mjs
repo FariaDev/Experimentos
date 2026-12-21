@@ -88,3 +88,32 @@ test('publicar-atualizador.mjs roda o scanner no executável do .app e no dist d
   assert.ok(scanner < copiaLatest && scanner < copiaTar, 'scanner precisa preceder latest.json e .app.tar.gz');
   assert.match(texto, /scanner release reprovou o artefato/);
 });
+
+test('workflows: builds de teste usam prova-harness + shim; instaladores fixam release limpo e escaneiam nos 3 SOs antes do upload', () => {
+  const builds = ler(path.join(RAIZ_TAURI, '..', '..', '.github', 'workflows', 'summa-nativo-tauri-builds.yml'));
+  const ocorrenciasBuild = builds.split('SUMMA_SHIM_PROVA=1 npx tauri build').length - 1;
+  assert.equal(ocorrenciasBuild, 4, 'os 4 builds de teste (macOS, win/linux release, 2 debug Linux) levam shim de prova');
+  const ocorrenciasFeatures = builds.split('--features prova-harness').length - 1;
+  assert.equal(ocorrenciasFeatures, 4, 'os 4 builds de teste compilam com prova-harness');
+  assert.match(builds, /cargo test --locked --release --features tauri\/custom-protocol\n/,
+    'passada negativa de cargo test preservada exatamente como antes');
+  assert.match(builds, /cargo test --locked --release --features tauri\/custom-protocol,prova-harness/,
+    'passada positiva de cargo test logo abaixo da negativa');
+  const instaladores = ler(path.join(RAIZ_TAURI, '..', '..', '.github', 'workflows', 'summa-nativo-tauri-instaladores.yml'));
+  assert.ok(!instaladores.includes('prova-harness') && !instaladores.includes('--features'),
+    'instaladores nunca recebem feature alguma');
+  assert.match(instaladores, /SUMMA_INSTALLADOR_RELEASE: "1"/);
+  assert.match(instaladores, /SUMMA_TAURI_FEATURES: ""/);
+  assert.match(instaladores, /SUMMA_SHIM_PROVA: "0"/);
+  for (const [rotulo, binario] of [
+    ['macOS', 'release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri'],
+    ['Windows', 'release/summa-nativo-tauri.exe'],
+    ['Linux', 'release/summa-nativo-tauri'],
+  ]) {
+    const scan = instaladores.indexOf(`verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/${binario}`);
+    assert.ok(scan >= 0, `passo de scan do ${rotulo} ausente ou com binário errado`);
+    const upload = instaladores.indexOf(`name: Artefatos ${rotulo === 'macOS' ? 'macOS' : rotulo === 'Windows' ? 'Windows' : 'Linux'}`);
+    assert.ok(scan < upload, `scan do ${rotulo} precisa preceder o upload dos artefatos`);
+  }
+  assert.equal(instaladores.split('--dist summa-nativo/tauri/dist').length - 1, 3, 'os 3 scans cobrem o dist plaintext');
+});

@@ -395,7 +395,7 @@ fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -
 pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
-    let tema_forcado = std::env::var("SUMMA_NATIVO_TEMA").ok();
+    let tema_forcado = crate::prova_envs::tema();
     let (theme, _) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
     let (r, g, b) = cor_de_fundo(&theme);
     let cor = tauri::utils::config::Color(r, g, b, 255);
@@ -417,7 +417,7 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
 pub fn aplicar_no_boot(app: &tauri::AppHandle) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
-    let tema_forcado = std::env::var("SUMMA_NATIVO_TEMA").ok();
+    let tema_forcado = crate::prova_envs::tema();
     let (theme, accent) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
     guardar_aparencia_atual(&theme, &accent);
     let Some(janela) = app.get_webview_window("principal") else {

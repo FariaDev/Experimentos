@@ -108,3 +108,79 @@ test('zero ocorrências do hash antigo no CSP falha em vez de publicar HTML inco
     return true;
   });
 });
+
+test('shim-boot.mjs real: marcadores balanceados e nenhum token proibido fora dos blocos marcados', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {fileURLToPath} = await import('node:url');
+  const path = await import('node:path');
+  const {SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
+  const shim = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'casca-real', 'shim-boot.mjs'), 'utf8');
+  const inicios = shim.split(INICIO_HARNESS_PROVA).length - 1;
+  const fims = shim.split(FIM_HARNESS_PROVA).length - 1;
+  assert.ok(inicios > 0, 'shim-boot.mjs precisa ter blocos de harness demarcados');
+  assert.equal(inicios, fims, 'marcadores INICIO/FIM balanceados em contagem');
+  const limpo = retirarBlocosProva(shim);
+  assert.ok(limpo.length < shim.length, 'strip remove conteúdo real');
+  for (const token of [...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
+    assert.ok(!limpo.includes(token), `token proibido ${token} presente fora dos blocos marcados do shim-boot.mjs`);
+  }
+});
+
+test('casca.html real: hash CSP confere, variante rastreada tem harness e a release transformada zera tokens proibidos', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {fileURLToPath} = await import('node:url');
+  const path = await import('node:path');
+  const {SIMBOLOS_PROIBIDOS, MODOS_PROIBIDOS} = await import('../scripts/verificar-release-sem-harness.mjs');
+  const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'casca.html'), 'utf8');
+  const inlineDe = (/** @type {string} */ texto) => {
+    const inicio = texto.indexOf('<script>\n/* Shim');
+    const fim = texto.indexOf('\n</script>', inicio);
+    assert.ok(inicio >= 0 && fim > inicio, 'inline do shim achado na casca.html');
+    const bloco = texto.slice(inicio, fim + '\n</script>'.length);
+    return bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'));
+  };
+  const inline = inlineDe(html);
+  const hash = sha256Base64(inline);
+  assert.equal(ocorrencias(html, `'sha256-${hash}'`), 3, 'hash CSP do inline real presente 3 vezes');
+  assert.ok(inline.includes(INICIO_HARNESS_PROVA) && inline.includes('casca_lado_prova'),
+    'casca.html rastreada é a variante harness com as sondas');
+  const limpo = trocarShimNoHtml(html);
+  const inlineLimpo = inlineDe(limpo);
+  const hashLimpo = sha256Base64(inlineLimpo);
+  assert.equal(ocorrencias(limpo, `'sha256-${hashLimpo}'`), 3, 'hash CSP da variante release presente 3 vezes');
+  assert.equal(ocorrencias(limpo, `'sha256-${hash}'`), 0, 'hash antigo some da release');
+  assert.ok(!inlineLimpo.includes(INICIO_HARNESS_PROVA) && !inlineLimpo.includes(FIM_HARNESS_PROVA));
+  for (const token of [...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
+    assert.ok(!inlineLimpo.includes(token), `token proibido ${token} presente na variante release de casca.html`);
+  }
+});
+
+test('vite.config.js: strip do inline só em casca.html release e redirect do relógio só sem SUMMA_SHIM_PROVA=1', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {fileURLToPath} = await import('node:url');
+  const path = await import('node:path');
+  const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const texto = readFileSync(path.join(raiz, 'vite.config.js'), 'utf8');
+  assert.ok(texto.includes("import {trocarShimNoHtml} from './scripts/shim-casca-prova.mjs'"),
+    'vite.config.js reutiliza o helper do strip em memória');
+  const funcao = texto.indexOf('function cascaReleaseSemHarness');
+  assert.ok(funcao >= 0, 'plugin cascaReleaseSemHarness declarado');
+  assert.ok(texto.slice(funcao).includes("enforce: 'pre'"),
+    'plugin precisa ser pre para o resolveId rodar antes do resolvedor nativo do Vite 8');
+  const blocoHtml = texto.slice(texto.indexOf('transformIndexHtml', funcao), texto.indexOf('resolveId', funcao));
+  assert.ok(blocoHtml.includes("arquivo !== 'casca.html' && !arquivo.endsWith('/casca.html')"),
+    'transformIndexHtml só atua em casca.html');
+  assert.ok(blocoHtml.includes("if (process.env.SUMMA_SHIM_PROVA === '1') return html;"),
+    'harness devolve o HTML rastreado sem strip');
+  assert.ok(blocoHtml.includes('return trocarShimNoHtml(html);'),
+    'release aplica o strip em memória');
+  const blocoResolve = texto.slice(texto.indexOf('resolveId', funcao), texto.indexOf('/* As pastas de dados do pdf.js', funcao));
+  assert.ok(blocoResolve.includes("process.env.SUMMA_SHIM_PROVA === '1' || id !== './relogio-prova-renderer.mjs'"),
+    'redirect do relógio só ocorre em produção para o import exato do renderer');
+  assert.ok(blocoResolve.includes("origem.endsWith('casca-real/renderer.mjs')"),
+    'redirect restrito ao importador casca-real/renderer.mjs');
+  assert.ok(blocoResolve.includes("path.join(TAURI_DIR, 'casca-real', 'relogio-congelado-vazio.mjs')"),
+    'redirect aponta para o módulo vazio');
+  const vazio = readFileSync(path.join(raiz, 'casca-real', 'relogio-congelado-vazio.mjs'), 'utf8').trim();
+  assert.equal(vazio, 'export {};', 'módulo vazio não carrega token nem código de prova');
+});

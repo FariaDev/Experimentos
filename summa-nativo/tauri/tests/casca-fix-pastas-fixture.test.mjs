@@ -16,13 +16,19 @@ import {fileURLToPath} from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const conferir = readFileSync(join(RAIZ, 'src-tauri/src/conferir.rs'), 'utf8');
+const provaEnvs = readFileSync(join(RAIZ, 'src-tauri/src/prova_envs.rs'), 'utf8');
 const harness = readFileSync(join(RAIZ, 'scripts/provar-tauri-g4.mjs'), 'utf8');
 const provedores = readFileSync(join(RAIZ, 'casca-real/provedores-shim.mjs'), 'utf8');
 
-test('fix-pastas-fixture: capturar_disponivel delega à env SUMMA_NATIVO_CAPTURA_FIXTURE', () => {
+test('fix-pastas-fixture: capturar_disponivel delega à env SUMMA_NATIVO_CAPTURA_FIXTURE via prova_envs', () => {
   assert.match(
     conferir,
-    /pub fn capturar_disponivel\(\) -> bool \{\s*capturar_disponivel_de\(std::env::var\("SUMMA_NATIVO_CAPTURA_FIXTURE"\)/,
+    /pub fn capturar_disponivel\(\) -> bool \{\s*capturar_disponivel_de\(crate::prova_envs::captura_fixture\(\)\.as_deref\(\)\)/,
+  );
+  assert.match(
+    provaEnvs,
+    /costura_texto!\(captura_fixture, "SUMMA_NATIVO_CAPTURA_FIXTURE", any\(feature = "prova-dispositivo", debug_assertions\)\)/,
+    'acessor positivo de CAPTURA_FIXTURE fica sob prova-dispositivo/debug com o literal na fronteira',
   );
 });
 

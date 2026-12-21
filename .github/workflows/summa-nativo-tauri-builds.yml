@@ -344,7 +344,7 @@ jobs:
           override=$(printf '{"bundle":{"macOS":{"signingIdentity":"%s"}}}' "$identidade")
           unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
           export APPLE_SIGNING_IDENTITY="$identidade"
-          npx tauri build --config "$override" --bundles app
+          SUMMA_SHIM_PROVA=1 npx tauri build --features prova-harness --config "$override" --bundles app
 
       - name: Build do app sem instaladores (Windows/Linux)
         if: runner.os != 'macOS'
@@ -352,7 +352,7 @@ jobs:
         shell: bash
         run: |
           [ -n "$WINDOWS_CERTIFICATE_THUMBPRINT" ] || unset WINDOWS_CERTIFICATE_THUMBPRINT
-          npx tauri build --no-bundle
+          SUMMA_SHIM_PROVA=1 npx tauri build --features prova-harness --no-bundle
 
       # cargo test COMPLETO (guarda d): --locked no perfil release do
       # build, nos três sistemas, depois do build: `generate_context!`
@@ -363,7 +363,7 @@ jobs:
       # quando SUMMA_NATIVO_CASCA_DIR não está definida (PR #29),
       # então um teste que a chame sem a variável cai no HOME
       # temporário deste passo — nunca nos dados reais do runner.
-      - name: cargo test completo (Rust, perfil release)
+      - name: cargo test completo (Rust, release negativo)
         working-directory: summa-nativo/tauri/src-tauri
         shell: bash
         run: |
@@ -379,6 +379,23 @@ jobs:
           export XDG_CONFIG_HOME="$TEST_HOME/.config"
           export XDG_DATA_HOME="$TEST_HOME/.local/share"
           cargo test --locked --release --features tauri/custom-protocol
+
+      - name: cargo test completo (Rust, release prova-harness)
+        working-directory: summa-nativo/tauri/src-tauri
+        shell: bash
+        run: |
+          unset SUMMA_NATIVO_CASCA_DIR
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          TEST_HOME="$RUNNER_TEMP/summa-home-teste"
+          mkdir -p "$TEST_HOME"
+          export HOME="$TEST_HOME"
+          export APPDATA="$TEST_HOME/AppData/Roaming"
+          export LOCALAPPDATA="$TEST_HOME/AppData/Local"
+          export USERPROFILE="$TEST_HOME"
+          export XDG_CONFIG_HOME="$TEST_HOME/.config"
+          export XDG_DATA_HOME="$TEST_HOME/.local/share"
+          cargo test --locked --release --features tauri/custom-protocol,prova-harness
 
       # E2E da migração para pasta própria: app do build, HOME
       # temporário e sem SUMMA_NATIVO_CASCA_DIR (a cópia só roda assim).
@@ -591,7 +608,7 @@ jobs:
       - name: Build debug do porte (Linux)
         working-directory: summa-nativo/tauri
         shell: bash
-        run: npx tauri build --debug --no-bundle
+        run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness --no-bundle
 
       - name: Prova de notificação Linux (dbus-monitor)
         working-directory: summa-nativo/tauri
@@ -681,7 +698,7 @@ jobs:
 
       - name: Build debug do porte (sem bundle)
         working-directory: summa-nativo/tauri
-        run: npx tauri build --debug --no-bundle
+        run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness --no-bundle
 
       - name: Prova dois monitores (Xvfb + RandR)
         working-directory: summa-nativo/tauri

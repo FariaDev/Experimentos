@@ -167,7 +167,7 @@ impl InternoPhone {
 /// candidatos são os reais da máquina.
 #[cfg(any(feature = "prova-phone", debug_assertions))]
 fn candidato_forcado_da_prova_phone() -> Option<rede::CandidatoPhone> {
-    let forcado = std::env::var("SUMMA_NATIVO_PHONE_HOST").ok()?;
+    let forcado = crate::prova_envs::phone_host()?;
     let forcado = forcado.trim();
     if forcado.is_empty() {
         return None;

@@ -741,10 +741,10 @@ async function principal() {
 
   if (!existsSync(BIN)) {
     console.log('\nFALHA preflight: binário release não encontrado.');
-    console.log('Build pela trava (a partir de summa-nativo/tauri/):');
-    console.log('  export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-tauri');
-    console.log('  ../comum/pesado.sh npm run tauri build');
-    console.log('ou aponte SUMMA_TESTE_BIN para o binário do .app.');
+    console.log('Build de prova pela trava (a partir de summa-nativo/tauri/), com');
+    console.log('--features prova-harness e SUMMA_SHIM_PROVA=1 já fixados pelo ponto único:');
+    console.log('  sh scripts/construir-prova-harness.sh');
+    console.log('ou aponte SUMMA_TESTE_BIN para o binário do .app com harness.');
     process.exit(1);
   }
   await garantirPdf();

@@ -35,7 +35,7 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
     let janela = app
         .get_webview_window("principal")
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
-    let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
+    let forcar = crate::prova_envs::notificar_forcar();
     if !forcar && janela_em_foco(&janela) {
         diag!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
@@ -481,7 +481,7 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             None => diag!("[casca-notify] plugin de notificação ausente; clique sem handler"),
         }
     }
-    if let Ok(corpo) = std::env::var("SUMMA_NATIVO_NOTIFICAR_PROVA") {
+    if let Some(corpo) = crate::prova_envs::notificar_prova() {
         if !corpo.trim().is_empty() {
             let app_prova = app.clone();
             std::thread::spawn(move || {

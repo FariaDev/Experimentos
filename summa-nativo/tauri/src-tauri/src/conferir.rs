@@ -133,7 +133,7 @@ pub fn capturar_disponivel_em(
 /// anunciar o mesmo estado da árvore comparada; sem a env, lê a regra
 /// da fiel no ambiente real.
 pub fn capturar_disponivel() -> bool {
-    capturar_disponivel_de(std::env::var("SUMMA_NATIVO_CAPTURA_FIXTURE").ok().as_deref())
+    capturar_disponivel_de(crate::prova_envs::captura_fixture().as_deref())
 }
 
 /// O valor anunciado pela costura de fixture: `"0"` força

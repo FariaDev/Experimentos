@@ -13,35 +13,29 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [features]
-# Atualizador do plugin (produção, B.10): liga o `tauri-plugin-updater` e os
-# comandos de check/install. O overlay de produção é
-# `tauri.updater.conf.json` (endpoint/chave placeholders nomeados até o Lucas
-# instalar os reais — ver RESULTADO-B10-FINAL.md). Sem esta feature, o build
-# normal compila sem o plugin, como na A.4.
 atualizador = ["dep:tauri-plugin-updater"]
-# Harness de teste local (Etapa A.4): mesmo caminho de código da produção,
-# com endpoint/chave de teste pelo overlay `tauri.updater-teste.conf.json`.
 atualizador-teste = ["atualizador"]
-# Prova do aviso do Zen (fatia opencode-popover-rolagem, rodada 4): só com
-# esta feature `casca_zen_ao_vivo` lê a resposta gravada apontada por
-# `SUMMA_NATIVO_ZEN_PROVA` no ramo `SUMMA_NATIVO_SEM_REDE=1`. Desligada por
-# padrão: o build de release normal (CI/suíte) devolve `None` como na fase-1
-# e não embute a leitura nem o nome da variável no binário.
-# Também libera `SUMMA_NATIVO_CASCA_ZEN_FAKE_URL` como endpoint fake da sonda do cofre.
+
+# Leafs estreitas. Nenhuma entra em default.
 prova-zen = []
-
-# Relógio congelado da prova (`relogio-prova-src`): só com esta feature (ou
-# build debug) `relogio_prova.rs` e `casca_relogio_prova` leem
-# `SUMMA_NATIVO_RELOGIO_PROVA` e injetam o global no renderer. O build de
-# release normal (CI/suíte/produção) não lê a env nem injeta o preload.
 prova-relogio = []
-
-# Sonda de prova do celular (B.11 phone D23): só com esta feature (ou build
-# debug) `janela::lado_prova_de` aceita os modos `phonepop`, `phonepare` e
-# `phonesonda` e `phone::candidatos_da_rede` lê `SUMMA_NATIVO_PHONE_HOST`.
-# Desligada por padrão: o release normal (CI/suíte) recusa os três modos e
-# não lê a env nem embute o nome da variável no binário.
 prova-phone = []
+
+# Grupos da costura de prova.
+prova-dialogos = []
+prova-motores = ["prova-zen"]
+prova-sondas = ["prova-relogio"]
+prova-boot = []
+prova-dispositivo = ["prova-phone"]
+
+# Meta-feature operacional dos harnesses ponta-a-ponta.
+prova-harness = [
+  "prova-dialogos",
+  "prova-motores",
+  "prova-sondas",
+  "prova-boot",
+  "prova-dispositivo",
+]
 
 [dependencies]
 flate2 = "1"

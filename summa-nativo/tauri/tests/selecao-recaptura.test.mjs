@@ -300,7 +300,7 @@ test('fotos: sete tempos × dois lados × dois temas = 28 nomes presentes em cap
   assert.equal(m.nomeFotoSelecao('porte', 'escuro', 'tinta-reaberta'), 'tauri-escuro-tinta-reaberta.png');
 });
 
-test('relógio: log congelado passa; inativo/ausente/instante errado falham citando prova-relogio', async () => {
+test('relógio: log congelado passa; inativo/ausente/instante errado falham citando prova-harness', async () => {
   const m = await carregarApoio();
   const linhaLogJson = `{"ts":1,"level":"info","area":"casca","msg":"SUMMA_CASCA REAL desk.relogioProva \\"congelado=${INSTANTE}\\""}`;
   const linhaLogTexto = `SUMMA_CASCA REAL desk.relogioProva "congelado=${INSTANTE}"`;
@@ -310,8 +310,8 @@ test('relógio: log congelado passa; inativo/ausente/instante errado falham cita
     assert.equal(r.congelado, String(INSTANTE));
   }
   for (const [nome, log, esperado] of [
-    ['inativo', 'SUMMA_CASCA REAL desk.relogioProva "congelado=inativo"', /inativo|prova-relogio/],
-    ['ausente', 'SUMMA_CASCA REAL desk.estrutura "fim"', /prova-relogio/],
+    ['inativo', 'SUMMA_CASCA REAL desk.relogioProva "congelado=inativo"', /inativo|prova-harness/],
+    ['ausente', 'SUMMA_CASCA REAL desk.estrutura "fim"', /prova-harness/],
     ['instante errado', `SUMMA_CASCA REAL desk.relogioProva "congelado=${INSTANTE + 1}"`, new RegExp(String(INSTANTE))],
   ]) {
     assert.throws(
@@ -319,7 +319,7 @@ test('relógio: log congelado passa; inativo/ausente/instante errado falham cita
       (erro) => {
         assert.match(erro.message, /recebido/);
         assert.match(erro.message, /esperado/);
-        assert.match(erro.message, /prova-relogio/);
+        assert.match(erro.message, /prova-harness/);
         assert.match(erro.message, esperado);
         return true;
       },

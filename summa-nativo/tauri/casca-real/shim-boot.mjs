@@ -227,6 +227,9 @@ function garantirPdfLeitor(caminho) {
 /** @type {{dir: string, estadoJson: string | null, platform?: string, pdf: string | null, medir: boolean, tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string, tutorVersaoAntiga?: string | null, ggbPack?: boolean, ggbComando?: string | null, capturarDisponivel?: boolean, livre?: boolean} | null} */
 let configCasca = null;
 
+/** @type {number | null} */
+let relogioProvaMs = null;
+/* INICIO-HARNESS-PROVA */
 /* Relógio congelado da prova de captura (harness-relogio): só com
    `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
    `casca_relogio_prova`, validado lá) o `agora` do estudo, o da loja de
@@ -234,11 +237,11 @@ let configCasca = null;
    do apoio (continuação de conversa) devolvem sempre esse instante; sem a
    env, `null` e o relógio real manda — em produção a costura é inerte. As
    sondas seguem no relógio real (os waits delas dependem dele). */
-/** @type {number | null} */
-let relogioProvaMs = (() => {
+{
   const valor = /** @type {any} */ (globalThis).__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
-  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
-})();
+  if (typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0) relogioProvaMs = valor;
+}
+/* FIM-HARNESS-PROVA */
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
@@ -7498,11 +7501,13 @@ escutarEventoTauri('phone-event', (carga) => {
 metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
+/* INICIO-HARNESS-PROVA */
 /* ----- B.11 fatia 5: sonda de prova do lateral/passividade -----
    Só roda com SUMMA_NATIVO_LADO_PROVA no ambiente (o Rust responde em
    `casca_lado_prova`): clica os botões reais da casca como a pessoa, para a
    prova de GUI e as capturas. A espera da liquidação lê o tradutor, mas
    nenhum envio pula a interface. */
+/* FIM-HARNESS-PROVA */
 async function esperarSonda(condicao, limiteMs = 30000) {
   const fim = Date.now() + limiteMs;
   while (Date.now() < fim) {
@@ -7512,6 +7517,7 @@ async function esperarSonda(condicao, limiteMs = 30000) {
   return false;
 }
 
+/* INICIO-HARNESS-PROVA */
 /** Preenche o campo como a digitação preencheria (textarea ou contenteditable). */
 function preencherCampoSonda(campo, texto) {
   campo.focus();
@@ -10519,6 +10525,7 @@ void (async () => {
     else if (modo) await sondarProvaLateral(modo);
   } catch { /* sem a costura: nada */ }
 })();
+/* FIM-HARNESS-PROVA */
 
 /* B.11 fatia 5, desanexar: o detach fiel move o nó do painel para um
    `window.open` filho — no WKWebView do Tauri isso não cria janela alguma
@@ -10750,6 +10757,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       registrarReal('sidechatSoltar', `sonda solta: pinoHidden=${pino?.hidden} sempreTopo=${estadoEmMemoria.sidechatAlwaysOnTop === true} itemChecked=${item?.getAttribute('aria-checked')} itemHidden=${item?.hidden} chipTexto=${chip?.textContent ?? '<ausente>'} chipHidden=${chip?.hidden} chipDisplay=${chip ? getComputedStyle(chip).display : '<ausente>'} cabecaLargura=${cabeca?.clientWidth}`);
     };
     sondarSoltado();
+    /* INICIO-HARNESS-PROVA */
     const modoSoltado = await invoke('casca_lado_prova').catch(() => '');
     if (modoSoltado === 'detach') {
       document.querySelector('#sidechat-more')?.click();
@@ -10767,6 +10775,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await new Promise((resolver) => setTimeout(resolver, 600));
       sondarSoltado();
     }
+    /* FIM-HARNESS-PROVA */
   })();
 }
 
@@ -10913,6 +10922,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }
 }
 
+/* INICIO-HARNESS-PROVA */
 /* Espelho de DOM do Caderno (autoteste explícito, só com
    SUMMA_NATIVO_AUTOTESTE_CADERNO=1 lido pelo Rust em
    `config_inicial.autotesteCaderno`): exige também
@@ -10940,10 +10950,12 @@ void (async () => {
     registrarReal('caderno.boot', `total=${linhas.length} hoje=${hoje} selo=${selo} pergunta=${JSON.stringify(pergunta)}`);
   } catch { /* sem a costura: nada */ }
 })();
+/* FIM-HARNESS-PROVA */
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 
+/* INICIO-HARNESS-PROVA */
 /* Espelho de teste da casca (só com SUMMA_NATIVO_DEBUG=1): publica no stderr
    o estado que o harness de janela observa (primeira abertura, Configurações,
    diário do turno, mensagens e toasts), no mesmo desenho do espelho da fatia
@@ -11019,6 +11031,7 @@ function instalarEspelhoCasca() {
   medir();
 }
 void lerConfigCasca().then((cfg) => { if (cfg?.debug) instalarEspelhoCasca(); });
+/* FIM-HARNESS-PROVA */
 
 /* Barra de título própria (B.11, B9#3): no Windows/Linux o Electron
    pintava os botões do sistema sobre a faixa das abas; o Tauri não

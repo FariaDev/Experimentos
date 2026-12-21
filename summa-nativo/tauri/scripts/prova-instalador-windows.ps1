@@ -1,7 +1,7 @@
 # Ajudante do prova-instalador-windows.mjs: um comando por linha (TAB),
 # responde "ok<TAB>resultado" ou "erro<TAB>mensagem <HRESULT>".
 # Comandos: aumid <atalho.lnk> | diag <atalho.lnk> | autoteste |
-#           toast <aumid> <titulo> <corpo> | sessao
+#           toast <aumid> <titulo> <corpo> | sessao | janela <pid>
 # O IPropertyStore é chamado com buffers crus (IntPtr): passar struct
 # PROPERTYKEY/PROPVARIANT por ref/out truncou o fmtid (Data1-3 zerados,
 # vt sempre 0) nas runs 49619240864/49622425191, mesmo espelhando o
@@ -228,6 +228,10 @@ while ($null -ne ($linha = [Console]::In.ReadLine())) {
         $sessaoId = (Get-Process -Id $PID).SessionId
         $explorer = if (Get-Process -Name explorer -ErrorAction SilentlyContinue) { 'presente' } else { 'ausente' }
         "sessaoId=$sessaoId explorer=$explorer usuario=$env:USERNAME"
+      }
+      'janela' {
+        $proc = Get-Process -Id ([int]$c[1]) -ErrorAction Stop
+        "handle=$($proc.MainWindowHandle) titulo=$($proc.MainWindowTitle)"
       }
       default { throw "comando desconhecido: $($c[0])" }
     }

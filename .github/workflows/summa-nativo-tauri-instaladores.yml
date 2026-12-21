@@ -73,6 +73,9 @@ jobs:
             bundles: deb appimage rpm
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/summa-nativo/tauri/src-tauri/target
+      SUMMA_INSTALLADOR_RELEASE: "1"
+      SUMMA_TAURI_FEATURES: ""
+      SUMMA_SHIM_PROVA: "0"
       APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
       APPLE_ID: ${{ secrets.APPLE_ID }}
       APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -221,6 +224,11 @@ jobs:
         working-directory: summa-nativo/tauri
         run: npx tauri build --bundles ${{ matrix.bundles }}
 
+      - name: Scan release sem harness (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri --dist summa-nativo/tauri/dist
+
       - name: Artefatos macOS
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
@@ -231,6 +239,11 @@ jobs:
             summa-nativo/tauri/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
+      - name: Scan release sem harness (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri.exe --dist summa-nativo/tauri/dist
+
       - name: Artefatos Windows
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -240,6 +253,11 @@ jobs:
             summa-nativo/tauri/src-tauri/target/release/bundle/nsis/*.exe
             summa-nativo/tauri/src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
+
+      - name: Scan release sem harness (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri --dist summa-nativo/tauri/dist
 
       - name: Artefatos Linux
         if: runner.os == 'Linux'

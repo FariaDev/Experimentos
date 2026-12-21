@@ -19,12 +19,11 @@ pub const EVENTO_SSE_FIM: &str = "casca-tutor-sse-fim";
 pub const EVENTO_SSE_QUEDA: &str = "casca-tutor-sse-queda";
 
 pub fn tutor_fake_ligado() -> bool {
-    std::env::var("SUMMA_NATIVO_TUTOR_FAKE").as_deref() == Ok("1")
+    crate::prova_envs::tutor_fake()
 }
 
 fn caminho_fake() -> String {
-    std::env::var("SUMMA_NATIVO_FAKE_OPENCODE")
-        .ok()
+    crate::prova_envs::fake_opencode()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| {
             format!("{}/../testes-fakes/fake-opencode.mjs", env!("CARGO_MANIFEST_DIR"))
@@ -450,7 +449,7 @@ pub fn zen_ao_vivo_do_arquivo_prova(caminho: Option<&str>) -> Option<Vec<String>
 /// feature devolve `None` como na fase-1 e não lê arquivo nem variável.
 #[cfg(feature = "prova-zen")]
 fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
-    zen_ao_vivo_do_arquivo_prova(std::env::var("SUMMA_NATIVO_ZEN_PROVA").ok().as_deref())
+    zen_ao_vivo_do_arquivo_prova(crate::prova_envs::zen_prova().as_deref())
 }
 
 #[cfg(not(feature = "prova-zen"))]
@@ -462,7 +461,7 @@ fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
 /// rede, status ≠ 200 ou corpo sem ids vira `None` (o seletor segue sem aviso).
 #[tauri::command]
 pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
-    if zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE").ok().as_deref()) {
+    if crate::prova_envs::sem_rede_zen() {
         return zen_ao_vivo_sem_rede_da_prova();
     }
     crate::garantir_provedor_rustls();
@@ -971,7 +970,11 @@ mod test_tutor {
         assert_eq!(resultado, Some(vec!["subq-savant-1.4-free".to_string()]));
     }
 
-    #[cfg(not(feature = "prova-zen"))]
+    /* Sem prova-zen mas com a leitura de SEM_REDE viva (prova-motores ou
+       debug): o ramo sem rede existe e devolve None em vez do arquivo.
+       No release negativo pleno nem o ramo sem rede existe — o comando
+       iria à rede pública, então esse cenário não é testável off-line. */
+    #[cfg(all(not(feature = "prova-zen"), any(feature = "prova-motores", debug_assertions)))]
     #[test]
     fn zen_sem_a_feature_devolve_none_mesmo_com_arquivo_de_prova_valido() {
         let caminho = std::env::temp_dir().join(format!("summa-zen-sem-feature-{}.json", std::process::id()));

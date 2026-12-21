@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
 import {pluginFolhasViteIgnore} from './scripts/referencias-dist.mjs';
+import {trocarShimNoHtml} from './scripts/shim-casca-prova.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -50,6 +51,39 @@ function pdfjsDoPorte() {
   };
 }
 
+
+/* Variante release do frontend (S1-E/F): a `casca.html` rastreada é a
+   variante harness; em build sem SUMMA_SHIM_PROVA=1 o inline passa pelo
+   strip em memória e o renderer do relógio de prova vira um módulo vazio.
+   Nada regrava a worktree. */
+/** @param {string | undefined} caminho @returns {string} */
+function normalizarCaminhoVite(caminho) {
+  return (caminho || '').split('?')[0].replace(/\\/g, '/');
+}
+
+/** @returns {import('vite').Plugin} */
+function cascaReleaseSemHarness() {
+  return {
+    name: 'summa-nativo-casca-release-sem-harness',
+    enforce: 'pre',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const arquivo = normalizarCaminhoVite(ctx?.filename);
+        if (arquivo !== 'casca.html' && !arquivo.endsWith('/casca.html')) return html;
+        if (process.env.SUMMA_SHIM_PROVA === '1') return html;
+        return trocarShimNoHtml(html);
+      },
+    },
+    resolveId(id, importer) {
+      if (process.env.SUMMA_SHIM_PROVA === '1' || id !== './relogio-prova-renderer.mjs') return null;
+      const origem = normalizarCaminhoVite(importer);
+      if (!origem.endsWith('casca-real/renderer.mjs')) return null;
+      return path.join(TAURI_DIR, 'casca-real', 'relogio-congelado-vazio.mjs');
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -80,5 +114,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR)],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness()],
 });

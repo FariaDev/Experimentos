@@ -282,22 +282,29 @@ test('sonda modelosrolagem: allowlist do Rust, despacho no shim e mesma lista de
   }
 });
 
-test('prova do Zen: feature prova-zen é opt-in e só o build da prova a liga pela trava', () => {
+test('prova do Zen: grafo de features com prova-zen leaf e build da prova pela meta-feature prova-harness', () => {
   const cargo = ler('../src-tauri/Cargo.toml');
   const inicio = cargo.indexOf('[features]');
   const features = cargo.slice(inicio, cargo.indexOf('[dependencies]', inicio));
-  assert.match(features, /^prova-zen = \[\]$/m, 'feature prova-zen declarada sem dependências');
-  assert.ok(!/^\s*default\s*=/m.test(features), 'nenhuma feature default liga prova-zen no build normal');
+  assert.match(features, /^prova-zen = \[\]$/m, 'prova-zen continua leaf sem dependências');
+  assert.match(features, /^prova-motores = \["prova-zen"\]$/m, 'prova-motores puxa a leaf prova-zen');
+  assert.match(features, /^prova-harness = \[/m, 'meta-feature prova-harness declarada');
+  assert.ok(!/^\s*default\s*=/m.test(features), 'nenhuma feature default liga prova no build normal');
   const assinado = ler('../scripts/build-macos-assinado.sh');
-  assert.ok(!assinado.includes('prova-zen'), 'build-macos-assinado.sh (CI/suíte) segue sem a feature');
-  const workflow = ler('../../../.github/workflows/summa-nativo-tauri-builds.yml');
-  assert.ok(!workflow.includes('prova-zen'), 'workflow do CI segue sem a feature');
+  assert.ok(!assinado.includes('--features prova-zen') && !assinado.includes('--features prova-harness'),
+    'build-macos-assinado.sh não fixa feature de prova (só repassa SUMMA_TAURI_FEATURES do operador)');
+  const instaladores = ler('../../../.github/workflows/summa-nativo-tauri-instaladores.yml');
+  assert.ok(!instaladores.includes('prova-harness') && !instaladores.includes('prova-zen'),
+    'workflow de instaladores nunca nomeia feature de prova');
   const prova = ler('../scripts/provar-tauri-opencode-popover-rolagem.mjs');
-  assert.ok(prova.includes('construir-prova-opencode-popover-rolagem.sh') && prova.includes('--features prova-zen'),
-    'script de captura documenta o build da prova com a feature');
+  assert.ok(prova.includes('construir-prova-opencode-popover-rolagem.sh') && prova.includes('prova-harness'),
+    'script de captura documenta o build da prova com a meta-feature');
   const construtor = ler('../scripts/construir-prova-opencode-popover-rolagem.sh');
-  assert.ok(construtor.includes('pesado.sh ./node_modules/.bin/tauri build --features prova-zen')
-    && construtor.includes('--bundles app'), 'build da prova usa a trava, a feature e só .app');
+  assert.ok(construtor.includes('construir-prova-harness.sh') && !construtor.includes('--features prova-zen'),
+    'build da prova virou wrapper fino do ponto único de harness');
+  const pontoUnico = ler('../scripts/construir-prova-harness.sh');
+  assert.ok(pontoUnico.includes('SUMMA_TAURI_FEATURES=prova-harness') && pontoUnico.includes('SUMMA_SHIM_PROVA=1'),
+    'ponto único fixa a meta-feature e o shim de prova');
   const tutor = ler('../src-tauri/src/tutor.rs');
   assert.match(tutor, /#\[cfg\(feature = "prova-zen"\)\]\s*pub fn zen_ao_vivo_do_arquivo_prova/,
     'leitura do arquivo de prova só existe com a feature');

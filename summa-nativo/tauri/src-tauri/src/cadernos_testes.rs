@@ -254,7 +254,9 @@ fn rodar_cenario_modo_teste(
 #[test]
 fn limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base() {
     if atender_filho_cadernos() { return; }
-    /* Guarda de isolamento (ambienteIsolado): SEM_REDE=1 + CASCA_DIR. */
+    /* Guarda de isolamento (ambienteIsolado): CASCA_DIR da cópia isolada
+       vale em qualquer build — inclusive no release negativo, porque
+       CASCA_DIR é exceção funcional da allowlist, não costura de prova. */
     let tmp = tempfile::tempdir().unwrap();
     let casca = tmp.path().join("base-isolada").join("casca");
     let home_falso = tmp.path().join("home-falso");
@@ -267,7 +269,24 @@ fn limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base() {
         ],
         Some(&casca),
     );
-    /* Migração E2E (semCascaDir): só o marcador de teste/prova. */
+    /* Sonda que tira SEM_REDE mas segue na cópia isolada (CASCA_DIR). */
+    let tmp_copia = tempfile::tempdir().unwrap();
+    let copia = tmp_copia.path().join("base-isolada").join("casca");
+    let home_copia = tmp_copia.path().join("home-falso");
+    rodar_cenario_modo_teste(
+        &home_copia,
+        &copia.join("runtime"),
+        &[("SUMMA_NATIVO_CASCA_DIR", copia.as_os_str())],
+        Some(&copia),
+    );
+}
+
+/* Migração E2E (semCascaDir): o marcador é só SEM_REDE, costura de
+   prova-motores — o cenário depende da feature e sai da passada negativa. */
+#[cfg(any(feature = "prova-motores", debug_assertions))]
+#[test]
+fn limpeza_em_modo_de_teste_com_sem_rede_sem_casca_dir_preserva_plugin() {
+    if atender_filho_cadernos() { return; }
     let tmp_sem_casca = tempfile::tempdir().unwrap();
     let runtime = tmp_sem_casca.path().join("base-isolada").join("runtime");
     let home = tmp_sem_casca.path().join("home-falso");
@@ -280,16 +299,37 @@ fn limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base() {
         ],
         None,
     );
-    /* Sonda que tira SEM_REDE mas segue na cópia isolada (CASCA_DIR). */
-    let tmp_copia = tempfile::tempdir().unwrap();
-    let copia = tmp_copia.path().join("base-isolada").join("casca");
-    let home_copia = tmp_copia.path().join("home-falso");
-    rodar_cenario_modo_teste(
-        &home_copia,
-        &copia.join("runtime"),
-        &[("SUMMA_NATIVO_CASCA_DIR", copia.as_os_str())],
-        Some(&copia),
+}
+
+/* Complemento negativo: sem prova-motores o filho ignora SEM_REDE=1; sem
+   CASCA_DIR no ambiente nada mais marca modo de teste, então o plugin é
+   apagado como em produção. */
+#[cfg(not(any(feature = "prova-motores", debug_assertions)))]
+#[test]
+fn limpeza_release_negativo_ignora_sem_rede_e_apaga_o_plugin() {
+    if atender_filho_cadernos() { return; }
+    let tmp = tempfile::tempdir().unwrap();
+    let home_falso = tmp.path().join("home-falso");
+    let xdg = home_falso.join(".config");
+    let plugins = plugins_em(&home_falso);
+    let runtime = tmp.path().join("base-isolada").join("runtime");
+    preparar_runtime(&runtime);
+    escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
+    rodar_filho_da_limpeza(
+        "limpeza_release_negativo_ignora_sem_rede_e_apaga_o_plugin",
+        "normal",
+        &[
+            ("HOME", home_falso.as_os_str()),
+            ("XDG_CONFIG_HOME", xdg.as_os_str()),
+            ("LEARNING_DESK_RUNTIME", runtime.as_os_str()),
+            ("SUMMA_NATIVO_SEM_REDE", OsStr::new("1")),
+        ],
     );
+    assert!(
+        !plugins.join(PLUGIN_NAME).exists(),
+        "release sem prova-motores ignora SEM_REDE=1 e limpa o plugin como em produção"
+    );
+    assert!(runtime.join(MARKER_NAME).exists());
 }
 
 #[test]

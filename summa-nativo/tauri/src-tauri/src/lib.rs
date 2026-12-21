@@ -70,10 +70,12 @@ mod notificacao;
 mod notificacao_linux;
 mod processo;
 mod promocao;
+mod prova_envs;
 mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
 mod relogio_prova;
 mod retomada;
 mod sobre;
@@ -341,28 +343,28 @@ fn resolver_pdf_casca(env_valor: Option<String>, arg_valor: Option<String>) -> O
 /// Fora dessas duas vias, nenhum material — a casca segue vazia como na B.1.
 pub(crate) fn pdf_da_casca() -> Option<String> {
     resolver_pdf_casca(
-        std::env::var("SUMMA_NATIVO_CASCA_PDF").ok(),
+        prova_envs::casca_pdf(),
         pdf_dos_argumentos(),
     )
 }
 
 fn ler_config_inicial() -> ConfigInicial {
     let pdf = pdf_dos_argumentos();
-    let tema_bruto = std::env::var("SUMMA_NATIVO_TEMA").ok();
+    let tema_bruto = prova_envs::tema();
     ConfigInicial {
         pdf,
         tema: tema_bruto.filter(|t| t == "claro" || t == "escuro"),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
-        rolar: std::env::var("SUMMA_NATIVO_ROLAR").as_deref() == Ok("1"),
-        captura_aba: std::env::var("SUMMA_NATIVO_CAPTURA_ABA").ok().filter(|v| !v.is_empty()),
-        ir_impressa: std::env::var("SUMMA_NATIVO_IR_IMPRESSA").ok().filter(|v| !v.is_empty()),
-        buscar: std::env::var("SUMMA_NATIVO_BUSCAR").ok().filter(|v| !v.is_empty()),
-        atualizador_teste: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
-        atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
+        rolar: prova_envs::rolar(),
+        captura_aba: prova_envs::captura_aba().filter(|v| !v.is_empty()),
+        ir_impressa: prova_envs::ir_impressa().filter(|v| !v.is_empty()),
+        buscar: prova_envs::buscar().filter(|v| !v.is_empty()),
+        atualizador_teste: prova_envs::atualizador(),
+        atualizar_instalar: prova_envs::atualizar_instalar(),
         atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
         debug: desklog::debug_ligado(),
-        autoteste_caderno: autoteste_caderno_de(std::env::var("SUMMA_NATIVO_AUTOTESTE_CADERNO").ok()),
+        autoteste_caderno: autoteste_caderno_de(prova_envs::autoteste_caderno()),
         casca_real: casca_real_ligada(),
         casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
@@ -540,15 +542,14 @@ fn ler_config_casca() -> ConfigCasca {
         tutor_versao_antiga,
         ggb_pack: ggb::pack_instalado(&pack_dir),
         ggb_pack_dir: pack_dir.to_string_lossy().into_owned(),
-        ggb_comando: std::env::var("SUMMA_NATIVO_GGB_COMANDO")
-            .ok()
+        ggb_comando: prova_envs::ggb_comando()
             .filter(|v| !v.trim().is_empty()),
         capturar_disponivel: conferir::capturar_disponivel(),
-        virgem: virgem_de(std::env::var("SUMMA_NATIVO_CASCA_VIRGEM").ok()),
+        virgem: virgem_de(prova_envs::casca_virgem()),
         atualizador_disponivel: cfg!(feature = "atualizador"),
-        atualizador_check: std::env::var("SUMMA_NATIVO_ATUALIZADOR").as_deref() == Ok("1"),
-        rolar_casca: std::env::var("SUMMA_NATIVO_CASCA_ROLAR").as_deref() == Ok("1"),
-        livre: std::env::var("SUMMA_NATIVO_CASCA_LIVRE").as_deref() == Ok("1"),
+        atualizador_check: prova_envs::atualizador(),
+        rolar_casca: prova_envs::casca_rolar(),
+        livre: prova_envs::casca_livre(),
     }
 }
 
@@ -1121,8 +1122,8 @@ fn via_abertura_pdf(costura_ligada: bool) -> &'static str {
 #[tauri::command]
 async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
     use tauri::Manager;
-    let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
-        .is_ok_and(|v| !v.trim().is_empty());
+    let costura = prova_envs::casca_escolha()
+        .is_some_and(|v| !v.trim().is_empty());
     diag!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
     let concessoes = app.try_state::<concessoes::EstadoConcessoes>()?;
     match janela::escolher_interno(&app, &concessoes, "pdf", None, None, None) {
@@ -1521,7 +1522,7 @@ fn extrair_titulo_arxiv(xml: &str) -> Option<String> {
 /// Bases do arXiv: `SUMMA_NATIVO_ARXIV_BASE` (costura de prova local, como o
 /// `DESK_ARXIV_BASE` fiel) vale para os dois endpoints; sem ela, produção.
 fn bases_arxiv() -> (String, String) {
-    bases_arxiv_de(std::env::var("SUMMA_NATIVO_ARXIV_BASE").ok())
+    bases_arxiv_de(prova_envs::arxiv_base())
 }
 
 /// As bases de um valor já lido da env: ausente ou vazia vale as públicas
@@ -1655,7 +1656,7 @@ fn casca_real_ligada_de(valor: Option<String>) -> bool {
 
 /// Casca real ligada neste processo (a env do contrato B.1, invertida na R16).
 fn casca_real_ligada() -> bool {
-    casca_real_ligada_de(std::env::var("SUMMA_NATIVO_CASCA").ok())
+    casca_real_ligada_de(prova_envs::casca_real())
 }
 
 /// Runtime virgem ligado: o default da R16 é nascer do zero sem
@@ -2144,7 +2145,7 @@ async fn instalar_atualizacao(
                 }
                 let _ = app.emit_to("principal", "casca-update-progress", pronto);
                 eprintln!("[atualizador] instalado {versao}; aguardando reinício…");
-                if std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1") {
+                if prova_envs::atualizar_instalar() {
                     app.restart();
                 }
                 Ok(versao)
@@ -2228,6 +2229,8 @@ pub fn run() {
     // de `notificacao.rs` segue dono (sem conflito de delegate).
     #[cfg(not(target_os = "macos"))]
     let construtor = construtor.plugin(tauri_plugin_notification::init());
+    #[cfg(any(feature = "prova-relogio", debug_assertions))]
+    let construtor = construtor.plugin(relogio_prova::init());
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
     let documentos_impressao = impressao_documentos::DocumentosImpressao::novo();
@@ -2239,9 +2242,6 @@ pub fn run() {
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
     let aplicacao = construtor
-        // Preload do relógio congelado da prova no renderer (só em build de
-        // prova com `prova-relogio`/debug; release normal não lê a env).
-        .plugin(relogio_prova::init())
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
@@ -2562,8 +2562,11 @@ pub fn run() {
             phone::casca_phone_status,
             janela::casca_xopp_mtime,
             janela::casca_xopp_canonico,
+            #[cfg(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions))]
             janela::casca_lado_prova,
+            #[cfg(any(feature = "prova-relogio", debug_assertions))]
             janela::casca_relogio_prova,
+            #[cfg(any(feature = "prova-sondas", debug_assertions))]
             janela::casca_storage_prova,
             janela::casca_sidechat_sempre_topo,
             janela::casca_sidechat_soltar,
@@ -2975,6 +2978,7 @@ mod test_arxiv {
 
     /// Fixture HTTP local (sem rede externa): serve o PDF sintético em
     /// `/pdf/<id>` e o XML da API em `/api/query`, como o arXiv real.
+    #[cfg(any(feature = "prova-motores", debug_assertions))]
     #[test]
     fn baixa_pdf_e_titulo_da_fixture_local() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind da fixture");
@@ -3001,6 +3005,19 @@ mod test_arxiv {
         let baixado = resultado.expect("download da fixture");
         assert_eq!(baixado.titulo.as_deref(), Some("Titulo Da Fixture"));
         assert!(baixado.pdf_base64.starts_with("JVBERi0"), "base64 do PDF: {}", &baixado.pdf_base64[..12.min(baixado.pdf_base64.len())]);
+    }
+
+    #[cfg(not(any(feature = "prova-motores", debug_assertions)))]
+    #[test]
+    fn release_negativo_ignora_arxiv_base_mesmo_com_env_posta() {
+        std::env::set_var("SUMMA_NATIVO_ARXIV_BASE", "http://127.0.0.1:9/");
+        let bases = bases_arxiv_de(crate::prova_envs::arxiv_base());
+        std::env::remove_var("SUMMA_NATIVO_ARXIV_BASE");
+        assert_eq!(
+            bases,
+            ("https://arxiv.org".to_string(), "https://export.arxiv.org".to_string()),
+            "release sem prova-motores mantém as bases públicas mesmo com a costura posta"
+        );
     }
 }
 
@@ -3085,7 +3102,26 @@ mod test_costuras_inertes {
         for modo in MODOS_PROVA {
             assert_eq!(lado_prova_de(Some((*modo).to_string())), *modo);
         }
+    }
+
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
+    #[test]
+    fn lado_prova_positivo_aceita_modo_comum_com_espacos_aparados() {
         assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
+        assert!(!MODOS_PROVA.is_empty(), "com prova-sondas/debug a lista compila os modos comuns");
+    }
+
+    #[cfg(not(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions)))]
+    #[test]
+    fn lado_prova_negativo_recusa_mesmo_os_modos_nominalmente_conhecidos() {
+        assert!(MODOS_PROVA.is_empty(), "release negativo compila a lista vazia");
+        for modo in ["prova", "lado", "phonepop", "pdfescala", "xournale2e"] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                "",
+                "release negativo recusa {modo} mesmo presente na env"
+            );
+        }
     }
 
     #[test]

@@ -1,8 +1,13 @@
 // Prova do instalador Windows no runner do CI (fatia notificacoes-instalador-win):
 // instala o NSIS e o MSI recém-gerados (silenciosos, runner descartável), lê o
 // AppUserModelID do atalho do menu Iniciar que o instalador registrou e lança
-// o app instalado com a sonda SUMMA_NATIVO_NOTIFICAR_PROVA para o plugin
-// entregar uma notificação de teste de verdade. Uso (só Windows):
+// o app instalado com SUMMA_NATIVO_NOTIFICAR_PROVA/FORCAR no ambiente. Em
+// release as costuras de prova não existem: o esperado é NENHUMA linha
+// `prova agendada`/`prova entregou=true`, e o silêncio só vale com sentinel
+// independente de debug — processo vivo + WEBVIEW2_USER_DATA_FOLDER isolado
+// (nasce vazio) com conteúdo do WebView2 + MainWindowHandle via PowerShell.
+// O toast WinRT direto segue provando a integração atalho/sistema sem costura.
+// Uso (só Windows):
 //   node scripts/prova-instalador-windows.mjs
 // AUMID_FIEL é o WINDOWS_APP_ID da 1.5.3 (windows-shortcut.cjs:9), o mesmo do
 // processo (main.cjs:73) e do atalho que o instalador fiel cria
@@ -141,7 +146,32 @@ function semearRuntimeIsolado(runtime, marcador) {
   return runtime;
 }
 
-async function lancarEProvarNotificacao(exeInstalado, rotulo) {
+/** Conteúdo do user-data do WebView2: nasce vazio e ganha arquivos do
+ *  engine real no boot — sentinel de boot que não depende de diag/debug. */
+function userDataGanhouConteudo(userDataDir) {
+  try {
+    return readdirSync(userDataDir, {recursive: true}).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Consulta o MainWindowHandle/título do processo instalado; falha vira texto. */
+async function evidenciaJanela(win, pid) {
+  try {
+    return await win('janela', String(pid));
+  } catch (erro) {
+    return `erro: ${erro.message}`;
+  }
+}
+
+/** Prova negativa comportamental da sonda de notificação no release: lança o
+ *  app instalado com as envs da costura presentes e exige ausência de
+ *  `prova agendada`/`prova entregou=true` — mas só aceita o silêncio com o
+ *  sentinel de boot independente de debug (processo vivo + user-data do
+ *  WebView2 com conteúdo). SEM_REDE/TEMA/DEBUG do ambiente isolado também são
+ *  inertes aqui: esta prova não é hermética e pode consultar o Zen público. */
+async function lancarEProvarNotificacao(exeInstalado, rotulo, win) {
   const iso = criarBaseIsolada(`instalador-win-${rotulo}`);
   const runtime = iso.runtimeDir;
   const marcador = 'Curso sintético instalador';
@@ -167,20 +197,28 @@ async function lancarEProvarNotificacao(exeInstalado, rotulo) {
   filho.on('error', (erro) => { falhaSpawn = erro; });
   for (const stream of [filho.stdout, filho.stderr]) stream.on('data', (chunk) => { logs += chunk; });
   const fimPoll = Date.now() + 35000;
-  let entregou = null;
+  let conteudoWebView = false;
   while (Date.now() < fimPoll) {
     if (falhaSpawn) break;
-    const achado = logs.match(/prova entregou=(true|false)/);
-    if (achado) { entregou = achado[1] === 'true'; break; }
+    conteudoWebView = userDataGanhouConteudo(iso.userDataDir);
+    if (conteudoWebView && filho.exitCode === null) break;
     if (filho.exitCode !== null) break;
     await delay(250);
   }
-  const trecho = logs.split(/\r?\n/).filter((l) => l.includes('[casca-notify]')).join(' | ').slice(-500);
+  const processoVivo = filho.exitCode === null && !falhaSpawn;
+  conteudoWebView = conteudoWebView || userDataGanhouConteudo(iso.userDataDir);
+  const janela = processoVivo ? await evidenciaJanela(win, filho.pid) : '(processo morto)';
+  const sondaAgendada = /prova agendada/.test(logs);
+  const sondaEntregou = /prova entregou=true/.test(logs);
+  const sondaAusente = !sondaAgendada && !sondaEntregou;
+  const sentinelOk = processoVivo && conteudoWebView;
+  const trecho = logs.split(/\r?\n/).filter((l) => l.includes('[casca-notify]') || l.includes('prova ')).join(' | ').slice(-500);
   spawnSync('taskkill', ['/F', '/T', '/PID', String(filho.pid)], {stdio: 'ignore'});
   await delay(600);
   // A base isolada é registrada por criarBaseIsolada para limpeza ao sair.
-  registrar(`PROVA|instalador=${rotulo}|lancamento=app instalado pid=${filho.pid} entregou=${entregou} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode} logNotify=${trecho || '(sem linha casca-notify)'}`);
-  return entregou;
+  registrar(`PROVA|instalador=${rotulo}|sentinel=vivo:${processoVivo} webviewConteudo:${conteudoWebView} ${janela} pid=${filho.pid} erroSpawn=${falhaSpawn ? falhaSpawn.message : ''} exit=${filho.exitCode}`);
+  registrar(`PROVA|instalador=${rotulo}|sonda=agendada:${sondaAgendada} entregouTrue:${sondaEntregou} ausente:${sondaAusente} (esperado ausente:true em release) logProva=${trecho || '(nenhuma linha de prova — esperado)'}`);
+  return {sondaAusente, sentinelOk, processoVivo, conteudoWebView, janela};
 }
 
 function criarAjudante() {
@@ -320,7 +358,7 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
       .filter((caminho) => existsSync(caminho))
       .map((caminho) => `${caminho}=[${readFileSync(caminho, 'utf8').replace(/\s+/g, ' ').slice(0, 300)}]`);
     registrar(`PROVA|instalador=${rotulo}|logDefinirAumid=${achadosLog.join(' ') || `(ausente; procurado em ${candidatosLog.join('; ')})`}`);
-    const entregou = await lancarEProvarNotificacao(exeInstalado, rotulo);
+    const provaSonda = await lancarEProvarNotificacao(exeInstalado, rotulo, win);
     const atalhoDepois = acharAtalho();
     const aumidDepois = atalhoDepois ? await win('aumid', atalhoDepois) : '';
     let toastAceito = false;
@@ -364,7 +402,7 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
         registrar(`PROVA|instalador=nsis|testesAppFalha=${falha || '(sem saída)'}`);
       }
     }
-    return {rotulo, aumidAntes, aumidDepois, entregou, toastAceito, testesApp};
+    return {rotulo, aumidAntes, aumidDepois, provaSonda, toastAceito, testesApp};
   } finally {
     try {
       if (rotulo === 'nsis') { if (exeInstalado) desinstalarNsis(exeInstalado); }
@@ -398,20 +436,24 @@ async function main() {
   }
   // Decisão C do Duet (2026-12-15): a fiel só publica instalador NSIS
   // por usuário — o MSI não é entregável dela. O assert permanente é
-  // só o NSIS (AUMID da fiel antes de lançar + notificação aceita); o
-  // MSI segue medido no log (pré/pós, app, toast) sem assert.
+  // só o NSIS (AUMID da fiel antes de lançar + sonda ausente com sentinel
+  // de boot + toast WinRT direto); o MSI segue medido no log sem assert.
   const porRotulo = Object.fromEntries(resultados.map((r) => [r.rotulo, r]));
   const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL;
-  const notifOk = porRotulo.nsis.entregou === true || porRotulo.nsis.toastAceito;
+  const sondaAusenteOk = porRotulo.nsis.provaSonda.sondaAusente;
+  const sentinelOk = porRotulo.nsis.provaSonda.sentinelOk;
+  const toastDiretoOk = porRotulo.nsis.toastAceito;
   const testesAppOk = !porRotulo.nsis.testesApp || porRotulo.nsis.testesApp.ok;
   const testesAppResumo = resumirTestesAppNsis(porRotulo.nsis.testesApp);
-  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|testesAppOk=${testesAppOk}|testesApp=${testesAppResumo}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
+  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|sondaAusenteOk=${sondaAusenteOk}|sentinelBootOk=${sentinelOk}|toastDiretoOk=${toastDiretoOk}|testesAppOk=${testesAppOk}|testesApp=${testesAppResumo}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/sondaAusente=${r.provaSonda.sondaAusente}/sentinel=${r.provaSonda.sentinelOk}/toastDireto=${r.toastAceito}`).join(' ')}`);
   const resumo = process.env.GITHUB_STEP_SUMMARY;
   if (resumo) {
-    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk}; testes app NSIS ok=${testesAppOk} resumo=${testesAppResumo} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
+    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; sonda de notificação ausente ok=${sondaAusenteOk} com sentinel de boot ok=${sentinelOk}; toast WinRT direto ok=${toastDiretoOk}; testes app NSIS ok=${testesAppOk} resumo=${testesAppResumo} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
   assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
-  assert.ok(notifOk, 'Nenhuma notificação do app NSIS foi aceita pelo sistema (plugin nem WinRT direto); ver linhas PROVA acima.');
+  assert.ok(sentinelOk, 'Sentinel de boot independente de debug falhou (processo morto ou user-data do WebView2 vazio); a ausência da sonda não prova nada sem boot confirmado.');
+  assert.ok(sondaAusenteOk, 'O instalador release reagiu às envs da sonda de notificação (prova agendada/entregou=true); costura de prova vazou no release.');
+  assert.ok(toastDiretoOk, 'Toast WinRT direto pelo AUMID da fiel recusado; integração atalho/sistema quebrada (independe da costura).');
   assert.ok(testesAppOk, 'Teste(s) focado(s) no app NSIS instalado falharam; ver PROVA|instalador=nsis|testesApp acima.');
 }
 

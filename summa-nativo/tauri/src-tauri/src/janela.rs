@@ -33,9 +33,10 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar`,
 /// `phonepop`, `ladoestrutura` ou `mesaestrutura`), ou vazio fora de
 /// prova. O shim clica os botões reais da casca nesse modo.
+#[cfg(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions))]
 #[tauri::command]
 pub fn casca_lado_prova() -> String {
-    lado_prova_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
+    lado_prova_de(crate::prova_envs::lado_prova())
 }
 
 /// Os modos de prova aceitos por `casca_lado_prova`. Modo novo entra só
@@ -43,31 +44,57 @@ pub fn casca_lado_prova() -> String {
 /// (`phonepop`, `phonepare`, `phonesonda`) só entram com a feature
 /// `prova-phone` ou em build debug; o release normal recusa os três.
 pub const MODOS_PROVA: &[&str] = &[
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "lado",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "detach",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "passividade",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "prova",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "passividade2",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "rodada",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "ggb",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "peca12",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "pecainspect",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "figura11",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "revisao11",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "leitor",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "leitor-sel",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "acess16",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "d2d3",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "exportpend",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "fimpar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "histpar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "notaguard",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "notapar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "openimagepar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "attachpar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "attachparimg",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "backuppar",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "minipend",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "quadropend",
     #[cfg(any(feature = "prova-phone", debug_assertions))]
     "phonepop",
@@ -75,14 +102,23 @@ pub const MODOS_PROVA: &[&str] = &[
     "phonepare",
     #[cfg(any(feature = "prova-phone", debug_assertions))]
     "phonesonda",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "modelosrolagem",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "estrutura",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "pdfescala",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "ladoestrutura",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "mesaestrutura",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "mesacorrecao",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "xournale2e",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "acessmac",
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     "catalogo",
 ];
 
@@ -106,17 +142,10 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
 /// calculam o mesmo resumo em vez de acumularem tempo vivo. Sem a
 /// env (ou com valor inválido), `None`: o relógio real manda, como em
 /// produção. Pura para o teste de costura inerte.
-#[tauri::command]
 #[cfg(any(feature = "prova-relogio", debug_assertions))]
-pub fn casca_relogio_prova() -> Option<i64> {
-    relogio_prova_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
-}
-
-/// Release normal (sem feature de prova): não lê a env de relógio.
 #[tauri::command]
-#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
 pub fn casca_relogio_prova() -> Option<i64> {
-    None
+    relogio_prova_de(crate::prova_envs::relogio_prova())
 }
 
 /// Um valor já lido da env de relógio: só decimal de dígitos com
@@ -142,9 +171,10 @@ pub fn relogio_prova_de(valor: Option<String>) -> Option<i64> {
 /// escreve a chave sem driver. Só os dois verbos e chave/valor de
 /// um token passam; qualquer outra coisa vale vazio. Pura para o
 /// teste de costura inerte.
+#[cfg(any(feature = "prova-sondas", debug_assertions))]
 #[tauri::command]
 pub fn casca_storage_prova() -> String {
-    storage_prova_de(std::env::var("SUMMA_NATIVO_STORAGE_PROVA").ok())
+    storage_prova_de(crate::prova_envs::storage_prova())
 }
 
 /// Um valor já lido da env de sonda: `ler <chave>`, `soltarler <chave>` ou
@@ -1274,8 +1304,7 @@ pub struct Escolha {
 /// Valida a costura de prova para o tipo pedido: mesmo arquivo que o
 /// diálogo devolveria, sem abrir painel (só nos harnesses, por ambiente).
 fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
-    let bruto = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
-        .ok()
+    let bruto = crate::prova_envs::casca_escolha()
         .filter(|v| !v.trim().is_empty())?;
     let caminho = Path::new(&bruto);
     let ext = caminho.extension().and_then(|x| x.to_str()).unwrap_or("");
@@ -1467,7 +1496,7 @@ pub async fn casca_confirmar(
     confirmar: String,
     cancelar: Option<String>,
 ) -> Result<bool, String> {
-    if let Ok(resposta) = std::env::var("SUMMA_NATIVO_CASCA_CONFIRMAR") {
+    if let Some(resposta) = crate::prova_envs::casca_confirmar() {
         let resposta = resposta.trim().to_ascii_lowercase();
         if resposta == "sim" || resposta == "nao" {
             diag!("[casca-confirmar] via=costura resposta={resposta}");
@@ -1614,6 +1643,7 @@ pub async fn casca_exportar_chat(
             "casca_exportar_chat: recebido nome {nome:?}; esperado nome de arquivo .md puro (sem caminho), como `Mesa — <curso> — <data> <hora.mm>.md`."
         ));
     }
+    #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     if let Some(alvo) = escolha_da_costura("salvar") {
         let Some(bruto) = alvo else {
             return Err(format!(
@@ -1681,7 +1711,7 @@ pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
             "casca_abrir_pasta: recebido caminho {caminho:?}; esperado caminho absoluto de pasta existente."
         ));
     }
-    if std::env::var("SUMMA_NATIVO_CASCA_SEM_ABRIR").as_deref() == Ok("1") {
+    if crate::prova_envs::casca_sem_abrir() {
         diag!("[casca-abrir-pasta] sem abrir caminho={caminho}");
         return Ok(String::new());
     }
@@ -1780,26 +1810,60 @@ mod testes_janela {
         assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
     }
 
-    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+    #[cfg(not(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions)))]
     #[test]
-    fn release_normal_nao_le_env_no_comando_casca_relogio_prova() {
-        assert_eq!(casca_relogio_prova(), None);
+    fn release_negativo_recusa_todos_os_modos_de_prova() {
+        for modo in [
+            "lado", "detach", "passividade", "prova", "passividade2", "rodada", "ggb",
+            "peca12", "pecainspect", "figura11", "revisao11", "leitor", "leitor-sel",
+            "acess16", "d2d3", "exportpend", "fimpar", "histpar", "notaguard", "notapar",
+            "openimagepar", "attachpar", "attachparimg", "backuppar", "minipend", "quadropend",
+            "modelosrolagem", "estrutura", "pdfescala", "ladoestrutura", "mesaestrutura",
+            "mesacorrecao", "xournale2e", "acessmac", "catalogo",
+            "phonepop", "phonepare", "phonesonda",
+        ] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                "",
+                "release sem prova-sondas/prova-phone recusa o modo {modo}"
+            );
+        }
+        assert!(MODOS_PROVA.is_empty(), "release negativo não compila modo nenhum");
     }
 
-    #[cfg(not(any(feature = "prova-phone", debug_assertions)))]
+    #[cfg(any(feature = "prova-sondas", debug_assertions))]
     #[test]
-    fn release_normal_recusa_os_modos_de_prova_do_phone() {
+    fn prova_sondas_aceita_os_35_modos_comuns() {
+        for modo in [
+            "lado", "detach", "passividade", "prova", "passividade2", "rodada", "ggb",
+            "peca12", "pecainspect", "figura11", "revisao11", "leitor", "leitor-sel",
+            "acess16", "d2d3", "exportpend", "fimpar", "histpar", "notaguard", "notapar",
+            "openimagepar", "attachpar", "attachparimg", "backuppar", "minipend", "quadropend",
+            "modelosrolagem", "estrutura", "pdfescala", "ladoestrutura", "mesaestrutura",
+            "mesacorrecao", "xournale2e", "acessmac", "catalogo",
+        ] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                modo,
+                "build com prova-sondas/debug aceita o modo {modo}"
+            );
+        }
+    }
+
+    #[cfg(all(feature = "prova-sondas", not(feature = "prova-phone"), not(debug_assertions)))]
+    #[test]
+    fn prova_sondas_sem_phone_recusa_os_modos_do_celular() {
         for modo in ["phonepop", "phonepare", "phonesonda"] {
             assert_eq!(
                 lado_prova_de(Some(modo.to_string())),
                 "",
-                "release sem a feature prova-phone recusa o modo {modo}"
+                "prova-sondas sem prova-phone recusa o modo {modo}"
             );
         }
         assert_eq!(
             lado_prova_de(Some("lado".to_string())),
             "lado",
-            "os demais modos de prova seguem aceitos no release"
+            "os modos comuns seguem aceitos com prova-sondas"
         );
     }
 
@@ -1811,6 +1875,27 @@ mod testes_janela {
                 lado_prova_de(Some(modo.to_string())),
                 modo,
                 "build de prova/debug aceita o modo {modo}"
+            );
+        }
+    }
+
+    #[cfg(all(feature = "prova-phone", not(feature = "prova-sondas"), not(debug_assertions)))]
+    #[test]
+    fn prova_phone_sozinha_so_compila_os_tres_modos_do_celular() {
+        assert_eq!(
+            MODOS_PROVA.len(),
+            3,
+            "com prova-phone sozinha a lista contém somente os 3 modos phone, nunca os 35 comuns"
+        );
+        for modo in ["phonepop", "phonepare", "phonesonda"] {
+            assert!(MODOS_PROVA.contains(&modo), "modo phone esperado: {modo}");
+            assert_eq!(lado_prova_de(Some(modo.to_string())), modo);
+        }
+        for modo in ["lado", "prova", "pdfescala", "xournale2e", "catalogo"] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                "",
+                "prova-phone sozinha não aceita o modo comum {modo}"
             );
         }
     }
@@ -2389,6 +2474,7 @@ mod testes_revisor_janela {
         }
     }
 
+    #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
         let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
@@ -2409,6 +2495,7 @@ mod testes_revisor_janela {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     #[test]
     fn costura_executavel_com_campo_xournal_lembra_e_sem_campo_nao_lembra() {
         let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
@@ -2436,6 +2523,26 @@ mod testes_revisor_janela {
         let sem_campo = crate::executaveis::EstadoExecutaveis::novo();
         lembrar_executavel_escolhido(&sem_campo, "executavel", None, escolhido.as_deref());
         assert!(!sem_campo.aceita("xournalPath", &caminho, ""), "sem campo conhecido não lembra");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(any(feature = "prova-dialogos", debug_assertions)))]
+    #[test]
+    fn release_negativo_ignora_a_costura_escolha_mesmo_com_env_posta() {
+        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!(
+            "summa-escolha-inerte-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _guarda = GuardaEnvEscolha::substituir(&dir);
+        assert_eq!(
+            escolha_da_costura("pasta"),
+            None,
+            "release sem prova-dialogos não lê a costura de escolha"
+        );
+        assert_eq!(escolha_da_costura("salvar"), None);
+        assert_eq!(escolha_da_costura("executavel"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

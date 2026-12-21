@@ -31,7 +31,7 @@ pub fn script_de(valor: Option<String>) -> Option<String> {
 /// somente quando a env de relógio de prova está presente e válida.
 #[cfg(any(feature = "prova-relogio", debug_assertions))]
 fn script_do_ambiente() -> Option<String> {
-    script_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+    script_de(crate::prova_envs::relogio_prova())
 }
 
 /// No build de release normal (sem a feature de prova) a env de relógio não

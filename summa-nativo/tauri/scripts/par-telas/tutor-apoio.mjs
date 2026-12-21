@@ -73,7 +73,7 @@ export const AMBIENTE_DESLIGADO_PORTE = Object.freeze({
 });
 
 /** Congela `new Date()` e `Date.now()` no renderer da fiel no mesmo instante
- *  do porte (`prova-relogio`): o `capturar-par-tela` já patcheia `Date.now`,
+ *  do porte (`prova-harness`, que inclui a leaf `prova-relogio`): o `capturar-par-tela` já patcheia `Date.now`,
  *  mas a lista de sessões compara `new Date()` com o início da sessão
  *  (`course-conversations.mjs:113` `conversationWhen`). */
 export async function congelarDataFiel(cdp, instanteMs = INSTANTE_CONGELADO_MS) {

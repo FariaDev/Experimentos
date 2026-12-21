@@ -28,9 +28,10 @@ npm run test:janela
 ```
 
 `boot-sem-regravar` e o relógio de prova (`SUMMA_NATIVO_RELOGIO_PROVA`) exigem
-bundle compilado com **`SUMMA_TAURI_FEATURES=prova-relogio`** (o
-`scripts/build-macos-assinado.sh` repassa a variável como `--features`). Sem
-ela o release normal não lê a env: `casca_relogio_prova` devolve `None` e
+bundle compilado com a meta-feature **`prova-harness`** — use o ponto único
+`sh scripts/construir-prova-harness.sh` (fixa `SUMMA_TAURI_FEATURES=prova-harness`
+e `SUMMA_SHIM_PROVA=1`; a leaf `prova-relogio` serve só a recorte estreito). Sem
+a feature o release nem expõe `casca_relogio_prova` e
 `boot-sem-regravar` falha com timeout de 60 s — achado `flaky-macos` `68a3d372`.
 
 Saída esperada (rodadas reais de 2026-12-10, carga ~4–6): 8/8 em ~38 s,

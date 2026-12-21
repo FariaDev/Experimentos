@@ -508,26 +508,7 @@ pub async fn casca_cofre_apagar(estado: tauri::State<'_, crate::EstadoConfig>) -
 const URL_MODELOS_ZEN: &str = "https://opencode.ai/inference/v1/models";
 
 async fn sondar_zen(chave: &str) -> Option<i64> {
-    sondar_zen_em(&url_modelos_zen_efetiva(), chave).await
-}
-
-#[cfg(any(feature = "prova-zen", debug_assertions))]
-fn url_modelos_zen_efetiva() -> String {
-    let fake = std::env::var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL").ok();
-    url_modelos_zen(fake.as_deref())
-}
-
-#[cfg(any(feature = "prova-zen", debug_assertions))]
-fn url_modelos_zen(fake: Option<&str>) -> String {
-    fake.map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(|base| format!("{}/inference/v1/models", base.trim_end_matches('/')))
-        .unwrap_or_else(|| URL_MODELOS_ZEN.to_string())
-}
-
-#[cfg(not(any(feature = "prova-zen", debug_assertions)))]
-fn url_modelos_zen_efetiva() -> String {
-    URL_MODELOS_ZEN.to_string()
+    sondar_zen_em(URL_MODELOS_ZEN, chave).await
 }
 
 async fn sondar_zen_em(url: &str, chave: &str) -> Option<i64> {
@@ -895,40 +876,6 @@ mod testes_cofre {
         assert_eq!(desfecho(401), "invalid");
         assert_eq!(desfecho(402), "billing");
         assert_eq!(desfecho(500), "unexpected");
-    }
-
-    #[cfg(any(feature = "prova-zen", debug_assertions))]
-    #[test]
-    fn cofre_sonda_zen_usa_https_sem_o_fake() {
-        for fake in [None, Some(" ")] {
-            assert_eq!(url_modelos_zen(fake), URL_MODELOS_ZEN);
-        }
-        assert_eq!(
-            url_modelos_zen(Some(" http://127.0.0.1:9/ ")),
-            "http://127.0.0.1:9/inference/v1/models"
-        );
-    }
-
-    #[cfg(any(feature = "prova-zen", debug_assertions))]
-    #[test]
-    fn cofre_sonda_zen_usa_o_fake_da_env_quando_liberado() {
-        std::env::set_var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL", " http://127.0.0.1:9/ ");
-        let efetiva = url_modelos_zen_efetiva();
-        std::env::remove_var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL");
-        assert_eq!(efetiva, "http://127.0.0.1:9/inference/v1/models");
-    }
-
-    #[cfg(not(any(feature = "prova-zen", debug_assertions)))]
-    #[test]
-    fn release_normal_ignora_o_fake_url_da_env_do_zen() {
-        std::env::set_var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL", "http://127.0.0.1:9");
-        let efetiva = url_modelos_zen_efetiva();
-        std::env::remove_var("SUMMA_NATIVO_CASCA_ZEN_FAKE_URL");
-        assert_eq!(
-            efetiva,
-            URL_MODELOS_ZEN,
-            "release sem prova-zen não lê a env nem usa endpoint fake"
-        );
     }
 
     #[test]

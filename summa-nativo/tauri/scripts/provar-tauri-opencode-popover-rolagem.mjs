@@ -8,13 +8,11 @@
    (topo, y1200, y2400, y3600, fim) a sonda grava o despejo + métricas em
    ggb-kept e espera o ack do harness, que fotografa a janela antes de
    liberar a próxima posição.
-   Build da prova (feature `prova-zen`, pela trava, só `.app`; o release
-   normal do CI/suíte segue sem a feature):
+   Build da prova (meta-feature `prova-harness` + `SUMMA_SHIM_PROVA=1`, pela
+   trava, só `.app`; o release normal do CI/instaladores segue sem feature):
      sh scripts/construir-prova-opencode-popover-rolagem.sh
-   (equivale a, em summa-nativo/tauri:
-     ../comum/pesado.sh ./node_modules/.bin/tauri build --features prova-zen \
-       --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}' \
-       --bundles app)
+   (wrapper fino de scripts/construir-prova-harness.sh, que fixa
+   SUMMA_TAURI_FEATURES=prova-harness e delega a build-macos-assinado.sh)
    Uso:
    node scripts/provar-tauri-opencode-popover-rolagem.mjs --binario <app> \
      --copia <pasta xdg do porte> --saida <dir> [--tema claro|escuro] \

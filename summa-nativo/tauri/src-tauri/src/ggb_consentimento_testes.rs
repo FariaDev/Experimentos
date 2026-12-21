@@ -324,6 +324,10 @@ fn ggbconsent_argumentos_da_linha_de_comando() {
     );
 }
 
+/* Muta SUMMA_NATIVO_GGB_PACK e espera a costura viva: só compila com o
+   predicado positivo de prova-motores. O complemento negativo fica no
+   teste seguinte, pela resolução pura, sem tocar o cache real do usuário. */
+#[cfg(any(feature = "prova-motores", debug_assertions))]
 #[test]
 fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
     let raiz = pasta_teste("consent-remove");
@@ -344,6 +348,22 @@ fn ggbconsent_remove_apaga_pacote_e_volta_ao_applet() {
     assert_eq!(codigo, 0, "a remoção termina com sucesso, como o --remove fiel");
     assert!(pasta_someu, "a pasta do pacote some inteira");
     assert_eq!(vizinho, "fica", "só a pasta do pacote é apagada");
+}
+
+#[cfg(not(any(feature = "prova-motores", debug_assertions)))]
+#[test]
+fn release_negativo_ignora_ggb_pack_e_usa_a_raiz_da_casca() {
+    std::env::set_var("SUMMA_NATIVO_GGB_PACK", "/nao/deve/valer");
+    let dir = crate::ggb::diretorio_do_pack_de(
+        crate::prova_envs::ggb_pack(),
+        Path::new("/raiz-casca"),
+    );
+    std::env::remove_var("SUMMA_NATIVO_GGB_PACK");
+    assert_eq!(
+        dir,
+        PathBuf::from("/raiz-casca/geogebra"),
+        "release sem prova-motores ignora GGB_PACK e mantém a raiz de dados"
+    );
 }
 
 #[test]

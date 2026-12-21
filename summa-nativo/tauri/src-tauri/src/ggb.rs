@@ -41,7 +41,7 @@ pub fn diretorio_do_pack_de(env_pack: Option<String>, raiz_casca: &Path) -> Path
 /// Pasta do pacote offline: a env ou a pasta de dados corrente.
 pub fn diretorio_do_pack() -> PathBuf {
     diretorio_do_pack_de(
-        std::env::var("SUMMA_NATIVO_GGB_PACK").ok(),
+        crate::prova_envs::ggb_pack(),
         &PathBuf::from(crate::dir_casca_sem_criar()),
     )
 }
