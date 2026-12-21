@@ -541,6 +541,7 @@ mod testes {
             (promocao, "promocao.rs", "casca_livre_promover_commit", "commit_em"),
             (promocao, "promocao.rs", "casca_livre_promover_desfazer", "desfazer_em"),
             (promocao, "promocao.rs", "casca_livre_promover_esquecer", "esquecer_em"),
+            (promocao, "promocao.rs", "casca_livre_promover_legado", "legado_em"),
             (alvos, "promocao_alvos.rs", "casca_livre_promover_conferir", "conferir_em"),
             (alvos, "promocao_alvos.rs", "casca_livre_promover_devolver", "devolver_em"),
         ];
@@ -679,6 +680,7 @@ mod testes {
             "promocao::casca_livre_promover_commit,",
             "promocao::casca_livre_promover_desfazer,",
             "promocao::casca_livre_promover_esquecer,",
+            "promocao::casca_livre_promover_legado,",
             "promocao_alvos::casca_livre_promover_conferir,",
             "promocao_alvos::casca_livre_promover_devolver,",
         ] {

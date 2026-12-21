@@ -50,6 +50,11 @@ function criarRustFalso() {
       assert.deepEqual(Object.keys(args), [], 'listar planos não recebe caminho nem token');
       return [];
     },
+    casca_livre_promover_legado: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'legado recebe só token');
+      assert.equal(args.token, TOKEN);
+      return {estado: 'existente'};
+    },
     casca_livre_promover_desfazer: (args) => {
       assert.deepEqual(Object.keys(args), ['token'], 'desfazer recebe só token');
       assert.equal(args.token, TOKEN);

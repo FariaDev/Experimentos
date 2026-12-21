@@ -26,12 +26,21 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
 
   /**
    * A parte do `rollbackJournal` (`free-promotion.cjs:226-245`) depois dos
-   * arquivos restaurados: recusa do store mantém o diário.
-   * @param {string} token @param {string} sessaoId @returns {Promise<{ok: boolean, error?: string}>}
+   * arquivos restaurados: recusa do store mantém o diário. Quando o plano
+   * legado foi migrado do diário e o registro já não tem `promotion`, o store
+   * não tem o que desfazer; o host limpa o staging do plano migrado antes do
+   * `concluir` apagar o plano/diário.
+   * @param {string} token @param {string} sessaoId @param {boolean} [legadoMigrado]
+   * @returns {Promise<{ok: boolean, error?: string}>}
    */
-  async function desfazerStoreEConcluir(token, sessaoId) {
-    try { await store.desfazerPromocaoStore(sessaoId); }
+  async function desfazerStoreEConcluir(token, sessaoId, legadoMigrado = false) {
+    let desfeito = false;
+    try { desfeito = Boolean((await store.desfazerPromocaoStore(sessaoId))?.rolledBack); }
     catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
+    if (!desfeito && legadoMigrado) {
+      try { await deps.desfazerPromocaoDisco(token); }
+      catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
+    }
     await deps.concluirDiario(token);
     return {ok: true};
   }
@@ -52,7 +61,8 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
   async function desfazerNoBoot(token, registro) {
     await deps.restaurarDiario(token);
     await deps.recarregarEstadoRestaurado?.();
-    const resultado = await desfazerStoreEConcluir(token, registro.sessaoId);
+    const resultado = await desfazerStoreEConcluir(
+      token, registro.sessaoId, legadoPorToken.get(token) === 'migrado');
     logarLivre(resultado.ok
       ? `promoção ${token} desfeita (${registro.sessaoId})`
       : `rollback do diário ${token} incompleto (store): ${resultado.error}`);
@@ -128,14 +138,47 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
   }
 
   /** @param {string} token @param {string} fase @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
-  async function recuperarDiario(token, fase, registro) {
+  async function recuperarDiario(token, fase, registro, legadoInvalido = false) {
     const interrompida = fase === 'prepared' || fase === 'applying';
-    if (interrompida || !(await concluirNoStore(token, registro))) return await desfazerNoBoot(token, registro);
+    if (legadoInvalido || interrompida || !(await concluirNoStore(token, registro))) {
+      return await desfazerNoBoot(token, registro);
+    }
     await garantirMateriaNaConfig(registro);
     await garantirMateriaNoEstado(registro);
     await deps.concluirDiario(token);
     await adotarConcluida(registro);
     return {token, sessionId: registro.sessaoId, action: 'completed', courseId: registro.courseId};
+  }
+
+  /** @type {Map<string, string | null>} */
+  const legadoPorToken = new Map();
+
+  /**
+   * Migra/recupera um plano legado sem arquivo host (promoção em andamento
+   * de versão anterior). O host decide pelo token: plano existente não é
+   * sobrescrito (`existente`), legado válido é gravado (`migrado`) e legado
+   * inválido limpa só o staging guardado (`invalido`), sem criar plano.
+   * @param {unknown} token @returns {Promise<string | null>}
+   */
+  async function migrarLegado(token) {
+    if (typeof token !== 'string' || !token) return null;
+    if (legadoPorToken.has(token)) return legadoPorToken.get(token) ?? null;
+    let estado = null;
+    if (typeof deps.migrarPlanoPromocaoLegado === 'function') {
+      try {
+        const resposta = await deps.migrarPlanoPromocaoLegado(token);
+        if (resposta && typeof resposta === 'object' && typeof resposta.estado === 'string') {
+          estado = resposta.estado;
+          if (estado === 'invalido') {
+            logarLivre(`promoção legada ${token} inválida; desfazendo só o staging guardado`);
+          }
+        }
+      } catch (erro) {
+        logarLivre(`plano legado da promoção ${token} preservado: ${textoDoErro(erro)}`);
+      }
+    }
+    legadoPorToken.set(token, estado);
+    return estado;
   }
 
   /** O `recover` fiel (`free-promotion.cjs:300-353`). @returns {Promise<AcaoRecuperacao[]>} */
@@ -147,8 +190,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
         logarLivre(`diário ${token} inválido; preservado`);
         continue;
       }
+      const legadoInvalido = (await migrarLegado(token)) === 'invalido';
       try {
-        acoes.push(await recuperarDiario(token, journal.fase, journal.registro));
+        acoes.push(await recuperarDiario(token, journal.fase, journal.registro, legadoInvalido));
       } catch (erro) {
         const error = causaTexto(erro);
         logarLivre(`recuperação do diário ${token} falhou: ${error}`);
@@ -295,8 +339,21 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
       .map((/** @type {any} */ item) => item.journal.registro.sessaoId));
     for (const {id} of sessoes.listar()) {
       await garantirCaminhoNativo(sessoes.buscar(id));
-      const status = sessoes.buscar(id).promotion?.status;
+      const registro = sessoes.buscar(id);
+      const promocao = registro.promotion;
+      const status = promocao?.status;
       if (pendentes.has(id)) continue;
+      if ((status === 'prepared' || status === 'committing') && typeof promocao.token === 'string' && promocao.token) {
+        if ((await migrarLegado(promocao.token)) === 'invalido') {
+          try {
+            await store.desfazerPromocaoStore(id);
+            logarLivre(`promoção legada ${promocao.token} desfeita (${id})`);
+          } catch (erro) {
+            logarLivre(`promoção legada ${promocao.token} preservada: ${textoDoErro(erro)}`);
+          }
+          continue;
+        }
+      }
       if (status === 'prepared') await removerStagingOrfao(id);
       if (status === 'committing') await recuperarSemDiario(id, idsConhecidos);
     }

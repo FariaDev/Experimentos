@@ -32,11 +32,15 @@ function estadoCom(promotion = null) {
  * Boot real do shim com invoke falso que valida o contrato estrito dos
  * comandos da promoção (só token ou nenhum argumento; nunca caminho/plano).
  */
-async function subirBoot(sufixo, {estado, diarios = [], planos = [], estadoRestaurado = null}) {
+async function subirBoot(sufixo, {estado, diarios = [], planos = [], legados = [], estadoRestaurado = null}) {
   let estadoJson = JSON.stringify(estado);
   let diariosAtuais = clonar(diarios);
   /** @type {Map<string, any>} */
   const planosPorToken = new Map(planos.map((item) => [item.token, {...item}]));
+  /** @type {Map<string, any>} */
+  const legadosPorToken = new Map(legados.map((item) => [item.token, {...item}]));
+  /** @type {Set<string>} */
+  const legadosInvalidos = new Set();
   /** @type {Array<{area: string, level: string, msg: string}>} */
   const logs = [];
   /** @type {Array<[string, any]>} */
@@ -66,19 +70,47 @@ async function subirBoot(sufixo, {estado, diarios = [], planos = [], estadoResta
       assert.deepEqual(Object.keys(args), [], 'listar planos não recebe token nem caminho');
       return [...planosPorToken.values()].map((item) => ({...item}));
     },
+    casca_livre_promover_legado: (args) => {
+      assert.deepEqual(Object.keys(args), ['token'], 'legado recebe só token');
+      assert.equal(typeof args.token, 'string', 'legado recebe token do host');
+      if (planosPorToken.has(args.token)) return {estado: 'existente'};
+      const legado = legadosPorToken.get(args.token);
+      if (!legado) return {estado: 'ausente'};
+      if (legado.invalido) {
+        const plano = legado.plano || {};
+        const pai = String(plano.parentDir || '');
+        const palco = String(plano.stagingPath || '');
+        const base = palco.split('/').pop() || '';
+        const guardado = !!pai && palco.startsWith(`${pai}/`) && palco.slice(pai.length + 1) === base
+          && base.startsWith('.mesa-free-staging-') && base.length > '.mesa-free-staging-'.length;
+        legado.palcoLimpo = guardado;
+        legadosInvalidos.add(args.token);
+        return {estado: 'invalido'};
+      }
+      const plano = legado.plano || {};
+      planosPorToken.set(args.token, {
+        token: args.token, status: plano.status, palco: Boolean(legado.palco), pasta: Boolean(legado.pasta),
+      });
+      legadosPorToken.delete(args.token);
+      return {estado: 'migrado'};
+    },
     casca_livre_promover_desfazer: (args) => {
       assert.deepEqual(Object.keys(args), ['token'], 'desfazer plano recebe só token');
       assert.equal(typeof args.token, 'string', 'desfazer recebe token do host');
       const plano = planosPorToken.get(args.token);
-      assert.ok(plano, `desfazer token desconhecido: ${args.token}`);
+      if (!plano) {
+        assert.ok(legadosInvalidos.has(args.token), `desfazer token desconhecido: ${args.token}`);
+        return true;
+      }
       plano.palco = false;
       return true;
     },
     casca_livre_promover_esquecer: (args) => {
       assert.deepEqual(Object.keys(args), ['token'], 'esquecer plano recebe só token');
       assert.equal(typeof args.token, 'string', 'esquecer recebe token do host');
-      assert.ok(planosPorToken.has(args.token), `esquecer token desconhecido: ${args.token}`);
-      planosPorToken.delete(args.token);
+      if (planosPorToken.has(args.token)) planosPorToken.delete(args.token);
+      else assert.ok(legadosInvalidos.has(args.token), `esquecer token desconhecido: ${args.token}`);
+      legadosInvalidos.delete(args.token);
       return null;
     },
     casca_xopp_canonico: () => null,
@@ -307,4 +339,105 @@ test('F6b contrato: Rust expõe listagem validada, com remetente primeiro e regi
   }
   assert.ok(lib.includes('promocao::casca_livre_promover_listar,'), 'lib.rs sem registro do comando');
   assert.ok(remetente.includes('casca_livre_promover_listar'), 'remetente.rs sem teste estrutural do comando');
+});
+
+test('F6b boot legado: sessão prepared sem plano host reconstrói pelo token e desfaz', async () => {
+  const token = 'aa'.repeat(12);
+  const promotion = {
+    status: 'prepared', token, folderName: 'Legado', folderPath: '/pai/Legado', parentDir: '/pai',
+    stagingPath: `/pai/.mesa-free-staging-${token}`, materials: [], at: '2026-01-01T12:00:00.000Z',
+    courseId: '', courseName: '',
+  };
+  const boot = await subirBoot('legado-valido', {
+    estado: estadoCom(promotion),
+    planos: [],
+    legados: [{token, plano: promotion, palco: true}],
+  });
+  assert.deepEqual(boot.logs, [
+    {area: 'free', level: 'info', msg: 'staging órfão removido: s1'},
+  ]);
+  assert.equal(boot.estadoGravado().free.workspaces.s1.promotion, null);
+  assert.deepEqual(boot.planosRestantes(), []);
+  assert.deepEqual(
+    boot.invocacoes.filter(([comando]) => comando.startsWith('casca_livre_promover')),
+    [
+      ['casca_livre_promover_legado', {token}],
+      ['casca_livre_promover_desfazer', {token}],
+      ['casca_livre_promover_esquecer', {token}],
+      ['casca_livre_promover_listar', {}],
+    ],
+  );
+});
+
+test('F6b boot legado: inválido desfaz só staging guardado e loga, sem comitar nem criar plano', async () => {
+  const token = 'bb'.repeat(12);
+  const promotion = {
+    status: 'committing', token, folderName: 'Legado', folderPath: '/pai/Legado', parentDir: '/pai',
+    stagingPath: `/pai/.mesa-free-staging-${token}`, materials: [], at: '2026-01-01T12:00:00.000Z',
+    courseId: 'curso-novo-1', courseName: 'Legado',
+  };
+  const boot = await subirBoot('legado-invalido', {
+    estado: estadoCom(promotion),
+    planos: [],
+    legados: [{token, plano: {...promotion, folderPath: '/pai/../fora/Legado'}, invalido: true}],
+  });
+  assert.deepEqual(boot.logs, [
+    {area: 'free', level: 'info', msg: `promoção legada ${token} inválida; desfazendo só o staging guardado`},
+    {area: 'free', level: 'info', msg: `promoção legada ${token} desfeita (s1)`},
+  ]);
+  assert.equal(boot.estadoGravado().free.workspaces.s1.promotion, null);
+  assert.deepEqual(boot.planosRestantes(), []);
+  assert.deepEqual(
+    boot.invocacoes.filter(([comando]) => comando.startsWith('casca_livre_promover')),
+    [
+      ['casca_livre_promover_legado', {token}],
+      ['casca_livre_promover_desfazer', {token}],
+      ['casca_livre_promover_esquecer', {token}],
+      ['casca_livre_promover_listar', {}],
+    ],
+  );
+  assert.equal(
+    boot.invocacoes.some(([comando]) => comando === 'casca_livre_promover_commit'
+      || comando === 'casca_livre_promover_conferir'),
+    false,
+    'legado inválido não tenta comitar/conferir',
+  );
+});
+
+test('F6b contrato: shim e casca.html migram legado só com token; Rust expõe comando guardado', () => {
+  for (const arquivo of ['casca-real/shim-boot.mjs', 'casca.html']) {
+    const fonte = ler(arquivo);
+    assert.ok(
+      fonte.includes("migrarPlanoPromocaoLegado: (/** @type {string} */ token) => invoke('casca_livre_promover_legado', {token}),"),
+      `${arquivo}: migrarPlanoPromocaoLegado deve invocar com só {token}`,
+    );
+    const inicio = fonte.indexOf("invoke('casca_livre_promover_legado'");
+    assert.ok(inicio >= 0, `${arquivo}: invoke de casca_livre_promover_legado ausente`);
+    const bloco = fonte.slice(inicio, fonte.indexOf(')', inicio) + 1);
+    for (const proibido of ['dirCasca', 'caminho', 'plano', 'stagingPath', 'folderPath', 'parentDir', 'sessaoId']) {
+      assert.ok(!bloco.includes(proibido), `${arquivo}: legado não pode mandar ${proibido}: ${bloco}`);
+    }
+  }
+  const promocao = ler('src-tauri/src/promocao.rs');
+  const lib = ler('src-tauri/src/lib.rs');
+  const remetente = ler('src-tauri/src/remetente.rs');
+  const inicio = promocao.indexOf('pub fn casca_livre_promover_legado(');
+  assert.ok(inicio >= 0, 'comando casca_livre_promover_legado ausente');
+  const corpoInicio = promocao.indexOf('{', inicio);
+  const assinatura = promocao.slice(inicio, corpoInicio);
+  for (const obrigatorio of ['estado: tauri::State', 'webview: tauri::Webview', 'token: String']) {
+    assert.ok(assinatura.includes(obrigatorio), `legado sem ${obrigatorio}: ${assinatura}`);
+  }
+  for (const proibido of ['dir_casca', 'plano', 'caminho', 'parent_dir', 'sessao_id', 'staging']) {
+    assert.ok(!assinatura.includes(proibido), `legado aceita ${proibido}: ${assinatura}`);
+  }
+  const corpo = promocao.slice(corpoInicio, promocao.indexOf('\n}', corpoInicio) + 2);
+  const posGuarda = corpo.indexOf('garantir_remetente(&webview, comando)?;');
+  const posEstado = corpo.indexOf('casca_dir_do_estado(&estado, comando)?;');
+  const posNucleo = corpo.indexOf('legado_em(Path::new(&dir_host), &token)');
+  assert.ok(posGuarda > 0, 'legado sem garantir_remetente');
+  assert.ok(posEstado > posGuarda, 'guarda de remetente deve vir antes do estado');
+  assert.ok(posNucleo > posEstado, 'legado_em deve receber o diretório do estado');
+  assert.ok(lib.includes('promocao::casca_livre_promover_legado,'), 'lib.rs sem registro do legado');
+  assert.ok(remetente.includes('casca_livre_promover_legado'), 'remetente.rs sem teste estrutural do legado');
 });
