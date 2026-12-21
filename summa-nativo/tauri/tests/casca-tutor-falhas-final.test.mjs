@@ -65,7 +65,7 @@ globalThis.__TAURI_INTERNALS__ = {
       return `/tmp/casca-teste-falhas-final/conversations/${String(args.nome || '')}`;
     }
     if (comando === 'casca_conversa_turno_remover') { cena.conversas.delete(`${String(args.nome || '')}.turn`); return true; }
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
@@ -190,7 +190,6 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
     },
     tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: {status: 'connected'}}]}};
-      if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
       if (metodo === 'GET' && rota.includes('/instructions/entries')) return {status: 200, payload: {data: []}};
       if (metodo === 'PUT' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
       if (metodo === 'DELETE') return {status: 204, payload: null};

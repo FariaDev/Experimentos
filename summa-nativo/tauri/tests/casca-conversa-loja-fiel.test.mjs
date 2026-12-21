@@ -60,8 +60,6 @@ function ambiente(rotulo, {estadoInicial, descritores = {}, relogioProvaMs = nul
     if (metodo === 'GET' && rota.startsWith('/api/integration')) return {status: 200, payload: {data: []}};
     if (metodo === 'GET' && rota.startsWith('/api/command')) return {status: 200, payload: {data: []}};
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
-    if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
     if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
     const casa = /^\/api\/session\/([^/]+)(\/.*)?$/.exec(rota.split('?')[0]);
     if (casa) {
@@ -105,6 +103,7 @@ function ambiente(rotulo, {estadoInicial, descritores = {}, relogioProvaMs = nul
       return undefined;
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudo.get(String(args.nome || '')) ?? null;
     if (comando === 'casca_estudo_gravar') { estudo.set(String(args.nome || ''), String(args.texto || '')); return undefined; }

@@ -43,7 +43,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
@@ -58,7 +58,7 @@ globalThis.__TAURI_INTERNALS__ = {
       }
       if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
       if (metodo === 'POST' && rota.endsWith('/compact')) return cena.compactar();
-      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: []}};
+      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
       return {status: 404, payload: null};
     }
     return undefined;
@@ -72,6 +72,7 @@ async function carregarApp(sufixo) {
   await import(`../casca-real/shim-boot.mjs?compactacao-erros-${sufixo}`);
   const desk = globalThis.window.desk;
   await desk.init();
+  await desk.connect();
   /* O Proxy do `window.desk` devolve stub para `then`; ele não pode ser o
      valor resolvido de uma função async (viraria thenable e penduraria). */
   return {desk};

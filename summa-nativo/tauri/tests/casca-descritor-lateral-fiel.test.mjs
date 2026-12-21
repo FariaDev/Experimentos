@@ -36,8 +36,6 @@ function tutorHttpFake(metodo, rota, corpoTexto, chamadas, servidorSessoes, cont
   let corpo = null;
   try { corpo = corpoTexto ? JSON.parse(corpoTexto) : null; } catch { corpo = null; }
   chamadas.push({metodo, rota, corpo});
-  if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp/mesa')) return {status: 200, payload: {data: {}}};
-  if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp/mesa')) return {status: 204, payload: null};
   if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
   if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
   if (metodo === 'POST' && rota === '/api/session') {
@@ -89,7 +87,7 @@ async function invokeFake(comando, args = {}) {
   }
   if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
   if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
-  if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+  if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
   if (comando === 'casca_tutor_pasta_conversa') {
     const id = String(args?.id ?? '');
     const valido = id.length > 0 && id.length <= 100 && !id.includes('..') && id !== 'notebook-ink'
@@ -282,7 +280,7 @@ function montarLateralDireto({estudoMapa, legadoMapa = new Map(), modelo = 'open
       return true;
     }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
-    if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudoMapa});
     if (comando === 'casca_legado_listar') return [...legadoMapa.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
     if (comando === 'casca_legado_ler') return legadoMapa.get(args.relativo) ?? null;
@@ -445,7 +443,7 @@ test('lateral legado da fiel continua abrindo e adota descritor nativo próprio 
         return arquivo;
       }
       if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
-      if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudoMapa});
       return null;
     },

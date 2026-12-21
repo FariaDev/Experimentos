@@ -193,7 +193,7 @@ function tutorParaTeste(autorizarImpl) {
     },
     emitirParaRenderer: () => {},
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
-      if (comando === 'casca_mesa_registro') return {cwd: args.pasta, command: ['mesa'], environment: {}};
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r4/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },

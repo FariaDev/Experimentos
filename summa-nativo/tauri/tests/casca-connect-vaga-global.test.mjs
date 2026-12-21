@@ -100,7 +100,7 @@ async function subirCasca({sufixo, hookHttp = null}) {
     if (metodo === 'GET' && (rota.startsWith('/api/integration') || rota.startsWith('/api/command'))) {
       return {status: 200, payload: {data: []}};
     }
-    if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: []}};
+    if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
     const casa = /^\/api\/session\/([^/]+)(\/.*)?$/.exec(rota.split('?')[0]);
     if (casa) {
       const id = decodeURIComponent(casa[1]);
@@ -149,6 +149,7 @@ async function subirCasca({sufixo, hookHttp = null}) {
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
       if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args?.id || '')}`;
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       if (comando === 'casca_tutor_http') {
         const metodo = String(args?.metodo || '');
         const rota = String(args?.rota || '');

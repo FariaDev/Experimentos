@@ -57,6 +57,7 @@ mod livre;
 mod menu;
 mod material_pdf;
 mod mesa;
+mod mesa_mcp;
 mod midia;
 mod midia_registro;
 mod migracao;
@@ -76,6 +77,7 @@ mod retomada;
 mod sobre;
 mod texto_js;
 mod tutor;
+mod tutor_acl;
 mod opencode_config;
 mod opencode_dono_hora;
 mod opencode_orfaos;
@@ -2527,7 +2529,8 @@ pub fn run() {
             tutor::casca_tutor_pasta_conversa,
             tutor::casca_tutor_pasta_tinta,
             cadernos::casca_cadernos_limpar,
-            mesa::casca_mesa_registro,
+            mesa_mcp::casca_mesa_registro,
+            mesa_mcp::casca_mesa_mcp_registrar,
             mesa::casca_mesa_responder,
             impressao::casca_mesa_imprimir,
             conferir::casca_capturar_listar,

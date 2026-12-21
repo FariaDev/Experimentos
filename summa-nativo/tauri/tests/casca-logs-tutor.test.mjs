@@ -211,7 +211,7 @@ async function subirCasca({
       }
       if (comando === 'casca_tutor_sse_abrir' || comando === 'casca_tutor_parar') return null;
       if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args?.id || '')}`;
-      if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       if (comando === 'casca_tutor_perfil') return [];
       if (comando === 'casca_lateral_listar') return [];
       if (comando === 'casca_lateral_ler') return null;
@@ -521,10 +521,10 @@ test('logs 1.5.3 lateral: desk_warn do lateral pela fiação real não grava rpc
   let avisou = false;
   const casca = await subirCasca({
     sufixo: 'lateral-desk-warn',
-    hookHttp: async (chamada) => {
-      if (chamada.metodo === 'PUT' && chamada.rota.startsWith('/api/experimental/mcp/')) {
+    hookInvoke: async (comando) => {
+      if (comando === 'casca_mesa_mcp_registrar') {
         avisou = true;
-        return {status: 500, payload: null};
+        return {status: 500, connected: false};
       }
       return undefined;
     },

@@ -216,7 +216,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_pasta_conversa') return `${DIR_FAKE}/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_lateral_listar' || comando === 'casca_lateral_antiga_ler') return [];
     if (comando === 'casca_lateral_ler') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_estudo_ler') return cena.estudo.get(String(args.nome)) ?? null;
     if (comando === 'casca_estudo_gravar') {
       const nome = String(args.nome);

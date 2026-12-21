@@ -56,7 +56,7 @@ globalThis.__TAURI_INTERNALS__ = {
       return `/tmp/casca-teste-ocupado-recusa/conversations/${String(args.nome || '')}`;
     }
     if (comando === 'casca_conversa_turno_remover') { cena.conversas.delete(`${String(args.nome || '')}.turn`); return true; }
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }

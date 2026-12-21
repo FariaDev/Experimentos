@@ -3,8 +3,9 @@
    (`opencode-adapter.cjs:250-252`, `opencode-mcp.cjs:91-101`) e é feito no
    connect/preparo de cada conversa, antes do `POST /api/session`
    (`openSession`), e conferido antes de cada envio (`ensureMesaMcp`,
-   `opencode-mcp-recovery.cjs`). Aqui ficam o PUT + espera pelo `connected`,
-   a consulta GET e a religação com DELETE + PUT quando o MCP caiu. */
+   `opencode-mcp-recovery.cjs`). Aqui ficam a chamada host de registro, a
+   espera pelo `connected` pela consulta GET e a religação com `replace` quando
+   o MCP caiu; o DELETE/PUT executável acontece só no host. */
 
 import {mensagemTutor} from './tutor-fake.mjs';
 
@@ -169,22 +170,19 @@ export async function registrarMcpMesaNaPasta({
   registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
 }) {
   try {
-    const local = consultaDaPasta(pasta);
-    const registro = await invoke('casca_mesa_registro', {pasta});
-    if (!registro || !Array.isArray(registro.command) || !registro.environment || typeof registro.environment !== 'object') {
+    /* T1/S2-H: o corpo do PUT (command/environment) nasce e trafega só no
+       host; este renderer entrega exclusivamente pasta+replace ao comando de
+       alto nível. O polling de leitura continua no transporte porque não
+       executa nem muta nada além da consulta já permitida. */
+    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace});
+    if (!registro || typeof registro.status !== 'number' || typeof registro.connected !== 'boolean') {
       const recebido = registro && typeof registro === 'object'
-        ? {command: Array.isArray(registro.command) ? 'lista' : typeof registro.command, environment: typeof registro.environment}
+        ? {status: typeof registro.status, connected: typeof registro.connected}
         : registro;
-      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_registro; esperado {command: string[], environment: objeto}.`);
+      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_mcp_registrar; esperado {status: número, connected: boolean}.`);
     }
-    if (replace) await tutorHttp('DELETE', `/api/experimental/mcp/mesa${local}`).catch(() => null);
-    /* O corpo segue o `mesaMcpConfig` fiel: campos, ordem e valores, sem
-       `cwd`; a pasta da conversa vai só em `location[directory]` (`local`). */
-    const resposta = await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
-      config: {type: 'local', command: registro.command, environment: registro.environment, enabled: true, codemode: false},
-    }).catch(() => ({status: 0, payload: null}));
-    if (!resposta || resposta.status < 200 || resposta.status >= 300) {
-      const status = resposta?.status ? String(resposta.status) : 'sem resposta';
+    if (registro.status < 200 || registro.status >= 300) {
+      const status = String(registro.status);
       registrarChamada('mcpMesa', `MCP mesa não registrou na pasta da conversa: HTTP ${status}`);
       return {connected: false, status};
     }
@@ -199,8 +197,8 @@ export async function registrarMcpMesaNaPasta({
 }
 
 /**
- * Confere o MCP `mesa` antes do envio e religa com DELETE + PUT quando caiu
- * (o `ensureMesaMcp` fiel); nunca lança.
+ * Confere o MCP `mesa` antes do envio e religa pelo comando host com
+ * `replace` quando caiu (o `ensureMesaMcp` fiel); nunca lança.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
  *   registrarReal?: (n: string, d: unknown) => void,

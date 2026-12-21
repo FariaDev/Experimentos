@@ -106,14 +106,6 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
   try { corpo = corpoTexto ? JSON.parse(corpoTexto) : null; } catch { corpo = null; }
   const {caminho, pasta} = partesDaRota(rota);
   chamadasTutor.push({metodo, rota, corpo});
-  if (metodo === 'PUT' && caminho === '/api/experimental/mcp/mesa') {
-    mcpPorPasta.set(pasta, {config: corpo?.config || null, status: 'connected'});
-    return {status: 200, payload: {data: {}}};
-  }
-  if (metodo === 'DELETE' && caminho === '/api/experimental/mcp/mesa') {
-    mcpPorPasta.delete(pasta);
-    return {status: 204, payload: null};
-  }
   if (metodo === 'GET' && caminho === '/api/mcp') {
     const status = mcpSempreFalhoPorPasta.has(pasta) ? 'failed' : (mcpPorPasta.get(pasta)?.status || '');
     return {status: 200, payload: {data: status ? [{name: 'mesa', status: {status}}] : []}};
@@ -212,8 +204,14 @@ async function invokeFake(comando, args = {}) {
     return pasta;
   }
   if (comando === 'casca_tutor_perfil') return PERFIL_FIEL;
-  if (comando === 'casca_mesa_registro') {
-    return {command: ['node', path.join(dirBase, 'mesa-mcp.mjs')], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
+  if (comando === 'casca_mesa_mcp_registrar') {
+    const pasta = String(args?.pasta || '');
+    /* Marco sintético host-only na mesma linha do tempo: ele não é uma
+       chamada tutorHttp; serve só para ordenar registro × admit no teste. */
+    chamadasTutor.push({metodo: 'HOST_MCP_REGISTRO', rota: `/host/mcp?location[directory]=${encodeURIComponent(pasta)}`,
+      corpo: {campos: Object.keys(args || {}).sort(), replace: args?.replace === true}});
+    mcpPorPasta.set(pasta, {config: {hostOwned: true}, status: 'connected'});
+    return {status: 200, connected: true};
   }
   if (comando === 'casca_cadernos_limpar') return {ran: true, removed: [], kept: []};
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
@@ -333,7 +331,7 @@ test('canal do lateral publica base + sessão lateral no instructions/entries de
   const indicePutInstrucoes = indiceChamada(marco, 'PUT', `/api/experimental/session/${ses}/instructions/entries/mesa`);
   assert.ok(indicePostSessao >= 0 && indicePutInstrucoes > indicePostSessao,
     'publica depois do POST /api/session (openSession fiel:181-186)');
-  const indicePutMcp = indiceChamada(marco, 'PUT', '/api/experimental/mcp/mesa');
+  const indicePutMcp = indiceChamada(marco, 'HOST_MCP_REGISTRO', '/host/mcp');
   assert.ok(indicePutMcp >= 0 && indicePostSessao > indicePutMcp, 'MCP registrado antes do admit');
 
   const envio = await desk.sidechatPrompt({id, text: 'oi lateral'});

@@ -58,14 +58,6 @@ fn prazo_do_pedido(kind: &str) -> Duration {
 /// cancelamento; o resto segue até o prazo).
 pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
 
-/// O que o shim precisa para registrar o MCP `mesa` no envio ao fake
-/// (o `registerMesaMcp` do host real, subset).
-#[derive(Debug, serde::Serialize)]
-pub struct RegistroMesa {
-    pub command: Vec<String>,
-    pub environment: std::collections::BTreeMap<String, String>,
-}
-
 struct InternoMesa {
     pendentes: HashMap<String, Sender<serde_json::Value>>,
     token: String,
@@ -90,6 +82,39 @@ impl EstadoMesa {
     fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoMesa>, String> {
         self.0.lock().map_err(|_| "casca_mesa: trava envenenada; esperado estado íntegro.".to_string())
     }
+
+    /// Sobe o ouvinte loopback uma vez e grava `{port, token}` na pasta da
+    /// casca. O token nunca sai do host: só o script MCP gerado pelo próprio
+    /// host o lê para falar com esta ponte.
+    pub(crate) fn iniciar_ponte(&self, app: &AppHandle, ponte: &str) -> Result<(), String> {
+        let mut interno = self.travar()?;
+        if interno.iniciado {
+            return Ok(());
+        }
+        let token = token_da_ponte().map_err(|e| {
+            format!("casca_mesa_registro: falha ao gerar token da ponte ({e}); esperado acesso à fonte aleatória do sistema.")
+        })?;
+        let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| {
+            format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
+        })?;
+        let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
+        crate::config::gravar_atomico(
+            std::path::Path::new(ponte),
+            serde_json::json!({"port": porta, "token": token}).to_string().as_bytes(),
+        )
+            .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
+        interno.token = token;
+        interno.iniciado = true;
+        let compartilhado = EstadoMesa(self.0.clone());
+        let app_thread = app.clone();
+        std::thread::spawn(move || loop {
+            let Ok((mut fluxo, _)) = ouvinte.accept() else { continue };
+            let app2 = app_thread.clone();
+            let estado2 = EstadoMesa(compartilhado.0.clone());
+            std::thread::spawn(move || atender_pedido(&mut fluxo, &app2, &estado2));
+        });
+        Ok(())
+    }
 }
 
 /// Token da ponte: 16 bytes aleatórios do sistema em hex.
@@ -100,7 +125,7 @@ fn token_da_ponte() -> Result<String, getrandom::Error> {
 }
 
 /// O `node` do PATH (o comando que sobe o MCP no registro); `None` sem Node.
-fn encontrar_node() -> Option<String> {
+pub(crate) fn encontrar_node() -> Option<String> {
     encontrar_node_no_path(&std::env::var_os("PATH")?)
 }
 
@@ -335,77 +360,6 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
             }
         }
     }
-}
-
-/// Sobe o ouvinte da ponte uma vez e escreve o arquivo da ponte + o script
-/// do MCP; devolve o registro que o shim manda ao fake no envio, sem `cwd`
-/// como o `mesaMcpConfig` fiel (a pasta da conversa vai só em
-/// `location[directory]`). Valida a pasta recebida antes de subir a ponte.
-#[tauri::command]
-pub fn casca_mesa_registro(
-    app: AppHandle,
-    estado: State<'_, EstadoMesa>,
-    pasta: String,
-) -> Result<RegistroMesa, String> {
-    let dir = crate::dir_casca();
-    let runtime = crate::opencode_processo::raiz_runtime(
-        std::path::Path::new(&dir),
-        &crate::opencode_processo::arquivo_config(std::path::Path::new(&dir)),
-    );
-    crate::opencode_processo::pasta_conversa_de_caminho(&runtime, &pasta)?;
-    let node = encontrar_node().ok_or_else(|| {
-        "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
-    })?;
-    let ponte = format!("{dir}/mesa-ponte.json");
-    let script = format!("{dir}/mesa-mcp.mjs");
-    {
-        let mut interno = estado.travar()?;
-        if !interno.iniciado {
-            let token = token_da_ponte().map_err(|e| {
-                format!("casca_mesa_registro: falha ao gerar token da ponte ({e}); esperado acesso à fonte aleatória do sistema.")
-            })?;
-            let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| {
-                format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
-            })?;
-            let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
-            crate::config::gravar_atomico(
-                std::path::Path::new(&ponte),
-                serde_json::json!({"port": porta, "token": token}).to_string().as_bytes(),
-            )
-                .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
-            interno.token = token;
-            interno.iniciado = true;
-            let compartilhado = EstadoMesa(estado.0.clone());
-            std::thread::spawn(move || loop {
-                let Ok((mut fluxo, _)) = ouvinte.accept() else { continue };
-                let app2 = app.clone();
-                let estado2 = EstadoMesa(compartilhado.0.clone());
-                std::thread::spawn(move || atender_pedido(&mut fluxo, &app2, &estado2));
-            });
-        }
-    }
-    crate::config::gravar_atomico(std::path::Path::new(&script), include_str!("mesa-mcp.mjs").as_bytes())
-        .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
-    let guias = format!("{dir}/mesa-guias.mjs");
-    crate::config::gravar_atomico(std::path::Path::new(&guias), include_str!("mesa-guias.mjs").as_bytes())
-        .map_err(|e| format!("casca_mesa_registro: recebido guias do MCP {guias:?} ({e}); esperado escrita na pasta da casca."))?;
-    let token_ponte = estado.travar()?.token.clone();
-    let porta_ponte = std::fs::read_to_string(&ponte)
-        .ok()
-        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok())
-        .and_then(|valor| valor.get("port").and_then(|p| p.as_u64()))
-        .ok_or_else(|| "casca_mesa_registro: recebido arquivo da ponte sem porta; esperado {port, token} na pasta da casca.".to_string())?;
-    let concessao = |sufixo: &str| {
-        serde_json::json!({"url": format!("http://127.0.0.1:{porta_ponte}{sufixo}"), "token": token_ponte}).to_string()
-    };
-    let mut environment = std::collections::BTreeMap::new();
-    environment.insert("SUMMA_MESA_BRIDGE".to_string(), ponte.clone());
-    environment.insert("LEARNING_DESK_GGB_BRIDGE".to_string(), ponte);
-    environment.insert("LEARNING_DESK_ACTIVITY_BRIDGE".to_string(), concessao("/activity"));
-    environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
-    environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
-    environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
-    Ok(RegistroMesa {command: vec![node, script], environment})
 }
 
 #[cfg(test)]

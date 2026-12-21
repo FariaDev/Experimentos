@@ -285,7 +285,7 @@ test('logs 1.5.3 chat-pdf: PDF pulado no envio grava chat-pdf/info com o motivo 
       casca_config: () => config,
       casca_tutor_subir: () => 'http://127.0.0.1:9',
       casca_tutor_pasta_conversa: (args) => `/sintetico/runtime/opencode-workspaces/${args.id}`,
-      casca_mesa_registro: () => ({cwd: '/sintetico', command: ['mesa'], environment: {}}),
+      casca_mesa_mcp_registrar: () => ({status: 200, connected: true}),
       casca_conversa_ler: (args) => conversas.get(String(args.nome || '')) ?? null,
       casca_conversa_gravar: (args) => {
         conversas.set(String(args.nome || ''), String(args.texto || ''));

@@ -22,9 +22,9 @@ async function microtarefas(voltas = 8) {
   for (let i = 0; i < voltas; i += 1) await new Promise((resolver) => setImmediate(resolver));
 }
 
-/** @param {{arquivos?: Map<string, string>, historicoPrincipal?: () => Promise<any[]>, sobreHttp?: (metodo: string, rota: string, corpo: any) => any, falharLateralGravar?: (nome: string) => boolean}} [opcoes] */
+/** @param {{arquivos?: Map<string, string>, historicoPrincipal?: () => Promise<any[]>, sobreHttp?: (metodo: string, rota: string, corpo: any) => any, falharLateralGravar?: (nome: string) => boolean, registroMcpHost?: (args: any) => any}} [opcoes] */
 function montarLateral(opcoes = {}) {
-  const {arquivos = new Map(), historicoPrincipal, sobreHttp, falharLateralGravar} = opcoes;
+  const {arquivos = new Map(), historicoPrincipal, sobreHttp, falharLateralGravar, registroMcpHost} = opcoes;
   const logs = [];
   const http = [];
   let contadorIds = 0;
@@ -40,8 +40,6 @@ function montarLateral(opcoes = {}) {
     if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) return {status: 200, payload: {}};
     if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp/')) return {status: 200, payload: {data: {}}};
-    if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp/')) return {status: 204, payload: null};
     if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
     return {status: 200, payload: {}};
   };
@@ -73,7 +71,10 @@ function montarLateral(opcoes = {}) {
     if (comando === 'casca_lateral_antiga_ler') return arquivos.get('sidechats.json') ?? null;
     if (comando === 'casca_lateral_antiga_remover') { arquivos.delete('sidechats.json'); return true; }
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${String(args.id || '')}`;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') {
+      if (typeof registroMcpHost === 'function') return registroMcpHost(args);
+      return {status: 200, connected: true};
+    }
     return null;
   };
   const lateral = criarLateral({
@@ -198,10 +199,7 @@ test('logs 1.5.3 lateral: falha ao guardar incerteza ao suspender grava sidechat
 test('logs 1.5.3 lateral: desk_warn do lateral não grava rpc (só a ponte principal grava; tutor-bridge-host.cjs:79)', async () => {
   const eventos = [];
   const ambiente = montarLateral({
-    sobreHttp: (metodo, rota) => {
-      if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp/')) return Promise.resolve({status: 500, payload: null});
-      return undefined;
-    },
+    registroMcpHost: () => ({status: 500, connected: false}),
   });
   ambiente.lateral.assinar((carga) => eventos.push(carga));
   const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});

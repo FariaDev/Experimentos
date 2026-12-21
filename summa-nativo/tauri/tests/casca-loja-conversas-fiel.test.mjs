@@ -39,8 +39,6 @@ function tutorHttpFake(metodo, rota, corpoTexto, chamadas, servidorSessoes, cont
   let corpo = null;
   try { corpo = corpoTexto ? JSON.parse(corpoTexto) : null; } catch { corpo = null; }
   chamadas.push({metodo, rota, corpo});
-  if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp/mesa')) return {status: 200, payload: {data: {}}};
-  if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp/mesa')) return {status: 204, payload: null};
   if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
   if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
   if (metodo === 'POST' && rota === '/api/session') {
@@ -140,7 +138,7 @@ function criarAmbiente(base, {legado = {mapping: {}, descriptors: {}}, modelo = 
       return true;
     }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
-    if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_legado_listar') return [];
     if (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64') return null;
     return null;

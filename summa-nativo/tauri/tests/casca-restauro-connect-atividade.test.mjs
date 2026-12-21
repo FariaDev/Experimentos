@@ -168,6 +168,7 @@ async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conv
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
       if (comando === 'casca_tutor_sse_abrir') return undefined;
       if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args.id || '')}`;
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       if (comando === 'casca_tutor_http') {
         const metodo = String(args.metodo || '');
         const rota = String(args.rota || '');

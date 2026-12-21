@@ -311,22 +311,50 @@ pub(crate) fn pasta_conversa(runtime: &Path, id: &str) -> Result<PathBuf, String
     Ok(runtime.join("opencode-workspaces").join(id))
 }
 
-/// A pasta de conversa recebida por um comando de registro (ex.: o cwd do
-/// MCP `mesa`): precisa ser filha direta de `<runtime>/opencode-workspaces`
-/// com o mesmo id seguro de `pasta_conversa` (nunca a pasta da casca nem o
-/// workspace compartilhado da tinta).
-pub(crate) fn pasta_conversa_de_caminho(runtime: &Path, pasta: &str) -> Result<PathBuf, String> {
+/// A pasta de trabalho recebida pela fronteira IPC, já canonicalizada e
+/// existente: filha direta de `<runtime>/opencode-workspaces`, com id seguro
+/// de `pasta_conversa`. `permitir_tinta` só vale para a sessão descartável da
+/// leitura de tinta; o MCP `mesa` sempre chama com `false`.
+pub(crate) fn pasta_workspace_de_caminho(runtime: &Path, pasta: &str, permitir_tinta: bool) -> Result<PathBuf, String> {
     let workspaces = runtime.join("opencode-workspaces");
     let caminho = Path::new(pasta);
-    let id = caminho.file_name().and_then(|nome| nome.to_str()).unwrap_or("");
-    if caminho.parent() != Some(workspaces.as_path()) {
+    if pasta.is_empty() || !caminho.is_absolute() {
         return Err(format!(
-            "casca_mesa_registro: recebido pasta {pasta:?}; esperado pasta de conversa filha direta de {workspaces:?}."
+            "casca_mesa_registro: recebido pasta {pasta:?}; esperado caminho absoluto de pasta de conversa filha direta de {workspaces:?}."
         ));
+    }
+    let workspaces_real = crate::caminho::canonico(&workspaces).map_err(|e| format!(
+        "casca_mesa_registro: recebido pasta {pasta:?}; esperado a raiz de conversas {workspaces:?} existente ({e})."
+    ))?;
+    let real = crate::caminho::canonico(caminho).map_err(|e| format!(
+        "casca_mesa_registro: recebido pasta {pasta:?}; esperado pasta de conversa existente filha direta de {workspaces:?} ({e})."
+    ))?;
+    if !real.is_dir() {
+        return Err(format!(
+            "casca_mesa_registro: recebido pasta {pasta:?}; esperado diretório existente filho direto de {workspaces:?}."
+        ));
+    }
+    if real.parent() != Some(workspaces_real.as_path()) {
+        return Err(format!(
+            "casca_mesa_registro: recebido pasta {pasta:?}; esperado pasta de conversa filha direta canonicalizada de {workspaces:?}."
+        ));
+    }
+    let id = real.file_name().and_then(|nome| nome.to_str()).unwrap_or("");
+    if permitir_tinta && id == PASTA_TINTA {
+        return Ok(real);
     }
     pasta_conversa(runtime, id).map_err(|_| format!(
         "casca_mesa_registro: recebido pasta {pasta:?}; esperado um segmento de pasta com letras, dígitos, '-', '_' ou '.', até {MAX_ID_PASTA_CONVERSA} caracteres, sem '..' e diferente de {PASTA_TINTA:?}."
-    ))
+    ))?;
+    Ok(real)
+}
+
+/// A pasta de conversa recebida por um comando de registro (ex.: o cwd do
+/// MCP `mesa`): filha direta canonicalizada e existente de
+/// `<runtime>/opencode-workspaces`, nunca a pasta da casca nem o workspace
+/// compartilhado da tinta.
+pub(crate) fn pasta_conversa_de_caminho(runtime: &Path, pasta: &str) -> Result<PathBuf, String> {
+    pasta_workspace_de_caminho(runtime, pasta, false)
 }
 
 pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {

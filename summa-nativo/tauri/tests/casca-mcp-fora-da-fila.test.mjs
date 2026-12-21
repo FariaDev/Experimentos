@@ -85,10 +85,6 @@ async function subirCasca({sufixo, conversas = {}, legado = {}, estadoInicial = 
    * @returns {Promise<{status: number, payload: any}>}
    */
   async function tutorHttpFake(metodo, rota, corpo) {
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp/mesa')) {
-      if (mcpPut) await mcpPut({pasta: decodeURIComponent(/location\[directory\]=([^&]*)/.exec(rota)?.[1] || '')});
-      return {status: 200, payload: {data: {}}};
-    }
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) {
       /* `failed` encerra a espera sem o quadro de folga real de 250 ms. */
       return {status: 200, payload: {data: [{name: 'mesa', status: 'failed'}]}};
@@ -151,7 +147,10 @@ async function subirCasca({sufixo, conversas = {}, legado = {}, estadoInicial = 
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir' || comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: String(args.pasta || '/mesa'), command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') {
+      if (mcpPut) await mcpPut({pasta: String(args?.pasta || '')});
+      return {status: 200, connected: true};
+    }
     if (comando === 'casca_tutor_perfil') return [];
     if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args?.id || '')}`;
     if (comando === 'casca_tutor_http') {

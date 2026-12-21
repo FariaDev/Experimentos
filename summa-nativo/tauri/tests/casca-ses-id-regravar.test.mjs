@@ -82,8 +82,6 @@ async function subirCasca({sufixo, conversas = {}, estadoInicial = null}) {
       return {status: 200, payload: {data: []}};
     }
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
-    if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
     if (metodo === 'GET' && rota.includes('/instructions/entries')) return {status: 200, payload: {data: []}};
     if (metodo === 'PUT' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
     if (metodo === 'DELETE' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
@@ -126,7 +124,7 @@ async function subirCasca({sufixo, conversas = {}, estadoInicial = null}) {
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir' || comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: String(args.pasta || '/mesa'), command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args?.id || '')}`;
     if (comando === 'casca_tutor_http') {
       let corpo = null;
@@ -470,7 +468,7 @@ test('(g) envio aceito com caminho não nativo resolve normalmente, sem erro na 
     }
     if (comando === 'casca_conversa_gravar') return `/tmp/${String(args?.nome || '')}`;
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/pasta-${String(args?.id || '')}`;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_perfil') return [];
     if (comando === 'casca_conversa_turno_ler') return null;
     if (comando === 'casca_conversa_turno_remover') return false;
@@ -478,7 +476,6 @@ test('(g) envio aceito com caminho não nativo resolve normalmente, sem erro na 
   };
   const tutorHttp = async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
     if (metodo === 'GET' && rota.includes('/instructions/entries')) return {status: 200, payload: {data: []}};
     if (metodo === 'PUT' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
     if (metodo === 'DELETE' && rota.includes('/instructions/entries')) return {status: 204, payload: null};

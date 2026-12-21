@@ -296,7 +296,7 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false, semDesk = 
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return path.join(fx.runtime, 'tutor', String(args.id || ''));
     if (comando === 'casca_zen_ao_vivo') return [];
     if (comando === 'casca_tutor_http') {

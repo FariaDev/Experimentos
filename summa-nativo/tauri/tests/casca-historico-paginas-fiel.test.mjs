@@ -49,8 +49,6 @@ function tutorHttpFake(/** @type {string} */ metodo, /** @type {string} */ rota,
   if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {id: 'deepseek-v4.1-flash-free', providerID: 'opencode'}}};
   if (metodo === 'GET' && (rota.startsWith('/api/integration') || rota.startsWith('/api/command'))) return {status: 200, payload: {data: []}};
   if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-  if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
-  if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
   if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
   const url = new URL(`http://fake.local${rota}`);
   const casa = /^\/api\/session\/([^/]+)(\/.*)?$/.exec(url.pathname);
@@ -103,7 +101,7 @@ async function invokePrincipal(/** @type {string} */ comando, /** @type {any} */
   }
   if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
   if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
-  if (comando === 'casca_mesa_registro') return {cwd: args.pasta, command: ['mesa'], environment: {}};
+  if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
   if (comando === 'casca_tutor_pasta_conversa') {
     const pasta = path.join(RAIZ_WORKSPACES, String(args.id ?? ''));
     fs.mkdirSync(pasta, {recursive: true});

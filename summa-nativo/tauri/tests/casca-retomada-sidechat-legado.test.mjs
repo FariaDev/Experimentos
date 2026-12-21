@@ -416,13 +416,11 @@ async function montarLateralDireto(opcoes = {}) {
         return `/tmp/casca/${rel}`;
       }
       if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
-      if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+      if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
       return null;
     },
     tutorHttp: async (metodo, rota, corpo) => {
       http.push({metodo, rota, corpo});
-      if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
-      if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
       if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
       if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
       if (metodo === 'GET' && rota.startsWith('/api/session/')) {

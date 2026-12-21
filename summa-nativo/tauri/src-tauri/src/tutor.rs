@@ -303,11 +303,6 @@ impl ErroTutorHttp {
     }
 }
 
-/// Prazo total padrão do pedido HTTP (conexão + escrita + leitura), como o
-/// `DEFAULT_TIMEOUT_MS = 30000` do `AbortSignal.timeout(timeoutMs)` fiel
-/// (`opencode-http.cjs:19,82-91`).
-const PRAZO_HTTP_PADRAO: Duration = Duration::from_secs(30);
-
 fn erro_prazo_total(metodo: &str, rota: &str, esperado: &str) -> ErroTutorHttp {
     ErroTutorHttp::transporte(
         metodo,
@@ -315,17 +310,6 @@ fn erro_prazo_total(metodo: &str, rota: &str, esperado: &str) -> ErroTutorHttp {
         esperado,
         &std::io::Error::new(ErrorKind::TimedOut, "prazo total esgotado"),
     )
-}
-
-/// Um pedido HTTP loopback com o prazo total padrão de 30 s.
-fn pedido_http(
-    base: &str,
-    senha: &str,
-    metodo: &str,
-    rota: &str,
-    corpo: Option<&str>,
-) -> Result<RespostaHttp, ErroTutorHttp> {
-    pedido_http_com_prazo(base, senha, metodo, rota, corpo, PRAZO_HTTP_PADRAO)
 }
 
 /// Um pedido HTTP loopback (o `request` do `opencode-http.cjs`, mínimo):
@@ -501,6 +485,28 @@ pub struct RespostaTutorHttp {
     pub payload: Option<serde_json::Value>,
 }
 
+fn resposta_tutor_http(resposta: RespostaHttp) -> RespostaTutorHttp {
+    let payload = if resposta.texto.trim().is_empty() {
+        None
+    } else {
+        serde_json::from_str(&resposta.texto).ok()
+    };
+    RespostaTutorHttp { status: resposta.status, payload }
+}
+
+/// Pedido autenticado usado por comandos host de alto nível (sem passar pela
+/// allowlist do transporte renderer — o chamador host é responsável pela rota).
+pub(crate) fn pedido_http_autenticado(
+    app: &AppHandle,
+    metodo: &str,
+    rota: &str,
+    corpo: Option<&str>,
+    prazo: Duration,
+) -> Result<RespostaTutorHttp, ErroTutorHttp> {
+    let (base, senha) = app.state::<EstadoTutor>().base_e_senha().map_err(ErroTutorHttp::recusa)?;
+    pedido_http_com_prazo(&base, &senha, metodo, rota, corpo, prazo).map(resposta_tutor_http)
+}
+
 #[tauri::command]
 pub async fn casca_tutor_oauth_iniciar(
     app: AppHandle,
@@ -562,20 +568,16 @@ pub async fn casca_tutor_http(
     corpo: Option<String>,
     timeout_ms: Option<u64>,
 ) -> Result<RespostaTutorHttp, ErroTutorHttp> {
-    if !["GET", "POST", "PUT", "PATCH", "DELETE"].contains(&metodo.as_str()) {
-        return Err(ErroTutorHttp::recusa(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT, PATCH, DELETE.")));
+    if !["GET", "POST", "PUT", "DELETE"].contains(&metodo.as_str()) {
+        return Err(ErroTutorHttp::recusa(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT ou DELETE da allowlist.")));
     }
-    let prazo = timeout_ms.map(Duration::from_millis).unwrap_or(PRAZO_HTTP_PADRAO);
-    let resposta = tauri::async_runtime::spawn_blocking(move || {
-        let (base, senha) = app.state::<EstadoTutor>().base_e_senha().map_err(ErroTutorHttp::recusa)?;
-        pedido_http_com_prazo(&base, &senha, &metodo, &rota, corpo.as_deref(), prazo)
-    }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))??;
-    let payload = if resposta.texto.trim().is_empty() {
-        None
-    } else {
-        serde_json::from_str(&resposta.texto).ok()
-    };
-    Ok(RespostaTutorHttp { status: resposta.status, payload })
+    let runtime = crate::tutor_acl::runtime_da_casca();
+    crate::tutor_acl::validar_pedido(&metodo, &rota, corpo.as_deref(), &runtime)
+        .map_err(ErroTutorHttp::recusa)?;
+    let prazo = crate::tutor_acl::prazo_limitado(timeout_ms);
+    tauri::async_runtime::spawn_blocking(move || {
+        pedido_http_autenticado(&app, &metodo, &rota, corpo.as_deref(), prazo)
+    }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))?
 }
 
 /// Abre o fluxo SSE (`GET /api/event`) numa thread e emite cada quadro como
@@ -691,13 +693,24 @@ fn recuo_reconexao(tentativa: u32) -> Duration {
     Duration::from_millis(ms.min(2_000))
 }
 
+/// Os únicos webviews que escutam o fluxo do tutor (`apoio-shim` e
+/// `sidechat-shim`): qualquer webview futuro precisa ser adicionado aqui por
+/// decisão explícita, não receber o evento por broadcast.
+const ROTULOS_SSE: [&str; 2] = [crate::janela::ROTULO_PRINCIPAL, crate::janela::ROTULO_LATERAL];
+
+fn emitir_sse(app: &AppHandle, evento: &str, carga: serde_json::Value) {
+    for rotulo in ROTULOS_SSE {
+        let _ = app.emit_to(rotulo, evento, carga.clone());
+    }
+}
+
 fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>) {
     let mut tentativa: u32 = 0;
     while !parar.load(Ordering::SeqCst) {
         let app_quadro = app.clone();
         let conectou = {
             let mut emitir = move |quadro: serde_json::Value| {
-                let _ = app_quadro.emit(EVENTO_SSE, quadro);
+                emitir_sse(&app_quadro, EVENTO_SSE, quadro);
             };
             rodar_uma_conexao_sse(&base, &senha, &parar, &mut emitir)
         };
@@ -707,7 +720,7 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
         if conectou {
             tentativa = 0;
         }
-        let _ = app.emit(EVENTO_SSE_QUEDA, serde_json::json!({"tentativa": tentativa + 1}));
+        emitir_sse(&app, EVENTO_SSE_QUEDA, serde_json::json!({"tentativa": tentativa + 1}));
         /* Espera interrompível pelo fechamento, em fatias curtas. */
         let espera = recuo_reconexao(tentativa);
         tentativa = tentativa.saturating_add(1);
@@ -717,7 +730,7 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
             decorrido += Duration::from_millis(50);
         }
     }
-    let _ = app.emit(EVENTO_SSE_FIM, serde_json::json!({}));
+    emitir_sse(&app, EVENTO_SSE_FIM, serde_json::json!({}));
 }
 
 /* Perfil de estudo das instruções (B.11, B8#4): espelho de
@@ -825,6 +838,12 @@ mod test_tutor {
     use super::*;
 
     #[test]
+    fn sse_tem_como_alvo_apenas_principal_e_lateral_autorizados() {
+        assert_eq!(ROTULOS_SSE, ["principal", "mesa-sidechat"]);
+        assert!(ROTULOS_SSE.iter().all(|rotulo| !rotulo.is_empty() && !rotulo.contains('*')));
+    }
+
+    #[test]
     fn pasta_da_conversa_cria_uma_pasta_por_registro_no_runtime_do_diretorio() {
         let dir = tempfile::tempdir().unwrap();
         let id = "e7972879-610a-4ddf-b122-45dc3520cd4d";
@@ -862,7 +881,7 @@ mod test_tutor {
         let runtime = dir.path().join("runtime");
         let conversa = preparar_pasta_conversa(dir.path(), "e7972879-610a-4ddf-b122-45dc3520cd4d").unwrap();
         let texto = conversa.to_string_lossy().into_owned();
-        assert_eq!(opencode_processo::pasta_conversa_de_caminho(&runtime, &texto).unwrap(), conversa);
+        assert_eq!(opencode_processo::pasta_conversa_de_caminho(&runtime, &texto).unwrap(), crate::caminho::canonico(&conversa).unwrap());
         let tinta = preparar_pasta_tinta(dir.path()).unwrap().to_string_lossy().into_owned();
         let casca = dir.path().to_string_lossy().into_owned();
         for invalida in [tinta.as_str(), casca.as_str(), "/qualquer/pasta", ""] {
@@ -1034,7 +1053,7 @@ mod test_tutor {
         let porta = ouvinte.local_addr().unwrap().port();
         drop(ouvinte);
         let base = format!("http://127.0.0.1:{porta}");
-        let erro = pedido_http(&base, "x", "POST", "/api/session/ses_1/compact", None).unwrap_err();
+        let erro = pedido_http_com_prazo(&base, "x", "POST", "/api/session/ses_1/compact", None, crate::tutor_acl::PRAZO_PADRAO_HTTP).unwrap_err();
         assert_eq!(erro.code, "ECONNREFUSED");
         assert!(!erro.timeout);
         assert_eq!(erro.status, None);
@@ -1115,7 +1134,7 @@ mod test_tutor {
 
     #[test]
     fn http_rota_invalida_recusa_estruturado_com_o_recebido() {
-        let erro = pedido_http("http://127.0.0.1:1", "x", "GET", "api/model", None).unwrap_err();
+        let erro = pedido_http_com_prazo("http://127.0.0.1:1", "x", "GET", "api/model", None, crate::tutor_acl::PRAZO_PADRAO_HTTP).unwrap_err();
         assert_eq!(erro.code, "");
         assert!(!erro.timeout);
         assert_eq!(erro.status, None);

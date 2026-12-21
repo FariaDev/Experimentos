@@ -68,7 +68,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-dialogo-pendente-fiel/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_lateral_listar' || comando === 'casca_lateral_antiga_ler') return [];
     if (comando === 'casca_lateral_ler') return null;
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }

@@ -95,7 +95,7 @@ async function invokeTauri(comando, args = {}) {
   if (comando === 'casca_tutor_sse_abrir') return abrirFluxoSseTutor();
   if (comando === 'casca_tutor_parar') return null;
   if (comando === 'casca_gravar_estado') return null;
-  if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+  if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
   if (comando === 'casca_zen_ao_vivo') return [];
   if (comando === 'casca_tutor_pasta_conversa') {
     const id = String(args?.id ?? '');

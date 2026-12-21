@@ -114,7 +114,7 @@ class DiscoComLatencia {
       return texto === undefined ? null : Buffer.from(texto, 'utf8').toString('base64');
     }
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-lateral-fila/runtime/opencode-workspaces/${String(args.id || '')}`;
-    if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: this.arquivos, base: '/tmp/casca-lateral-fila'});
     if (comando === 'casca_legado_listar') return [];
     if (comando === 'casca_legado_ler') return null;
@@ -132,8 +132,6 @@ class DiscoComLatencia {
     if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {id: 'm1', providerID: 'opencode'}}};
     if (metodo === 'GET' && (rota.startsWith('/api/integration') || rota.startsWith('/api/command'))) return {status: 200, payload: {data: []}};
     if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
-    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
-    if (metodo === 'DELETE' && rota.startsWith('/api/experimental/mcp')) return {status: 204, payload: null};
     if (metodo === 'PUT' && rota.includes('/instructions/entries/')) return {status: 204, payload: null};
     const casa = /^\/api\/session\/([^/]+)(\/.*)?$/.exec(rota.split('?')[0]);
     if (casa) {

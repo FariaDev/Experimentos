@@ -498,7 +498,7 @@ export function criarMetodosProvedores(deps) {
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
-          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave}, 30000);
+          const resposta = await tutorHttp('POST', `/api/integration/${encodeURIComponent(id)}/connect/key`, {key: chave}, 30000);
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
@@ -541,7 +541,7 @@ export function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviderLoginStatus', id);
       try {
-        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
+        const resposta = await tutorHttp('GET', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         if (resposta.status === 404) {
           await removerTentativaOAuth(id);
           return {status: 'expired'};
@@ -569,7 +569,7 @@ export function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: false, outcome: 'expired'};
       if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
       try {
-        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
+        const resposta = await tutorHttp('POST', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         await removerTentativaOAuth(id);
         /* opencode-providers-host.cjs:243: código OAuth concluído vai ao log fiel. */
@@ -598,7 +598,7 @@ export function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: true};
       await removerTentativaOAuth(id);
       try {
-        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
+        await tutorHttp('DELETE', `/api/integration/${encodeURIComponent(tentativa.integrationID)}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         /* opencode-providers-host.cjs:275: cancelamento confirmado vai ao log fiel. */
         registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelado`);
       } catch (erro) {

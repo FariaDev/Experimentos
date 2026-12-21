@@ -1,0 +1,145 @@
+use super::*;
+
+struct FakeServeMcp {
+    chamadas: Vec<(String, String, Option<String>)>,
+    status_put: u16,
+    falhar_delete: bool,
+}
+
+impl FakeServeMcp {
+    fn novo() -> Self {
+        Self { chamadas: Vec::new(), status_put: 200, falhar_delete: false }
+    }
+
+    fn enviar(&mut self, metodo: &str, rota: &str, corpo: Option<&str>) -> Result<u16, String> {
+        self.chamadas.push((metodo.to_string(), rota.to_string(), corpo.map(str::to_string)));
+        if metodo == "DELETE" && self.falhar_delete {
+            return Err("DELETE recusado pelo servidor fake".to_string());
+        }
+        Ok(if metodo == "PUT" { self.status_put } else { 200 })
+    }
+}
+
+fn registro_falso(pasta: &str) -> RegistroMesaHost {
+    let config = montar_config_mcp_host(
+        "/usr/local/bin/node".to_string(),
+        "/casca/mesa-mcp.mjs".to_string(),
+        "/casca/mesa-ponte.json".to_string(),
+        "token-host",
+        43123,
+    );
+    RegistroMesaHost { config, pasta: pasta.to_string() }
+}
+
+#[test]
+fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
+    let config = montar_config_mcp_host(
+        "/node".to_string(),
+        "/casca/mesa-mcp.mjs".to_string(),
+        "/casca/mesa-ponte.json".to_string(),
+        "segredo-host",
+        40001,
+    );
+    assert_eq!(config.command, vec!["/node", "/casca/mesa-mcp.mjs"]);
+    assert_eq!(config.environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
+    assert!(config.environment["LEARNING_DESK_ACTIVITY_BRIDGE"].contains("segredo-host"));
+    assert_eq!(config.environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+}
+
+#[test]
+fn corpo_put_segue_envelope_fiel_e_nao_recebe_campos_do_renderer() {
+    let registro = registro_falso("/runtime/opencode-workspaces/ses_local_1");
+    let corpo: serde_json::Value = serde_json::from_str(&corpo_config_mcp(&registro.config)).unwrap();
+    let config = &corpo["config"];
+    assert_eq!(config["type"], "local");
+    assert_eq!(config["enabled"], true);
+    assert_eq!(config["codemode"], false);
+    assert!(config["command"].as_array().is_some());
+    assert!(config["environment"].as_object().is_some());
+    assert!(config.get("cwd").is_none());
+    assert_eq!(corpo.as_object().unwrap().keys().cloned().collect::<Vec<_>>(), vec!["config"]);
+}
+
+#[test]
+fn replace_faz_delete_best_effort_antes_do_put() {
+    let pasta = "/runtime/opencode-workspaces/ses local";
+    let registro = registro_falso(pasta);
+    let mut fake = FakeServeMcp::novo();
+    fake.falhar_delete = true;
+    let resultado = executar_registro_mcp(&registro, true, |m, r, c| fake.enviar(m, r, c)).unwrap();
+    assert_eq!(resultado, ResultadoRegistroMcp { status: 200, connected: true });
+    assert_eq!(fake.chamadas.len(), 2);
+    assert_eq!(fake.chamadas[0].0, "DELETE");
+    assert_eq!(fake.chamadas[1].0, "PUT");
+    assert_eq!(fake.chamadas[0].1, fake.chamadas[1].1);
+    assert!(fake.chamadas[0].1.starts_with("/api/experimental/mcp/mesa?location[directory]="));
+    assert!(fake.chamadas[0].1.contains("%2Fruntime%2Fopencode-workspaces%2Fses%20local"));
+    assert!(fake.chamadas[1].2.as_deref().is_some_and(|corpo| corpo.contains("mesa-mcp.mjs")));
+}
+
+#[test]
+fn sem_replace_nao_faz_delete_e_status_nao_2xx_nao_conecta() {
+    let registro = registro_falso("/runtime/opencode-workspaces/ses_local_1");
+    let mut fake = FakeServeMcp::novo();
+    fake.status_put = 500;
+    let resultado = executar_registro_mcp(&registro, false, |m, r, c| fake.enviar(m, r, c)).unwrap();
+    assert_eq!(resultado, ResultadoRegistroMcp { status: 500, connected: false });
+    assert_eq!(fake.chamadas.iter().map(|chamada| chamada.0.as_str()).collect::<Vec<_>>(), vec!["PUT"]);
+}
+
+#[test]
+fn falha_de_transporte_do_put_interrompe_o_registro() {
+    let registro = registro_falso("/runtime/opencode-workspaces/ses_local_1");
+    let erro = executar_registro_mcp(&registro, false, |_m, _r, _c| Err("servidor fora do ar".to_string())).unwrap_err();
+    assert!(erro.contains("servidor fora do ar"), "{erro}");
+}
+
+#[test]
+fn retorno_publico_nao_expoe_command_nem_environment() {
+    let valor = serde_json::to_value(ResultadoRegistroMcp { status: 200, connected: true }).unwrap();
+    let objeto = valor.as_object().unwrap();
+    assert_eq!(objeto.len(), 2);
+    assert!(objeto.contains_key("status") && objeto.contains_key("connected"));
+    assert!(!valor.to_string().contains("command"));
+    assert!(!valor.to_string().contains("environment"));
+}
+
+#[test]
+fn pasta_fora_do_runtime_e_recusada_antes_de_montar_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    let conversa = runtime.join("opencode-workspaces").join("ses_local_1");
+    std::fs::create_dir_all(&conversa).unwrap();
+    let valida = validar_pasta_mcp_no_runtime(&runtime, &conversa.to_string_lossy()).unwrap();
+    assert_eq!(valida, crate::caminho::canonico(&conversa).unwrap());
+    let casca = runtime.to_string_lossy().into_owned();
+    for invalida in ["/tmp/evil", casca.as_str(), ""] {
+        let erro = validar_pasta_mcp_no_runtime(&runtime, invalida).unwrap_err();
+        assert!(erro.contains("casca_mesa_registro"), "{erro}");
+    }
+}
+
+#[test]
+fn leitura_da_ponte_exige_porta_e_token() {
+    let dir = tempfile::tempdir().unwrap();
+    let ponte = dir.path().join("mesa-ponte.json");
+    std::fs::write(&ponte, r#"{"port":43123,"token":"abc"}"#).unwrap();
+    assert_eq!(porta_e_token_da_ponte(&ponte.to_string_lossy()).unwrap(), (43123, "abc".to_string()));
+    std::fs::write(&ponte, r#"{"port":43123}"#).unwrap();
+    assert!(porta_e_token_da_ponte(&ponte.to_string_lossy()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_dentro_de_workspaces_nao_escapa_da_raiz_canonica() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    let workspaces = runtime.join("opencode-workspaces");
+    let fora = dir.path().join("fora");
+    std::fs::create_dir_all(&workspaces).unwrap();
+    std::fs::create_dir_all(&fora).unwrap();
+    let link = workspaces.join("ses_link_fuga");
+    std::os::unix::fs::symlink(&fora, &link).unwrap();
+    let erro = validar_pasta_mcp_no_runtime(&runtime, &link.to_string_lossy()).unwrap_err();
+    assert!(erro.contains("filha direta canonicalizada"), "{erro}");
+}

@@ -108,7 +108,7 @@ function montarFake(sigla: ContagemHttp, titular: { lateral: LateralHost | null 
     if (comando === "casca_lateral_antiga_ler") return arquivos.get("sidechats.json") ?? null;
     if (comando === "casca_lateral_antiga_remover") return arquivos.delete("sidechats.json");
     if (comando === "casca_tutor_pasta_conversa") return `/tmp/casca/runtime/opencode-workspaces/${String(args.id)}`;
-    if (comando === "casca_mesa_registro") return { command: ["mesa"], environment: {} };
+    if (comando === "casca_mesa_mcp_registrar") return { status: 200, connected: true };
     return null;
   };
   const fecharTurnoFake = (rota: string, tipoQuadro: string) => {
@@ -117,8 +117,6 @@ function montarFake(sigla: ContagemHttp, titular: { lateral: LateralHost | null 
   };
   const tutorHttp = async (metodo: string, rota: string, corpo?: { id?: string }) => {
     if (metodo === "GET" && rota.startsWith("/api/mcp")) return { status: 200, payload: { data: [{ name: "mesa", status: "connected" }] } };
-    if (metodo === "PUT" && rota.startsWith("/api/experimental/mcp/mesa")) return { status: 200, payload: { data: {} } };
-    if (metodo === "DELETE" && rota.startsWith("/api/experimental/mcp/mesa")) return { status: 204, payload: null };
     if (metodo === "PUT" && rota.includes("/instructions/entries/")) return { status: 204, payload: null };
     if (metodo === "POST" && rota === "/api/session") {
       const id = typeof corpo?.id === "string" && corpo.id ? corpo.id : `ses_tear_${++contadorSessoes}`;

@@ -79,17 +79,6 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
   const {caminho, pasta} = partesDaRota(rota);
   chamadasTutor.push({metodo, rota, corpo});
   eventos.push([`http:${metodo} ${caminho}`, rota]);
-  if (metodo === 'PUT' && caminho === '/api/experimental/mcp/mesa') {
-    mcpPorPasta.set(pasta, {config: corpo?.config || null, status: 'connected'});
-    eventos.push(['http:PUT mcp', pasta]);
-    return {status: 200, payload: {data: {}}};
-  }
-  if (metodo === 'DELETE' && caminho === '/api/experimental/mcp/mesa') {
-    mcpPorPasta.delete(pasta);
-    statusForcadoPorPasta.delete(pasta);
-    eventos.push(['http:DELETE mcp', pasta]);
-    return {status: 204, payload: null};
-  }
   if (metodo === 'GET' && caminho === '/api/mcp') {
     const achado = mcpPorPasta.get(pasta);
     const status = mcpSempreFalhoPorPasta.has(pasta) ? 'failed' : (statusForcadoPorPasta.get(pasta) || achado?.status || '');
@@ -186,12 +175,15 @@ async function invokeFake(comando, args = {}) {
     eventos.push(['invoke:casca_tutor_pasta_tinta', PASTA_TINTA]);
     return PASTA_TINTA;
   }
-  if (comando === 'casca_mesa_registro') {
+  if (comando === 'casca_mesa_mcp_registrar') {
     const pasta = typeof args?.pasta === 'string' && args.pasta ? args.pasta : '';
-    registrosMcp.push({pasta});
-    eventos.push(['invoke:casca_mesa_registro', pasta]);
-    if (!pasta) return {command: ['node', 'mesa-mcp.mjs'], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
-    return {command: ['node', path.join(dirBase, 'mesa-mcp.mjs')], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
+    const replace = args?.replace === true;
+    registrosMcp.push({pasta, replace, campos: Object.keys(args || {}).sort()});
+    eventos.push(['invoke:casca_mesa_mcp_registrar', pasta]);
+    /* O invoke fake representa host+serve: o PUT host-owned conectou, sem
+       expor command/environment nem passar pelo tutorHttp do renderer. */
+    mcpPorPasta.set(pasta, {config: {hostOwned: true}, status: 'connected'});
+    return {status: 200, connected: true};
   }
   if (comando === 'casca_cadernos_limpar') {
     limpezasChamadas += 1;
@@ -253,9 +245,8 @@ const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(pa
 const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 /** @param {Record<string, any>} registro @returns {string} */
 const pastaDoRegistro = (registro) => path.join(RAIZ_WORKSPACES, String(registro.id));
-/** @param {string} pasta @returns {Array<{metodo: string, rota: string, corpo: any}>} */
-const putsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'PUT'
-  && partesDaRota(c.rota).caminho === '/api/experimental/mcp/mesa' && partesDaRota(c.rota).pasta === pasta);
+/** @param {string} pasta @returns {Array<{pasta: string, replace: boolean, campos: string[]}>} */
+const registrosMcpDaPasta = (pasta) => registrosMcp.filter((registro) => registro.pasta === pasta);
 /** @param {string} pasta @returns {Array<{metodo: string, rota: string, corpo: any}>} */
 const getsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'GET'
   && partesDaRota(c.rota).caminho === '/api/mcp' && partesDaRota(c.rota).pasta === pasta);
@@ -263,17 +254,10 @@ const getsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'GET'
 const indiceEvento = (evento, valor) => eventos.findIndex(([nome, dado]) => nome === evento && dado === valor);
 const dormir = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const emitirSseTutorSettled = () => ouvintesTauri.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: {}}});
-/** @param {any} config */
-function conferirConfigMcpFiel(config) {
-  assert.deepEqual(Object.keys(config || {}), ['type', 'command', 'environment', 'enabled', 'codemode'],
-    'config do MCP com campos e ordem do mesaMcpConfig fiel');
-  assert.equal(config.type, 'local');
-  assert.ok(Array.isArray(config.command) && config.command.every((/** @type {unknown} */ parte) => typeof parte === 'string'),
-    'config.command é lista de strings');
-  assert.ok(config.environment && typeof config.environment === 'object', 'config.environment é objeto');
-  assert.equal(config.enabled, true);
-  assert.equal(config.codemode, false, 'codemode false, como o mesaMcpConfig fiel');
-  assert.equal('cwd' in config, false, 'config do MCP não leva cwd (a pasta vai só em location[directory])');
+/** @param {{campos: string[]}} registro */
+function conferirArgsMcpPin(registro) {
+  assert.deepEqual(registro.campos, ['pasta', 'replace'],
+    'o renderer entrega somente pasta/replace; command/environment ficam no host');
 }
 
 test('boot chama a limpeza única de sobras de cadernos', async () => {
@@ -290,20 +274,18 @@ test('nova conversa registra o MCP mesa com a pasta da conversa antes do POST /a
   assert.match(registro.nativeSessionId, /^ses_/, 'o ses_ do servidor fica à parte em nativeSessionId');
   const pasta = pastaDoRegistro(registro);
   assert.equal(carga.session, registro.path);
-  assert.ok(registrosMcp.some((r) => r.pasta === pasta), `casca_mesa_registro recebeu a pasta da conversa ${pasta}`);
-  const puts = putsMcpDaPasta(pasta);
-  assert.equal(puts.length, 1, 'PUT do MCP mesa com location[directory] = pasta da conversa');
-  const configFiel = {
-    type: 'local', command: ['node', path.join(dirBase, 'mesa-mcp.mjs')],
-    environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}, enabled: true, codemode: false,
-  };
-  assert.equal(JSON.stringify(puts[0].corpo?.config), JSON.stringify(configFiel),
-    'corpo da config igual ao mesaMcpConfig fiel em campos, ordem e valores (sem cwd)');
-  conferirConfigMcpFiel(puts[0].corpo?.config);
+  assert.ok(registrosMcp.some((r) => r.pasta === pasta), `casca_mesa_mcp_registrar recebeu a pasta da conversa ${pasta}`);
+  const registros = registrosMcpDaPasta(pasta);
+  assert.equal(registros.length, 1, 'registro host do MCP mesa na pasta da conversa');
+  conferirArgsMcpPin(registros[0]);
+  assert.equal(registros[0].replace, false, 'primeiro registro não substitui');
+  assert.equal(chamadasTutor.some((c) => ['PUT', 'DELETE'].includes(c.metodo)
+    && partesDaRota(c.rota).caminho.startsWith('/api/experimental/mcp')), false,
+    'nenhum PUT/DELETE MCP passa pelo transporte genérico do renderer');
   assert.ok(getsMcpDaPasta(pasta).length >= 1, 'consulta GET /api/mcp?location[directory] = pasta da conversa');
   const post = postsDeSessao().find((c) => c.corpo?.location?.directory === pasta);
   assert.ok(post, 'POST /api/session com a pasta da conversa');
-  assert.ok(indiceEvento('http:PUT mcp', pasta) >= 0 && indiceEvento('http:POST session', pasta) > indiceEvento('http:PUT mcp', pasta),
+  assert.ok(indiceEvento('invoke:casca_mesa_mcp_registrar', pasta) >= 0 && indiceEvento('http:POST session', pasta) > indiceEvento('invoke:casca_mesa_mcp_registrar', pasta),
     'o MCP é registrado antes do POST /api/session, como o openSession fiel');
   assert.equal(mcpPorPasta.has(pasta), true, 'o fake guardou o MCP na chave da pasta da conversa');
 });
@@ -318,16 +300,16 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   const pasta1 = pastaDoRegistro(primeira);
   const pasta2 = pastaDoRegistro(segunda);
   assert.notEqual(pasta1, pasta2);
-  assert.ok(putsMcpDaPasta(pasta2).length >= 1, 'segunda conversa registrou o MCP na pasta2');
-  putsMcpDaPasta(pasta2).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
+  assert.ok(registrosMcpDaPasta(pasta2).length >= 1, 'segunda conversa registrou o MCP na pasta2');
+  registrosMcpDaPasta(pasta2).forEach(conferirArgsMcpPin);
   assert.ok(mcpPorPasta.has(pasta1) && mcpPorPasta.has(pasta2), 'dois MCPs, um por pasta');
 
   /* Retomada da primeira: registra de novo na pasta1 e não toca na pasta2. */
-  const putsPasta2Antes = putsMcpDaPasta(pasta2).length;
-  const putsPasta1Antes = putsMcpDaPasta(pasta1).length;
+  const putsPasta2Antes = registrosMcpDaPasta(pasta2).length;
+  const putsPasta1Antes = registrosMcpDaPasta(pasta1).length;
   await desk.openSession(primeira.path);
-  assert.ok(putsMcpDaPasta(pasta1).length > putsPasta1Antes, 'retomada registra o MCP na pasta da conversa retomada');
-  assert.equal(putsMcpDaPasta(pasta2).length, putsPasta2Antes, 'retomada não registra MCP na outra conversa');
+  assert.ok(registrosMcpDaPasta(pasta1).length > putsPasta1Antes, 'retomada registra o MCP na pasta da conversa retomada');
+  assert.equal(registrosMcpDaPasta(pasta2).length, putsPasta2Antes, 'retomada não registra MCP na outra conversa');
   assert.equal(postsDeSessao().at(-1)?.corpo?.location?.directory, pasta1);
 
   /* Envio na conversa corrente: consulta o MCP da pasta1 antes do prompt. */
@@ -349,14 +331,17 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   /* MCP caído na pasta2: o envio religa com DELETE + PUT na pasta2. */
   statusForcadoPorPasta.set(pasta2, 'failed');
   const antesReliga = chamadasTutor.length;
+  const registrosAntes = registrosMcp.length;
   await desk.prompt({text: 'pergunta com mcp caído'});
   emitirSseTutorSettled();
   const doReliga = chamadasTutor.slice(antesReliga);
-  assert.ok(doReliga.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho === '/api/experimental/mcp/mesa' && partesDaRota(c.rota).pasta === pasta2),
-    'MCP failed: DELETE na pasta2 antes de religar');
-  assert.ok(doReliga.some((c) => c.metodo === 'PUT' && partesDaRota(c.rota).caminho === '/api/experimental/mcp/mesa' && partesDaRota(c.rota).pasta === pasta2),
-    'MCP failed: PUT de volta na pasta2');
-  assert.equal(partesDaRota(doReliga.find((c) => c.metodo === 'PUT' && partesDaRota(c.rota).caminho === '/api/experimental/mcp/mesa')?.rota || '').pasta, pasta2);
+  const religados = registrosMcp.slice(registrosAntes).filter((registro) => registro.pasta === pasta2);
+  assert.ok(religados.some((registro) => registro.replace === true),
+    'MCP failed: comando host religa com replace=true na pasta2');
+  religados.forEach(conferirArgsMcpPin);
+  assert.equal(doReliga.some((c) => ['PUT', 'DELETE'].includes(c.metodo)
+    && partesDaRota(c.rota).caminho.startsWith('/api/experimental/mcp')), false,
+    'a religação não vaza PUT/DELETE MCP ao transporte genérico');
 });
 
 test('chat lateral registra e consulta o MCP na pasta própria do lateral', async () => {
@@ -367,8 +352,8 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   const descritorLateral = lerLateralDoMapa(estudo, id);
   const nativoLateral = JSON.parse(fs.readFileSync(String(descritorLateral?.claude), 'utf8'));
   const pasta = path.join(RAIZ_WORKSPACES, String(nativoLateral.id));
-  assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
-  putsMcpDaPasta(pasta).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
+  assert.ok(registrosMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
+  registrosMcpDaPasta(pasta).forEach(conferirArgsMcpPin);
   assert.equal(mcpPorPasta.has(pasta), true);
   const post = postsDeSessao().find((c) => partesDaRota(c.rota).pasta === '' && c.corpo?.location?.directory === pasta);
   assert.ok(post, 'POST /api/session do lateral com a mesma pasta do MCP');
