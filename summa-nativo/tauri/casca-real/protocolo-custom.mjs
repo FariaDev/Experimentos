@@ -8,6 +8,8 @@
 
 const PADRAO_ESQUEMA = /^[a-z][a-z0-9+.-]*$/;
 const PADRAO_HOST_CUSTOM = /^[a-z0-9][a-z0-9.-]*$/;
+const SUFIXO_HOST_ATIVIDADE_WINDOWS = '.mesa-activity.localhost';
+const PADRAO_HOST_ATIVIDADE = /^(?:act|pv|prv)-[a-z0-9][a-z0-9-]{2,63}--v([1-9][0-9]{0,6})$/;
 
 /** @param {string} nome @param {unknown} valor @param {string} esperado @returns {Error} */
 function erroProtocolo(nome, valor, esperado) {
@@ -65,7 +67,27 @@ export function origemMesaGgb(opcoes = {}) {
  * @param {{windows?: boolean, https?: boolean}} [opcoes] @returns {string}
  */
 export function urlMesaActivity(id, versao, caminho = '/index.html', opcoes = {}) {
-  return urlProtocoloCustom('mesa-activity', `${String(id)}--v${String(versao)}`, caminho, opcoes);
+  const host = `${String(id)}--v${String(versao)}`;
+  const windows = typeof opcoes.windows === 'boolean' ? opcoes.windows : ehWindowsWebView();
+  const final = windows ? hostAtividadeComSufixoWindows(host) : host;
+  if (!final) throw erroProtocolo('host de atividade', host, '(act|pv|prv)-<id>--v<1..1000000>');
+  return urlProtocoloCustom('mesa-activity', final, caminho, opcoes);
+}
+
+/**
+ * Host de atividade na forma com sufixo loopback exigida no workaround do
+ * Windows. Aceita a forma canônica ou a já sufixada; qualquer userinfo,
+ * porta, subdomínio extra ou revisão fora da gramática volta `null` para o
+ * chamador NÃO transformar a URL (o handler Rust segue rejeitando-a).
+ * @param {string} host @returns {string|null}
+ */
+export function hostAtividadeComSufixoWindows(host) {
+  const canonico = host.endsWith(SUFIXO_HOST_ATIVIDADE_WINDOWS)
+    ? host.slice(0, -SUFIXO_HOST_ATIVIDADE_WINDOWS.length)
+    : host;
+  const achado = PADRAO_HOST_ATIVIDADE.exec(canonico);
+  if (!achado || canonico.length > 78 || Number(achado[1]) > 1000000) return null;
+  return `${canonico}${SUFIXO_HOST_ATIVIDADE_WINDOWS}`;
 }
 
 /**
@@ -81,9 +103,19 @@ export function urlMesaCarregavel(texto, opcoes = {}) {
   const bruta = String(texto);
   if (!windows) return bruta;
   const externo = opcoes.https === true ? 'https' : 'http';
-  for (const esquema of ['mesa-ggb', 'mesa-activity']) {
-    const prefixo = `${esquema}://`;
-    if (bruta.startsWith(prefixo)) return `${externo}://${esquema}.${bruta.slice(prefixo.length)}`;
+  const prefixoGgb = 'mesa-ggb://';
+  if (bruta.startsWith(prefixoGgb)) return `${externo}://mesa-ggb.${bruta.slice(prefixoGgb.length)}`;
+  const prefixoAtividade = 'mesa-activity://';
+  if (bruta.startsWith(prefixoAtividade)) {
+    const resto = bruta.slice(prefixoAtividade.length);
+    const corte = resto.search(/[/?#]/);
+    const host = corte < 0 ? resto : resto.slice(0, corte);
+    const cauda = corte < 0 ? '' : resto.slice(corte);
+    const comSufixo = hostAtividadeComSufixoWindows(host);
+    /* Host inválido permanece na forma canônica inválida: o Rust devolve 404
+       e o helper nunca vira uma rota para userinfo/porta/loopback. */
+    if (!comSufixo) return bruta;
+    return `${externo}://mesa-activity.${comSufixo}${cauda}`;
   }
   return bruta;
 }

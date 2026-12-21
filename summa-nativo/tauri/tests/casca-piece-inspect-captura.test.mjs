@@ -84,8 +84,8 @@ test('regras da 1.5.3: cleanWidth 240..1600/padrão 800, cleanTheme e altura 120
 test('regressão R4-12 Windows: a análise navega na origem de workaround do WebView2', () => {
   assert.equal(
     urlDocumentoMesaActivity('act-analise12-abc', 1, 'win32'),
-    'http://mesa-activity.act-analise12-abc--v1/index.html',
-    'o wry intercepta http(s)://mesa-activity.<host> no Windows e reverte ao protocolo',
+    'http://mesa-activity.act-analise12-abc--v1.mesa-activity.localhost/index.html',
+    'o wry intercepta http(s)://mesa-activity.<host>.mesa-activity.localhost no Windows e reverte ao protocolo',
   );
   assert.equal(
     urlDocumentoMesaActivity('act-analise12-abc', 1, 'linux'),

@@ -10,12 +10,20 @@ use tauri::http::Uri;
 /// Prelude mínimo, sempre inserido pelo host antes do HTML servido. Cada
 /// passo tem `try/catch`: algumas bridges são não configuráveis conforme o
 /// webview, e `postMessage` precisa continuar intacto para a ponte do quadro.
+/// Por isso o lockdown também mata a bridge subjacente (`chrome.webview` e
+/// `webkit.messageHandlers.ipc`): o `window.ipc` congelado do wry consulta
+/// essa cadeia a cada chamada. Método herdado de prototype nativo ganha uma
+/// sombra própria morta; descriptor não configurável/não extensível continua
+/// documentado como limite da defesa em profundidade (a ACL local/remote e a
+/// CSP seguem fechando a invocação).
 pub const TAURI_LOCKDOWN_HTML: &str = r##"<script data-mesa-tauri-lockdown="1">(()=>{'use strict';try{if(window.__MESA_TAURI_LOCKDOWN__===true)return;Object.defineProperty(window,'__MESA_TAURI_LOCKDOWN__',{value:true,writable:false,configurable:false});}catch(e){}
+const morto=function(){throw new Error('bridge do Tauri indisponível neste documento');};
 const neutro=function(alvo,nome){try{if(!alvo)return;const d=Object.getOwnPropertyDescriptor(alvo,nome);if(!d)return;if(d.configurable){Object.defineProperty(alvo,nome,{value:undefined,writable:false,configurable:false});}else if(d.writable){alvo[nome]=undefined;}}catch(e){}};
-const metodoMorto=function(alvo,nome){try{if(!alvo)return;const d=Object.getOwnPropertyDescriptor(alvo,nome);if(!d)return;if(d.configurable){Object.defineProperty(alvo,nome,{value:function(){throw new Error('bridge do Tauri indisponível neste documento');},writable:false,configurable:false});}else if(d.writable){alvo[nome]=function(){throw new Error('bridge do Tauri indisponível neste documento');};}}catch(e){}};
+const metodoMorto=function(alvo,nome){try{if(!alvo)return;const d=Object.getOwnPropertyDescriptor(alvo,nome);if(d&&d.configurable){Object.defineProperty(alvo,nome,{value:morto,writable:false,configurable:false});}else if(d&&d.writable){alvo[nome]=morto;}else if(!d){Object.defineProperty(alvo,nome,{value:morto,writable:false,configurable:false});}}catch(e){}};
 try{const interno=window.__TAURI_INTERNALS__;neutro(window,'__TAURI__');neutro(window,'__TAURI_INTERNALS__');if(interno){for(const nome of ['invoke','ipc','postMessage','convertFileSrc','runCallback'])metodoMorto(interno,nome);}}catch(e){}
 try{const ipc=window.ipc;neutro(window,'ipc');if(ipc)metodoMorto(ipc,'postMessage');}catch(e){}
-try{const chrome=window.chrome;const webview=chrome&&chrome.webview;if(chrome)neutro(chrome,'webview');if(webview){metodoMorto(webview,'postMessage');metodoMorto(webview,'addEventListener');metodoMorto(webview,'removeEventListener');}}catch(e){}
+try{const chrome=window.chrome;const webview=chrome&&chrome.webview;if(webview){metodoMorto(webview,'postMessage');metodoMorto(webview,'addEventListener');metodoMorto(webview,'removeEventListener');}if(chrome)neutro(chrome,'webview');}catch(e){}
+try{const webkit=window.webkit;const handlers=webkit&&webkit.messageHandlers;const manipulador=handlers&&handlers.ipc;if(manipulador)metodoMorto(manipulador,'postMessage');if(handlers)neutro(handlers,'ipc');if(webkit)neutro(webkit,'messageHandlers');neutro(window,'webkit');}catch(e){}
 })();</script>"##;
 
 /// Autoridade canônica sem userinfo nem porta, ou `None` fora do esquema,
@@ -82,6 +90,7 @@ mod testes_protocolo_custom {
             "mesa-ggb://evil/ggb.html",
             "mesa-ggb://user@app/ggb.html",
             "mesa-ggb://app:443/ggb.html",
+            "mesa-ggb://app/ggb.html#hash",
             "https://app/ggb.html",
         ] {
             assert!(!autoridade_custom_canonica(&uri(bruta), "mesa-ggb", "app"), "{bruta}");

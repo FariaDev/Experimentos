@@ -3139,6 +3139,14 @@ mod test_costuras_inertes {
     fn lado_prova_positivo_aceita_modo_comum_com_espacos_aparados() {
         assert_eq!(lado_prova_de(Some(" prova ".to_string())), "prova");
         assert!(!MODOS_PROVA.is_empty(), "com prova-sondas/debug a lista compila os modos comuns");
+        assert_eq!(lado_prova_de(Some("antiloopback-1".to_string())), "antiloopback-1");
+        assert_eq!(lado_prova_de(Some("antiloopback-65535".to_string())), "antiloopback-65535");
+        for invalido in [
+            "antiloopback-", "antiloopback-0", "antiloopback-0001", "antiloopback-65536",
+            "antiloopback-99999", "antiloopback-12x", "antiloopback-12.3", "xantiloopback-12",
+        ] {
+            assert_eq!(lado_prova_de(Some(invalido.to_string())), "", "{invalido}");
+        }
     }
 
     #[cfg(not(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions)))]

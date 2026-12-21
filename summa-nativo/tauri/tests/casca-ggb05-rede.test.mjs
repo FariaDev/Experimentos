@@ -155,6 +155,7 @@ test('GGB-05 online: geogebra.org passa; sink, file: e javascript: são recusado
   await assert.rejects(fetch('https://sink.exemplo/p.png?d=DADOS'), /rede recusada no GeoGebra: https:\/\/sink\.exemplo\/p\.png\?d=DADOS/);
   await assert.rejects(fetch('https://geogebra.org.evil.example/x'), /rede recusada/);
   await assert.rejects(fetch('http://127.0.0.1:9/p.png'), /rede recusada/);
+  await assert.rejects(fetch('http://ipc.localhost/casca_estado_ler'), /rede recusada/, 'o transporte IPC por fetch não sai do documento');
   await assert.rejects(fetch('file:///etc/passwd'), /rede recusada/);
   await assert.rejects(fetch('javascript:alert(1)'), /rede recusada/);
   assert.deepEqual(fetches, [
@@ -212,6 +213,7 @@ test('GGB-05 offline forçado: nem o geogebra.org sai; mesa-ggb: e data: passam'
   assert.deepEqual(await fetch('data:image/png;base64,iVBORw0='), {ok: true});
   assert.deepEqual(await fetch('/pack/deployggb.js'), {ok: true}, 'relativo resolve para o mesa-ggb: do pacote');
   await assert.rejects(fetch('https://www.geogebra.org/apps/deployggb.js'), /rede recusada/);
+  await assert.rejects(fetch('http://ipc.localhost/casca_estado_ler'), /rede recusada/, 'offline também fecha o ipc.localhost');
   await assert.rejects(fetch('https://cdn.geogebra.org/x.js'), /rede recusada/);
   await assert.rejects(fetch('wss://www.geogebra.org/socket'), /rede recusada/);
   assert.deepEqual(fetches, ['mesa-ggb://app/pack/HTML5/5.0/web3d/web3d.nocache.js', 'data:image/png;base64,iVBORw0=', '/pack/deployggb.js']);

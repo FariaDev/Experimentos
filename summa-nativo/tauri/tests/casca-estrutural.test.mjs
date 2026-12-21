@@ -36,7 +36,7 @@ test('o CSP permite executar o shim embutido antes do renderer', () => {
     .find(([nome]) => nome === 'frame-src');
   assert.deepEqual(frames, [
     'frame-src', 'mesa-ggb:', 'mesa-activity:',
-    'http://mesa-ggb.app/ggb.html', 'http://*/index.html',
+    'http://mesa-ggb.app/ggb.html', 'http://*.mesa-activity.localhost/index.html',
   ], 'frame-src mínimo G1/AT1: sem self e com só as pontas reais do wry');
 });
 

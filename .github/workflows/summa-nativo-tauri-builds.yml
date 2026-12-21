@@ -443,6 +443,27 @@ jobs:
           test -x "$BIN" || { echo "BLOQUEIO: binario do porte ausente em $BIN"; exit 1; }
           $PRE node scripts/provar-pdf-escala.mjs --binario "$BIN" --saida "pdf-escala-medicao/${{ matrix.label }}" --ref scripts/pdf-escala-referencia.json --png
 
+      # G1/AT1: condição de merge nos três SOs. O script sobe listener
+      # loopback efêmero, lança o app já construído com isolamento obrigatório
+      # e exige fim da sonda + zero conexões; no Windows também exige o load da
+      # forma `http://mesa-activity.<id>--v<n>.mesa-activity.localhost`.
+      - name: Probe anti-loopback mesa-activity (WebView real)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          ALVO="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/release"
+          PRE=""
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            BIN="$ALVO/summa-nativo-tauri"
+            command -v xvfb-run >/dev/null && PRE="xvfb-run -a"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            BIN="$ALVO/summa-nativo-tauri.exe"
+          else
+            BIN="$ALVO/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri"
+          fi
+          test -x "$BIN" || { echo "BLOQUEIO: binario do porte ausente em $BIN"; exit 1; }
+          $PRE node scripts/provar-anti-loopback.mjs --binario "$BIN" --timeout-ms 60000
+
       - name: Artefato medicao pdf-escala
         if: always()
         uses: actions/upload-artifact@v4

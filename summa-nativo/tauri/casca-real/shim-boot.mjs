@@ -63,6 +63,7 @@ import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pd
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
 import {instalarReescritaIframesMesa, origemSandboxPostMessageAceita, urlMesaActivity} from './protocolo-custom.mjs';
+import {executarProvaAntiLoopback} from './antiloopback-prova.mjs';
 import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
@@ -10516,6 +10517,7 @@ void (async () => {
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'modelosrolagem') await sondarProvaRolagem();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
+    else if (modo.startsWith('antiloopback-')) await executarProvaAntiLoopback({modo, registrar: registrarReal});
     else if (modo === 'ladoestrutura') {
       /* Turno + despejo na mesma execução (tutor-real-tela-inteira):
          sem o relançamento que restaurava rascunho e foco do composer

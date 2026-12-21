@@ -498,15 +498,15 @@ export function verificarRoteiro(peca, entradas, idioma) {
 
 /**
  * URL de um documento `mesa-activity` na plataforma do porte. No Windows o
- * wry/WebView2 intercepta `http(s)://mesa-activity.<host>` e reverte o pedido
- * ao protocolo customizado (`wry custom_protocol_workaround`): navegações de
- * iframe criadas depois do boot precisam nascer já nessa forma; nos outros
- * sistemas o esquema customizado é usado direto.
+ * wry/WebView2 intercepta `http(s)://mesa-activity.<host>.mesa-activity.localhost`
+ * e reverte o pedido ao protocolo customizado (`wry custom_protocol_workaround`):
+ * navegações de iframe criadas depois do boot precisam nascer já nessa forma;
+ * nos outros sistemas o esquema customizado é usado direto.
  * @param {string} id id interno já validado/mintado pelo porte
  * @param {number} versao revisão do documento
  * @param {string} plataforma plataforma no formato Node (`win32`, `darwin`, `linux`)
  * @returns {string} URL navegável do documento
- * @example urlDocumentoMesaActivity('act-a1', 1, 'win32') // 'http://mesa-activity.act-a1--v1/index.html'
+ * @example urlDocumentoMesaActivity('act-abc123', 1, 'win32') // 'http://mesa-activity.act-abc123--v1.mesa-activity.localhost/index.html'
  */
 export function urlDocumentoMesaActivity(id, versao, plataforma) {
   return urlMesaActivity(id, versao, '/index.html', {windows: plataforma === 'win32'});

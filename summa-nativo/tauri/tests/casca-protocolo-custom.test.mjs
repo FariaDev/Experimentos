@@ -16,12 +16,14 @@ import {
   origemPostMessageAceita,
   origemProtocoloCustom,
   origemSandboxPostMessageAceita,
+  hostAtividadeComSufixoWindows,
   instalarReescritaIframesMesa,
   urlMesaActivity,
   urlMesaCarregavel,
   urlMesaGgb,
   urlProtocoloCustom,
 } from '../casca-real/protocolo-custom.mjs';
+import {activityOriginAllowed, buildActivityUrl} from '../casca-real/src/activity-messages.mjs';
 
 test('protocolo custom: macOS/Linux usa a forma canônica e Windows a do wry', () => {
   assert.equal(urlMesaGgb('/ggb.html', {windows: false}), 'mesa-ggb://app/ggb.html');
@@ -35,9 +37,9 @@ test('protocolo custom: macOS/Linux usa a forma canônica e Windows a do wry', (
   );
   assert.equal(
     urlMesaActivity('act-abc123', 2, '/index.html', {windows: true}),
-    'http://mesa-activity.act-abc123--v2/index.html',
+    'http://mesa-activity.act-abc123--v2.mesa-activity.localhost/index.html',
   );
-  assert.equal(urlProtocoloCustom('mesa-activity', 'pv-a1--v3', '/index.html', {windows: true}), 'http://mesa-activity.pv-a1--v3/index.html');
+  assert.equal(urlMesaActivity('pv-a12', 3, '/index.html', {windows: true}), 'http://mesa-activity.pv-a12--v3.mesa-activity.localhost/index.html');
 });
 
 test('protocolo custom: pedaços fora da forma interna recusam com valor e esperado', () => {
@@ -85,7 +87,7 @@ test('protocolo custom: URL canônica vira workaround só no Windows e o iframe 
   assert.equal(urlMesaCarregavel(canonica, {windows: false}), canonica);
   assert.equal(
     urlMesaCarregavel(canonica, {windows: true}),
-    'http://mesa-activity.act-abc123--v2/index.html?theme=dark&accent=violet',
+    'http://mesa-activity.act-abc123--v2.mesa-activity.localhost/index.html?theme=dark&accent=violet',
   );
   assert.equal(
     urlMesaCarregavel('mesa-ggb://app/ggb.html', {windows: true, https: true}),
@@ -110,7 +112,7 @@ test('protocolo custom: URL canônica vira workaround só no Windows e o iframe 
     assert.equal(instalarReescritaIframesMesa({windows: true}), true);
     const quadro = new IframeFake();
     quadro.src = canonica;
-    assert.equal(nativo, 'http://mesa-activity.act-abc123--v2/index.html?theme=dark&accent=violet', 'setter de src reescreve');
+    assert.equal(nativo, 'http://mesa-activity.act-abc123--v2.mesa-activity.localhost/index.html?theme=dark&accent=violet', 'setter de src reescreve');
     quadro.setAttribute('src', 'mesa-ggb://app/ggb.html');
     assert.equal(nativo, 'http://mesa-ggb.app/ggb.html', 'setAttribute(src) reescreve');
     quadro.setAttribute('src', 'https://evil.example/index.html');
@@ -118,6 +120,56 @@ test('protocolo custom: URL canônica vira workaround só no Windows e o iframe 
   } finally {
     if (anterior === undefined) delete globalThis.window;
     else globalThis.window = anterior;
+  }
+});
+
+test('protocolo custom: rewrite de atividade nunca vira loopback nem aceita host fora da revisão', () => {
+  assert.equal(
+    hostAtividadeComSufixoWindows('act-abc12345--v1'),
+    'act-abc12345--v1.mesa-activity.localhost',
+  );
+  assert.equal(
+    hostAtividadeComSufixoWindows('act-abc12345--v1.mesa-activity.localhost'),
+    'act-abc12345--v1.mesa-activity.localhost',
+    'forma já sufixada não ganha sufixo duplo',
+  );
+  for (const host of [
+    'evil.mesa-activity.localhost',
+    'mesa-activity.evil.mesa-activity.localhost',
+    'act-abc12345--v1.extra.mesa-activity.localhost',
+    'user@act-abc12345--v1',
+    'act-abc12345--v1:8080',
+    '127.0.0.1',
+    'localhost',
+    'act-abc12345--v1000001',
+  ]) {
+    assert.equal(hostAtividadeComSufixoWindows(host), null, host);
+    const canonica = `mesa-activity://${host}/index.html`;
+    assert.equal(urlMesaCarregavel(canonica, {windows: true}), canonica, 'host inválido não é transformado');
+  }
+  for (const gerada of [
+    urlMesaActivity('act-abc12345', 1, '/index.html', {windows: true}),
+    urlMesaCarregavel('mesa-activity://pv-abc12345--v2/index.html', {windows: true}),
+  ]) {
+    assert.equal(gerada.includes('127.0.0.1'), false, gerada);
+    assert.equal(/(^|\.)localhost:/.test(gerada), false, gerada);
+    assert.match(gerada, /^http:\/\/mesa-activity\.(?:act|pv|prv)-[a-z0-9-]+--v[1-9][0-9]{0,6}\.mesa-activity\.localhost\/index\.html/, gerada);
+  }
+});
+
+test('activityOriginAllowed da 1.5.3: fora da origem opaca, só a revisão exata entra', () => {
+  const item = {id: 'act-abc12345', version: 2};
+  assert.equal(buildActivityUrl(item, 'dark', 'violet'), 'mesa-activity://act-abc12345--v2/index.html?theme=dark&accent=violet');
+  assert.equal(activityOriginAllowed('mesa-activity://act-abc12345--v2', item), true);
+  for (const origem of [
+    'mesa-activity://act-abc12345--v1',
+    'mesa-activity://act-outra123--v2',
+    'mesa-activity://evil--v2',
+    'http://mesa-activity.act-abc12345--v2.mesa-activity.localhost',
+    'http://act-abc12345--v2.mesa-activity.localhost',
+    'http://evil.mesa-activity.localhost',
+  ]) {
+    assert.equal(activityOriginAllowed(origem, item), false, origem);
   }
 });
 

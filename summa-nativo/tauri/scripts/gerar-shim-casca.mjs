@@ -44,6 +44,7 @@ const MODULOS_EMBUTIDOS = [
   'ggb-capturas.mjs',
   'ggb-restauro-epoca.mjs',
   'protocolo-custom.mjs',
+  'antiloopback-prova.mjs',
   'ggb-quadro.mjs',
   'phone-shim.mjs',
   'conferir-shim.mjs',
@@ -237,7 +238,7 @@ const prefixos = [
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|antiloopback-prova|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
@@ -268,6 +269,22 @@ const bloco = cabeca + blocoEmbutido.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
 let html = lerNormalizado(destino);
+/* G1/AT1 Opção A: a gramática CSP não tem curinga de sufixo, então o host
+   dinâmico do Windows passa a terminar em `.mesa-activity.localhost` e o
+   frame-src admite só `http://*.mesa-activity.localhost/index.html`. O
+   gerador migra a diretiva antiga e reprova se ela desaparecer — a política
+   do app nunca volta ao curinga amplo de host HTTP. */
+const FRAME_SRC_ATIVIDADE_FINAL = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html';
+const FRAME_SRC_ATIVIDADE_ANTIGO = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*/index.html';
+if (html.includes(FRAME_SRC_ATIVIDADE_ANTIGO)) {
+  html = html.replace(FRAME_SRC_ATIVIDADE_ANTIGO, FRAME_SRC_ATIVIDADE_FINAL);
+}
+if (!html.includes(FRAME_SRC_ATIVIDADE_FINAL)) {
+  throw new Error(`gerar-shim-casca: frame-src final ausente em casca.html; esperado ${FRAME_SRC_ATIVIDADE_FINAL}.`);
+}
+if (html.includes('http://*/index.html')) {
+  throw new Error('gerar-shim-casca: casca.html ainda contém o curinga amplo http://*/index.html; esperado somente http://*.mesa-activity.localhost/index.html.');
+}
 const inicio = html.indexOf('<script>\n/* Shim');
 /* O fim do bloco é o `</script>` em início de linha: literais internos ao
    JS embutido (strings) nunca começam a linha neste arquivo. */

@@ -129,10 +129,18 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
     let valor = valor.unwrap_or_default();
     let valor = valor.trim();
     if MODOS_PROVA.contains(&valor) {
-        valor.to_string()
-    } else {
-        String::new()
+        return valor.to_string();
     }
+    /* Probe anti-loopback (G1/AT1): a porta efêmera do listener externo
+       viaja no próprio modo (`antiloopback-<1..65535>`), sem comando novo
+       nem superfície de invoke além da costura de prova já existente. */
+    if let Some(porta) = valor.strip_prefix("antiloopback-") {
+        let canonica = porta.parse::<u16>().ok().filter(|n| *n > 0).map(|n| n.to_string());
+        if canonica.as_deref() == Some(porta) {
+            return valor.to_string();
+        }
+    }
+    String::new()
 }
 
 /// O relógio congelado da prova de captura (harness-relogio): o valor

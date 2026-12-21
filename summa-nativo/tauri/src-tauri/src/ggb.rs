@@ -540,6 +540,26 @@ mod test_ggb {
     }
 
     #[test]
+    fn pagina_servida_tem_lockdown_de_invoke_antes_do_applet() {
+        let texto = String::from_utf8_lossy(&pagina_ggb_host(true)).to_string();
+        let lockdown = texto.find("data-mesa-tauri-lockdown").expect("lockdown presente");
+        let loader = texto.find("loader.src").expect("loader do applet presente");
+        assert!(lockdown < loader, "lockdown precisa anteceder qualquer script do applet");
+        for marcador in [
+            "__TAURI__",
+            "__TAURI_INTERNALS__",
+            "window.ipc",
+            "chrome",
+            "webview",
+            "webkit",
+            "messageHandlers",
+            "bridge do Tauri indisponível neste documento",
+        ] {
+            assert!(texto.contains(marcador), "marcador ausente: {marcador}");
+        }
+    }
+
+    #[test]
     fn csp_offline_e_online_fecham_ipc_objetos_frames_e_formularios() {
         for csp in [csp_ggb(true), csp_ggb(false)] {
             assert!(csp.contains("object-src 'none'"));
