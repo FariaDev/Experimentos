@@ -277,10 +277,12 @@ mod testes {
         proibidos_com(extras, true)
     }
 
-    /// Tabela única dos 24 comandos curados das 10 lacunas (A1–A5, M1–M5) e
-    /// da guarda correlata `casca_copia_config_gravar`: cada linha traz a
-    /// assinatura curada esperada (`obrigatorios`) e os campos livres antigos
-    /// que não podem voltar (`proibidos`).
+    /// Tabela única dos 25 comandos curados das 10 lacunas (A1–A5, M1–M5),
+    /// da guarda correlata `casca_copia_config_gravar` e do legado
+    /// `casca_livre_promover_legado`: cada linha traz a assinatura curada
+    /// esperada (`obrigatorios`) e os campos livres antigos que não podem
+    /// voltar (`proibidos`). `casca_livre_promover_alvo` fica fora da tabela
+    /// por decisão/backlog (resíduo legado com caminho livre).
     fn comandos_curados() -> Vec<ComandoCurado> {
         vec![
             ComandoCurado {
