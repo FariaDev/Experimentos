@@ -168,7 +168,6 @@ function discoFalsoD2D3() {
     escolherPastaPromocao: async () => '/pai-escolhido',
     tokenPromocao: () => 'a'.repeat(32),
     novoCursoId: () => 'curso-novo-1',
-    caminhosDiario: () => ({config: '/casca-d2d3/config.json', desk: '/casca-d2d3/estado.json', descritor: ''}),
     prepararPromocao: async ({parentDir, nomePastaBase, token, materiais}) => {
       const nomePasta = disco.pastas.has(`${parentDir}/${nomePastaBase}`) ? `${nomePastaBase}-2` : nomePastaBase;
       const plano = {
@@ -207,6 +206,11 @@ function discoFalsoD2D3() {
       disco.palcos.delete(plano.stagingPath);
     },
     abrirDiario: async ({token, arquivos, registro}) => {
+      for (const arquivo of arquivos) {
+        assert.deepEqual(Object.keys(arquivo), ['rotulo'], 'abrirDiario só recebe rótulo (sem caminho)');
+        assert.ok(arquivo.rotulo === 'desk' || arquivo.rotulo === 'config', `rótulo do diário: ${arquivo.rotulo}`);
+      }
+      assert.deepEqual(Object.keys({token, arquivos, registro}).sort(), ['arquivos', 'registro', 'token']);
       const entrada = {
         token, fase: 'prepared', registro: clonar(registro),
         backups: arquivos.map((arquivo) => ({
@@ -472,7 +476,7 @@ test('D3: recuperação desfaz diário em applying e conclui diário em committi
   await aplicando.sessoes.persistir();
   await aplicando.deps.abrirDiario({
     token: 'b'.repeat(32),
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {courseId: 'curso-novo-1', plano: planoA, sessaoId: 's1'},
   });
   await aplicando.deps.marcarDiario('b'.repeat(32), 'applying');
@@ -496,11 +500,11 @@ test('D3: recuperação desfaz diário em applying e conclui diário em committi
   await cometendo.sessoes.persistir();
   await cometendo.deps.abrirDiario({
     token: 'c'.repeat(32),
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
       courseEntry: {id: 'curso-novo-1', name: 'Física Nova', path: planoC.folderPath},
-      configFile: '/casca-d2d3/config.json', deskFile: '/casca-d2d3/estado.json', activeCourseId: 'curso-novo-1',
+      configFile: 'config', deskFile: 'desk', activeCourseId: 'curso-novo-1',
       plano: planoC, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
     },
   });
@@ -629,7 +633,7 @@ test('logs 1.5.3 boot: recuperação de diário em applying grava free/info desf
   await cena.sessoes.persistir();
   await cena.deps.abrirDiario({
     token: 'b'.repeat(32),
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {courseId: 'curso-novo-1', plano, sessaoId: 's1'},
   });
   await cena.deps.marcarDiario('b'.repeat(32), 'applying');
@@ -645,7 +649,7 @@ test('logs 1.5.3 boot: recuperação em committing sem plano no registro desfaz 
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
   await cena.deps.abrirDiario({
     token: 'd'.repeat(32),
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {courseId: 'curso-novo-1', plano: {folderPath: '/pai/Física Nova', stagingPath: '/pai/.mesa-free-staging-x', materials: []}, sessaoId: 's1'},
   });
   await cena.deps.marcarDiario('d'.repeat(32), 'committing');
@@ -667,7 +671,7 @@ test('logs 1.5.3 boot: recuperação em committing concluída com sucesso não g
   await cena.sessoes.persistir();
   await cena.deps.abrirDiario({
     token: 'e'.repeat(32),
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
       plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
@@ -695,7 +699,7 @@ test('logs 1.5.3 boot: conclusão recusada pelo store loga :334, desfaz o diári
   await cena.sessoes.persistir();
   await cena.deps.abrirDiario({
     token,
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
       plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
@@ -768,11 +772,11 @@ test('logs 1.5.3 boot: falha na recuperação do diário grava :348, segue e log
   await cena.sessoes.persistir();
   await cena.deps.abrirDiario({
     token,
-    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    arquivos: [{rotulo: 'config'}, {rotulo: 'desk'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
       courseEntry: {id: 'curso-novo-1', name: 'Física Nova', path: plano.folderPath},
-      configFile: '/casca-d2d3/config.json', deskFile: '/casca-d2d3/estado.json', activeCourseId: 'curso-novo-1',
+      configFile: 'config', deskFile: 'desk', activeCourseId: 'curso-novo-1',
       plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
     },
   });
@@ -793,7 +797,7 @@ async function planoNoPalco(cena, token, nome = 'Física Nova') {
 }
 
 function arquivosDiarios() {
-  return [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}];
+  return [{rotulo: 'config'}, {rotulo: 'desk'}];
 }
 
 test('recuperação: diário inválido é logado e preservado, e o próximo válido é recuperado na ordem (free-promotion.cjs:305-313)', async () => {
@@ -867,7 +871,7 @@ test('recuperação: plano já promoted com a pasta presente não comita de novo
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {}, plano,
       sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
       courseEntry: {id: 'curso-novo-1', name: 'Física Nova', path: plano.folderPath},
-      configFile: '/casca-d2d3/config.json', deskFile: '/casca-d2d3/estado.json',
+      configFile: 'config', deskFile: 'desk',
       activeCourseId: 'curso-novo-1', activeSession: 'tutor/ses_local_s1',
     },
   });

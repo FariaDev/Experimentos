@@ -2991,14 +2991,12 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
   devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
-    dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
+    token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
   marcarDiario: (/** @type {string} */ token, /** @type {string} */ fase) => invoke('casca_livre_diario_marcar', {
-    dirCasca: configCasca?.dir || '', token, fase,
+    token, fase,
   }),
-  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
-    dirCasca: configCasca?.dir || '', token,
-  }),
+  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {token}),
   /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
      falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
   recarregarEstadoRestaurado: async () => {
@@ -3009,17 +3007,8 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
     estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
-  concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
-    dirCasca: configCasca?.dir || '', token,
-  }),
-  listarDiarios: () => invoke('casca_livre_diarios_listar', {dirCasca: configCasca?.dir || ''}),
-  caminhosDiario: () => {
-    const dir = configCasca?.dir || '';
-    /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
-       fake/opencode e o vínculo com a matéria mora no desk isolado (o
-       limite honesto fica no RESULTADO B.11-D2D3). */
-    return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
-  },
+  concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {token}),
+  listarDiarios: () => invoke('casca_livre_diarios_listar'),
   adotarPromocao: async (/** @type {any} */ alvo) => {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState

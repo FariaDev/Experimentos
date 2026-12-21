@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eOh8dI6q03ojfchD85MvrVGSvrv2pgMMZ42i0a4WXCU=' 'wasm-unsafe-eval' 'sha256-eOh8dI6q03ojfchD85MvrVGSvrv2pgMMZ42i0a4WXCU=' 'sha256-eOh8dI6q03ojfchD85MvrVGSvrv2pgMMZ42i0a4WXCU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA=' 'wasm-unsafe-eval' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA=' 'sha256-z/y5f/9qLqWEE9iAujd7SfLsQ9OeU75/COITAJmZiPA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -23482,23 +23482,27 @@ function criarMateriaisLivres(sessoes, deps) {
       let diarioAberto = false;
       const desk0 = await deps.lerDesk();
       try {
-        const caminhos = deps.caminhosDiario();
         const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
+           fake/opencode e o vínculo com a matéria mora no desk isolado (o
+           limite honesto fica no RESULTADO B.11-D2D3). `configFile`/`deskFile`
+           são só marcadores de presença para a recuperação no shim; o host
+           deriva `config.json`/`estado.json` do rótulo. */
         const registroDiario = {
           courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
           courseId: cursoId, courseName: nome, courseState, plano,
           sessaoId: registro.id, nativePath: registro.nativePath || '',
-          configFile: caminhos.config, deskFile: caminhos.desk,
-          descriptorFile: caminhos.descritor || '',
+          configFile: 'config', deskFile: 'desk',
+          descriptorFile: '',
           activeCourseId: cursoId,
           activeSession: registro.nativePath || '',
         };
-        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config,
+           descritor. O renderer só manda o rótulo; o caminho é do host. */
         const arquivos = [
-          {rotulo: 'desk', caminho: caminhos.desk},
-          {rotulo: 'config', caminho: caminhos.config},
+          {rotulo: 'desk'},
+          {rotulo: 'config'},
         ];
-        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
         await deps.abrirDiario({token, arquivos, registro: registroDiario});
         diarioAberto = true;
         await deps.marcarDiario(token, 'applying');
@@ -42960,14 +42964,12 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
   devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
-    dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
+    token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
   marcarDiario: (/** @type {string} */ token, /** @type {string} */ fase) => invoke('casca_livre_diario_marcar', {
-    dirCasca: configCasca?.dir || '', token, fase,
+    token, fase,
   }),
-  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
-    dirCasca: configCasca?.dir || '', token,
-  }),
+  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {token}),
   /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
      falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
   recarregarEstadoRestaurado: async () => {
@@ -42978,17 +42980,8 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
     estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
-  concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
-    dirCasca: configCasca?.dir || '', token,
-  }),
-  listarDiarios: () => invoke('casca_livre_diarios_listar', {dirCasca: configCasca?.dir || ''}),
-  caminhosDiario: () => {
-    const dir = configCasca?.dir || '';
-    /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
-       fake/opencode e o vínculo com a matéria mora no desk isolado (o
-       limite honesto fica no RESULTADO B.11-D2D3). */
-    return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
-  },
+  concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {token}),
+  listarDiarios: () => invoke('casca_livre_diarios_listar'),
   adotarPromocao: async (/** @type {any} */ alvo) => {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState

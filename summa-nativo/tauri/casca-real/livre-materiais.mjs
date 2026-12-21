@@ -548,23 +548,27 @@ function criarMateriaisLivres(sessoes, deps) {
       let diarioAberto = false;
       const desk0 = await deps.lerDesk();
       try {
-        const caminhos = deps.caminhosDiario();
         const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
+           fake/opencode e o vínculo com a matéria mora no desk isolado (o
+           limite honesto fica no RESULTADO B.11-D2D3). `configFile`/`deskFile`
+           são só marcadores de presença para a recuperação no shim; o host
+           deriva `config.json`/`estado.json` do rótulo. */
         const registroDiario = {
           courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
           courseId: cursoId, courseName: nome, courseState, plano,
           sessaoId: registro.id, nativePath: registro.nativePath || '',
-          configFile: caminhos.config, deskFile: caminhos.desk,
-          descriptorFile: caminhos.descritor || '',
+          configFile: 'config', deskFile: 'desk',
+          descriptorFile: '',
           activeCourseId: cursoId,
           activeSession: registro.nativePath || '',
         };
-        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config,
+           descritor. O renderer só manda o rótulo; o caminho é do host. */
         const arquivos = [
-          {rotulo: 'desk', caminho: caminhos.desk},
-          {rotulo: 'config', caminho: caminhos.config},
+          {rotulo: 'desk'},
+          {rotulo: 'config'},
         ];
-        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
         await deps.abrirDiario({token, arquivos, registro: registroDiario});
         diarioAberto = true;
         await deps.marcarDiario(token, 'applying');

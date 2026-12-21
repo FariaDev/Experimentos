@@ -68,12 +68,12 @@ pub struct MaterialCopiado {
     pub sha256: String,
 }
 
-/// Um arquivo protegido pelo diário: rótulo curto e caminho absoluto.
+/// Rótulo de arquivo protegido pelo diário: só `desk` (estado.json) e
+/// `config` (config.json), derivados do diretório do host. Não carrega caminho.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ArquivoDiario {
+pub struct RotuloDiario {
     pub rotulo: String,
-    pub caminho: String,
 }
 
 /// Token da promoção: hex minúsculo de 16 a 64 (o desenho fiel).
