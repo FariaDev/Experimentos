@@ -1351,12 +1351,10 @@ fn casca_gravar_estado(
             ));
         }
     };
-    let filtrado = concessoes::filtrar_pdfs_no_estado(&estado_json, &anterior, &concessoes)?;
-    let filtrado = concessoes::filtrar_xopps_no_estado(&filtrado, &anterior, &concessoes)?;
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
-        Some(limites) => geometria::mesclar_bounds_no_estado(&filtrado, limites)
-            .unwrap_or_else(|_| filtrado.clone()),
-        None => filtrado,
+        Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
+            .unwrap_or_else(|_| estado_json.clone()),
+        None => estado_json,
     };
     /* Os campos mini moram no estado do host, não no save do renderer
        (como no fiel, onde o `persist()` do main os carrega): o que já
@@ -1367,6 +1365,8 @@ fn casca_gravar_estado(
         _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
             .unwrap_or(texto),
     };
+    let texto = concessoes::filtrar_pdfs_no_estado(&texto, &anterior, &concessoes)?;
+    let texto = concessoes::filtrar_xopps_no_estado(&texto, &anterior, &concessoes)?;
     crate::config::gravar_atomico(std::path::Path::new(&caminho_estado), texto.as_bytes())
         .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
 }

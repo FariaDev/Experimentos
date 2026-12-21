@@ -5,8 +5,8 @@
 //! #135 e #213): nunca copia o tag `<background` original — sempre emite um
 //! tag novo só com atributos conhecidos e valores validados/escapados.
 //!
-//! Módulo puro (`std` apenas) para testar sem Cargo via
-//! `rustc --edition=2021 --test src-tauri/src/caderno_fundo.rs`.
+//! Módulo puro (`std` apenas) na produção; os testes usam a porta única
+//! `crate::caminho::canonico` para não duplicar a regra do Windows.
 //! Integração futura em `estudo.rs`:
 //! - `canonico`: `|p| crate::caminho::canonico(p).ok()`
 //! - `autorizar_pdf`: `|p| resolver_pdf_com(&p.to_string_lossy(), &bib, &exatos).ok().map(|r| r.caminho)`
@@ -143,18 +143,12 @@ where
     Ok(xml)
 }
 
-/// Wrapper padrão para `std::fs::canonicalize` removendo prefixo verbatim do Windows (`\\?\`).
+/// Canonicalização dos testes pela porta única do porte (`dunce` em
+/// `caminho.rs`): o helper fica aqui porque os casos deste módulo comparam
+/// `PathBuf` real em symlinks e anexos.
 #[cfg(test)]
 pub fn canonico_sem_prefixo_windows(caminho: &Path) -> Option<PathBuf> {
-    let real = std::fs::canonicalize(caminho).ok()?;
-    let texto = real.to_string_lossy();
-    if let Some(resto) = texto.strip_prefix(r"\\?\UNC\") {
-        return Some(PathBuf::from(format!(r"\\{resto}")));
-    }
-    if let Some(resto) = texto.strip_prefix(r"\\?\") {
-        return Some(PathBuf::from(resto));
-    }
-    Some(real)
+    crate::caminho::canonico(caminho).ok()
 }
 
 fn eh_espaco(b: u8) -> bool {
