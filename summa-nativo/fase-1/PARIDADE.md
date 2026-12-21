@@ -1021,7 +1021,7 @@ resto 58).
   processo).
   Followup R12 (DECISÃO D22): `readNotebookPage` real sobre o parser do
   `.xopp` já portado, no contrato `{image}` fiel (prova por
-  `tests/casca-r12-followup.test.mjs:236-250` com fixture sintético;
+  `tests/casca-r12-followup.test.mjs:236-253` com fixture sintético;
   `casca-real/shim-boot.mjs:6084`). O par visual do gesto no composer
   (`tauri/RESULTADO-CADERNO-ANOTACOES.md`, fatia `caderno-anotacoes`,
   mesclada em `1e656ce`: cartão anexado pela ponte Ambitus → bandeja →

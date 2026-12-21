@@ -676,13 +676,14 @@ anote qualquer desvio com foto curta.
 24. **Configurações — regime clássico da barra de rolagem (macOS) — passo
     final do Lucas** (Onda 0; item L1167): com mouse conectado ou em
     Ajustes → Aparência → “Mostrar barras de rolagem: Sempre” (regime
-    clássico, barra fixa ~11 px; reverter a preferência ao fim), abra
+    clássico, barra fixa 11 px na fiel × 13 px no porte, compensada pelo
+    shim; reverter a preferência ao fim), abra
     Configurações nas seções que rolam (Aparência e Pastas) nos dois temas
     (claro/escuro), janela no tamanho de prova (1191×763 ou equivalente) e
     compare com a 1.5.3 lado a lado; esperado: sem deslocamento >1 px nos
     controles ancorados à direita entre fiel e porte, inclusive com
     viewport ±1 px (a compensação condicional
-    `ajustarLarguraCorpoConfig`/`shim-boot.mjs:1706` usa o respiro medido;
+    `ajustarLarguraCorpoConfig`/`shim-boot.mjs:2468` usa o respiro medido;
     ver `PARIDADE.md:1181-1214` e `../tauri/RESULTADO-CONFIG-SCROLL-DX.md`).
     Registrar foto/medida e devolver a preferência; sem essa prova o item
     L1167 segue `[~]`.
