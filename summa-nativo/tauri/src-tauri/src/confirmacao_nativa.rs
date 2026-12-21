@@ -250,6 +250,9 @@ mod testes {
 
     #[test]
     fn helper_headless_respeita_costura_so_com_feature() {
+        let _trava = crate::prova_envs::TRAVA_ENV_TESTES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let anterior = std::env::var_os("SUMMA_NATIVO_CASCA_CONFIRMAR");
         std::env::set_var("SUMMA_NATIVO_CASCA_CONFIRMAR", "sim");
         let sim = resposta_costura_headless();
