@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE=' 'wasm-unsafe-eval' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE=' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q=' 'wasm-unsafe-eval' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q=' 'sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2054,6 +2054,986 @@ var courses_default = {
 };
 return courses_default;
 })();
+const sessionsCore = (() => {
+// GERADO de core/sessions.bend por `bun core/build.mjs` — não editar à mão.
+// core/sessions.bend
+function nat_divmod(a, b) {
+  return b === 0 ? { $: "Tuple", fst: 0, snd: a } : { $: "Tuple", fst: Math.trunc(a / b), snd: a % b };
+}
+function nat_chk(n) {
+  if (n > 281474976710655) {
+    throw "bend: a Nat past the largest immediate 2^48-1";
+  }
+  return n;
+}
+function nat_in(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {
+    throw "bend: expected a Nat host number: an integer from 0 to 2^53";
+  }
+  return n;
+}
+var char_new = function char_new(c) {
+  return c < 55296 || c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
+};
+function char_len(s, at = 0) {
+  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;
+}
+function char_code(s) {
+  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;
+}
+function str_out(s) {
+  return s.replace(/\uDC00[^]{3}/gu, "�");
+}
+function str_in(s) {
+  return s.replace(/\p{Cs}/gu, "�");
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $previewCap() {
+  return 48;
+}
+function $noteCap() {
+  return 40;
+}
+function $jsonlLen() {
+  return 6;
+}
+function $conferirLen() {
+  return 9;
+}
+function $novaLabel() {
+  return "Nova conversa";
+}
+function $conversaLabel() {
+  return "Conversa";
+}
+function $conferirLabel() {
+  return "Conferir Xournal++";
+}
+function $conferirCmd() {
+  return "/conferir";
+}
+function $noteSep() {
+  return " · ";
+}
+function $mesaSuffix() {
+  return { $: "Con", head: "[Da Conversa]", tail: { $: "Con", head: "[Contexto da Mesa]", tail: { $: "Con", head: "[Desk context]", tail: { $: "Con", head: "[Contexto da sessão na Mesa:", tail: { $: "Con", head: "[Referências abertas", tail: { $: "Con", head: "[Conferência visual", tail: { $: "Con", head: "[Ferramenta pedida na Mesa:", tail: { $: "Nil" } } } } } } } };
+}
+function $chatSuffix() {
+  return { $: "Con", head: "[Buscar na web]", tail: { $: "Con", head: "[Anexo: ", tail: { $: "Nil" } } };
+}
+function $mesaCuts() {
+  return { $: "PreviewCuts", suffix: $$mesaSuffix(), conferir: true };
+}
+function $chatCuts() {
+  return { $: "PreviewCuts", suffix: $$chatSuffix(), conferir: false };
+}
+function $charStr(_c_0) {
+  return _c_0 + "";
+}
+function $isWord(_c_0) {
+  const _x_0 = $$Char_is_digit(_c_0);
+  const _x_1 = $$Char_is_eq(_c_0, "_");
+  const _x_2 = $$Char_is_alpha(_c_0);
+  const _x_3 = _x_0 || _x_1;
+  return _x_2 || _x_3;
+}
+function $headSpace(_s_0) {
+  if (_s_0 === "") {
+    return false;
+  } else {
+    const _h_0 = _s_0.slice(0, char_len(_s_0));
+    return $Char_is_space(_h_0);
+  }
+}
+function $collapse_go($0, $1, $2, $3) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _space_0 = $1;
+      const _inSpace_0 = $2;
+      const _acc_0 = $3;
+      if (_s_0 === "") {
+        return _acc_0;
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        if (!_space_0) {
+          $0 = _t_0;
+          $1 = $$headSpace(_t_0);
+          $2 = false;
+          $3 = _h_0 + _acc_0;
+          continue;
+        } else {
+          if (_inSpace_0) {
+            $0 = _t_0;
+            $1 = $$headSpace(_t_0);
+            $2 = true;
+            $3 = _acc_0;
+            continue;
+          } else {
+            $0 = _t_0;
+            $1 = $$headSpace(_t_0);
+            $2 = true;
+            $3 = " " + _acc_0;
+            continue;
+          }
+        }
+      }
+    }
+  }
+}
+function $collapseSpaces(_s_0) {
+  return $String_reverse($$collapse_go(_s_0, $$headSpace(_s_0), false, ""));
+}
+function $cleanText(_s_0) {
+  return $String_trim($$collapseSpaces(_s_0));
+}
+function $headStarts(_s_0, _needle_0) {
+  return $String_starts_with(_s_0, _needle_0);
+}
+function $cutFrom_go($0, $1, $2, $3) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _here_0 = $1;
+      const _needle_0 = $2;
+      const _acc_0 = $3;
+      if (_s_0 === "") {
+        return $String_reverse(_acc_0);
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        if (_here_0) {
+          return $String_reverse(_acc_0);
+        } else {
+          $0 = _t_0;
+          $1 = $$headStarts(_t_0, _needle_0);
+          $2 = _needle_0;
+          $3 = _h_0 + _acc_0;
+          continue;
+        }
+      }
+    }
+  }
+}
+function $cutFrom(_s_0, _needle_0) {
+  return $cutFrom_go(_s_0, $$headStarts(_s_0, _needle_0), _needle_0, "");
+}
+function $cutOne(_s_0, _marker_0) {
+  const _spaceMarker_0 = _marker_0;
+  return $cutFrom($$cutFrom(_s_0, `
+
+` + _spaceMarker_0), " " + _spaceMarker_0);
+}
+function $cutSuffixes($0, $1) {
+  for (;; ) {
+    {
+      const _markers_0 = $0;
+      const _s_0 = $1;
+      if (_markers_0.$ === "Nil") {
+        return _s_0;
+      } else {
+        const _h_0 = _markers_0["head"];
+        const _t_0 = _markers_0["tail"];
+        $0 = _t_0;
+        $1 = $$cutOne(_s_0, _h_0);
+        continue;
+      }
+    }
+  }
+}
+function $isConferir_rest(_rest_0) {
+  if (_rest_0 === "") {
+    return true;
+  } else {
+    const _h_0 = _rest_0.slice(0, char_len(_rest_0));
+    return $Bool_not($$isWord(_h_0));
+  }
+}
+function $isConferir_if(_s_0, _starts_0) {
+  if (!_starts_0) {
+    return false;
+  } else {
+    return $isConferir_rest($$String_drop(_s_0, $$conferirLen()));
+  }
+}
+function $isConferir(_s_0) {
+  return $isConferir_if(_s_0, $$String_starts_with(_s_0, $$conferirCmd()));
+}
+function $rewriteConferir_hit(_t_0, _hit_0) {
+  if (_hit_0) {
+    return $conferirLabel();
+  } else {
+    return _t_0;
+  }
+}
+function $rewriteConferir_on(_text_0) {
+  const _t_0 = $$String_trim(_text_0);
+  return $rewriteConferir_hit(_t_0, $$isConferir(_t_0));
+}
+function $rewriteConferir(_text_0, _on_0) {
+  if (!_on_0) {
+    return _text_0;
+  } else {
+    return $rewriteConferir_on(_text_0);
+  }
+}
+function $applyCuts(_text_0, _cuts_0) {
+  const _suffix_0 = _cuts_0["suffix"];
+  const _conferir_0 = _cuts_0["conferir"];
+  return $rewriteConferir($$cutSuffixes(_suffix_0, _text_0), _conferir_0);
+}
+function $contentText(_body_0) {
+  if (_body_0.$ === "BodyString") {
+    const _text_0 = _body_0["text"];
+    return _text_0;
+  } else if (_body_0.$ === "BodyParts") {
+    const _parts_0 = _body_0["parts"];
+    return $String_join(_parts_0, " ");
+  } else {
+    const _text_1 = _body_0["text"];
+    return _text_1;
+  }
+}
+function $preview_try_empty(_cleaned_0, _empty_0) {
+  if (_empty_0) {
+    return { $: "None" };
+  } else {
+    return { $: "Some", value: $$String_take(_cleaned_0, $$previewCap()) };
+  }
+}
+function $preview_try_clean(_cleaned_0) {
+  return $preview_try_empty(_cleaned_0, $$String_is_empty(_cleaned_0));
+}
+function $preview_try_user(_text_0, _cuts_0) {
+  return $preview_try_clean($$cleanText($$applyCuts(_text_0, _cuts_0)));
+}
+function $preview_try_role(_isUser_0, _text_0, _cuts_0) {
+  if (!_isUser_0) {
+    return { $: "None" };
+  } else {
+    return $preview_try_user(_text_0, _cuts_0);
+  }
+}
+function $preview_try(_h_0, _cuts_0) {
+  const _isUser_0 = _h_0["isUser"];
+  const _body_0 = _h_0["body"];
+  return $preview_try_role(_isUser_0, $$contentText(_body_0), _cuts_0);
+}
+function $preview_step(_found_0, _h_0, _cuts_0) {
+  if (_found_0.$ === "Some") {
+    const _v_0 = _found_0["value"];
+    return { $: "Some", value: _v_0 };
+  } else {
+    return $preview_try(_h_0, _cuts_0);
+  }
+}
+function $preview_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _msgs_0 = $0;
+      const _cuts_0 = $1;
+      const _found_0 = $2;
+      if (_msgs_0.$ === "Nil") {
+        return _found_0;
+      } else {
+        const _h_0 = _msgs_0["head"];
+        const _t_0 = _msgs_0["tail"];
+        $0 = _t_0;
+        $1 = _cuts_0;
+        $2 = $$preview_step(_found_0, _h_0, _cuts_0);
+        continue;
+      }
+    }
+  }
+}
+function $preview_fin(_m_0) {
+  if (_m_0.$ === "None") {
+    return "";
+  } else {
+    const _s_0 = _m_0["value"];
+    return _s_0;
+  }
+}
+function $sessionPreview(_msgs_0, _cuts_0) {
+  return $preview_fin($$preview_go(_msgs_0, _cuts_0, { $: "None" }));
+}
+function $headDigit(_s_0) {
+  if (_s_0 === "") {
+    return false;
+  } else {
+    const _h_0 = _s_0.slice(0, char_len(_s_0));
+    return $Char_is_digit(_h_0);
+  }
+}
+function $takeTrail_go($0, $1, $2, $3) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _d_0 = $1;
+      const _prefix_0 = $2;
+      const _digits_0 = $3;
+      if (_s_0 === "") {
+        return { $: "Tuple", fst: _prefix_0, snd: _digits_0 };
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        if (_d_0) {
+          const _x_0 = $$charStr(_h_0);
+          $0 = _t_0;
+          $1 = $$headDigit(_t_0);
+          $2 = _prefix_0;
+          $3 = _digits_0 + _x_0;
+          continue;
+        } else {
+          const _x_1 = $$charStr(_h_0);
+          const _x_2 = _digits_0 + _x_1;
+          $0 = _t_0;
+          $1 = $$headDigit(_t_0);
+          $2 = _prefix_0 + _x_2;
+          $3 = "";
+          continue;
+        }
+      }
+    }
+  }
+}
+function $takeTrail(_s_0) {
+  return $takeTrail_go(_s_0, $$headDigit(_s_0), "", "");
+}
+function $stripJsonl(_path_0) {
+  return $String_reverse($$String_drop($$String_reverse(_path_0), $$jsonlLen()));
+}
+function $digitVal(_c_0) {
+  const _x_0 = $$Char_to_u32(_c_0);
+  const _x_1 = _x_0;
+  return _x_1 < 48 ? 0 : _x_1 - 48;
+}
+function $readDigits($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _acc_0 = $1;
+      if (_s_0 === "") {
+        return _acc_0;
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        const _x_0 = nat_chk(_acc_0 * 10);
+        const _x_1 = $$digitVal(_h_0);
+        $0 = _t_0;
+        $1 = nat_chk(_x_0 + _x_1);
+        continue;
+      }
+    }
+  }
+}
+function $started_val(_digits_0, _empty_0) {
+  if (_empty_0) {
+    return 0;
+  } else {
+    return $readDigits(_digits_0, 0);
+  }
+}
+function $started_pi(_digits_0, _ok_0) {
+  if (!_ok_0) {
+    return 0;
+  } else {
+    return $started_val(_digits_0, $$String_is_empty(_digits_0));
+  }
+}
+function $started_from(_pd_0) {
+  const _prefix_0 = _pd_0["fst"];
+  const _digits_0 = _pd_0["snd"];
+  return $started_pi(_digits_0, $$String_ends_with(_prefix_0, "pi-"));
+}
+function $started_digits(_s_0) {
+  return $started_from($$takeTrail(_s_0));
+}
+function $started_if(_path_0, _jsonl_0) {
+  if (!_jsonl_0) {
+    return 0;
+  } else {
+    return $started_digits($$stripJsonl(_path_0));
+  }
+}
+function $sessionStartedFromPath(_path_0) {
+  return $started_if(_path_0, $$String_ends_with(_path_0, ".jsonl"));
+}
+function $pad2_if(_n_0, _small_0) {
+  if (_small_0) {
+    const _x_0 = $$Nat_show(_n_0);
+    return "0" + _x_0;
+  } else {
+    return $Nat_show(_n_0);
+  }
+}
+function $pad2(_n_0) {
+  return $pad2_if(_n_0, _n_0 < 10);
+}
+function $formatDate(_day_0, _month_0, _hour_0, _minute_0) {
+  const _x_0 = $$pad2(_minute_0);
+  const _x_1 = $$pad2(_hour_0);
+  const _x_2 = ":" + _x_0;
+  const _x_3 = _x_1 + _x_2;
+  const _x_4 = $$pad2(_month_0);
+  const _x_5 = ", " + _x_3;
+  const _x_6 = _x_4 + _x_5;
+  const _x_7 = $$pad2(_day_0);
+  const _x_8 = "/" + _x_6;
+  return _x_7 + _x_8;
+}
+function $formatWhen(_valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  if (!_valid_0) {
+    return $conversaLabel();
+  } else {
+    return $formatDate(_day_0, _month_0, _hour_0, _minute_0);
+  }
+}
+function $formatLabel_withNote(_note_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  const _x_0 = $$noteSep();
+  const _x_1 = $$String_take(_note_0, $$noteCap());
+  const _x_2 = $$formatWhen(_valid_0, _day_0, _month_0, _hour_0, _minute_0);
+  const _x_3 = _x_0 + _x_1;
+  return _x_2 + _x_3;
+}
+function $formatLabel_empty(_nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  if (_nova_0) {
+    return $novaLabel();
+  } else {
+    return $formatWhen(_valid_0, _day_0, _month_0, _hour_0, _minute_0);
+  }
+}
+function $formatLabel_note_if(_note_0, _noNote_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  if (_noNote_0) {
+    return $formatLabel_empty(_nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0);
+  } else {
+    return $formatLabel_withNote(_note_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0);
+  }
+}
+function $formatLabel_note(_preview_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  const _note_0 = $$cleanText(_preview_0);
+  return $formatLabel_note_if(_note_0, $$String_is_empty(_note_0), _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0);
+}
+function $formatLabel_title_if(_title_0, _empty_0, _preview_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  if (!_empty_0) {
+    return _title_0;
+  } else {
+    return $formatLabel_note(_preview_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0);
+  }
+}
+function $formatSessionLabel(_title_0, _preview_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0) {
+  const _t_0 = $$String_trim(_title_0);
+  return $formatLabel_title_if(_t_0, $$String_is_empty(_t_0), _preview_0, _nova_0, _valid_0, _day_0, _month_0, _hour_0, _minute_0);
+}
+function $groupOf_yest(_isYesterday_0) {
+  if (_isYesterday_0) {
+    return { $: "GroupYesterday" };
+  } else {
+    return { $: "GroupOlder" };
+  }
+}
+function $groupOf(_isToday_0, _isYesterday_0) {
+  if (_isToday_0) {
+    return { $: "GroupToday" };
+  } else {
+    return $groupOf_yest(_isYesterday_0);
+  }
+}
+function $groupLabel(_g_0) {
+  if (_g_0.$ === "GroupToday") {
+    return "Hoje";
+  } else if (_g_0.$ === "GroupYesterday") {
+    return "Ontem";
+  } else {
+    return "Anteriores";
+  }
+}
+function $group_push_at(_today_0, _yesterday_0, _older_0, _item_0, _g_0) {
+  if (_g_0.$ === "GroupToday") {
+    return { $: "SessAcc", today: $$List_append(_today_0, { $: "Con", head: _item_0, tail: { $: "Nil" } }), yesterday: _yesterday_0, older: _older_0 };
+  } else if (_g_0.$ === "GroupYesterday") {
+    return { $: "SessAcc", today: _today_0, yesterday: $$List_append(_yesterday_0, { $: "Con", head: _item_0, tail: { $: "Nil" } }), older: _older_0 };
+  } else {
+    return { $: "SessAcc", today: _today_0, yesterday: _yesterday_0, older: $$List_append(_older_0, { $: "Con", head: _item_0, tail: { $: "Nil" } }) };
+  }
+}
+function $group_push(_acc_0, _item_0, _g_0) {
+  const _today_0 = _acc_0["today"];
+  const _yesterday_0 = _acc_0["yesterday"];
+  const _older_0 = _acc_0["older"];
+  return $group_push_at(_today_0, _yesterday_0, _older_0, _item_0, _g_0);
+}
+function $group_go($0, $1, $2, $3) {
+  for (;; ) {
+    {
+      const _items_0 = $0;
+      const _todayF_0 = $1;
+      const _yestF_0 = $2;
+      const _acc_0 = $3;
+      if (_items_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _items_0["head"];
+        const _t_0 = _items_0["tail"];
+        if (_todayF_0.$ === "Nil") {
+          return _acc_0;
+        } else {
+          const _td_0 = _todayF_0["head"];
+          const _tds_0 = _todayF_0["tail"];
+          if (_yestF_0.$ === "Nil") {
+            return _acc_0;
+          } else {
+            const _yd_0 = _yestF_0["head"];
+            const _yds_0 = _yestF_0["tail"];
+            $0 = _t_0;
+            $1 = _tds_0;
+            $2 = _yds_0;
+            $3 = $$group_push(_acc_0, _h_0, $$groupOf(_td_0, _yd_0));
+            continue;
+          }
+        }
+      }
+    }
+  }
+}
+function $keepBucket_if(_g_0, _items_0, _rest_0, _empty_0) {
+  if (_empty_0) {
+    return _rest_0;
+  } else {
+    return { $: "Con", head: { $: "SessionBucket", group: _g_0, label: $$groupLabel(_g_0), items: _items_0 }, tail: _rest_0 };
+  }
+}
+function $keepBucket(_g_0, _items_0, _rest_0) {
+  return $keepBucket_if(_g_0, _items_0, _rest_0, $$List_is_empty(_items_0));
+}
+function $group_finish(_acc_0) {
+  const _today_0 = _acc_0["today"];
+  const _yesterday_0 = _acc_0["yesterday"];
+  const _older_0 = _acc_0["older"];
+  return $keepBucket({ $: "GroupToday" }, _today_0, $$keepBucket({ $: "GroupYesterday" }, _yesterday_0, $$keepBucket({ $: "GroupOlder" }, _older_0, { $: "Nil" })));
+}
+function $groupSessions(_items_0, _todayF_0, _yestF_0) {
+  return $group_finish($$group_go(_items_0, _todayF_0, _yestF_0, { $: "SessAcc", today: { $: "Nil" }, yesterday: { $: "Nil" }, older: { $: "Nil" } }));
+}
+function $Char_is_alpha(_c_0) {
+  const _x_0 = $$Char_is_upper(_c_0);
+  const _x_1 = $$Char_is_lower(_c_0);
+  return _x_0 || _x_1;
+}
+function $Char_is_digit(_c_0) {
+  const _x_0 = char_code(_c_0);
+  return $Bool_and(_x_0 >= 48, _x_0 <= 57);
+}
+function $Char_is_eq(_a_0, _b_0) {
+  const _x_0 = char_code(_a_0);
+  const _y_0 = char_code(_b_0);
+  return _x_0 === _y_0;
+}
+function $Char_is_space(_c_0) {
+  const _x_0 = char_code(_c_0);
+  const _x_1 = _x_0 === 32;
+  const _x_2 = $$Bool_and(_x_0 >= 9, _x_0 <= 13);
+  return _x_1 || _x_2;
+}
+function $String_reverse(_s_0) {
+  return $String_reverse_go(_s_0, "");
+}
+function $String_trim(_s_0) {
+  return $String_trim_end($$String_trim_start(_s_0));
+}
+function $String_starts_with(_s_0, _p_0) {
+  return $String_starts_with_go(_p_0, _s_0);
+}
+function $Bool_not(_b_0) {
+  if (!_b_0) {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_drop($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _n_0 = $1;
+      if (_s_0 === "") {
+        return "";
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        if (_n_0 == 0) {
+          return _h_0 + _t_0;
+        } else {
+          const _p_0 = _n_0 - 1;
+          $0 = _t_0;
+          $1 = _p_0;
+          continue;
+        }
+      }
+    }
+  }
+}
+function $String_join(_xs_0, _sep_0) {
+  if (_xs_0.$ === "Nil") {
+    return "";
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return $String_join_go(_t_0, _h_0, _sep_0);
+  }
+}
+function $String_take(_s_0, _n_0) {
+  if (_s_0 === "") {
+    return "";
+  } else {
+    const _h_0 = _s_0.slice(0, char_len(_s_0));
+    const _t_0 = _s_0.slice(char_len(_s_0));
+    if (_n_0 == 0) {
+      return "";
+    } else {
+      const _p_0 = _n_0 - 1;
+      return _h_0 + $$String_take(_t_0, _p_0);
+    }
+  }
+}
+function $String_is_empty(_s_0) {
+  if (_s_0 === "") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $Char_to_u32(_c_0) {
+  const _x_0 = char_code(_c_0);
+  return _x_0;
+}
+function $String_ends_with(_s_0, _p_0) {
+  return $String_starts_with($$String_reverse(_s_0), $$String_reverse(_p_0));
+}
+function $Nat_show(_n_0) {
+  const _m_0 = _n_0;
+  return $Nat_show_fin(_m_0, "", $$Nat_show_put(nat_divmod(_m_0, 10)));
+}
+function $List_append(_xs_0, _ys_0) {
+  if (_xs_0.$ === "Nil") {
+    return _ys_0;
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return { $: "Con", head: _h_0, tail: $$List_append(_t_0, _ys_0) };
+  }
+}
+function $List_is_empty(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $Char_is_upper(_c_0) {
+  const _x_0 = char_code(_c_0);
+  return $Bool_and(_x_0 >= 65, _x_0 <= 90);
+}
+function $Char_is_lower(_c_0) {
+  const _x_0 = char_code(_c_0);
+  return $Bool_and(_x_0 >= 97, _x_0 <= 122);
+}
+function $Bool_and(_a_0, _b_0) {
+  if (!_a_0) {
+    return false;
+  } else {
+    return _b_0;
+  }
+}
+function $String_reverse_go($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _acc_0 = $1;
+      if (_s_0 === "") {
+        return _acc_0;
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        $0 = _t_0;
+        $1 = _h_0 + _acc_0;
+        continue;
+      }
+    }
+  }
+}
+function $String_trim_end(_s_0) {
+  return $String_reverse($$String_trim_start($$String_reverse(_s_0)));
+}
+function $String_trim_start($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _s_0 = $0;
+        if (_s_0 === "") {
+          return "";
+        } else {
+          const _h_0 = _s_0.slice(0, char_len(_s_0));
+          const _t_0 = _s_0.slice(char_len(_s_0));
+          $0 = _t_0;
+          $1 = _h_0;
+          $2 = $$Char_is_space(_h_0);
+          $pc = 1;
+          continue;
+        }
+      }
+      case 1: {
+        const _t_0 = $0;
+        const _h_0 = $1;
+        const _space_0 = $2;
+        if (!_space_0) {
+          return _h_0 + _t_0;
+        } else {
+          $0 = _t_0;
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $String_starts_with_go($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _p_0 = $0;
+        const _s_0 = $1;
+        if (_p_0 === "") {
+          return true;
+        } else {
+          const _y_0 = _p_0.slice(0, char_len(_p_0));
+          const _yt_0 = _p_0.slice(char_len(_p_0));
+          if (_s_0 === "") {
+            return false;
+          } else {
+            const _x_0 = _s_0.slice(0, char_len(_s_0));
+            const _xt_0 = _s_0.slice(char_len(_s_0));
+            $0 = _yt_0;
+            $1 = _xt_0;
+            $2 = $$Char_is_eq(_x_0, _y_0);
+            $pc = 1;
+            continue;
+          }
+        }
+      }
+      case 1: {
+        const _pt_0 = $0;
+        const _t_0 = $1;
+        const _same_0 = $2;
+        if (!_same_0) {
+          return false;
+        } else {
+          $0 = _pt_0;
+          $1 = _t_0;
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $String_join_go(_xs_0, _h_0, _sep_0) {
+  if (_xs_0.$ === "Nil") {
+    return _h_0;
+  } else {
+    const _h2_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$String_join_go(_t_0, _h2_0, _sep_0);
+    const _x_1 = _sep_0 + _x_0;
+    return _h_0 + _x_1;
+  }
+}
+function $Nat_show_fin($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _g_0 = $0;
+        const _acc_0 = $1;
+        const _dq_0 = $2;
+        const _d_0 = _dq_0["fst"];
+        const _t_0 = _dq_0["snd"];
+        if (_t_0 == 0) {
+          return _d_0 + _acc_0;
+        } else {
+          $0 = _g_0;
+          $1 = _t_0;
+          $2 = _d_0 + _acc_0;
+          $pc = 1;
+          continue;
+        }
+      }
+      case 1: {
+        const _f_0 = $0;
+        const _n_0 = $1;
+        const _acc_0 = $2;
+        if (_f_0 == 0) {
+          return _acc_0;
+        } else {
+          const _g_0 = _f_0 - 1;
+          $0 = _g_0;
+          $1 = _acc_0;
+          $2 = $$Nat_show_put(nat_divmod(_n_0, 10));
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $Nat_show_put(_qr_0) {
+  const _q_0 = _qr_0["fst"];
+  const _r_0 = _qr_0["snd"];
+  const _x_0 = nat_chk(48 + _r_0);
+  return { $: "Tuple", fst: char_new(_x_0 >>> 0), snd: _q_0 };
+}
+var $$mesaSuffix = $mesaSuffix;
+var $$chatSuffix = $chatSuffix;
+var $$Char_is_alpha = $Char_is_alpha;
+var $$Char_is_digit = $Char_is_digit;
+var $$Char_is_eq = $Char_is_eq;
+var $$headSpace = $headSpace;
+var $$collapse_go = $collapse_go;
+var $$collapseSpaces = $collapseSpaces;
+var $$headStarts = $headStarts;
+var $$cutFrom = $cutFrom;
+var $$cutOne = $cutOne;
+var $$isWord = $isWord;
+var $$conferirLen = $conferirLen;
+var $$String_drop = $String_drop;
+var $$conferirCmd = $conferirCmd;
+var $$String_starts_with = $String_starts_with;
+var $$String_trim = $String_trim;
+var $$isConferir = $isConferir;
+var $$cutSuffixes = $cutSuffixes;
+var $$previewCap = $previewCap;
+var $$String_take = $String_take;
+var $$String_is_empty = $String_is_empty;
+var $$applyCuts = $applyCuts;
+var $$cleanText = $cleanText;
+var $$contentText = $contentText;
+var $$preview_step = $preview_step;
+var $$preview_go = $preview_go;
+var $$headDigit = $headDigit;
+var $$charStr = $charStr;
+var $$String_reverse = $String_reverse;
+var $$jsonlLen = $jsonlLen;
+var $$Char_to_u32 = $Char_to_u32;
+var $$digitVal = $digitVal;
+var $$String_ends_with = $String_ends_with;
+var $$takeTrail = $takeTrail;
+var $$stripJsonl = $stripJsonl;
+var $$Nat_show = $Nat_show;
+var $$pad2 = $pad2;
+var $$formatWhen = $formatWhen;
+var $$noteSep = $noteSep;
+var $$noteCap = $noteCap;
+var $$List_append = $List_append;
+var $$groupOf = $groupOf;
+var $$group_push = $group_push;
+var $$groupLabel = $groupLabel;
+var $$List_is_empty = $List_is_empty;
+var $$keepBucket = $keepBucket;
+var $$group_go = $group_go;
+var $$Char_is_upper = $Char_is_upper;
+var $$Char_is_lower = $Char_is_lower;
+var $$Bool_and = $Bool_and;
+var $$String_trim_start = $String_trim_start;
+var $$Nat_show_put = $Nat_show_put;
+var $$Char_is_space = $Char_is_space;
+var $$String_join_go = $String_join_go;
+var sessions_default = {
+  previewCap: run_lib(() => run_loop($previewCap()), 0),
+  noteCap: run_lib(() => run_loop($noteCap()), 0),
+  jsonlLen: run_lib(() => run_loop($jsonlLen()), 0),
+  conferirLen: run_lib(() => run_loop($conferirLen()), 0),
+  novaLabel: run_lib(() => str_out(run_loop($novaLabel())), 0),
+  conversaLabel: run_lib(() => str_out(run_loop($conversaLabel())), 0),
+  conferirLabel: run_lib(() => str_out(run_loop($conferirLabel())), 0),
+  conferirCmd: run_lib(() => str_out(run_loop($conferirCmd())), 0),
+  noteSep: run_lib(() => str_out(run_loop($noteSep())), 0),
+  mesaSuffix: run_lib(() => run_loop($mesaSuffix()), 0),
+  chatSuffix: run_lib(() => run_loop($chatSuffix()), 0),
+  mesaCuts: run_lib(() => run_loop($mesaCuts()), 0),
+  chatCuts: run_lib(() => run_loop($chatCuts()), 0),
+  charStr: run_lib((a0) => str_out(run_loop($charStr(str_in(a0)))), 1),
+  isWord: run_lib((a0) => run_loop($isWord(str_in(a0))), 1),
+  headSpace: run_lib((a0) => run_loop($headSpace(str_in(a0))), 1),
+  "collapse.go": run_lib((a0, a1, a2, a3) => str_out(run_loop($collapse_go(str_in(a0), a1, a2, str_in(a3)))), 4),
+  collapseSpaces: run_lib((a0) => str_out(run_loop($collapseSpaces(str_in(a0)))), 1),
+  cleanText: run_lib((a0) => str_out(run_loop($cleanText(str_in(a0)))), 1),
+  headStarts: run_lib((a0, a1) => run_loop($headStarts(str_in(a0), str_in(a1))), 2),
+  "cutFrom.go": run_lib((a0, a1, a2, a3) => str_out(run_loop($cutFrom_go(str_in(a0), a1, str_in(a2), str_in(a3)))), 4),
+  cutFrom: run_lib((a0, a1) => str_out(run_loop($cutFrom(str_in(a0), str_in(a1)))), 2),
+  cutOne: run_lib((a0, a1) => str_out(run_loop($cutOne(str_in(a0), str_in(a1)))), 2),
+  cutSuffixes: run_lib((a0, a1) => str_out(run_loop($cutSuffixes(a0, str_in(a1)))), 2),
+  "isConferir.rest": run_lib((a0) => run_loop($isConferir_rest(str_in(a0))), 1),
+  "isConferir.if": run_lib((a0, a1) => run_loop($isConferir_if(str_in(a0), a1)), 2),
+  isConferir: run_lib((a0) => run_loop($isConferir(str_in(a0))), 1),
+  "rewriteConferir.hit": run_lib((a0, a1) => str_out(run_loop($rewriteConferir_hit(str_in(a0), a1))), 2),
+  "rewriteConferir.on": run_lib((a0) => str_out(run_loop($rewriteConferir_on(str_in(a0)))), 1),
+  rewriteConferir: run_lib((a0, a1) => str_out(run_loop($rewriteConferir(str_in(a0), a1))), 2),
+  applyCuts: run_lib((a0, a1) => str_out(run_loop($applyCuts(str_in(a0), a1))), 2),
+  contentText: run_lib((a0) => str_out(run_loop($contentText(a0))), 1),
+  "preview.try.empty": run_lib((a0, a1) => run_loop($preview_try_empty(str_in(a0), a1)), 2),
+  "preview.try.clean": run_lib((a0) => run_loop($preview_try_clean(str_in(a0))), 1),
+  "preview.try.user": run_lib((a0, a1) => run_loop($preview_try_user(str_in(a0), a1)), 2),
+  "preview.try.role": run_lib((a0, a1, a2) => run_loop($preview_try_role(a0, str_in(a1), a2)), 3),
+  "preview.try": run_lib((a0, a1) => run_loop($preview_try(a0, a1)), 2),
+  "preview.step": run_lib((a0, a1, a2) => run_loop($preview_step(a0, a1, a2)), 3),
+  "preview.go": run_lib((a0, a1, a2) => run_loop($preview_go(a0, a1, a2)), 3),
+  "preview.fin": run_lib((a0) => str_out(run_loop($preview_fin(a0))), 1),
+  sessionPreview: run_lib((a0, a1) => str_out(run_loop($sessionPreview(a0, a1))), 2),
+  headDigit: run_lib((a0) => run_loop($headDigit(str_in(a0))), 1),
+  "takeTrail.go": run_lib((a0, a1, a2, a3) => run_loop($takeTrail_go(str_in(a0), a1, str_in(a2), str_in(a3))), 4),
+  takeTrail: run_lib((a0) => run_loop($takeTrail(str_in(a0))), 1),
+  stripJsonl: run_lib((a0) => str_out(run_loop($stripJsonl(str_in(a0)))), 1),
+  digitVal: run_lib((a0) => run_loop($digitVal(str_in(a0))), 1),
+  readDigits: run_lib((a0, a1) => run_loop($readDigits(str_in(a0), nat_in(a1))), 2),
+  "started.val": run_lib((a0, a1) => run_loop($started_val(str_in(a0), a1)), 2),
+  "started.pi": run_lib((a0, a1) => run_loop($started_pi(str_in(a0), a1)), 2),
+  "started.from": run_lib((a0) => run_loop($started_from(a0)), 1),
+  "started.digits": run_lib((a0) => run_loop($started_digits(str_in(a0))), 1),
+  "started.if": run_lib((a0, a1) => run_loop($started_if(str_in(a0), a1)), 2),
+  sessionStartedFromPath: run_lib((a0) => run_loop($sessionStartedFromPath(str_in(a0))), 1),
+  "pad2.if": run_lib((a0, a1) => str_out(run_loop($pad2_if(nat_in(a0), a1))), 2),
+  pad2: run_lib((a0) => str_out(run_loop($pad2(nat_in(a0)))), 1),
+  formatDate: run_lib((a0, a1, a2, a3) => str_out(run_loop($formatDate(nat_in(a0), nat_in(a1), nat_in(a2), nat_in(a3)))), 4),
+  formatWhen: run_lib((a0, a1, a2, a3, a4) => str_out(run_loop($formatWhen(a0, nat_in(a1), nat_in(a2), nat_in(a3), nat_in(a4)))), 5),
+  "formatLabel.withNote": run_lib((a0, a1, a2, a3, a4, a5) => str_out(run_loop($formatLabel_withNote(str_in(a0), a1, nat_in(a2), nat_in(a3), nat_in(a4), nat_in(a5)))), 6),
+  "formatLabel.empty": run_lib((a0, a1, a2, a3, a4, a5) => str_out(run_loop($formatLabel_empty(a0, a1, nat_in(a2), nat_in(a3), nat_in(a4), nat_in(a5)))), 6),
+  "formatLabel.note.if": run_lib((a0, a1, a2, a3, a4, a5, a6, a7) => str_out(run_loop($formatLabel_note_if(str_in(a0), a1, a2, a3, nat_in(a4), nat_in(a5), nat_in(a6), nat_in(a7)))), 8),
+  "formatLabel.note": run_lib((a0, a1, a2, a3, a4, a5, a6) => str_out(run_loop($formatLabel_note(str_in(a0), a1, a2, nat_in(a3), nat_in(a4), nat_in(a5), nat_in(a6)))), 7),
+  "formatLabel.title.if": run_lib((a0, a1, a2, a3, a4, a5, a6, a7, a8) => str_out(run_loop($formatLabel_title_if(str_in(a0), a1, str_in(a2), a3, a4, nat_in(a5), nat_in(a6), nat_in(a7), nat_in(a8)))), 9),
+  formatSessionLabel: run_lib((a0, a1, a2, a3, a4, a5, a6, a7) => str_out(run_loop($formatSessionLabel(str_in(a0), str_in(a1), a2, a3, nat_in(a4), nat_in(a5), nat_in(a6), nat_in(a7)))), 8),
+  "groupOf.yest": run_lib((a0) => run_loop($groupOf_yest(a0)), 1),
+  groupOf: run_lib((a0, a1) => run_loop($groupOf(a0, a1)), 2),
+  groupLabel: run_lib((a0) => str_out(run_loop($groupLabel(a0))), 1),
+  "group.push.at": run_lib((a0, a1, a2, a3, a4) => run_loop($group_push_at(a0, a1, a2, str_in(a3), a4)), 5),
+  "group.push": run_lib((a0, a1, a2) => run_loop($group_push(a0, str_in(a1), a2)), 3),
+  "group.go": run_lib((a0, a1, a2, a3) => run_loop($group_go(a0, a1, a2, a3)), 4),
+  "keepBucket.if": run_lib((a0, a1, a2, a3) => run_loop($keepBucket_if(a0, a1, a2, a3)), 4),
+  keepBucket: run_lib((a0, a1, a2) => run_loop($keepBucket(a0, a1, a2)), 3),
+  "group.finish": run_lib((a0) => run_loop($group_finish(a0)), 1),
+  groupSessions: run_lib((a0, a1, a2) => run_loop($groupSessions(a0, a1, a2)), 3)
+};
+return sessions_default;
+})();
 /* Corte #6 parcial (Lucas, 18/12): "Versionar no Git" do Backup sai do
    porte; o painel de `casca-real/src/backup-panel.mjs` é vendorizado e segue
    emitindo os controles de Git, então o shim os esconde por CSS e os remove
@@ -3954,6 +4934,278 @@ function setStudyPlan(next) {
  */
 function loadStudyPlan(value) {
   current = sanitizeStudyPlan(value);
+}
+
+/* Tradução da interface (#41). Um catálogo por idioma (`desk/src/locales/*.json`),
+   uma função `t(chave, args)` e um `text(s)` que traduz as mensagens que os
+   núcleos Bend devolvem (`core/msg.bend`: MARK chave SEP nome SEP valor …;
+   U+E002 escapa as marcas dentro de um argumento, #563). Sem DOM e sem
+   Electron: o renderer e o main injetam os catálogos, e o teste usa o mesmo
+   código. */
+
+const MESSAGE_MARK = '';
+const MESSAGE_SEP = '';
+const MESSAGE_ESC = '';
+const FALLBACK_LANGUAGE = 'pt-BR';
+const LANGUAGES = /** @type {const} */ (['pt-BR', 'en']);
+
+/** @typedef {'pt-BR' | 'en'} Language */
+/** @typedef {Record<string, string>} Catalog */
+/** @typedef {Record<string, string | number>} MessageArgs */
+
+/** @param {unknown} value */
+function isLanguage(value) {
+  return value === 'pt-BR' || value === 'en';
+}
+
+/**
+ * Põe o separador decimal do idioma num número escrito com ponto (a saída do avaliador da
+ * calculadora); texto que não é número fica como veio.
+ * `localizeDecimal('0.5', 'pt-BR')` → `'0,5'`; `localizeDecimal('1e-7', 'pt-BR')` → `'1e-7'`
+ * @param {string} raw @param {Language} language
+ */
+function localizeDecimal(raw, language) {
+  if (!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(raw)) return raw;
+  const parts = new Intl.NumberFormat(language).formatToParts(1.1);
+  return raw.replace('.', parts.find((part) => part.type === 'decimal')?.value ?? '.');
+}
+
+/**
+ * Divide o corpo de uma mensagem desfazendo o escape do `core/msg.bend` (#563):
+ * U+E002 antes de U+E000, U+E001 ou U+E002 devolve o caractere literal; U+E001
+ * sozinho separa as partes. Escape solto fica literal para não perder mensagem
+ * antiga.
+ * @param {string} body
+ * @returns {string[]} partes na ordem do fio (chave, nome, valor, …).
+ */
+function splitEscaped(body) {
+  /** @type {string[]} */
+  const parts = [];
+  let part = '';
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (char === MESSAGE_ESC) {
+      const next = body[i + 1];
+      if (next === MESSAGE_MARK || next === MESSAGE_SEP || next === MESSAGE_ESC) {
+        part += next;
+        i++;
+      } else part += char;
+      continue;
+    }
+    if (char === MESSAGE_SEP) {
+      parts.push(part);
+      part = '';
+      continue;
+    }
+    part += char;
+  }
+  parts.push(part);
+  return parts;
+}
+
+/**
+ * Divide uma mensagem dos núcleos em chave e argumentos.
+ * `parseMessage('a.bn3')` → `{key: 'a.b', args: {n: '3'}}`
+ * Limite (#563): mensagem antiga com `U+E002 U+E002` ou `U+E002 U+E000` num
+ * argumento é lida com o escape aplicado (vira U+E002 ou U+E000); não há
+ * produtor real dessas sequências antes do escape.
+ * @param {string} encoded
+ * @returns {{key: string, args: Record<string, string>} | null} `null` se não for mensagem.
+ */
+function parseMessage(encoded) {
+  if (typeof encoded !== 'string' || !encoded.startsWith(MESSAGE_MARK)) return null;
+  const [key, ...pairs] = splitEscaped(encoded.slice(MESSAGE_MARK.length));
+  /** @type {Record<string, string>} */
+  const args = {};
+  for (let i = 0; i + 1 < pairs.length; i += 2) args[pairs[i]] = pairs[i + 1];
+  return {key, args};
+}
+
+/** Põe U+E002 antes de U+E000, U+E001 e U+E002 para a parte não virar estrutura.
+ * @param {string} text @returns {string} */
+function escapePart(text) {
+  return text
+    .replaceAll(MESSAGE_ESC, MESSAGE_ESC + MESSAGE_ESC)
+    .replaceAll(MESSAGE_MARK, MESSAGE_ESC + MESSAGE_MARK)
+    .replaceAll(MESSAGE_SEP, MESSAGE_ESC + MESSAGE_SEP);
+}
+
+/**
+ * Monta uma mensagem que atravessa IPC ou estado como texto e só vira frase em `text()`,
+ * no idioma que a interface tiver na hora de pintar (mesmo formato do `core/msg.bend`).
+ * Um argumento que é outra mensagem entra escapado: `text()` a traduz depois (#563).
+ * `message('tutor.error.stopped', {code: 1})` → `'tutor.error.stoppedcode1'`
+ * @param {string} key @param {MessageArgs} [args]
+ */
+function message(key, args = {}) {
+  if (typeof key !== 'string' || key === '' || [MESSAGE_MARK, MESSAGE_SEP, MESSAGE_ESC].some((mark) => key.includes(mark))) {
+    throw new Error(`i18n: chave de mensagem deveria ser texto não vazio sem marcas, veio ${JSON.stringify(key)}`);
+  }
+  const pairs = Object.entries(args).flatMap(([name, value]) => {
+    if ([MESSAGE_MARK, MESSAGE_SEP, MESSAGE_ESC].some((mark) => name.includes(mark))) {
+      throw new Error(`i18n: nome de argumento de "${key}" deveria ser texto sem marcas, veio ${JSON.stringify(name)}`);
+    }
+    const text = String(value);
+    if (text.includes(MESSAGE_SEP) && parseMessage(text) === null) {
+      throw new Error(`i18n: argumento de "${key}" é texto comum e não pode conter o separador U+E001, veio ${JSON.stringify(args)}`);
+    }
+    /* Sem guarda estrutural aqui (#650, revisão): texto que começa com U+E000
+       — inclusive malformado como mensagem — é literal para o fio: o escape o
+       preserva e o round-trip vale para qualquer string (propriedades-i18n).
+       Recusar por estrutura quebraria essa totalidade, e o fio não distingue
+       aninhada legítima de texto forjado; o sequestro real é o separador em
+       texto comum acima, que corromperia os pares do fio externo. A leitura
+       em text() segue tolerante com o malformado. */
+    return [name, escapePart(text)];
+  });
+  const encoded = [MESSAGE_MARK + key, ...pairs].join(MESSAGE_SEP);
+  /* Teto de construção (#650): cada nível de aninhamento dobra os escapes, então
+     sem teto aqui montar um fio profundo explode em memória antes de o teto de
+     renderização (8 níveis) poder proteger. Os produtores aninham no máximo 2. */
+  if (encoded.length > 8192) {
+    throw new Error(`i18n: mensagem para "${key}" excedeu 8192 caracteres ao montar, veio ${encoded.length}; esperado aninhamento raso de mensagens curtas`);
+  }
+  return encoded;
+}
+
+/**
+ * Fio de mensagem → texto comum: fora as marcas privadas, separador vira
+ * espaço. Fonte única do achatamento para log e prompt (#650): os pontos que
+ * achatavam à mão com regex própria (causeArg, failureDetail, oneLine)
+ * chamam esta função, para um ponto novo não esquecer um caractere.
+ * `flattenMessageText('ab')` → `'a b'`
+ * @param {string} value
+ * @returns {string}
+ */
+function flattenMessageText(value) {
+  return String(value).replaceAll(MESSAGE_MARK, '').replaceAll(MESSAGE_ESC, '').replaceAll(MESSAGE_SEP, ' ');
+}
+
+/** Os nomes `{nome}`, `{nome:number}` e `{nome:key}` de uma frase do catálogo, na ordem em que aparecem.
+ * @param {string} phrase */
+function placeholderNames(phrase) {
+  return [...phrase.matchAll(/\{(\w+)(?::(?:number|key))?\}/g)].map((m) => m[1]);
+}
+
+/**
+ * @param {{catalogs: Partial<Record<Language, Catalog>>, language?: string, onMissing?: (key: string, language: Language) => void}} options
+ *   `onMissing` avisa chave ausente nos dois idiomas (o teste de paridade a torna erro).
+ *   Idioma desconhecido em `language` cai no padrão (o preload pode não ter mandado um).
+ *   O catálogo do idioma atual pode vir de um carregador sob demanda; o do
+ *   fallback só falta antes da primeira troca de idioma (#desempenho).
+ */
+function createI18n({catalogs, language = FALLBACK_LANGUAGE, onMissing = () => {}}) {
+  let current = /** @type {Language} */ (isLanguage(language) ? language : FALLBACK_LANGUAGE);
+
+  /** @param {string} key */
+  function phraseFor(key) {
+    return catalogs[current]?.[key] ?? catalogs[FALLBACK_LANGUAGE]?.[key];
+  }
+
+  /** Plural: `chave.one` quando `count` é 1, `chave.other` nos demais; sem `count`, a chave pura.
+   * @param {string} key @param {MessageArgs} args */
+  function pluralKey(key, args) {
+    if (args.count === undefined) return key;
+    const count = Number(args.count);
+    /* O CLDR põe o zero de pt-BR em "one" ("0 item"); a Mesa diz "0 itens" (#41 fase 3). */
+    const category = count === 0 ? 'other' : new Intl.PluralRules(current).select(count);
+    /* Uma frase sem formas (`count` só entra no texto, como em "Guardadas · {count}") fica na chave pura. */
+    for (const candidate of [`${key}.${category}`, `${key}.other`]) if (phraseFor(candidate) !== undefined) return candidate;
+    return key;
+  }
+
+  /* Teto de aninhamento (#649): mensagem dentro de mensagem traduz até este
+     nível; acima disso a aninhada vira texto comum achatado (sem marcas).
+     Os produtores aninham no máximo 2 níveis; o teto é garantia do host,
+     não consequência do tamanho que o escape gera no fio. */
+  const MAX_MESSAGE_DEPTH = 8;
+
+  /** Mensagem codificada → frase no idioma atual; `null` quando não é mensagem.
+   * @param {string} value @param {number} depth nível de aninhamento (topo = 1) */
+  function translatedMessage(value, depth) {
+    const parsed = parseMessage(value);
+    if (!parsed) return null;
+    if (depth > MAX_MESSAGE_DEPTH) return flattenMessage(value);
+    return render(parsed.key, parsed.args, depth, false);
+  }
+
+  /** Fio → texto comum legível: fora as marcas privadas, separador vira espaço.
+   * @param {string} value */
+  function flattenMessage(value) {
+    return flattenMessageText(value);
+  }
+
+  /** `{nome:key}` traduz o valor do argumento como outra chave do catálogo (nível de esforço,
+   * tipo de aviso…); um valor que não é chave segue como veio.
+   * `{nome}` sem tipo também traduz o valor quando ele é uma mensagem codificada (#558):
+   * o erro do tutor entra em "Não foi possível preparar a sugestão: {reason}" e não pode
+   * chegar à tela com a marca U+E000 e a chave crua.
+   * @param {string} name @param {string | number} value @param {string} kind "", "number" ou "key"
+   * @param {number} depth @param {boolean} strict número inválido lança só no modo estrito */
+  function formatValue(name, value, kind, depth, strict) {
+    const raw = String(value);
+    /* Valor marcado vence o tipo (#650): um `{nome:key}` ou `{n:number}` que
+       recebe outra mensagem a traduz em vez de vazar o fio cru para a tela.
+       Número inválido de verdade segue o contrato: estrito lança, aninhado
+       degrada achatado, nunca com marcas. */
+    const nested = translatedMessage(raw, depth + 1);
+    if (kind === 'key') return nested ?? phraseFor(raw) ?? raw;
+    if (kind === 'number') {
+      const n = Number(value);
+      if (!Number.isFinite(n)) {
+        if (strict) throw new Error(`i18n: argumento "${name}" deveria ser número, veio ${JSON.stringify(value)}`);
+        return nested ?? flattenMessage(raw);
+      }
+      return new Intl.NumberFormat(current).format(n);
+    }
+    return nested ?? raw;
+  }
+
+  /** Traduz uma chave preenchendo os placeholders. `strict` (o t() público)
+   * lança em argumento faltando ou número inválido; fora do modo estrito a
+   * aninhada malformada degrada para a frase com o buraco visível (#649).
+   * @param {string} key @param {MessageArgs} args @param {number} depth @param {boolean} strict */
+  function render(key, args, depth, strict) {
+    const resolved = pluralKey(key, args);
+    const phrase = phraseFor(resolved);
+    if (phrase === undefined) {
+      onMissing(resolved, current);
+      return resolved;
+    }
+    return phrase.replace(/\{(\w+)(?::(number|key))?\}/g, (whole, name, kind = '') => {
+      if (!(name in args)) {
+        if (strict) throw new Error(`i18n: chave "${resolved}" pede o argumento "${name}", recebeu ${JSON.stringify(Object.keys(args))}`);
+        return `{${name}}`;
+      }
+      return formatValue(name, args[name], kind, depth, strict);
+    });
+  }
+
+  /**
+   * Traduz uma chave do catálogo.
+   * `t('settings.title')` → `'Configurações'`; `t('items', {count: 2})` usa `items.other`.
+   * @param {string} key @param {MessageArgs} [args]
+   */
+  function t(key, args = {}) {
+    return render(key, args, 1, true);
+  }
+
+  /** Mensagem dos núcleos → texto no idioma atual; texto comum passa como veio.
+   * @param {string} value */
+  function text(value) {
+    return translatedMessage(value, 1) ?? value;
+  }
+
+  return {
+    t,
+    text,
+    getLanguage: () => current,
+    /** @param {Language} language */
+    setLanguage(language) {
+      if (!isLanguage(language)) throw new Error(`i18n: idioma ${JSON.stringify(language)} desconhecido; esperado "pt-BR" ou "en"`);
+      current = language;
+    },
+  };
 }
 
 const {describeReceived: descreverRecebidoFiel} = (() => {
@@ -7747,7 +8999,30 @@ function intencaoZoomJanela(evento) {
 }
 
 /**
- * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
+ * No WebKitGTK, a busca vazia ainda impede Esc de cancelar o modal.
+ * `requestClose` preserva o veto de `cancel` em Configurações.
+ * @param {KeyboardEvent} evento
+ */
+function cancelarModalDaBusca(evento) {
+  if (evento.key !== 'Escape' || evento.defaultPrevented || evento.isComposing) return;
+  const campo = /** @type {HTMLInputElement | null} */ (evento.target);
+  if (!campo?.matches?.('input[type="search"]') || campo.value !== '') return;
+  const dialogo = /** @type {HTMLDialogElement | null} */ (campo.closest('dialog:modal'));
+  if (typeof dialogo?.requestClose !== 'function') return;
+  evento.preventDefault();
+  dialogo.requestClose();
+}
+
+/** @param {KeyboardEvent} evento */
+function normalizarTabInverso(evento) {
+  if (evento.key !== 'Unidentified' || evento.code !== 'Tab' ||
+      !evento.ctrlKey || !evento.shiftKey || evento.altKey || evento.metaKey ||
+      evento.defaultPrevented || evento.isComposing) return;
+  Object.defineProperty(evento, 'key', {value: 'Tab'});
+}
+
+/**
+ * Cria os três métodos do mapa de atalhos mais a instalação dos ouvintes da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
  * Node puros).
  * @param {DepsAtalhos} deps
@@ -7827,7 +9102,12 @@ function criarMetodosAtalhos(deps) {
   }
 
   const temJanela = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
-  if (temJanela) window.addEventListener('keydown', aoTecla, true);
+  if (temJanela) {
+    const linux = /^Linux\b/.test(window.navigator?.platform ?? '');
+    if (linux) window.addEventListener('keydown', normalizarTabInverso, true);
+    window.addEventListener('keydown', aoTecla, true);
+    if (linux) window.addEventListener('keydown', cancelarModalDaBusca);
+  }
 
   return {
     /** O mapa do renderer (`apply()` de `keys.mjs`): menu guardado para o
@@ -9934,20 +11214,25 @@ function criarMetodosProvedores(deps) {
     return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relink};
   }
 
+  /** O retorno plano do relink: só `busy===true` vira a marca da UI.
+   *  @param {{relinked?: boolean, busy?: boolean} | null | undefined} relink
+   *  @returns {{relinked: boolean, busy?: true}} */
+  function relinkNormalizado(relink) {
+    return {relinked: relink?.relinked === true, ...(relink?.busy === true ? {busy: true} : {})};
+  }
+
   /** Religa o tutor depois de um login completo (o `relinkTutor` fiel).
    *  @returns {Promise<{relinked: boolean, busy?: true}>} */
   async function religarAposLogin() {
-    /** @type {{relinked?: boolean, busy?: boolean} | null | undefined} */
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {relinked: relink?.relinked === true, ...(relink?.busy ? {busy: true} : {})};
+    return relinkNormalizado(relink);
   }
 
   /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
    *  a falha do `relinkTutor` vira linha fiel e `{relinked:false}`. */
   async function religarAposLoginProvedor() {
     try {
-      const relink = await deps.relinkTutor();
-      return {relinked: relink?.relinked === true};
+      return relinkNormalizado(await deps.relinkTutor());
     } catch (erro) {
       registrarLogFiel('opencode', 'info', `religação depois do login falhou: ${String(mensagemDeErroProvedores(erro) || erro).slice(0, 160)}`);
       return {relinked: false};
@@ -20019,10 +21304,12 @@ function inteiroLivre(valor) {
 }
 
 /**
- * Caminho nativo aceito pelo porte: absoluto (o caso fiel), o token
- * `free-session:<id>` (o formato que o próprio host fiel aceita para abrir
- * a sessão) ou o caminho da loja do tutor fake (`tutor/ses_local_N`). Sem
- * controles e dentro do teto; `''`/null/undefined é ausência.
+ * Caminho nativo aceito pelo porte: absoluto no POSIX (`/x`), em unidade do
+ * Windows (`C:\x` ou `C:/x`) ou UNC (`\\servidor\share\x`) — o mesmo critério
+ * do `path.isAbsolute` da 1.5.3 (`free-workspace-record.cjs:41,48`) —, o
+ * token `free-session:<id>` (o formato que o próprio host fiel aceita para
+ * abrir a sessão) ou o caminho da loja do tutor fake (`tutor/ses_local_N`).
+ * Sem controles e dentro do teto; `''`/null/undefined é ausência.
  * @param {unknown} bruto @param {string} codigo @returns {string}
  */
 function caminhoNativoLivre(bruto, codigo) {
@@ -20030,7 +21317,9 @@ function caminhoNativoLivre(bruto, codigo) {
   if (typeof bruto !== 'string' || !textoCurtoLivre(bruto) || /[\u0000\r\n]/.test(bruto)) {
     throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
   }
-  const absoluto = bruto.startsWith('/');
+  const absoluto = bruto.startsWith('/')
+    || /^[a-zA-Z]:[\\/]/.test(bruto)
+    || /^\\\\[^\\/]+[\\/][^\\/]+/.test(bruto);
   const token = bruto.startsWith(PREFIXO_TOKEN_LIVRE) && bruto.length > PREFIXO_TOKEN_LIVRE.length;
   const lojaTutor = bruto.startsWith('tutor/');
   if (!absoluto && !token && !lojaTutor) throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
@@ -20114,23 +21403,21 @@ function normalizarPromocaoLivre(bruto, agora) {
 }
 
 /**
- * Espelho do `normalizePdfDraft` fiel (record.cjs:147) sem o
- * `materialModel.draftModel`: o porte nunca cria prévia de PDF (o material
- * gerado é da DECISÃO f19-D2); um rascunho herdado de estado editado à mão
- * conserva id/título/markdown e o modelo/escolha quando vierem planos.
+ * Espelho do `normalizePdfDraft` fiel (record.cjs:147): id/título/markdown
+ * validados e o restante pelo `materialModel.draftModel` (modelo, opções e
+ * origem), como no rascunho do tutor que o produtor de `onTutorMaterial`
+ * grava (reabertura 20/12, D30).
  * @param {unknown} bruto @returns {Record<string, any> | null}
  */
 function normalizarRascunhoPdfLivre(bruto) {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
   const cru = /** @type {Record<string, any>} */ (bruto);
-  const idOk = typeof cru.id === 'string' && cru.id.length > 0 && cru.id.length <= 64;
+  const idOk = typeof cru.id === 'string' && cru.id.trim() !== '' && cru.id.length <= 64;
   if (!idOk || typeof cru.title !== 'string' || !cru.title.trim() || cru.title.length > tetoTituloLivre()) return null;
   if (typeof cru.markdown !== 'string' || !cru.markdown.trim() || cru.markdown.length > tetoRascunhoLivre()) return null;
-  /** @type {Record<string, any>} */
-  const rascunho = {id: cru.id, title: cru.title, markdown: cru.markdown};
-  if (typeof cru.model === 'string' && cru.model) rascunho.model = cru.model;
-  if (cru.options && typeof cru.options === 'object' && !Array.isArray(cru.options)) rascunho.options = cru.options;
-  return rascunho;
+  /* Mesmo `normalizePdfDraft` fiel (`free-workspace-record.cjs:147`):
+     modelo, opções e origem normalizados pelo `draftModel`. */
+  return {id: cru.id, title: cru.title, markdown: cru.markdown, ...draftModel(cru)};
 }
 
 /**
@@ -20206,7 +21493,7 @@ function ordenarRegistrosLivres(registros) {
     String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
 }
 
-{ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
+{ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRascunhoPdfLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
 
 /* R9 (revisão geral B.11): "Abrir no quadro" a partir da peça da matéria —
    espelho de `desk/quadro-open-host.cjs` (Summa 1.5.3) com o corte do
@@ -21040,12 +22327,31 @@ function criarSessoesLivres(deps) {
     });
   }
 
+  /**
+   * O ramo `pdfDraft` do `updateWorkspace` fiel (`free-workspace-store.cjs:84`):
+   * carrega o registro pelo id, valida o rascunho (`normalizePdfDraft`, com
+   * `BAD_DRAFT`/`NOT_FOUND` fiéis), grava com `rev`+1 e devolve o registro
+   * novo. Quem chama persiste (`persistir()`), como o `writeRecord` fiel.
+   * @param {unknown} sessionId @param {unknown} pdfDraft
+   * @returns {Record<string, any>}
+   */
+  function atualizarRascunhoPdf(sessionId, pdfDraft) {
+    const registro = buscar(sessionId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
+    const draft = normalizarRascunhoPdfLivre(pdfDraft);
+    if (pdfDraft !== null && !draft) throw new ErroLivre('BAD_DRAFT', 'conteúdo do PDF inválido');
+    const proximo = gravarRegistro(registro, {pdfDraft: draft});
+    if (!draft) delete proximo.pdfDraft;
+    return proximo;
+  }
+
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atualizarRascunhoPdf,
   };
 }
 
@@ -22390,6 +23696,24 @@ function registroDeEstado(bruto) {
 }
 
 /**
+ * Os rascunhos de PDF das matérias (`pdfDrafts`, chave `[courseId, session]`):
+ * o equivalente do `pdf-drafts.json` fiel (`src/study-data/course-materials.cjs`)
+ * no estado isolado do porte; entrada inválida some como no `read`/`getDraft`.
+ * @param {unknown} valor @returns {Record<string, Record<string, any>>}
+ */
+function sanitizarRascunhosPdf(valor) {
+  /** @type {Record<string, Record<string, any>>} */
+  const saida = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saida;
+  for (const [chave, bruto] of Object.entries(valor)) {
+    if (!chave || chave === '__proto__' || chave.length > 400) continue;
+    const draft = normalizarRascunhoPdfLivre(bruto);
+    if (draft) saida[chave] = draft;
+  }
+  return saida;
+}
+
+/**
  * O layout ao carregar (o `deskLayout` fiel): defaults do núcleo para
  * ausente/tipo errado, refs default true, números coagidos e encostados
  * nas faixas — inclusive o `chatWidth` a 1000 ou o rascunho acima do
@@ -22659,6 +23983,11 @@ function sanitizarEstadoFiel(salvoBruto) {
   for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (estados))) {
     if (id === '__proto__') continue;
     saida.courseStates[id] = sanitizarEstadoCurso(entrada);
+  }
+  /* Rascunhos de PDF das matérias (reabertura 20/12, fix 473): só existem
+     quando gravados; entrada inválida some como no `getDraft` fiel. */
+  if (Object.prototype.hasOwnProperty.call(fonte, 'pdfDrafts')) {
+    saida.pdfDrafts = sanitizarRascunhosPdf(fonte.pdfDrafts);
   }
   const alturaComposer = comoAlturaComposer(fonte.composerHeight);
   if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
@@ -24089,28 +25418,50 @@ function caminhoDoDescritorConversa(dirCasca, id, engine = 'opencode') {
 
 /** @param {string} texto @returns {string} */
 function cortarSufixosDaMesa(texto) {
-  let saida = String(texto || '');
-  const marcas = ['[Da Conversa]', '[Contexto da Mesa]', '[Desk context]', '[Contexto da sessão na Mesa:', '[Referências abertas', '[Conferência visual', '[Ferramenta pedida na Mesa:'];
-  for (const marca of marcas) {
-    const at = saida.indexOf(marca);
-    if (at >= 0) saida = saida.slice(0, at);
-  }
-  return saida;
+  return sessionsCore.cutSuffixes(sessionsCore.mesaSuffix(), String(texto || ''));
+}
+
+/** @param {number} n @returns {string} */
+function pad2Rotulo(n) {
+  return String(n).padStart(2, '0');
 }
 
 /**
- * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`): data `dd/mm, hh:mm`
- * (ou "Sessão") + nota de 40 caracteres da prévia cortada nos blocos da Mesa.
- * @param {{started?: unknown, preview?: unknown}} sessao @returns {string}
+ * Degradação defensiva do `labelFallback` fiel (`desk/lib.cjs:107-111`):
+ * só roda se o núcleo gerado falhar; o caminho normal é o núcleo.
+ * @param {unknown} preview @param {boolean} valida @param {Date | null} data @returns {string}
  */
-function rotuloDaSessao({started, preview} = {}) {
-  const carimbo = Number(started) || 0;
-  const data = carimbo > 0 ? new Date(carimbo) : null;
-  const valida = !!data && !Number.isNaN(data.getTime());
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  const quando = valida ? `${pad(data.getDate())}/${pad(data.getMonth() + 1)}, ${pad(data.getHours())}:${pad(data.getMinutes())}` : 'Sessão';
-  const nota = cortarSufixosDaMesa(String(preview || '')).replace(/\s+/g, ' ').trim().slice(0, 40);
+function rotuloDaSessaoFallback(preview, valida, data) {
+  const quando = valida && data
+    ? `${pad2Rotulo(data.getDate())}/${pad2Rotulo(data.getMonth() + 1)}, ${pad2Rotulo(data.getHours())}:${pad2Rotulo(data.getMinutes())}`
+    : 'Sessão';
+  const nota = String(preview || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   return nota ? `${quando} · ${nota}` : quando;
+}
+
+/**
+ * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`) sobre o mesmo núcleo
+ * gerado `sessions.core.js`: `/conferir` vira "Conferir Xournal++", os blocos
+ * da Mesa cortam em `\n\n`+marcador ou espaço+marcador, e `cleanText` colapsa
+ * só os espaços ASCII do núcleo (NBSP não vira espaço).
+ * @param {{started?: unknown, preview?: unknown, path?: unknown}} sessao @returns {string}
+ */
+function rotuloDaSessao({started, preview, path} = {}) {
+  const carimbo = started || sessionsCore.sessionStartedFromPath(String(path || ''));
+  const data = carimbo ? new Date(/** @type {number} */ (carimbo)) : null;
+  const valida = !!data && !Number.isNaN(data.getTime());
+  let visivel = String(preview || '');
+  try { visivel = sessionsCore.applyCuts(visivel, sessionsCore.mesaCuts()); } catch { /* o fallback abaixo cobre */ }
+  try {
+    const rotulo = sessionsCore.formatSessionLabel('', cortarSufixosDaMesa(visivel), false, valida,
+      valida && data ? data.getDate() : 0,
+      valida && data ? data.getMonth() + 1 : 0,
+      valida && data ? data.getHours() : 0,
+      valida && data ? data.getMinutes() : 0);
+    return rotulo.startsWith('Conversa') ? `Sessão${rotulo.slice('Conversa'.length)}` : rotulo;
+  } catch {
+    return rotuloDaSessaoFallback(visivel, valida, data);
+  }
 }
 
 /**
@@ -24142,7 +25493,7 @@ function sessaoPublica(sessao) {
   const id = typeof sessao?.id === 'string' && sessao.id ? sessao.id : uuidDoCaminhoConversa(caminho);
   const started = Number.isFinite(Number(sessao?.started)) ? Number(sessao.started) : (Number(sessao?.at) || 0);
   const preview = typeof sessao?.preview === 'string' ? sessao.preview : '';
-  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview});
+  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview, path: caminho});
   const origem = sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa');
   return {
     id,
@@ -27610,6 +28961,189 @@ function montarAvisosFigura({kind, source, corpoHtml, infoDocumento, ajudantes, 
   return {warnings, removed};
 }
 
+/* Reabertura 20/12 (D30 / fix 473): produtor fiel de `onTutorMaterial`.
+   Porte de `desk/boot-host.mts:389-417` (`materialEvent` +
+   `prepareTutorMaterial`) com a validação do pedido da ponte do material
+   (`desk/tutor-materials.cjs:9-48`). O MCP `criar_pdf` chega ao shim como
+   `pdf-create` (`mesa.rs` → `casca-mesa-pedido`): aqui ele confere o pedido,
+   roda o `checkMaterial` fiel, resolve modelo/opções, cria o rascunho no
+   workspace Livre ou na matéria e emite o evento `tutor-material` aos
+   ouvintes de `desk.onTutorMaterial`. Embutido em `casca.html` por
+   `scripts/gerar-shim-casca.mjs`; testável em Node pelas deps injetadas. */
+
+const MAX_BYTES_MATERIAL_TUTOR = 1100000;
+const MAX_OPCOES_BYTES_MATERIAL_TUTOR = 2000;
+
+/* Textos dos catálogos fiéis (`src/locales/pt-BR.json` e `en.json`), no
+   idioma do tutor (o `tutorText` da ponte fiel, `language-host.cjs:48`). */
+const TEXTOS_MATERIAL_TUTOR = {
+  'pt-BR': {
+    sessionChanged: 'A sessão mudou; prepare o PDF na sessão atual.',
+    prepCancelled: 'Preparação cancelada.',
+    busy: 'Aguarde a operação em andamento terminar.',
+    badContent: 'Conteúdo de PDF inválido.',
+    freewsNotFound: 'workspace livre não encontrado',
+    bridgeInvalid: 'Pedido de PDF inválido: {field} recebeu {received}; esperado {expected}.',
+    bridgeTooBig: 'Conteúdo acima do limite: o pedido passa de {max} bytes.',
+    bridgeFailed: 'Não foi possível gerar o PDF.',
+  },
+  en: {
+    sessionChanged: 'The session changed; prepare the PDF in the current session.',
+    prepCancelled: 'Preparation cancelled.',
+    busy: 'Wait for the operation in progress to finish.',
+    badContent: 'Invalid PDF content.',
+    freewsNotFound: 'Explore workspace not found',
+    bridgeInvalid: 'Invalid PDF request: {field} received {received}; expected {expected}.',
+    bridgeTooBig: 'Content over the limit: the request is larger than {max} bytes.',
+    bridgeFailed: 'Could not create the PDF.',
+  },
+};
+
+/**
+ * @param {string} idioma @param {string} chave @param {Record<string, unknown>} [variaveis]
+ * @returns {string}
+ */
+function textoMaterialTutorEm(idioma, chave, variaveis = {}) {
+  const tabela = TEXTOS_MATERIAL_TUTOR[idioma === 'en' ? 'en' : 'pt-BR'];
+  return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
+}
+
+const isText = (/** @type {unknown} */ value, /** @type {number} */ max) =>
+  typeof value === 'string' && value.trim() !== '' && value.length <= max;
+const isOptions = (/** @type {unknown} */ value) =>
+  !!value && typeof value === 'object' && !Array.isArray(value) &&
+  JSON.stringify(value).length <= MAX_OPCOES_BYTES_MATERIAL_TUTOR;
+
+/** Os campos do pedido de PDF (`tutor-materials.cjs` PDF_FIELDS). @type {() => Array<[string, (value: unknown) => boolean, string]>} */
+const CAMPOS_PEDIDO_MATERIAL = () => [
+  ['title', (value) => isText(value, 120), 'string(1..120)'],
+  ['markdown', (value) => isText(value, 262144), 'string(1..262144)'],
+  ['modelo', (value) => value === undefined || (typeof value === 'string' && isKnownModel(value)), MODEL_IDS.join('|')],
+  ['opcoes', (value) => value === undefined || isOptions(value), 'object(JSON ..2000)'],
+];
+
+/**
+ * O `pdfRequestProblem` fiel (`tutor-materials.cjs:44`): o primeiro campo
+ * fora do formato, ou `null` quando está tudo certo.
+ * @param {unknown} payload
+ * @returns {{field: string, received: string, expected: string} | null}
+ * @example problemaPedidoMaterialTutor({title: 'Resumo', markdown: '# a'}) // null
+ */
+function problemaPedidoMaterialTutor(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return {field: 'payload', received: descreverRecebido(payload), expected: 'object'};
+  }
+  const cru = /** @type {Record<string, unknown>} */ (payload);
+  const errado = CAMPOS_PEDIDO_MATERIAL().find(([field, valid]) => !valid(cru[field]));
+  return errado
+    ? {field: errado[0], received: descreverRecebido(cru[errado[0]]), expected: errado[2]}
+    : null;
+}
+
+/**
+ * O produtor de `onTutorMaterial` sobre as deps do host (loja Livre,
+ * matéria, validação e ouvintes): `preparar(pedido, {signal})` é o
+ * `prepareTutorMaterial` fiel, chamado pelo `pdf-create` da ponte mesa.
+ * @param {{
+ *   escopoAtual: () => {courseId: string, session: string, freeSessionId: string},
+ *   escopoVigente: (escopo: {courseId: string, session: string, freeSessionId: string}) => boolean,
+ *   comMutacao: <T>(operacao: () => Promise<T>) => Promise<T>,
+ *   conferirMaterial: (pedido: {title: string, markdown: string}) => Promise<{diagnostics: any[], blocking: any[], message: string, templateHash: string, markdown?: string}>,
+ *   ultimoModeloPdf: () => {model?: string, options?: Record<string, any>} | null,
+ *   atualizarWorkspaceLivre: (freeSessionId: string, patch: {pdfDraft: Record<string, any>}) => Promise<Record<string, any>>,
+ *   payloadWorkspaceLivre: (registro: Record<string, any>) => Promise<Record<string, any>> | Record<string, any>,
+ *   prepararRascunhoCurso: (escopo: {courseId: string, session: string}, pedido: {title: string, markdown: string, model: string, options: Record<string, any>, modelSource: string}) => Promise<Record<string, any>> | Record<string, any>,
+ *   emitirEvento: (escopo: {courseId: string, session: string}, carga: Record<string, any>) => void,
+ *   novoId?: () => string,
+ *   idioma?: () => string,
+ *   resolverModelo?: typeof resolveModel,
+ *   normalizarOpcoes?: typeof normalizeOptions,
+ * }} deps
+ * @returns {{preparar: (pedido: Record<string, any>, opcoes?: {signal?: AbortSignal}) => Promise<Record<string, any>>}}
+ */
+function criarProdutorTutorMaterial(deps) {
+  const {
+    escopoAtual, escopoVigente, comMutacao, conferirMaterial, ultimoModeloPdf,
+    atualizarWorkspaceLivre, payloadWorkspaceLivre, prepararRascunhoCurso, emitirEvento,
+    novoId = () => crypto.randomUUID(),
+    idioma = () => 'pt-BR',
+    resolverModelo = resolveModel,
+    normalizarOpcoes = normalizeOptions,
+  } = deps;
+  const texto = (chave, variaveis) => textoMaterialTutorEm(idioma(), chave, variaveis);
+
+  /**
+   * O `prepareTutorMaterial` fiel (`boot-host.mts:391-412`).
+   * @param {Record<string, any>} pedido
+   * @param {{signal?: AbortSignal}} [opcoes]
+   */
+  async function preparar(pedido, {signal} = {}) {
+    const problema = problemaPedidoMaterialTutor(pedido);
+    if (problema) throw new Error(texto('bridgeInvalid', problema));
+    if (typeof TextEncoder === 'function') {
+      const tamanho = new TextEncoder().encode(JSON.stringify(pedido)).length;
+      if (tamanho > MAX_BYTES_MATERIAL_TUTOR) throw new Error(texto('bridgeTooBig', {max: MAX_BYTES_MATERIAL_TUTOR}));
+    }
+    const escopo = escopoAtual();
+    const {title, markdown, modelo, opcoes} = pedido;
+    try {
+      return await comMutacao(async () => {
+        if (!escopoVigente(escopo)) throw new Error(texto('sessionChanged'));
+        if (signal?.aborted) throw new Error(texto('prepCancelled'));
+        const checked = await conferirMaterial({title, markdown});
+        if (signal?.aborted) throw new Error(texto('prepCancelled'));
+        if (!escopoVigente(escopo)) throw new Error(texto('sessionChanged'));
+        /* Pedido do tutor → último modelo da matéria/sessão → Livre; as
+           opções do pedido valem sobre as do último modelo, que só voltam
+           se for o mesmo (boot-host.mts:399-402). */
+        const last = ultimoModeloPdf();
+        const picked = resolverModelo({requested: modelo, last: last?.model});
+        const options = normalizarOpcoes(picked.id, opcoes !== undefined ? opcoes : (last && last.model === picked.id ? last.options : undefined));
+        const draft = {id: novoId(), title, markdown, model: picked.id, options, modelSource: picked.source};
+        const validation = {diagnostics: checked.diagnostics, templateHash: checked.templateHash};
+        if (escopo.courseId === ID_LIVRE) {
+          let workspace;
+          try {
+            workspace = await atualizarWorkspaceLivre(escopo.freeSessionId, {pdfDraft: draft});
+          } catch (erro) {
+            const codigo = erro && typeof erro === 'object' ? /** @type {any} */ (erro).code : '';
+            if (codigo === 'NOT_FOUND') throw new Error(texto('freewsNotFound'));
+            if (codigo === 'BAD_DRAFT') throw new Error('conteúdo do PDF inválido');
+            throw erro;
+          }
+          const workspacePayload = await payloadWorkspaceLivre(workspace);
+          emitirEvento(escopo, {status: 'prepared', draft, workspace: workspacePayload, ...validation});
+        } else {
+          const tituloCurso = typeof title === 'string' ? title : '';
+          if (!tituloCurso.trim() || tituloCurso.length > 120 || typeof markdown !== 'string' || !markdown.trim() || markdown.length > 262144) {
+            throw new Error(texto('badContent'));
+          }
+          const prepared = await prepararRascunhoCurso(escopo, {
+            title, markdown, model: draft.model, options: draft.options, modelSource: draft.modelSource,
+          });
+          emitirEvento(escopo, {status: 'prepared', draft: prepared, ...validation});
+        }
+        return {
+          prepared: true, reviewRequired: true, title: draft.title, model: draft.model, options: draft.options,
+          ...validation,
+          message: Array.isArray(checked.blocking) && checked.blocking.length
+            ? checked.message
+            : 'Conteúdo pronto no diálogo de PDF. O usuário deve revisar e clicar em Salvar PDF e abrir. O arquivo PDF ainda não foi salvo.',
+        };
+      });
+    } catch (erro) {
+      if (erro && typeof erro === 'object' && /** @type {any} */ (erro).code === 'BUSY') {
+        throw new Error(texto('busy'));
+      }
+      throw erro;
+    }
+  }
+
+  return {preparar};
+}
+
+{problemaPedidoMaterialTutor, textoMaterialTutorEm, TEXTOS_MATERIAL_TUTOR};
+
 /* Diálogo de revisão do tutor (B.11 fatia 11, DECISÃO nº 9): porta do host
    fiel `desk/review-proposal-host.cjs` para o shim. O renderer fiel já tem
    o diálogo (`#review-dialog`, `openReviewProposal`/`finishProposal` em
@@ -28317,12 +29851,14 @@ async function montarInstrucoesTutor(fatos) {
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 
-/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
-   textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
-   sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
-   a coluna e o toast mostram a mensagem nomeada, nunca o TypeError cru de
-   `result.models` que o voo do connect fazia com o `undefined` do stub. */
-const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
+/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha as
+   mensagens catalogadas fiéis que o host da 1.5.3 lança quando o programa não
+   sobe (`err.opencode.notFound` / `err.opencode.recordMissing`) no voo do
+   `connect` e nos métodos que dependem da ponte — nunca o TypeError cru de
+   `result.models`. `newSession`/`openSession` são navegação local e trocam a
+   sessão antes desse voo. O fio i18n é obrigatório: `tutorstate.core.js`
+   procura a chave crua para escolher os botões de instalação. */
+const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
 /**
@@ -29437,8 +30973,8 @@ function criarMetodosTutor(deps) {
   }
 
   /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
-  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null) {
-    const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
+  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null, {lerServidor = true} = {}) {
+    const brutas = lerServidor ? await historicoConvertido(String(descricao.nativeSessionId || '')) : [];
     const locais = Array.isArray(registro?.messages) ? registro.messages : [];
     const doServidor = reinserirPaginasMarcadas(brutas, locais);
     const substitui = doServidor.length > 0
@@ -29921,14 +31457,16 @@ function criarMetodosTutor(deps) {
           `new-session: recebido engine ${JSON.stringify(opcoes.engine)}; esperado "opencode" ou null.`,
         );
       }
-      if (!tutorLigado()) {
-        registrarChamada('newSession', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
-      }
-      registrarReal('newSession', 'sessão nova em conversations/ + estado');
+      const ligado = tutorLigado();
+      /* D21: na 1.5.3 `new-session` cria/troca a conversa local mesmo sem
+         OpenCode (`session-library-host.cjs:116-119`); a recusa nomeada só
+         aparece no voo do `connect` chamado pelo renderer. */
+      registrarReal('newSession', ligado
+        ? 'sessão nova em conversations/ + estado'
+        : 'tutor desligado: sessão nova local; a recusa do OpenCode vem no connect');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
-      await garantirTutor();
+      if (ligado) await garantirTutor();
       const curso = String((opcoes && typeof opcoes === 'object' && typeof opcoes.cursoId === 'string' && opcoes.cursoId)
         || deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
       /* Alocar o caminho nativo de uma conversa Livre só cria o descritor
@@ -29973,35 +31511,34 @@ function criarMetodosTutor(deps) {
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
-      if (!deps.tutorReal?.()) {
+      if (ligado && !deps.tutorReal?.()) {
         const pasta = await pastaDaConversa(invoke, descricao.id);
         await registrarMcpNaPasta(pasta, true, String(descricao.path || ''));
         await tutorHttp('POST', '/api/session', {
           id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
         });
       }
-      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
-        return {session: descricao.path};
-      }
-      const modelos = await lerCatalogoTutor().catch(() => []);
+      const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
         messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
-        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
+        contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
-      if (!tutorLigado()) {
-        registrarChamada('openSession', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
-      }
-      registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
+      const ligado = tutorLigado();
+      /* D21: na 1.5.3 `open-session` troca a corrente e devolve os dados
+         locais mesmo sem OpenCode (`session-library-host.cjs:82-90`); o
+         renderer só então chama `connect`, onde a recusa nomeada aparece. */
+      registrarReal('openSession', ligado
+        ? 'retomada: troca a sessão corrente e relê o histórico do servidor'
+        : 'tutor desligado: troca local da sessão; a recusa do OpenCode vem no connect');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
-      await garantirTutor();
+      if (ligado) await garantirTutor();
       const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
       const alvoInformado = typeof arquivo === 'string' ? arquivo : '';
       let alvo = alvoInformado;
@@ -30019,16 +31556,18 @@ function criarMetodosTutor(deps) {
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
       invalidarConnect('abrir conversa da matéria');
       limparEscopoLegado();
-      const id = String(registro.id || uuidDoCaminhoConversa(caminho));
-      const pasta = await pastaDaConversa(invoke, id);
-      await registrarMcpNaPasta(pasta, true, caminho);
-      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
+      if (ligado) {
+        const id = String(registro.id || uuidDoCaminhoConversa(caminho));
+        const pasta = await pastaDaConversa(invoke, id);
+        await registrarMcpNaPasta(pasta, true, caminho);
+        registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
+      }
       await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      const modelos = await lerCatalogoTutor().catch(() => []);
+      const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
+      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, null, {lerServidor: ligado});
       const mensagens = injetarMarcasTurno(historico, marcas);
       const listaAtualizada = await sessoes.listaDoCurso(curso);
       return {
@@ -30036,7 +31575,7 @@ function criarMetodosTutor(deps) {
         session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
         messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
-        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
+        contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
     },
     exportChat: async () => {
@@ -31247,12 +32786,15 @@ function materializarLinhasProximasModelos(documento, janela = documento?.defaul
  *  a mesma função roda no porte (sonda) e na fiel (CDP). */
 function medirTextoLinhasModelos(documento) {
   const lista = documento && documento.querySelector ? documento.querySelector('#model-pop .model-list') : null;
-  if (!lista) return {caixaLista: null, linhas: []};
+  if (!lista) return {caixaLista: null, paddingLeft: null, paddingRight: null, paddingHorizontal: null, linhas: []};
   const janela = documento.defaultView || globalThis;
   const lerEstilo = janela.getComputedStyle.bind(janela);
   const Filtro = janela.NodeFilter || globalThis.NodeFilter;
   const caixa = lista.getBoundingClientRect();
   const caixaLista = [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n * 100) / 100);
+  const estiloLista = lerEstilo(lista);
+  const paddingLeft = Number.parseFloat(estiloLista?.paddingLeft) || 0;
+  const paddingRight = Number.parseFloat(estiloLista?.paddingRight) || 0;
   const linhas = [];
   for (const linha of Array.from(lista.querySelectorAll('.model-row[data-row]'))) {
     const r = linha.getBoundingClientRect();
@@ -31316,7 +32858,13 @@ function medirTextoLinhasModelos(documento) {
       nota: medir(linha.querySelector('.model-row-note')),
     });
   }
-  return {caixaLista, linhas};
+  return {
+    caixaLista,
+    paddingLeft: Math.round(paddingLeft * 100) / 100,
+    paddingRight: Math.round(paddingRight * 100) / 100,
+    paddingHorizontal: Math.round((paddingLeft + paddingRight) * 100) / 100,
+    linhas,
+  };
 }
 
 /** Intercepta `hidden` do `#model-pop` sem observer global: o fluxo real do
@@ -31409,16 +32957,22 @@ function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarReal = (
        293px de linha na fiel). O padding direito 4px escopado devolve os
        293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
        macOS, onde a barra foi medida.
-       No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
-       304px de linha (314 - 4 - 6) contra o alvo histórico de 293px da fiel:
-       o padding direito 17px (6 + 11) devolve os 293px. `GTK_OVERLAY_SCROLLING=0`
+       No Linux (WebKitGTK, overlay default) a barra mede 0px; a fiel 1.5.3
+       Linux medida no dispatch 50637284811 dá larguraLista=314,
+       larguraLinha=294, larguraBarra=10 e paddingHorizontalLista=10 (4+6),
+       então o padding direito 16px (6 + 10) fecha a conta com barra 0:
+       paddingHorizontalLista=20 → linha 314 - 20 = 294 (Δ=0; o 17px
+       provisório dava linha 293px). `GTK_OVERLAY_SCROLLING=0`
        foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
-       que fazia o `.model-list` reservar 21px (linha 283px, -10px) e subir o
-       KaTeX maxDeltaCaixa para [21,0,1,0]. */
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px).
+       No `.pdf-viewport` a fiel Linux reserva a calha clássica de 10px sempre
+       (`scrollbar-gutter:stable`, readers.css:288) e o overlay do WebKitGTK
+       deixa o palco 10px mais largo: `padding-right:10px` e `--gutter:10px`
+       com `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:17px}'
+        ? '.model-pop .model-list{padding-right:16px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra
@@ -31679,7 +33233,11 @@ function aplicarCorrecoesMensagensRolagem(documento, plataforma, registrarReal =
    desk/style.css:175). A WKWebView reserva 13px e o texto fica 2px mais
    estreito (355x353 e 364x362). Só o WebKit recebe o ajuste
    (`plataformaUsaCorrecoesWebKit` de pre-mono-shim.mjs); em win32 (WebView2,
-   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita.
+   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita. No Linux
+   (WebKitGTK, barra overlay de 0px) o cálculo próprio reserva a calha de 10px
+   da fiel (`RESERVA_BARRA_FIEL_LINUX`) só com transbordo real; sem transbordo
+   (`scrollHeight <= clientHeight`) o inline fica vazio e a largura é a da
+   fiel sem a reserva.
 
    O módulo não fixa o padding da folha: guarda por lista o padding-direito
    lido do estilo computado sem o inline do shim (WeakMap). Com o inline do
@@ -31715,6 +33273,14 @@ function aplicarCorrecoesMensagensRolagem(documento, plataforma, registrarReal =
  *  reserva 13px; o excesso acima desta referência é devolvido ao
  *  padding-direito da lista. */
 const RESERVA_BARRA_FIEL_153 = 11;
+
+/** Largura da barra clássica no Linux (Adwaita 2.44/2.46): 10px medidos em
+ *  #messages na fiel 1.5.3. No porte (WebKitGTK, overlay default) a barra mede
+ *  0px; o cálculo Linux garante 10px de calha à direita qualquer que seja a
+ *  barra do motor, e só age com transbordo real (`scrollHeight > clientHeight`).
+ *  `GTK_OVERLAY_SCROLLING=0` foi descartado: o `scrollbarSize` de 21px do
+ *  Adwaita 2.44/2.46 fazia `.model-list` reservar 21px. */
+const RESERVA_BARRA_FIEL_LINUX = 10;
 
 /** Padding-direito da folha (sem o inline do shim) já lido por lista e o
  *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
@@ -31760,6 +33326,28 @@ function calcularPaddingLarguraMensagens(medidas) {
   const excesso = larguraBarraPx - RESERVA_BARRA_FIEL_153;
   if (!transborda || !(excesso > 0) || !Number.isFinite(paddingFolhaPx)) return '';
   return `${Math.max(0, paddingFolhaPx - excesso)}px`;
+}
+
+/**
+ * Calcula o padding-direito final no Linux a partir das medidas já lidas do
+ * rolador e do padding-direito da folha: soma à folha a calha da barra
+ * clássica da fiel Linux (`RESERVA_BARRA_FIEL_LINUX`, 10px) e desconta a barra
+ * medida no motor, garantindo 10px à direita mesmo com a barra overlay (0px).
+ * Não lê o DOM.
+ * @param {{transborda: boolean, larguraBarraPx: number, paddingFolhaPx: number}} medidas
+ *   `larguraBarraPx` = `offsetWidth - clientWidth - bordas` (barra medida em px);
+ *   `paddingFolhaPx` = padding-direito da folha, sem o inline do shim.
+ * @returns {string} valor inline desejado (`'22px'`, `'9px'`) ou `''` quando
+ *   não há transbordo, as medidas não são finitas ou a barra já reserva os 10px
+ * @example calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 16}) // '13px'
+ */
+function calcularPaddingLarguraMensagensLinux(medidas) {
+  const transborda = Boolean(medidas && medidas.transborda);
+  const larguraBarraPx = Number(medidas && medidas.larguraBarraPx);
+  const paddingFolhaPx = Number(medidas && medidas.paddingFolhaPx);
+  if (!transborda || !Number.isFinite(larguraBarraPx) || !Number.isFinite(paddingFolhaPx)) return '';
+  const desejado = Math.max(0, paddingFolhaPx + RESERVA_BARRA_FIEL_LINUX - larguraBarraPx);
+  return desejado === paddingFolhaPx ? '' : `${desejado}px`;
 }
 
 /**
@@ -31811,7 +33399,9 @@ function ajustarLarguraMensagens(
   const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
-  const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
+  const desejado = plataforma === 'linux'
+    ? calcularPaddingLarguraMensagensLinux({transborda, larguraBarraPx, paddingFolhaPx})
+    : calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
   if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
   if (Number.isFinite(paddingFolhaPx)) {
     CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});
@@ -32009,6 +33599,62 @@ function aplicarAjusteLarguraMensagens(documento, plataforma, registrarReal = ()
     'ajuste de largura das listas de mensagens ligado (respiro clássico 11px da fiel; excesso acima de 11 devolvido ao padding-direito)',
   );
   return true;
+}
+
+/**
+ * Mede a largura útil das mensagens num estado SEM transbordo (o rolador com
+ * `scrollHeight <= clientHeight`, ex.: `#messages` antes do turno): caixa,
+ * larguras, padding computado e inline do shim, barra medida (0 no overlay e
+ * na fiel sem rolagem) e largura útil `clientWidth - paddingLeft -
+ * paddingRight` (390 - 24 = 366, sem a reserva de 10px). Autônoma de propósito:
+ * a mesma função roda no porte (sonda) e na fiel (CDP), e não decide aceite;
+ * sem o elemento devolve os campos nulos. Lê o DOM.
+ * @param {any} documento
+ * @param {string} [seletor]
+ * @returns {{momento: string, transborda: boolean, scrollHeight: number|null,
+ *   clientHeight: number|null, offsetWidth: number|null, clientWidth: number|null,
+ *   rect: number[]|null, paddingLeft: number|null, paddingRight: number|null,
+ *   inlinePaddingRight: string, bordas: number|null, barra: number|null,
+ *   larguraUtil: number|null, filhos: number|null}}
+ */
+function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
+  const vazio = {momento: 'sem-rolagem', transborda: false, scrollHeight: null, clientHeight: null,
+    offsetWidth: null, clientWidth: null, rect: null, paddingLeft: null, paddingRight: null,
+    inlinePaddingRight: '', bordas: null, barra: null, larguraUtil: null, filhos: null};
+  const lista = documento && typeof documento.querySelector === 'function'
+    ? documento.querySelector(seletor) : null;
+  const janela = (documento && documento.defaultView) || (typeof window !== 'undefined' ? window : null);
+  if (!lista || !janela || typeof janela.getComputedStyle !== 'function') return vazio;
+  const cs = janela.getComputedStyle(lista);
+  const numero = (/** @type {any} */ valor) => {
+    const n = Number.parseFloat(valor);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const arredondar = (/** @type {number} */ valor) => Math.round(valor * 100) / 100;
+  const paddingLeft = numero(cs.paddingLeft);
+  const paddingRight = numero(cs.paddingRight);
+  const bordas = numero(cs.borderLeftWidth) + numero(cs.borderRightWidth);
+  const rect = typeof lista.getBoundingClientRect === 'function' ? lista.getBoundingClientRect() : null;
+  const clientWidth = Number(lista.clientWidth);
+  const offsetWidth = Number(lista.offsetWidth);
+  const scrollHeight = Number(lista.scrollHeight);
+  const clientHeight = Number(lista.clientHeight);
+  return {
+    momento: 'sem-rolagem',
+    transborda: scrollHeight > clientHeight,
+    scrollHeight,
+    clientHeight,
+    offsetWidth,
+    clientWidth,
+    rect: rect ? [rect.x, rect.y, rect.width, rect.height].map(arredondar) : null,
+    paddingLeft: arredondar(paddingLeft),
+    paddingRight: arredondar(paddingRight),
+    inlinePaddingRight: String((lista.style && lista.style.paddingRight) || ''),
+    bordas: arredondar(bordas),
+    barra: arredondar(offsetWidth - clientWidth - bordas),
+    larguraUtil: arredondar(clientWidth - paddingLeft - paddingRight),
+    filhos: lista.children ? lista.children.length : null,
+  };
 }
 
 /* Biblioteca de conversas do porte Tauri (revisão geral B.11, R2): espelho
@@ -35227,6 +36873,8 @@ function ehAltSemRepetir(evento) {
  * @param {{
  *   invocar: (comando: string, args: Record<string, unknown>) => Promise<any>,
  *   alvo: {addEventListener?: unknown} | null | undefined,
+ *   modoBarra?: () => string,
+ *   janelaLateral?: boolean,
  *   registrarReal?: (nome: string, detalhe: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe: unknown) => void,
  * }} deps
@@ -35242,9 +36890,11 @@ function instalarMenuAlt(deps) {
   /* No macOS o menu é global do app (topo da tela) e fica sempre visível:
      nada de escutar Alt/clique — o comportamento da 1.5.3 fica intacto. */
   const navegador = /** @type {{navigator?: {platform?: unknown}}} */ (alvo);
-  if (typeof navegador.navigator?.platform === 'string' && /mac/i.test(navegador.navigator.platform)) {
+  const plataforma = navegador.navigator?.platform;
+  if (typeof plataforma === 'string' && /mac/i.test(plataforma)) {
     return true;
   }
+  const linux = typeof plataforma === 'string' && /^Linux\b/i.test(plataforma);
   /** Última visibilidade conhecida (retorno do Rust): evita mandar clique
    * quando a barra já está escondida; começa visível para o primeiro clique
    * sempre perguntar ao Rust. */
@@ -35256,6 +36906,7 @@ function instalarMenuAlt(deps) {
    * @param {string} [tecla]
    */
   const enviar = (evento, tecla) => {
+    if (linux && !deps.janelaLateral && deps.modoBarra?.() === 'overlay') return;
     const args = tecla === undefined ? {evento} : {evento, tecla};
     return deps.invocar(COMANDO_MENU_ALT, args)
       .then((resultado) => {
@@ -36767,7 +38418,7 @@ function addPassivityDismissal(value, today, redo) {
 return {cleanDismissals};
 })();
 
-const {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory} = (() => {
+const {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory, resolveModel, draftModel} = (() => {
 const core = (() => {
 // GERADO de core/materialmodel.bend por `bun core/build.mjs` — não editar à mão.
 // core/materialmodel.bend
@@ -38178,7 +39829,7 @@ function modelSignature(raw, optionsInput) {
   return `${id}|${Object.keys(options).sort().map((key) => `${key}=${JSON.stringify(options[key])}`).join(',')}`;
 }
 
-return {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory};
+return {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory, resolveModel, draftModel};
 })();
 
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
@@ -38853,6 +40504,8 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
     dadosIniciais19.pdfDraft = null;
     dadosIniciais19.sessions = livreSessoes.indice();
     dadosIniciais19.session = registroLivre?.nativePath || '';
+  } else {
+    dadosIniciais19.pdfDraft = rascunhoCursoAtual(estado, {courseId: String(estado.courseId || ''), session: String(dadosIniciais19.session || '')});
   }
   return dadosIniciais19;
 }
@@ -41031,10 +42684,23 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     await gravarEstadoDaMesa(false);
   },
   limparRascunhoCurso: async (/** @type {any} */ draftId) => {
-    if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
-      estadoEmMemoria = {...estadoEmMemoria, pdfDraft: null};
-      await gravarEstadoImediato19();
+    if (!draftId) return;
+    const escopo = escopoPreviaMaterial();
+    const chave = chaveRascunhoPdf(escopo.courseId, escopo.session);
+    const atuais = estadoEmMemoria.pdfDrafts && typeof estadoEmMemoria.pdfDrafts === 'object' && !Array.isArray(estadoEmMemoria.pdfDrafts)
+      ? estadoEmMemoria.pdfDrafts : null;
+    let mudou = false;
+    if (atuais && atuais[chave] && atuais[chave].id === draftId) {
+      const proximo = {...atuais};
+      delete proximo[chave];
+      estadoEmMemoria = {...estadoEmMemoria, pdfDrafts: proximo};
+      mudou = true;
     }
+    if (estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
+      estadoEmMemoria = {...estadoEmMemoria, pdfDraft: null};
+      mudou = true;
+    }
+    if (mudou) await gravarEstadoImediato19();
   },
   lembrarModeloPdf: async (/** @type {any} */ escolha) => {
     /* O `rememberPdfModel` fiel (`course-state-host.cjs:203-213`): valida o
@@ -41333,6 +42999,46 @@ function chaveModeloPdf(estado = estadoEmMemoria) {
 function ultimoModeloPdf(estado = estadoEmMemoria) {
   const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chaveModeloPdf(estado)] : null;
   return salvo && typeof salvo === 'object' ? salvo : null;
+}
+
+/** A chave do rascunho de PDF da matéria no estado do porte: `[courseId, session]`
+ *  (o `[scope.courseId, relativo(runtime, session)]` do `pdf-drafts.json` fiel,
+ *  `src/study-data/course-materials.cjs:15`). @returns {string} */
+function chaveRascunhoPdf(courseId, session) {
+  return JSON.stringify([String(courseId || ''), String(session || '')]);
+}
+
+/** O `courseMaterials.getDraft` fiel (`src/study-data/course-materials.cjs:37`):
+ *  o rascunho da matéria para o escopo `{courseId, session}`, com o
+ *  `materialModel.draftModel` aplicado; ausente ou inválido é `null`.
+ *  @param {Record<string, any>} estado @param {{courseId?: string, session?: string}} escopo
+ *  @returns {Record<string, any> | null} */
+function rascunhoCursoAtual(estado, escopo) {
+  const drafts = estado && estado.pdfDrafts && typeof estado.pdfDrafts === 'object' && !Array.isArray(estado.pdfDrafts)
+    ? estado.pdfDrafts : {};
+  const draft = drafts[chaveRascunhoPdf(escopo?.courseId, escopo?.session)];
+  return draft && typeof draft === 'object' ? {...draft, ...draftModel(draft)} : null;
+}
+
+/**
+ * O `courseMaterials.prepareDraft` fiel (`src/study-data/course-materials.cjs:38`)
+ * no estado isolado: valida título/Markdown pelos tetos do núcleo e grava o
+ * rascunho em `pdfDrafts[chave]` com `draftModel` (modelo/opções/origem).
+ * @param {any} escopo @param {{title: string, markdown: string, model: string, options: Record<string, any>, modelSource: string}} pedido
+ * @returns {Promise<Record<string, any>>}
+ */
+async function prepararRascunhoCursoPdf(escopo, {title, markdown, model, options, modelSource}) {
+  const titulo = typeof title === 'string' ? title : '';
+  if (!titulo.trim() || titulo.length > 120 || typeof markdown !== 'string' || !markdown.trim() || markdown.length > 262144) {
+    throw Error(textoMaterialTutorEm(idiomaTutorAtual(), 'badContent'));
+  }
+  const draft = {id: crypto.randomUUID(), title: titulo.trim(), markdown, ...draftModel({model, options, modelSource})};
+  const chave = chaveRascunhoPdf(escopo?.courseId, escopo?.session);
+  const atuais = estadoEmMemoria.pdfDrafts && typeof estadoEmMemoria.pdfDrafts === 'object' && !Array.isArray(estadoEmMemoria.pdfDrafts)
+    ? estadoEmMemoria.pdfDrafts : {};
+  estadoEmMemoria = {...estadoEmMemoria, pdfDrafts: {...atuais, [chave]: draft}};
+  await gravarEstadoDaMesa(false);
+  return draft;
 }
 
 /** O `chatState.capture` fiel (`src/study-data/chat-state.cjs`) sobre o estado vivo. */
@@ -41848,6 +43554,25 @@ function nucleosB7() {
   return globalThis.__summaB7 || {nucleos: {}, ajudantes: {}};
 }
 
+/* Prontidão B.7: `nucleos-casca.mjs:121` publica TODOS os núcleos e
+   ajudantes numa atribuição só (`globalThis.__summaB7 = {nucleos, ajudantes}`)
+   no ESM do renderer, depois deste shim clássico. As fábricas abaixo e a
+   fila do ciclo só podem usar/cachear depois disto: nascidas antes,
+   guardavam o fallback vazio do boot (`nucleos={}`) pelo resto da janela. */
+const NUCLEOS_B7_PUBLICADOS = [
+  'reviewschedule', 'errorkind', 'studystats', 'studyannotations', 'review', 'livros',
+  'studysearch', 'rodadasemdicas', 'quizcard', 'notesuggestion', 'tutornotes', 'undoview',
+  'activityview', 'freeworkspaces',
+];
+
+function nucleosB7Prontos() {
+  const b7 = globalThis.__summaB7;
+  return Boolean(b7?.nucleos && b7?.ajudantes
+    && NUCLEOS_B7_PUBLICADOS.every((nome) => b7.nucleos[nome])
+    && typeof b7.ajudantes.documentThemeCss === 'function'
+    && typeof b7.ajudantes.derivarSecoes === 'function');
+}
+
 /** @type {string[]} */
 let caminhosLivroB7 = [];
 
@@ -41873,11 +43598,15 @@ async function idsDosLivrosB7() {
 }
 
 let estudoB7 = null;
+let estudoB7Pronto = false;
 let livrosB7 = null;
+let livrosB7Pronto = false;
 let cartaoB7 = null;
+let cartaoB7Pronto = false;
 
 function obterEstudoB7() {
-  if (estudoB7) return estudoB7;
+  const pronto = nucleosB7Prontos();
+  if (estudoB7 && (estudoB7Pronto || !pronto)) return estudoB7;
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
@@ -41987,11 +43716,13 @@ function obterEstudoB7() {
     },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  estudoB7Pronto = pronto;
   return estudoB7;
 }
 
 function obterLivrosB7() {
-  if (livrosB7) return livrosB7;
+  const pronto = nucleosB7Prontos();
+  if (livrosB7 && (livrosB7Pronto || !pronto)) return livrosB7;
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
@@ -42023,11 +43754,13 @@ function obterLivrosB7() {
     },
   });
   livrosB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  livrosB7Pronto = pronto;
   return livrosB7;
 }
 
 /** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
 let medidorPrevia = null;
+let medidorPreviaPronto = false;
 
 /** Rascunhos de prévia compartilhados entre o medidor e o cartão
     (`desk/activity-preview-drafts.cjs`: TTL 30 min, teto 32, escopo da conversa). */
@@ -42041,7 +43774,8 @@ function obterMedidorPrevia() {
   /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
      com este nome antes de importar o shim — em produção nunca existe. */
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
-  if (medidorPrevia) return medidorPrevia;
+  const pronto = nucleosB7Prontos();
+  if (medidorPrevia && (medidorPreviaPronto || !pronto)) return medidorPrevia;
   const {ajudantes} = nucleosB7();
   /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
      spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
@@ -42073,6 +43807,7 @@ function obterMedidorPrevia() {
     gravarDocumento: (id, versao, html) => invoke('casca_atividade_doc_gravar', {id, versao, html}),
     registrarReal,
   });
+  medidorPreviaPronto = pronto;
   return medidorPrevia;
 }
 
@@ -42112,9 +43847,11 @@ function obterImpressora() {
    de `review-proposal-host.cjs`, com a loja do estudo B.7 por baixo. */
 /** @type {any} */
 let hostRevisao = null;
+let hostRevisaoPronto = false;
 /** @returns {any} */
 function obterHostRevisao() {
-  if (hostRevisao) return hostRevisao;
+  const pronto = nucleosB7Prontos();
+  if (hostRevisao && (hostRevisaoPronto || !pronto)) return hostRevisao;
   const estudo = obterEstudoB7();
   const {ajudantes} = nucleosB7();
   hostRevisao = criarHostRevisao({
@@ -42139,6 +43876,7 @@ function obterHostRevisao() {
   });
   hostRevisao.aoPropor((/** @type {any} */ carga) => dispararOuvintes('onReviewProposal', carga));
   hostRevisao.aoCancelar((/** @type {any} */ carga) => dispararOuvintes('onReviewProposalCancel', carga));
+  hostRevisaoPronto = pronto;
   return hostRevisao;
 }
 
@@ -42147,6 +43885,12 @@ function obterHostRevisao() {
    MCP cai; abortar aqui desanexa a proposta no host (o diálogo fica). */
 /** @type {Map<string, AbortController>} */
 const controladoresRevisao = new Map();
+
+/* Reabertura 20/12 (D30/fix 473): AbortControllers do `pdf-create` em voo
+   (o `res.on('close', cancel)` da ponte fiel `tutor-materials.cjs:87`): o
+   mesmo evento `casca-mesa-cancelar` aborta a preparação do material. */
+/** @type {Map<string, AbortController>} */
+const controladoresPdf = new Map();
 
 /** Aba Livre / perfil convidado: sem Caderno, o host fiel recusa (nº 9). @returns {boolean} */
 function ehSessaoLivre() {
@@ -42606,10 +44350,19 @@ async function executarPedidoMesa(pedido) {
     return {read: true, ...lido};
   }
   if (pedido.kind === 'pdf-create') {
-    if (!String(pedido.title || '').trim() || !String(pedido.markdown || '').trim()) {
-      throw new Error('criar_pdf precisa de title e markdown não vazios.');
+    /* Reabertura 20/12 (D30/fix 473): o `criar_pdf` da ponte mesa vira o
+       `prepareTutorMaterial` fiel (`boot-host.mts:391`): valida o pedido,
+       confere com `checkMaterial`, cria o rascunho no workspace Livre ou na
+       matéria e emite `onTutorMaterial` (`tutor-material`). */
+    const controlador = new AbortController();
+    controladoresPdf.set(String(pedido.id), controlador);
+    try {
+      return await produtorMaterialTutor.preparar({
+        title: pedido.title, markdown: pedido.markdown, modelo: pedido.modelo, opcoes: pedido.opcoes,
+      }, {signal: controlador.signal});
+    } finally {
+      controladoresPdf.delete(String(pedido.id));
     }
-    return {prepared: true, title: pedido.title, model: typeof pedido.modelo === 'string' ? pedido.modelo : 'livre', diagnostics: []};
   }
   throw new Error(`pedido ${pedido.kind} fora do recorte B.11 da ponte mesa`);
 }
@@ -43095,7 +44848,8 @@ function stemNotaTitulo(titulo, maxTitulo) {
 }
 
 function obterCartaoB7() {
-  if (cartaoB7) return cartaoB7;
+  const pronto = nucleosB7Prontos();
+  if (cartaoB7 && (cartaoB7Pronto || !pronto)) return cartaoB7;
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
@@ -43193,6 +44947,7 @@ function obterCartaoB7() {
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
+  cartaoB7Pronto = pronto;
   return cartaoB7;
 }
 
@@ -43236,6 +44991,7 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 /** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
     item não derruba o boot (o log nomeia). */
 async function enriquecerB7(dados) {
+  drenarFilaCicloB7();
   try {
     /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
        devolve só livros nela); sem a guarda, um balde semeado antigo
@@ -43599,6 +45355,7 @@ const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
   init: async () => {
+    drenarFilaCicloB7();
     registrarChamada('init', 'real: dados iniciais sintéticos');
     void invoke('casca_cadernos_limpar')
       .then((resultado) => {
@@ -44616,6 +46373,10 @@ async function popularSessoesDoEstado(dados) {
   const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
   dados.sessions = lista.map(sessaoPublica);
   dados.session = atual || lista[0]?.path || '';
+  /* O `initialData` fiel devolve `pdfDraft` da matéria por `coursePdfDraft()`
+     (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
+     este curso+sessão (`pdfDrafts` do estado isolado). */
+  dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
   return dados;
 }
 
@@ -44998,10 +46759,14 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
    viraram ouvintes reais acima (produção do Rust/shim); os demais seguem
    stubs nomeados, cada um com dono na DECISÃO B.10-D7 do RESULTADO. */
 /* `onSidechatEvent` NÃO entra aqui: o real está no literal acima (fatia 5);
-   esta lista o sobrescreveria com o ouvinte que nunca dispara. */
+   esta lista o sobrescreveria com o ouvinte que nunca dispara.
+   `onTutorMaterial` saiu na reabertura 20/12 (D30/fix 473): é REAL — o
+   produtor é o `criar_pdf` da ponte mesa (`pdf-create` → `prepareTutorMaterial`
+   em `tutor-material-shim.mjs`), que emite `{courseId, conversationId, ...}`. */
+deskReal.onTutorMaterial = registrarOuvinteReal('onTutorMaterial');
 for (const canal of [
   'onOpenCodeInstallProgress',
-  'onPhoneEvent', 'onTutorMaterial',
+  'onPhoneEvent',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
@@ -45039,7 +46804,7 @@ escutarEventoTauri('casca-save-flush', () => { void descarregarEFechar(); });
    responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
 escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
   const id = typeof carga?.id === 'string' ? carga.id : '';
-  const controlador = controladoresRevisao.get(id);
+  const controlador = controladoresRevisao.get(id) || controladoresPdf.get(id);
   if (controlador) {
     registrarReal('mesaCancelar', `pedido ${id} abortado (cliente caiu)`);
     controlador.abort();
@@ -45058,6 +46823,17 @@ assinarMenuCheckConferir({
 /* B.9: PDF solto na janela pelo evento de arrastar do Tauri — o painel sob
    a posição recebe o drop DOM fiel (bindPdfDrop → dropPDF → openDroppedPDF
    com o caminho nativo carimbado no arquivo sintético). */
+/**
+ * O `#setup` do assistente da primeira abertura sob o ponto: é o elemento
+ * que o `wireDrop` fiel escuta (`setup.addEventListener('drop', ...)`). Fora
+ * de `body[data-first-run]` o CSS o mantém `display:none` e
+ * `elementFromPoint` não o devolve.
+ * @param {any} elemento @returns {any | null}
+ */
+function alvoSetupPdf(elemento) {
+  return elemento?.closest?.('#setup') || null;
+}
+
 /**
  * O destino do drop nativo fora dos leitores (R4): a bandeja do chat ou
  * o diálogo de refs do tutor sob o ponto, se houver.
@@ -45078,18 +46854,21 @@ function alvoDropChatPdf(x, y) {
  * ou do mapa na mesma entrega.
  * @param {any} alvo o elemento do renderer que recebe o drop
  * @param {string[]} caminhos @param {string} rotulo o rótulo do log
+ * @param {boolean} [registrarPendente] se a entrega alimenta a fila do chat/leitor
  */
-function despacharDropPdfSolto(alvo, caminhos, rotulo) {
+function despacharDropPdfSolto(alvo, caminhos, rotulo, registrarPendente = true) {
   try {
     pendentesChatPdf.clear();
     pendenteSolto = null;
     const dt = new DataTransfer();
     for (const caminho of caminhos) {
       const nome = caminho.split('/').pop().split('\\').pop() || 'documento.pdf';
-      pendurarCaminhoPendente(nome, caminho);
-      if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
+      if (registrarPendente) {
+        pendurarCaminhoPendente(nome, caminho);
+        if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
+      }
       const arquivo = new File([], nome, {type: 'application/pdf'});
-      try { arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
+      try { arquivo.path = caminho; arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
       dt.items.add(arquivo);
     }
     alvo.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
@@ -45114,6 +46893,15 @@ async function tratarPdfSoltado(carga) {
   const x = Number(carga?.position?.x ?? -1) / escala;
   const y = Number(carga?.position?.y ?? -1) / escala;
   if (typeof document !== 'undefined') {
+    const elemento = document.elementFromPoint(x, y);
+    /* O assistente cobre a Mesa atrás (`fixed`, z-index 50): quando visível
+       e sob o ponto, o drop nativo cai no `#setup` que o `wireDrop` escuta,
+       antes dos painéis/bandeja inertes atrás. */
+    const setup = alvoSetupPdf(elemento);
+    if (setup) {
+      despacharDropPdfSolto(setup, caminhos, 'assistente', false);
+      return;
+    }
     const paineis = [...document.querySelectorAll('section.pdf-panel')];
     const indice = paineis.findIndex((el) => {
       const r = el.getBoundingClientRect();
@@ -45148,10 +46936,14 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
-/* B.11 N36: o Alt isolado (e o clique fora) mostra/esconde a barra do menu
-   no Windows/Linux; a decisão e o hide/show moram no Rust e aqui só o
-   recorte dos eventos do webview. */
-instalarMenuAlt({invocar: invoke, alvo: window, registrarReal, registrarChamada});
+/* B.11 N36: o Alt isolado mostra/esconde o menu nativo; no Linux com
+   barra própria, o renderer já abre o ≡ pelo mesmo atalho. */
+const chamadoraEhLateral = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
+instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, janelaLateral: chamadoraEhLateral, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
@@ -45391,6 +47183,48 @@ const previaMaterial = criarHostPreviaMaterial({
 deskReal.materialPreview = previaMaterial.previa;
 deskReal.materialPreviewCancel = previaMaterial.cancelamento;
 
+/* Reabertura 20/12 (D30/fix 473): o produtor de `onTutorMaterial` — o
+   `prepareTutorMaterial`/`materialEvent` fiel (`boot-host.mts:389-417`) sobre
+   a loja Livre, o estado da matéria, o `checkMaterial` publicado pelo
+   renderer (`material-conferir.mjs`) e os ouvintes reais de `desk`. */
+const produtorMaterialTutor = criarProdutorTutorMaterial({
+  escopoAtual: escopoPreviaMaterial,
+  escopoVigente: (/** @type {any} */ escopo) => {
+    const atual = escopoPreviaMaterial();
+    return escopo.courseId === atual.courseId && escopo.session === atual.session
+      && (atual.courseId !== ID_LIVRE || escopo.freeSessionId === atual.freeSessionId);
+  },
+  comMutacao: (/** @type {() => Promise<any>} */ fn) => livreSessoes.comMutacao('tutor-pdf', fn),
+  conferirMaterial: async (/** @type {any} */ pedido) => {
+    const conferir = /** @type {any} */ (globalThis).__summaConferirMaterial;
+    if (typeof conferir !== 'function') {
+      throw new Error('conferir material indisponível: o módulo material-conferir.mjs não carregou');
+    }
+    return await conferir(pedido);
+  },
+  ultimoModeloPdf: () => ultimoModeloPdf(),
+  resolverModelo: resolveModel,
+  normalizarOpcoes: normalizeOptions,
+  atualizarWorkspaceLivre: async (/** @type {string} */ freeSessionId, /** @type {any} */ patch) => {
+    const registro = livreSessoes.atualizarRascunhoPdf(freeSessionId, patch?.pdfDraft);
+    await livreSessoes.persistir();
+    return registro;
+  },
+  payloadWorkspaceLivre: async (/** @type {any} */ registro) => payloadLivreComMateriaisDisponiveis({
+    ...payloadWorkspaceLivre(registro),
+    quadroOpen: (estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object'
+      && !Array.isArray(estadoEmMemoria.quadro) && estadoEmMemoria.quadro[`free:${registro.id}`]?.open) || '',
+  }),
+  prepararRascunhoCurso: prepararRascunhoCursoPdf,
+  emitirEvento: (/** @type {any} */ escopo, /** @type {any} */ carga) => {
+    dispararOuvintes('onTutorMaterial', {
+      courseId: escopo.courseId, conversationId: escopo.session, ...carga,
+    });
+  },
+  idioma: () => idiomaTutorAtual(),
+  novoId: () => crypto.randomUUID(),
+});
+
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */
 const deskComStub = new Proxy(deskReal, {
@@ -45412,11 +47246,6 @@ void atualizarZenAoVivoTutor();
    da mesa que o renderer sobe ali dentro não pode pintar na principal
    nem atropelar o título do painel (B.11 fatia 16). */
 let ultimoTituloCasca = '';
-const chamadoraEhLateral = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
   const observadorTitulo = new MutationObserver(() => {
     if (chamadoraEhLateral) return;
@@ -45451,7 +47280,13 @@ deskReal.phoneStart = metodosPhone.phoneStart;
 deskReal.phoneStop = metodosPhone.phoneStop;
 deskReal.phoneStatus = metodosPhone.phoneStatus;
 deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
-escutarEventoTauri('phone-event', (carga) => dispararOuvintes('onPhoneEvent', carga));
+escutarEventoTauri('phone-event', (carga) => {
+  const foto = carga?.photo;
+  const evento = Array.isArray(foto?.bytes)
+    ? {...carga, photo: {...foto, bytes: Uint8Array.from(foto.bytes)}}
+    : carga;
+  dispararOuvintes('onPhoneEvent', evento);
+});
 metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
@@ -46294,11 +48129,36 @@ async function travarBolhaEHoverMesa() {
   registrarReal('sondaMesaCorrecao', `travado hover=${sinal ? 1 : 0}`);
 }
 
+/** Mede a largura útil de #messages no estado SEM transbordo (antes de o
+ *  turno encher a conversa) e grava em ggb-kept para o harness do porte
+ *  comparar com a fiel 1.5.3 no mesmo run (condição 1 da Opção A no Linux):
+ *  sem transbordo o shim não reserva os 10px e a largura tem de bater com a
+ *  fiel sem a reserva. Só roda dentro do modo de prova `mesacorrecao`
+ *  (SUMMA_NATIVO_LADO_PROVA), nunca no boot normal. */
+async function gravarLarguraMensagensSemRolagem() {
+  try {
+    await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR
+      && document.querySelector('#messages') && document.querySelector('#composer-field'), 20000);
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const medida = medirLarguraMensagensSemRolagem(document, '#messages');
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(medida))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-mensagens-sem-rolagem',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('sondaMesaCorrecao',
+      `sem-rolagem transborda=${medida.transborda ? 1 : 0} sh=${medida.scrollHeight} ch=${medida.clientHeight} cw=${medida.clientWidth} pr=${medida.paddingRight} inline=${medida.inlinePaddingRight || '-'} util=${medida.larguraUtil} filhos=${medida.filhos}`);
+  } catch (erro) {
+    registrarReal('sondaMesaCorrecao', `sem-rolagem falhou ${String(erro).slice(0, 120)}`);
+  }
+}
+
 /** Mesa do tutor (fatia tutor-mesa-correcao): turno real + fatos do
  *  rodapé + despejo na mesma execução, e o clique de copiar depois
  *  do despejo (o estado "Copiado" não contamina o par estrutural). */
 async function sondarProvaMesaCorrecao() {
   registrarReal('sondaMesaCorrecao', 'inicio');
+  await gravarLarguraMensagensSemRolagem();
   if (!await sondarTurnoMesaCorrecao()) return;
   registrarFatosRodapeMesa('aposTurno');
   await esperarQuiescenciaSonda();
@@ -48459,11 +50319,7 @@ void (async () => {
    `mesa-sidechat` com a própria casca; nela, este mesmo shim esconde tudo
    menos o painel lateral. Fechar a janela solta volta o painel à principal
    (o Rust avisa pelo evento `casca-sidechat-fechou`). */
-const ehLateralSoltado = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
+const ehLateralSoltado = chamadoraEhLateral;
 
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
@@ -48726,7 +50582,17 @@ if (typeof setInterval !== 'undefined') {
    hide/minimize/show/restore da janela, suspend/resume do sistema e grava
    freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
    que o WebView não avisa e o `visibilitychange` cobre o restante. */
-const emitirCicloEstudo = (/** @type {any} */ acao) => {
+/* Fila do ciclo de estudo: quando `DOMContentLoaded`/`casca-estudo-ciclo`
+   chegam antes de `nucleos-casca.mjs:121` publicar `__summaB7`, a ação (o
+   `show` do boot grava `meta.lifecycle`/`meta.frozen:false`; o `freeze`,
+   `frozen:true`) entra na fila e é reexecutada em ordem quando os núcleos
+   chegam — nunca descartada nem duplicada. */
+/** @type {any[]} */
+const filaCicloB7 = [];
+let drenandoCicloB7 = false;
+
+/** @param {any} acao @returns {Promise<any>} */
+function executarAcaoCicloEstudo(acao) {
   try {
     const metodos = obterEstudoB7().metodos;
     const chamada = acao.tipo === 'ciclo'
@@ -48736,7 +50602,46 @@ const emitirCicloEstudo = (/** @type {any} */ acao) => {
   } catch {
     return Promise.resolve();
   }
+}
+
+function drenarFilaCicloB7() {
+  if (drenandoCicloB7 || !filaCicloB7.length || !nucleosB7Prontos()) return;
+  drenandoCicloB7 = true;
+  try {
+    while (filaCicloB7.length) executarAcaoCicloEstudo(filaCicloB7.shift());
+  } finally {
+    drenandoCicloB7 = false;
+  }
+}
+
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  if (drenandoCicloB7 || !nucleosB7Prontos()) {
+    filaCicloB7.push(acao);
+    return Promise.resolve();
+  }
+  drenarFilaCicloB7();
+  return executarAcaoCicloEstudo(acao);
 };
+
+/* A publicação de `__summaB7` é uma atribuição só (`nucleos-casca.mjs:121`):
+   um setter observa a chegada e drena a fila do ciclo. Se o ambiente não
+   deixar redefinir a propriedade, `drenarFilaCicloB7` ainda roda nos pontos
+   naturais (`init`/`enriquecerB7`/`emitirCicloEstudo`). */
+{
+  let valorPublicado = globalThis.__summaB7;
+  try {
+    Object.defineProperty(globalThis, '__summaB7', {
+      configurable: true,
+      enumerable: true,
+      get: () => valorPublicado,
+      set: (/** @type {any} */ novo) => {
+        valorPublicado = novo;
+        drenarFilaCicloB7();
+      },
+    });
+  } catch { /* sem defineProperty: leitura direta do global */ }
+  drenarFilaCicloB7();
+}
 /* Guarda `freeMutation||quitting` fiel (`main.cjs:287,301`): na casca real
    vale a mutação Livre correndo ou o encerramento em curso. O `TEST_MODE`
    fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado
