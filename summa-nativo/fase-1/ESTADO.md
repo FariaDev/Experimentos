@@ -6275,3 +6275,13 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **`testes-janela/README.md`:** documentado que `boot-sem-regravar`/`SUMMA_NATIVO_RELOGIO_PROVA` exigem bundle com `SUMMA_TAURI_FEATURES=prova-relogio`; release normal sem a feature não lê a env.
 - **Placar no início deste lote (`summa-nativo/comum/contar-paridade.sh`):** **`37 [x] / 22 [~] / 0 [ ]`**. Como nenhum flip foi feito, espera-se o mesmo placar ao final.
 - **Disco (`df -k`, 19:15 BRT):** `/` **`36.288.468 KiB`** disponíveis (~**34,6 GiB**); `/Volumes/Hd 1tb` **`238.907.684 KiB`** disponíveis (~**227,8 GiB**).
+
+### 20/12 (20:55 BRT) — MARCO: OK em bloco dos 11 itens **C** (nova régua Lucas "vamos de 2")
+- **Decisão (Lucas 20/12 20:50 BRT + OK em bloco Duet pos 4095):** diferenças visuais sub-funcionais que não mudam texto, quebra de linha, elemento presente, tema certo ou função passam para `orq5/fase-2-diferencas.md` (sem o limite de 2 px).
+- **11 itens virados `[~]` → `[x]` em `PARIDADE.md` (nota: `fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md`):** `L33`, `L58` (`1116×708` registrado como diferença de tamanho de janela no Windows a conferir no redesenho), `L67`, `L234`, `L255`, `L259`, `L263`, `L272`, `L349` (`L351` pós-`e07f7835`), `L376` (`L378` pós-`e07f7835`), `L499` (`L501` pós-`e07f7835`). Checklist completo (com `sem par` explícito onde não há par) em `orq5/fase-2-diferencas.md`.
+- **Placar novo (`summa-nativo/comum/contar-paridade.sh`):** **`48 [x] / 11 [~] / 0 [ ]`**.
+- **Os `11 [~]` restantes:**
+  - **Aguardando CI `50694737917` (entram em C se verdes sem mudança de texto/quebra):** `L198` (`h3` real Linux), `L277` (D2(b) WebKitGTK).
+  - **A (função `1:1`):** `L24`, `L294` (`gerar-shim-casca.mjs` em `f000f680` aprovado pelo Duet), `L482` (`Trem 1 @ 05fa0ad6`), `L1004` (**confirmado bug funcional**: `casca_mesa_imprimir` falha em Linux/Win por falta da feature `webview-data-url` + `atividadeSemToolCalled` Linux + timeout `criar_peca` 10 s Win), `L1160`, `L1190`.
+  - **B (segurança):** `L1013` (`S1-C` caderno).
+  - **D (Roteiro do Lucas):** `L135`, `L759` (+ celular real `L376`, leitor de tela `L1160`).

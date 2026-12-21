@@ -30,7 +30,7 @@ resto 58).
   visual do gesto desligado segue pendente (dono: fatia de capturas) —
   nenhuma caixa nova por esta nota.
 - [x] Calculadora na faixa inferior (Bend calcview).
-- [~] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
+- [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`). — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta par fiel×porte limpo/aceito nos 2 temas após as correções de barra/cromo (hoje `mesa-{claro,escuro}` com 12 CAIXA/tema) + revalidação de campo (Windows: dark→salvar→reabrir).
 - [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
 - [x] Setup de primeira abertura FUNCIONAL (B.6): runtime virgem
@@ -55,7 +55,7 @@ resto 58).
   dentro de `<svg>` em `<defs>`, sem diferença de pixel atribuível nos heatmaps);
   1100×700 teve 2 falhas/0 avisos nos 2 temas (2 `oklab` delta 0/0/0/0,
   0 CAIXA/TEXTO/FALTA/SOBRA).
-- [~] Título e barra de janela do SO: título "Summa — <matéria>"
+- [x] Título e barra de janela do SO: título "Summa — <matéria>" — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta paridade ou aceite explícito com prova para a aparência divergente (botões/popup/margens em `RESULTADO-barra-janela.md`); se a caixa cobre macOS, par da barra macOS nos 2 temas (`269a9492`).
   sincronizado na B.6; "Summa — Livre" confirmado ao abrir o
   assistente e ao trocar para Livre. Overlay Win/Linux (B9#3)
@@ -64,7 +64,7 @@ resto 58).
   [RESULTADO-barra-janela.md](../tauri/RESULTADO-barra-janela.md).
 - [x] Novidades por versão (B.9): modal real dos dois lados, claro e
   escuro (`releaseNotesSeen` sem semente forjada no shim).
-- [~] Menu nativo do SO e atalhos (B.9): menu completo com accelerators
+- [x] Menu nativo do SO e atalhos (B.9): menu completo com accelerators — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   remapeados, eventos oficiais do Tauri, clique real provado no log;
   par do menu Estudar em `tauri/capturas/b9-*-menu-estudar.png`.
@@ -231,7 +231,7 @@ resto 58).
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `zoom`, `escura`, `girar` e `sumario`). Ver ESTADO, 18/12.
   **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
   em y=64 ficaram iguais às da 1.5.3 nos pontos medidos; `zoom`, `escura`, `girar` e `sumario` só com as diferenças já aceitas. Segue `[x]`.
-- [~] Seleção de texto e tinta: comportamento provado dos dois lados
+- [x] Seleção de texto e tinta: comportamento provado dos dois lados — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
   "Citar" leva o trecho ao composer do tutor e o envio cria a bolha;
@@ -252,15 +252,15 @@ resto 58).
   sem produtor com registro logado (D28); dono: fatia da ponte Ambitus;
   visível sim (toggle sem efeito). É a tinta do Ambitus, distinta da
   tinta do leitor deste item.
-- [~] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
+- [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta par fiel×porte do diálogo nativo do SO nos 2 temas (aberto + fechado com Esc, pasta sintética), ou aceite explícito do recorte só-porte.
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
-- [~] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega
+- [x] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta captura do gesto no lado fiel + par fiel×porte nos 2 temas (arrastar do Finder abre no leitor), ou aceite explícito da prova só-porte.
   o caminho nativo e abre no leitor (provado do Finder ao painel,
   foto e log); fecha a DECISÃO B.2 nº 3.
-- [~] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
+- [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2). — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta captura/medição a 1× (ou aceite explícito da lacuna) + registrar o residual de PDFs de tamanho variável.
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estado `dois-leitores`). Ver ESTADO, 18/12.
@@ -269,7 +269,7 @@ resto 58).
 
 ## Chat do tutor e OpenCode (parte chat)
 
-- [~] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado).
+- [x] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado). — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta par visual fiel×porte, mesma janela, nos 2 temas, do histórico legado nas listas/lateral/atividades + atualizar a redação "funde… atividades" (pós-`74eda511`).
 - [x] retomar conversa legada da 1.5.3 — **opencode estabelecido** — dono: porte (fechado). Só `opencode` com descritor nativo `nativeEstablished: true` e `ses_` válido retoma: conversa principal (`retomada-legada`, `3ef1ca2`, CI `49517909387` x3) e chat lateral (`retomada-sidechat-legado`, `83912ef`, CI `49538994632` x3, Mac verde) adotam o `ses_` nas lojas próprias (`tutor-sessoes.json`/`sidechats.json`), garantem a sessão no servidor (`GET` → `POST` mesmo id) e seguem o turno pelo tutor normal; **arquivos legados intocados byte a byte** (SHA-256 nos testes e sonda HTTP real isolada); a 1.5.3 reaberta vê o cache pré-adoção (migração unidirecional, Decisão A do Duet 15/12 05:21 BRT). Limites declarados no ESTADO (retrato > 8 MiB de `tutor-sessoes.json`, turno ponta a ponta no app compilado, retrato inicial = cache do lateral). Conforme decisão do Duet (15/12 09:21 BRT), este `[~]` fecha **só** para opencode estabelecido.
 - [x] retomar conversa legada da 1.5.3 — **pi / claude / opencode não estabelecido** — dono: thread (fechado 15/12, Duet 17:25). Pi/claude seguem **somente leitura por paridade** com a fiel (`tutor-bridge-host.cjs:60-62` lança `legacyReadOnly` fora do opencode; `createEngine` do lateral só conhece opencode em `sidechat-host.cjs:95-98`), já batia. **OpenCode não estabelecido retoma** principal e lateral (`resume: record.nativeEstablished` em `opencode-tutor-host.cjs:147,194` + `admitSession` em `opencode-adapter.cjs:193-211`), com `ses_` do descritor ou id cunhado na loja própria (`ses_local_N`/`ses_side_N`), arquivos legados intocados byte a byte (`retomada-legado-restante`: `76fca73`, `2b685f6`, sync `f484864`, CI `49645674984` verde 3 SOs em `1687aa1`, Mac `orq3/suite-retomada-legado-restante-1687aa1.log` verde md5 `b8f0583f9d3fa12de16b8c483a5612cd`, 10/10 56,3 s, atualizador 3/3, reais iguais; 88/88 testes, check 336/337, fidelidade 673). **Transcript importado** (decisão Duet 17:25 — seguir a 1.5.3): a fiel carimba `importedTranscript` ao retomar não estabelecida com mensagens (`tutor-engine-host.cjs:232-235`) e o injeta no prompt (`:243`; `desk-prompts.cjs:161-169,182-185`); o porte carimba na loja própria (nunca no legado) e publica no canal de instruções, provado por teste vermelho→verde (88/88; PUT do canal com a cerca e neutralização). Lacunas herdadas no RESULTADO (retrato > 8 MiB, delivery/marcas de turno, migração unidirecional no lateral; transcript de pacote/handoff em sessão própria fora desta fatia). **Decisão do Lucas (18/12):** a parte **Pi antigo** (sessões `.jsonl` legadas) saiu do porte — leitura/listagem/retomada/handoff cortados e o rótulo `Pi (antigo)` não aparece; **Claude e OpenCode** legados ficam como estão (Claude somente leitura; OpenCode não estabelecido retoma), conforme a nota `fora: cortado pelo Lucas 18/12` abaixo.
@@ -348,7 +348,7 @@ resto 58).
     após o merge; nenhum steer de line-height/candidatos bloqueia (não é
     tela/captura; ausente de `orq5/candidatos-corte.md`)
     (`RESULTADO-NOTENCRYPTED-DOSSIE.md`, `9f9fe013`).
-- [~] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
+- [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   - **reaberto 20/12 (auditoria):** falta par pós-B.8, mesma janela/tamanho e mesmo enquadramento, nos 2 temas, mostrando a coluna (sessão, chip, "pensando", Parar) igual.
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -375,7 +375,7 @@ resto 58).
     `tauri/RESULTADO-B11-R3-REVISOR-FIXES.md`):** o texto residual que
     ainda negava a virada sob o `[x]` foi removido; nenhuma caixa
     mudou nesta nota.
-  - [~] Foto por celular (`phoneStart`/`phoneStop`/`phoneStatus` +
+  - [x] Foto por celular (`phoneStart`/`phoneStop`/`phoneStatus` + — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
     `onPhoneEvent`): real no porte (DECISÃO D23, `tauri/RESULTADO-B11-PHONE.md`):
     os métodos chamam `casca_phone_start/stop/status` do Rust, cujo servidor
     HTTP na rede local (`src-tauri/src/phone.rs`) serve a página do QR e recebe
@@ -502,7 +502,7 @@ resto 58).
   abaixo (`tauri/RESULTADO-B11-D2D3.md`,
   `tauri/RESULTADO-B11-MEDIABOX-N37.md`,
   `tauri/RESULTADO-B11-F6-MATERIAL-MENU.md`).
-- [~] Sidechat e passividade (detecção de inatividade). Dono:
+- [x] Sidechat e passividade (detecção de inatividade). Dono: — **fechado por nota, régua fase 1 de 20/12, ver fase-2-diferencas.md**
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   **B.11** (porte normal, revisão do Duet 08:25 UTC) — fatia 5 da
   B.11: janela lateral no Tauri com conversa própria no fake
