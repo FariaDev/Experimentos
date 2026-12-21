@@ -7,6 +7,10 @@ import {createHash} from 'node:crypto';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {crc32, deflateSync} from 'node:zlib';
+import {montarDocumentoAtividade, normalizarSpecAtividade} from '../../casca-real/cartao-atividades-shim.mjs';
+import {montarCorpoPeca} from '../../casca-real/peca-shim.mjs';
+import {CSS_ROTEIRO} from '../../casca-real/peca-lib-gerada.mjs';
+import {documentThemeCss} from '../../casca-real/src/activity-view.mjs';
 import {VERSAO_INDICE} from '../../casca-real/src/livros/indice-versao.mjs';
 import {CURATED} from '../../casca-real/src/opencode-providers-state.mjs';
 import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
@@ -879,6 +883,12 @@ function montarLadoPorte(raiz, ctx) {
      conversations/opencode-<uuid>.json;
    - `rodada` {phase?, exam?}: registro da rodada no formato de cada layout
      (exam-rounds/<sha256>.json na fiel, estudo/exam-rounds.json no porte).
+   - `atividades` [entrada]: loja por conversa `activities/<sha256(portableId)
+     [:24]>/{index.json,state.json,docs/<id>-v1.json}` nos dois lados e o
+     documento do protocolo `activity-docs/<id>-v1.html` no porte (a fiel
+     monta o documento em memória); cada entrada {id, toolCallId, spec,
+     createdAt?, pieceCallId?} é validada e normalizada por
+     `normalizarSpecAtividade`.
    O caminho absoluto da base fica fora da projeção (nome+sha256/hash canônico). */
 function caminhoSessaoSintetica(raiz) {
   return path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
@@ -1122,6 +1132,108 @@ function escreverCartoesSinteticos(raiz, ctx, cartoes, lado) {
       `${JSON.stringify({sessions: {[chave]: {session: sessao, cards: cartoesComSessao}}}, null, 2)}\n`);
   }
 }
+/* Atividades sintéticas das telas de chat/peça (opção `atividades` do
+   `montarEstadoTravado`): grava a mesma loja por conversa lida pela 1.5.3 e
+   pelo porte em `activities/<sha256(portableId)[:24]>/{index.json,state.json,
+   docs/<id>-v1.json}` (desk/activity-store.cjs:6-11,396-410; shim
+   cartao-atividades-shim.mjs:564-680,809-828; atividade_loja.rs:1-5). O porte
+   recebe também o documento que o protocolo `mesa-activity://` serve em
+   `activity-docs/<id>-v1.html` (estudo.rs:1031-1061,1320-1337); a fiel monta o
+   documento em memória a partir da loja. Sem a opção, nenhum arquivo de
+   atividade é escrito (presets existentes intactos). Não usar Date.now: o
+   `createdAt` padrão é o instante congelado + 1 s por item. */
+const PADRAO_ID_ATIVIDADE_ESTADO = /^act-[a-z0-9][a-z0-9-]{2,63}$/;
+const MAX_ATIVIDADES_ESTADO = 200;
+const MAX_TOOLCALLID_ATIVIDADE_ESTADO = 160;
+function descricaoAtividade(valor) {
+  try {
+    const texto = JSON.stringify(valor);
+    return texto === undefined ? String(valor) : texto;
+  } catch {
+    return String(valor);
+  }
+}
+function normalizarAtividadesDasOpcoes(atividades, instanteMs) {
+  exigirOpcao(Array.isArray(atividades) && atividades.length > 0,
+    `montarEstadoTravado: atividades=${descricaoAtividade(atividades)}; recebido inválido; esperado array não vazio de atividades {id, toolCallId, spec}`);
+  exigirOpcao(atividades.length <= MAX_ATIVIDADES_ESTADO,
+    `montarEstadoTravado: atividades recebeu ${atividades.length} itens; recebido acima do teto; esperado até ${MAX_ATIVIDADES_ESTADO} atividades (MAX_ITENS da loja)`);
+  const vistosId = new Set();
+  const vistosCall = new Set();
+  return atividades.map((bruto, indice) => {
+    const rotulo = `montarEstadoTravado: atividades[${indice}]`;
+    exigirOpcao(bruto && typeof bruto === 'object' && !Array.isArray(bruto),
+      `${rotulo}=${descricaoAtividade(bruto)}; recebido inválido; esperado objeto de atividade {id, toolCallId, spec}`);
+    exigirOpcao(typeof bruto.id === 'string' && PADRAO_ID_ATIVIDADE_ESTADO.test(bruto.id),
+      `${rotulo}.id=${descricaoAtividade(bruto.id)}; recebido inválido; esperado act-[a-z0-9-]{3,64} (act- seguido de 3 a 64 minúsculas/dígitos/hífen)`);
+    exigirOpcao(!vistosId.has(bruto.id),
+      `${rotulo}.id=${descricaoAtividade(bruto.id)}; recebido duplicado; esperado id único entre as atividades`);
+    vistosId.add(bruto.id);
+    exigirOpcao(typeof bruto.toolCallId === 'string' && bruto.toolCallId.trim() !== ''
+      && bruto.toolCallId.length <= MAX_TOOLCALLID_ATIVIDADE_ESTADO,
+      `${rotulo}.toolCallId=${descricaoAtividade(bruto.toolCallId)}; recebido inválido; esperado texto não vazio de até ${MAX_TOOLCALLID_ATIVIDADE_ESTADO} caracteres (ex.: previa:prv-paratividade01)`);
+    exigirOpcao(!vistosCall.has(bruto.toolCallId),
+      `${rotulo}.toolCallId=${descricaoAtividade(bruto.toolCallId)}; recebido duplicado; esperado toolCallId único entre as atividades`);
+    vistosCall.add(bruto.toolCallId);
+    if (bruto.pieceCallId !== undefined) {
+      exigirOpcao(typeof bruto.pieceCallId === 'string' && bruto.pieceCallId.trim() !== ''
+        && bruto.pieceCallId.length <= MAX_TOOLCALLID_ATIVIDADE_ESTADO,
+        `${rotulo}.pieceCallId=${descricaoAtividade(bruto.pieceCallId)}; recebido inválido; esperado texto não vazio de até ${MAX_TOOLCALLID_ATIVIDADE_ESTADO} caracteres`);
+    }
+    const createdAt = bruto.createdAt === undefined ? instanteMs + (indice + 1) * 1000 : bruto.createdAt;
+    exigirOpcao(Number.isFinite(createdAt) && createdAt > 0,
+      `${rotulo}.createdAt=${descricaoAtividade(bruto.createdAt)}; recebido inválido; esperado número finito > 0`);
+    let spec;
+    try {
+      spec = normalizarSpecAtividade(bruto.spec, 'pt-BR');
+    } catch (erro) {
+      const motivo = erro instanceof Error ? erro.message : String(erro);
+      throw new Error(`${rotulo}.spec=${descricaoAtividade(bruto.spec)}; recebido inválido (${motivo}); esperado spec normalizável de atividade {title, objective, alternativeMarkdown, html/css/js} ou peça {peca} dentro dos limites`);
+    }
+    return {id: bruto.id, toolCallId: bruto.toolCallId, pieceCallId: bruto.pieceCallId, createdAt, spec};
+  });
+}
+function escreverAtividadesDasOpcoes(raiz, ctx, atividades, lado) {
+  const lista = normalizarAtividadesDasOpcoes(atividades, ctx.instanteMs);
+  const arquivoEstado = lado === 'fiel' ? path.join(raiz, 'desk.json') : path.join(raiz, 'estado.json');
+  const estado = lerJson(arquivoEstado);
+  const sessao = estado && typeof estado.session === 'string' ? estado.session : '';
+  exigirOpcao(sessao !== '',
+    `montarEstadoTravado: atividades recebido sem sessão em ${descricaoAtividade(arquivoEstado)}; esperado sessão sintética criada pelo preset`);
+  const rel = path.relative(raiz, path.resolve(sessao)).split(path.sep).join('/');
+  exigirOpcao(rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel),
+    `montarEstadoTravado: atividades recebeu session=${descricaoAtividade(sessao)}; recebido fora da base; esperado caminho de sessão dentro de ${descricaoAtividade(raiz)}`);
+  const portableId = `rel:${rel}`;
+  const pasta = sha256Texto(portableId).slice(0, 24);
+  const dir = path.join(raiz, 'activities', pasta);
+  const itens = [];
+  const theme = ctx.tema === 'escuro' ? 'dark' : 'light';
+  for (const entrada of lista) {
+    const spec = entrada.spec;
+    const specJson = JSON.stringify(spec);
+    const hash = `sha256:${sha256Texto(specJson)}`;
+    const item = {
+      id: entrada.id, version: 1, hash, conversationId: sessao, generation: 0,
+      toolCallId: entrada.toolCallId, callRef: '', kind: 'activity',
+      title: spec.title, objective: spec.objective, createdAt: entrada.createdAt,
+      bytes: Buffer.byteLength(specJson, 'utf8'), katex: spec.katex === true,
+      ...(spec.kind ? {view: spec.kind} : {}),
+      ...(entrada.pieceCallId ? {pieceCallId: entrada.pieceCallId} : {}),
+    };
+    itens.push(item);
+    gravarJson(path.join(dir, 'docs', `${item.id}-v1.json`), {schema: 1, hash, spec});
+    if (lado === 'porte') {
+      const documento = montarDocumentoAtividade(spec, {id: item.id, version: 1, hash, theme},
+        documentThemeCss(theme, 'graphite'),
+        {corpoPeca: (peca) => montarCorpoPeca(peca, 'pt-BR'), cssPeca: () => CSS_ROTEIRO, idioma: 'pt-BR'});
+      const caminhoDoc = path.join(raiz, 'activity-docs', `${item.id}-v1.html`);
+      mkdirSync(path.dirname(caminhoDoc), {recursive: true});
+      writeFileSync(caminhoDoc, documento);
+    }
+  }
+  gravarJson(path.join(dir, 'index.json'), {schema: 1, conversationId: sessao, portableId, items: itens});
+  gravarJson(path.join(dir, 'state.json'), {schema: 1, items: {}});
+}
 /* Só cria a pasta do cofre dentro da raiz isolada: a tela `config-pastas` usa
    '/sintetico/cofre' apenas como texto, e a semente nunca grava fora da raiz. */
 /** @param {string} raiz @param {unknown} vaultPath */
@@ -1174,6 +1286,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
   escreverHistoricoSintetico(raiz, ctx, opcoes, opcoes.lado);
   if (opcoes.cartoes !== undefined) escreverCartoesSinteticos(raiz, ctx, opcoes.cartoes, opcoes.lado);
+  if (opcoes.atividades !== undefined) escreverAtividadesDasOpcoes(raiz, ctx, opcoes.atividades, opcoes.lado);
   if (ctx.conexoesFake) escreverConexoesFake(raiz, ctx.conexoesFake);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
