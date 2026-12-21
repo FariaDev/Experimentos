@@ -117,6 +117,9 @@ function executarPublicacao(ambiente, simular) {
   if (erros.length > 0) {
     throw new Error(`ambiente incompleto:\n${erros.map((e) => `  - ${e}`).join('\n')}`);
   }
+  if (ambiente.SUMMA_SHIM_PROVA === '1') {
+    throw new Error('SUMMA_SHIM_PROVA recebido "1"; esperado "0" ou ausente na publicação de produção (shim de prova nunca é publicado)');
+  }
   const destinoDir = resolve(planoAmbiente.destinoDir.replace(/^~(?=$|\/)/, homedir()));
   const pubkey = lerObrigatorio(planoAmbiente.pubkeyFile, 'chave pública').trim();
   const chavePrivada = resolve(planoAmbiente.chavePrivada.replace(/^~(?=$|\/)/, homedir()));
@@ -157,6 +160,18 @@ function executarPublicacao(ambiente, simular) {
     }
     const targetDir = ambiente.CARGO_TARGET_DIR ?? join(homedir(), 'Library/Caches/summa-nativo/target-tauri');
     const pastaBundle = join(targetDir, 'release/bundle/macos');
+    const executavel = join(pastaBundle, 'Summa.app', 'Contents', 'MacOS', 'summa-nativo-tauri');
+    const scanner = join(RAIZ_TAURI, 'scripts', 'verificar-release-sem-harness.mjs');
+    const scan = spawnSync(process.execPath, [scanner, '--binario', executavel, '--dist', join(RAIZ_TAURI, 'dist')], {
+      cwd: RAIZ_TAURI,
+      stdio: 'inherit',
+    });
+    if (scan.error) {
+      throw new Error(`scanner release não executou; recebido ${scan.error.message}; esperado node verificar-release-sem-harness.mjs concluído`);
+    }
+    if (scan.status !== 0) {
+      throw new Error(`scanner release reprovou o artefato (código ${scan.status}); esperado executável e dist sem harness antes de copiar latest.json/.app.tar.gz`);
+    }
     const caminhoTar = join(pastaBundle, nomeTar);
     const caminhoSig = `${caminhoTar}.sig`;
     const assinatura = lerObrigatorio(caminhoSig, 'assinatura').trim();

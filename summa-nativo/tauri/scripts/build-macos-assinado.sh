@@ -26,6 +26,24 @@ cd "$DIR_TAURI"
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/summa-nativo/target-tauri}"
 
+if [ "${SUMMA_INSTALLADOR_RELEASE:-}" = "1" ] && [ -n "${SUMMA_TAURI_FEATURES:-}" ]; then
+  echo "erro: instalador release recebeu SUMMA_TAURI_FEATURES; esperado vazio" >&2
+  exit 1
+fi
+if [ "${SUMMA_INSTALLADOR_RELEASE:-}" = "1" ] && [ "${SUMMA_SHIM_PROVA:-0}" = "1" ]; then
+  echo "erro: instalador release recebeu SUMMA_SHIM_PROVA=1; esperado 0/ausente" >&2
+  exit 1
+fi
+
+features_normalizadas=$(printf '%s' "${SUMMA_TAURI_FEATURES:-}" | tr -d '[:space:]')
+case ",$features_normalizadas," in
+  *,prova-harness,*)
+    if [ -z "${SUMMA_SHIM_PROVA+x}" ]; then
+      export SUMMA_SHIM_PROVA=1
+    fi
+    ;;
+esac
+
 bundles_raw="${SUMMA_MAC_BUNDLES-app,dmg}"
 case "$bundles_raw" in
   app)
