@@ -42,6 +42,10 @@ pub fn casca_livre_promover_alvo(caminho: String) -> Result<AlvoPromocao, String
 pub(crate) fn conferir_em(dir_host: &Path, token: &str) -> Result<(), String> {
     let comando = "casca_livre_promover_conferir";
     let plano = crate::promocao::ler_plano_host(dir_host, token, comando)?;
+    if plano.status == "promoted" && plano.staging_path.is_empty() {
+        conferir_alvos(&plano, comando)?;
+        return Ok(());
+    }
     if !palco_guardado(&plano) {
         return Err("staging fora da pasta autorizada".to_string());
     }
@@ -69,12 +73,15 @@ pub fn casca_livre_promover_conferir(
 /// host vem do token.
 pub(crate) fn devolver_em(dir_host: &Path, token: &str) -> Result<(), String> {
     let comando = "casca_livre_promover_devolver";
-    let plano = crate::promocao::ler_plano_host(dir_host, token, comando)?;
+    let mut plano = crate::promocao::ler_plano_host(dir_host, token, comando)?;
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
     if lstat_ou_ausente(&palco)?.is_some() {
         return Err(format!("{} já existe; esperado palco livre", palco.display()));
     }
-    crate::config::renomear_com_retry(&pasta, &palco).map_err(|erro| erro.to_string())
+    crate::config::renomear_com_retry(&pasta, &palco).map_err(|erro| erro.to_string())?;
+    plano.status = "committing".to_string();
+    plano.staging_path = palco.to_string_lossy().into_owned();
+    crate::promocao::gravar_plano_existente(dir_host, &plano, comando)
 }
 
 /// Devolve ao palco a pasta do token carregando o plano host.
@@ -185,6 +192,31 @@ mod testes {
             conferir_em(host, &token),
             Err("caminho escapa da pasta autorizada".into())
         );
+    }
+
+    #[test]
+    fn conferir_aceita_promoted_com_staging_vazio_e_devolver_regrava_committing() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = dir.path();
+        let pai = pai_canonico(&dir);
+        let token = token_de(&pai);
+        let mut valor = plano_valor(&pai);
+        valor["status"] = serde_json::json!("promoted");
+        valor["stagingPath"] = serde_json::json!("");
+        escrever_plano(host, &valor);
+        let plano = plano_em(&pai);
+        std::fs::create_dir_all(&plano.folder_path).unwrap();
+        std::fs::write(Path::new(&plano.folder_path).join("a.pdf"), b"pdf").unwrap();
+        assert_eq!(conferir_em(host, &token), Ok(()));
+        devolver_em(host, &token).unwrap();
+        let palco = Path::new(&plano.staging_path);
+        assert!(palco.join("a.pdf").is_file());
+        assert!(!Path::new(&plano.folder_path).exists());
+        let regravado = crate::promocao::ler_plano_host(host, &token, "teste").unwrap();
+        assert_eq!(regravado.status, "committing");
+        assert_eq!(regravado.staging_path, plano.staging_path);
+        assert!(crate::promocao::desfazer_em(host, &token).unwrap());
+        assert!(!palco.exists(), "rollback não pode deixar staging órfão");
     }
 
     #[test]

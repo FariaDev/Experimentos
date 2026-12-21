@@ -505,7 +505,7 @@ fn gravar_plano_novo(dir_host: &Path, plano: &PlanoPromocao, comando: &str) -> R
 
 /// Regrava o plano do host (transições de status do commit) só sobre o
 /// arquivo comum do próprio token; nunca segue link simbólico.
-fn gravar_plano_existente(dir_host: &Path, plano: &PlanoPromocao, comando: &str) -> Result<(), String> {
+pub(crate) fn gravar_plano_existente(dir_host: &Path, plano: &PlanoPromocao, comando: &str) -> Result<(), String> {
     let caminho = caminho_plano_host(dir_host, &plano.token, comando)?;
     let planos = dir_host.join(PASTA_PROMOCOES).join(PASTA_PLANOS);
     let raiz = dir_host.join(PASTA_PROMOCOES);
