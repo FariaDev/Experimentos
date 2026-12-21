@@ -764,26 +764,25 @@ resto 58).
 ## Conferir (parte Conferir)
 
 - [~] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
-  - **reaberto 20/12 (auditoria):** falta versionar registro sanitizado (sem dados do Lucas) + prova de envio real no Windows (hoje só captura nativa) + corrigir as frases velhas `753-754`/`767-768`.
+  - **reaberto 20/12 (auditoria):** registro sanitizado versionado em `tauri/RESULTADO-XOURNAL-HAIKU-1912.md` e frases velhas limpas; resta a prova de envio real no Windows (decisão/ambiente Duet/Lucas; hoje só captura nativa) — sem flip.
   **Fechado em 19/12 (OK Duet):** envio real com `claude-haiku-5-5` aceito em 19/12 15:53 (imagem sintética transcrita com o código certo; login e configurações iguais antes e depois; registro em `orq5/xournal-Bp-artefatos/RESULTADO-haiku-home-real-1912.md`). **Linux:** a 1.5.3 também não captura janela no Linux (`boot-host.mts:239/244`); o porte `conferir.rs` devolve erro de plataforma igual.
-  Captura ScreenCaptureKit em Rust e anexação à bandeja provadas ao
-  vivo na B.5 nos dois temas e apps (botão fixo, popover, ⌘⇧C na
-  janela e global, escolha em Configurações); envio a provedor real
-  não exercitado (transporte com imagem provado contra o fake na B.3).
-  Dono: orquestradora — fatia `capturar-Windows` na fila logo após
-  a F2 (decisão do Duet 13/12: o A1 fica provisório, sem virar
-  divergência aceita; ao fechar a fatia, o texto volta a ser o
-  fiel "Conferir está disponível no macOS e no Windows." e a
-  disponibilidade idem).
-  Nota 13/12: fatia `capturar-Windows` mesclada — `PrintWindow`
-  nativo em Rust (EnumWindows + PW_RENDERFULLCONTENT, flag
-  fiel), texto e disponibilidade fiéis restaurados. Prova de
-  campo Windows concluída pelo Devin: o teste do item 9 do
-  `DEVIN.md` passou no desktop interativo após corrigir a
-  criação do bitmap (DC da tela, não DC de memória). Logs
-  antes/depois em `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`.
-  Conferir segue `[~]` pelo envio ponta a ponta a provedor real
-  com a biblioteca do porte; dona: orquestradora.
+  Captura em Rust (ScreenCaptureKit no macOS, PrintWindow no Windows) e
+  anexação à bandeja provadas ao vivo na B.5 nos dois temas e apps
+  (botão fixo, popover, ⌘⇧C na janela e global, escolha em Configurações).
+  Nota 13/12: fatia `capturar-Windows` mesclada — `PrintWindow` nativo em
+  Rust (EnumWindows + PW_RENDERFULLCONTENT, flag fiel), texto e
+  disponibilidade fiéis restaurados; prova de campo Windows no desktop
+  interativo do Devin em `tauri/RESULTADO-B11-CAPTURAR-WINDOWS.md`.
+  **Envio real ponta a ponta (macOS, 16/12):** provado em
+  `tauri/RESULTADO-XOURNAL-E2E.md` (Xournal++ 1.3.4 isolado + `opencode serve`
+  real com modelos grátis com imagem, claro/escuro, 4 provas); **aceite Haiku
+  19/12** transcrito de forma sanitizada em
+  `tauri/RESULTADO-XOURNAL-HAIKU-1912.md`. **Pendência (decisão/ambiente
+  Duet/Lucas):** prova de envio real no **Windows** (máquina Windows +
+  login/provedor real; hoje só há captura nativa PrintWindow); se o Duet
+  aceitar macOS e2e + captura nativa Windows, fecha, senão vai para o
+  Roteiro do Lucas. O item segue `[~]` aguardando essa decisão/aceite; sem
+  flip.
 - **Nota menus-Conferir (revisão menus/i18n P0-1/P1-1/P1-4/P1-7, sem
   caixa própria):** no Windows o item Conferir nasce desabilitado e o
   atalho global não registra (captura Windows ainda sem helper GDI —
