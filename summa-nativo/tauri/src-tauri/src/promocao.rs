@@ -1838,7 +1838,7 @@ mod testes {
             b"%PDF-1.7 um"
         );
         let plano_salvo = ler_plano_json(&casca, &plano.token);
-        assert_eq!(plano_salvo["materiais"][0]["path"], esperado_txt.as_str());
+        assert_eq!(plano_salvo["materials"][0]["path"], esperado_txt.as_str());
         std::fs::remove_dir_all(&casca).ok();
     }
 
