@@ -219,5 +219,13 @@ export async function iniciarProvaAntiLoopbackJanela(opcoes = {}) {
       }
     } catch { /* janela sem Tauri (teste) só registra no console */ }
   });
-  return executarProvaAntiLoopback({modo, registrar});
+  try {
+    return await executarProvaAntiLoopback({modo, registrar});
+  } catch (erro) {
+    try {
+      const nome = erro && typeof erro === 'object' && 'name' in erro ? erro.name : String(erro);
+      registrar('antiLoopback', `erro=${nome}`, 240);
+    } catch { /* registrador sem console/Tauri não pode propagar */ }
+    return false;
+  }
 }
