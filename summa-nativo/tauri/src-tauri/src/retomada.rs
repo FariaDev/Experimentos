@@ -286,17 +286,58 @@ fn gravar_registro_com_concessao(
     gravar_registro(Path::new(dir_casca), curso_id, &filtrado, biblioteca, &xopps)
 }
 
+fn dir_casca_do_estado(estado: &tauri::State<'_, crate::EstadoConfig>) -> String {
+    estado
+        .0
+        .lock()
+        .map(|c| c.casca_dir.clone())
+        .unwrap_or_default()
+}
+
+/* O `dir_casca` ainda chega por compatibilidade de IPC, mas é entrada do
+   renderer: estas costuras são a fronteira testável que o ignora e usa só
+   a pasta configurada no host. */
+fn ler_registro_no_dir_host(
+    dir_host: &str,
+    dir_renderer: &str,
+    curso_id: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Option<RegistroRetomada> {
+    let _ = dir_renderer;
+    ler_registro_com_concessao(dir_host, curso_id, concessoes)
+}
+
+fn gravar_registro_no_dir_host(
+    dir_host: &str,
+    dir_renderer: &str,
+    curso_id: &str,
+    registro: &Value,
+    biblioteca: &[String],
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<RegistroRetomada, String> {
+    let _ = dir_renderer;
+    gravar_registro_com_concessao(dir_host, curso_id, registro, biblioteca, concessoes)
+}
+
+fn limpar_registro_no_dir_host(dir_host: &str, dir_renderer: &str, curso_id: &str) -> Result<bool, String> {
+    let _ = dir_renderer;
+    limpar_registro(Path::new(dir_host), curso_id)
+}
+
 #[tauri::command]
 pub fn casca_retomada_ler(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     curso_id: String,
 ) -> Option<RegistroRetomada> {
-    ler_registro_com_concessao(&dir_casca, &curso_id, &concessoes)
+    let dir_host = dir_casca_do_estado(&estado);
+    ler_registro_no_dir_host(&dir_host, &dir_casca, &curso_id, &concessoes)
 }
 
 #[tauri::command]
 pub fn casca_retomada_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     curso_id: String,
@@ -307,12 +348,18 @@ pub fn casca_retomada_gravar(
     /* Compatibilidade de IPC: a lista crua do renderer não decide mais nada;
        a fronteira é a concessão canônica viva do host. */
     let _ = xopps_autorizados;
-    gravar_registro_com_concessao(&dir_casca, &curso_id, &registro, &biblioteca, &concessoes)
+    let dir_host = dir_casca_do_estado(&estado);
+    gravar_registro_no_dir_host(&dir_host, &dir_casca, &curso_id, &registro, &biblioteca, &concessoes)
 }
 
 #[tauri::command]
-pub fn casca_retomada_limpar(dir_casca: String, curso_id: String) -> Result<bool, String> {
-    limpar_registro(Path::new(&dir_casca), &curso_id)
+pub fn casca_retomada_limpar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    dir_casca: String,
+    curso_id: String,
+) -> Result<bool, String> {
+    let dir_host = dir_casca_do_estado(&estado);
+    limpar_registro_no_dir_host(&dir_host, &dir_casca, &curso_id)
 }
 
 #[cfg(test)]
@@ -564,6 +611,55 @@ mod test_retomada {
         let lido = ler_registro_com_concessao(dir.to_str().unwrap(), "B", &concessoes).unwrap();
         assert_eq!(lido.xopp, "", "arquivo inexistente não é concedido nem devolvido");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fronteira_do_host_ignora_resume_json_plantado_fora_da_pasta_da_casca() {
+        let host = pasta_temporaria();
+        let externo = pasta_temporaria();
+        let caderno = externo.join("plantado.xopp");
+        std::fs::write(&caderno, b"x").unwrap();
+        let caminho = caderno.to_string_lossy().into_owned();
+        let plantado = json!({
+            "A": {"stopped": "fora", "next": "fora", "xopp": caminho, "pages": []},
+        })
+        .to_string();
+        std::fs::write(externo.join("resume.json"), &plantado).unwrap();
+        let host_txt = host.to_str().unwrap();
+        let externo_txt = externo.to_str().unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let real = crate::caminho::canonico(&caderno).unwrap();
+
+        assert_eq!(ler_registro_no_dir_host(host_txt, externo_txt, "A", &concessoes), None);
+        assert!(!concessoes.autorizado_xopp(&real), "resume.json fora do host não concede xopp");
+
+        let salvo = gravar_registro_no_dir_host(
+            host_txt,
+            externo_txt,
+            "A",
+            &json!({"stopped": "dentro", "next": "seguir", "xopp": caminho}),
+            &bib(),
+            &concessoes,
+        )
+        .unwrap();
+        assert_eq!(salvo.xopp, "");
+        assert_eq!(ler_registro(&host, "A").unwrap().stopped, "dentro");
+        assert_eq!(
+            std::fs::read_to_string(externo.join("resume.json")).unwrap(),
+            plantado,
+            "gravar não tocou o resume.json plantado fora do host"
+        );
+
+        assert_eq!(limpar_registro_no_dir_host(host_txt, externo_txt, "A").unwrap(), true);
+        assert_eq!(ler_registro(&host, "A"), None);
+        assert_eq!(
+            std::fs::read_to_string(externo.join("resume.json")).unwrap(),
+            plantado,
+            "limpar não tocou o resume.json plantado fora do host"
+        );
+        assert!(!concessoes.autorizado_xopp(&real));
+        let _ = std::fs::remove_dir_all(&host);
+        let _ = std::fs::remove_dir_all(&externo);
     }
 
     #[test]

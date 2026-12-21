@@ -1424,7 +1424,12 @@ fn codigo_erro_spawn(erro: &std::io::Error) -> &'static str {
 }
 
 fn nome_reservado_windows(nome: &str) -> bool {
-    let base = nome.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let base = nome
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
     matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || (base.len() == 4
             && (base.starts_with("COM") || base.starts_with("LPT"))
@@ -2238,6 +2243,9 @@ mod testes {
         assert_eq!(sanitizar_nome_base_caderno("a\r\n\t\x7f.xopp"), "a.xopp");
         assert_eq!(sanitizar_nome_base_caderno("notas.  "), "notas");
         assert_eq!(sanitizar_nome_base_caderno("CON.xopp"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("aux .xopp"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("CON .xopp"), "caderno.xopp");
+        assert_eq!(sanitizar_nome_base_caderno("nul  .xopp"), "caderno.xopp");
         assert_eq!(sanitizar_nome_base_caderno("com9"), "caderno.xopp");
         assert_eq!(sanitizar_nome_base_caderno("LPT2.XOPP"), "caderno.xopp");
         assert_eq!(sanitizar_nome_base_caderno("COM0.xopp"), "COM0.xopp");

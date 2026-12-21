@@ -662,13 +662,14 @@ fn conceder_xopp_do_json_pagina(
         return;
     }
     let png = obj.get("png");
-    if png_obrigatorio && !png_base64_ambitus_valido(png) {
+    let png_ok = png_base64_ambitus_valido(png);
+    if png_obrigatorio && !png_ok {
         return;
     }
-    if png.is_some() && !png_base64_ambitus_valido(png) {
+    if png.is_some() && !png_ok {
         return;
     }
-    if !recorte_ambitus_valido(obj.get("recorte"), png_base64_ambitus_valido(png)) {
+    if !recorte_ambitus_valido(obj.get("recorte"), png_ok) {
         return;
     }
     let Some(caminho) = obj.get("caminho").and_then(Value::as_str) else {
