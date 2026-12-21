@@ -626,7 +626,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const cursos = await deps.listarCursos();
       const curso = cursos.find((/** @type {any} */ item) => item.id === cursoId);
       if (!curso || !curso.path) {
-        throw new ErroLivre('err.course.notFound', 'A matéria escolhida não tem pasta para receber o material.');
+        throw new ErroLivre('err.free.targetNotFound', 'A matéria escolhida não tem pasta para receber o material.');
       }
       const copiado = await deps.copiarMaterialCurso({
         sessaoId: registro.id, nomeOrigem: material.name, cursoId: curso.id,

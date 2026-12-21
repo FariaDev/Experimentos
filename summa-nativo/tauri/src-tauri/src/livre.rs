@@ -211,6 +211,16 @@ pub fn casca_free_material_apagar(
 /// Pasta `Materiais da Mesa` do curso (o `materialDirectory` fiel):
 /// canônica, criada só quando ausente e nunca através de symlink.
 pub(crate) fn dir_materiais_do_curso(dir_curso: &str) -> Result<PathBuf, String> {
+    dir_materiais_do_curso_com(dir_curso, true)
+}
+
+/// Pasta `Materiais da Mesa` já existente como pasta comum (sem criar):
+/// usada pelo apagar para não tocar o disco antes de validar o caminho.
+pub(crate) fn dir_materiais_do_curso_existente(dir_curso: &str) -> Result<PathBuf, String> {
+    dir_materiais_do_curso_com(dir_curso, false)
+}
+
+fn dir_materiais_do_curso_com(dir_curso: &str, criar_ausente: bool) -> Result<PathBuf, String> {
     let raiz = Path::new(dir_curso.trim());
     if !raiz.is_absolute() {
         return Err(format!(
@@ -234,12 +244,22 @@ pub(crate) fn dir_materiais_do_curso(dir_curso: &str) -> Result<PathBuf, String>
         Ok(_) => Ok(crate::caminho::canonico(&materiais).map_err(|e| {
             format!("casca_curso_material: Materiais da Mesa não resolve: {e}")
         })?),
-        Err(_) => {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if !criar_ausente {
+                return Err(format!(
+                    "casca_curso_material: {} ausente; esperado Materiais da Mesa como pasta comum existente.",
+                    materiais.display()
+                ));
+            }
             std::fs::create_dir(&materiais).map_err(|e| {
                 format!("casca_curso_material: criar {} falhou: {e}", materiais.display())
             })?;
             Ok(materiais)
         }
+        Err(e) => Err(format!(
+            "casca_curso_material: conferir {} falhou: {e}",
+            materiais.display()
+        )),
     }
 }
 
@@ -358,7 +378,7 @@ fn apagar_material_curso_em(
 ) -> Result<bool, String> {
     let dir_curso = pasta_do_curso_pelo_id(dir_host, curso_id)
         .ok_or_else(|| ERRO_CURSO_NAO_ENCONTRADO.to_string())?;
-    let dir = dir_materiais_do_curso(&dir_curso)?;
+    let dir = dir_materiais_do_curso_existente(&dir_curso)?;
     let original = Path::new(caminho);
     let meta = std::fs::symlink_metadata(original).map_err(|e| {
         format!(
@@ -429,7 +449,7 @@ mod testes {
                 .unwrap_or(0)
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        dir
+        crate::caminho::canonico(&dir).unwrap()
     }
 
     fn b64(bytes: &[u8]) -> String {
@@ -438,6 +458,31 @@ mod testes {
 
     fn escrever_config(casca: &Path, valor: serde_json::Value) {
         std::fs::write(casca.join("config.json"), valor.to_string()).unwrap();
+    }
+
+    fn retrato_pasta(dir: &Path) -> Vec<(String, bool, u64)> {
+        fn andar(base: &Path, atual: &Path, saida: &mut Vec<(String, bool, u64)>) {
+            let Ok(entradas) = std::fs::read_dir(atual) else { return; };
+            let mut itens: Vec<_> = entradas.flatten().collect();
+            itens.sort_by_key(|entrada| entrada.file_name());
+            for entrada in itens {
+                let caminho = entrada.path();
+                let relativo = caminho
+                    .strip_prefix(base)
+                    .unwrap_or(&caminho)
+                    .to_string_lossy()
+                    .into_owned();
+                let meta = std::fs::symlink_metadata(&caminho).unwrap();
+                let eh_pasta = meta.is_dir();
+                saida.push((relativo, eh_pasta, if eh_pasta { 0 } else { meta.len() }));
+                if eh_pasta {
+                    andar(base, &caminho, saida);
+                }
+            }
+        }
+        let mut saida = Vec::new();
+        andar(dir, dir, &mut saida);
+        saida
     }
 
     #[test]
@@ -570,6 +615,46 @@ mod testes {
         let erro = gravar_material_curso_em(&casca, "calc", "Aula.pdf", &b64(b"nao e pdf")).unwrap_err();
         assert!(erro.contains("%PDF-"), "{erro}");
         assert!(!curso.join("Materiais da Mesa").exists(), "validação falha antes de criar pasta");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn apagar_sem_materiais_da_mesa_recusa_sem_criar_pasta_nem_tocar_disco() {
+        let casca = dir_temporario("apagar-sem-pasta");
+        let curso = casca.join("curso");
+        let outro = casca.join("outro");
+        let outro_materiais = outro.join("Materiais da Mesa");
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::create_dir_all(&outro_materiais).unwrap();
+        let pdf = b"%PDF-1.7 fora";
+        std::fs::write(curso.join("fora.pdf"), pdf).unwrap();
+        std::fs::write(outro_materiais.join("Outro.pdf"), pdf).unwrap();
+        escrever_config(
+            &casca,
+            serde_json::json!({
+                "courses": [{"id": "calc", "name": "Cálculo", "path": curso.to_string_lossy()}]
+            }),
+        );
+        let retrato_curso = retrato_pasta(&curso);
+        let retrato_outro = retrato_pasta(&outro);
+        let alvos = [
+            curso.join("Materiais da Mesa").join("Aula.pdf"),
+            curso.join("fora.pdf"),
+            outro_materiais.join("Outro.pdf"),
+            curso.join("Materiais da Mesa"),
+        ];
+        for alvo in alvos {
+            let erro = apagar_material_curso_em(&casca, "calc", &alvo.to_string_lossy()).unwrap_err();
+            assert!(erro.contains("Materiais da Mesa"), "alvo {:?}: {erro}", alvo);
+            assert!(
+                !curso.join("Materiais da Mesa").exists(),
+                "apagar não pode criar Materiais da Mesa"
+            );
+        }
+        assert_eq!(retrato_pasta(&curso), retrato_curso, "nada mudou na pasta do curso");
+        assert_eq!(retrato_pasta(&outro), retrato_outro, "nada mudou fora do curso");
+        assert!(curso.join("fora.pdf").is_file());
+        assert!(outro_materiais.join("Outro.pdf").is_file());
         std::fs::remove_dir_all(&casca).ok();
     }
 
