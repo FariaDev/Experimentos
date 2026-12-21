@@ -49,11 +49,14 @@ pub fn autoridade_custom_canonica(uri: &Uri, esquema: &str, esperada: &str) -> b
 
 /// Posição logo depois do doctype inicial, preservando a declaração para
 /// não derrubar o documento legítimo para quirks mode; sem doctype, zero.
+/// O BOM UTF-8 (`U+FEFF`) e espaços iniciais antes do doctype são
+/// preservados antes do prelude.
 fn depois_doctype(html: &str) -> usize {
-    let inicio = html.len() - html.trim_start().len();
+    let sem_bom = html.strip_prefix('\u{feff}').unwrap_or(html);
+    let inicio = html.len() - sem_bom.trim_start().len();
     let resto = &html[inicio..];
-    let prefixo = resto.get(..10).unwrap_or("");
-    if prefixo.len() < 10 || !prefixo.eq_ignore_ascii_case("<!doctype") {
+    let prefixo = resto.get(..9).unwrap_or("");
+    if prefixo.len() < 9 || !prefixo.eq_ignore_ascii_case("<!doctype") {
         return 0;
     }
     resto.find('>').map(|fim| inicio + fim + 1).unwrap_or(0)
@@ -124,5 +127,42 @@ mod testes_protocolo_custom {
         assert!(cru.starts_with("<script data-mesa-tauri-lockdown"));
         let unicode = String::from_utf8(html_com_lockdown_tauri("áéíóúçãõ<html><body>x</body></html>")).unwrap();
         assert!(unicode.starts_with("<script data-mesa-tauri-lockdown"), "html não ASCII não pode derrubar a resposta");
+    }
+
+    #[test]
+    fn lockdown_preserva_doctype_maiusculo_espacos_e_bom_e_entra_no_inicio_sem_doctype() {
+        for (html, prefixo) in [
+            (
+                "<!DOCTYPE html><html><head><script>1</script></head></html>",
+                "<!DOCTYPE html><script data-mesa-tauri-lockdown",
+            ),
+            (
+                "  \n\t<!doctype html><html><body>x</body></html>",
+                "  \n\t<!doctype html><script data-mesa-tauri-lockdown",
+            ),
+            (
+                "\u{feff}<!DOCTYPE html><html><body>x</body></html>",
+                "\u{feff}<!DOCTYPE html><script data-mesa-tauri-lockdown",
+            ),
+            (
+                "\u{feff} \n<!doctype html><html><body>x</body></html>",
+                "\u{feff} \n<!doctype html><script data-mesa-tauri-lockdown",
+            ),
+        ] {
+            let texto = String::from_utf8(html_com_lockdown_tauri(html)).unwrap();
+            assert!(texto.starts_with(prefixo), "{html:?} -> {texto:?}");
+            let lockdown = texto.find("<script data-mesa-tauri-lockdown").unwrap();
+            assert!(texto[..lockdown].to_ascii_lowercase().ends_with("<!doctype html>"), "{html:?} -> {texto:?}");
+            assert!(lockdown < texto.find("<html>").unwrap(), "{html:?} -> {texto:?}");
+        }
+        for html in [
+            "<html><body>x</body></html>",
+            " \n\t<html><body>x</body></html>",
+            "\u{feff}<html><body>x</body></html>",
+        ] {
+            let texto = String::from_utf8(html_com_lockdown_tauri(html)).unwrap();
+            assert!(texto.starts_with("<script data-mesa-tauri-lockdown"), "{html:?} -> {texto:?}");
+            assert!(texto.find("<script data-mesa-tauri-lockdown").unwrap() < texto.find("<html>").unwrap(), "{html:?} -> {texto:?}");
+        }
     }
 }
