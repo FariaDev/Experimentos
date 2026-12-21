@@ -1,11 +1,13 @@
 // @ts-check
 /* Harness anti-loopback (G1/AT1): a parte executável aqui prova o listener
-   TCP/HTTP real em 127.0.0.1:0 com contadores separados de controle positivo
-   e vazamento, os alvos por plataforma e a política estática. A parte
-   WebView2/WebKitGTK/WKWebView roda o mesmo script contra o binário empacotado
-   no CI — os comandos estão no cabeçalho de scripts/provar-anti-loopback.mjs:
-   a sonda roda na janela auxiliar `mesa-prova` (sem a CSP mascaradora da
-   casca), exige controle positivo, zero vazamento e evidência
+   TCP/HTTP real em 127.0.0.1:0 com contadores separados de controle positivo,
+   vazamento estrito (HTTP fora do controle ou tcp-com-bytes-nao-http) e
+   tcp-sem-bytes (informativo no Windows; falha em macOS/Linux), os alvos por
+   plataforma e a política estática. A parte WebView2/WebKitGTK/WKWebView roda
+   o mesmo script contra o binário empacotado no CI — os comandos estão no
+   cabeçalho de scripts/provar-anti-loopback.mjs: a sonda roda na janela
+   auxiliar `mesa-prova` (sem a CSP mascaradora da casca), exige controle
+   positivo, zero vazamento, zero conexões de alvo em macOS/Linux e evidência
    `[anti-loopback-rust]` dos alvos sem porta. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +23,7 @@ import {
   analisarArgumentosProbe,
   exigirContadoresSondaAntiLoopback,
   exigirResultadosSondaAntiLoopback,
+  medirContadoresSondaAntiLoopback,
   sanearListenerLoopback,
   subirListenerLoopback,
   validarEstaticoAntiLoopback,
@@ -40,6 +43,14 @@ async function esperarAte(condicao, descricao) {
     if (Date.now() > limite) assert.fail(`tempo esgotado esperando ${descricao}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+}
+
+function conectarCru(porta) {
+  return new Promise((resolve, reject) => {
+    const conexao = net.connect({host: '127.0.0.1', port: porta});
+    conexao.once('connect', () => resolve(conexao));
+    conexao.once('error', reject);
+  });
 }
 
 test('anti-loopback estático: rewrite não vira loopback e CSP ficou estreita', () => {
@@ -226,6 +237,8 @@ test('anti-loopback CLI: modo estático sai 0 e modo real exige --binario', asyn
   assert.equal(saida.conexoes, 0);
   assert.equal(saida.conexoesControle, 0);
   assert.equal(saida.conexoesVazamento, 0);
+  assert.equal(saida.conexoesTcpSemBytes, 0);
+  assert.equal(saida.conexoesAlvo, 0);
   assert.deepEqual(analisarArgumentosProbe([]).estatico, true);
   assert.throws(() => analisarArgumentosProbe(['--binario']), /sem valor/);
 });
@@ -240,6 +253,9 @@ test('anti-loopback CI: script documenta o mesmo acionamento do app empacotado n
     '/controle-positivo',
     'conexoesControle >= 1',
     'conexoesVazamento == 0',
+    'conexoesTcpSemBytes',
+    'conexoesAlvo',
+    'tcp-sem-bytes',
     '[anti-loopback-rust]',
     'desk.antiLoopback fim',
   ]) {
@@ -419,16 +435,233 @@ test('anti-loopback veredito: exige controle positivo, load dos válidos, evidê
   exigirResultadosSondaAntiLoopback(validaWin, win, 'win32');
 });
 
-test('anti-loopback contadores: controle positivo obrigatório e vazamento zero', () => {
-  exigirContadoresSondaAntiLoopback({conexoesControle: 1, conexoesVazamento: 0});
-  assert.throws(
-    () => exigirContadoresSondaAntiLoopback({conexoesControle: 0, conexoesVazamento: 0}),
-    /controle positivo obrigatório/,
-  );
-  assert.throws(
-    () => exigirContadoresSondaAntiLoopback({conexoesControle: 1, conexoesVazamento: 1}),
-    /conexoesVazamento=1/,
-  );
+test('anti-loopback contadores Windows: tcp-sem-bytes é informativo, passa e imprime o contador', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    await sanearListenerLoopback(listener);
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const cru = await conectarCru(listener.porta);
+    try {
+      await esperarAte(() => listener.conexoesTcpSemBytes() === 1, 'socket aberto sem bytes como tcp-sem-bytes');
+      const contadores = medirContadoresSondaAntiLoopback(listener);
+      assert.equal(contadores.conexoesControle, 1);
+      assert.equal(contadores.conexoesVazamento, 0);
+      assert.equal(contadores.conexoesTcpSemBytes, 1);
+      assert.equal(contadores.conexoesAlvo, 1);
+      const veredito = exigirContadoresSondaAntiLoopback(contadores, 'win32');
+      assert.equal(veredito.conexoesTcpSemBytes, 1);
+      assert.match(veredito.avisoTcpSemBytes ?? '', /tcp-sem-bytes informativo no Windows.*conexoesTcpSemBytes=1/);
+      assert.ok(
+        listener.diagnosticos().some((item) => item.situacao === 'tcp-sem-bytes'
+          && !item.classificadoHttp && item.bytesRecebidos === 0),
+        'diagnóstico do socket aberto sem bytes',
+      );
+    } finally {
+      cru.destroy();
+    }
+    await esperarAte(() => listener.diagnosticos().some((item) => item.fechadoSemBytes), 'socket sem bytes fechado');
+    const fechado = medirContadoresSondaAntiLoopback(listener);
+    assert.equal(fechado.conexoesTcpSemBytes, 1);
+    const vereditoFechado = exigirContadoresSondaAntiLoopback(fechado, 'win32');
+    assert.match(vereditoFechado.avisoTcpSemBytes ?? '', /conexoesTcpSemBytes=1/);
+    const fonte = readFileSync(join(RAIZ, 'scripts/provar-anti-loopback.mjs'), 'utf8');
+    assert.ok(fonte.includes('conexoesTcpSemBytes'), 'contador tcp-sem-bytes no resultado/log do probe');
+    assert.ok(fonte.includes('avisoTcpSemBytes'), 'aviso informativo do Windows no veredito');
+  } finally {
+    await listener.fechar();
+  }
+});
+
+test('anti-loopback contadores: HTTP classificado fora do controle falha em qualquer plataforma', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    await sanearListenerLoopback(listener);
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const alvo = await fetch(`http://127.0.0.1:${listener.porta}/alvo-qualquer`, {cache: 'no-store'});
+    assert.equal(alvo.status, 200);
+    await alvo.text();
+    const contadores = medirContadoresSondaAntiLoopback(listener);
+    assert.equal(contadores.conexoesControle, 1);
+    assert.equal(contadores.conexoesVazamento, 1, 'HTTP fora de /controle-positivo é vazamento');
+    assert.equal(contadores.conexoesTcpSemBytes, 0);
+    assert.equal(contadores.conexoesAlvo, 1);
+    for (const plataforma of /** @type {NodeJS.Platform[]} */ (['win32', 'linux', 'darwin'])) {
+      assert.throws(
+        () => exigirContadoresSondaAntiLoopback(contadores, plataforma),
+        /conexoesVazamento=1/,
+        plataforma,
+      );
+    }
+    const diagnostico = listener.diagnosticos()
+      .find((item) => item.pedidos.some((pedido) => pedido.caminho === '/alvo-qualquer'));
+    assert.ok(diagnostico, 'diagnóstico do pedido fora do controle');
+    assert.equal(diagnostico.classificadoHttp, true);
+    assert.equal(diagnostico.situacao, 'http-classificado');
+  } finally {
+    await listener.fechar();
+  }
+});
+
+test('anti-loopback contadores: tcp-com-bytes-nao-http falha inclusive aberto no veredito', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    await sanearListenerLoopback(listener);
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const idsAntes = new Set(listener.diagnosticos().map((item) => item.id));
+    const cru = await conectarCru(listener.porta);
+    try {
+      cru.write('x');
+      await esperarAte(
+        () => listener.diagnosticos().some((item) => !idsAntes.has(item.id)
+          && !item.classificadoHttp && item.bytesRecebidos > 0),
+        'socket aberto com bytes crus diagnosticado',
+      );
+      const contadores = medirContadoresSondaAntiLoopback(listener);
+      assert.equal(contadores.conexoesControle, 1);
+      assert.equal(contadores.conexoesVazamento, 1, 'tcp-com-bytes-nao-http conta vazamento ainda aberto');
+      assert.equal(contadores.conexoesTcpSemBytes, 0);
+      assert.equal(contadores.conexoesAlvo, 1);
+      for (const plataforma of /** @type {NodeJS.Platform[]} */ (['win32', 'linux', 'darwin'])) {
+        assert.throws(
+          () => exigirContadoresSondaAntiLoopback(contadores, plataforma),
+          /conexoesVazamento=1/,
+          plataforma,
+        );
+      }
+    } finally {
+      cru.destroy();
+    }
+    await esperarAte(
+      () => listener.diagnosticos().some((item) => !idsAntes.has(item.id) && item.fechado && item.bytesRecebidos > 0),
+      'socket cru fechado',
+    );
+    const fechado = medirContadoresSondaAntiLoopback(listener);
+    assert.equal(fechado.conexoesVazamento, 1);
+    assert.throws(() => exigirContadoresSondaAntiLoopback(fechado, 'win32'), /conexoesVazamento=1/);
+    assert.equal(
+      listener.diagnosticos().find((item) => !idsAntes.has(item.id) && item.bytesRecebidos > 0)?.situacao,
+      'tcp-com-bytes-nao-http',
+    );
+  } finally {
+    await listener.fechar();
+  }
+});
+
+test('anti-loopback contadores: macOS/Linux falha com qualquer conexão de alvo, inclusive tcp-sem-bytes', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    await sanearListenerLoopback(listener);
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const cru = await conectarCru(listener.porta);
+    try {
+      await esperarAte(() => listener.conexoesTcpSemBytes() === 1, 'socket sem bytes como conexão de alvo');
+      const contadores = medirContadoresSondaAntiLoopback(listener);
+      assert.equal(contadores.conexoesVazamento, 0);
+      assert.equal(contadores.conexoesTcpSemBytes, 1);
+      assert.equal(contadores.conexoesAlvo, 1);
+      for (const plataforma of /** @type {NodeJS.Platform[]} */ (['darwin', 'linux'])) {
+        assert.throws(
+          () => exigirContadoresSondaAntiLoopback(contadores, plataforma),
+          /conexoesTcpSemBytes=1/,
+          plataforma,
+        );
+      }
+      assert.doesNotThrow(
+        () => exigirContadoresSondaAntiLoopback(contadores, 'win32'),
+        'no Windows o mesmo socket sem bytes é somente informativo',
+      );
+    } finally {
+      cru.destroy();
+    }
+  } finally {
+    await listener.fechar();
+  }
+});
+
+test('anti-loopback contadores: controle positivo ausente falha em qualquer plataforma', () => {
+  for (const plataforma of /** @type {NodeJS.Platform[]} */ (['darwin', 'linux', 'win32'])) {
+    assert.throws(
+      () => exigirContadoresSondaAntiLoopback({
+        conexoesControle: 0,
+        conexoesVazamento: 0,
+        conexoesTcpSemBytes: 0,
+        conexoesAlvo: 0,
+      }, plataforma),
+      /controle positivo obrigatório/,
+      plataforma,
+    );
+  }
+});
+
+test('anti-loopback sanidade: /saude zera contadores e diagnóstico pré-probe não contamina', async () => {
+  const listener = await subirListenerLoopback();
+  try {
+    const pre = await conectarCru(listener.porta);
+    try {
+      await esperarAte(() => listener.diagnosticos().length >= 1, 'conexão pré-probe diagnosticada');
+      await sanearListenerLoopback(listener);
+      assert.equal(listener.conexoes(), 0);
+      assert.equal(listener.conexoesControle(), 0);
+      assert.equal(listener.conexoesVazamento(), 0);
+      assert.equal(listener.conexoesTcpSemBytes(), 0);
+      assert.equal(listener.conexoesAlvo(), 0);
+      assert.deepEqual(listener.diagnosticos(), [], 'diagnóstico pré-probe descartado no zerar');
+    } finally {
+      pre.destroy();
+    }
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const contadores = medirContadoresSondaAntiLoopback(listener);
+    assert.equal(contadores.conexoesControle, 1);
+    assert.equal(contadores.conexoesVazamento, 0);
+    assert.equal(contadores.conexoesTcpSemBytes, 0);
+    assert.equal(contadores.conexoesAlvo, 0);
+    assert.doesNotThrow(() => exigirContadoresSondaAntiLoopback(contadores, 'linux'));
+    assert.doesNotThrow(() => exigirContadoresSondaAntiLoopback(contadores, 'win32'));
+  } finally {
+    await listener.fechar();
+  }
+});
+
+test('anti-loopback contadores: caso limpo 0 vazamento / 0 tcp-sem-bytes passa', async () => {
+  for (const plataforma of /** @type {NodeJS.Platform[]} */ (['darwin', 'linux', 'win32'])) {
+    assert.deepEqual(
+      exigirContadoresSondaAntiLoopback({
+        conexoesControle: 1,
+        conexoesVazamento: 0,
+        conexoesTcpSemBytes: 0,
+        conexoesAlvo: 0,
+      }, plataforma),
+      {conexoesTcpSemBytes: 0, avisoTcpSemBytes: null},
+      plataforma,
+    );
+  }
+  const listener = await subirListenerLoopback();
+  try {
+    await sanearListenerLoopback(listener);
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    await controle.text();
+    const contadores = medirContadoresSondaAntiLoopback(listener);
+    assert.equal(contadores.conexoesControle, 1);
+    assert.equal(contadores.conexoesVazamento, 0);
+    assert.equal(contadores.conexoesTcpSemBytes, 0);
+    assert.equal(contadores.conexoesAlvo, 0);
+    for (const plataforma of /** @type {NodeJS.Platform[]} */ (['darwin', 'linux', 'win32'])) {
+      assert.doesNotThrow(() => exigirContadoresSondaAntiLoopback(contadores, plataforma), plataforma);
+    }
+  } finally {
+    await listener.fechar();
+  }
 });
 
 test('anti-loopback entrada da janela: lê modo da query e publica pelo registrador', async () => {

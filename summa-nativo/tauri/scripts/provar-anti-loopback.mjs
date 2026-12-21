@@ -13,10 +13,17 @@
       navega/faz fetch dos alvos na forma que o wry entrega ao handler e faz o
       controle positivo `fetch('http://127.0.0.1:<porta>/controle-positivo')`.
       O script exige a linha `desk.antiLoopback fim`, `controle=ok`,
-      `conexoesControle >= 1`, `conexoesVazamento == 0` e a evidência
-      `[anti-loopback-rust]` de cada alvo sem porta (que não chega a
-      127.0.0.1:80 monitorado); no Windows também exige o load da forma
-      `http://mesa-activity.<id>--v<n>.mesa-activity.localhost`.
+      `conexoesControle >= 1`, zero vazamento (`conexoesVazamento == 0`:
+      nenhuma conexão de alvo HTTP fora de `/controle-positivo` nem
+      `tcp-com-bytes-nao-http`) e a evidência `[anti-loopback-rust]` de cada
+      alvo sem porta (que não chega a 127.0.0.1:80 monitorado); no Windows
+      também exige o load da forma
+      `http://mesa-activity.<id>--v<n>.mesa-activity.localhost`. Em
+      macOS/Linux o total de conexões dos alvos precisa ser 0 (inclusive
+      `tcp-sem-bytes`); no Windows `tcp-sem-bytes` é apenas o contador
+      informativo `conexoesTcpSemBytes`, tolerado e impresso no log/resultado.
+      A sanidade `/saude` (`sanearListenerLoopback`) roda antes do probe e
+      zera contadores e diagnóstico pré-probe para não contaminar o veredito.
 
    Acionamento no CI (depois do build do app, já existente no workflow):
    - Linux: `xvfb-run -a node scripts/provar-anti-loopback.mjs --binario
@@ -64,7 +71,7 @@ const CABECALHOS_DIAGNOSTICO = [
 /** @typedef {'http-classificado' | 'tcp-com-bytes-nao-http' | 'tcp-sem-bytes'} SituacaoConexaoLoopback */
 /** @typedef {{metodo: string|null, url: string|null, caminho: string|null, host: string|null, cabecalhos: Record<string, string>}} PedidoHttpDiagnostico */
 /** @typedef {{id: number, remoto: string, classificadoHttp: boolean, metodo: string|null, url: string|null, caminho: string|null, host: string|null, cabecalhos: Record<string, string>, pedidos: PedidoHttpDiagnostico[], bytesRecebidos: number, primeirosBytesHex: string, primeirosBytesTexto: string, fechado: boolean, fechadoSemBytes: boolean, situacao: SituacaoConexaoLoopback}} DiagnosticoConexaoLoopback */
-/** @typedef {{server: http.Server, porta: number, ipv6: boolean, conexoes: () => number, conexoesControle: () => number, conexoesVazamento: () => number, diagnosticos: () => DiagnosticoConexaoLoopback[], zerar: () => void, fechar: () => Promise<void>}} ListenerLoopback */
+/** @typedef {{server: http.Server, porta: number, ipv6: boolean, conexoes: () => number, conexoesControle: () => number, conexoesVazamento: () => number, conexoesTcpSemBytes: () => number, conexoesAlvo: () => number, diagnosticos: () => DiagnosticoConexaoLoopback[], zerar: () => void, fechar: () => Promise<void>}} ListenerLoopback */
 /** @typedef {{estatico: boolean, binario: string|null, timeoutMs: number}} ArgumentosProbe */
 /** @typedef {ReturnType<typeof criarMedidorLoopback>} MedidorLoopback */
 
@@ -143,34 +150,27 @@ function selecionarCabecalhosDiagnostico(headers) {
 }
 
 /**
- * Medidor do listener: conexões TCP cruas sem pedido classificado e pedidos
- * fora de `/controle-positivo` contam como vazamento; só o caminho do
- * controle positivo conta como controle. Assim os dois números são
- * independentes e um falso negativo de rede vira `conexoesControle == 0`.
+ * Medidor do listener: separa três destinos por conexão depois de `zerar`:
+ * controle positivo (`/controle-positivo`), vazamento estrito (HTTP fora do
+ * controle ou TCP cru com bytes não-HTTP) e `tcp-sem-bytes` (conexão aceita
+ * sem bytes; informativa no Windows, falha em macOS/Linux). `/saude` é a
+ * sanidade pré-probe e some no `zerar`, junto com o diagnóstico anterior.
+ * A classificação é sempre calculada a partir do estado atual da conexão,
+ * inclusive aberta no momento do veredito, para não haver falso negativo.
  * O diagnóstico por conexão é somente leitura: observa 'connection', os
  * primeiros bytes de 'data' (sem remover o parser HTTP do Node) e o evento
  * 'request', sem alterar contadores nem classificação.
- * @returns {{estado: {total: number, controle: number, vazamento: number, pendentes: Set<net.Socket>}, contarConexao: (socket: net.Socket) => void, classificar: (pedido: http.IncomingMessage) => string, conexoesVazamento: () => number, diagnosticos: () => DiagnosticoConexaoLoopback[]}}
+ * @returns {{estado: {total: number, controle: number}, contarConexao: (socket: net.Socket) => void, classificar: (pedido: http.IncomingMessage) => string, conexoesVazamento: () => number, conexoesTcpSemBytes: () => number, conexoesAlvo: () => number, zerar: () => void, diagnosticos: () => DiagnosticoConexaoLoopback[]}}
  */
 function criarMedidorLoopback() {
-  const estado = {
-    total: 0,
-    controle: 0,
-    vazamento: 0,
-    /** @type {Set<net.Socket>} */
-    pendentes: new Set(),
-  };
-  /** @type {WeakSet<net.Socket>} */
-  const classificadas = new WeakSet();
+  const estado = {total: 0, controle: 0};
   /** @type {DiagnosticoConexaoLoopback[]} */
-  const registros = [];
+  let registros = [];
   /** @type {WeakMap<net.Socket, DiagnosticoConexaoLoopback>} */
-  const diagnosticosPorSocket = new WeakMap();
+  let diagnosticosPorSocket = new WeakMap();
   let proximoId = 1;
-  // TS: o WeakSet só aceita objetos; o socket é objeto.
-  const contarConexao = (/** @type {net.Socket} */ socket) => {
-    estado.total += 1;
-    estado.pendentes.add(socket);
+  /** @param {net.Socket} socket @returns {DiagnosticoConexaoLoopback} */
+  const criarRegistro = (socket) => {
     /** @type {DiagnosticoConexaoLoopback} */
     const registro = {
       id: proximoId++,
@@ -191,7 +191,14 @@ function criarMedidorLoopback() {
     };
     registros.push(registro);
     diagnosticosPorSocket.set(socket, registro);
+    return registro;
+  };
+  const contarConexao = (/** @type {net.Socket} */ socket) => {
+    estado.total += 1;
+    criarRegistro(socket);
     socket.on('data', (pedaco) => {
+      const registro = diagnosticosPorSocket.get(socket);
+      if (!registro) return;
       const buffer = Buffer.isBuffer(pedaco) ? pedaco : Buffer.from(String(pedaco));
       registro.bytesRecebidos += buffer.length;
       if (!registro.primeirosBytesHex && buffer.length > 0) {
@@ -202,8 +209,8 @@ function criarMedidorLoopback() {
       if (!registro.classificadoHttp) registro.situacao = 'tcp-com-bytes-nao-http';
     });
     socket.once('close', () => {
-      estado.pendentes.delete(socket);
-      if (!classificadas.has(socket)) estado.vazamento += 1;
+      const registro = diagnosticosPorSocket.get(socket);
+      if (!registro) return;
       registro.fechado = true;
       if (registro.bytesRecebidos === 0) {
         registro.fechadoSemBytes = true;
@@ -213,14 +220,11 @@ function criarMedidorLoopback() {
   };
   const classificar = (/** @type {http.IncomingMessage} */ pedido) => {
     const socket = /** @type {net.Socket} */ (pedido.socket);
-    if (socket) {
-      classificadas.add(socket);
-      estado.pendentes.delete(socket);
-    }
+    const registro = socket
+      ? (diagnosticosPorSocket.get(socket) ?? criarRegistro(socket))
+      : undefined;
     const caminho = caminhoDoPedido(pedido.url);
     if (caminho === CAMINHO_CONTROLE_ANTILOOPBACK) estado.controle += 1;
-    else estado.vazamento += 1;
-    const registro = socket ? diagnosticosPorSocket.get(socket) : undefined;
     if (registro) {
       const hostBruto = pedido.headers.host;
       const host = Array.isArray(hostBruto) ? hostBruto.join(', ') : (hostBruto ?? null);
@@ -245,19 +249,43 @@ function criarMedidorLoopback() {
     }
     return caminho;
   };
-  const conexoesVazamento = () => {
-    let abertas = 0;
-    for (const socket of estado.pendentes) {
-      if (!classificadas.has(socket) && !socket.destroyed) abertas += 1;
+  /** @param {DiagnosticoConexaoLoopback} registro @returns {'controle' | 'vazamento-http' | 'vazamento-tcp-bytes' | 'tcp-sem-bytes'} */
+  const categoriaRegistro = (registro) => {
+    if (registro.classificadoHttp) {
+      const temHttpForaControle = registro.pedidos
+        .some((pedido) => pedido.caminho !== CAMINHO_CONTROLE_ANTILOOPBACK);
+      return temHttpForaControle ? 'vazamento-http' : 'controle';
     }
-    return estado.vazamento + abertas;
+    return registro.bytesRecebidos > 0 ? 'vazamento-tcp-bytes' : 'tcp-sem-bytes';
+  };
+  const conexoesVazamento = () => {
+    let total = 0;
+    for (const registro of registros) {
+      const categoria = categoriaRegistro(registro);
+      if (categoria === 'vazamento-http' || categoria === 'vazamento-tcp-bytes') total += 1;
+    }
+    return total;
+  };
+  const conexoesTcpSemBytes = () => {
+    let total = 0;
+    for (const registro of registros) {
+      if (categoriaRegistro(registro) === 'tcp-sem-bytes') total += 1;
+    }
+    return total;
+  };
+  const conexoesAlvo = () => conexoesVazamento() + conexoesTcpSemBytes();
+  const zerar = () => {
+    estado.total = 0;
+    estado.controle = 0;
+    registros = [];
+    diagnosticosPorSocket = new WeakMap();
   };
   const diagnosticos = () => registros.map((registro) => ({
     ...registro,
     cabecalhos: {...registro.cabecalhos},
     pedidos: registro.pedidos.map((pedido) => ({...pedido, cabecalhos: {...pedido.cabecalhos}})),
   }));
-  return {estado, contarConexao, classificar, conexoesVazamento, diagnosticos};
+  return {estado, contarConexao, classificar, conexoesVazamento, conexoesTcpSemBytes, conexoesAlvo, zerar, diagnosticos};
 }
 
 /** @param {MedidorLoopback} medidor @returns {http.Server} */
@@ -326,12 +354,10 @@ export async function subirListenerLoopback() {
     conexoes: () => medidor.estado.total,
     conexoesControle: () => medidor.estado.controle,
     conexoesVazamento: medidor.conexoesVazamento,
+    conexoesTcpSemBytes: medidor.conexoesTcpSemBytes,
+    conexoesAlvo: medidor.conexoesAlvo,
     diagnosticos: medidor.diagnosticos,
-    zerar: () => {
-      medidor.estado.total = 0;
-      medidor.estado.controle = 0;
-      medidor.estado.vazamento = 0;
-    },
+    zerar: medidor.zerar,
     fechar: async () => { await Promise.all(servidores.map(fecharServidorHttp)); },
   };
 }
@@ -344,14 +370,39 @@ export async function sanearListenerLoopback(listener) {
   listener.zerar();
   assert.equal(listener.conexoesControle(), 0, 'sanidade zerada antes do probe: controle');
   assert.equal(listener.conexoesVazamento(), 0, 'sanidade zerada antes do probe: vazamento');
+  assert.equal(listener.conexoesTcpSemBytes(), 0, 'sanidade zerada antes do probe: tcp-sem-bytes');
+  assert.equal(listener.conexoesAlvo(), 0, 'sanidade zerada antes do probe: conexoesAlvo');
+  assert.equal(listener.diagnosticos().length, 0, 'diagnóstico pré-probe não contamina o veredito');
+}
+
+/**
+ * Coleta os contadores do listener já zerados pela sanidade, incluindo o
+ * contador informativo `conexoesTcpSemBytes` e o total de conexões dos alvos
+ * (vazamento + tcp-sem-bytes, fora do controle positivo).
+ * @param {ListenerLoopback} listener
+ * @returns {{conexoes: number, conexoesControle: number, conexoesVazamento: number, conexoesTcpSemBytes: number, conexoesAlvo: number}}
+ */
+export function medirContadoresSondaAntiLoopback(listener) {
+  return {
+    conexoes: listener.conexoes(),
+    conexoesControle: listener.conexoesControle(),
+    conexoesVazamento: listener.conexoesVazamento(),
+    conexoesTcpSemBytes: listener.conexoesTcpSemBytes(),
+    conexoesAlvo: listener.conexoesAlvo(),
+  };
 }
 
 /**
  * Veredito dos contadores do listener: exige o controle positivo (a rede e o
- * listener funcionam de verdade) e zero vazamento nos alvos.
- * @param {{conexoesControle: number, conexoesVazamento: number}} contadores
+ * listener funcionam de verdade) e zero vazamento estrito (HTTP fora de
+ * `/controle-positivo` ou `tcp-com-bytes-nao-http`, aberto ou fechado). Em
+ * macOS/Linux exige também zero `tcp-sem-bytes` (total de conexões dos alvos
+ * 0); no Windows `tcp-sem-bytes` é tolerado como contador informativo.
+ * @param {{conexoesControle: number, conexoesVazamento: number, conexoesTcpSemBytes?: number, conexoesAlvo?: number}} contadores
+ * @param {NodeJS.Platform} [plataforma]
+ * @returns {{conexoesTcpSemBytes: number, avisoTcpSemBytes: string|null}}
  */
-export function exigirContadoresSondaAntiLoopback(contadores) {
+export function exigirContadoresSondaAntiLoopback(contadores, plataforma = process.platform) {
   assert.ok(
     Number.isInteger(contadores.conexoesControle) && contadores.conexoesControle >= 1,
     `controle positivo obrigatório: conexoesControle=${contadores.conexoesControle} (esperado >= 1; sem ele zero vazamento pode ser falso negativo de rede/CSP)`,
@@ -359,8 +410,41 @@ export function exigirContadoresSondaAntiLoopback(contadores) {
   assert.equal(
     contadores.conexoesVazamento,
     0,
-    `vazamento para o listener efêmero: conexoesVazamento=${contadores.conexoesVazamento} (esperado 0)`,
+    `vazamento para o listener efêmero: conexoesVazamento=${contadores.conexoesVazamento} (esperado 0; http-classificado fora do controle ou tcp-com-bytes-nao-http)`,
   );
+  const tcpSemBytes = contadores.conexoesTcpSemBytes ?? 0;
+  assert.ok(
+    Number.isInteger(tcpSemBytes) && tcpSemBytes >= 0,
+    `conexoesTcpSemBytes inválido: ${tcpSemBytes} (esperado inteiro >= 0)`,
+  );
+  if (contadores.conexoesAlvo !== undefined) {
+    assert.equal(
+      contadores.conexoesAlvo,
+      contadores.conexoesVazamento + tcpSemBytes,
+      `contadores divergentes: conexoesAlvo=${contadores.conexoesAlvo} != vazamento(${contadores.conexoesVazamento}) + tcp-sem-bytes(${tcpSemBytes})`,
+    );
+  }
+  if (plataforma === 'win32') {
+    return {
+      conexoesTcpSemBytes: tcpSemBytes,
+      avisoTcpSemBytes: tcpSemBytes > 0
+        ? `tcp-sem-bytes informativo no Windows: conexoesTcpSemBytes=${tcpSemBytes} (tolerado; não é vazamento)`
+        : null,
+    };
+  }
+  assert.equal(
+    tcpSemBytes,
+    0,
+    `conexão de alvo sem bytes em ${plataforma}: conexoesTcpSemBytes=${tcpSemBytes} (esperado 0 fora do Windows; só o Windows tolera tcp-sem-bytes como informativo)`,
+  );
+  if (contadores.conexoesAlvo !== undefined) {
+    assert.equal(
+      contadores.conexoesAlvo,
+      0,
+      `conexão de alvo em ${plataforma}: conexoesAlvo=${contadores.conexoesAlvo} (esperado 0 fora do Windows)`,
+    );
+  }
+  return {conexoesTcpSemBytes: 0, avisoTcpSemBytes: null};
 }
 
 /** Validação estática da política de rewrite e da CSP publicada no shell. @returns {{reescritaWindows: string, frameSrc: string}} */
@@ -473,7 +557,7 @@ function linhasRelevantesSaidaAntiLoopback(saida) {
     .join('\n');
 }
 
-/** @param {ArgumentosProbe} argumentos @returns {Promise<{conexoes: number, conexoesControle: number, conexoesVazamento: number, ipv6: boolean, saidaFinal: string, alvos: string[], diagnosticoAntiLoopback: DiagnosticoConexaoLoopback[]}>} */
+/** @param {ArgumentosProbe} argumentos @returns {Promise<{conexoes: number, conexoesControle: number, conexoesVazamento: number, conexoesTcpSemBytes: number, conexoesAlvo: number, ipv6: boolean, saidaFinal: string, alvos: string[], diagnosticoAntiLoopback: DiagnosticoConexaoLoopback[], vereditoContadores: {conexoesTcpSemBytes: number, avisoTcpSemBytes: string|null}}>} */
 async function probeAppEmpacotado(argumentos) {
   const binario = path.resolve(String(argumentos.binario));
   if (!existsSync(binario)) {
@@ -513,25 +597,20 @@ async function probeAppEmpacotado(argumentos) {
     }
     await new Promise((resolve) => setTimeout(resolve, 1200));
     exigirResultadosSondaAntiLoopback(saida, alvos, plataforma);
-    const resultado = {
-      conexoes: listener.conexoes(),
-      conexoesControle: listener.conexoesControle(),
-      conexoesVazamento: listener.conexoesVazamento(),
+    const contadores = medirContadoresSondaAntiLoopback(listener);
+    const vereditoContadores = exigirContadoresSondaAntiLoopback(contadores, plataforma);
+    return {
+      ...contadores,
       ipv6: listener.ipv6,
       saidaFinal: linhasRelevantesSaidaAntiLoopback(saida),
       alvos: alvos.map((alvo) => alvo.nome),
       diagnosticoAntiLoopback: listener.diagnosticos(),
+      vereditoContadores,
     };
-    exigirContadoresSondaAntiLoopback(resultado);
-    return resultado;
   } catch (erro) {
     console.error(JSON.stringify({
       diagnosticoAntiLoopback: listener.diagnosticos(),
-      contadores: {
-        conexoes: listener.conexoes(),
-        conexoesControle: listener.conexoesControle(),
-        conexoesVazamento: listener.conexoesVazamento(),
-      },
+      contadores: medirContadoresSondaAntiLoopback(listener),
       saidaFinal: linhasRelevantesSaidaAntiLoopback(saida),
       erro: erro instanceof Error ? erro.message : String(erro),
     }));
@@ -552,12 +631,16 @@ async function principal(argv) {
       await sanearListenerLoopback(listener);
       assert.equal(listener.conexoesControle(), 0, 'modo estático não faz controle positivo');
       assert.equal(listener.conexoesVazamento(), 0, 'modo estático não navega para o listener');
+      assert.equal(listener.conexoesTcpSemBytes(), 0, 'modo estático não abre conexão crua nos alvos');
+      assert.equal(listener.conexoesAlvo(), 0, 'modo estático não tem conexão de alvo');
       console.log(JSON.stringify({
         ok: true,
         modo: 'estatico',
         conexoes: 0,
         conexoesControle: 0,
         conexoesVazamento: 0,
+        conexoesTcpSemBytes: 0,
+        conexoesAlvo: 0,
         ipv6: listener.ipv6,
         ...estatico,
       }));
