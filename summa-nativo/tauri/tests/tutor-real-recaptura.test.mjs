@@ -411,9 +411,249 @@ test('apoio do erro do OpenCode ausente: constantes reais, frações e esperarEr
   assert.equal(chamadas.length, 1, 'espera uma condição só');
   assert.equal(chamadas[0].tempo, 30000, 'timeout 30000');
   for (const termo of ['#tutor-state', "dataset.state !== 'error'", apoio.TEXTO_ERRO_TUTOR,
-    apoio.TEXTO_OPENCODE_NAO_INSTALADO, ...apoio.BOTOES_ERRO_OPENCODE.flatMap((b) => [b.id, b.texto, b.title])]) {
+    apoio.TEXTO_OPENCODE_NAO_INSTALADO, 'data-tip',
+    ...apoio.BOTOES_ERRO_OPENCODE.flatMap((b) => [b.id, b.texto, b.title])]) {
     assert.ok(chamadas[0].expressao.includes(termo), `expressão cita ${JSON.stringify(termo)}`);
   }
+});
+
+test('esperarErroOpenCodeFiel: fallback title ?? data-tip aceita dica efetiva e mantém recusas de id/texto/title', async () => {
+  const apoio = await import('../scripts/par-telas/tutor-apoio.mjs');
+  let expressao = '';
+  const cdp = {esperar: async (rotulo, expr, tempo) => { expressao = expr; assert.equal(tempo, 30000); }};
+  await apoio.esperarErroOpenCodeFiel(cdp);
+  assert.equal(typeof expressao, 'string', 'esperarErroOpenCodeFiel passa uma expressão ao CDP');
+  assert.match(expressao, /getAttribute\(['"]title['"]\)\s*\?\?[^;\n]*getAttribute\(['"]data-tip['"]\)/,
+    'expressão usa fallback title ?? data-tip');
+
+  const avaliar = (documento) => new Function('document', `return (${expressao});`)(documento);
+  const documentoCom = (config = {}) => {
+    const bloco = {
+      hidden: config.hidden ?? false,
+      dataset: {state: config.state ?? 'error'},
+      textContent: config.texto ?? `${apoio.TEXTO_ERRO_TUTOR} ${apoio.TEXTO_OPENCODE_NAO_INSTALADO}`,
+      botoes: apoio.BOTOES_ERRO_OPENCODE.map((b) => ({
+        id: config.idDe?.[b.id] ?? b.id,
+        textContent: config.textoDe?.[b.id] ?? b.texto,
+        attrs: {...(config.attrsDe?.[b.id] ?? {title: b.title})},
+        getAttribute(nome) {
+          return Object.prototype.hasOwnProperty.call(this.attrs, nome) ? this.attrs[nome] : null;
+        },
+      })),
+      querySelector(sel) {
+        const m = /^button#(.+)$/.exec(sel);
+        if (!m) return null;
+        return this.botoes.find((b) => b.id === m[1]) ?? null;
+      },
+    };
+    return {querySelector: (sel) => (sel === '#tutor-state' && !config.semBloco ? bloco : null)};
+  };
+
+  const idLog = 'state-log';
+  const tituloLog = apoio.BOTOES_ERRO_OPENCODE.find((b) => b.id === idLog).title;
+  assert.equal(avaliar(documentoCom()), true, 'title correto nos 3 botões é aceito');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: Object.fromEntries(apoio.BOTOES_ERRO_OPENCODE.map((b) => [b.id, {'data-tip': b.title}])),
+  })), true, 'title ausente com data-tip correto é aceito (dica efetiva)');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {'data-tip': tituloLog}},
+  })), true, 'fallback vale por botão: um com data-tip e os demais com title');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {title: 'Outro título'}},
+  })), false, 'title errado continua recusado');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {title: 'Outro título', 'data-tip': tituloLog}},
+  })), false, 'title errado não é mascarado pelo data-tip correto (?? não é ||)');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {'data-tip': 'Outro título'}},
+  })), false, 'data-tip errado com title ausente é recusado');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {}},
+  })), false, 'sem title e sem data-tip é recusado');
+  assert.equal(avaliar(documentoCom({
+    attrsDe: {[idLog]: {title: '', 'data-tip': tituloLog}},
+  })), false, 'title vazio não cai no data-tip (?? só cai em null/undefined)');
+  assert.equal(avaliar(documentoCom({
+    textoDe: {[idLog]: 'Outro texto'},
+  })), false, 'texto errado continua recusado');
+  assert.equal(avaliar(documentoCom({
+    idDe: {[idLog]: 'state-log-outro'},
+  })), false, 'id errado/ausente continua recusado');
+  assert.equal(avaliar(documentoCom({
+    texto: apoio.TEXTO_ERRO_TUTOR,
+  })), false, 'ausência do texto do motivo é recusada');
+  assert.equal(avaliar(documentoCom({
+    texto: apoio.TEXTO_OPENCODE_NAO_INSTALADO,
+  })), false, 'ausência do texto lead é recusada');
+  assert.equal(avaliar(documentoCom({state: 'off'})), false, 'dataset.state diferente de error é recusado');
+  assert.equal(avaliar(documentoCom({hidden: true})), false, 'bloco oculto é recusado');
+  assert.equal(avaliar(documentoCom({semBloco: true})), false, 'bloco #tutor-state ausente é recusado');
+});
+
+test('tutor-desligado-ligar: fiel desfoca activeElement dentro de #tutor-state, restaura title e aguarda 100 ms antes do despejo; porte intacto', async () => {
+  const apoio = await import('../scripts/par-telas/tutor-apoio.mjs');
+  const def = TELAS['tutor-desligado-ligar'];
+  assert.ok(def, 'tela tutor-desligado-ligar ausente');
+  assert.deepEqual(def.porte, {
+    ops: ['activate', 'click', apoio.FRACAO_CONECTAR.x, apoio.FRACAO_CONECTAR.y, 'wait', '1500'],
+  }, 'porte inalterado: activate + click em #connect + wait 1500');
+
+  const eventos = [];
+  const janela = {Date};
+  let fase = 'desligado';
+  let botaoFoco = null;
+
+  class BotaoSimulado {
+    constructor(id, texto, attrs, blocoDono) {
+      this.id = id;
+      this.textContent = texto;
+      this.attrs = {...attrs};
+      this.bloco = blocoDono;
+      this.offsetWidth = 40;
+      this.offsetHeight = 20;
+      this.visibility = 'visible';
+    }
+    getAttribute(nome) { return Object.prototype.hasOwnProperty.call(this.attrs, nome) ? this.attrs[nome] : null; }
+    setAttribute(nome, valor) { this.attrs[nome] = String(valor); }
+    removeAttribute(nome) { delete this.attrs[nome]; }
+    hasAttribute(nome) { return Object.prototype.hasOwnProperty.call(this.attrs, nome); }
+    getBoundingClientRect() { return {left: 10, top: 20, width: 40, height: 20}; }
+    closest(sel) { return sel === '#tutor-state' && this.bloco ? this.bloco : null; }
+    blur() {
+      eventos.push(`blur:${this.id}`);
+      /* tooltip.mjs: focusout → onLeave → reset → restoreTitle (síncrono). */
+      if (this.hasAttribute('data-tip') && !this.hasAttribute('title')) {
+        this.setAttribute('title', this.getAttribute('data-tip'));
+      }
+      this.removeAttribute('data-tip');
+      if (documento.activeElement === this) documento.activeElement = null;
+    }
+  }
+
+  class BlocoSimulado {
+    constructor() {
+      this.hidden = false;
+      this.dataset = {state: 'off'};
+      this.texto = '';
+      this.botoes = [];
+    }
+    get textContent() { return this.texto; }
+    querySelector(sel) {
+      const m = /^button#(.+)$/.exec(sel);
+      if (m) return this.botoes.find((b) => b.id === m[1]) ?? null;
+      if (sel === 'button') return this.botoes[0] ?? null;
+      return null;
+    }
+    querySelectorAll(sel) { return sel === 'button' ? this.botoes : []; }
+  }
+
+  const bloco = new BlocoSimulado();
+  const connect = new BotaoSimulado('connect', 'Chamar o tutor', {title: 'Liga o tutor desta sessão'}, bloco);
+  bloco.texto = `${apoio.TEXTO_DESLIGADO} Chame-o quando precisar.`;
+  bloco.botoes = [connect];
+  const documento = {
+    activeElement: null,
+    querySelector(sel) { return sel === '#tutor-state' ? bloco : null; },
+    querySelectorAll(sel) { return sel === '#connect' && fase === 'desligado' ? [connect] : []; },
+  };
+
+  const executar = (expr) => new Function('document', 'window', 'getComputedStyle', `return (${expr});`)(
+    documento, janela, (el) => ({visibility: el.visibility || 'visible'}));
+  const expressoes = [];
+  const chamadasEspera = [];
+  let snapshotErro = null;
+  const cdp = {
+    async avaliar(expr) {
+      expressoes.push(expr);
+      return executar(expr);
+    },
+    async esperar(rotulo, expr, tempo) {
+      eventos.push(`esperar:${rotulo}`);
+      if (rotulo.includes('erro do OpenCode')) {
+        snapshotErro = bloco.botoes.map((b) => ({
+          id: b.id, title: b.getAttribute('title'), tip: b.getAttribute('data-tip'),
+        }));
+      }
+      const ok = executar(expr);
+      chamadasEspera.push({rotulo, tempo, ok});
+      if (!ok) throw new Error(`espera simulada falhou (recebido: false; esperado: true): ${rotulo}`);
+      return true;
+    },
+    async enviar(metodo, params) {
+      eventos.push(`enviar:${params.type || metodo}`);
+      if (metodo === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') {
+        fase = 'erro';
+        bloco.dataset.state = 'error';
+        bloco.texto = `${apoio.TEXTO_ERRO_TUTOR} ${apoio.TEXTO_OPENCODE_NAO_INSTALADO}`;
+        bloco.botoes = apoio.BOTOES_ERRO_OPENCODE.map((b) =>
+          new BotaoSimulado(b.id, b.texto, {title: b.title}, bloco));
+        botaoFoco = bloco.botoes[0];
+        /* paintTutorState foca um botão; tooltip.arm move title → data-tip. */
+        const title = botaoFoco.getAttribute('title');
+        botaoFoco.removeAttribute('title');
+        botaoFoco.setAttribute('data-tip', title);
+        documento.activeElement = botaoFoco;
+        eventos.push(`foco:${botaoFoco.id}`);
+      }
+      return true;
+    },
+  };
+
+  const espera = [];
+  let aguardouDepoisDoTimer = false;
+  const aguardar = async (ms) => {
+    eventos.push(`aguardar:inicio:${ms}`);
+    espera.push({
+      ms,
+      snapshot: bloco.botoes.map((b) => ({
+        id: b.id, title: b.getAttribute('title'), tip: b.getAttribute('data-tip'),
+      })),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    aguardouDepoisDoTimer = true;
+    eventos.push(`aguardar:fim:${ms}`);
+  };
+  await def.fiel({cdp, aguardar});
+
+  assert.equal(chamadasEspera.length, 2, 'fiel espera estado desligado e depois erro do OpenCode');
+  assert.deepEqual(chamadasEspera.map((c) => [c.tempo, c.ok]), [[30000, true], [30000, true]],
+    'as duas esperas usam timeout 30000 e passam no DOM simulado');
+  assert.ok(snapshotErro, 'espera do erro consultou o DOM');
+  assert.equal(snapshotErro.find((b) => b.id === botaoFoco.id).title, null,
+    'botão focado estava sem title (arm do tooltip)');
+  assert.equal(snapshotErro.find((b) => b.id === botaoFoco.id).tip,
+    apoio.BOTOES_ERRO_OPENCODE.find((b) => b.id === botaoFoco.id).title,
+    'botão focado estava com o title em data-tip (arm do tooltip)');
+  for (const esperado of apoio.BOTOES_ERRO_OPENCODE) {
+    assert.ok(snapshotErro.some((b) => b.id === esperado.id), `snapshot do erro contém #${esperado.id}`);
+  }
+
+  const exprBlur = expressoes.find((e) => e.includes('document.activeElement'));
+  assert.ok(exprBlur, 'fiel avalia expressão de blur do activeElement');
+  assert.match(exprBlur, /closest\(['"]#tutor-state['"]\)/, 'blur restrito a #tutor-state');
+  assert.match(exprBlur, /\.blur\(\)/, 'blur() chamado no activeElement');
+  assert.ok(eventos.indexOf(`blur:${botaoFoco.id}`) > eventos.findIndex((e) => e.startsWith('esperar:estado de erro')),
+    'blur acontece depois da espera do erro');
+  assert.ok(eventos.indexOf('aguardar:inicio:100') > eventos.indexOf(`blur:${botaoFoco.id}`),
+    'aguarda depois do blur, antes do despejo');
+  assert.equal(aguardouDepoisDoTimer, true, 'fiel aguarda a conclusão do aguardar(100) antes de retornar');
+  assert.equal(eventos.at(-1), 'aguardar:fim:100', 'aguardar(100) é a última etapa do fiel');
+  assert.equal(espera.length, 1, 'um único aguardar no fiel');
+  assert.equal(espera[0].ms, 100, 'espera 100 ms antes do despejo');
+  for (const esperado of apoio.BOTOES_ERRO_OPENCODE) {
+    const antesDoDespejo = espera[0].snapshot.find((b) => b.id === esperado.id);
+    assert.equal(antesDoDespejo.title, esperado.title, `#${esperado.id}: title restaurado antes do despejo`);
+    assert.equal(antesDoDespejo.tip, null, `#${esperado.id}: sem data-tip antes do despejo`);
+  }
+
+  let blursFora = 0;
+  const fora = {closest: () => null, blur: () => { blursFora += 1; }};
+  const executarBlur = (ativo) => new Function('document', `return (${exprBlur});`)({activeElement: ativo});
+  assert.equal(executarBlur(fora), true, 'expressão de blur devolve true com ativo fora');
+  assert.equal(blursFora, 0, 'activeElement fora de #tutor-state não é desfocado');
+  assert.equal(executarBlur(null), true, 'sem activeElement não lança');
+  assert.equal(executarBlur({}), true, 'activeElement sem closest não lança');
+  assert.equal(blursFora, 0, 'nenhum blur fora de #tutor-state');
 });
 
 function linha(caminho, tag, texto = '', attrs = {}) {
