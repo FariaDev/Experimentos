@@ -813,6 +813,178 @@ function ehPopupMenuX11(id) {
   }
 }
 
+/* Sonda de fora se o menu GTK detém o grab de teclado: XGrabKeyboard na
+   raiz devolve AlreadyGrabbed(1) quando outro cliente já tem o grab; se
+   devolver GrabSuccess(0), desfaz na hora com XUngrabKeyboard para nunca
+   deixar o grab preso (e trata como ainda não pronto). */
+const PY_SONDAR_GRAB_TECLADO = [
+  'import ctypes, json',
+  'lib = ctypes.CDLL("libX11.so.6")',
+  'lib.XOpenDisplay.argtypes = [ctypes.c_char_p]',
+  'lib.XOpenDisplay.restype = ctypes.c_void_p',
+  'lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]',
+  'lib.XDefaultRootWindow.restype = ctypes.c_ulong',
+  'lib.XGrabKeyboard.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]',
+  'lib.XGrabKeyboard.restype = ctypes.c_int',
+  'lib.XUngrabKeyboard.argtypes = [ctypes.c_void_p, ctypes.c_ulong]',
+  'lib.XUngrabKeyboard.restype = ctypes.c_int',
+  'lib.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]',
+  'lib.XSync.restype = ctypes.c_int',
+  'lib.XCloseDisplay.argtypes = [ctypes.c_void_p]',
+  'lib.XCloseDisplay.restype = ctypes.c_int',
+  'd = lib.XOpenDisplay(None)',
+  'if not d:',
+  '    print(json.dumps({"status": -1, "nome": "XOpenDisplayNulo"}))',
+  '    raise SystemExit(0)',
+  'raiz = lib.XDefaultRootWindow(d)',
+  'status = lib.XGrabKeyboard(d, raiz, 0, 1, 1, 0)',
+  'if status == 0:',
+  '    lib.XUngrabKeyboard(d, 0)',
+  'lib.XSync(d, 0)',
+  'lib.XCloseDisplay(d)',
+  'nomes = {0: "GrabSuccess", 1: "AlreadyGrabbed", 2: "GrabInvalidTime", 3: "GrabNotViewable", 4: "GrabFrozen"}',
+  'print(json.dumps({"status": status, "nome": nomes.get(status, "Desconhecido")}))',
+].join('\n');
+
+/** @returns {{pronto: boolean, status: number | string, nome: string}} */
+function sondarGrabTeclado() {
+  try {
+    const saida = execFileSync('python3', ['-c', PY_SONDAR_GRAB_TECLADO], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const bruto = JSON.parse(saida);
+    const status = typeof bruto?.status === 'number' ? bruto.status : 'formato';
+    return {
+      pronto: status === 1,
+      status,
+      nome: typeof bruto?.nome === 'string' ? bruto.nome : 'formatoInesperado',
+    };
+  } catch (falha) {
+    return {
+      pronto: false,
+      status: 'erro',
+      nome: String(falha instanceof Error ? falha.message : falha).slice(0, 200),
+    };
+  }
+}
+
+/** @returns {string} */
+function lerFocoX11() {
+  try {
+    return xdotool(['getwindowfocus']).trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Prontidão real do popup nativo do ≡ para receber Ctrl+R: janela ainda
+ * existente entre as visíveis do pid, Map State IsViewable (xwininfo) e grab
+ * de teclado ativo de outro cliente (o menu GTK, via AlreadyGrabbed),
+ * confirmados em 2 verificações consecutivas separadas por ~100 ms. Tem
+ * limite próprio (3000 ms), separado dos 5000 ms do marcador de recarga.
+ * @param {number} pid
+ * @param {string} rotulo
+ * @param {number} [limiteMs]
+ * @returns {Promise<{id: string, geometria: GeometriaJanela, grab: {pronto: boolean, status: number | string, nome: string}, verificacoes: number}>}
+ */
+async function aguardarPopupPronto(pid, rotulo, limiteMs = 3000) {
+  const limite = Date.now() + limiteMs;
+  let consecutivas = 0;
+  /** @type {{popup: string | null, mapState: string | null, grab: string | null, foco: string}} */
+  let ultimo = {popup: null, mapState: null, grab: null, foco: lerFocoX11()};
+  while (Date.now() < limite) {
+    const ids = procurarJanelasVisiveis(pid).filter(ehPopupMenuX11);
+    /** @type {string | null} */
+    let id = null;
+    /** @type {GeometriaJanela | null} */
+    let geometria = null;
+    let mapState = null;
+    for (const candidato of ids) {
+      try {
+        const lida = lerGeometriaDaJanela(candidato);
+        mapState = lida.mapState;
+        if (lida.mapState === 'IsViewable') {
+          id = normalizarIdX11(candidato);
+          geometria = lida;
+          break;
+        }
+      } catch {
+        /* janela sumiu durante a leitura */
+      }
+    }
+    if (!id || !geometria) {
+      consecutivas = 0;
+      ultimo = {popup: null, mapState, grab: null, foco: lerFocoX11()};
+      await esperar(100);
+      continue;
+    }
+    const grab = sondarGrabTeclado();
+    const foco = lerFocoX11();
+    ultimo = {popup: id, mapState: geometria.mapState, grab: `${grab.nome}(${String(grab.status)})`, foco};
+    if (!grab.pronto) {
+      consecutivas = 0;
+      await esperar(100);
+      continue;
+    }
+    const aindaExiste = procurarJanelasVisiveis(pid).filter(ehPopupMenuX11)
+      .some((outro) => normalizarIdX11(outro) === id);
+    if (!aindaExiste) {
+      consecutivas = 0;
+      await esperar(100);
+      continue;
+    }
+    consecutivas += 1;
+    if (consecutivas >= 2) return {id, geometria, grab, verificacoes: consecutivas};
+    await esperar(100);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt: popup nativo do ≡ (${rotulo}) não ficou pronto para Ctrl+R em ${limiteMs} ms; recebido último estado ${JSON.stringify(ultimo)}; esperado janela IsViewable + grab de teclado ativo (AlreadyGrabbed) em 2 verificações consecutivas.`);
+}
+
+/**
+ * Diagnóstico para falha na sequência pós-boot do Ctrl+R (prontidão do popup
+ * ou timeout do marcador): janelas visíveis do pid com Map State/geometria,
+ * árvore X, foco, status do grab, cauda do desk.log e do log do app.
+ * @param {number} pid
+ * @param {() => string} lerLogApp
+ * @param {string} runtime
+ * @returns {string}
+ */
+function diagnosticarRecargaComMenu(pid, lerLogApp, runtime) {
+  /** @type {string[]} */
+  const partes = [];
+  const janelas = procurarJanelasVisiveis(pid).map((id) => {
+    let geometria;
+    try {
+      geometria = lerGeometriaDaJanela(normalizarIdX11(id));
+    } catch (falha) {
+      geometria = {erro: String(falha instanceof Error ? falha.message : falha).slice(0, 200)};
+    }
+    return {id: normalizarIdX11(id), popup: ehPopupMenuX11(id), geometria};
+  });
+  partes.push(`janelasVisiveis=${JSON.stringify(janelas)}`);
+  partes.push(`focoX=${JSON.stringify(lerFocoX11())}`);
+  partes.push(`grabTeclado=${JSON.stringify(sondarGrabTeclado())}`);
+  let arvoreX = '';
+  try {
+    arvoreX = execFileSync('xwininfo', ['-root', '-tree'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    }).slice(0, 900);
+  } catch { /* só diagnóstico */ }
+  partes.push(`arvoreX=${JSON.stringify(arvoreX)}`);
+  let deskLog = '';
+  try {
+    deskLog = lerDeskLog(runtime);
+  } catch { /* só diagnóstico */ }
+  partes.push(`deskLogTail=${JSON.stringify(deskLog.slice(-1200))}`);
+  let appLog = '';
+  try {
+    appLog = lerLogApp();
+  } catch { /* só diagnóstico */ }
+  partes.push(`appLogTail=${JSON.stringify(appLog.slice(-1200))}`);
+  return partes.join(' | ');
+}
+
 /** @param {string} binario */
 async function provarRecargaComMenuAberto(binario) {
   const iso = criarBaseIsolada('recarga-menu-aberto');
@@ -826,27 +998,40 @@ async function provarRecargaComMenuAberto(binario) {
     await esperarMarcadorNoLog(filho, estado, lerLog, boot, 'boot antes de Ctrl+R');
     const inicio = estado.log.length;
     const lerNovosLogs = () => estado.log.slice(inicio);
-    const popups = () => procurarJanelasVisiveis(/** @type {number} */ (filho.pid)).filter(ehPopupMenuX11);
-    await enviarAltIsolado(id, 'principal com barra própria');
-    const limite = Date.now() + 5000;
-    while (!popups().length && Date.now() < limite) await esperar(100);
-    if (!popups().length) throw new Error('Ctrl+R: Alt não abriu o popup nativo do ≡.');
-    xdotool(['key', 'ctrl+shift+r']);
-    await esperar(200);
-    if (!popups().length || /\[casca-menu\] recarregar/.test(lerNovosLogs())) {
-      throw new Error('Ctrl+R: Ctrl+Shift+R não deve fechar o popup nem recarregar.');
+    const pid = /** @type {number} */ (filho.pid);
+    const popups = () => procurarJanelasVisiveis(pid).filter(ehPopupMenuX11);
+    try {
+      await enviarAltIsolado(id, 'principal com barra própria');
+      const limite = Date.now() + 5000;
+      while (!popups().length && Date.now() < limite) await esperar(100);
+      if (!popups().length) throw new Error('Ctrl+R: Alt não abriu o popup nativo do ≡.');
+      const pronto = await aguardarPopupPronto(pid, 'após Alt', 3000);
+      console.log(`[recarga-menu-linux] popup pronto (após Alt): janela=${pronto.id} mapState=${pronto.geometria.mapState} grab=${pronto.grab.nome}(${String(pronto.grab.status)}) foco=${JSON.stringify(lerFocoX11())} verificacoes=${pronto.verificacoes}`);
+      xdotool(['key', 'ctrl+shift+r']);
+      await esperar(200);
+      if (!popups().length || /\[casca-menu\] recarregar/.test(lerNovosLogs())) {
+        throw new Error('Ctrl+R: Ctrl+Shift+R não deve fechar o popup nem recarregar.');
+      }
+      const revalidado = await aguardarPopupPronto(pid, 'após Ctrl+Shift+R', 3000);
+      console.log(`[recarga-menu-linux] popup revalidado (após Ctrl+Shift+R): janela=${revalidado.id} mapState=${revalidado.geometria.mapState} grab=${revalidado.grab.nome}(${String(revalidado.grab.status)}) foco=${JSON.stringify(lerFocoX11())} verificacoes=${revalidado.verificacoes}`);
+      xdotool(['key', 'ctrl+r']);
+      await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
+        /\[casca-barra\] menu aberto[^\n]*\n[\s\S]*?\[casca-menu\] recarregar via=eval/,
+        'Ctrl+R fecha o popup antes de disparar a recarga', 5000);
+      await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
+        /\[casca-menu\] recarregar via=eval[^\n]*\n[\s\S]*?desk\.sondaDispatch/,
+        'novo boot depois de Ctrl+R');
+      if (popups().length || (lerNovosLogs().match(/\[casca-menu\] recarregar via=eval/g) ?? []).length !== 1) {
+        throw new Error('Ctrl+R: esperado popup fechado e uma única recarga.');
+      }
+      console.log('[recarga-menu-linux] OK: Alt abre o popup, Ctrl+Shift+R preserva, Ctrl+R fecha e recarrega uma vez.');
+    } catch (falha) {
+      const diagnostico = diagnosticarRecargaComMenu(pid, () => estado.log, iso.runtimeDir);
+      console.error(`[recarga-menu-linux] FALHA diagnóstico: ${diagnostico}`);
+      const erro = falha instanceof Error ? falha : new Error(String(falha));
+      erro.message = `${erro.message} [${diagnostico}]`;
+      throw erro;
     }
-    xdotool(['key', 'ctrl+r']);
-    await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
-      /\[casca-barra\] menu aberto[^\n]*\n[\s\S]*?\[casca-menu\] recarregar via=eval/,
-      'Ctrl+R fecha o popup antes de disparar a recarga', 5000);
-    await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
-      /\[casca-menu\] recarregar via=eval[^\n]*\n[\s\S]*?desk\.sondaDispatch/,
-      'novo boot depois de Ctrl+R');
-    if (popups().length || (lerNovosLogs().match(/\[casca-menu\] recarregar via=eval/g) ?? []).length !== 1) {
-      throw new Error('Ctrl+R: esperado popup fechado e uma única recarga.');
-    }
-    console.log('[recarga-menu-linux] OK: Alt abre o popup, Ctrl+Shift+R preserva, Ctrl+R fecha e recarrega uma vez.');
   } finally {
     await encerrarFilho(filho);
   }

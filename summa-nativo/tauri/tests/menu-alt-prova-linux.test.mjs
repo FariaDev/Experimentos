@@ -243,3 +243,55 @@ test('menu-alt: o script de CI prova os seis passos capturando pixels no X11 e d
   assert.match(py, /XGetImage/, 'o helper Python lê a imagem pela libX11');
   assert.match(py, /uniforme/, 'marca linhas uniformes para a medida não casar fundo com fundo');
 });
+
+test('menu-alt: recarga com menu aberto espera popup viewable+grab, diagnostica timeout e mantém os 5000 ms do marcador', () => {
+  const script = readFileSync(path.join(RAIZ_PORT, 'scripts/prova-dois-monitores-linux.mjs'), 'utf8');
+  const inicioRecarga = script.indexOf('async function provarRecargaComMenuAberto');
+  const fimRecarga = script.indexOf('async function principal');
+  assert.ok(inicioRecarga >= 0 && fimRecarga > inicioRecarga, 'achou provarRecargaComMenuAberto antes de principal');
+  const recarga = script.slice(inicioRecarga, fimRecarga);
+
+  /* Prontidão real do popup: Map State IsViewable + grab de teclado alheio
+     (XGrabKeyboard → AlreadyGrabbed), desfazendo na hora com XUngrabKeyboard
+     se o próprio processo conseguir o grab; 2 verificações consecutivas. */
+  assert.match(script, /function sondarGrabTeclado\(/, 'sonda o grab de teclado de fora (libX11)');
+  assert.match(script, /XGrabKeyboard/, 'consulta o grab via XGrabKeyboard');
+  assert.match(script, /XUngrabKeyboard/, 'desfaz o grab de sonda se ele tiver sucesso');
+  assert.match(script, /'if status == 0:',\n\s+'    lib\.XUngrabKeyboard\(d, 0\)',/, 'GrabSuccess(0) é desfeito imediatamente');
+  assert.match(script, /pronto: status === 1/, 'AlreadyGrabbed(1) confirma o grab do menu GTK');
+  assert.match(script, /async function aguardarPopupPronto\(pid, rotulo, limiteMs = 3000\)/, 'prontidão tem limite próprio de 3000 ms');
+  assert.match(script, /lida\.mapState === 'IsViewable'/, 'exige popup mapeado/viewable');
+  assert.match(script, /consecutivas >= 2/, 'exige 2 verificações consecutivas de viewable+grab');
+  assert.match(script, /if \(!aindaExiste\)/, 'confere que o popup continua existindo');
+
+  /* Ordem: prontidão antes de Ctrl+Shift+R, revalidação 200 ms depois e
+     antes de Ctrl+R; um único envio de cada tecla (sem retry cego). */
+  const posPronto = recarga.indexOf("await aguardarPopupPronto(pid, 'após Alt', 3000)");
+  const posShift = recarga.indexOf("xdotool(['key', 'ctrl+shift+r'])");
+  const posEspera200 = recarga.indexOf('await esperar(200)', posShift);
+  const posRevalidado = recarga.indexOf("await aguardarPopupPronto(pid, 'após Ctrl+Shift+R', 3000)");
+  const posCtrlR = recarga.indexOf("xdotool(['key', 'ctrl+r'])");
+  assert.ok(posPronto >= 0 && posShift > posPronto, 'prontidão após Alt vem antes de Ctrl+Shift+R');
+  assert.ok(posEspera200 > posShift && posRevalidado > posEspera200, 'revalida viewable+grab 200 ms após Ctrl+Shift+R');
+  assert.ok(posCtrlR > posRevalidado, 'Ctrl+R só sai depois da revalidação');
+  assert.equal(recarga.split("xdotool(['key', 'ctrl+r'])").length - 1, 1, 'um único Ctrl+R, sem retry cego');
+  assert.equal(recarga.split("xdotool(['key', 'ctrl+shift+r'])").length - 1, 1, 'um único Ctrl+Shift+R');
+
+  /* Asserção de recarga intacta e com o mesmo limite de 5000 ms. */
+  const padraoRecarga = '/\\[casca-barra\\] menu aberto[^\\n]*\\n[\\s\\S]*?\\[casca-menu\\] recarregar via=eval/';
+  assert.ok(recarga.includes(padraoRecarga), 'regex original do fechamento antes da recarga preservado');
+  assert.match(recarga, /'Ctrl\+R fecha o popup antes de disparar a recarga', 5000\);/,
+    'limite de 5000 ms do marcador Ctrl+R inalterado');
+
+  /* Diagnóstico no timeout (prontidão e marcador), sem apagar a mensagem original. */
+  assert.match(script, /function diagnosticarRecargaComMenu\(pid, lerLogApp, runtime\)/);
+  assert.match(script, /janelasVisiveis=\$\{JSON\.stringify\(janelas\)\}/);
+  assert.match(script, /focoX=\$\{JSON\.stringify\(lerFocoX11\(\)\)\}/);
+  assert.match(script, /grabTeclado=\$\{JSON\.stringify\(sondarGrabTeclado\(\)\)\}/);
+  assert.match(script, /xwininfo', \['-root', '-tree'\]/, 'árvore X11 no diagnóstico');
+  assert.match(script, /deskLogTail=\$\{JSON\.stringify\(deskLog\.slice\(-1200\)\)\}/);
+  assert.match(script, /appLogTail=\$\{JSON\.stringify\(appLog\.slice\(-1200\)\)\}/);
+  assert.match(recarga, /const diagnostico = diagnosticarRecargaComMenu\(pid, \(\) => estado\.log, iso\.runtimeDir\)/);
+  assert.match(recarga, /console\.error\(`\[recarga-menu-linux\] FALHA diagnóstico: \$\{diagnostico\}`\)/);
+  assert.match(recarga, /erro\.message = `\$\{erro\.message\} \[\$\{diagnostico\}\]`/, 'anexa diagnóstico sem apagar a mensagem original');
+});
