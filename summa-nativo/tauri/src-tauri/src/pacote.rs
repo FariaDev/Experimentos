@@ -2493,6 +2493,45 @@ mod testes_pacote {
     }
 
     #[test]
+    fn exportar_curso_legado_sem_id_resolve_pelo_slug_do_renderer() {
+        let base = dir_temp_canonico("exportar-legado-slug");
+        let host = base.join("host");
+        let curso = base.join("cursos").join("Materia");
+        let backup = base.join("backup");
+        for dir in [&host, &curso, &backup] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(curso.join("aula.md"), b"# Aula legada\n").unwrap();
+        escrever_config_casca(
+            &host,
+            json!({
+                "courses": [{"name": "Matéria antiga", "path": curso.to_string_lossy()}]
+            }),
+        );
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &backup).is_some());
+        let saida = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup.to_str().unwrap(),
+            "Matéria antiga",
+            "materia",
+            false,
+        )
+        .expect("renderer manda o slug derivado do basename sem id");
+        let arquivo = PathBuf::from(saida["file"].as_str().unwrap());
+        let aberto = abrir_pacote(&std::fs::read(&arquivo).unwrap()).unwrap();
+        assert_eq!(aberto.manifesto["course"]["name"], json!("Matéria antiga"));
+        assert_eq!(aberto.manifesto["course"]["sourceId"], json!("materia"));
+        assert_eq!(
+            aberto.manifesto["source"]["materialsDir"],
+            json!(curso.to_string_lossy())
+        );
+        assert_eq!(aberto.manifesto["features"]["materials"], json!(true));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn exportar_recusa_curso_desconhecido_mesa_free_vazio_e_pasta_fora_da_allowlist() {
         let base = dir_temp_canonico("exportar-negativas");
         let host = base.join("host");

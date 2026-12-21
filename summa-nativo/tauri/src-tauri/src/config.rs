@@ -366,6 +366,110 @@ fn rotulo_padrao_curso(id: &str) -> Option<&'static str> {
     }
 }
 
+/// Uma linha de `courses` normalizada como o `normalizarMateriaConfig` do
+/// renderer (`casca-real/config-shim.mjs:210-224`): só existe com `path`
+/// texto não vazio; `id` aparado ou, sem `id`, o slug do basename (NFD sem
+/// marcas U+0300–U+036F, minúsculo, não `[a-z0-9]` → `-`, vazio → `curso`);
+/// `name` aparado ou o próprio `id`. Guarda também se o `id` foi derivado e o
+/// basename cru do path para o alias legado do host.
+struct CursoConfigNormalizado {
+    id: String,
+    nome: String,
+    caminho: String,
+    id_derivado: bool,
+    basename_cru: String,
+}
+
+/// O basename que `normalizarMateriaConfig` usa no slug:
+/// `path.split('/').pop()` (só `/`, como o JS do renderer; caminho já aparado).
+fn basename_do_slug_renderer(caminho: &str) -> &str {
+    caminho.rsplit('/').next().unwrap_or("")
+}
+
+/// O slug de `normalizarMateriaConfig` (`config-shim.mjs:217-219`):
+/// `base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/// .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')`.
+fn slug_do_renderer(base: &str) -> String {
+    use icu_normalizer::DecomposingNormalizerBorrowed;
+    let decomposto = DecomposingNormalizerBorrowed::new_nfd()
+        .normalize(base)
+        .into_owned();
+    let sem_marcas = decomposto
+        .chars()
+        .filter(|c| !('\u{0300}'..='\u{036f}').contains(c))
+        .collect::<String>()
+        .to_lowercase();
+    let mut saida = String::new();
+    let mut separador = false;
+    for c in sem_marcas.chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            saida.push(c);
+            separador = false;
+        } else if !saida.is_empty() && !separador {
+            saida.push('-');
+            separador = true;
+        }
+    }
+    while saida.ends_with('-') {
+        saida.pop();
+    }
+    saida
+}
+
+/// As linhas de `courses` na ordem do `normalizarConfig` (`config-shim.mjs:503-512`):
+/// normaliza cada uma e deduplica mantendo a PRIMEIRA ocorrência por `id`
+/// (inclusive uma primeira stale; não pula para uma segunda existente). O
+/// rótulo/nome também é o da primeira linha efetiva, nunca `.last()`.
+fn cursos_normalizados_da_config(config: &Value) -> Vec<CursoConfigNormalizado> {
+    let mut normalizados: Vec<CursoConfigNormalizado> = Vec::new();
+    let Some(cursos) = config.get("courses").and_then(Value::as_array) else {
+        return normalizados;
+    };
+    for bruto in cursos {
+        let Some(registro) = bruto.as_object() else {
+            continue;
+        };
+        let caminho = match registro.get("path") {
+            Some(Value::String(texto)) => texto.trim(),
+            _ => "",
+        };
+        if caminho.is_empty() {
+            continue;
+        }
+        let nome_informado = match registro.get("name") {
+            Some(Value::String(texto)) => texto.trim(),
+            _ => "",
+        };
+        let id_informado = match registro.get("id") {
+            Some(Value::String(texto)) => texto.trim(),
+            _ => "",
+        };
+        let (id, id_derivado) = if id_informado.is_empty() {
+            let slug = slug_do_renderer(basename_do_slug_renderer(caminho));
+            let slug = if slug.is_empty() { "curso".to_string() } else { slug };
+            (slug, true)
+        } else {
+            (id_informado.to_string(), false)
+        };
+        if normalizados.iter().any(|curso| curso.id == id) {
+            continue;
+        }
+        let nome = if nome_informado.is_empty() {
+            id.clone()
+        } else {
+            nome_informado.to_string()
+        };
+        normalizados.push(CursoConfigNormalizado {
+            id,
+            nome,
+            caminho: caminho.to_string(),
+            id_derivado,
+            basename_cru: basename_caminho_config(caminho),
+        });
+    }
+    normalizados
+}
+
 pub(crate) fn curso_do_dir(dir: &str, course_id: &str) -> Option<CursoResolvido> {
     let config = ler_json_objeto(&caminho_config(dir))?;
     if course_id.is_empty() {
@@ -374,71 +478,76 @@ pub(crate) fn curso_do_dir(dir: &str, course_id: &str) -> Option<CursoResolvido>
     /* Config explícito continua vencendo (inclusive uma oculta), mas só a
        linha cuja pasta existe hoje, como o filtro `fs.existsSync(c.path)` do
        `mergeCourses`/`cursosVisiveisConfig` (1.5.3/renderer): entrada stale
-       não sombreia a matéria descoberta no cofre. Sem `id`, vale o basename
-       do path (`c.id || path.basename(c.path)`). */
-    let explicito = config
-        .get("courses")
-        .and_then(Value::as_array)
-        .and_then(|cursos| {
-            cursos.iter().find_map(|curso| {
-                let id = id_do_curso_config(curso)?;
-                let caminho = curso
-                    .get("path")
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|caminho| !caminho.is_empty())?
-                    .to_string();
-                if id != course_id || !Path::new(&caminho).exists() {
-                    return None;
-                }
-                let nome_cfg = curso
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .map(str::trim)
-                    .filter(|nome| !nome.is_empty());
-                let nome = nome_cfg
-                    .map(str::to_string)
-                    .unwrap_or_else(|| nome_da_descoberta(&config, course_id));
-                Some(CursoResolvido {
-                    id: course_id.to_string(),
-                    nome,
-                    caminho,
-                })
-            })
-        });
-    if let Some(curso) = explicito {
-        return Some(curso);
+       não sombreia a matéria descoberta no cofre. A lista é normalizada e
+       deduplicada como o `normalizarConfig` do renderer (primeira ocorrência
+       por id vence; `id` aparado ou slug do basename). */
+    let cursos = cursos_normalizados_da_config(&config);
+    let id_exato = cursos.iter().find(|curso| curso.id == course_id);
+    if let Some(curso) = id_exato {
+        if Path::new(&curso.caminho).exists() {
+            return Some(CursoResolvido {
+                id: course_id.to_string(),
+                nome: curso.nome.clone(),
+                caminho: curso.caminho.clone(),
+            });
+        }
     }
+    /* Alias legado do host (testes/F4 anteriores): linha sem `id` cujo
+       basename cru do path é o id pedido. Fica depois da descoberta para não
+       roubar o id de uma pasta do cofre; é derivado do mesmo path, não amplia
+       a fronteira de aceitação. */
+    let alias_legado = if id_exato.is_none() {
+        cursos.iter().find(|curso| {
+            curso.id_derivado
+                && !curso.basename_cru.is_empty()
+                && curso.basename_cru == course_id
+        })
+    } else {
+        None
+    };
     /* Matéria só descoberta no cofre: sempre pelo `vaultPath` da config
        gravada; o id tem de ser IGUAL ao nome que a descoberta devolveu (nunca
        junta o id recebido ao caminho). */
-    let vault = vault_path_do_config(Some(&config))?;
-    let descoberta = descobrir_cursos_no_vault(Some(&vault));
-    if descoberta.erro.is_some() {
-        return None;
+    if let Some(vault) = vault_path_do_config(Some(&config)) {
+        let descoberta = descobrir_cursos_no_vault(Some(&vault));
+        if descoberta.erro.is_none() {
+            if let Some(nome_pasta) = descoberta
+                .cursos
+                .into_iter()
+                .find(|nome| nome == course_id)
+            {
+                let caminho = Path::new(&vault).join("Courses").join(&nome_pasta);
+                let caminho_texto = caminho.to_string_lossy().into_owned();
+                /* Oculta não é aceita com a identidade da 1.5.3 (`desk/courses.cjs:21-25`):
+                   darwin/win32 dobram caixa+NFC (id e caminho normalizado sem barra
+                   final); Linux casa exato. */
+                if curso_oculto(&config, &nome_pasta, &caminho_texto) {
+                    return None;
+                }
+                let nome = nome_da_descoberta(&cursos, &nome_pasta);
+                return Some(CursoResolvido {
+                    id: course_id.to_string(),
+                    nome,
+                    caminho: caminho_texto,
+                });
+            }
+        }
     }
-    let nome_pasta = descoberta
-        .cursos
-        .into_iter()
-        .find(|nome| nome == course_id)?;
-    let caminho = Path::new(&vault).join("Courses").join(&nome_pasta);
-    let caminho_texto = caminho.to_string_lossy().into_owned();
-    /* Oculta não é aceita com a identidade da 1.5.3 (`desk/courses.cjs:21-25`):
-       darwin/win32 dobram caixa+NFC (id e caminho normalizado sem barra
-       final); Linux casa exato. */
-    if curso_oculto(&config, &nome_pasta, &caminho_texto) {
-        return None;
+    if let Some(curso) = alias_legado {
+        if Path::new(&curso.caminho).exists() {
+            return Some(CursoResolvido {
+                id: course_id.to_string(),
+                nome: curso.nome.clone(),
+                caminho: curso.caminho.clone(),
+            });
+        }
     }
-    let nome = nome_da_descoberta(&config, &nome_pasta);
-    Some(CursoResolvido {
-        id: course_id.to_string(),
-        nome,
-        caminho: caminho_texto,
-    })
+    None
 }
 
-/// Basename tolerante a separadores do host (POSIX e Windows): o
-/// `path.basename` que o renderer/1.5.3 usa no fallback de id sem `c.id`.
+/// Basename tolerante a separadores do host (POSIX e Windows): usado no alias
+/// legado de linhas sem `id` (compatibilidade com testes/F4 anteriores; o
+/// renderer deriva o id pelo `slug_do_renderer`).
 fn basename_caminho_config(caminho: &str) -> String {
     caminho
         .trim_end_matches(|c| c == '/' || c == '\\')
@@ -448,48 +557,13 @@ fn basename_caminho_config(caminho: &str) -> String {
         .to_string()
 }
 
-/// O `id` efetivo de uma linha de `courses` no config, como o
-/// `c.id || path.basename(c.path)` da 1.5.3 (`desk/courses.cjs:154`).
-fn id_do_curso_config(curso: &Value) -> Option<String> {
-    if let Some(id) = curso.get("id").and_then(Value::as_str) {
-        if !id.trim().is_empty() {
-            return Some(id.to_string());
-        }
-    }
-    let caminho = curso.get("path").and_then(Value::as_str)?.trim();
-    let base = basename_caminho_config(caminho);
-    if base.is_empty() {
-        None
-    } else {
-        Some(base)
-    }
-}
-
-/// Nome de uma matéria descoberta no cofre: os rótulos do config
-/// (`mergeCourses`/`descobrirCursosConfig`), depois os rótulos padrão da
-/// 1.5.3, depois o próprio id/nome da pasta.
-fn nome_da_descoberta(config: &Value, id: &str) -> String {
-    if let Some(nome) = config
-        .get("courses")
-        .and_then(Value::as_array)
-        .and_then(|cursos| {
-            cursos
-                .iter()
-                .filter_map(|curso| {
-                    let cid = curso.get("id").and_then(Value::as_str)?;
-                    if cid.is_empty() || cid != id {
-                        return None;
-                    }
-                    curso
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .map(str::trim)
-                        .filter(|nome| !nome.is_empty())
-                })
-                .last()
-        })
-    {
-        return nome.to_string();
+/// Nome de uma matéria descoberta no cofre: o nome efetivo da linha de config
+/// normalizada (`descobrirCursosConfig`: `labels` por id, onde `name` vazio já
+/// virou o id), depois os rótulos padrão da 1.5.3, depois o próprio id/nome
+/// da pasta.
+fn nome_da_descoberta(cursos: &[CursoConfigNormalizado], id: &str) -> String {
+    if let Some(curso) = cursos.iter().find(|curso| curso.id == id) {
+        return curso.nome.clone();
     }
     rotulo_padrao_curso(id).unwrap_or(id).to_string()
 }
@@ -1839,7 +1913,8 @@ mod testes {
         let vault = casca.join("vault");
         let descoberto = vault.join("Courses").join("Materia");
         let descoberto_padrao = vault.join("Courses").join("Physics I");
-        for pasta in [&descoberto, &descoberto_padrao] {
+        let descoberto_sem_config = vault.join("Courses").join("Algorithms II");
+        for pasta in [&descoberto, &descoberto_padrao, &descoberto_sem_config] {
             std::fs::create_dir_all(pasta).unwrap();
             std::fs::write(pasta.join("_state.md"), "---\ncourse: x\n---\n").unwrap();
             std::fs::write(pasta.join("aula.md"), b"# Aula\n").unwrap();
@@ -1867,13 +1942,20 @@ mod testes {
         );
         let padrao = curso_do_dir(casca.to_str().unwrap(), "Physics I").expect("descoberta Physics I");
         assert_eq!(padrao.id, "Physics I");
-        assert_eq!(padrao.nome, "Física I", "rótulo padrão da 1.5.3 sem nome no config");
+        assert_eq!(
+            padrao.nome, "Physics I",
+            "name vazio no config vira o id normalizado (renderer/1.5.3) e sobrescreve o rótulo padrão"
+        );
         assert_eq!(padrao.caminho, descoberto_padrao.to_string_lossy());
+        let sem_config = curso_do_dir(casca.to_str().unwrap(), "Algorithms II").expect("descoberta sem config");
+        assert_eq!(sem_config.id, "Algorithms II");
+        assert_eq!(sem_config.nome, "Algoritmos II", "sem linha no config, vale o rótulo padrão 1.5.3");
+        assert_eq!(sem_config.caminho, descoberto_sem_config.to_string_lossy());
         std::fs::remove_dir_all(&casca).unwrap();
     }
 
     #[test]
-    fn pasta_curso_do_dir_explicito_existente_com_name_vazio_herda_rotulo() {
+    fn pasta_curso_do_dir_explicito_existente_com_name_vazio_usa_id() {
         let casca = dir_temporario("pasta-desc-nome-vazio");
         let vault = casca.join("vault");
         let explicita = casca.join("fora").join("Physics I");
@@ -1886,7 +1968,7 @@ mod testes {
         }));
         let curso = curso_do_dir(casca.to_str().unwrap(), "Physics I").expect("explícito existente");
         assert_eq!(curso.id, "Physics I");
-        assert_eq!(curso.nome, "Física I", "name vazio herda o rótulo padrão/descoberta");
+        assert_eq!(curso.nome, "Physics I", "name vazio/em branco cai no id, como renderer/1.5.3");
         assert_eq!(
             curso.caminho,
             explicita.to_string_lossy(),
@@ -1903,7 +1985,7 @@ mod testes {
         escrever_config(&casca, &serde_json::json!({
             "courses": [{"name": "Matéria antiga", "path": explicita.to_string_lossy()}]
         }));
-        let curso = curso_do_dir(casca.to_str().unwrap(), "Materia").expect("id derivado do basename");
+        let curso = curso_do_dir(casca.to_str().unwrap(), "Materia").expect("id legado derivado do basename");
         assert_eq!(curso.id, "Materia");
         assert_eq!(curso.nome, "Matéria antiga");
         assert_eq!(curso.caminho, explicita.to_string_lossy());
@@ -1911,6 +1993,129 @@ mod testes {
             pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
             Some(explicita.to_string_lossy().into_owned())
         );
+        let slug = curso_do_dir(casca.to_str().unwrap(), "materia").expect("slug do renderer");
+        assert_eq!(slug.id, "materia");
+        assert_eq!(slug.nome, "Matéria antiga");
+        assert_eq!(slug.caminho, explicita.to_string_lossy());
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "materia"),
+            Some(explicita.to_string_lossy().into_owned())
+        );
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_slug_do_renderer_para_entradas_sem_id() {
+        let casca = dir_temporario("pasta-desc-slug");
+        let dir_fisica = casca.join("cursos").join("Physics I");
+        let dir_calculo = casca.join("cursos").join("Cálculo I");
+        let dir_vazio = casca.join("cursos").join("!!!");
+        for pasta in [&dir_fisica, &dir_calculo, &dir_vazio] {
+            std::fs::create_dir_all(pasta).unwrap();
+        }
+        escrever_config(&casca, &serde_json::json!({
+            "courses": [
+                {"name": "Física", "path": dir_fisica.to_string_lossy()},
+                {"path": dir_calculo.to_string_lossy()},
+                {"name": "Sem slug", "path": dir_vazio.to_string_lossy()}
+            ]
+        }));
+        let fisica = curso_do_dir(casca.to_str().unwrap(), "physics-i").expect("slug Physics I");
+        assert_eq!(fisica.id, "physics-i");
+        assert_eq!(fisica.nome, "Física");
+        assert_eq!(fisica.caminho, dir_fisica.to_string_lossy());
+        let calculo = curso_do_dir(casca.to_str().unwrap(), "calculo-i").expect("slug sem acento");
+        assert_eq!(calculo.id, "calculo-i");
+        assert_eq!(calculo.nome, "calculo-i", "name vazio cai no id normalizado do renderer");
+        assert_eq!(calculo.caminho, dir_calculo.to_string_lossy());
+        let vazio = curso_do_dir(casca.to_str().unwrap(), "curso").expect("slug vazio vira curso");
+        assert_eq!(vazio.id, "curso");
+        assert_eq!(vazio.nome, "Sem slug");
+        assert_eq!(vazio.caminho, dir_vazio.to_string_lossy());
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Physics I"),
+            Some(dir_fisica.to_string_lossy().into_owned()),
+            "basename cru continua alias legado do mesmo path"
+        );
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn slug_e_basename_do_curso_config_espelham_normalizar_materia() {
+        assert_eq!(slug_do_renderer("Materia"), "materia");
+        assert_eq!(slug_do_renderer("Matéria"), "materia");
+        assert_eq!(slug_do_renderer("Physics I"), "physics-i");
+        assert_eq!(slug_do_renderer("Cálculo I"), "calculo-i");
+        assert_eq!(slug_do_renderer("Ação 2"), "acao-2");
+        assert_eq!(slug_do_renderer("!!!"), "");
+        assert_eq!(basename_do_slug_renderer("/cofre/Courses/Materia"), "Materia");
+        assert_eq!(basename_do_slug_renderer("/cofre/Courses/Materia/"), "", "split('/').pop() vazio com barra final");
+        assert_eq!(basename_do_slug_renderer(r"C:\cofre\Courses\Materia"), r"C:\cofre\Courses\Materia");
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_apara_id_explicito_como_renderer() {
+        let casca = dir_temporario("pasta-desc-id-trim");
+        let explicita = casca.join("cursos").join("Materia");
+        std::fs::create_dir_all(&explicita).unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "courses": [
+                {"id": "  Materia  ", "name": "Matéria", "path": explicita.to_string_lossy()}
+            ]
+        }));
+        let curso = curso_do_dir(casca.to_str().unwrap(), "Materia").expect("id explícito aparado");
+        assert_eq!(curso.id, "Materia");
+        assert_eq!(curso.nome, "Matéria");
+        assert_eq!(curso.caminho, explicita.to_string_lossy());
+        escrever_config(&casca, &serde_json::json!({
+            "courses": [
+                {"id": "   ", "name": "", "path": explicita.to_string_lossy()}
+            ]
+        }));
+        let derivado = curso_do_dir(casca.to_str().unwrap(), "materia").expect("id em branco deriva o slug");
+        assert_eq!(derivado.id, "materia");
+        assert_eq!(derivado.nome, "materia", "name vazio cai no id derivado");
+        assert_eq!(derivado.caminho, explicita.to_string_lossy());
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_duplicata_mantem_primeira_linha_como_renderer() {
+        let casca = dir_temporario("pasta-desc-duplicata");
+        let vault = casca.join("vault");
+        std::fs::create_dir_all(&vault).unwrap();
+        let stale = casca.join("antigo").join("Materia");
+        let existente = casca.join("cursos").join("Materia");
+        std::fs::create_dir_all(&existente).unwrap();
+        assert!(!stale.exists(), "entrada stale não existe no disco");
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [
+                {"id": "Materia", "name": "Antiga", "path": stale.to_string_lossy()},
+                {"id": "Materia", "name": "Nova", "path": existente.to_string_lossy()}
+            ]
+        }));
+        assert!(
+            curso_do_dir(casca.to_str().unwrap(), "Materia").is_none(),
+            "dedupe por id mantém a 1ª linha (stale); não pula para a 2ª existente"
+        );
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"), None);
+        let descoberto = vault.join("Courses").join("Materia");
+        std::fs::create_dir_all(&descoberto).unwrap();
+        std::fs::write(descoberto.join("_state.md"), "---\ncourse: Materia\n---\n").unwrap();
+        let descoberta = curso_do_dir(casca.to_str().unwrap(), "Materia").expect("descoberta Materia");
+        assert_eq!(descoberta.id, "Materia");
+        assert_eq!(descoberta.nome, "Antiga", "rótulo vem da 1ª linha efetiva, não da duplicata descartada");
+        assert_eq!(descoberta.caminho, descoberto.to_string_lossy());
+        escrever_config(&casca, &serde_json::json!({
+            "courses": [
+                {"id": "Materia", "name": "Primeira", "path": existente.to_string_lossy()},
+                {"id": "Materia", "name": "Segunda", "path": descoberto.to_string_lossy()}
+            ]
+        }));
+        let primeira = curso_do_dir(casca.to_str().unwrap(), "Materia").expect("1ª linha existente");
+        assert_eq!(primeira.nome, "Primeira");
+        assert_eq!(primeira.caminho, existente.to_string_lossy());
         std::fs::remove_dir_all(&casca).unwrap();
     }
 
