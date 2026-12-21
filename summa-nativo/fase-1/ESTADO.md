@@ -6293,3 +6293,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Placar novo (`summa-nativo/comum/contar-paridade.sh`):** **`50 [x] / 9 [~] / 0 [ ]`**.
 - **Os únicos `9 [~]` restantes:** `6 A` (`L24`, `L294`, `L482`, `L1004`, `L1160`, `L1190` — `5/6` já prontos e `L1004` em curso), `1 B` (`L1013` / `S1-C`), `2 D` (`L135`, `L759`).
 - **Limpeza de caches próprios em `/` (Duet pos 4221, Opção A):** removidos `~/Library/Caches/summa-nativo/b11sel-prova` (`590M`) e `~/Library/Caches/summa-nativo/atualizador-teste-work` (`163M`). `df -k /`: **`24.073.752 KiB`** → **`24.852.260 KiB`** livres (`+778.508 KiB`; acima do piso `24.414.063 KiB` de `build-macos-assinado.sh:46`).
+
+### 20/12 (21:48 BRT) — MARCO: `Trem 1 @ 05fa0ad6` mesclado (`ff-only`) + docs `50/9/0` + `Trem 2` no CI
+- **`Trem 1 @ 05fa0ad6` (`ff-only` em `origin/summa-nativo/fase-1`, OK Duet pos 4279):**
+  - CI `50685429763` **`6/6 success`**, instaladores `50685429759` **`3/3 success`**.
+  - `orq5/suite-trem1-05fa0ad6.log`: `pdfjs` `0`, `gerador` `0`, `bundle` assinado (`1m06s`, `Summa.app` `26,35 MiB`, `md5 27cf28ef1d3d56c8e08d9ff1d58d8112`), `janela` **`17/17 PASS`** (`121,5s`), `reais` **`3294` arq. md5 `1cc77521c35b2959b13c16bbae22ee8d` idêntico**.
+  - `atualizador`: **`4/4 PASS` duas vezes no mesmo SHA `05fa0ad6`** (na corrida pré-limpeza e novamente após regeneração). A falha intermediária de `suite-mac.sh` foi apenas o fixture `atualizador-teste-work`, classificado erroneamente como cache velho na Opção A (Duet pos 4279). O fixture foi regenerado em `/Volumes/Hd 1tb/summa-slices/atualizador-teste-work/` (`27,3 MiB` `.app` + `12,54 MiB` `.tar.gz` + `420 B` `.sig`, chaves em `atualizador-teste-chaves/` intactas). Regra daqui em diante: nada em `~/Library/Caches/summa-nativo/` sai sem listar o que cada pasta guarda.
+- **`Trem 2 @ 14cab31e` (`t3/trem-2-r3b-wl1-r3c`):** enviado para `origin` para rodar CI `6/6` + instaladores.
+- **Docs rebased sobre `05fa0ad6` (conflito menor em `PARIDADE.md:498-512` resolvido mantendo a nota `D2/D3` de `3467755a`):** placar **`50 [x] / 9 [~] / 0 [ ]`**. Nota: código de `L482` (`fix-473`) já está em `05fa0ad6`; caixa mantida `[~]` até OK explícito de flip do Duet.
