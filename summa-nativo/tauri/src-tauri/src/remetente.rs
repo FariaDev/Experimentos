@@ -357,6 +357,35 @@ mod testes {
         assert!(!promocao.contains("ArquivoDiario"), "ArquivoDiario antigo deveria ter saído");
     }
 
+    /// Recorta só a lista de parâmetros da assinatura do comando, entre o
+    /// parêntese de abertura e o de fechamento correspondente.
+    fn parametros_do_comando<'a>(fonte: &'a str, comando: &str) -> &'a str {
+        let inicio = fonte
+            .find(&format!("pub fn {comando}("))
+            .unwrap_or_else(|| panic!("comando {comando} ausente"));
+        let abre = fonte[inicio..]
+            .find('(')
+            .map(|i| inicio + i)
+            .unwrap_or_else(|| panic!("comando {comando} sem parêntese de abertura"));
+        let mut profundidade = 0usize;
+        let mut fim = None;
+        for (deslocamento, caractere) in fonte[abre..].char_indices() {
+            match caractere {
+                '(' => profundidade += 1,
+                ')' => {
+                    profundidade -= 1;
+                    if profundidade == 0 {
+                        fim = Some(abre + deslocamento);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let fim = fim.unwrap_or_else(|| panic!("comando {comando} sem parêntese de fechamento"));
+        &fonte[abre + 1..fim]
+    }
+
     #[test]
     fn comandos_da_f6a_promocao_chamam_guarda_primeiro_e_nao_recebem_plano_ou_caminho_livre() {
         let promocao = include_str!("promocao.rs");
@@ -380,6 +409,11 @@ mod testes {
                 .map(|i| inicio + i)
                 .unwrap_or_else(|| panic!("{arquivo}: {comando} sem corpo"));
             let assinatura = &fonte[inicio..corpo_inicio];
+            let parametros = parametros_do_comando(fonte, comando);
+            assert!(
+                !parametros.contains(&format!("pub fn {comando}")),
+                "{comando}: recorte de parâmetros inclui o nome da função: {parametros}"
+            );
             for obrigatorio in [
                 "estado: tauri::State<'_, crate::EstadoConfig>",
                 "webview: tauri::Webview",
@@ -389,7 +423,7 @@ mod testes {
                     continue;
                 }
                 assert!(
-                    assinatura.contains(obrigatorio),
+                    parametros.contains(obrigatorio),
                     "{comando}: assinatura sem {obrigatorio}: {assinatura}"
                 );
             }
@@ -404,20 +438,32 @@ mod testes {
                     "materiais: Vec<MaterialPlano>",
                 ] {
                     assert!(
-                        assinatura.contains(obrigatorio),
+                        parametros.contains(obrigatorio),
                         "{comando}: assinatura sem {obrigatorio}: {assinatura}"
                     );
                 }
-                for proibido in ["dir_casca", "dirCasca", "token", "plano", "staging_path", "materiais_dir", "estudo_dir"] {
+                for proibido in [
+                    "dir_casca",
+                    "dirCasca",
+                    "dir_curso",
+                    "caminho",
+                    "token",
+                    "plano",
+                    "staging_path",
+                    "materiais_dir",
+                    "estudo_dir",
+                ] {
                     assert!(
-                        !assinatura.contains(proibido),
-                        "{comando}: assinatura aceita {proibido}: {assinatura}"
+                        !parametros.contains(proibido),
+                        "{comando}: assinatura aceita {proibido}: {parametros}"
                     );
                 }
             } else {
                 for proibido in [
                     "dir_casca",
                     "dirCasca",
+                    "dir_curso",
+                    "caminho",
                     "plano",
                     "parent_dir",
                     "parentDir",
@@ -430,8 +476,8 @@ mod testes {
                     "estudo_dir",
                 ] {
                     assert!(
-                        !assinatura.contains(proibido),
-                        "{comando}: assinatura aceita {proibido}: {assinatura}"
+                        !parametros.contains(proibido),
+                        "{comando}: assinatura aceita {proibido}: {parametros}"
                     );
                 }
             }
@@ -462,6 +508,27 @@ mod testes {
                 "{comando}: núcleo {nucleo} deve receber o diretório derivado do estado"
             );
         }
+        // O recorte por parênteses olha só os parâmetros: o nome da função
+        // `casca_livre_promover_plano` não reprova, mas um parâmetro `plano`
+        // real continua sendo pego.
+        let sintetica = "pub fn casca_livre_promover_plano(\
+            estado: tauri::State<'_, crate::EstadoConfig>, \
+            webview: tauri::Webview, token: String) -> Result<(), String>";
+        let params_sinteticos = parametros_do_comando(sintetica, "casca_livre_promover_plano");
+        assert_eq!(
+            params_sinteticos,
+            "estado: tauri::State<'_, crate::EstadoConfig>, webview: tauri::Webview, token: String"
+        );
+        assert!(
+            !params_sinteticos.contains("plano"),
+            "nome da função não pode contaminar os parâmetros: {params_sinteticos}"
+        );
+        let com_proibido = "pub fn casca_livre_promover_plano(\
+            estado: tauri::State<'_, crate::EstadoConfig>, plano: String) -> Result<(), String>";
+        assert!(
+            parametros_do_comando(com_proibido, "casca_livre_promover_plano").contains("plano"),
+            "parâmetro plano real deve ser detectado"
+        );
         for registro in [
             "promocao::casca_livre_promover_preparar,",
             "promocao::casca_livre_promover_plano,",

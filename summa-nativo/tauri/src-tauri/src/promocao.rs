@@ -293,13 +293,15 @@ fn validar_plano_host(plano: &PlanoPromocao, token_esperado: &str, comando: &str
     }
     let palco = Path::new(&plano.staging_path);
     let nome_palco_esperado = format!("{PREFIXO_PALCO}{}", plano.token);
-    let palco_ok = !plano.staging_path.contains('\0')
-        && palco.is_absolute()
-        && palco.parent() == Some(pai)
-        && palco
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n == nome_palco_esperado.as_str());
+    let palco_vazio_em_promovida = plano.status == "promoted" && plano.staging_path.is_empty();
+    let palco_ok = palco_vazio_em_promovida
+        || (!plano.staging_path.contains('\0')
+            && palco.is_absolute()
+            && palco.parent() == Some(pai)
+            && palco
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n == nome_palco_esperado.as_str()));
     if !palco_ok {
         return Err("staging fora da pasta autorizada".to_string());
     }
@@ -579,10 +581,12 @@ pub(crate) fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(Pa
     let pai = pai_conferido(&plano.parent_dir, comando)?;
     let palco = Path::new(&plano.staging_path);
     let pasta = Path::new(&plano.folder_path);
-    let palco_ok = palco.parent() == Some(pai.as_path())
-        && palco
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy() == format!("{PREFIXO_PALCO}{}", plano.token));
+    let palco_vazio_em_promovida = plano.status == "promoted" && plano.staging_path.is_empty();
+    let palco_ok = palco_vazio_em_promovida
+        || (palco.parent() == Some(pai.as_path())
+            && palco
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy() == format!("{PREFIXO_PALCO}{}", plano.token)));
     let pasta_ok = pasta.parent() == Some(pai.as_path())
         && pasta.file_name().is_some_and(|n| n.to_string_lossy() == plano.folder_name);
     if !palco_ok || !pasta_ok {
@@ -592,7 +596,12 @@ pub(crate) fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(Pa
             plano.staging_path, plano.folder_path, pai.display()
         ));
     }
-    Ok((palco.to_path_buf(), pasta.to_path_buf()))
+    let palco_resolvido = if palco_vazio_em_promovida {
+        palco_esperado(&pai, &plano.token)
+    } else {
+        palco.to_path_buf()
+    };
+    Ok((palco_resolvido, pasta.to_path_buf()))
 }
 
 /// Lê os bytes do material gerenciado conferindo tamanho e sha256 do plano.
@@ -946,10 +955,6 @@ pub(crate) fn commit_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, S
     let comando = "casca_livre_promover_commit";
     let mut plano = ler_plano_host(dir_host, token, comando)?;
     let status_original = plano.status.clone();
-    if plano.status == "prepared" {
-        plano.status = "committing".to_string();
-        gravar_plano_existente(dir_host, &plano, comando)?;
-    }
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
     let palco_existe = lstat_ou_ausente(&palco)?.is_some();
     let pasta_existe = lstat_ou_ausente(&pasta)?.is_some();
@@ -972,6 +977,10 @@ pub(crate) fn commit_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, S
         if !meta.is_dir() || meta.file_type().is_symlink() {
             return Err("staging da promoção sumiu; desfaça e prepare de novo".to_string());
         }
+        if plano.status == "prepared" {
+            plano.status = "committing".to_string();
+            gravar_plano_existente(dir_host, &plano, comando)?;
+        }
         crate::config::renomear_com_retry(&palco, &pasta).map_err(|erro| {
             format!("não foi possível publicar a pasta da matéria: {erro}")
         })?;
@@ -979,6 +988,7 @@ pub(crate) fn commit_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, S
     verificar_pasta_promovida(&pasta, &plano.materiais)?;
     if plano.status != "promoted" {
         plano.status = "promoted".to_string();
+        plano.staging_path.clear();
         gravar_plano_existente(dir_host, &plano, comando)?;
     }
     Ok(plano)
@@ -1243,10 +1253,10 @@ mod testes {
         assert_eq!(plano.versao, 1);
         assert_eq!(plano.token.len(), 24, "token do host: 12 bytes em 24 hex");
         assert!(plano.token.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
-        let caminho_plano = caminho_plano(&casca, &plano.token);
-        assert!(caminho_plano.is_file(), "plano canônico gravado no host");
+        let caminho_do_plano = caminho_plano(&casca, &plano.token);
+        assert!(caminho_do_plano.is_file(), "plano canônico gravado no host");
         let salvo: PlanoPromocao =
-            serde_json::from_str(&std::fs::read_to_string(&caminho_plano).unwrap()).unwrap();
+            serde_json::from_str(&std::fs::read_to_string(&caminho_do_plano).unwrap()).unwrap();
         assert_eq!(salvo.token, plano.token);
         assert_eq!(salvo.folder_path, plano.folder_path);
         assert_eq!(salvo.materiais.len(), 2);
@@ -1258,12 +1268,16 @@ mod testes {
         assert!(!Path::new(&plano.folder_path).exists());
         let cometido = commit_em(&casca, &plano.token).unwrap();
         assert_eq!(cometido.status, "promoted");
+        assert!(cometido.staging_path.is_empty(), "recibo promoted limpa o stagingPath");
         assert!(Path::new(&cometido.folder_path).join("materials/Aula.pdf").is_file());
         assert!(!Path::new(&plano.staging_path).exists());
-        assert_eq!(ler_plano_json(&casca, &plano.token)["status"], "promoted");
+        let salvo_depois = ler_plano_json(&casca, &plano.token);
+        assert_eq!(salvo_depois["status"], "promoted");
+        assert_eq!(salvo_depois["stagingPath"], "");
         // Commit de novo (recuperação): pasta conferida, sem erro.
         let repetido = commit_em(&casca, &plano.token).unwrap();
         assert_eq!(repetido.status, "promoted");
+        assert!(repetido.staging_path.is_empty());
         // Desfazer a promoção confirmada remove a pasta conferida e preserva o plano.
         desfazer_em(&casca, &plano.token).unwrap();
         assert!(!pai.join("Calculo").exists());
@@ -1525,8 +1539,14 @@ mod testes {
             &pai,
             vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
         );
-        commit_em(&casca, &plano.token).unwrap();
-        // Promovida: o plano host fica `promoted` e o palco (já consumido) ausente.
+        let promovido = commit_em(&casca, &plano.token).unwrap();
+        // Promovida: o plano host fica `promoted` com stagingPath vazio (como o
+        // recibo da 1.5.3) e o palco (já consumido) ausente.
+        assert_eq!(promovido.status, "promoted");
+        assert!(promovido.staging_path.is_empty());
+        let host = plano_em(&casca, &plano.token).unwrap();
+        assert_eq!(host.status, "promoted");
+        assert!(host.staging_path.is_empty());
         assert!(!Path::new(&plano.staging_path).exists());
         desfazer_em(&casca, &plano.token).unwrap();
         assert!(!Path::new(&plano.folder_path).exists());
@@ -1546,8 +1566,10 @@ mod testes {
         commit_em(&casca, &plano.token).unwrap();
         let pasta = Path::new(&plano.folder_path).to_path_buf();
         std::fs::write(pasta.join("nao-e-nosso.txt"), b"conteudo do aluno").unwrap();
-        alterar_plano(&casca, &plano.token, |valor| {
+        let palco = plano.staging_path.clone();
+        alterar_plano(&casca, &plano.token, move |valor| {
             valor["status"] = serde_json::json!("committing");
+            valor["stagingPath"] = serde_json::json!(palco);
         });
         let erro = desfazer_em(&casca, &plano.token).unwrap_err();
         assert_eq!(erro, "a pasta de destino tem conteúdo inesperado; nada foi apagado");
@@ -1570,8 +1592,17 @@ mod testes {
         std::fs::create_dir_all(&plano.folder_path).unwrap();
         let erro = commit_em(&casca, &plano.token).unwrap_err();
         assert_eq!(erro, "staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar");
+        assert_eq!(
+            ler_plano_json(&casca, &plano.token)["status"],
+            "prepared",
+            "colisão não pode mudar o status do plano host"
+        );
         assert!(Path::new(&plano.staging_path).is_dir());
         assert!(Path::new(&plano.folder_path).is_dir());
+        assert_eq!(desfazer_em(&casca, &plano.token), Ok(true));
+        assert!(!Path::new(&plano.staging_path).exists(), "rollback prepared remove o staging");
+        assert!(Path::new(&plano.folder_path).is_dir(), "rollback prepared preserva a pasta existente");
+        assert_eq!(ler_plano_json(&casca, &plano.token)["status"], "prepared");
         std::fs::remove_dir_all(&casca).ok();
     }
 
@@ -1729,6 +1760,15 @@ mod testes {
         casos.push((
             MaterialPlano {
                 name: "Aula.txt".into(),
+                path: String::new(),
+                bytes: 11,
+                sha256: sha.clone(),
+            },
+            "nome",
+        ));
+        casos.push((
+            MaterialPlano {
+                name: "Aula\0.pdf".into(),
                 path: String::new(),
                 bytes: 11,
                 sha256: sha.clone(),
@@ -1932,7 +1972,14 @@ mod testes {
             ("material nome", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("../Aula.pdf")), "material"),
             ("material bytes", Box::new(|v| v["materials"][0]["bytes"] = serde_json::json!(0)), "material"),
             ("material sha", Box::new(|v| v["materials"][0]["sha256"] = serde_json::json!("xyz")), "material"),
-            ("material NUL", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("Aula.pdf\0")), "material"),
+            ("material NUL embutido", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("Aula\0.pdf")), "material"),
+            ("material NUL final", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("Aula.pdf\0")), "material"),
+            ("material controle", Box::new(|v| v["materials"][0]["name"] = serde_json::json!("Aula\t.pdf")), "material"),
+            ("stagingPath vazio em prepared", Box::new(|v| v["stagingPath"] = serde_json::json!("")), "staging fora da pasta autorizada"),
+            ("stagingPath vazio em committing", Box::new(|v| {
+                v["status"] = serde_json::json!("committing");
+                v["stagingPath"] = serde_json::json!("");
+            }), "staging fora da pasta autorizada"),
         ];
         for (rotulo, alterar, esperado) in casos {
             let mut valor = base.clone();
@@ -1958,6 +2005,16 @@ mod testes {
             assert!(pai.read_dir().unwrap().next().is_none(), "{rotulo}: nada criado no pai");
             assert!(fora.read_dir().unwrap().next().is_none(), "{rotulo}: nada criado fora");
         }
+
+        // Promovida com stagingPath vazio é o recibo fiel (1.5.3/shim): aceita.
+        let mut promovida = base.clone();
+        promovida["status"] = serde_json::json!("promoted");
+        promovida["stagingPath"] = serde_json::json!("");
+        let texto_promovida = serde_json::to_string_pretty(&promovida).unwrap();
+        std::fs::write(&caminho_arquivo, texto_promovida.as_bytes()).unwrap();
+        let lido = plano_em(&casca, token).unwrap();
+        assert_eq!(lido.status, "promoted");
+        assert!(lido.staging_path.is_empty());
 
         std::fs::write(&caminho_arquivo, b"{quebrado").unwrap();
         assert!(plano_em(&casca, token).unwrap_err().contains("inválido"));
