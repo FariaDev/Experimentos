@@ -104,7 +104,9 @@ test('A17: Backup/Compartilhar usa a matéria ativa e a lista de cursos da confi
   const exportacao = comandos.find(([c]) => c === 'casca_pacote_exportar');
   assert.ok(exportacao, 'shareExportCourse chamou o Rust');
   assert.equal(exportacao[1].cursoId, 'calc');
-  assert.equal(exportacao[1].cursoNome, 'Cálculo');
+  assert.equal(exportacao[1].nomeArquivo, 'Cálculo');
+  assert.deepEqual(Object.keys(exportacao[1]).sort(), ['cursoId', 'incluirConversas', 'nomeArquivo', 'pastaDestino'],
+    'exportar não manda runtime/cursoNome/materiaisDir/estudoDir: o host deriva do curso_id');
 });
 
 test('A16: save filtra value.pdfs contra o allowed do leitor e sanitiza os painéis', async () => {

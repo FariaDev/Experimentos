@@ -659,3 +659,50 @@ fn pastas_primeira_seguem_symlink_valido_e_recusam_quebrado() {
         .is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn fluxo_backup_e_pacote_so_autorizam_pelo_campo_certo_do_dialogo() {
+    let dir = dir_temp("fluxo-backup-pacote");
+    let picked = dir.join("pasta-backup");
+    let outra = dir.join("outra");
+    let sem_campo = dir.join("sem-campo");
+    let pacote = dir.join("aula.mesa-materia");
+    let pacote_sem_campo = dir.join("sem-campo.mesa-materia");
+    std::fs::create_dir_all(&picked).unwrap();
+    std::fs::create_dir_all(&outra).unwrap();
+    std::fs::create_dir_all(&sem_campo).unwrap();
+    std::fs::write(&pacote, b"zip").unwrap();
+    std::fs::write(&pacote_sem_campo, b"zip").unwrap();
+    let concessoes = EstadoConcessoes::novo();
+
+    crate::janela::registrar_concessao_escolha(&concessoes, "pasta-criar", Some("backup"), picked.to_str(), true);
+    assert!(concessoes.pasta_fluxo_autorizada("backup", &picked));
+    assert!(concessoes.pasta_fluxo_autorizada("backup", picked.join("sub").join("..")));
+    assert!(!concessoes.pasta_fluxo_autorizada("backup", &outra));
+    assert!(!concessoes.pasta_fluxo_autorizada("promocao", &picked));
+
+    // Sem `campo` ou com outro tipo de diálogo não autoriza.
+    crate::janela::registrar_concessao_escolha(&concessoes, "pasta-criar", None, sem_campo.to_str(), true);
+    assert!(!concessoes.pasta_fluxo_autorizada("backup", &sem_campo));
+    crate::janela::registrar_concessao_escolha(&concessoes, "pasta", Some("backup"), outra.to_str(), true);
+    assert!(!concessoes.pasta_fluxo_autorizada("backup", &outra));
+
+    crate::janela::registrar_concessao_escolha(&concessoes, "mesa-materia", Some("pacote"), pacote.to_str(), true);
+    assert!(concessoes.pacote_autorizado(&pacote));
+    assert!(!concessoes.pacote_autorizado(&pacote_sem_campo));
+    assert!(!concessoes.pacote_autorizado(&dir));
+    assert!(!concessoes.pacote_autorizado(""));
+    crate::janela::registrar_concessao_escolha(&concessoes, "mesa-materia", None, pacote_sem_campo.to_str(), true);
+    assert!(!concessoes.pacote_autorizado(&pacote_sem_campo));
+    crate::janela::registrar_concessao_escolha(&concessoes, "mesa-materia", Some("outro"), pacote_sem_campo.to_str(), true);
+    assert!(!concessoes.pacote_autorizado(&pacote_sem_campo));
+
+    // Symlink para o pacote escolhido resolve para o mesmo arquivo canônico.
+    #[cfg(unix)]
+    {
+        let link = dir.join("link-pacote.mesa-materia");
+        std::os::unix::fs::symlink(&pacote, &link).unwrap();
+        assert!(concessoes.pacote_autorizado(&link));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -124,18 +124,29 @@ async function subir({sufixo, dirCasca, pacote, configInicial, estadoInicial, an
   fs.writeFileSync(path.join(dirCasca, 'estado.json'), JSON.stringify(estadoInicial, null, 2));
   if (antesDeImportar) antesDeImportar(dirCasca);
   let resultadoImportado = pacote.resultado;
+  /** @type {Array<Record<string, unknown>>} */
+  const escolhas = [];
+  /** @type {Array<[string, Record<string, unknown>]>} */
+  const invocacoesPacote = [];
   const extras = {
     casca_escolher: (args) => {
+      escolhas.push(args);
       if (args?.tipo === 'pasta-criar' || args?.tipo === 'pasta') return {caminho: pacote.pasta};
       if (args?.tipo === 'mesa-materia') return {caminho: pacote.arquivo};
       return null;
     },
-    casca_pacote_preparar: () => ({
-      destination: {dir: pacote.destino, name: 'Importada', renamed: false},
-      counts: {files: 6, bytes: 10, materials: 1, learning: 2, conversations: 1, stores: 4},
-      conversations: [], courseId: resultadoImportado.courseId,
-    }),
-    casca_pacote_importar: () => resultadoImportado,
+    casca_pacote_preparar: (args) => {
+      invocacoesPacote.push(['preparar', args]);
+      return {
+        destination: {dir: pacote.destino, name: 'Importada', renamed: false},
+        counts: {files: 6, bytes: 10, materials: 1, learning: 2, conversations: 1, stores: 4},
+        conversations: [], courseId: resultadoImportado.courseId,
+      };
+    },
+    casca_pacote_importar: (args) => {
+      invocacoesPacote.push(['importar', args]);
+      return resultadoImportado;
+    },
     casca_copia_config_ler: () => ({}),
     casca_copia_listar: () => [],
     casca_copia_status_ler: () => ({}),
@@ -146,7 +157,10 @@ async function subir({sufixo, dirCasca, pacote, configInicial, estadoInicial, an
   await desk.init();
   await desk.backupPickFolder();
   await desk.sharePickFile();
-  return {desk, fake, dirigirImportado: (/** @type {any} */ r) => { resultadoImportado = r; }};
+  return {
+    desk, fake, escolhas, invocacoesPacote,
+    dirigirImportado: (/** @type {any} */ r) => { resultadoImportado = r; },
+  };
 }
 
 const CONFIG_BASE = {
@@ -159,9 +173,15 @@ test('shim real: adoção instala os quatro stores, conversa em transcrição, e
   const amb = baseTemporaria('sucesso');
   const pacote = montarPacote({base: amb.base});
   try {
-    const {desk, fake} = await subir({sufixo: 'sucesso', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
+    const {desk, fake, escolhas, invocacoesPacote} = await subir({sufixo: 'sucesso', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
     const importado = await desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta});
     assert.equal(importado.courseId, 'materia-nova-1');
+    assert.equal(escolhas.find((e) => e.tipo === 'pasta-criar')?.campo, 'backup');
+    assert.equal(escolhas.find((e) => e.tipo === 'mesa-materia')?.campo, 'pacote');
+    assert.ok(invocacoesPacote.some(([tipo]) => tipo === 'importar'), 'importar invocou o Rust');
+    for (const [tipo, args] of invocacoesPacote) {
+      assert.deepEqual(Object.keys(args).sort(), ['arquivo', 'nome', 'pastaDestino'], `${tipo}: contrato curado sem runtime`);
+    }
     assert.ok(Array.isArray(importado.data?.visibleCourses) && importado.data.visibleCourses.some((/** @type {any} */ c) => c.id === 'materia-nova-1'),
       'o retorno é o initialData com a matéria adotada');
     const ler = (rel) => JSON.parse(fs.readFileSync(path.join(amb.dirCasca, rel), 'utf8'));

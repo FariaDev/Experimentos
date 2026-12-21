@@ -1562,6 +1562,22 @@ pub(crate) fn registrar_concessao_escolha(
         }
         return;
     }
+    if tipo == "pasta-criar" && campo == Some("backup") {
+        if nativo {
+            /* Picker nativo de backup alimenta a allowlist durável do fluxo
+               (`pacote.rs`/F4) e o token de uso único de `casca_copia_guardar_destino`
+               (S2-F/M1); a costura de prova (`nativo=false`) não autoriza nenhum dos dois. */
+            concessoes.conceder_pasta_fluxo("backup", caminho);
+            concessoes.conceder_pasta_backup(caminho);
+        }
+        return;
+    }
+    if tipo == "mesa-materia" && campo == Some("pacote") {
+        if nativo {
+            concessoes.conceder_pacote(caminho);
+        }
+        return;
+    }
     if tipo == "xopp" {
         concessoes.conceder_xopp(caminho);
         return;

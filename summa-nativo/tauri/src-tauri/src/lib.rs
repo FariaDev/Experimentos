@@ -2281,6 +2281,7 @@ pub fn run() {
         .manage(documentos_impressao)
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(concessoes::EstadoConcessoes::novo())
+        .manage(pacote::EstadoPacote::novo())
         .manage(executaveis::EstadoExecutaveis::novo())
         .manage(tutor::EstadoTutor::novo())
         .manage(mesa::EstadoMesa::novo())

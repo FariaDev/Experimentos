@@ -356,4 +356,77 @@ mod testes {
         assert!(!campos.contains("caminho"), "RotuloDiario não pode carregar caminho: {campos}");
         assert!(!promocao.contains("ArquivoDiario"), "ArquivoDiario antigo deveria ter saído");
     }
+
+    #[test]
+    fn comandos_da_f4_chamam_guarda_e_nao_recebem_campos_livres_antigos() {
+        let pacote = include_str!("pacote.rs");
+        for (comando, proibidos, esperados) in [
+            (
+                "casca_pacote_preparar",
+                vec!["runtime", "materiais_dir", "estudo_dir", "curso_nome"],
+                vec!["estado", "concessoes", "arquivo", "pasta_destino", "nome"],
+            ),
+            (
+                "casca_pacote_importar",
+                vec!["runtime", "materiais_dir", "estudo_dir", "curso_nome"],
+                vec!["estado", "concessoes", "estado_pacote", "arquivo", "pasta_destino", "nome"],
+            ),
+            (
+                "casca_pacote_exportar",
+                vec!["runtime", "materiais_dir", "estudo_dir", "curso_nome"],
+                vec!["estado", "concessoes", "pasta_destino", "nome_arquivo", "curso_id", "incluir_conversas"],
+            ),
+        ] {
+            let inicio = pacote
+                .find(&format!("pub fn {comando}("))
+                .unwrap_or_else(|| panic!("comando {comando} ausente em pacote.rs"));
+            let assinatura_fim = pacote[inicio..]
+                .find('{')
+                .map(|i| inicio + i)
+                .unwrap_or(pacote.len());
+            let assinatura = &pacote[inicio..assinatura_fim];
+            assert!(assinatura.contains("webview"), "{comando}: sem webview: {assinatura}");
+            for campo in &proibidos {
+                assert!(
+                    !assinatura.contains(*campo),
+                    "{comando}: assinatura ainda aceita campo livre {campo}: {assinatura}"
+                );
+            }
+            for campo in &esperados {
+                assert!(
+                    assinatura.contains(&format!("{campo}:")),
+                    "{comando}: assinatura sem {campo}: {assinatura}"
+                );
+            }
+            let corpo_fim = pacote[inicio..]
+                .find('}')
+                .map(|i| inicio + i)
+                .unwrap_or(pacote.len());
+            let corpo = &pacote[inicio..corpo_fim];
+            assert!(
+                corpo.contains(&format!("garantir_remetente(&webview, \"{comando}\")")),
+                "{comando}: não chama garantir_remetente como primeira guarda"
+            );
+        }
+        let copia = include_str!("copia.rs");
+        let inicio = copia
+            .find("pub fn casca_copia_config_gravar(")
+            .expect("comando casca_copia_config_gravar presente em copia.rs");
+        let assinatura_fim = copia[inicio..]
+            .find('{')
+            .map(|i| inicio + i)
+            .unwrap_or(copia.len());
+        let assinatura = &copia[inicio..assinatura_fim];
+        assert!(assinatura.contains("webview") && assinatura.contains("concessoes"));
+        assert!(assinatura.contains("runtime") && assinatura.contains("texto"));
+        let corpo_fim = copia[inicio..]
+            .find('}')
+            .map(|i| inicio + i)
+            .unwrap_or(copia.len());
+        let corpo = &copia[inicio..corpo_fim];
+        assert!(
+            corpo.contains("garantir_remetente(&webview, \"casca_copia_config_gravar\")"),
+            "casca_copia_config_gravar sem guarda de remetente"
+        );
+    }
 }

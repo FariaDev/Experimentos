@@ -5,8 +5,9 @@
 // importação escreve; o `config.json` de dentro do pacote nunca é lido
 // nem aplicado. Textos pt-BR do locale fiel.
 
+use crate::config::CursoResolvido;
 use crate::copia::{
-    assert_runtime_eh_casca, caminho_absoluto_texto, ler_bytes_limitado, ler_json_tolerante,
+    caminho_absoluto_texto, ler_bytes_limitado, ler_json_tolerante,
 };
 use crate::zipmin::{self, EntradaZip, LimitesZip};
 use serde_json::{json, Value};
@@ -14,6 +15,44 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// Destinos registrados dos imports de pacote, em memória (F4): o
+/// `casca_pacote_importar` devolve um `importId` opaco e guarda aqui o
+/// `destination` canônico criado; M4/M5 resolvem o pacote pelo id. Nenhum IPC
+/// público escreve neste estado.
+#[derive(Default)]
+pub(crate) struct EstadoPacote {
+    imports: Mutex<HashMap<String, String>>,
+}
+
+impl EstadoPacote {
+    pub fn novo() -> Self {
+        Self::default()
+    }
+
+    fn registrar_import(&self, destination: &str) -> Result<String, String> {
+        let mut bytes = [0u8; 16];
+        getrandom::fill(&mut bytes).map_err(|e| {
+            format!("casca_pacote_importar: não foi possível gerar importId: {e}")
+        })?;
+        let import_id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let mut imports = self.imports.lock().map_err(|_| {
+            "casca_pacote_importar: trava do estado de imports envenenada; esperado estado íntegro."
+                .to_string()
+        })?;
+        imports.insert(import_id.clone(), destination.to_string());
+        Ok(import_id)
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn destino_do_import(&self, import_id: &str) -> Option<String> {
+        self.imports
+            .lock()
+            .ok()
+            .and_then(|imports| imports.get(import_id).cloned())
+    }
+}
 
 pub const PACKAGE_FORMAT: u64 = 1;
 pub const MANIFEST_NAME: &str = "mesa-package.json";
@@ -650,9 +689,8 @@ fn contar_notas(dados: &[u8]) -> (usize, bool) {
     (total, portatil)
 }
 
-fn ler_pacote_do_disco(arquivo: &str) -> Result<Vec<u8>, String> {
-    let caminho = caminho_absoluto_texto(arquivo, "arquivo")?;
-    let meta = fs::metadata(&caminho)
+fn ler_pacote_do_disco(caminho: &Path) -> Result<Vec<u8>, String> {
+    let meta = fs::metadata(caminho)
         .map_err(|e| format!("não foi possível ler {}: {e}", caminho.display()))?;
     if !meta.is_file() {
         return Err(format!("Arquivo não encontrado: {}", caminho.display()));
@@ -660,29 +698,69 @@ fn ler_pacote_do_disco(arquivo: &str) -> Result<Vec<u8>, String> {
     if meta.len() > LimitesZip::default().max_zip_bytes {
         return Err("zip grande demais".to_string());
     }
-    fs::read(&caminho).map_err(|e| format!("não foi possível ler {}: {e}", caminho.display()))
+    fs::read(caminho).map_err(|e| format!("não foi possível ler {}: {e}", caminho.display()))
 }
 
-#[tauri::command]
-pub fn casca_pacote_preparar(
-    arquivo: String,
-    pasta_destino: String,
-    nome: String,
-) -> Result<Value, String> {
+fn validar_arquivo_pacote(
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    arquivo: &str,
+    comando: &str,
+) -> Result<PathBuf, String> {
     if arquivo.trim().is_empty() {
         return Err("Escolha o arquivo da matéria.".to_string());
     }
+    concessoes.pacote_normalizado(Path::new(arquivo)).ok_or_else(|| {
+        format!(
+            "{comando}: recebido arquivo {arquivo:?}; esperado um pacote .mesa-materia escolhido no diálogo nativo."
+        )
+    })
+}
+
+fn validar_pasta_destino_backup(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    pasta_destino: &str,
+    comando: &str,
+    vazio: &str,
+) -> Result<PathBuf, String> {
     if pasta_destino.trim().is_empty() {
-        return Err("Escolha onde a matéria nova vai morar.".to_string());
+        return Err(vazio.to_string());
     }
-    let buffer = ler_pacote_do_disco(&arquivo)?;
+    crate::copia::pasta_backup_autorizada(dir_host, concessoes, pasta_destino).ok_or_else(|| {
+        format!(
+            "{comando}: recebido pasta de destino {pasta_destino:?}; esperado uma pasta de backup escolhida no diálogo ou o destination atual do backup."
+        )
+    })
+}
+
+/// Núcleo testável de `casca_pacote_preparar`: valida a allowlist de arquivo
+/// (pacote escolhido no diálogo) e de pasta (backup escolhido ∪ destination
+/// do `mesa-backup.json` do host) antes de ler o zip ou sondar o destino.
+pub(crate) fn preparar_pacote_em(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    arquivo: &str,
+    pasta_destino: &str,
+    nome: &str,
+) -> Result<Value, String> {
+    let comando = "casca_pacote_preparar";
+    let arquivo_real = validar_arquivo_pacote(concessoes, arquivo, comando)?;
+    let pasta_real = validar_pasta_destino_backup(
+        dir_host,
+        concessoes,
+        pasta_destino,
+        comando,
+        "Escolha onde a matéria nova vai morar.",
+    )?;
+    let buffer = ler_pacote_do_disco(&arquivo_real)?;
     let aberto = abrir_pacote(&buffer)?;
     let nome_base = if nome.trim().is_empty() {
         "Matéria importada".to_string()
     } else {
-        nome.clone()
+        nome.to_string()
     };
-    let destino = planejar_destino(&pasta_destino, &nome_base)?;
+    let pasta_texto = pasta_real.to_string_lossy();
+    let destino = planejar_destino(&pasta_texto, &nome_base)?;
     let novo_curso_id = novo_id("materia");
     let por_tipo = |tipo: &str| -> usize {
         aberto
@@ -770,6 +848,26 @@ pub fn casca_pacote_preparar(
         "checkedAt": agora_iso(),
         "file": arquivo,
     }))
+}
+
+#[tauri::command]
+pub fn casca_pacote_preparar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    webview: tauri::Webview,
+    arquivo: String,
+    pasta_destino: String,
+    nome: String,
+) -> Result<Value, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_pacote_preparar")?;
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_pacote_preparar")?;
+    preparar_pacote_em(
+        Path::new(&dir_host),
+        &concessoes,
+        &arquivo,
+        &pasta_destino,
+        &nome,
+    )
 }
 
 // --- remapeamento e importação (package-import.cjs fiel) ---
@@ -1168,37 +1266,80 @@ impl ConstrutorPacote {
     }
 }
 
-#[tauri::command]
-pub fn casca_pacote_exportar(
-    runtime: String,
-    pasta_destino: String,
-    nome_arquivo: String,
-    curso_id: String,
-    curso_nome: String,
-    materiais_dir: String,
-    estudo_dir: String,
+/// Regra atual do shim (`pastaEstudoDoCurso`, `backup-shim.mjs:191-200`):
+/// `<dir_host>/learning/Courses/<id>` quando é pasta; senão `<dir_host>/estudo`
+/// quando é pasta; senão vazio. O id só vira componente se for um nome simples.
+fn estudo_dir_do_curso(dir_host: &Path, curso_id: &str) -> String {
+    let id_valido = !curso_id.is_empty()
+        && curso_id != "."
+        && curso_id != ".."
+        && !curso_id.contains('/')
+        && !curso_id.contains('\\');
+    if id_valido {
+        let candidato = dir_host.join("learning").join("Courses").join(curso_id);
+        if candidato.is_dir() {
+            return candidato.to_string_lossy().into_owned();
+        }
+    }
+    let estudo = dir_host.join("estudo");
+    if estudo.is_dir() {
+        return estudo.to_string_lossy().into_owned();
+    }
+    String::new()
+}
+
+/// Núcleo testável de `casca_pacote_exportar`: pasta destino só da allowlist
+/// de backup; matéria, `materiaisDir` e `learningDir` derivados do `curso_id`
+/// resolvido no config/descoberta do host; `runtime` é sempre o do host.
+pub(crate) fn exportar_pacote_em(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    pasta_destino: &str,
+    nome_arquivo: &str,
+    curso_id: &str,
     incluir_conversas: bool,
 ) -> Result<Value, String> {
-    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    let destino = caminho_absoluto_texto(&pasta_destino, "pasta de destino")?;
+    let comando = "casca_pacote_exportar";
+    let destino = validar_pasta_destino_backup(
+        dir_host,
+        concessoes,
+        pasta_destino,
+        comando,
+        "Escolha uma pasta para o arquivo da matéria (a raiz do volume não vale).",
+    )?;
     if destino.parent().is_none() {
         return Err(
             "Escolha uma pasta para o arquivo da matéria (a raiz do volume não vale).".to_string(),
         );
     }
+    let id_limpo = curso_id.trim();
+    if id_limpo.is_empty() || id_limpo == "mesa-free" {
+        return Err(format!("Matéria não encontrada: {curso_id}"));
+    }
+    let dir_host_str = dir_host
+        .to_str()
+        .ok_or_else(|| format!("{comando}: pasta da casca inválida; esperado caminho UTF-8."))?;
+    let curso = crate::config::curso_do_dir(dir_host_str, curso_id)
+        .ok_or_else(|| format!("Matéria não encontrada: {curso_id}"))?;
+    let CursoResolvido {
+        id: curso_id_resolvido,
+        nome: curso_nome,
+        caminho: curso_caminho,
+    } = curso;
+    let runtime_real = dir_host.to_path_buf();
+    let materiais = if curso_caminho.trim().is_empty() {
+        PathBuf::new()
+    } else {
+        caminho_absoluto_texto(&curso_caminho, "materiais")?
+    };
+    let estudo_texto = estudo_dir_do_curso(dir_host, &curso_id_resolvido);
+    let estudo = if estudo_texto.trim().is_empty() {
+        PathBuf::new()
+    } else {
+        caminho_absoluto_texto(&estudo_texto, "estudo")?
+    };
     let mut pacote = ConstrutorPacote::novo();
     let mut raizes_contexto: Vec<PathBuf> = Vec::new();
-    let materiais = if materiais_dir.trim().is_empty() {
-        PathBuf::new()
-    } else {
-        caminho_absoluto_texto(&materiais_dir, "materiais")?
-    };
-    let estudo = if estudo_dir.trim().is_empty() {
-        PathBuf::new()
-    } else {
-        caminho_absoluto_texto(&estudo_dir, "estudo")?
-    };
     if !materiais.as_os_str().is_empty() && materiais.is_dir() {
         raizes_contexto.push(materiais.clone());
         let mut arquivos: Vec<ArquivoCaminhada> = Vec::new();
@@ -1260,7 +1401,7 @@ pub fn casca_pacote_exportar(
         ("bookmarks", "bookmarks.json"),
         ("resume", "resume.json"),
     ] {
-        if let Some(texto) = fatia_store(&runtime_real, &curso_id, arquivo) {
+        if let Some(texto) = fatia_store(&runtime_real, &curso_id_resolvido, arquivo) {
             pacote.adicionar(
                 "store",
                 arquivo,
@@ -1270,7 +1411,7 @@ pub fn casca_pacote_exportar(
             pacote.recursos.insert(recurso.to_string(), true);
         }
     }
-    if let Some(texto) = notas_portateis(&runtime_real, &curso_id, &raizes_contexto) {
+    if let Some(texto) = notas_portateis(&runtime_real, &curso_id_resolvido, &raizes_contexto) {
         pacote.adicionar(
             "store",
             "pdf-notes.json",
@@ -1281,7 +1422,7 @@ pub fn casca_pacote_exportar(
     }
     let mut manifest_conversas: Vec<Value> = Vec::new();
     if incluir_conversas {
-        for conversa in entradas_conversas(&runtime_real, &curso_id) {
+        for conversa in entradas_conversas(&runtime_real, &curso_id_resolvido) {
             let archive_path = format!("payload/conversations/{}", conversa.rel);
             manifest_conversas.push(json!({
                 "archivePath": archive_path,
@@ -1335,7 +1476,7 @@ pub fn casca_pacote_exportar(
         "created": agora_iso(),
         "appVersion": "",
         "host": {"platform": plataforma, "node": ""},
-        "course": {"name": curso_nome, "sourceId": curso_id},
+        "course": {"name": curso_nome, "sourceId": curso_id_resolvido},
         "source": {
             "materialsDir": materiais.to_string_lossy(),
             "learningDir": estudo.to_string_lossy(),
@@ -1400,31 +1541,60 @@ pub fn casca_pacote_exportar(
     }
 }
 
+#[tauri::command]
+pub fn casca_pacote_exportar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    webview: tauri::Webview,
+    pasta_destino: String,
+    nome_arquivo: String,
+    curso_id: String,
+    incluir_conversas: bool,
+) -> Result<Value, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_pacote_exportar")?;
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_pacote_exportar")?;
+    exportar_pacote_em(
+        Path::new(&dir_host),
+        &concessoes,
+        &pasta_destino,
+        &nome_arquivo,
+        &curso_id,
+        incluir_conversas,
+    )
+}
+
 // --- importar (package-import.cjs fiel) ---
 
-#[tauri::command]
-pub fn casca_pacote_importar(
-    runtime: String,
-    arquivo: String,
-    pasta_destino: String,
-    nome: String,
+/// Núcleo testável de `casca_pacote_importar`: allowlist de arquivo/pasta
+/// antes de ler o zip/planejar; `dir_host` é a base do host (lida para o
+/// `mesa-backup.json`), sem `runtime` livre. No sucesso registra o destino
+/// canônico no `EstadoPacote` e devolve o JSON atual + `importId` opaco.
+pub(crate) fn importar_pacote_em(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    estado_pacote: &EstadoPacote,
+    arquivo: &str,
+    pasta_destino: &str,
+    nome: &str,
 ) -> Result<Value, String> {
-    if arquivo.trim().is_empty() {
-        return Err("Escolha o arquivo da matéria.".to_string());
-    }
-    if pasta_destino.trim().is_empty() {
-        return Err("Escolha onde a matéria nova vai morar.".to_string());
-    }
-    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let _runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    let buffer = ler_pacote_do_disco(&arquivo)?;
+    let comando = "casca_pacote_importar";
+    let arquivo_real = validar_arquivo_pacote(concessoes, arquivo, comando)?;
+    let pasta_real = validar_pasta_destino_backup(
+        dir_host,
+        concessoes,
+        pasta_destino,
+        comando,
+        "Escolha onde a matéria nova vai morar.",
+    )?;
+    let buffer = ler_pacote_do_disco(&arquivo_real)?;
     let aberto = abrir_pacote(&buffer)?;
     let nome_base = if nome.trim().is_empty() {
         "Matéria importada".to_string()
     } else {
-        nome.clone()
+        nome.to_string()
     };
-    let destino = planejar_destino(&pasta_destino, &nome_base)?;
+    let pasta_texto = pasta_real.to_string_lossy();
+    let destino = planejar_destino(&pasta_texto, &nome_base)?;
     let destino_dir = destino.get("dir").and_then(Value::as_str).unwrap_or("").to_string();
     let nome_final = destino.get("name").and_then(Value::as_str).unwrap_or("").to_string();
     let novo_curso_id = novo_id("materia");
@@ -1441,7 +1611,22 @@ pub fn casca_pacote_importar(
         }
     }
     match importar_passos(&aberto, &destino_path, &destino_dir, &nome_final, &novo_curso_id) {
-        Ok(saida) => Ok(saida),
+        Ok(mut saida) => {
+            let destino_canonico = crate::caminho::canonico(&destino_path)
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_else(|_| destino_dir.clone());
+            let import_id = match estado_pacote.registrar_import(&destino_canonico) {
+                Ok(id) => id,
+                Err(erro) => {
+                    let _ = fs::remove_dir_all(&destino_path);
+                    return Err(erro);
+                }
+            };
+            if let Some(obj) = saida.as_object_mut() {
+                obj.insert("importId".to_string(), json!(import_id));
+            }
+            Ok(saida)
+        }
         Err(causa) => {
             let _ = fs::remove_dir_all(&destino_path);
             Err(format!(
@@ -1449,6 +1634,28 @@ pub fn casca_pacote_importar(
             ))
         }
     }
+}
+
+#[tauri::command]
+pub fn casca_pacote_importar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    estado_pacote: tauri::State<'_, EstadoPacote>,
+    webview: tauri::Webview,
+    arquivo: String,
+    pasta_destino: String,
+    nome: String,
+) -> Result<Value, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_pacote_importar")?;
+    let dir_host = crate::casca_dir_do_estado(&estado, "casca_pacote_importar")?;
+    importar_pacote_em(
+        Path::new(&dir_host),
+        &concessoes,
+        &estado_pacote,
+        &arquivo,
+        &pasta_destino,
+        &nome,
+    )
 }
 
 fn importar_passos(
@@ -1744,5 +1951,555 @@ mod testes_pacote {
         let escrito = fs::read_to_string(arquivos[0].path()).unwrap();
         assert!(!escrito.contains("oi pi"), "conteúdo do JSONL pi não é convertido nem gravado");
         let _ = fs::remove_dir_all(&base);
+    }
+
+    fn dir_temp_canonico(rotulo: &str) -> PathBuf {
+        let dir = dir_temporario(rotulo);
+        crate::caminho::canonico(&dir).unwrap()
+    }
+
+    fn bytes_pacote_minimo(nome_curso: &str) -> Vec<u8> {
+        let conteudo = b"# Aula\n\nTexto sintetico.\n";
+        let rel = "aula.md";
+        let archive = format!("payload/materials/{rel}");
+        let manifesto = json!({
+            "kind": "mesa-study-package",
+            "format": PACKAGE_FORMAT,
+            "created": "2026-12-21T00:00:00.000Z",
+            "appVersion": "0.1.0",
+            "host": {"platform": "linux", "node": ""},
+            "course": {"name": nome_curso, "sourceId": "origem-1"},
+            "source": {"materialsDir": "/origem/materiais", "learningDir": ""},
+            "features": {
+                "materials": true, "learning": false, "review": false, "bookmarks": false,
+                "resume": false, "annotations": false, "conversations": false
+            },
+            "counts": {"files": 1, "bytes": conteudo.len(), "conversations": 0},
+            "conversations": [],
+            "files": [{
+                "kind": "materials",
+                "rel": rel,
+                "archivePath": archive,
+                "bytes": conteudo.len(),
+                "sha256": zipmin::sha256_hex(conteudo),
+            }],
+        });
+        let entradas = vec![
+            (archive, conteudo.to_vec()),
+            (
+                MANIFEST_NAME.to_string(),
+                format!("{}\n", serde_json::to_string_pretty(&manifesto).unwrap()).into_bytes(),
+            ),
+        ];
+        zipmin::gravar_zip(&entradas, true).unwrap()
+    }
+
+    fn escrever_pacote(dir: &Path, nome: &str, bytes: &[u8]) -> PathBuf {
+        std::fs::create_dir_all(dir).unwrap();
+        let caminho = dir.join(nome);
+        std::fs::write(&caminho, bytes).unwrap();
+        crate::caminho::canonico(&caminho).unwrap()
+    }
+
+    fn retrato(dir: &Path) -> Vec<(String, bool, u64)> {
+        fn andar(base: &Path, atual: &Path, saida: &mut Vec<(String, bool, u64)>) {
+            let Ok(entradas) = std::fs::read_dir(atual) else { return; };
+            let mut itens: Vec<_> = entradas.flatten().collect();
+            itens.sort_by_key(|entrada| entrada.file_name());
+            for entrada in itens {
+                let caminho = entrada.path();
+                let relativo = caminho
+                    .strip_prefix(base)
+                    .unwrap_or(&caminho)
+                    .to_string_lossy()
+                    .into_owned();
+                let meta = std::fs::symlink_metadata(&caminho).unwrap();
+                let eh_pasta = meta.is_dir();
+                saida.push((relativo, eh_pasta, if eh_pasta { 0 } else { meta.len() }));
+                if eh_pasta {
+                    andar(base, &caminho, saida);
+                }
+            }
+        }
+        let mut saida = Vec::new();
+        andar(dir, dir, &mut saida);
+        saida
+    }
+
+    fn escrever_config_casca(host: &Path, valor: Value) {
+        std::fs::write(host.join("config.json"), valor.to_string()).unwrap();
+    }
+
+    fn escrever_loja_json(caminho: &Path, valor: &Value) {
+        std::fs::write(caminho, valor.to_string()).unwrap();
+    }
+
+    #[test]
+    fn preparar_valida_allowlist_de_arquivo_e_pasta_antes_de_ler_ou_planejar() {
+        let base = dir_temp_canonico("preparar-allowlist");
+        let host = base.join("host");
+        let picked = base.join("backup-picked");
+        let config_dest = base.join("backup-config");
+        let fora = base.join("fora");
+        let pacotes = base.join("pacotes");
+        for dir in [&host, &picked, &config_dest, &fora, &pacotes] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let bom = escrever_pacote(&pacotes, "bom.mesa-materia", &bytes_pacote_minimo("Origem"));
+        let ruim = escrever_pacote(&pacotes, "ruim.mesa-materia", b"nao e zip");
+        let nao_escolhido = escrever_pacote(&pacotes, "nao.mesa-materia", &bytes_pacote_minimo("Origem"));
+
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &picked).is_some());
+        assert!(concessoes.conceder_pacote(&bom).is_some());
+        assert!(concessoes.conceder_pacote(&ruim).is_some());
+
+        let retrato_picked = retrato(&picked);
+        let retrato_fora = retrato(&fora);
+        let previa = preparar_pacote_em(
+            &host,
+            &concessoes,
+            bom.to_str().unwrap(),
+            picked.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap();
+        assert_eq!(previa["counts"]["files"], json!(1));
+        assert_eq!(previa["counts"]["materials"], json!(1));
+        assert_eq!(previa["file"], json!(bom.to_string_lossy()));
+        assert_eq!(
+            PathBuf::from(previa["destination"]["dir"].as_str().unwrap()),
+            picked.join("Importada")
+        );
+        assert_eq!(retrato(&picked), retrato_picked, "prévia não cria destino nem sonda escrita");
+        assert!(!picked.join("Importada").exists());
+
+        let erro = preparar_pacote_em(
+            &host,
+            &concessoes,
+            nao_escolhido.to_str().unwrap(),
+            picked.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_preparar"), "{erro}");
+        assert!(erro.contains("escolhido"), "{erro}");
+        assert_eq!(retrato(&picked), retrato_picked);
+
+        // Caminho relativo ou vazio do pacote é recusado pela allowlist.
+        let relativo = bom.file_name().unwrap().to_str().unwrap();
+        let erro_relativo = preparar_pacote_em(
+            &host,
+            &concessoes,
+            relativo,
+            picked.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro_relativo.contains("escolhido"), "{erro_relativo}");
+        let erro_vazio_arquivo =
+            preparar_pacote_em(&host, &concessoes, "", picked.to_str().unwrap(), "").unwrap_err();
+        assert!(erro_vazio_arquivo.contains("Escolha o arquivo da matéria"));
+
+        let erro = preparar_pacote_em(
+            &host,
+            &concessoes,
+            bom.to_str().unwrap(),
+            fora.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_preparar"), "{erro}");
+        assert!(erro.contains("backup"), "{erro}");
+        assert_eq!(retrato(&fora), retrato_fora);
+        assert_eq!(retrato(&picked), retrato_picked);
+
+        // Pasta inválida com pacote escolhido mas zip inválido: recusa pela
+        // allowlist da pasta antes de abrir o zip / sondar o destino.
+        let erro = preparar_pacote_em(
+            &host,
+            &concessoes,
+            ruim.to_str().unwrap(),
+            fora.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_preparar") && erro.contains("backup"), "{erro}");
+        assert!(!erro.contains("manifesto") && !erro.contains("zip"), "não leu o zip: {erro}");
+        assert_eq!(retrato(&fora), retrato_fora);
+
+        // `destination` atual do mesa-backup.json do host também autoriza.
+        std::fs::write(
+            host.join("mesa-backup.json"),
+            json!({"destination": config_dest.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "mesa-materia",
+            Some("pacote"),
+            bom.to_str(),
+            true,
+        );
+        let previa_config = preparar_pacote_em(
+            &host,
+            &concessoes,
+            bom.to_str().unwrap(),
+            config_dest.to_str().unwrap(),
+            "Outra",
+        )
+        .unwrap();
+        assert_eq!(
+            PathBuf::from(previa_config["destination"]["dir"].as_str().unwrap()),
+            config_dest.join("Outra")
+        );
+
+        // Host forjado com o mesmo destination não autoriza: vale o dir do host.
+        let host_forjado = base.join("host-forjado");
+        std::fs::create_dir_all(&host_forjado).unwrap();
+        std::fs::write(
+            host_forjado.join("mesa-backup.json"),
+            json!({"destination": fora.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        assert!(preparar_pacote_em(
+            &host,
+            &concessoes,
+            bom.to_str().unwrap(),
+            fora.to_str().unwrap(),
+            "Importada",
+        )
+        .is_err());
+
+        let vazio_pasta =
+            preparar_pacote_em(&host, &concessoes, bom.to_str().unwrap(), "", "").unwrap_err();
+        assert!(vazio_pasta.contains("Escolha onde a matéria nova vai morar"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn importar_registra_import_id_e_destino_canonico_e_respeita_allowlist() {
+        let base = dir_temp_canonico("importar-allowlist");
+        let host = base.join("host");
+        let picked = base.join("backup-picked");
+        let config_dest = base.join("backup-config");
+        let fora = base.join("fora");
+        let pacotes = base.join("pacotes");
+        for dir in [&host, &picked, &config_dest, &fora, &pacotes] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let bom = escrever_pacote(&pacotes, "bom.mesa-materia", &bytes_pacote_minimo("Origem"));
+        let nao_escolhido =
+            escrever_pacote(&pacotes, "nao.mesa-materia", &bytes_pacote_minimo("Origem"));
+
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &picked).is_some());
+        assert!(concessoes.conceder_pacote(&bom).is_some());
+        let estado = EstadoPacote::novo();
+
+        let retrato_picked = retrato(&picked);
+        let retrato_fora = retrato(&fora);
+        let erro = importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            nao_escolhido.to_str().unwrap(),
+            picked.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_importar") && erro.contains("escolhido"), "{erro}");
+        assert_eq!(retrato(&picked), retrato_picked);
+
+        let erro = importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            bom.to_str().unwrap(),
+            fora.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_importar") && erro.contains("backup"), "{erro}");
+        assert_eq!(retrato(&fora), retrato_fora);
+
+        let saida = importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            bom.to_str().unwrap(),
+            picked.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap();
+        assert_eq!(saida["imported"], json!(true));
+        let destino_texto = saida["destination"].as_str().unwrap();
+        assert_eq!(PathBuf::from(destino_texto), picked.join("Importada"));
+        assert!(picked.join("Importada").join("materiais").join("aula.md").is_file());
+        let import_id = saida["importId"].as_str().unwrap();
+        assert_eq!(import_id.len(), 32, "importId opaco: {import_id}");
+        assert!(import_id.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert_eq!(
+            estado.destino_do_import(import_id),
+            Some(
+                crate::caminho::canonico(picked.join("Importada"))
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            ),
+            "EstadoPacote guarda o destino canônico do import"
+        );
+        assert_ne!(estado.destino_do_import("00000000000000000000000000000000"), Some(destino_texto.to_string()));
+
+        std::fs::write(
+            host.join("mesa-backup.json"),
+            json!({"destination": config_dest.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        let saida_config = importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            bom.to_str().unwrap(),
+            config_dest.to_str().unwrap(),
+            "Da config",
+        )
+        .unwrap();
+        assert_eq!(saida_config["imported"], json!(true));
+        assert_eq!(PathBuf::from(saida_config["destination"].as_str().unwrap()), config_dest.join("Da config"));
+        let id_config = saida_config["importId"].as_str().unwrap();
+        assert_ne!(id_config, import_id);
+        assert!(estado.destino_do_import(id_config).is_some());
+
+        // Outro host com o destino em `fora` não autoriza o host real.
+        let host_forjado = base.join("host-forjado");
+        std::fs::create_dir_all(&host_forjado).unwrap();
+        std::fs::write(
+            host_forjado.join("mesa-backup.json"),
+            json!({"destination": fora.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        assert!(importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            bom.to_str().unwrap(),
+            fora.to_str().unwrap(),
+            "Forjada",
+        )
+        .is_err());
+        assert_eq!(retrato(&fora), retrato_fora);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn exportar_deriva_curso_e_learning_do_host_e_mantem_manifesto_para_importar() {
+        let base = dir_temp_canonico("exportar-paridade");
+        let host = base.join("host");
+        let vault = base.join("vault");
+        let curso_calc = base.join("cursos").join("calc");
+        let curso_fis = base.join("cursos").join("fis");
+        let backup = base.join("backup");
+        let backup_cfg = base.join("backup-config");
+        let learning_calc = host.join("learning").join("Courses").join("calc");
+        let estudo_host = host.join("estudo");
+        let descoberto = vault.join("Courses").join("Physics I");
+        for dir in [&host, &curso_calc, &curso_fis, &backup, &backup_cfg, &learning_calc, &estudo_host, &descoberto] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(curso_calc.join("aula.md"), b"# Aula\n").unwrap();
+        std::fs::create_dir_all(curso_calc.join("Materiais da Mesa")).unwrap();
+        std::fs::write(curso_calc.join("Materiais da Mesa").join("guia.pdf"), b"%PDF-1.7\n").unwrap();
+        std::fs::write(learning_calc.join("resumo.xopp"), b"xopp").unwrap();
+        std::fs::write(curso_fis.join("nota.md"), b"# Fisica\n").unwrap();
+        std::fs::write(estudo_host.join("extra.md"), b"# Estudo\n").unwrap();
+        std::fs::write(descoberto.join("_state.md"), "---\ncourse: Physics I\n---\n").unwrap();
+        std::fs::write(descoberto.join("aula.md"), b"# Fisica descoberta\n").unwrap();
+        escrever_config_casca(
+            &host,
+            json!({
+                "vaultPath": vault.to_string_lossy(),
+                "courses": [
+                    {"id": "calc", "name": "Cálculo", "path": curso_calc.to_string_lossy()},
+                    {"id": "fis", "name": "Física", "path": curso_fis.to_string_lossy()}
+                ]
+            }),
+        );
+        let caminho_calc = curso_calc.to_string_lossy().into_owned();
+        let caminho_learning = learning_calc.to_string_lossy().into_owned();
+        escrever_loja_json(
+            &host.join("review.json"),
+            &json!({
+                "calc": [{
+                    "question": "q",
+                    "material": format!("{caminho_calc}/aula.md"),
+                    "estudo": format!("{caminho_learning}/resumo.xopp")
+                }]
+            }),
+        );
+
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &backup).is_some());
+        let saida = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup.to_str().unwrap(),
+            "Cálculo",
+            "calc",
+            false,
+        )
+        .unwrap();
+        let arquivo = PathBuf::from(saida["file"].as_str().unwrap());
+        assert_eq!(arquivo.parent(), Some(backup.as_path()));
+        assert_eq!(saida["renamed"], json!(false));
+        let bytes = std::fs::read(&arquivo).unwrap();
+        let aberto = abrir_pacote(&bytes).unwrap();
+        assert_eq!(aberto.manifesto["course"]["name"], json!("Cálculo"));
+        assert_eq!(aberto.manifesto["course"]["sourceId"], json!("calc"));
+        assert_eq!(
+            aberto.manifesto["source"]["materialsDir"],
+            json!(curso_calc.to_string_lossy())
+        );
+        assert_eq!(
+            aberto.manifesto["source"]["learningDir"],
+            json!(learning_calc.to_string_lossy())
+        );
+        assert_eq!(aberto.manifesto["features"]["materials"], json!(true));
+        assert_eq!(aberto.manifesto["features"]["learning"], json!(true));
+        assert_eq!(aberto.manifesto["features"]["review"], json!(true));
+
+        // Curso sem learning/Courses/<id>: cai em <host>/estudo (regra do shim).
+        let fis = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup.to_str().unwrap(),
+            "Física",
+            "fis",
+            false,
+        )
+        .unwrap();
+        let aberto_fis = abrir_pacote(&std::fs::read(fis["file"].as_str().unwrap()).unwrap()).unwrap();
+        assert_eq!(aberto_fis.manifesto["source"]["materialsDir"], json!(curso_fis.to_string_lossy()));
+        assert_eq!(aberto_fis.manifesto["source"]["learningDir"], json!(estudo_host.to_string_lossy()));
+
+        // Curso descoberto no cofre: rótulo padrão da 1.5.3 e pasta do cofre.
+        let descoberto_saida = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup.to_str().unwrap(),
+            "",
+            "Physics I",
+            false,
+        )
+        .unwrap();
+        let aberto_descoberto =
+            abrir_pacote(&std::fs::read(descoberto_saida["file"].as_str().unwrap()).unwrap()).unwrap();
+        assert_eq!(aberto_descoberto.manifesto["course"]["name"], json!("Física I"));
+        assert_eq!(
+            aberto_descoberto.manifesto["source"]["materialsDir"],
+            json!(descoberto.to_string_lossy())
+        );
+
+        // `destination` atual do mesa-backup.json também autoriza exportar.
+        std::fs::write(
+            host.join("mesa-backup.json"),
+            json!({"destination": backup_cfg.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        let cfg_saida = exportar_pacote_em(
+            &host,
+            &concessoes,
+            backup_cfg.to_str().unwrap(),
+            "Cálculo",
+            "calc",
+            false,
+        )
+        .unwrap();
+        assert_eq!(PathBuf::from(cfg_saida["file"].as_str().unwrap()).parent(), Some(backup_cfg.as_path()));
+
+        // Paridade exportar → importar: o manifesto leva materiaisDir e
+        // learningDir do host e o import remapeia o store para o destino novo.
+        assert!(concessoes.conceder_pacote(&arquivo).is_some());
+        let pasta_import = base.join("import");
+        std::fs::create_dir_all(&pasta_import).unwrap();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &pasta_import).is_some());
+        let estado = EstadoPacote::novo();
+        let importado = importar_pacote_em(
+            &host,
+            &concessoes,
+            &estado,
+            arquivo.to_str().unwrap(),
+            pasta_import.to_str().unwrap(),
+            "Importada",
+        )
+        .unwrap();
+        assert_eq!(importado["imported"], json!(true));
+        assert!(importado["importId"].is_string());
+        let destino_import = PathBuf::from(importado["destination"].as_str().unwrap());
+        assert!(destino_import.join("materiais").join("aula.md").is_file());
+        assert!(destino_import.join("estudo").join("resumo.xopp").is_file());
+        let mesa_review: Value = serde_json::from_slice(
+            &std::fs::read(destino_import.join("mesa").join("review.json")).unwrap(),
+        )
+        .unwrap();
+        let materiais_novo = destino_import.join("materiais").to_string_lossy().into_owned();
+        let estudo_novo = destino_import.join("estudo").to_string_lossy().into_owned();
+        assert_eq!(mesa_review[0]["material"], json!(format!("{materiais_novo}/aula.md")));
+        assert_eq!(mesa_review[0]["estudo"], json!(format!("{estudo_novo}/resumo.xopp")));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn exportar_recusa_curso_desconhecido_mesa_free_vazio_e_pasta_fora_da_allowlist() {
+        let base = dir_temp_canonico("exportar-negativas");
+        let host = base.join("host");
+        let vault = base.join("vault");
+        let curso = base.join("cursos").join("calc");
+        let backup = base.join("backup");
+        let fora = base.join("fora");
+        let oculta = vault.join("Courses").join("Oculta");
+        for dir in [&host, &curso, &backup, &fora, &oculta] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(curso.join("aula.md"), b"# Aula\n").unwrap();
+        std::fs::write(oculta.join("_state.md"), "x").unwrap();
+        std::fs::write(oculta.join("aula.md"), b"# Oculta\n").unwrap();
+        escrever_config_casca(
+            &host,
+            json!({
+                "vaultPath": vault.to_string_lossy(),
+                "courses": [{"id": "calc", "name": "Cálculo", "path": curso.to_string_lossy()}],
+                "hiddenCourses": ["Oculta"]
+            }),
+        );
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &backup).is_some());
+        let retrato_backup = retrato(&backup);
+        let retrato_fora = retrato(&fora);
+        for id in ["", "   ", "mesa-free", "desconhecido", "../calc", "Oculta"] {
+            let erro = exportar_pacote_em(
+                &host,
+                &concessoes,
+                backup.to_str().unwrap(),
+                "x",
+                id,
+                false,
+            )
+            .unwrap_err();
+            assert!(erro.contains("Matéria não encontrada"), "id {id:?}: {erro}");
+            assert_eq!(retrato(&backup), retrato_backup, "nenhum arquivo para id {id:?}");
+        }
+        let erro = exportar_pacote_em(
+            &host,
+            &concessoes,
+            fora.to_str().unwrap(),
+            "x",
+            "calc",
+            false,
+        )
+        .unwrap_err();
+        assert!(erro.contains("casca_pacote_exportar") && erro.contains("backup"), "{erro}");
+        assert_eq!(retrato(&fora), retrato_fora, "pasta fora da allowlist intocada");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

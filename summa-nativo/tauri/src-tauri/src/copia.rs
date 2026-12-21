@@ -939,6 +939,34 @@ pub(crate) fn gravar_status_backup_host(runtime_real: &Path, patch: Value) -> Re
     Ok(proximo)
 }
 
+/// `destination` atual gravado em `<runtime>/mesa-backup.json` pelo host.
+///
+/// `folder()` fiel (`study-backup-host.cjs:13-15`, sem `gitRoot` no porte):
+/// autoriza o `destination` atual do `mesa-backup.json` ou uma pasta escolhida
+/// no diálogo de backup (`campo="backup"`). Normaliza os dois lados pela mesma
+/// regra tolerante (lexical + ancestral canônico + cauda) e falha fechado.
+pub(crate) fn pasta_backup_autorizada(
+    runtime: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    bruto: &str,
+) -> Option<PathBuf> {
+    if bruto.trim().is_empty() || bruto.contains('\0') {
+        return None;
+    }
+    let lexico = crate::concessoes::normalizar_pasta_lexical(bruto)?;
+    let normalizado = crate::concessoes::normalizar_pasta_tolerante(bruto)?;
+    if concessoes.pasta_fluxo_contem("backup", &normalizado) {
+        return Some(lexico);
+    }
+    let atual = ler_json_tolerante(&runtime.join("mesa-backup.json"), 1024 * 1024)?
+        .get("destination")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .filter(|destino| !destino.trim().is_empty())?;
+    let atual_normalizado = crate::concessoes::normalizar_pasta_tolerante(&atual)?;
+    (atual_normalizado == normalizado).then_some(lexico)
+}
+
 #[tauri::command]
 pub fn casca_copia_status_gravar(runtime: String, patch: Value) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
@@ -953,17 +981,208 @@ pub fn casca_copia_config_ler(runtime: String) -> Result<Value, String> {
     Ok(config_backup_host(&runtime_real))
 }
 
-#[tauri::command]
-pub fn casca_copia_config_gravar(runtime: String, texto: String) -> Result<Value, String> {
-    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    let valor: Value = serde_json::from_str(&texto).map_err(|e| {
+/// Núcleo testável do `casca_copia_config_gravar`: valida o `destination` do
+/// JSON gravado contra a allowlist de backup (pasta escolhida no diálogo ∪
+/// `destination` atual do `mesa-backup.json`), fiel ao `backup-config` +
+/// `folder()` da 1.5.3, e grava o restante do arquivo exatamente como veio.
+pub(crate) fn gravar_config_em(
+    runtime: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    texto: &str,
+) -> Result<Value, String> {
+    let valor: Value = serde_json::from_str(texto).map_err(|e| {
         format!("configuração do backup inválida: recebido texto não-JSON; esperado objeto JSON: {e}")
     })?;
     if !valor.is_object() {
         return Err("configuração do backup inválida: recebido valor não-objeto; esperado objeto JSON.".to_string());
     }
-    gravar_config_backup_host(&runtime_real, &valor)
+    let mut gravar = valor;
+    /* S2-F (B1): `destination` é chave host-owned; ausente/nula/vazia preserva o
+       valor já guardado em `mesa-backup.json` (nunca limpa por config). O F4
+       confere a allowlist picked ∪ atual; `casca_copia_guardar_destino` segue o
+       único caminho com token de uso único do picker nativo. */
+    let atual = config_backup_host(runtime)
+        .get("destination")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    match gravar.get("destination").cloned() {
+        None | Some(Value::Null) => {
+            if !atual.is_empty() {
+                if let Some(obj) = gravar.as_object_mut() {
+                    obj.insert("destination".to_string(), json!(atual));
+                }
+            }
+        }
+        Some(Value::String(texto_destino)) if texto_destino.trim().is_empty() => {
+            if !atual.is_empty() {
+                if let Some(obj) = gravar.as_object_mut() {
+                    obj.insert("destination".to_string(), json!(atual));
+                }
+            }
+        }
+        Some(Value::String(texto_destino)) => {
+            if pasta_backup_autorizada(runtime, concessoes, &texto_destino).is_none() {
+                return Err(format!(
+                    "casca_copia_config_gravar: recebido destination {texto_destino:?}; esperado o destination atual do backup ou uma pasta escolhida no diálogo de backup."
+                ));
+            }
+        }
+        Some(outro) => {
+            let tipo = if outro.is_boolean() { "booleano" }
+                else if outro.is_number() { "número" }
+                else if outro.is_array() { "lista" }
+                else { "objeto" };
+            return Err(format!(
+                "casca_copia_config_gravar: recebido destination do tipo {tipo}; esperado string de pasta de backup autorizada."
+            ));
+        }
+    }
+    gravar_config_backup_valor(runtime, &gravar)?;
+    Ok(gravar)
+}
+
+#[tauri::command]
+pub fn casca_copia_config_gravar(
+    webview: tauri::Webview,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    runtime: String,
+    texto: String,
+) -> Result<Value, String> {
+    crate::remetente::garantir_remetente(&webview, "casca_copia_config_gravar")?;
+    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
+    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
+    gravar_config_em(&runtime_real, &concessoes, &texto)
+}
+
+#[cfg(test)]
+mod testes_copia_config {
+    use super::*;
+
+    fn dir_temp_canonico(rotulo: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-copia-config-{rotulo}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        crate::caminho::canonico(&dir).unwrap()
+    }
+
+    #[test]
+    fn config_gravar_so_aceita_destination_atual_ou_picked_e_preserva_resto() {
+        let base = dir_temp_canonico("allowlist");
+        let runtime = base.join("runtime");
+        let atual = base.join("atual");
+        let escolhida = base.join("escolhida");
+        let arbitraria = base.join("arbitraria");
+        for dir in [&runtime, &atual, &escolhida, &arbitraria] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let inicial = json!({
+            "destination": atual.to_string_lossy(),
+            "keep": 5,
+            "auto": false,
+            "extra": {"mantido": true},
+        });
+        fs::write(
+            runtime.join("mesa-backup.json"),
+            format!("{}\n", serde_json::to_string_pretty(&inicial).unwrap()),
+        )
+        .unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &escolhida).is_some());
+
+        // Pasta atual (destination atual do mesa-backup.json) segue aceita.
+        let mesmo = json!({
+            "destination": atual.to_string_lossy(),
+            "keep": 9,
+            "extra": "x",
+        });
+        assert!(gravar_config_em(&runtime, &concessoes, &mesmo.to_string()).is_ok());
+        let lido: Value =
+            serde_json::from_str(&fs::read_to_string(runtime.join("mesa-backup.json")).unwrap()).unwrap();
+        assert_eq!(lido, mesmo);
+
+        let novo = json!({
+            "destination": escolhida.to_string_lossy(),
+            "keep": 3,
+            "auto": true,
+            "extra": {"mantido": true},
+        });
+        let gravado = gravar_config_em(&runtime, &concessoes, &novo.to_string()).unwrap();
+        assert_eq!(gravado, novo);
+        let lido: Value =
+            serde_json::from_str(&fs::read_to_string(runtime.join("mesa-backup.json")).unwrap()).unwrap();
+        assert_eq!(lido, novo, "resto do arquivo inalterado");
+        assert_eq!(lido["destination"], json!(escolhida.to_string_lossy()));
+        assert_eq!(lido["extra"], json!({"mantido": true}));
+
+        let antes = fs::read(runtime.join("mesa-backup.json")).unwrap();
+        for (rotulo, valor) in [
+            ("arbitraria", json!({"destination": arbitraria.to_string_lossy(), "keep": 1})),
+            ("relativa", json!({"destination": "relativa", "keep": 1})),
+            ("tipo", json!({"destination": 42})),
+            ("lista", json!({"destination": ["/tmp/x"]})),
+        ] {
+            let erro = gravar_config_em(&runtime, &concessoes, &valor.to_string()).unwrap_err();
+            assert!(erro.contains("casca_copia_config_gravar"), "{rotulo}: {erro}");
+            assert!(erro.contains("destination"), "{rotulo}: {erro}");
+            assert_eq!(
+                fs::read(runtime.join("mesa-backup.json")).unwrap(),
+                antes,
+                "{rotulo}: negativa dura não toca o arquivo"
+            );
+        }
+        // Sem destination (ou nula/vazia) preserva o destino host-owned atual.
+        let sem_destino = gravar_config_em(&runtime, &concessoes, &json!({"destination": null}).to_string()).unwrap();
+        assert_eq!(sem_destino["destination"], json!(escolhida.to_string_lossy()));
+        fs::write(runtime.join("mesa-backup.json"), &antes).unwrap();
+
+        for texto in ["{", "[]", "\"texto\""] {
+            let erro = gravar_config_em(&runtime, &concessoes, texto).unwrap_err();
+            assert!(erro.contains("configuração do backup inválida"), "{texto}: {erro}");
+            assert_eq!(fs::read(runtime.join("mesa-backup.json")).unwrap(), antes);
+        }
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_gravar_resolve_symlink_para_allowlist_e_recusa_link_para_fora() {
+        use std::os::unix::fs::symlink;
+        let base = dir_temp_canonico("symlink");
+        let runtime = base.join("runtime");
+        let escolhida = base.join("escolhida");
+        let fora = base.join("fora");
+        for dir in [&runtime, &escolhida, &fora] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let link_bom = base.join("link-bom");
+        let link_mau = base.join("link-mau");
+        symlink(&escolhida, &link_bom).unwrap();
+        symlink(&fora, &link_mau).unwrap();
+        fs::write(
+            runtime.join("mesa-backup.json"),
+            format!("{}\n", json!({"destination": escolhida.to_string_lossy()})),
+        )
+        .unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        assert!(concessoes.conceder_pasta_fluxo("backup", &escolhida).is_some());
+
+        let bom = json!({"destination": link_bom.to_string_lossy(), "keep": 2});
+        assert!(gravar_config_em(&runtime, &concessoes, &bom.to_string()).is_ok());
+        let antes = fs::read(runtime.join("mesa-backup.json")).unwrap();
+        let mau = json!({"destination": link_mau.to_string_lossy(), "keep": 2});
+        let erro = gravar_config_em(&runtime, &concessoes, &mau.to_string()).unwrap_err();
+        assert!(erro.contains("destination"), "{erro}");
+        assert_eq!(fs::read(runtime.join("mesa-backup.json")).unwrap(), antes);
+        let _ = fs::remove_dir_all(&base);
+    }
 }
 
 #[cfg(test)]

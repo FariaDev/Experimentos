@@ -12,7 +12,7 @@
 //! confiáveis do host escrevem neste estado.
 
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -25,6 +25,8 @@ struct ConjuntosConcessao {
     xopp: HashSet<PathBuf>,
     pastas_backup_escolhidas: HashSet<PathBuf>,
     pastas_primeira: HashSet<PathBuf>,
+    pastas_fluxo: HashMap<String, HashSet<PathBuf>>,
+    pacotes: HashSet<PathBuf>,
 }
 
 /* `Arc` interno: o ouvinte Ambitus recebe uma cópia do mesmo estado vivo sem
@@ -44,6 +46,15 @@ fn xopp_regular_canonico(caminho: &Path) -> Option<PathBuf> {
     let ext_ok = real.extension().is_some_and(|e| e.eq_ignore_ascii_case("xopp"));
     let regular = std::fs::symlink_metadata(&real).is_ok_and(|m| m.file_type().is_file());
     (ext_ok && regular).then_some(real)
+}
+
+fn pacote_regular_canonico(caminho: &Path) -> Option<PathBuf> {
+    if !caminho.is_absolute() {
+        return None;
+    }
+    let real = crate::caminho::canonico(caminho).ok()?;
+    let regular = std::fs::symlink_metadata(&real).is_ok_and(|m| m.file_type().is_file());
+    regular.then_some(real)
 }
 
 /// Normalização lexical do `path.resolve` fiel: absoluta, sem `.` e com `..`
@@ -107,6 +118,16 @@ pub(crate) fn normalizar_pasta_tolerante(bruto: &str) -> Option<PathBuf> {
     canonico_com_cauda(&lexico)
 }
 
+/// Normalização lexical pura (`path.resolve` fiel) de uma pasta absoluta,
+/// sem resolver symlinks: usada para operar no caminho que o diálogo entregou
+/// depois de a allowlist conferir o canônico equivalente.
+pub(crate) fn normalizar_pasta_lexical(bruto: &str) -> Option<PathBuf> {
+    if bruto.trim().is_empty() || bruto.contains('\0') {
+        return None;
+    }
+    normalizar_lexico(Path::new(bruto))
+}
+
 fn inserir_biblioteca(conjuntos: &mut ConjuntosConcessao, real: PathBuf) {
     conjuntos.avulsos_pdf.remove(&real);
     conjuntos.biblioteca_pdf.insert(real);
@@ -151,6 +172,70 @@ impl EstadoConcessoes {
             .pastas_primeira
             .contains(&normalizado)
             .then_some(normalizado)
+    }
+
+    /// Registra uma pasta entregue por fluxo próprio do diálogo nativo
+    /// (`casca_escolher` com `campo`: `"backup"`, `"promocao"`, ...).
+    /// Caminhos relativos, vazios, com NUL ou não canonicalizáveis são
+    /// ignorados (fail-closed).
+    pub fn conceder_pasta_fluxo(&self, fluxo: &str, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        if fluxo.trim().is_empty() {
+            return None;
+        }
+        let bruto = caminho.as_ref().to_str()?;
+        let normalizado = normalizar_pasta_tolerante(bruto)?;
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos
+            .pastas_fluxo
+            .entry(fluxo.to_string())
+            .or_default()
+            .insert(normalizado.clone());
+        Some(normalizado)
+    }
+
+    /// `caminho` normalizado é exatamente uma das pastas entregues no fluxo.
+    pub fn pasta_fluxo_autorizada(&self, fluxo: &str, caminho: impl AsRef<Path>) -> bool {
+        let Some(bruto) = caminho.as_ref().to_str() else {
+            return false;
+        };
+        let Some(normalizado) = normalizar_pasta_tolerante(bruto) else {
+            return false;
+        };
+        self.pasta_fluxo_contem(fluxo, &normalizado)
+    }
+
+    /// Confere um caminho já normalizado contra o conjunto do fluxo.
+    pub(crate) fn pasta_fluxo_contem(&self, fluxo: &str, normalizado: &Path) -> bool {
+        self.0
+            .lock()
+            .map(|conjuntos| {
+                conjuntos
+                    .pastas_fluxo
+                    .get(fluxo)
+                    .is_some_and(|pastas| pastas.contains(normalizado))
+            })
+            .unwrap_or(false)
+    }
+
+    /// Registra um pacote `.mesa-materia` entregue pelo diálogo nativo
+    /// (`campo="pacote"`): só arquivo regular canônico entra (fail-closed).
+    pub fn conceder_pacote(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {
+        let real = pacote_regular_canonico(caminho.as_ref())?;
+        let mut conjuntos = self.0.lock().ok()?;
+        conjuntos.pacotes.insert(real.clone());
+        Some(real)
+    }
+
+    /// Devolve o caminho canônico do pacote escolhido; qualquer outro
+    /// arquivo (não escolhido, ausente, link quebrado ou não regular) falha.
+    pub(crate) fn pacote_normalizado(&self, caminho: &Path) -> Option<PathBuf> {
+        let real = pacote_regular_canonico(caminho)?;
+        let conjuntos = self.0.lock().ok()?;
+        conjuntos.pacotes.contains(&real).then_some(real)
+    }
+
+    pub fn pacote_autorizado(&self, caminho: impl AsRef<Path>) -> bool {
+        self.pacote_normalizado(caminho.as_ref()).is_some()
     }
 
     pub fn conceder_biblioteca_pdf(&self, caminho: impl AsRef<Path>) -> Option<PathBuf> {
