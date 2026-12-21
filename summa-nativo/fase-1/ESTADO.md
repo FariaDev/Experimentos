@@ -1,7 +1,8 @@
 # ESTADO — summa-nativo fase 1 (retomada rápida)
 
-Atualizado em 2026-12-12 02:25 BRT pelo orquestrador. Um contexto novo
-retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
+Um contexto novo retoma pelo `AGENTS.md` da raiz, pelas regras em vigor logo
+abaixo, pela última seção deste arquivo e pelo `PARIDADE.md`. O resto é
+histórico: consulte por busca, não leia inteiro.
 
 ## Regras em vigor 18/12 (Duet/Lucas; valem para o restante da fase 1)
 

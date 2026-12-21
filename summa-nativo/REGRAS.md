@@ -1,4 +1,6 @@
-# Regras comuns dos agentes da fase 0
+# Regras comuns dos agentes da fase 0 (encerrada)
+
+Para o trabalho atual valem o `AGENTS.md` da raiz e as regras no topo de `fase-1/ESTADO.md`. Daqui seguem úteis o contrato de medição e o PDF de teste.
 
 Todo agente da fase 0 lê este arquivo inteiro antes de começar. O pedido de cada um diz a tarefa; aqui ficam as regras que valem para todos.
 
@@ -8,10 +10,9 @@ Juntar dados para decidir se a Summa (app Electron de estudo, repo FariaDev/summ
 
 ## Onde trabalhar
 
-- Só dentro de `summa-nativo/` deste repo (FariaDev/Experimentos, privado). Não mexa em `persona/` nem em `summa-redesenho/`.
+- Só dentro de `summa-nativo/` deste repo (FariaDev/Experimentos, público). Não mexa em `persona/` nem em `summa-redesenho/`.
 - Pastas: `summa-nativo/comum/` (scripts compartilhados), `summa-nativo/gpui/`, `summa-nativo/tauri/`, `summa-nativo/medidas/`, `summa-nativo/relatorio/`.
-- Faça commit no branch da sua worktree. Não faça push, tag nem release. A mensagem de commit termina com a linha:
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+- Faça commit no branch da sua worktree. Não faça push, tag nem release. Commits sem `Co-Authored-By`.
 - Antes de entregar, rode `git status` e confirme que não ficou nada sem commit.
 
 ## Consulta à Summa
