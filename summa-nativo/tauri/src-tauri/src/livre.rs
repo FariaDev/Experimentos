@@ -32,13 +32,14 @@ pub(crate) fn sessao_id_valido(id: &str) -> bool {
         && !id.contains("..")
 }
 
-/// Nome de material: basename simples `.pdf` (sem separador, sem `..`).
+/// Nome de material: basename simples `.pdf` (sem separador, sem `..`, sem controles).
 pub(crate) fn nome_material_valido(nome: &str) -> bool {
     !nome.is_empty()
         && nome.len() <= 4096
         && !nome.contains('/')
         && !nome.contains('\\')
         && !nome.contains("..")
+        && !nome.chars().any(|c| c.is_control())
         && nome.to_lowercase().ends_with(".pdf")
         && nome.len() > 4
 }
