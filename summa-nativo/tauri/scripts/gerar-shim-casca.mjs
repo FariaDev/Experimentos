@@ -272,12 +272,18 @@ let html = lerNormalizado(destino);
 /* G1/AT1 Opção A: a gramática CSP não tem curinga de sufixo, então o host
    dinâmico do Windows passa a terminar em `.mesa-activity.localhost` e o
    frame-src admite só `http://*.mesa-activity.localhost/index.html`. O
-   gerador migra a diretiva antiga e reprova se ela desaparecer — a política
-   do app nunca volta ao curinga amplo de host HTTP. */
+   gerador migra as diretivas anteriores (base antiga e o frame-src estreito
+   do Trem) e reprova se a final desaparecer — a política do app nunca volta
+   ao curinga amplo de host HTTP nem fica sem as pontas http do wry. */
 const FRAME_SRC_ATIVIDADE_FINAL = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html';
-const FRAME_SRC_ATIVIDADE_ANTIGO = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*/index.html';
-if (html.includes(FRAME_SRC_ATIVIDADE_ANTIGO)) {
-  html = html.replace(FRAME_SRC_ATIVIDADE_ANTIGO, FRAME_SRC_ATIVIDADE_FINAL);
+const FRAME_SRC_ATIVIDADE_ANTIGOS = [
+  'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*/index.html',
+  "frame-src 'self' mesa-ggb: mesa-activity:",
+];
+for (const antigoFrameSrc of FRAME_SRC_ATIVIDADE_ANTIGOS) {
+  if (html.includes(antigoFrameSrc)) {
+    html = html.replace(antigoFrameSrc, FRAME_SRC_ATIVIDADE_FINAL);
+  }
 }
 if (!html.includes(FRAME_SRC_ATIVIDADE_FINAL)) {
   throw new Error(`gerar-shim-casca: frame-src final ausente em casca.html; esperado ${FRAME_SRC_ATIVIDADE_FINAL}.`);
