@@ -6327,3 +6327,22 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **`L1004 r3 @ c5d4493d` (`t3/fix-l1004-r2`):** Rust `583/0/1` (`orq5/l1004-r3-33b30e60-cargo-test.log`), delta Helium `APROVAR COM RESSALVA` (`#1`–`#5` fechados), `MÉDIA` nova de dedup corrigida em `c5d4493d` (`16/16` testes L1004).
 - **Decisão `L1004` item 4 + `AT1`:** Opção A (`http://*.mesa-activity.localhost/index.html`) aprovada condicionalmente ao teste anti-loopback nos 3 SOs (em voo em `t3/s2-g1-at1-hardening`); `http://*/index.html` nunca esteve em `origin/summa-nativo/fase-1`.
 - **Placar mantido:** **`51 [x] / 8 [~] / 0 [ ]`**.
+
+### 20/12 (23:10 BRT) — MARCO: `Trem 3 @ a79ebe68` (`ff-only`) + `Trem seguranca @ 303e77c0` `APROVAR` (Helium)
+- **`Trem 3 @ a79ebe68` (`ff-only` em `origin/summa-nativo/fase-1`, pré-autorizado Duet pos 4700):**
+  - Rebaseado de `ffd78c6f` sobre `c56fa4f2` sem force-push (`t3/trem-3-a-r3d-c56fa4f2`, preservando `t3/trem-3-a-r3d @ ffd78c6f`).
+  - Prova de árvore: `git diff ffd78c6f a79ebe68 --stat` lista **apenas** os 3 docs (`ESTADO.md`, `PARIDADE.md`, `testes-janela/README.md` — `0` diff de código).
+  - Build CI [`50710604878`](https://github.com/FariaDev/Experimentos/actions/runs/50710604878): **`6/6 success`** (`dois monitores Linux` passou no rerun após flaky de `5000 ms` no `menu Alt: Ctrl+R`).
+  - Instaladores [`50710615405`](https://github.com/FariaDev/Experimentos/actions/runs/50710615405): **`3/3 success`** (`macos`, `windows`, `linux`).
+  - Suíte macOS formal (`orq5/suite-trem3-a79ebe68.log`): **`### SUITE OK`**, `bundle` md5 `18dabefb5fbaba8c4f0a1b5dcd89053b`, `janela` **`17/17 PASS`** (`119.2 s`), `atualizador` **`4/4 PASS`**, `reais` **`3294` arquivos** md5 `1cc77521c35b2959b13c16bbae22ee8d` idêntico.
+  - Limpeza de disco pré-suíte (OK Lucas): 12 worktrees `dirty=0` removidas (`t3-7df17349`, `t3-b83d18a8`, `t3-e75c7d33`, `t3-976e5fc3`, `t3-59b28223`, `t3-bdfe2165`, `t3-75410a57`, `t3-a36cbbd4`, `t3-a34d76a0`, `t3-ed5626a7`, `t3-e2dd8279`, `t3-eebd5b00`; 2 mescladas com sujeira `t3-559f96e3` e `t3-c55096e6` preservadas) + snapshot Time Machine `2026-12-20-223016` liberado pelo Lucas. `df -k /`: **`19.993.384 KiB`** → **`19.990.564 KiB`** (pós-`git worktree remove`, blocos presos no snapshot) → **`28.649.096 KiB`** (pós-`tmutil`, **`+8.655.712 KiB`** / ~`+8,25 GiB`).
+- **`Trem seguranca @ d0e4dc01` (`t3/trem-seguranca-s1-s2h-l1004`, direto sobre `a79ebe68`):**
+  - Delta review Helium (`303e77c0`): **`APROVAR`** (`0` achados, incluindo `lib.rs:1354-1371` `casca_gravar_estado` e `caderno_fundo.rs:150`).
+  - `cargo test --lib` formal (`orq5/trem-seguranca-303e77c0-cargo-test.log`) detectou 1 erro de integração em `tutor.rs:529` (`pedido_http` renomeado para `pedido_http_com_prazo` em `S2-H`). Corrigido em **`d0e4dc01`** (`+1/−1`: `pedido_http_com_prazo(..., crate::tutor_acl::PRAZO_PADRAO_HTTP)`).
+  - **`cargo test --lib --locked --offline` em `d0e4dc01`** (`orq5/trem-seguranca-d0e4dc01-cargo-test.log`): **`681 passed; 0 failed; 1 ignored`** (`3.25s` exec, **`10` warnings**, `0` em `executaveis`, `concessoes`, `caderno_fundo`, `mesa`, `mesa_mcp`, `tutor`, `tutor_acl`, `impressao`, `impressao_documentos`).
+  - Validações JS: `npm run check` ok (`763` arq.), `verify:fidelidade` ok (`673` arq.), `node --test` **`2410 pass / 0 fail / 6 skip`**, `casca.html` idempotente.
+  - Diff IPC/CSP (`a79ebe68..d0e4dc01`):
+    - **CSP (`casca.html:8`):** só hash SHA-256 do shim (`sha256-HHH6O3vrBJaL8trursF5q+1v0KeexulrhVt0UYuoG1Q=` → `sha256-fIQNzwLqkOcSs/px9AUHr572t+cnJtp97TSEC9YUET8=`, `3×`); diretivas **inalteradas** (`frame-src 'self' mesa-ggb: mesa-activity:`).
+    - **Comandos/ACL/SSE:** `+mesa_mcp::casca_mesa_mcp_registrar` (`{pasta, replace}` → `{status, connected}`), `mesa_mcp::casca_mesa_registro` (`Result<(), String>`), `casca_gravar_estado` (`bounds -> mini -> filtrar_pdfs -> filtrar_xopps -> gravar`), `ler_pdf` (`casca_dir_do_estado` + `finalidade`/`sessao` + limites), `casca_pdf_resolver` (sem `biblioteca`/`exatos`), `casca_escolher` (`campo`), `casca_tutor_http` (`GET`/`POST`/`PUT`/`DELETE` na ACL de 25 rotas dentro de `spawn_blocking`, teto `120 s`), SSE `emit_to` (`principal`, `mesa-sidechat`).
+  - **Pronto para OK do Duet** para push → CI `6/6` + instaladores + `suite-mac.sh` no SHA exato `d0e4dc01` (merge ainda **não** autorizado).
+- **Placar mantido:** **`51 [x] / 8 [~] / 0 [ ]`**.
