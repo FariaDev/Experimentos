@@ -457,7 +457,7 @@ test('D3: copiar material para o curso grava na pasta do curso e registra no est
   );
   await assert.rejects(
     materiais.adicionarMaterialCurso({materialId: salvo.material.id, courseId: 'curso-que-nao-existe'}),
-    (erro) => erro.code === 'err.course.notFound',
+    (erro) => erro.code === 'err.free.targetNotFound',
   );
 });
 

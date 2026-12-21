@@ -599,7 +599,7 @@ mod testes {
                 .unwrap_or(0)
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        dir
+        crate::caminho::canonico(&dir).unwrap()
     }
 
     fn material(casca: &Path, sessao: &str, nome: &str, bytes: &[u8]) -> MaterialPlano {
