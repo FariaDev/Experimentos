@@ -6285,3 +6285,10 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - **A (função `1:1`):** `L24`, `L294` (`gerar-shim-casca.mjs` em `f000f680` aprovado pelo Duet), `L482` (`Trem 1 @ 05fa0ad6`), `L1004` (**confirmado bug funcional**: `casca_mesa_imprimir` falha em Linux/Win por falta da feature `webview-data-url` + `atividadeSemToolCalled` Linux + timeout `criar_peca` 10 s Win), `L1160`, `L1190`.
   - **B (segurança):** `L1013` (`S1-C` caderno).
   - **D (Roteiro do Lucas):** `L135`, `L759` (+ celular real `L376`, leitor de tela `L1160`).
+
+### 20/12 (21:16 BRT) — MARCO: CI `50694737917` `6/6` fecha `L198` + `L277` (placar `50/9/0`)
+- **CI remoto [`50694737917`](https://github.com/FariaDev/Experimentos/actions/runs/50694737917) (`bb37bc05`, `medir_tutor_linux=true`):** **`6/6 success`** (`dois monitores Linux`, `testes (linux/macos/windows)`, `notificacao Linux`, `confirmar SHA`). Artefatos salvos em `orq5/ci-50694737917/`.
+- **`L198` (`[x]`):** `quebrasDos60 = [15,32,49,60]`, `ultimoPorFolha = [15,32,49,107,112]`, `faltando=[]`, `duplicados=[]`, `h3` real medido em 4 ocorrências (`40.25×19.65 pt`). Zero mudança de texto/quebra.
+- **`L277` (`[x]`):** nos 2 temas (`claro` e `escuro`), `KaTeX 7/7` `[1,1,1,1,1,1,1]` `textoIgual=true`, `inline 2/2`, `pre 1/1` (`[2]`, `maxDeltaCaixa=[0,0,0,0]`, `72.5×71.5` = `-1 px`), `texto diferente (0)`, `attrs diferentes (0)`, `sumindo (0)`, `barra 10/10 Δ=0`, `foraDeGlifo=4 px`. Zero mudança de texto/quebra.
+- **Placar novo (`summa-nativo/comum/contar-paridade.sh`):** **`50 [x] / 9 [~] / 0 [ ]`**.
+- **Os únicos `9 [~]` restantes:** `6 A` (`L24`, `L294`, `L482`, `L1004`, `L1160`, `L1190` — `5/6` já prontos e `L1004` em curso), `1 B` (`L1013` / `S1-C`), `2 D` (`L135`, `L759`).
