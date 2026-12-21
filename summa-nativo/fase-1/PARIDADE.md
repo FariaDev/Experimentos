@@ -481,7 +481,8 @@ resto 58).
   `tests/casca-b11-biblioteca-restante.test.mjs` (BIB-P1-7, BIB-P2-8,
   BIB-P2-9, BIB-P2-11) e no teste Rust
   `chat_library_simbolica_recusa`. Caixa inalterada nesta fatia.
-- [~] Modo livre e modelos gratuitos (free-*): marca completa com
+- [x] Modo livre e modelos gratuitos (free-*): marca completa com
+  - **fechado 20/12 (OK Duet pos 4348):** código de `fix-473` (`t3/fix-473-tutor-material`) entrou em `Trem 1 @ 05fa0ad6` (`origin/summa-nativo/fase-1`), com CI `50685429763` 6/6 `success`, instaladores `50685429759` 3/3 `success` e `orq5/suite-trem1-05fa0ad6.log` `### SUITE OK` (`janela` 17/17, `atualizador` 4/4, `reais` intactos).
   - **reaberto 20/12 (auditoria; fix 473, branch `t3/fix-473-tutor-material`):** produtor de `onTutorMaterial` implementado no porte (`shim-boot`/`tutor-material-shim.mjs`/`material-conferir.mjs`: `criar_pdf` → `pdf-create` → `checkMaterial` → rascunho Livre/matéria → evento; prova em `tests/casca-b11-tutor-material.test.mjs`) e nota contraditória de D2/D3 atualizada abaixo; caixa segue `[~]` até a revisão/merge do orquestrador.
   política/cauda (B.8).
   Followup R12: `onTutorMaterial` sem produtor, registro logado (DECISÃO
