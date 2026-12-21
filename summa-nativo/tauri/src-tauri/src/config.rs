@@ -1429,7 +1429,7 @@ pub fn casca_primeira_defaults(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
 ) -> Result<SugestoesPrimeira, String> {
-    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let dir = crate::casca_dir_do_estado(&estado, "casca_primeira_defaults")?;
     let caminhos = app.path();
     let documentos = caminhos
         .document_dir()
@@ -1855,6 +1855,7 @@ mod testes {
             "pasta",
             Some("primeira"),
             Some(nova.to_str().unwrap()),
+            true,
         );
         assert!(concessoes.pasta_primeira_autorizada(&nova));
         let texto = nova.to_string_lossy().into_owned();
@@ -1872,12 +1873,14 @@ mod testes {
             "pasta",
             None,
             Some(outra.to_str().unwrap()),
+            true,
         );
         crate::janela::registrar_concessao_escolha(
             &concessoes,
             "pasta-criar",
             Some("primeira"),
             Some(outra.to_str().unwrap()),
+            true,
         );
         assert!(!concessoes.pasta_primeira_autorizada(&outra));
         assert_eq!(
@@ -1892,6 +1895,27 @@ mod testes {
     }
 
     #[test]
+    fn primeira_costura_sem_picker_nativo_nao_autoriza_pasta() {
+        let base = dir_temporario("primeira-nao-nativo");
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let pasta = base.join("Dados");
+        crate::janela::registrar_concessao_escolha(
+            &concessoes,
+            "pasta",
+            Some("primeira"),
+            Some(pasta.to_str().unwrap()),
+            false,
+        );
+        assert!(!concessoes.pasta_primeira_autorizada(&pasta));
+        assert_eq!(
+            preparar_pasta(&concessoes, &pasta.to_string_lossy()).unwrap_err(),
+            "Escolha uma pasta de dados válida."
+        );
+        assert!(!pasta.exists(), "costura de prova não cria pasta pela primeira abertura");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
     fn primeira_preparar_normaliza_pontos_e_recusa_travessia_para_fora() {
         let base = dir_temporario("primeira-normaliza");
         let concessoes = crate::concessoes::EstadoConcessoes::novo();
@@ -1901,6 +1925,7 @@ mod testes {
             "pasta",
             Some("primeira"),
             Some(entregue.to_str().unwrap()),
+            true,
         );
         let sep = std::path::MAIN_SEPARATOR;
         let base_txt = base.to_string_lossy();

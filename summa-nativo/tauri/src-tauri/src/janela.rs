@@ -1554,7 +1554,12 @@ pub(crate) fn registrar_concessao_escolha(
         return;
     };
     if tipo == "pasta" && campo == Some("primeira") {
-        concessoes.entregar_pasta_primeira(caminho);
+        /* Picker nativo é a única fonte que pode entregar a pasta da
+           primeira abertura: a costura de prova não cria pasta via
+           `casca_primeira_preparar` (mesma regra M1 do backup). */
+        if nativo {
+            concessoes.entregar_pasta_primeira(caminho);
+        }
         return;
     }
     if tipo == "xopp" {
