@@ -348,7 +348,25 @@ pub(crate) fn config_json_do_dir(dir: &str) -> Option<Value> {
     ler_json_objeto(&caminho_config(dir))
 }
 
-pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
+/// Matéria resolvida pelo host: id pedido, nome de exibição (config/descoberta
+/// com os rótulos padrão da 1.5.3) e pasta no disco.
+pub(crate) struct CursoResolvido {
+    pub id: String,
+    pub nome: String,
+    pub caminho: String,
+}
+
+fn rotulo_padrao_curso(id: &str) -> Option<&'static str> {
+    match id {
+        "Calculus I" => Some("Cálculo I"),
+        "Discrete Math" => Some("Matemática Discreta"),
+        "Physics I" => Some("Física I"),
+        "Algorithms II" => Some("Algoritmos II"),
+        _ => None,
+    }
+}
+
+pub(crate) fn curso_do_dir(dir: &str, course_id: &str) -> Option<CursoResolvido> {
     let config = ler_json_objeto(&caminho_config(dir))?;
     if course_id.is_empty() {
         return None;
@@ -365,10 +383,22 @@ pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
                 .find(|curso| curso.get("id").and_then(Value::as_str) == Some(course_id))
         })
     {
-        return curso
+        let caminho = curso
             .get("path")
             .and_then(Value::as_str)
-            .map(|caminho| caminho.trim().to_string());
+            .map(|caminho| caminho.trim().to_string())?;
+        let nome = curso
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|nome| !nome.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| course_id.to_string());
+        return Some(CursoResolvido {
+            id: course_id.to_string(),
+            nome,
+            caminho,
+        });
     }
     /* Matéria só descoberta no cofre: sempre pelo `vaultPath` da config
        gravada; o id tem de ser IGUAL ao nome que a descoberta devolveu (nunca
@@ -378,19 +408,30 @@ pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
     if descoberta.erro.is_some() {
         return None;
     }
-    let nome = descoberta
+    let nome_pasta = descoberta
         .cursos
         .into_iter()
         .find(|nome| nome == course_id)?;
-    let caminho = Path::new(&vault).join("Courses").join(&nome);
+    let caminho = Path::new(&vault).join("Courses").join(&nome_pasta);
     let caminho_texto = caminho.to_string_lossy().into_owned();
     /* Oculta não é aceita com a identidade da 1.5.3 (`desk/courses.cjs:21-25`):
        darwin/win32 dobram caixa+NFC (id e caminho normalizado sem barra
        final); Linux casa exato. */
-    if curso_oculto(&config, &nome, &caminho_texto) {
+    if curso_oculto(&config, &nome_pasta, &caminho_texto) {
         return None;
     }
-    Some(caminho_texto)
+    let nome = rotulo_padrao_curso(course_id)
+        .map(str::to_string)
+        .unwrap_or_else(|| course_id.to_string());
+    Some(CursoResolvido {
+        id: course_id.to_string(),
+        nome,
+        caminho: caminho_texto,
+    })
+}
+
+pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
+    curso_do_dir(dir, course_id).map(|curso| curso.caminho)
 }
 
 fn curso_oculto(config: &Value, nome: &str, caminho_texto: &str) -> bool {

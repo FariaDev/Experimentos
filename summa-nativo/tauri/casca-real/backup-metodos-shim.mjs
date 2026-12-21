@@ -20,7 +20,7 @@ export function montarMetodosBackup(ctx) {
     invoke, runtime, t, guarded, verificar, previaRestauracao,
     aplicarRestauracao, cancelarRestauracao, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
-    estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
+    estatisticaSimples, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
@@ -137,13 +137,9 @@ export function montarMetodosBackup(ctx) {
       const info = await estatisticaSimples(directory).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: directory}));
       return invoke('casca_pacote_exportar', {
-        runtime,
         pastaDestino: directory,
         nomeArquivo: String(curso.name || curso.id || 'materia'),
         cursoId: String(curso.id || ''),
-        cursoNome: String(curso.name || ''),
-        materiaisDir: typeof curso.path === 'string' ? curso.path : '',
-        estudoDir: await pastaEstudoDoCurso(curso),
         incluirConversas: payload?.conversations === true,
       });
     }),
@@ -159,7 +155,6 @@ export function montarMetodosBackup(ctx) {
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
       const previa = filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
       const resultado = await invoke('casca_pacote_importar', {
-        runtime,
         arquivo: args.file,
         pastaDestino: args.directory,
         nome: args.name,

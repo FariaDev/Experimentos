@@ -1364,6 +1364,14 @@ pub(crate) fn registrar_concessao_escolha(
         concessoes.entregar_pasta_primeira(caminho);
         return;
     }
+    if tipo == "pasta-criar" && campo == Some("backup") {
+        concessoes.conceder_pasta_fluxo("backup", caminho);
+        return;
+    }
+    if tipo == "mesa-materia" && campo == Some("pacote") {
+        concessoes.conceder_pacote(caminho);
+        return;
+    }
     if tipo == "xopp" {
         concessoes.conceder_xopp(caminho);
         return;

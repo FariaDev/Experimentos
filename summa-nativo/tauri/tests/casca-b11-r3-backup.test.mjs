@@ -107,7 +107,7 @@ async function invokeFalso(comando, args) {
       };
     case 'casca_pacote_importar':
       return {
-        imported: true, destination: '/tmp/destino-r3/Matéria', courseId: 'materia-r3-nova',
+        imported: true, destination: '/tmp/destino-r3/Matéria', courseId: 'materia-r3-nova', importId: 'import-r3',
         materialsDir: '/tmp/destino-r3/Matéria/materiais', learningDir: '/tmp/destino-r3/Matéria/estudo',
         storeDir: '/tmp/destino-r3/Matéria/mesa', conversationsDir: '/tmp/destino-r3/Matéria/conversas',
         files: 2, record: {},
@@ -221,6 +221,13 @@ test('R3: share — exportar, prévia e importar registram o curso e mantêm as 
   });
   assert.match(exportado.file, /\.mesa-materia$/);
   assert.equal(exportado.features.conversations, true);
+  const chamadaExport = chamadas.find(([c]) => c === 'casca_pacote_exportar');
+  assert.ok(chamadaExport, 'exportar invocou o Rust');
+  assert.deepEqual(Object.keys(chamadaExport[1]).sort(), ['cursoId', 'incluirConversas', 'nomeArquivo', 'pastaDestino']);
+  assert.equal(chamadaExport[1].cursoId, 'curso-r3');
+  assert.equal(chamadaExport[1].nomeArquivo, 'Matéria R3');
+  assert.equal(chamadaExport[1].pastaDestino, '/tmp/pasta-escolhida-r3');
+  assert.equal(chamadaExport[1].incluirConversas, true);
   const infoGuardada = mapaEstatistico.get('/tmp/pasta-escolhida-r3');
   mapaEstatistico.delete('/tmp/pasta-escolhida-r3');
   await assert.rejects(backup.metodos.shareExportCourse({
@@ -241,9 +248,19 @@ test('R3: share — exportar, prévia e importar registram o curso e mantêm as 
 
   const importado = await backup.metodos.shareImportCourse({file: escolhida, directory: '/tmp/pasta-escolhida-r3'});
   assert.equal(importado.course.id, 'materia-r3-nova');
+  assert.equal(importado.importId, 'import-r3', 'importId do host segue no resultado para a adoção');
   assert.equal(materiaisAdotados.length, 1, 'o curso importado foi registrado');
   assert.equal(importado.data.marcador, 'adotado');
   assert.equal(importado.annotationsItems[0].note, 'n', 'anotações do pacote seguem na resposta');
+  const chamadaImportar = chamadas.find(([c]) => c === 'casca_pacote_importar');
+  assert.ok(chamadaImportar, 'importar invocou o Rust');
+  assert.deepEqual(Object.keys(chamadaImportar[1]).sort(), ['arquivo', 'nome', 'pastaDestino']);
+  for (const [, args] of chamadas.filter(([c]) => c === 'casca_pacote_preparar')) {
+    assert.deepEqual(Object.keys(args).sort(), ['arquivo', 'nome', 'pastaDestino']);
+    assert.equal('runtime' in args, false);
+  }
+  assert.equal('runtime' in chamadaImportar[1], false);
+  assert.equal('runtime' in chamadaExport[1], false);
 });
 
 test('R3: guardas de ocupado — operação e lateral barram fiéis antes do Rust', async () => {
@@ -282,6 +299,8 @@ globalThis.window = globalThis;
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 /** @type {Map<string, string>} */
 const arquivosDesk = new Map();
+/** @type {Array<Record<string, any>>} */
+const escolhasDeskR3 = [];
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     if (comando === 'casca_config') {
@@ -289,6 +308,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_escolher') {
+      escolhasDeskR3.push(args);
       if (args.tipo === 'pasta' || args.tipo === 'pasta-criar') return {caminho: '/tmp/pasta-desk-r3', nativo: true};
       if (args.tipo === 'mesa-materia') return {caminho: '/tmp/pacote-desk-r3.mesa-materia', nativo: true};
       return {caminho: null, nativo: true};
@@ -348,6 +368,8 @@ test('R3: window.desk expõe os 15 métodos de backup/share (sem stub do Proxy)'
   assert.equal(status.available, true, 'destino configurado no fake → disponível');
   assert.equal(await desk.backupPickFolder(), '/tmp/pasta-desk-r3');
   assert.equal(await desk.sharePickFile(), '/tmp/pacote-desk-r3.mesa-materia');
+  assert.equal(escolhasDeskR3.find((args) => args.tipo === 'pasta-criar')?.campo, 'backup', 'pasta de backup pede campo backup');
+  assert.equal(escolhasDeskR3.find((args) => args.tipo === 'mesa-materia')?.campo, 'pacote', 'pacote pede campo pacote');
   const criado = await desk.backupRun({label: 'via desk'});
   assert.match(criado.snapshotId, /^snap-/);
   const previa = await desk.shareImportPreview({file: '/tmp/pacote-desk-r3.mesa-materia', directory: '/tmp/pasta-desk-r3'});

@@ -187,18 +187,6 @@ export function criarBackupShim(deps) {
       }));
   }
 
-  /** @param {{id?: unknown, name?: unknown, path?: unknown}} curso */
-  async function pastaEstudoDoCurso(curso) {
-    const candidatos = [];
-    if (curso.id) candidatos.push(`${runtime}/learning/Courses/${curso.id}`);
-    candidatos.push(`${runtime}/estudo`);
-    for (const candidato of candidatos) {
-      const info = await estatisticaSimples(candidato).catch(() => null);
-      if (info && info.eh_arquivo === false) return candidato;
-    }
-    return '';
-  }
-
   /** @param {string} hex6 */
   function hexAleatorio(hex6) {
     return hex6;
@@ -447,7 +435,7 @@ export function criarBackupShim(deps) {
     invoke, runtime, raizesApp, t, guarded, verificar, adotarMaterial,
     previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
-    estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
+    estatisticaSimples, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,

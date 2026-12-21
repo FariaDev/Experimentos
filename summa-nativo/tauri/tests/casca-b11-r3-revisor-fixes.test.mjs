@@ -146,8 +146,10 @@ test('revisor P2-3: pasta de backup pede tipo que cria pasta nova; filtro da mat
   assert.equal(await deskRevisor.sharePickFile(), '/tmp/pacote-revisor.mesa-materia');
   const pasta = escolhasShimBoot.find((e) => e.titulo === 'Escolher pasta' || e.tipo?.includes('pasta'));
   assert.equal(pasta?.tipo, 'pasta-criar', 'backupPickFolder pede diálogo com criar-pasta-nova (createDirectory fiel)');
+  assert.equal(pasta?.campo, 'backup', 'backupPickFolder entrega a pasta ao host com campo backup');
   const materia = escolhasShimBoot.find((e) => e.tipo === 'mesa-materia');
   assert.equal(materia?.filtro, 'Matéria da Summa', 'rótulo do filtro .mesa-materia é o backup.fileFilter do locale');
+  assert.equal(materia?.campo, 'pacote', 'sharePickFile entrega o pacote ao host com campo pacote');
 });
 
 test('revisor P2-5: PARIDADE do attachChatPDF [x] sem o texto residual contraditório', () => {
