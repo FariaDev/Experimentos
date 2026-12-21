@@ -1677,3 +1677,44 @@ test('F6b legado forjado: promoção com pasta em free/fora não cria plano nem 
   assert.deepEqual(cena.disco.arquivosLoja.get(`${pasta}/materials/Aula.pdf`), Buffer.from(PDF_AULA));
   assert.equal(cena.sessoes.buscar('s1').promotion, null);
 });
+
+test('F6b limitação: legado com pai fora da casca preservado não trava o boot nem o catálogo do Livre', async () => {
+  const token = 'be'.repeat(12);
+  const cena = montarD2D3({registros: {s1: registroBruto('s1'), s2: registroBruto('s2')}});
+  const plano = await planoNoPalco(cena, token, 'ForaDaCasca');
+  const fora = '/fora-da-casca';
+  const legado = {
+    ...plano, status: 'committing', parentDir: fora, folderPath: `${fora}/ForaDaCasca`,
+    stagingPath: `${fora}/.mesa-free-staging-${token}`,
+  };
+  cena.disco.pastas.set(legado.folderPath, ['do aluno']);
+  cena.disco.palcos.set(legado.stagingPath, true);
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: legado});
+  await cena.sessoes.persistir();
+  cena.disco.planos.delete(token);
+  cena.disco.legados.set(token, {plano: legado, invalido: true});
+  /* Host F6b: parentDir fora de <casca_host> é inválido/preservado e o
+     desfazer devolve erro "preservado" sem apagar pasta/palco/material. */
+  cena.deps.migrarPlanoPromocaoLegado = async (tok) => {
+    assert.equal(tok, token);
+    return {estado: 'invalido'};
+  };
+  cena.deps.desfazerPromocaoDisco = async (tok) => {
+    assert.equal(tok, token);
+    throw new Error(`casca_livre_promover_desfazer: plano legado da promoção ${tok} preservado; nada foi apagado`);
+  };
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0, 'boot conclui sem lançar com legado fora preservado');
+  assert.equal(cena.disco.planos.has(token), false, 'legado inválido não cria plano');
+  assert.deepEqual(cena.disco.pastas.get(legado.folderPath), ['do aluno'], 'pasta/material preservados');
+  assert.equal(cena.disco.palcos.get(legado.stagingPath), true, 'palco preservado');
+  assert.equal(cena.sessoes.buscar('s1').promotion.status, 'committing', 'sessão segue PENDING/preservada');
+  assert.equal(cena.sessoes.listar().length, 2, 'catálogo do Livre continua listando as sessões');
+  assert.equal(cena.sessoes.buscar('s2').promotion, null, 'outra sessão Livre segue normal');
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `promoção legada ${token} inválida; desfazendo só o staging guardado`},
+    {
+      area: 'free', level: 'info',
+      msg: `promoção legada ${token} preservada: casca_livre_promover_desfazer: plano legado da promoção ${token} preservado; nada foi apagado`,
+    },
+  ]);
+});

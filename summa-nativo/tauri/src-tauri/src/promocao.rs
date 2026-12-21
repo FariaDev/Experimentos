@@ -60,6 +60,12 @@ const PASTAS_RESERVADAS_HOST: &[&str] = &[
     "tmp",
     "cache",
     "assets",
+    "runtime",
+    "geogebra",
+    "activity-docs",
+    "xdg-data",
+    "ggb-kept",
+    ".backup",
 ];
 
 fn e_falso(valor: &bool) -> bool {
@@ -4000,7 +4006,19 @@ mod testes {
         std::fs::remove_dir_all(&externo).ok();
 
         // Fontes estado e journal com parentDir em pasta reservada do host.
-        for (indice, reservada) in ["free", "free-promotions"].into_iter().enumerate() {
+        for (indice, reservada) in [
+            "free",
+            "free-promotions",
+            "runtime",
+            "geogebra",
+            "activity-docs",
+            "xdg-data",
+            "ggb-kept",
+            ".backup",
+        ]
+        .into_iter()
+        .enumerate()
+        {
             for fonte in ["estado", "journal"] {
                 let casca = dir_temporario(&format!("legado-reservada-{reservada}-{fonte}"));
                 let pai = casca.join(reservada);
@@ -4050,6 +4068,48 @@ mod testes {
                 std::fs::remove_dir_all(&casca).ok();
             }
         }
+    }
+
+    #[test]
+    fn pastas_reservadas_host_cobre_as_raizes_fixas_auditadas() {
+        for nome in [
+            "free",
+            "free-promotions",
+            "conversations",
+            "sidechats",
+            "activities",
+            "estudo",
+            "learning",
+            "snapshots",
+            "logs",
+            "backups",
+            "livros",
+            "exported",
+            "saida",
+            "ggb",
+            "vault",
+            "xournalpp",
+            "opencode-workspaces",
+            "tmp",
+            "cache",
+            "assets",
+            "runtime",
+            "geogebra",
+            "activity-docs",
+            "xdg-data",
+            "ggb-kept",
+            ".backup",
+        ] {
+            assert!(
+                PASTAS_RESERVADAS_HOST.contains(&nome),
+                "PASTAS_RESERVADAS_HOST sem {nome}"
+            );
+        }
+        assert_eq!(
+            PASTAS_RESERVADAS_HOST.len(),
+            26,
+            "PASTAS_RESERVADAS_HOST deve ter as 26 raízes auditadas"
+        );
     }
 
     #[test]

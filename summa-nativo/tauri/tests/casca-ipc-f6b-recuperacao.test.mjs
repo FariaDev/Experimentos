@@ -462,10 +462,18 @@ test('F6b contrato: ler_plano_host é leitura pura e recuperação legada só gr
   assert.ok(!tentar.includes('gravar_plano_novo'), 'fallback de desfazer não grava plano');
   assert.ok(!tentar.includes('migrar_legado_interno'), 'fallback de desfazer não reconstrói plano');
   assert.ok(tentar.includes('limpar_staging_legado'), 'fallback de desfazer só limpa staging seguro');
-  assert.ok(promocao.includes('const PASTAS_RESERVADAS_HOST'), 'lista de pastas reservadas do host presente');
-  for (const reservada of ['"free"', '"free-promotions"', '"conversations"', '"learning"', '"logs"']) {
-    assert.ok(promocao.includes(reservada), `pastas reservadas sem ${reservada}`);
-  }
+  const inicioReservadas = promocao.indexOf('const PASTAS_RESERVADAS_HOST');
+  assert.ok(inicioReservadas >= 0, 'lista de pastas reservadas do host presente');
+  const fimReservadas = promocao.indexOf('];', inicioReservadas);
+  assert.ok(fimReservadas > inicioReservadas, 'fim de PASTAS_RESERVADAS_HOST');
+  const blocoReservadas = promocao.slice(inicioReservadas, fimReservadas);
+  const reservadas = [...blocoReservadas.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...reservadas].sort(), [
+    '.backup', 'activities', 'activity-docs', 'assets', 'backups', 'cache',
+    'conversations', 'estudo', 'exported', 'free', 'free-promotions', 'geogebra',
+    'ggb', 'ggb-kept', 'learning', 'livros', 'logs', 'opencode-workspaces',
+    'runtime', 'saida', 'sidechats', 'snapshots', 'tmp', 'vault', 'xdg-data', 'xournalpp',
+  ]);
   const validar = blocoDe('fn validar_legado_no_host(');
   for (const trecho of ['prepared', 'committing', 'pai_legado_no_host', 'conferir_filho_legado']) {
     assert.ok(validar.includes(trecho), `validar_legado_no_host sem ${trecho}`);
