@@ -36,13 +36,18 @@ function criarBridgesTauriFake() {
   const enviar = (canal, args) => chamadas.push([canal, args]);
   const protoWebview = {
     postMessage: (...args) => enviar('webview-postMessage', args),
+    postMessageWithAdditionalObjects: (...args) => enviar('webview-postMessageWithAdditionalObjects', args),
     addEventListener: (...args) => enviar('webview-addEventListener', args),
     removeEventListener: (...args) => enviar('webview-removeEventListener', args),
   };
   const webview = Object.create(protoWebview);
   const chrome = {};
   selarComoTauri(chrome, 'webview', webview);
-  const manipuladorIpc = Object.create({postMessage: (...args) => enviar('webkit-ipc-postMessage', args)});
+  const protoIpc = {
+    postMessage: (...args) => enviar('webkit-ipc-postMessage', args),
+    postMessageWithAdditionalObjects: (...args) => enviar('webkit-ipc-postMessageWithAdditionalObjects', args),
+  };
+  const manipuladorIpc = Object.create(protoIpc);
   const handlers = {};
   selarComoTauri(handlers, 'ipc', manipuladorIpc);
   const webkit = {};
@@ -70,7 +75,7 @@ function criarBridgesTauriFake() {
   selarComoTauri(janela, 'ipc', ipc);
   selarComoTauri(janela, 'chrome', chrome);
   selarComoTauri(janela, 'webkit', webkit);
-  return {janela, chamadas, internos, ipc, webview, manipuladorIpc};
+  return {janela, chamadas, internos, ipc, webview, manipuladorIpc, protoWebview, protoIpc};
 }
 
 test('GGB invoke lockdown: bridges não configuráveis continuam presentes, mas mortas', () => {
@@ -78,6 +83,9 @@ test('GGB invoke lockdown: bridges não configuráveis continuam presentes, mas 
   const contexto = vm.createContext({window: janela});
   vm.runInContext(lockdownTauriExtraido(), contexto);
   assert.equal(typeof janela.__TAURI_INTERNALS__, 'object', 'descriptor real do Tauri pode ser não configurável; presença não é falha');
+  const chromeWebview = /** @type {{postMessageWithAdditionalObjects?: (...args: unknown[]) => void}} */ (
+    /** @type {{webview?: object}|undefined} */ (/** @type {{chrome?: object}} */ (janela).chrome)?.webview
+  );
   for (const [nome, chamar] of [
     ['__TAURI__.invoke', () => janela.__TAURI__.invoke('casca_estado_ler', {})],
     ['internos.invoke', () => internos.invoke('casca_estado_ler', {})],
@@ -85,12 +93,54 @@ test('GGB invoke lockdown: bridges não configuráveis continuam presentes, mas 
     ['internos.postMessage', () => internos.postMessage('x')],
     ['ipc.postMessage capturado', () => ipc.postMessage('x')],
     ['webview.postMessage capturado', () => webview.postMessage('x')],
+    ['webview.postMessageWithAdditionalObjects capturado', () => webview.postMessageWithAdditionalObjects('x', [])],
+    ['chrome.webview.postMessageWithAdditionalObjects', () => chromeWebview?.postMessageWithAdditionalObjects?.('x', [])],
+    ['proto webview postMessage via call', () => Object.getPrototypeOf(webview).postMessage.call(webview, 'x')],
+    ['proto webview postMessageWithAdditionalObjects via call', () => Object.getPrototypeOf(webview).postMessageWithAdditionalObjects.call(webview, 'x', [])],
     ['webview.addEventListener capturado', () => webview.addEventListener('message', () => {})],
     ['webkit ipc.postMessage capturado', () => manipuladorIpc.postMessage('x')],
+    ['webkit ipc.postMessageWithAdditionalObjects capturado', () => manipuladorIpc.postMessageWithAdditionalObjects('x', [])],
+    ['proto handlers.ipc postMessage via call', () => Object.getPrototypeOf(manipuladorIpc).postMessage.call(manipuladorIpc, 'x')],
+    ['proto handlers.ipc postMessageWithAdditionalObjects via call', () => Object.getPrototypeOf(manipuladorIpc).postMessageWithAdditionalObjects.call(manipuladorIpc, 'x', [])],
   ]) {
     assert.throws(chamar, /bridge do Tauri indisponível neste documento/, nome);
   }
   assert.deepEqual(chamadas, [], 'nenhuma bridge capturada chegou ao Tauri');
+});
+
+test('GGB invoke lockdown: descriptor duro no prototype não aborta e o escape fica no limite documentado', () => {
+  /** @type {unknown[][]} */
+  const chamadas = [];
+  const protoWebview = {};
+  Object.defineProperty(protoWebview, 'postMessage', {
+    value: (...args) => chamadas.push(['webview-postMessage', args]),
+    writable: false,
+    configurable: false,
+  });
+  const webview = Object.create(protoWebview);
+  const chrome = {};
+  selarComoTauri(chrome, 'webview', webview);
+  const protoIpc = {};
+  Object.defineProperty(protoIpc, 'postMessage', {
+    value: (...args) => chamadas.push(['webkit-ipc-postMessage', args]),
+    writable: false,
+    configurable: false,
+  });
+  const manipuladorIpc = Object.create(protoIpc);
+  const handlers = {};
+  selarComoTauri(handlers, 'ipc', manipuladorIpc);
+  const webkit = {};
+  selarComoTauri(webkit, 'messageHandlers', handlers);
+  const janela = {};
+  selarComoTauri(janela, 'webkit', webkit);
+  selarComoTauri(janela, 'chrome', chrome);
+  const contexto = vm.createContext({window: janela});
+  vm.runInContext(lockdownTauriExtraido(), contexto);
+  assert.equal(janela.webkit, webkit, 'neutro não força descriptor duro');
+  assert.equal(typeof Object.getPrototypeOf(manipuladorIpc).postMessage, 'function', 'proto duro não configurável permanece (limite ACL/CSP documentado)');
+  assert.throws(() => manipuladorIpc.postMessage('x'), /bridge do Tauri indisponível neste documento/, 'própria instância ganha sombra morta');
+  assert.throws(() => webview.postMessage('x'), /bridge do Tauri indisponível neste documento/, 'própria instância do webview ganha sombra morta');
+  assert.deepEqual(chamadas, [], 'mesmo com descriptor duro, nada sai para o Tauri');
 });
 
 test('GGB fonte servido: lockdown injetado pelo Rust e CSP sem ipc nem ipc.localhost', () => {
@@ -98,7 +148,7 @@ test('GGB fonte servido: lockdown injetado pelo Rust e CSP sem ipc nem ipc.local
   assert.match(ggbRs, /html_com_lockdown_tauri\(&html\)/, 'ggb.rs injeta o lockdown na página final');
   assert.match(ggbRs, /fn pagina_servida_tem_lockdown_de_invoke_antes_do_applet/, 'regressão Rust do documento servido presente');
   const fonteLockdown = readFileSync(join(RAIZ, 'src-tauri/src/protocolo_custom.rs'), 'utf8');
-  for (const marcador of ['chrome.webview', 'webkit', 'messageHandlers', 'metodoMorto']) {
+  for (const marcador of ['chrome.webview', 'webkit', 'messageHandlers', 'metodoMorto', 'postMessageWithAdditionalObjects', 'Object.getPrototypeOf', 'protoMorto']) {
     assert.ok(fonteLockdown.includes(marcador), `lockdown cobre ${marcador}`);
   }
   let políticas = 0;

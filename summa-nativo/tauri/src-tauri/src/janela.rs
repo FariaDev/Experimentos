@@ -143,6 +143,146 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
     String::new()
 }
 
+/// A porta do modo de prova anti-loopback (`SUMMA_NATIVO_LADO_PROVA=antiloopback-<porta>`).
+/// Pura para teste: só o modo dinâmico canônico de `lado_prova_de` vira porta.
+/// Compatibilidade S1-E/F: após o merge de `S1-E/F`, este ramo (e o protocolo
+/// `mesa-prova`/janela auxiliar abaixo) deve ficar atrás de
+/// `#[cfg(any(feature = "prova-sondas", debug_assertions))]`, e o step do CI
+/// deve rodar contra o build com `--features prova-harness`, nunca o release
+/// limpo.
+pub fn porta_antiloopback_de(valor: Option<String>) -> Option<u16> {
+    let modo = lado_prova_de(valor);
+    let porta = modo.strip_prefix("antiloopback-")?.parse::<u16>().ok()?;
+    (porta > 0).then_some(porta)
+}
+
+/// Porta efêmera do listener externo quando o processo está em modo de prova
+/// anti-loopback; `None` em produção e nos demais modos de prova.
+pub fn porta_prova_antiloopback_ativa() -> Option<u16> {
+    porta_antiloopback_de(std::env::var("SUMMA_NATIVO_LADO_PROVA").ok())
+}
+
+/// Protocolo exclusivo da janela de prova anti-loopback (G1/AT1). Só responde
+/// quando o processo está em modo `antiloopback-<porta>`; fora dele devolve
+/// 404. A página não tem CSP (`connect-src`/`frame-src`): é justamente a CSP
+/// da casca que mascararia fetch e iframes antes de chegarem ao wry/rede.
+pub const PROTOCOLO_PROVA_ANTILOOPBACK: &str = "mesa-prova";
+/// Rótulo da janela auxiliar criada no modo de prova.
+pub const ROTULO_PROVA_ANTILOOPBACK: &str = "anti-loopback-prova";
+const SCRIPT_PROVA_ANTILOOPBACK: &str = include_str!("../../casca-real/antiloopback-prova.mjs");
+
+/// URL da janela de prova: forma canônica fora do Windows e o workaround
+/// `http://mesa-prova.localhost` (revertido pelo wry) no Windows. O `modo`
+/// viaja na query para o script da prova validar a porta com o mesmo padrão.
+pub fn url_janela_prova_antiloopback_de(porta: u16, windows: bool) -> String {
+    let modo = format!("antiloopback-{porta}");
+    if windows {
+        format!("http://mesa-prova.localhost/index.html?modo={modo}")
+    } else {
+        format!("mesa-prova://localhost/index.html?modo={modo}")
+    }
+}
+
+/// URL da janela de prova na plataforma corrente.
+pub fn url_janela_prova_antiloopback(porta: u16) -> String {
+    url_janela_prova_antiloopback_de(porta, cfg!(windows))
+}
+
+/// Script clássico da prova: o módulo ESM vira script inline (linhas `export `
+/// removidas) e inicia a sonda ao carregar. Qualquer `export` restante
+/// quebraria o script; o teste garante que sobrou nenhum.
+fn script_prova_antiloopback() -> String {
+    let mut saida = String::with_capacity(SCRIPT_PROVA_ANTILOOPBACK.len() + 64);
+    for linha in SCRIPT_PROVA_ANTILOOPBACK.lines() {
+        saida.push_str(linha.strip_prefix("export ").unwrap_or(linha));
+        saida.push('\n');
+    }
+    saida.push_str("\niniciarProvaAntiLoopbackJanela();\n");
+    saida
+}
+
+fn pagina_prova_antiloopback() -> String {
+    format!(
+        "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>Prova anti-loopback</title></head><body><script>\n{}\n</script></body></html>",
+        script_prova_antiloopback()
+    )
+}
+
+fn resposta_prova_antiloopback(
+    status: tauri::http::StatusCode,
+    tipo: &'static str,
+    corpo: Vec<u8>,
+) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header(tauri::http::header::CONTENT_TYPE, tipo)
+        .header(tauri::http::header::CACHE_CONTROL, "no-store")
+        .header(tauri::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .body(corpo)
+        .expect("resposta vazia do protocolo mesa-prova")
+}
+
+/// Manipulador do protocolo `mesa-prova`, separado para o teste puro com
+/// `ativo=false` (produção) e `ativo=true` (modo de prova).
+pub(crate) fn responder_prova_antiloopback_com(
+    ativo: bool,
+    pedido: tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    if !ativo {
+        return resposta_prova_antiloopback(
+            tauri::http::StatusCode::NOT_FOUND,
+            "text/plain; charset=utf-8",
+            "não encontrado".as_bytes().to_vec(),
+        );
+    }
+    if pedido.method() != tauri::http::Method::GET {
+        return resposta_prova_antiloopback(
+            tauri::http::StatusCode::METHOD_NOT_ALLOWED,
+            "text/plain; charset=utf-8",
+            "método não permitido".as_bytes().to_vec(),
+        );
+    }
+    match pedido.uri().path() {
+        "/index.html" => resposta_prova_antiloopback(
+            tauri::http::StatusCode::OK,
+            "text/html; charset=utf-8",
+            pagina_prova_antiloopback().into_bytes(),
+        ),
+        "/antiloopback-prova.mjs" => resposta_prova_antiloopback(
+            tauri::http::StatusCode::OK,
+            "text/javascript; charset=utf-8",
+            script_prova_antiloopback().into_bytes(),
+        ),
+        _ => resposta_prova_antiloopback(
+            tauri::http::StatusCode::NOT_FOUND,
+            "text/plain; charset=utf-8",
+            "não encontrado".as_bytes().to_vec(),
+        ),
+    }
+}
+
+/// Abre a janela auxiliar de prova anti-loopback; só é chamada quando
+/// `porta_prova_antiloopback_ativa()` é `Some`. Carrega o documento do
+/// protocolo `mesa-prova`, sem a CSP da casca que mascararia as sondas.
+pub fn abrir_janela_prova_antiloopback(
+    app: &tauri::AppHandle,
+    porta: u16,
+) -> Result<tauri::WebviewWindow, String> {
+    let url = tauri::Url::parse(&url_janela_prova_antiloopback(porta))
+        .map_err(|erro| format!("anti-loopback: URL da janela de prova inválida ({erro})"))?;
+    let construtor = tauri::webview::WebviewWindowBuilder::new(
+        app,
+        ROTULO_PROVA_ANTILOOPBACK,
+        tauri::WebviewUrl::External(url),
+    )
+    .title("Prova anti-loopback")
+    .inner_size(320.0, 180.0);
+    let construtor = crate::isolamento_webview::aplicar(construtor);
+    construtor
+        .build()
+        .map_err(|erro| format!("anti-loopback: janela de prova não abriu ({erro})"))
+}
+
 /// O relógio congelado da prova de captura (harness-relogio): o valor
 /// de `SUMMA_NATIVO_RELOGIO_PROVA` (ms desde a época, decimal), ou
 /// `None` fora de prova. Com ele, o `agora` do estudo no shim devolve
@@ -2659,5 +2799,62 @@ mod testes_revisor_janela {
         assert_eq!(storage_prova_de(Some("ler chave extra".to_string())), "");
         assert_eq!(storage_prova_de(Some("gravar chave".to_string())), "");
         assert_eq!(storage_prova_de(Some("gravar chave v1 v2".to_string())), "");
+    }
+
+    #[test]
+    fn porta_antiloopback_de_so_aceita_modo_dinamico_canonico() {
+        assert_eq!(porta_antiloopback_de(None), None);
+        assert_eq!(porta_antiloopback_de(Some("lado".to_string())), None);
+        assert_eq!(porta_antiloopback_de(Some("antiloopback-49152".to_string())), Some(49152));
+        assert_eq!(porta_antiloopback_de(Some("antiloopback-1".to_string())), Some(1));
+        assert_eq!(porta_antiloopback_de(Some("antiloopback-65535".to_string())), Some(65535));
+        for invalido in [
+            "antiloopback-0", "antiloopback-0001", "antiloopback-65536", "antiloopback-", "antiloopback-12x",
+        ] {
+            assert_eq!(porta_antiloopback_de(Some(invalido.to_string())), None, "{invalido}");
+        }
+    }
+
+    #[test]
+    fn janela_prova_antiloopback_url_e_protocolo_sem_csp() {
+        assert_eq!(
+            url_janela_prova_antiloopback_de(49152, false),
+            "mesa-prova://localhost/index.html?modo=antiloopback-49152"
+        );
+        assert_eq!(
+            url_janela_prova_antiloopback_de(49152, true),
+            "http://mesa-prova.localhost/index.html?modo=antiloopback-49152"
+        );
+        let pedido = |caminho: &str, metodo: tauri::http::Method| {
+            tauri::http::Request::builder()
+                .method(metodo)
+                .uri(format!("mesa-prova://localhost{caminho}"))
+                .body(Vec::new())
+                .expect("pedido do protocolo mesa-prova")
+        };
+        let inativo = responder_prova_antiloopback_com(false, pedido("/index.html", tauri::http::Method::GET));
+        assert_eq!(inativo.status(), tauri::http::StatusCode::NOT_FOUND);
+        let pagina = responder_prova_antiloopback_com(true, pedido("/index.html", tauri::http::Method::GET));
+        assert_eq!(pagina.status(), tauri::http::StatusCode::OK);
+        assert_eq!(
+            pagina.headers().get(tauri::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
+            Some("text/html; charset=utf-8")
+        );
+        assert!(
+            pagina.headers().get(tauri::http::header::CONTENT_SECURITY_POLICY).is_none(),
+            "página de prova não leva CSP mascaradora"
+        );
+        let html = String::from_utf8_lossy(pagina.body()).to_string();
+        assert!(html.contains("iniciarProvaAntiLoopbackJanela"));
+        assert!(html.contains("alvosProvaAntiLoopback"));
+        let script = responder_prova_antiloopback_com(true, pedido("/antiloopback-prova.mjs", tauri::http::Method::GET));
+        assert_eq!(script.status(), tauri::http::StatusCode::OK);
+        let js = String::from_utf8_lossy(script.body()).to_string();
+        assert!(!js.lines().any(|linha| linha.starts_with("export ")), "script clássico não pode manter export");
+        assert!(js.contains("iniciarProvaAntiLoopbackJanela();"));
+        let metodo = responder_prova_antiloopback_com(true, pedido("/index.html", tauri::http::Method::POST));
+        assert_eq!(metodo.status(), tauri::http::StatusCode::METHOD_NOT_ALLOWED);
+        let ausente = responder_prova_antiloopback_com(true, pedido("/outra", tauri::http::Method::GET));
+        assert_eq!(ausente.status(), tauri::http::StatusCode::NOT_FOUND);
     }
 }

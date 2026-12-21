@@ -104,7 +104,16 @@ export function urlMesaCarregavel(texto, opcoes = {}) {
   if (!windows) return bruta;
   const externo = opcoes.https === true ? 'https' : 'http';
   const prefixoGgb = 'mesa-ggb://';
-  if (bruta.startsWith(prefixoGgb)) return `${externo}://mesa-ggb.${bruta.slice(prefixoGgb.length)}`;
+  if (bruta.startsWith(prefixoGgb)) {
+    const resto = bruta.slice(prefixoGgb.length);
+    const corte = resto.search(/[/?#]/);
+    const host = corte < 0 ? resto : resto.slice(0, corte);
+    const cauda = corte < 0 ? '' : resto.slice(corte);
+    /* Só o host canônico `app` vira `http://mesa-ggb.app`; host fora dele
+       permanece na forma canônica inválida e nunca vira URL http de rede. */
+    if (host === 'app') return `${externo}://mesa-ggb.app${cauda}`;
+    return bruta;
+  }
   const prefixoAtividade = 'mesa-activity://';
   if (bruta.startsWith(prefixoAtividade)) {
     const resto = bruta.slice(prefixoAtividade.length);

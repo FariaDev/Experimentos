@@ -93,6 +93,17 @@ test('protocolo custom: URL canônica vira workaround só no Windows e o iframe 
     urlMesaCarregavel('mesa-ggb://app/ggb.html', {windows: true, https: true}),
     'https://mesa-ggb.app/ggb.html',
   );
+  for (const urlGgb of [
+    'mesa-ggb://evil/ggb.html',
+    'mesa-ggb://app.evil.example/ggb.html',
+    'mesa-ggb://user@app/ggb.html',
+    'mesa-ggb://app:443/ggb.html',
+    'mesa-ggb://app@evil/ggb.html',
+  ]) {
+    assert.equal(urlMesaCarregavel(urlGgb, {windows: true}), urlGgb, `mesa-ggb só reescreve host app: ${urlGgb}`);
+  }
+  assert.equal(urlMesaCarregavel('mesa-ggb://app', {windows: true}), 'http://mesa-ggb.app');
+  assert.equal(urlMesaCarregavel('mesa-ggb://app/ggb.html?x=1', {windows: true}), 'http://mesa-ggb.app/ggb.html?x=1');
   assert.equal(urlMesaCarregavel('https://evil.example/index.html', {windows: true}), 'https://evil.example/index.html');
 
   class IframeFake {}

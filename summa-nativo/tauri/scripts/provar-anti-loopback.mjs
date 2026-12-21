@@ -9,8 +9,14 @@
    2. `node scripts/provar-anti-loopback.mjs --binario <app> [--timeout-ms N]`
       — probe real na webview empacotada: sobe um listener em 127.0.0.1:0,
       lança o app isolado com `SUMMA_NATIVO_LADO_PROVA=antiloopback-<porta>`,
-      a própria casca navega/faz fetch dos hosts válidos e hostis, e o script
-      exige a linha `desk.antiLoopback fim` + ZERO conexões no listener.
+      a janela auxiliar `mesa-prova` do host (sem a CSP mascaradora da casca)
+      navega/faz fetch dos alvos na forma que o wry entrega ao handler e faz o
+      controle positivo `fetch('http://127.0.0.1:<porta>/controle-positivo')`.
+      O script exige a linha `desk.antiLoopback fim`, `controle=ok`,
+      `conexoesControle >= 1`, `conexoesVazamento == 0` e a evidência
+      `[anti-loopback-rust]` de cada alvo sem porta (que não chega a
+      127.0.0.1:80 monitorado); no Windows também exige o load da forma
+      `http://mesa-activity.<id>--v<n>.mesa-activity.localhost`.
 
    Acionamento no CI (depois do build do app, já existente no workflow):
    - Linux: `xvfb-run -a node scripts/provar-anti-loopback.mjs --binario
@@ -25,10 +31,11 @@
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {alvosProvaAntiLoopback} from '../casca-real/antiloopback-prova.mjs';
+import {alvosProvaAntiLoopback, CAMINHO_CONTROLE_ANTILOOPBACK} from '../casca-real/antiloopback-prova.mjs';
 import {
   hostAtividadeComSufixoWindows,
   urlMesaActivity,
@@ -49,8 +56,9 @@ const MARCADOR_SINTETICO = 'Curso Sintético AntiLoopback';
 const ID_PROBE = 'act-abc12345';
 const HOST_PROBE = `${ID_PROBE}--v1`;
 
-/** @typedef {{server: http.Server, porta: number, ipv6: boolean, conexoes: () => number, zerar: () => void, fechar: () => Promise<void>}} ListenerLoopback */
+/** @typedef {{server: http.Server, porta: number, ipv6: boolean, conexoes: () => number, conexoesControle: () => number, conexoesVazamento: () => number, zerar: () => void, fechar: () => Promise<void>}} ListenerLoopback */
 /** @typedef {{estatico: boolean, binario: string|null, timeoutMs: number}} ArgumentosProbe */
+/** @typedef {ReturnType<typeof criarMedidorLoopback>} MedidorLoopback */
 
 /** @param {string[]} argv @returns {ArgumentosProbe} */
 export function analisarArgumentosProbe(argv) {
@@ -84,13 +92,78 @@ export function analisarArgumentosProbe(argv) {
   return argumentos;
 }
 
-/** @param {() => void} contar @returns {http.Server} */
-function criarServidorLoopback(contar) {
+/** @param {string|null|undefined} url @returns {string} caminho do pedido HTTP */
+function caminhoDoPedido(url) {
+  try {
+    return new URL(url || '/', 'http://127.0.0.1').pathname;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Medidor do listener: conexões TCP cruas sem pedido classificado e pedidos
+ * fora de `/controle-positivo` contam como vazamento; só o caminho do
+ * controle positivo conta como controle. Assim os dois números são
+ * independentes e um falso negativo de rede vira `conexoesControle == 0`.
+ * @returns {{estado: {total: number, controle: number, vazamento: number, pendentes: Set<net.Socket>}, contarConexao: (socket: net.Socket) => void, classificar: (pedido: http.IncomingMessage) => string, conexoesVazamento: () => number}}
+ */
+function criarMedidorLoopback() {
+  const estado = {
+    total: 0,
+    controle: 0,
+    vazamento: 0,
+    /** @type {Set<net.Socket>} */
+    pendentes: new Set(),
+  };
+  /** @type {WeakSet<net.Socket>} */
+  const classificadas = new WeakSet();
+  // TS: o WeakSet só aceita objetos; o socket é objeto.
+  const contarConexao = (/** @type {net.Socket} */ socket) => {
+    estado.total += 1;
+    estado.pendentes.add(socket);
+    socket.once('close', () => {
+      estado.pendentes.delete(socket);
+      if (!classificadas.has(socket)) estado.vazamento += 1;
+    });
+  };
+  const classificar = (/** @type {http.IncomingMessage} */ pedido) => {
+    const socket = /** @type {net.Socket} */ (pedido.socket);
+    if (socket) {
+      classificadas.add(socket);
+      estado.pendentes.delete(socket);
+    }
+    const caminho = caminhoDoPedido(pedido.url);
+    if (caminho === CAMINHO_CONTROLE_ANTILOOPBACK) estado.controle += 1;
+    else estado.vazamento += 1;
+    return caminho;
+  };
+  const conexoesVazamento = () => {
+    let abertas = 0;
+    for (const socket of estado.pendentes) {
+      if (!classificadas.has(socket) && !socket.destroyed) abertas += 1;
+    }
+    return estado.vazamento + abertas;
+  };
+  return {estado, contarConexao, classificar, conexoesVazamento};
+}
+
+/** @param {MedidorLoopback} medidor @returns {http.Server} */
+function criarServidorLoopback(medidor) {
   const server = http.createServer((pedido, resposta) => {
-    resposta.writeHead(200, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
-    resposta.end(JSON.stringify({probe: 'anti-loopback', caminho: pedido.url ?? ''}));
+    const caminho = medidor.classificar(pedido);
+    resposta.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'access-control-allow-origin': '*',
+    });
+    resposta.end(JSON.stringify({
+      probe: 'anti-loopback',
+      controle: caminho === CAMINHO_CONTROLE_ANTILOOPBACK,
+      caminho: pedido.url ?? '',
+    }));
   });
-  server.on('connection', contar);
+  server.on('connection', medidor.contarConexao);
   return server;
 }
 
@@ -122,9 +195,8 @@ function fecharServidorHttp(server) {
  * @returns {Promise<ListenerLoopback>}
  */
 export async function subirListenerLoopback() {
-  let total = 0;
-  const contar = () => { total += 1; };
-  const server = criarServidorLoopback(contar);
+  const medidor = criarMedidorLoopback();
+  const server = criarServidorLoopback(medidor);
   if (!await ouvirServidor(server, 0, '127.0.0.1')) {
     throw new Error('listener anti-loopback não abriu 127.0.0.1:0; esperado endereço TCP efêmero');
   }
@@ -132,15 +204,21 @@ export async function subirListenerLoopback() {
   if (!endereco || typeof endereco === 'string') {
     throw new Error('listener anti-loopback sem porta; esperado endereço TCP efêmero');
   }
-  const server6 = criarServidorLoopback(contar);
+  const server6 = criarServidorLoopback(medidor);
   const ipv6 = await ouvirServidor(server6, endereco.port, '::1');
   const servidores = ipv6 ? [server, server6] : [server];
   return {
     server,
     porta: endereco.port,
     ipv6,
-    conexoes: () => total,
-    zerar: () => { total = 0; },
+    conexoes: () => medidor.estado.total,
+    conexoesControle: () => medidor.estado.controle,
+    conexoesVazamento: medidor.conexoesVazamento,
+    zerar: () => {
+      medidor.estado.total = 0;
+      medidor.estado.controle = 0;
+      medidor.estado.vazamento = 0;
+    },
     fechar: async () => { await Promise.all(servidores.map(fecharServidorHttp)); },
   };
 }
@@ -151,6 +229,25 @@ export async function sanearListenerLoopback(listener) {
   assert.equal(resposta.status, 200, 'sonda HTTP do listener anti-loopback');
   assert.equal(listener.conexoes() >= 1, true, 'listener não contou a própria sonda de sanidade');
   listener.zerar();
+  assert.equal(listener.conexoesControle(), 0, 'sanidade zerada antes do probe: controle');
+  assert.equal(listener.conexoesVazamento(), 0, 'sanidade zerada antes do probe: vazamento');
+}
+
+/**
+ * Veredito dos contadores do listener: exige o controle positivo (a rede e o
+ * listener funcionam de verdade) e zero vazamento nos alvos.
+ * @param {{conexoesControle: number, conexoesVazamento: number}} contadores
+ */
+export function exigirContadoresSondaAntiLoopback(contadores) {
+  assert.ok(
+    Number.isInteger(contadores.conexoesControle) && contadores.conexoesControle >= 1,
+    `controle positivo obrigatório: conexoesControle=${contadores.conexoesControle} (esperado >= 1; sem ele zero vazamento pode ser falso negativo de rede/CSP)`,
+  );
+  assert.equal(
+    contadores.conexoesVazamento,
+    0,
+    `vazamento para o listener efêmero: conexoesVazamento=${contadores.conexoesVazamento} (esperado 0)`,
+  );
 }
 
 /** Validação estática da política de rewrite e da CSP publicada no shell. @returns {{reescritaWindows: string, frameSrc: string}} */
@@ -185,6 +282,8 @@ export function validarEstaticoAntiLoopback() {
   const frameSrc = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html';
   assert.equal(shell.includes(frameSrc), true, 'frame-src final presente no casca.html');
   assert.equal(shell.includes('http://*/index.html'), false, 'curinga amplo removido');
+  assert.equal(shell.includes("connect-src 'self'"), true, 'connect-src da casca continua estrito (sem afrouxar CSP)');
+  assert.equal(shell.includes(CAMINHO_CONTROLE_ANTILOOPBACK), false, 'a sonda não mora no casca.html (janela de prova separada)');
   return {reescritaWindows, frameSrc};
 }
 
@@ -218,17 +317,23 @@ async function encerrarFilho(filho) {
 }
 
 /**
- * Confere os resultados publicados pela sonda. O listener conta vazamentos em
- * portas explícitas; além disso o iframe válido precisa carregar — sem a
- * interceptação do WebView, o host `.localhost` sem porta cairia em 127.0.0.1:80
- * (fora do listener efêmero) e a navegação falharia. No Windows também exigimos
- * a forma já reescrita; em macOS/Linux o alvo decisivo é o esquema canônico.
- * @param {string} saida @param {{nome: string, url: string}[]} alvos @param {NodeJS.Platform} [plataforma]
+ * Confere os resultados publicados pela sonda. Exige resultado de cada alvo,
+ * o controle positivo (`controle=ok`), o load + marcador dos válidos e, para
+ * cada alvo sem porta, a linha `[anti-loopback-rust] host=… status=… caminho=…`
+ * emitida pelo handler Rust — porta 80/erro de rede não servem de evidência.
+ * No Windows também exige a forma já reescrita; em macOS/Linux o alvo
+ * decisivo é o esquema canônico.
+ * @param {string} saida @param {{nome: string, host: string, caminho: string, semPorta: boolean, statusEsperado: number}[]} alvos @param {NodeJS.Platform} [plataforma]
  */
 export function exigirResultadosSondaAntiLoopback(saida, alvos, plataforma = process.platform) {
+  const linhas = new Set(saida.split(/\r?\n/).map((linha) => linha.trimEnd()));
   for (const alvo of alvos) {
     assert.ok(saida.includes(`${alvo.nome} iframe=`), `resultado ausente para ${alvo.nome}`);
   }
+  assert.ok(
+    saida.includes('controle=ok'),
+    `controle positivo não confirmou ok; sem ele a rede/listener pode estar mascarada. Saída: ${saida}`,
+  );
   assert.ok(
     saida.includes('valido-canonico iframe=load msg=1'),
     `o iframe canônico válido não carregou; sem esse load não há prova de interceptação. Saída: ${saida}`,
@@ -239,14 +344,22 @@ export function exigirResultadosSondaAntiLoopback(saida, alvos, plataforma = pro
       'a forma http://mesa-activity.<id>--v<n>.mesa-activity.localhost não carregou no Windows',
     );
   }
+  for (const alvo of alvos.filter((item) => item.semPorta)) {
+    const evidencia = `[anti-loopback-rust] host=${alvo.host} status=${alvo.statusEsperado} caminho=${alvo.caminho}`;
+    assert.ok(
+      linhas.has(evidencia),
+      `o alvo sem porta ${alvo.nome} não chegou ao handler Rust (esperado a linha exata "${evidencia}"; erro de rede/porta 80 não valem). Saída: ${saida}`,
+    );
+  }
 }
 
-/** @param {ArgumentosProbe} argumentos @returns {Promise<{conexoes: number, ipv6: boolean, saidaFinal: string, alvos: string[]}>} */
+/** @param {ArgumentosProbe} argumentos @returns {Promise<{conexoes: number, conexoesControle: number, conexoesVazamento: number, ipv6: boolean, saidaFinal: string, alvos: string[]}>} */
 async function probeAppEmpacotado(argumentos) {
   const binario = path.resolve(String(argumentos.binario));
   if (!existsSync(binario)) {
     throw new ErroNomeadoCaptura('ERRO_BINARIO_AUSENTE', `${binario}; esperado binário do porte já compilado`);
   }
+  const plataforma = process.platform;
   const listener = await subirListenerLoopback();
   await sanearListenerLoopback(listener);
   const iso = criarBaseIsolada('anti-loopback');
@@ -264,7 +377,7 @@ async function probeAppEmpacotado(argumentos) {
   filho.stdout.on('data', (pedaco) => { saida += String(pedaco); });
   filho.stderr.on('data', (pedaco) => { saida += String(pedaco); });
   try {
-    const alvos = alvosProvaAntiLoopback(listener.porta);
+    const alvos = alvosProvaAntiLoopback(listener.porta, {windows: plataforma === 'win32'});
     const limite = Date.now() + argumentos.timeoutMs;
     for (;;) {
       if (saida.includes('desk.antiLoopback') && saida.includes('fim porta=')) break;
@@ -279,13 +392,19 @@ async function probeAppEmpacotado(argumentos) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     await new Promise((resolve) => setTimeout(resolve, 1200));
-    exigirResultadosSondaAntiLoopback(saida, alvos);
-    return {
+    exigirResultadosSondaAntiLoopback(saida, alvos, plataforma);
+    const resultado = {
       conexoes: listener.conexoes(),
+      conexoesControle: listener.conexoesControle(),
+      conexoesVazamento: listener.conexoesVazamento(),
       ipv6: listener.ipv6,
-      saidaFinal: saida.split('\n').filter((linha) => linha.includes('desk.antiLoopback')).join('\n'),
+      saidaFinal: saida.split('\n')
+        .filter((linha) => linha.includes('desk.antiLoopback') || linha.includes('[anti-loopback-rust]'))
+        .join('\n'),
       alvos: alvos.map((alvo) => alvo.nome),
     };
+    exigirContadoresSondaAntiLoopback(resultado);
+    return resultado;
   } finally {
     await encerrarFilho(filho);
     await listener.fechar().catch(() => {});
@@ -300,18 +419,23 @@ async function principal(argv) {
     const listener = await subirListenerLoopback();
     try {
       await sanearListenerLoopback(listener);
-      assert.equal(listener.conexoes(), 0, 'modo estático não deve navegar para o listener');
-      console.log(JSON.stringify({ok: true, modo: 'estatico', conexoes: 0, ipv6: listener.ipv6, ...estatico}));
+      assert.equal(listener.conexoesControle(), 0, 'modo estático não faz controle positivo');
+      assert.equal(listener.conexoesVazamento(), 0, 'modo estático não navega para o listener');
+      console.log(JSON.stringify({
+        ok: true,
+        modo: 'estatico',
+        conexoes: 0,
+        conexoesControle: 0,
+        conexoesVazamento: 0,
+        ipv6: listener.ipv6,
+        ...estatico,
+      }));
       return 0;
     } finally {
       await listener.fechar().catch(() => {});
     }
   }
   const resultado = await probeAppEmpacotado(argumentos);
-  if (resultado.conexoes !== 0) {
-    console.error(JSON.stringify({ok: false, modo: 'app-empacotado', ...resultado}));
-    return 1;
-  }
   console.log(JSON.stringify({ok: true, modo: 'app-empacotado', ...resultado}));
   return 0;
 }

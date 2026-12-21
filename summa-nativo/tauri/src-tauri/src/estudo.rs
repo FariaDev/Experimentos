@@ -1263,7 +1263,7 @@ fn parse_host_atividade(host: &str) -> Option<(String, u64)> {
 fn query_atividade_valida(query: Option<&str>) -> bool {
     let Some(query) = query else { return true };
     if query.is_empty() {
-        return true;
+        return false;
     }
     let mut tema_visto = false;
     let mut acento_visto = false;
@@ -1309,12 +1309,7 @@ fn atividade_nao_encontrada() -> tauri::http::Response<Vec<u8>> {
     )
 }
 
-/// O manipulador do esquema `mesa-activity`: serve somente o documento gravado
-/// para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3). O
-/// wry reverte o workaround do Windows antes daqui, então a validação é sempre
-/// na autoridade canônica `mesa-activity://`, sem userinfo/porta/hash; a forma
-/// `<id>--v<n>.mesa-activity.localhost` é aceita só com esse sufixo exato.
-pub fn responder_atividade(
+fn responder_atividade_base(
     dir: &Path,
     pedido: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
@@ -1341,6 +1336,55 @@ pub fn responder_atividade(
         ),
         None => atividade_nao_encontrada(),
     }
+}
+
+/// Linha de evidência direta do handler Rust no modo de prova anti-loopback
+/// (`antiloopback-<porta>`): o harness lê o stderr para provar que os alvos
+/// sem porta chegaram ao Rust, e não a erro de rede/porta 80. Pura para teste.
+fn linha_anti_loopback_rust(host: &str, status: u16, caminho: &str) -> String {
+    format!("[anti-loopback-rust] host={host} status={status} caminho={caminho}")
+}
+
+fn responder_atividade_evidenciando(
+    dir: &Path,
+    pedido: tauri::http::Request<Vec<u8>>,
+    prova: bool,
+    mut registrar: impl FnMut(&str),
+) -> tauri::http::Response<Vec<u8>> {
+    let host = pedido
+        .uri()
+        .authority()
+        .map(|autoridade| autoridade.as_str().to_string())
+        .unwrap_or_default();
+    let caminho = pedido.uri().path().to_string();
+    let resposta = responder_atividade_base(dir, pedido);
+    if prova {
+        registrar(&linha_anti_loopback_rust(
+            &host,
+            resposta.status().as_u16(),
+            &caminho,
+        ));
+    }
+    resposta
+}
+
+/// O manipulador do esquema `mesa-activity`: serve somente o documento gravado
+/// para `<id>--v<versão>/index.html` (um site por revisão, como na 1.5.3). O
+/// wry reverte o workaround do Windows antes daqui, então a validação é sempre
+/// na autoridade canônica `mesa-activity://`, sem userinfo/porta/hash; a forma
+/// `<id>--v<n>.mesa-activity.localhost` é aceita só com esse sufixo exato.
+/// No modo de prova `antiloopback-<porta>` emite `[anti-loopback-rust]` no
+/// stderr com host/status/caminho de cada pedido; em produção fica inerte.
+pub fn responder_atividade(
+    dir: &Path,
+    pedido: tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    responder_atividade_evidenciando(
+        dir,
+        pedido,
+        crate::janela::porta_prova_antiloopback_ativa().is_some(),
+        |linha| eprintln!("{linha}"),
+    )
 }
 
 fn url_codar(texto: &str) -> String {
@@ -2201,8 +2245,9 @@ mod testes {
         assert!(query_atividade_valida(None));
         assert!(query_atividade_valida(Some("theme=dark&accent=violet")));
         assert!(query_atividade_valida(Some("theme=system&accent=graphite")));
+        assert!(!query_atividade_valida(Some("")), "`?` vazio é recusado");
         for query in [
-            "theme=sepia", "accent=blue", "x=1", "theme=dark&theme=light", "accent=violet&accent=graphite",
+            "", "theme=sepia", "accent=blue", "x=1", "theme=dark&theme=light", "accent=violet&accent=graphite",
             "theme=", "accent=", "theme=dark&accent", "solto", "theme=dark;accent=violet",
         ] {
             assert!(!query_atividade_valida(Some(query)), "{query}");
@@ -2239,6 +2284,7 @@ mod testes {
             "mesa-activity://act-abc123--v1:443/index.html",
             "mesa-activity://act-abc123--v1/",
             "mesa-activity://act-abc123--v1/pasta/index.html",
+            "mesa-activity://act-abc123--v1/index.html?",
             "mesa-activity://act-abc123--v1/index.html?theme=sepia",
             "mesa-activity://act-abc123--v1/index.html?theme=dark&x=1",
             "mesa-activity://act-abc123--v1/index.html?theme=dark&theme=light",
@@ -2276,6 +2322,54 @@ mod testes {
             );
             assert_protecao_atividade(&resposta);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn responder_atividade_em_prova_registra_host_status_caminho_sem_vazar_em_producao() {
+        let dir = dir_teste("doc-prova-rust");
+        let arquivo = caminho_doc_atividade(&dir, "act-abc12345", 1).unwrap();
+        std::fs::create_dir_all(arquivo.parent().unwrap()).unwrap();
+        std::fs::write(&arquivo, "<!doctype html><html><body>válido</body></html>").unwrap();
+        let mut linhas = Vec::new();
+        for (bruta, status) in [
+            ("mesa-activity://act-abc12345--v1/index.html", 200u16),
+            ("mesa-activity://act-abc12345--v1.mesa-activity.localhost/index.html", 200),
+            ("mesa-activity://evil.mesa-activity.localhost/index.html", 404),
+            ("mesa-activity://evil.mesa-activity.localhost/", 404),
+            ("mesa-activity://mesa-activity.evil.mesa-activity.localhost/index.html", 404),
+            ("mesa-activity://evil.mesa-activity.localhost:49152/index.html", 404),
+        ] {
+            let resposta = responder_atividade_evidenciando(
+                &dir,
+                pedido_atividade(bruta),
+                true,
+                |linha| linhas.push(linha.to_string()),
+            );
+            assert_eq!(resposta.status().as_u16(), status, "{bruta}");
+        }
+        for esperada in [
+            "[anti-loopback-rust] host=act-abc12345--v1 status=200 caminho=/index.html",
+            "[anti-loopback-rust] host=act-abc12345--v1.mesa-activity.localhost status=200 caminho=/index.html",
+            "[anti-loopback-rust] host=evil.mesa-activity.localhost status=404 caminho=/index.html",
+            "[anti-loopback-rust] host=evil.mesa-activity.localhost status=404 caminho=/",
+            "[anti-loopback-rust] host=mesa-activity.evil.mesa-activity.localhost status=404 caminho=/index.html",
+            "[anti-loopback-rust] host=evil.mesa-activity.localhost:49152 status=404 caminho=/index.html",
+        ] {
+            assert!(
+                linhas.iter().any(|linha| linha == esperada),
+                "linha ausente: {esperada}; obtidas: {linhas:?}"
+            );
+        }
+        let mut nenhuma = Vec::new();
+        let resposta = responder_atividade_evidenciando(
+            &dir,
+            pedido_atividade("mesa-activity://evil.mesa-activity.localhost:49152/index.html"),
+            false,
+            |linha| nenhuma.push(linha.to_string()),
+        );
+        assert_eq!(resposta.status(), tauri::http::StatusCode::NOT_FOUND);
+        assert!(nenhuma.is_empty(), "produção não emite evidência de prova: {nenhuma:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

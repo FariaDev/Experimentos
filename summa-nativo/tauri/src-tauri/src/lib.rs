@@ -2242,6 +2242,9 @@ pub fn run() {
     let raiz_pack = ggb::diretorio_do_pack();
     let raiz_estudo = std::path::PathBuf::from(dir_casca_sem_criar());
     let documentos_impressao = impressao_documentos::DocumentosImpressao::novo();
+    /* G1/AT1: protocolo da janela de prova anti-loopback; o handler só serve
+       quando o processo está em `antiloopback-<porta>` (produção devolve 404). */
+    let prova_antiloopback = janela::porta_prova_antiloopback_ativa().is_some();
     /* Isolamento por base (fix-isolamento): com SUMMA_NATIVO_CASCA_DIR
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
@@ -2266,6 +2269,9 @@ pub fn run() {
         .register_uri_scheme_protocol("mesa-print", {
             let documentos = documentos_impressao.clone();
             move |_ctx, pedido| impressao_documentos::responder_impressao(&documentos, pedido)
+        })
+        .register_uri_scheme_protocol(janela::PROTOCOLO_PROVA_ANTILOOPBACK, move |_ctx, pedido| {
+            janela::responder_prova_antiloopback_com(prova_antiloopback, pedido)
         })
         .manage(documentos_impressao)
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
@@ -2443,6 +2449,14 @@ pub fn run() {
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
+            /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
+               janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
+               mascararia fetch/iframes; fora desse modo nada é criado. */
+            if let Some(porta) = janela::porta_prova_antiloopback_ativa() {
+                if let Err(erro) = janela::abrir_janela_prova_antiloopback(app.handle(), porta) {
+                    eprintln!("[anti-loopback] janela de prova não abriu: {erro}");
+                }
+            }
             use tauri::Manager as _;
             {
                 let concessoes = app.state::<concessoes::EstadoConcessoes>();

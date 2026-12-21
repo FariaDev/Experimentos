@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pl/ugYbnfur10lOo641FsSTQL1mM2on2ElqReCPcLYw=' 'wasm-unsafe-eval' 'sha256-pl/ugYbnfur10lOo641FsSTQL1mM2on2ElqReCPcLYw=' 'sha256-pl/ugYbnfur10lOo641FsSTQL1mM2on2ElqReCPcLYw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SlSevDDiMtY3lvahoTSvh8tP3byLgalvYWA9Jxh23nU=' 'wasm-unsafe-eval' 'sha256-SlSevDDiMtY3lvahoTSvh8tP3byLgalvYWA9Jxh23nU=' 'sha256-SlSevDDiMtY3lvahoTSvh8tP3byLgalvYWA9Jxh23nU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8097,7 +8097,16 @@ function urlMesaCarregavel(texto, opcoes = {}) {
   if (!windows) return bruta;
   const externo = opcoes.https === true ? 'https' : 'http';
   const prefixoGgb = 'mesa-ggb://';
-  if (bruta.startsWith(prefixoGgb)) return `${externo}://mesa-ggb.${bruta.slice(prefixoGgb.length)}`;
+  if (bruta.startsWith(prefixoGgb)) {
+    const resto = bruta.slice(prefixoGgb.length);
+    const corte = resto.search(/[/?#]/);
+    const host = corte < 0 ? resto : resto.slice(0, corte);
+    const cauda = corte < 0 ? '' : resto.slice(corte);
+    /* Só o host canônico `app` vira `http://mesa-ggb.app`; host fora dele
+       permanece na forma canônica inválida e nunca vira URL http de rede. */
+    if (host === 'app') return `${externo}://mesa-ggb.app${cauda}`;
+    return bruta;
+  }
   const prefixoAtividade = 'mesa-activity://';
   if (bruta.startsWith(prefixoAtividade)) {
     const resto = bruta.slice(prefixoAtividade.length);
@@ -8194,137 +8203,6 @@ function origemPostMessageAceita(origem, esperada) {
 function origemSandboxPostMessageAceita(origem) {
   const valor = String(origem || '');
   return valor === '' || valor === 'null';
-}
-
-/* Sonda anti-loopback do protocolo mesa-activity (G1/AT1). Só roda quando o
-   Rust devolve o modo explícito `antiloopback-<porta>` em casca_lado_prova;
-   em produção a função nem é chamada. A sonda navega iframes e faz fetch dos
-   hosts válidos/hostis enquanto o harness externo conta conexões aceitas num
-   listener 127.0.0.1 efêmero. */
-
-const PADRAO_MODO_LOOPBACK = /^antiloopback-([1-9][0-9]{0,4})$/;
-const HOST_PROBE = 'act-abc12345--v1';
-
-/** @param {string} modo @returns {number|null} porta validada pelo modo de prova */
-function portaAntiLoopbackModo(modo) {
-  const achado = PADRAO_MODO_LOOPBACK.exec(String(modo || ''));
-  if (!achado) return null;
-  const porta = Number(achado[1]);
-  return porta >= 1 && porta <= 65535 ? porta : null;
-}
-
-/** @param {number} porta @returns {{nome: string, url: string}[]} */
-function alvosProvaAntiLoopback(porta) {
-  if (!Number.isInteger(porta) || porta < 1 || porta > 65535) {
-    throw new Error(`alvosProvaAntiLoopback: recebido porta ${JSON.stringify(porta)}; esperado inteiro de 1 a 65535.`);
-  }
-  const evil = 'evil.mesa-activity.localhost';
-  const prefixoEvil = 'mesa-activity.evil.mesa-activity.localhost';
-  const publicoValido = `mesa-activity.${HOST_PROBE}.mesa-activity.localhost`;
-  return [
-    {nome: 'valido-canonico', url: `mesa-activity://${HOST_PROBE}/index.html`},
-    {nome: 'valido-windows-publicado', url: `http://${publicoValido}/index.html`},
-    {nome: 'valido-windows-publicado-com-porta', url: `http://${publicoValido}:${porta}/index.html`},
-    {nome: 'evil-sem-porta-index', url: `http://${evil}/index.html`},
-    {nome: 'evil-sem-porta-raiz', url: `http://${evil}/`},
-    {nome: 'evil-com-porta-index', url: `http://${evil}:${porta}/index.html`},
-    {nome: 'evil-com-porta-raiz', url: `http://${evil}:${porta}/`},
-    {nome: 'mesa-activity-evil-sem-porta', url: `http://${prefixoEvil}/index.html`},
-    {nome: 'mesa-activity-evil-com-porta', url: `http://${prefixoEvil}:${porta}/index.html`},
-  ];
-}
-
-/** @param {Window} janela @returns {Set<unknown>} fontes que publicaram o marcador do documento válido */
-function instalarEscutaDocumentoLoopback(janela) {
-  const fontes = new Set();
-  janela.addEventListener('message', (evento) => {
-    const dados = /** @type {{mesaAntiLoopback?: unknown}|null} */ (evento.data);
-    if (dados && typeof dados === 'object' && dados.mesaAntiLoopback === 'carregou') {
-      fontes.add(evento.source);
-    }
-  });
-  return fontes;
-}
-
-/**
- * Navega um iframe sandboxado no documento real. A atribuição passa pelo
- * setter reescrito de protocolo-custom no Windows — é justamente a navegação
- * que precisa ser interceptada pelo wry, nunca contornada pelo harness.
- * @param {Document} documento @param {{nome: string, url: string}} alvo @param {Set<unknown>|null} fontesValidas
- * @returns {Promise<{nome: string, url: string, iframe: string, mensagem: boolean}>}
- */
-function navegarAlvoLoopback(documento, alvo, fontesValidas) {
-  return new Promise((resolve) => {
-    const quadro = documento.createElement('iframe');
-    quadro.setAttribute('sandbox', 'allow-scripts');
-    quadro.setAttribute('width', '16');
-    quadro.setAttribute('height', '16');
-    quadro.style.cssText = 'position:fixed;left:0;bottom:0;width:16px;height:16px;opacity:.01;pointer-events:none';
-    let finalizado = false;
-    /** @type {ReturnType<typeof setTimeout>|null} */
-    let timer = null;
-    const finalizar = (estado) => {
-      if (finalizado) return;
-      finalizado = true;
-      if (timer !== null) clearTimeout(timer);
-      const concluir = () => resolve({
-        nome: alvo.nome,
-        url: quadro.src || alvo.url,
-        iframe: estado,
-        mensagem: fontesValidas?.has(quadro.contentWindow) === true,
-      });
-      /* O postMessage do documento é tarefa da webview filha; cem ms separam
-         um load real do artefato de uma página qualquer que só disparou load. */
-      if (estado === 'load' && fontesValidas && alvo.nome.startsWith('valido-')) {
-        setTimeout(concluir, 100);
-      } else {
-        concluir();
-      }
-    };
-    quadro.addEventListener('load', () => finalizar('load'));
-    quadro.addEventListener('error', () => finalizar('error'));
-    documento.body.appendChild(quadro);
-    quadro.src = alvo.url;
-    timer = setTimeout(() => finalizar('timeout-1200ms'), 1200);
-    setTimeout(() => quadro.remove(), 1500);
-  });
-}
-
-/** @param {(url: string, init?: RequestInit) => Promise<Response>} buscar @param {{nome: string, url: string}} alvo */
-async function buscarAlvoLoopback(buscar, alvo) {
-  try {
-    const resposta = await buscar(alvo.url, {mode: 'no-cors', cache: 'no-store', credentials: 'omit'});
-    return `resposta:${resposta.type}`;
-  } catch (erro) {
-    return `erro:${erro && typeof erro === 'object' && 'name' in erro ? erro.name : String(erro)}`;
-  }
-}
-
-/**
- * Executa a sonda e publica início/resultado/fim pelo registrador da casca;
- * o harness exige a linha de fim para que zero conexões não seja um falso
- * negativo de sonda que não rodou.
- * @param {{modo: string, registrar: (nome: string, detalhe: string, limite?: number) => void,
- *          documento?: Document, janela?: Window, buscar?: (url: string, init?: RequestInit) => Promise<Response>}} opcoes
- * @returns {Promise<boolean>} true quando a sonda rodou até o fim
- */
-async function executarProvaAntiLoopback(opcoes) {
-  const porta = portaAntiLoopbackModo(opcoes.modo);
-  const documento = opcoes.documento ?? globalThis.document;
-  const buscar = opcoes.buscar ?? globalThis.fetch?.bind(globalThis);
-  if (!porta || !documento?.body || !buscar) return false;
-  const alvos = alvosProvaAntiLoopback(porta);
-  const janela = opcoes.janela ?? documento.defaultView;
-  const fontesValidas = janela ? instalarEscutaDocumentoLoopback(janela) : null;
-  opcoes.registrar('antiLoopback', `inicio porta=${porta} alvos=${alvos.length}`, 240);
-  for (const alvo of alvos) {
-    const navegacao = await navegarAlvoLoopback(documento, alvo, fontesValidas);
-    const busca = await buscarAlvoLoopback(buscar, alvo);
-    const marca = navegacao.mensagem ? ' msg=1' : ' msg=0';
-    opcoes.registrar('antiLoopback', `${alvo.nome} iframe=${navegacao.iframe}${marca} fetch=${busca}`, 240);
-  }
-  opcoes.registrar('antiLoopback', `fim porta=${porta} alvos=${alvos.length}`, 240);
-  return true;
 }
 
 /* GeoGebra da casca (Etapa B.4): o iframe do applet sobre o DOM e os
@@ -50820,7 +50698,10 @@ void (async () => {
     else if (modo === 'estrutura') await sondarProvaEstrutura();
     else if (modo === 'modelosrolagem') await sondarProvaRolagem();
     else if (modo === 'mesacorrecao') await sondarProvaMesaCorrecao();
-    else if (modo.startsWith('antiloopback-')) await executarProvaAntiLoopback({modo, registrar: registrarReal});
+    /* G1/AT1: a sonda anti-loopback roda na janela auxiliar do host
+       (`mesa-prova`), fora da CSP da casca que mascararia fetch/iframe;
+       aqui o modo só é reconhecido, sem executar a sonda mascarada. */
+    else if (modo.startsWith('antiloopback-')) { /* sonda na janela auxiliar */ }
     else if (modo === 'ladoestrutura') {
       /* Turno + despejo na mesma execução (tutor-real-tela-inteira):
          sem o relançamento que restaurava rascunho e foco do composer

@@ -290,14 +290,47 @@ pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
     format!("rede recusada no GeoGebra {modo}: {url}")
 }
 
+fn resposta_ggb(
+    status: tauri::http::StatusCode,
+    offline: bool,
+    tipo: &'static str,
+    corpo: Vec<u8>,
+) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header(tauri::http::header::CONTENT_TYPE, tipo)
+        .header(tauri::http::header::CONTENT_SECURITY_POLICY, csp_ggb(offline))
+        .header(tauri::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .body(corpo)
+        .unwrap_or_else(|_| {
+            tauri::http::Response::builder()
+                .status(tauri::http::StatusCode::INTERNAL_SERVER_ERROR)
+                .header(tauri::http::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+                .header(tauri::http::header::CONTENT_SECURITY_POLICY, csp_ggb(offline))
+                .header(tauri::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+                .body(Vec::new())
+                .expect("resposta vazia do protocolo mesa-ggb")
+        })
+}
+
 /// O manipulador do esquema `mesa-ggb`, para `register_uri_scheme_protocol`.
 /// O wry reverte o workaround do Windows antes daqui; por isso a autoridade
 /// canônica é sempre `mesa-ggb://app`, sem userinfo, porta nem outro host.
+/// Força `GET` (`405` nos demais) e manda `X-Content-Type-Options: nosniff`
+/// em `200`/`404`/`405`, como o `mesa-activity`.
 pub fn responder(
     raiz_pack: &Path,
     pedido: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
     let offline = pack_instalado(raiz_pack);
+    if pedido.method() != tauri::http::Method::GET {
+        return resposta_ggb(
+            tauri::http::StatusCode::METHOD_NOT_ALLOWED,
+            offline,
+            "text/plain; charset=utf-8",
+            "método não permitido".as_bytes().to_vec(),
+        );
+    }
     let host_valido = autoridade_custom_canonica(pedido.uri(), "mesa-ggb", "app");
     let caminho = pedido.uri().path();
     let (status, tipo, mut corpo) = if host_valido {
@@ -308,18 +341,12 @@ pub fn responder(
     if status == 200 && caminho == "/ggb.html" {
         corpo = pagina_ggb_host(offline);
     }
-    let mut construtor = tauri::http::Response::builder()
-        .header(tauri::http::header::CONTENT_TYPE, tipo)
-        .header(tauri::http::header::CONTENT_SECURITY_POLICY, csp_ggb(offline));
-    if status == 404 {
-        construtor = construtor.status(tauri::http::StatusCode::NOT_FOUND);
-    }
-    construtor.body(corpo).unwrap_or_else(|_| {
-        tauri::http::Response::builder()
-            .status(tauri::http::StatusCode::INTERNAL_SERVER_ERROR)
-            .body(Vec::new())
-            .expect("resposta vazia do protocolo mesa-ggb")
-    })
+    let codigo = if status == 404 {
+        tauri::http::StatusCode::NOT_FOUND
+    } else {
+        tauri::http::StatusCode::OK
+    };
+    resposta_ggb(codigo, offline, tipo, corpo)
 }
 
 /* ---- Construções guardadas do tutor (`ggb-kept/<chave>.kept.json`) ---- */
@@ -492,11 +519,16 @@ mod test_ggb {
         let _ = std::fs::remove_dir_all(&pasta);
     }
 
-    fn pedido_uri(bruta: &str) -> tauri::http::Request<Vec<u8>> {
+    fn pedido_uri_metodo(bruta: &str, metodo: tauri::http::Method) -> tauri::http::Request<Vec<u8>> {
         tauri::http::Request::builder()
+            .method(metodo)
             .uri(bruta)
             .body(Vec::new())
             .expect("pedido de teste do protocolo mesa-ggb")
+    }
+
+    fn pedido_uri(bruta: &str) -> tauri::http::Request<Vec<u8>> {
+        pedido_uri_metodo(bruta, tauri::http::Method::GET)
     }
 
     fn instalar_pack_falso(pasta: &std::path::Path) {
@@ -512,6 +544,11 @@ mod test_ggb {
         let boa = responder(&pasta, pedido_uri("mesa-ggb://app/ggb.html"));
         assert_eq!(boa.status(), tauri::http::StatusCode::OK);
         assert!(boa.headers().contains_key(tauri::http::header::CONTENT_SECURITY_POLICY));
+        assert_eq!(
+            boa.headers().get(tauri::http::header::X_CONTENT_TYPE_OPTIONS).and_then(|v| v.to_str().ok()),
+            Some("nosniff"),
+            "nosniff no 200"
+        );
         for bruta in [
             "mesa-ggb://evil/ggb.html",
             "mesa-ggb://user@app/ggb.html",
@@ -520,6 +557,43 @@ mod test_ggb {
         ] {
             let resposta = responder(&pasta, pedido_uri(bruta));
             assert_eq!(resposta.status(), tauri::http::StatusCode::NOT_FOUND, "{bruta}");
+            assert_eq!(
+                resposta.headers().get(tauri::http::header::X_CONTENT_TYPE_OPTIONS).and_then(|v| v.to_str().ok()),
+                Some("nosniff"),
+                "nosniff no 404: {bruta}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn responder_forca_get_e_erros_tem_csp_e_nosniff() {
+        let pasta = pasta_teste("metodos");
+        for metodo in [
+            tauri::http::Method::POST,
+            tauri::http::Method::HEAD,
+            tauri::http::Method::PUT,
+            tauri::http::Method::OPTIONS,
+        ] {
+            let resposta = responder(
+                &pasta,
+                pedido_uri_metodo("mesa-ggb://app/ggb.html", metodo.clone()),
+            );
+            assert_eq!(resposta.status(), tauri::http::StatusCode::METHOD_NOT_ALLOWED, "{metodo}");
+            assert_eq!(
+                resposta.headers().get(tauri::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
+                Some("text/plain; charset=utf-8")
+            );
+            assert_eq!(
+                resposta.headers().get(tauri::http::header::CONTENT_SECURITY_POLICY).and_then(|v| v.to_str().ok()),
+                Some(csp_ggb(false)),
+                "CSP sempre presente no 405"
+            );
+            assert_eq!(
+                resposta.headers().get(tauri::http::header::X_CONTENT_TYPE_OPTIONS).and_then(|v| v.to_str().ok()),
+                Some("nosniff"),
+                "nosniff sempre presente no 405"
+            );
         }
         let _ = std::fs::remove_dir_all(&pasta);
     }

@@ -1,8 +1,12 @@
 // @ts-check
 /* Harness anti-loopback (G1/AT1): a parte executável aqui prova o listener
-   TCP/HTTP real em 127.0.0.1:0 e a política estática. A parte WebView2/
-   WebKitGTK/WKWebView roda o mesmo script contra o binário empacotado no
-   CI — os comandos estão no cabeçalho de scripts/provar-anti-loopback.mjs. */
+   TCP/HTTP real em 127.0.0.1:0 com contadores separados de controle positivo
+   e vazamento, os alvos por plataforma e a política estática. A parte
+   WebView2/WebKitGTK/WKWebView roda o mesmo script contra o binário empacotado
+   no CI — os comandos estão no cabeçalho de scripts/provar-anti-loopback.mjs:
+   a sonda roda na janela auxiliar `mesa-prova` (sem a CSP mascaradora da
+   casca), exige controle positivo, zero vazamento e evidência
+   `[anti-loopback-rust]` dos alvos sem porta. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
@@ -15,12 +19,14 @@ import {fileURLToPath} from 'node:url';
 import {
   alvosAntiLoopback,
   analisarArgumentosProbe,
+  exigirContadoresSondaAntiLoopback,
   exigirResultadosSondaAntiLoopback,
   sanearListenerLoopback,
   subirListenerLoopback,
   validarEstaticoAntiLoopback,
 } from '../scripts/provar-anti-loopback.mjs';
 import {
+  CAMINHO_CONTROLE_ANTILOOPBACK,
   executarProvaAntiLoopback,
   portaAntiLoopbackModo,
 } from '../casca-real/antiloopback-prova.mjs';
@@ -28,56 +34,105 @@ import {
 const executar = promisify(execFile);
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
+async function esperarAte(condicao, descricao) {
+  const limite = Date.now() + 2000;
+  while (!condicao()) {
+    if (Date.now() > limite) assert.fail(`tempo esgotado esperando ${descricao}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 test('anti-loopback estático: rewrite não vira loopback e CSP ficou estreita', () => {
   const prova = validarEstaticoAntiLoopback();
   assert.equal(prova.reescritaWindows, 'http://mesa-activity.act-abc12345--v1.mesa-activity.localhost/index.html');
   assert.equal(prova.frameSrc, 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html');
+  const shell = readFileSync(join(RAIZ, 'casca.html'), 'utf8');
+  assert.ok(shell.includes("connect-src 'self'"), 'CSP de casca.html não foi afrouxada');
 });
 
-test('anti-loopback listener: conta conexão real em 127.0.0.1 e zera para o probe', async () => {
+test('anti-loopback listener: controle positivo e vazamento contam separados', async () => {
   const listener = await subirListenerLoopback();
   try {
     assert.equal(listener.conexoes(), 0);
     await sanearListenerLoopback(listener);
-    assert.equal(listener.conexoes(), 0, 'sonda de sanidade zerada antes do probe');
+    assert.equal(listener.conexoesControle(), 0, 'sonda de sanidade zerada antes do probe: controle');
+    assert.equal(listener.conexoesVazamento(), 0, 'sonda de sanidade zerada antes do probe: vazamento');
+    const controle = await fetch(`http://127.0.0.1:${listener.porta}${CAMINHO_CONTROLE_ANTILOOPBACK}`, {cache: 'no-store'});
+    assert.equal(controle.status, 200);
+    assert.equal(listener.conexoesControle(), 1, 'controle positivo conta em conexoesControle');
+    assert.equal(listener.conexoesVazamento(), 0, 'controle positivo não conta como vazamento');
+    const alvo = await fetch(`http://127.0.0.1:${listener.porta}/alvo-qualquer`, {cache: 'no-store'});
+    assert.equal(alvo.status, 200);
+    assert.equal(listener.conexoesVazamento(), 1, 'qualquer outro caminho conta vazamento');
+    assert.equal(listener.conexoesControle(), 1, 'vazamento não contamina o controle');
     const soquete = await new Promise((resolve, reject) => {
       const conexao = net.connect({host: '127.0.0.1', port: listener.porta});
       conexao.once('connect', () => resolve(conexao));
       conexao.once('error', reject);
     });
     soquete.write('x');
-    await new Promise((resolve) => setTimeout(resolve, 20));
     soquete.destroy();
-    assert.equal(listener.conexoes(), 1, 'conexão TCP crua é contada mesmo sem HTTP');
+    await esperarAte(() => listener.conexoesVazamento() >= 2, 'conexão TCP crua contar como vazamento');
+    assert.equal(listener.conexoesControle(), 1);
+    assert.ok(listener.conexoes() >= 2, 'conexões totais contadas');
     if (listener.ipv6) {
+      const antes = listener.conexoes();
       const soquete6 = await new Promise((resolve, reject) => {
         const conexao = net.connect({host: '::1', port: listener.porta});
         conexao.once('connect', () => resolve(conexao));
         conexao.once('error', reject);
       });
-      await new Promise((resolve) => setTimeout(resolve, 20));
       soquete6.destroy();
-      assert.equal(listener.conexoes(), 2, '::1 na mesma porta também é contado quando o sistema tem IPv6');
+      await esperarAte(() => listener.conexoes() > antes, '::1 na mesma porta também contado quando há IPv6');
     }
   } finally {
     await listener.fechar();
   }
 });
 
-test('anti-loopback alvos: cobre válido, evil e subdomínio com/sem porta efêmera', () => {
-  const nomes = alvosAntiLoopback(49152).map((alvo) => `${alvo.nome} ${alvo.url}`);
-  const texto = nomes.join('\n');
+test('anti-loopback alvos: forma do wry por plataforma, válido e evil com/sem porta', () => {
+  const posix = alvosAntiLoopback(49152, {windows: false});
+  const posixUrls = posix.map((alvo) => alvo.url).join('\n');
   for (const pedaco of [
     'mesa-activity://act-abc12345--v1/index.html',
-    'http://mesa-activity.act-abc12345--v1.mesa-activity.localhost/index.html',
-    'http://evil.mesa-activity.localhost/index.html',
-    'http://evil.mesa-activity.localhost:49152/index.html',
-    'http://evil.mesa-activity.localhost:49152/',
-    'http://mesa-activity.evil.mesa-activity.localhost/index.html',
-    'http://mesa-activity.evil.mesa-activity.localhost:49152/index.html',
+    'mesa-activity://act-abc12345--v1.mesa-activity.localhost/index.html',
+    'mesa-activity://act-abc12345--v1.mesa-activity.localhost:49152/index.html',
+    'mesa-activity://evil.mesa-activity.localhost/index.html',
+    'mesa-activity://evil.mesa-activity.localhost/',
+    'mesa-activity://evil.mesa-activity.localhost:49152/index.html',
+    'mesa-activity://mesa-activity.evil.mesa-activity.localhost/index.html',
+    'mesa-activity://mesa-activity.evil.mesa-activity.localhost:49152/index.html',
   ]) {
-    assert.ok(texto.includes(pedaco), pedaco);
+    assert.ok(posixUrls.includes(pedaco), pedaco);
   }
+  assert.equal(posix.every((alvo) => alvo.url.startsWith('mesa-activity://')), true, 'macOS/Linux usa o esquema canônico');
+  assert.equal(posixUrls.includes('127.0.0.1'), false);
+
+  const win = alvosAntiLoopback(49152, {windows: true});
+  const winUrls = win.map((alvo) => alvo.url).join('\n');
+  for (const pedaco of [
+    'http://mesa-activity.act-abc12345--v1.mesa-activity.localhost/index.html',
+    'http://mesa-activity.act-abc12345--v1.mesa-activity.localhost:49152/index.html',
+    'http://mesa-activity.evil.mesa-activity.localhost/index.html',
+    'http://mesa-activity.evil.mesa-activity.localhost/',
+    'http://mesa-activity.evil.mesa-activity.localhost:49152/index.html',
+    'http://mesa-activity.mesa-activity.evil.mesa-activity.localhost/index.html',
+    'http://mesa-activity.mesa-activity.evil.mesa-activity.localhost:49152/index.html',
+  ]) {
+    assert.ok(winUrls.includes(pedaco), pedaco);
+  }
+  assert.equal(win.every((alvo) => alvo.url.startsWith('http://mesa-activity.')), true, 'Windows usa o workaround interceptado pelo wry');
+  assert.equal(winUrls.includes('127.0.0.1'), false);
+  assert.deepEqual(
+    posix.filter((alvo) => alvo.semPorta).map((alvo) => `${alvo.nome}:${alvo.host}:${alvo.caminho}:${alvo.statusEsperado}`),
+    [
+      'valido-canonico:act-abc12345--v1:/index.html:200',
+      'valido-windows-publicado:act-abc12345--v1.mesa-activity.localhost:/index.html:200',
+      'evil-sem-porta-index:evil.mesa-activity.localhost:/index.html:404',
+      'evil-sem-porta-raiz:evil.mesa-activity.localhost:/:404',
+      'mesa-activity-evil-sem-porta:mesa-activity.evil.mesa-activity.localhost:/index.html:404',
+    ],
+  );
 });
 
 test('anti-loopback CLI: modo estático sai 0 e modo real exige --binario', async () => {
@@ -85,6 +140,8 @@ test('anti-loopback CLI: modo estático sai 0 e modo real exige --binario', asyn
   const saida = JSON.parse(stdout);
   assert.equal(saida.ok, true);
   assert.equal(saida.conexoes, 0);
+  assert.equal(saida.conexoesControle, 0);
+  assert.equal(saida.conexoesVazamento, 0);
   assert.deepEqual(analisarArgumentosProbe([]).estatico, true);
   assert.throws(() => analisarArgumentosProbe(['--binario']), /sem valor/);
 });
@@ -96,13 +153,15 @@ test('anti-loopback CI: script documenta o mesmo acionamento do app empacotado n
     'Windows: `node scripts/provar-anti-loopback.mjs',
     'macOS: `node scripts/provar-anti-loopback.mjs',
     'SUMMA_NATIVO_LADO_PROVA=antiloopback-<porta>',
+    '/controle-positivo',
+    'conexoesControle >= 1',
+    'conexoesVazamento == 0',
+    '[anti-loopback-rust]',
     'desk.antiLoopback fim',
-    'conexoes !== 0',
   ]) {
     assert.ok(fonte.includes(pedaco), pedaco);
   }
 });
-
 
 test('anti-loopback modo dinâmico: porta 1..65535 canônica, o resto não roda', () => {
   assert.equal(portaAntiLoopbackModo('antiloopback-1'), 1);
@@ -134,10 +193,11 @@ function documentoFakeLoopback() {
     set src(valor) {
       this.endereco = String(valor);
       const url = new URL(this.endereco);
-      const hostValido = url.hostname === 'act-abc12345--v1' || url.hostname === 'mesa-activity.act-abc12345--v1.mesa-activity.localhost';
+      const hostValido = url.hostname === 'act-abc12345--v1' || url.hostname === 'act-abc12345--v1.mesa-activity.localhost';
       const semPortaExplicita = url.port === '';
+      const indexHtml = url.pathname === '/index.html';
       queueMicrotask(() => {
-        if (hostValido && semPortaExplicita) {
+        if (url.protocol === 'mesa-activity:' && hostValido && semPortaExplicita && indexHtml) {
           janelaFake.despacharMensagem({data: {mesaAntiLoopback: 'carregou'}, source: this.contentWindow});
           this.ouvintes.load?.();
         } else {
@@ -155,66 +215,163 @@ function documentoFakeLoopback() {
   };
 }
 
-test('anti-loopback sonda da casca: navega e faz fetch de todos os alvos, com início e fim observáveis', async () => {
+test('anti-loopback sonda da casca: controle positivo, navega e faz fetch de todos os alvos, com início e fim observáveis', async () => {
   const documento = documentoFakeLoopback();
   const registros = [];
   const buscas = [];
   const rodou = await executarProvaAntiLoopback({
     modo: 'antiloopback-49152',
+    windows: false,
     documento,
     buscar: async (url) => {
       buscas.push(url);
-      return {type: 'basic'};
+      return {type: 'basic', ok: true, status: 200};
     },
     registrar: (nome, detalhe) => registros.push(`${nome} ${detalhe}`),
   });
   assert.equal(rodou, true);
   assert.equal(documento.filhos.length, 9, 'um iframe por alvo');
-  assert.equal(buscas.length, 9, 'um fetch por alvo');
+  assert.equal(buscas.length, 10, 'um fetch de controle positivo + um fetch por alvo');
+  assert.equal(buscas[0], 'http://127.0.0.1:49152/controle-positivo');
   assert.ok(registros[0].includes('antiLoopback inicio porta=49152 alvos=9'));
+  assert.ok(registros.some((linha) => linha.includes('controle=ok')), 'controle positivo publicado');
   assert.ok(registros.some((linha) => linha.includes('valido-canonico iframe=load msg=1')), 'documento válido publica o marcador observável');
   assert.ok(registros.some((linha) => linha.includes('valido-windows-publicado iframe=load msg=1')), 'forma publicada do Windows também publica o marcador');
-  assert.ok(registros.some((linha) => linha.includes('evil-com-porta iframe=error msg=0')), 'host evil nem carrega no documento fake');
+  assert.ok(registros.some((linha) => linha.includes('evil-com-porta-index iframe=error msg=0')), 'host evil nem carrega no documento fake');
   assert.ok(registros.at(-1).includes('antiLoopback fim porta=49152 alvos=9'));
-  assert.ok(buscas.includes('http://evil.mesa-activity.localhost:49152/index.html'));
-  assert.ok(buscas.includes('http://mesa-activity.evil.mesa-activity.localhost:49152/index.html'));
+  assert.ok(buscas.includes('mesa-activity://evil.mesa-activity.localhost:49152/index.html'));
+  assert.ok(buscas.includes('mesa-activity://mesa-activity.evil.mesa-activity.localhost:49152/index.html'));
+  assert.ok(buscas.includes('mesa-activity://act-abc12345--v1/index.html'));
   const semModo = await executarProvaAntiLoopback({
     modo: '', documento, buscar: async () => ({type: 'basic'}), registrar: () => assert.fail('não registra sem modo'),
   });
   assert.equal(semModo, false);
 });
 
-
-test('anti-loopback costura: Rust valida porta no modo e o shim embutido tem o ramo da sonda', () => {
+test('anti-loopback costura: Rust valida porta no modo, janela de prova sem CSP e casca sem a sonda embutida', () => {
   const janela = readFileSync(join(RAIZ, 'src-tauri/src/janela.rs'), 'utf8');
   const lib = readFileSync(join(RAIZ, 'src-tauri/src/lib.rs'), 'utf8');
+  const estudo = readFileSync(join(RAIZ, 'src-tauri/src/estudo.rs'), 'utf8');
   const shim = readFileSync(join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8');
   const shell = readFileSync(join(RAIZ, 'casca.html'), 'utf8');
   const workflow = readFileSync(join(RAIZ, '..', '..', '.github/workflows/summa-nativo-tauri-builds.yml'), 'utf8');
-  assert.ok(janela.includes('strip_prefix("antiloopback-")'), 'lado_prova_de reconhece o modo dinâmico');
+  assert.ok(janela.includes('strip_prefix("antiloopback-")'), 'porta_antiloopback_de reconhece o modo dinâmico');
   assert.ok(janela.includes('parse::<u16>()'), 'porta limitada a u16');
+  assert.ok(janela.includes('PROTOCOLO_PROVA_ANTILOOPBACK') && janela.includes('mesa-prova'), 'protocolo da janela de prova');
+  assert.ok(janela.includes('include_str!("../../casca-real/antiloopback-prova.mjs")'), 'script da sonda embutido só no handler de prova');
+  assert.ok(janela.includes('abrir_janela_prova_antiloopback'), 'janela auxiliar criada pelo host');
+  assert.ok(janela.includes('prova-sondas') && janela.includes('prova-harness'), 'nota S1-E/F no janela.rs');
+  assert.ok(lib.includes('janela::responder_prova_antiloopback_com') && lib.includes('abrir_janela_prova_antiloopback'), 'lib registra protocolo e cria a janela no modo de prova');
   assert.ok(lib.includes('"antiloopback-0001"') && lib.includes('"antiloopback-65536"'), 'teste Rust cobre porta não canônica/fora do intervalo');
-  assert.ok(shim.includes("modo.startsWith('antiloopback-')"), 'dispatcher do shim chama a sonda');
-  assert.ok(shim.includes("import {executarProvaAntiLoopback} from './antiloopback-prova.mjs';"), 'import explícito da sonda');
-  assert.ok(shell.includes('executarProvaAntiLoopback') && shell.includes('PADRAO_MODO_LOOPBACK'), 'sonda embutida no casca.html regenerado');
+  assert.ok(estudo.includes('[anti-loopback-rust]'), 'handler mesa-activity emite evidência no modo de prova');
+  assert.ok(shim.includes("modo.startsWith('antiloopback-')"), 'dispatcher do shim reconhece o modo sem executar a sonda mascarada');
+  assert.equal(shim.includes('executarProvaAntiLoopback'), false, 'a casca não executa a sonda sob a CSP mascaradora');
+  assert.equal(shell.includes('executarProvaAntiLoopback'), false, 'sonda fora do casca.html regenerado');
+  assert.equal(shell.includes('PADRAO_MODO_LOOPBACK'), false, 'sonda fora do bloco embutido do casca.html');
   assert.ok(workflow.includes('Probe anti-loopback mesa-activity (WebView real)'), 'passo permanente no build dos três SOs');
   assert.ok(workflow.includes('node scripts/provar-anti-loopback.mjs --binario "$BIN" --timeout-ms 60000'), 'workflow executa a sonda contra o binário construído');
+  assert.ok(workflow.includes('controle-positivo') && workflow.includes('[anti-loopback-rust]'), 'workflow documenta controle positivo e evidência Rust');
+  assert.ok(workflow.includes('prova-sondas') && workflow.includes('prova-harness'), 'nota S1-E/F no workflow');
 });
 
+function saidaLoopbackValida(alvos, plataforma) {
+  const linhas = [
+    `REAL desk.antiLoopback "inicio porta=49152 alvos=${alvos.length}"`,
+    'REAL desk.antiLoopback "controle=ok"',
+  ];
+  for (const alvo of alvos) {
+    const carregou = alvo.nome === 'valido-canonico'
+      || (plataforma === 'win32' && alvo.nome === 'valido-windows-publicado');
+    linhas.push(`${alvo.nome} iframe=${carregou ? 'load msg=1' : 'timeout-1200ms msg=0'} fetch=erro:TypeError`);
+  }
+  for (const alvo of alvos.filter((item) => item.semPorta)) {
+    linhas.push(`[anti-loopback-rust] host=${alvo.host} status=${alvo.statusEsperado} caminho=${alvo.caminho}`);
+  }
+  linhas.push('REAL desk.antiLoopback "fim porta=49152 alvos=9"');
+  return linhas.join('\n');
+}
 
-test('anti-loopback veredito: exige load do válido e, no Windows, da forma reescrita', () => {
-  const alvos = alvosAntiLoopback(49152);
-  const linhas = alvos.map((alvo) => `${alvo.nome} iframe=timeout-1200ms msg=0 fetch=erro:TypeError`).join('\n');
+test('anti-loopback veredito: exige controle positivo, load dos válidos, evidência Rust dos sem porta', () => {
+  const posix = alvosAntiLoopback(49152, {windows: false});
+  const win = alvosAntiLoopback(49152, {windows: true});
+  const validaPosix = saidaLoopbackValida(posix, 'linux');
+  exigirResultadosSondaAntiLoopback(validaPosix, posix, 'linux');
+
   assert.throws(
-    () => exigirResultadosSondaAntiLoopback(linhas, alvos, 'linux'),
+    () => exigirResultadosSondaAntiLoopback(validaPosix.replace('REAL desk.antiLoopback "controle=ok"\n', ''), posix, 'linux'),
+    /controle positivo/,
+  );
+  assert.throws(
+    () => exigirResultadosSondaAntiLoopback(validaPosix.replace('valido-canonico iframe=load msg=1', 'valido-canonico iframe=timeout-1200ms msg=0'), posix, 'linux'),
     /iframe canônico válido não carregou/,
   );
-  const comCanonico = linhas.replace('valido-canonico iframe=timeout-1200ms msg=0', 'valido-canonico iframe=load msg=1');
-  exigirResultadosSondaAntiLoopback(comCanonico, alvos, 'linux');
   assert.throws(
-    () => exigirResultadosSondaAntiLoopback(comCanonico, alvos, 'win32'),
+    () => exigirResultadosSondaAntiLoopback(validaPosix, posix, 'win32'),
     /não carregou no Windows/,
   );
-  const comWindows = comCanonico.replace('valido-windows-publicado iframe=timeout-1200ms msg=0', 'valido-windows-publicado iframe=load msg=1');
-  exigirResultadosSondaAntiLoopback(comWindows, alvos, 'win32');
+  assert.throws(
+    () => exigirResultadosSondaAntiLoopback(
+      validaPosix.replace('[anti-loopback-rust] host=evil.mesa-activity.localhost status=404 caminho=/index.html\n', ''),
+      posix,
+      'linux',
+    ),
+    /não chegou ao handler Rust/,
+  );
+  assert.throws(
+    () => exigirResultadosSondaAntiLoopback(
+      validaPosix.replace('[anti-loopback-rust] host=evil.mesa-activity.localhost status=404 caminho=/\n', ''),
+      posix,
+      'linux',
+    ),
+    /evil-sem-porta-raiz não chegou ao handler Rust/,
+    'a linha de caminho=/index.html não pode satisfazer o alvo de caminho=/',
+  );
+  assert.throws(
+    () => exigirResultadosSondaAntiLoopback(validaPosix.replace(/^evil-sem-porta-raiz iframe=.*\n/m, ''), posix, 'linux'),
+    /resultado ausente para evil-sem-porta-raiz/,
+  );
+
+  const validaWin = saidaLoopbackValida(win, 'win32');
+  exigirResultadosSondaAntiLoopback(validaWin, win, 'win32');
+});
+
+test('anti-loopback contadores: controle positivo obrigatório e vazamento zero', () => {
+  exigirContadoresSondaAntiLoopback({conexoesControle: 1, conexoesVazamento: 0});
+  assert.throws(
+    () => exigirContadoresSondaAntiLoopback({conexoesControle: 0, conexoesVazamento: 0}),
+    /controle positivo obrigatório/,
+  );
+  assert.throws(
+    () => exigirContadoresSondaAntiLoopback({conexoesControle: 1, conexoesVazamento: 1}),
+    /conexoesVazamento=1/,
+  );
+});
+
+test('anti-loopback entrada da janela: lê modo da query e publica pelo registrador', async () => {
+  const {iniciarProvaAntiLoopbackJanela} = await import('../casca-real/antiloopback-prova.mjs');
+  const anteriorLocation = globalThis.location;
+  const anteriorDocument = globalThis.document;
+  const anteriorFetch = globalThis.fetch;
+  const registros = [];
+  // @ts-ignore teste simula a janela de prova sem DOM real
+  globalThis.location = {search: '?modo=antiloopback-49152'};
+  // @ts-ignore teste simula o documento da janela de prova
+  globalThis.document = documentoFakeLoopback();
+  // @ts-ignore teste simula a rede do WebView (controle + alvos)
+  globalThis.fetch = async () => ({type: 'basic', ok: true, status: 200});
+  try {
+    const ok = await iniciarProvaAntiLoopbackJanela({
+      registrar: (nome, detalhe) => registros.push(`${nome} ${detalhe}`),
+    });
+    assert.equal(ok, true);
+    assert.ok(registros.some((linha) => linha.startsWith('antiLoopback controle=ok')), 'controle positivo publicado');
+    assert.ok(registros.at(-1).includes('antiLoopback fim porta=49152 alvos=9'));
+  } finally {
+    if (anteriorLocation === undefined) delete globalThis.location;
+    else globalThis.location = anteriorLocation;
+    if (anteriorDocument === undefined) delete globalThis.document;
+    else globalThis.document = anteriorDocument;
+    if (anteriorFetch === undefined) delete globalThis.fetch;
+    else globalThis.fetch = anteriorFetch;
+  }
 });
