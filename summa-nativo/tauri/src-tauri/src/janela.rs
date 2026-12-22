@@ -480,6 +480,7 @@ fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Valu
     };
     let aceito = match acao {
         "tutor" => texto("texto", 1_000_000),
+        "contexto" => dados.is_null(),
         _ => false,
     };
     if rotulo != ROTULO_LATERAL || !id_de_pedido(id) || !aceito {
@@ -2364,6 +2365,8 @@ mod testes_janela {
         assert!(pedir("tutor", json!({"texto": "  "})).is_err());
         assert!(pedir("tutor", json!({"texto": 3})).is_err());
         assert!(pedir("tutor", json!({"texto": "x".repeat(1_000_001)})).is_err());
+        assert!(pedir("contexto", json!(null)).is_ok());
+        assert!(pedir("contexto", json!({"refs": []})).is_err());
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral("principal", "a1", "tutor", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral(ROTULO_LATERAL, "a 1", "tutor", json!({"texto": "oi"})).is_err());

@@ -1050,15 +1050,15 @@ export function criarLateral(deps) {
   }
 
   /** O snapshot copiado da conversa principal (`sidechatSnapshot` fiel). */
-  async function montarSnapshot(refsLimpas) {
+  async function montarSnapshot(refsLimpas, estudoVivo = null) {
     const ctx = deps.sessaoPrincipal();
     const desligado = deps.estudoDesligado() === true;
-    const estudo = deps.estudoAtual();
+    const estudo = estudoVivo || deps.estudoAtual();
     const study = desligado
       ? {title: '', xopp: ''}
       : {
         title: umaLinhaLateral(estudo.title).slice(0, 240),
-        xopp: deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
+        xopp: estudoVivo || deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
       };
     const refsFormatadas = refsLimpas.slice(0, MAX_REFS).map((ref) => `${ref.path} (p. ${ref.page})`);
     const bloco = blocoDeEstudo({
@@ -1079,7 +1079,15 @@ export function criarLateral(deps) {
 
   /** Snapshot ou o erro nomeado de cópia, como o `snapshotOrFail` fiel. */
   async function snapshotOuFalha(rawRefs) {
-    const snap = await montarSnapshot(refsValidadas(rawRefs));
+    /* Na janela solta, os PDFs e o estudo abertos são os da principal, que já os validou. */
+    const vivo = typeof deps.contextoDaPrincipal === 'function'
+      ? await deps.contextoDaPrincipal().catch((/** @type {unknown} */ erro) => {
+        deps.registrarChamada('sidechatContext', `a principal não deu o contexto: ${erro}`);
+        throw Error(mensagemTutor('err.sidechat.copyFail'));
+      })
+      : null;
+    if (vivo && vivo.sessao !== deps.sessaoPrincipal().path) throw Error(mensagemTutor('err.sidechat.mainChanged'));
+    const snap = await montarSnapshot(vivo ? refsLimpasLateral(vivo.refs) : refsValidadas(rawRefs), vivo?.estudo);
     const ctx = deps.sessaoPrincipal();
     if (snap.mainSession !== ctx.path || typeof snap.digest !== 'string' || typeof snap.key !== 'string') {
       throw Error(mensagemTutor('err.sidechat.copyFail'));
@@ -1621,6 +1629,15 @@ export function criarLateral(deps) {
 
   return {
     metodos,
+    /** O que a janela solta copia desta página, já validado aqui. @param {unknown} refs */
+    contextoVivo: (refs) => {
+      const estudo = deps.estudoAtual();
+      return {
+        sessao: deps.sessaoPrincipal().path,
+        refs: refsValidadas(refs),
+        estudo: {title: String(estudo.title || ''), xopp: deps.xoppPermitido(estudo.xopp) ? estudo.xopp : ''},
+      };
+    },
     /* A API de eventos do renderer (`onSidechatEvent` do preload fiel). */
     assinar: (/** @type {(carga: any) => void} */ ouvinte) => {
       ouvintesLateral.add(ouvinte);

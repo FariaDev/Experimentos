@@ -1399,6 +1399,7 @@ lateral = criarLateral({
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
+  contextoDaPrincipal: chamadoraEhLateral ? () => pedirAPrincipal('contexto') : undefined,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
@@ -10737,6 +10738,11 @@ if (!ehLateralSoltado) {
     invoke, escutar: escutarEventoTauri, registrarChamada,
     acoes: {
       tutor: ({texto}) => nucleosB7().ajudantes.mandarAoTutor(texto),
+      contexto: async () => {
+        /* A lateral lê a conversa do disco: a última fala daqui vai antes. */
+        await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
+        return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
+      },
     },
   });
   escutarEventoTauri('casca-sidechat-fechou', () => {

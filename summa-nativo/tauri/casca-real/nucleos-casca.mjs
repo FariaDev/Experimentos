@@ -97,8 +97,17 @@ async function mostrarLateralSalvo(carga) {
   await openSavedSidechat(carga);
 }
 
+/** Os PDFs abertos nos leitores, como o `currentRefs` do chat lateral.
+ *  @returns {Promise<Array<{path: string, page: number}>>} */
+async function pdfsAbertos() {
+  const {S} = await import('./src/state.mjs');
+  return (S.panels || []).filter((/** @type {any} */ painel) => painel.path && !painel.failReason)
+    .map((/** @type {any} */ painel) => ({path: painel.path, page: painel.page || 1}));
+}
+
 /** @type {any} */
 const ajudantes = {
+  pdfsAbertos,
   mostrarLateralSalvo,
   mandarAoTutor,
   ajustarBlocos,

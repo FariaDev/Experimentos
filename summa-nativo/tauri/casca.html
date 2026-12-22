@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag=' 'wasm-unsafe-eval' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag=' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA=' 'wasm-unsafe-eval' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA=' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -27946,15 +27946,15 @@ function criarLateral(deps) {
   }
 
   /** O snapshot copiado da conversa principal (`sidechatSnapshot` fiel). */
-  async function montarSnapshot(refsLimpas) {
+  async function montarSnapshot(refsLimpas, estudoVivo = null) {
     const ctx = deps.sessaoPrincipal();
     const desligado = deps.estudoDesligado() === true;
-    const estudo = deps.estudoAtual();
+    const estudo = estudoVivo || deps.estudoAtual();
     const study = desligado
       ? {title: '', xopp: ''}
       : {
         title: umaLinhaLateral(estudo.title).slice(0, 240),
-        xopp: deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
+        xopp: estudoVivo || deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
       };
     const refsFormatadas = refsLimpas.slice(0, MAX_REFS).map((ref) => `${ref.path} (p. ${ref.page})`);
     const bloco = blocoDeEstudo({
@@ -27975,7 +27975,15 @@ function criarLateral(deps) {
 
   /** Snapshot ou o erro nomeado de cópia, como o `snapshotOrFail` fiel. */
   async function snapshotOuFalha(rawRefs) {
-    const snap = await montarSnapshot(refsValidadas(rawRefs));
+    /* Na janela solta, os PDFs e o estudo abertos são os da principal, que já os validou. */
+    const vivo = typeof deps.contextoDaPrincipal === 'function'
+      ? await deps.contextoDaPrincipal().catch((/** @type {unknown} */ erro) => {
+        deps.registrarChamada('sidechatContext', `a principal não deu o contexto: ${erro}`);
+        throw Error(mensagemTutor('err.sidechat.copyFail'));
+      })
+      : null;
+    if (vivo && vivo.sessao !== deps.sessaoPrincipal().path) throw Error(mensagemTutor('err.sidechat.mainChanged'));
+    const snap = await montarSnapshot(vivo ? refsLimpasLateral(vivo.refs) : refsValidadas(rawRefs), vivo?.estudo);
     const ctx = deps.sessaoPrincipal();
     if (snap.mainSession !== ctx.path || typeof snap.digest !== 'string' || typeof snap.key !== 'string') {
       throw Error(mensagemTutor('err.sidechat.copyFail'));
@@ -28517,6 +28525,15 @@ function criarLateral(deps) {
 
   return {
     metodos,
+    /** O que a janela solta copia desta página, já validado aqui. @param {unknown} refs */
+    contextoVivo: (refs) => {
+      const estudo = deps.estudoAtual();
+      return {
+        sessao: deps.sessaoPrincipal().path,
+        refs: refsValidadas(refs),
+        estudo: {title: String(estudo.title || ''), xopp: deps.xoppPermitido(estudo.xopp) ? estudo.xopp : ''},
+      };
+    },
     /* A API de eventos do renderer (`onSidechatEvent` do preload fiel). */
     assinar: (/** @type {(carga: any) => void} */ ouvinte) => {
       ouvintesLateral.add(ouvinte);
@@ -41852,6 +41869,7 @@ lateral = criarLateral({
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
+  contextoDaPrincipal: chamadoraEhLateral ? () => pedirAPrincipal('contexto') : undefined,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
@@ -51190,6 +51208,11 @@ if (!ehLateralSoltado) {
     invoke, escutar: escutarEventoTauri, registrarChamada,
     acoes: {
       tutor: ({texto}) => nucleosB7().ajudantes.mandarAoTutor(texto),
+      contexto: async () => {
+        /* A lateral lê a conversa do disco: a última fala daqui vai antes. */
+        await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
+        return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
+      },
     },
   });
   escutarEventoTauri('casca-sidechat-fechou', () => {

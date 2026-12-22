@@ -120,3 +120,39 @@ test('com a lateral solta, a principal não regrava a cópia velha e relê tudo 
   await principal.metodos.sidechatSave({id, draft: 'de volta'});
   assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).draft, 'de volta');
 });
+
+test('abrir e atualizar o contexto na janela solta copiam os PDFs e o estudo da principal de agora', async () => {
+  /** @type {Map<string, string>} */
+  const disco = new Map();
+  const {S} = await import('../casca-real/src/state.mjs');
+  const autorizados = ['/m/lista.pdf', '/m/novo.pdf'];
+  const estudo = {title: 'Questão 1', xopp: ''};
+  const principal = paginaComLateral(disco, {
+    caminhosAutorizados: () => autorizados, estudoAtual: () => estudo, xoppPermitido: (/** @type {string} */ x) => x === '/m/c.xopp',
+  });
+  const {pedir} = ligar({contexto: async () => principal.contextoVivo(await ajudantes.pdfsAbertos())});
+  const solta = paginaComLateral(disco, {contextoDaPrincipal: () => pedir('contexto')});
+  const abertos = S.panels;
+  try {
+    S.panels = [{path: '/m/lista.pdf', page: 3}];
+    const {id, context} = await solta.metodos.sidechatOpen({refs: []});
+    assert.deepEqual(context.refs, [{path: '/m/lista.pdf', page: 3}]);
+
+    S.panels = [{path: '/m/novo.pdf', page: 7}, {path: '/m/ruim.pdf', page: 1, failReason: 'x'}];
+    Object.assign(estudo, {title: 'Questão 2', xopp: '/m/c.xopp'});
+    const novo = await solta.metodos.sidechatContext({id, refs: [{path: '/m/lista.pdf', page: 3}]});
+    assert.deepEqual(novo.context.refs, [{path: '/m/novo.pdf', page: 7}]);
+    assert.deepEqual(novo.context.study, {title: 'Questão 2', xopp: '/m/c.xopp'});
+  } finally { S.panels = abertos; }
+});
+
+test('sem resposta da principal, ou com ela em outra conversa, o contexto não é trocado', async () => {
+  /** @type {Map<string, string>} */
+  const disco = new Map();
+  const {id} = await paginaComLateral(disco).metodos.sidechatOpen({refs: []});
+  const {pedir} = ligar(null, 20);
+  await assert.rejects(paginaComLateral(disco, {contextoDaPrincipal: () => pedir('contexto')}).metodos.sidechatContext({id}));
+  const emOutra = async () => ({sessao: 'tutor/ses_2', refs: [], estudo: {title: 'Outra', xopp: ''}});
+  await assert.rejects(paginaComLateral(disco, {contextoDaPrincipal: emOutra}).metodos.sidechatContext({id}));
+  assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).context.study.title, 'velho');
+});
