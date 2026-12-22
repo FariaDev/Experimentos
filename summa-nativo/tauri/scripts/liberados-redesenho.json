@@ -121,6 +121,11 @@
    "sidechat/sidechat-tab.mjs",
    "sidechat/sidechat.mjs",
    "study/study-result-destination.mjs"
+  ],
+  "9 Caderno": [
+   "generated/review.core.js",
+   "notebook-notes.mjs",
+   "review-grading.mjs"
   ]
  }
 }

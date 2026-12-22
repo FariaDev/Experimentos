@@ -21,10 +21,9 @@ import fold.bend as F
 #     `button.review-open[data-id]`, a dificuldade em `.review-trouble`, a
 #     tentativa em `.review-attempt` (as duas só quando há texto), a referência
 #     em `button.review-ref[data-id][data-page][data-path][data-name]` (só
-#     quando há caminho) e as ações `button.review-similar`, `button.review-redo`
-#     e `button.review-remove`, todas com o mesmo `data-id`;
-#   - a barra `#review-bar` recebe `reviewBar(count)` (título, contagem e
-#     "Fechar"); lista vazia cai em `reviewEmpty()`;
+#     quando há caminho). A tentativa e o "Como foi?" só entram depois do
+#     `button.review-reveal` (leis `review_hidden_*`);
+#   - lista vazia cai em `reviewEmpty()`;
 #   - o diálogo `#review-dialog` recebe `reviewDialogChildren(...)`: a
 #     referência fixa em `#review-ref`, os campos `#review-question`,
 #     `#review-attempt` e `#review-difficulty` e as ações do molde
@@ -228,9 +227,6 @@ def removeSame(items: List<&2, ReviewItem>, +key: ReviewItem) -> List<&2, Review
 def reviewTitle() -> String:
   M.msg("review.title")
 
-def closeLabel() -> String:
-  M.msg("review.close")
-
 def emptyTitle() -> String:
   M.msg("review.empty.title")
 
@@ -239,37 +235,6 @@ def emptyBody() -> String:
 
 def countText(+n: Nat) -> String:
   M.msg1("review.count", "count", Nat.show(n))
-
-# A contagem da barra. Com a agenda carregada: "3 para hoje · 7 no caderno",
-# "Nada para hoje · 7 no caderno" ou nada (caderno vazio: a aba já diz 0 e o
-# vazio diz "Nada guardado ainda", então "0 itens" só repetia). Sem a agenda
-# (host sem ela, ou ainda carregando) sobra só o total: "1 item" / "N itens".
-def countLine.none(+total: Nat) -> String:
-  M.msg1("review.countLine.none", "total", Nat.show(total))
-
-def countLine.some(+due: Nat, +total: Nat, +noDue: Bool) -> String:
-  match noDue:
-    case True{}:
-      countLine.none(total)
-    case False{}:
-      M.msg2("review.countLine.some", "due", Nat.show(due), "total", Nat.show(total))
-
-def countLine.known(+due: Nat, +total: Nat, +empty: Bool) -> String:
-  match empty:
-    case True{}:
-      ""
-    case False{}:
-      countLine.some(due, total, Nat.is_eq(due, 0n))
-
-def countLine.pick(+due: Nat, +total: Nat, +known: Bool) -> String:
-  match known:
-    case False{}:
-      countText(total)
-    case True{}:
-      countLine.known(due, total, Nat.is_eq(total, 0n))
-
-def countLine(+due: Nat, +total: Nat, +known: Bool) -> String:
-  countLine.pick(due, total, known)
 
 def pageLabel(+page: Nat) -> String:
   M.msg1("review.ref.page", "page", Nat.show(page))
@@ -354,15 +319,6 @@ def dueGroupTitle() -> String:
 
 def laterGroupTitle() -> String:
   M.msg("review.group.later")
-
-def todayKicker() -> String:
-  M.msg("review.kicker.today")
-
-def allDoneKicker() -> String:
-  M.msg("review.kicker.done")
-
-def aheadKicker() -> String:
-  M.msg("review.kicker.ahead")
 
 def refMissingWarn() -> String:
   M.msg("review.warn.missing")
@@ -450,10 +406,10 @@ def preferEntry(+a: Maybe<&2, ReviewEntry>, +b: Maybe<&2, ReviewEntry>) -> Maybe
     case None{}:
       b
 
-# O item da esquerda: o que o aluno escolheu na lista; se ele sumiu (ou nada foi
-# escolhido), o primeiro que vence hoje; se nada vence, o primeiro da lista.
+# O item na tela: o que o aluno escolheu na lista; se ele sumiu (ou nada foi
+# escolhido), o primeiro que vence hoje; se nada vence, nenhum.
 def currentEntry(+xs: List<&2, ReviewEntry>, +id: String) -> Maybe<&2, ReviewEntry>:
-  preferEntry(findEntry(xs, id), preferEntry(firstEntry(dueEntries(xs)), firstEntry(xs)))
+  preferEntry(findEntry(xs, id), firstEntry(dueEntries(xs)))
 
 # Posição (de 1) do item na lista; 0 quando não está.
 def positionOf.step(+found: Bool, +here: Nat, +rest: Nat) -> Nat:
@@ -595,36 +551,73 @@ def cardButton(+id: String, +cls: String, +label: String, +title: String) -> V.V
     V.attrAria("label", title)
   ], [V.viewText(label)])
 
-def cardActions(+id: String) -> V.ViewNode:
+# O que abre a tentativa: o cartão de livro guarda a resposta certa, e o item sem
+# anotação não tem o que comparar.
+def revealLabel.pick(+book: Bool, +bare: Bool) -> String:
+  match book:
+    case True{}:
+      M.msg("review.reveal.book")
+    case False{}:
+      match bare:
+        case True{}:
+          M.msg("review.reveal.bare")
+        case False{}:
+          M.msg("review.reveal")
+
+def refIsBook(+ref: ReviewRef) -> Bool:
+  match ref:
+    case ReviewRef{_, _, +path, _}:
+      String.starts_with(path, "livro:")
+
+def revealLabel(+e: ReviewEntry) -> String:
+  match e:
+    case ReviewEntry{_, _, +attempt, +difficulty, +ref, _, _, _, _, _}:
+      revealLabel.pick(refIsBook(ref), Bool.and(blank(attempt), blank(difficulty)))
+
+def cardActions(+e: ReviewEntry) -> V.ViewNode:
   V.viewEl("div", [V.attrClass("review-actions")], [
-    cardButton(id, "review-redo primary", redoLabel(), redoTitle()),
-    cardButton(id, "review-similar", similarLabel(), similarTitle()),
-    V.viewEl("span", [V.attrClass("review-spacer")], Nil{}),
-    cardButton(id, "review-edit", editLabel(), editTitle()),
-    cardButton(id, "review-remove", removeLabel(), removeTitle())
+    cardButton(entryId(e), "review-reveal primary", revealLabel(e), revealLabel(e)),
+    cardButton(entryId(e), "review-redo", redoLabel(), redoTitle()),
+    cardButton(entryId(e), "review-similar", similarLabel(), similarTitle())
   ])
 
-def reviewCard(+e: ReviewEntry) -> V.ViewNode:
+def entryNotes(+e: ReviewEntry) -> List<&2, V.ViewNode>:
   match e:
-    case ReviewEntry{+id, +question, +attempt, +difficulty, +ref, _, _, +saved, _, +warn}:
+    case ReviewEntry{_, _, +attempt, +difficulty, +ref, _, _, _, _, _}:
+      notesNode(attempt, difficulty, ref)
+
+# A tentativa só existe na tela depois que o aluno a pede.
+def notesWhen(+e: ReviewEntry, +revealed: Bool) -> List<&2, V.ViewNode>:
+  match revealed:
+    case True{}:
+      entryNotes(e)
+    case False{}:
+      Nil{}
+
+def reviewCard(+e: ReviewEntry, +revealed: Bool) -> V.ViewNode:
+  match e:
+    case ReviewEntry{+id, +question, +attempt, +difficulty, +ref, +due, +when, +saved, +interval, +warn}:
       V.viewEl("article", V.attrJoin([
         [V.attrClass("review-item review-card")],
         [V.attrData("id", id)]
       ]), V.viewJoin([
-        [metaRow(ref, saved, warn)],
         [V.viewEl("h3", [V.attrClass("review-question")], [V.viewText(question)])],
+        [metaRow(ref, saved, warn)],
         warnNode(warn),
-        notesNode(attempt, difficulty, ref),
-        [cardActions(id)]
+        notesWhen(ReviewEntry{id, question, attempt, difficulty, ref, due, when, saved, interval, warn}, revealed)
       ]))
 
-# ---------- a coluna da esquerda: "Para hoje" ----------
+def keepActions(+id: String) -> V.ViewNode:
+  V.viewEl("div", [V.attrClass("review-keep")], [
+    cardButton(id, "review-edit", editLabel(), editTitle()),
+    cardButton(id, "review-remove", removeLabel(), removeTitle())
+  ])
 
-# Marca de onde o aluno está: "Para hoje · 1 de 3" com a barra; fora do que vence
-# hoje, o que dá para dizer é quando o item volta.
+# ---------- a revisão: um item de cada vez ----------
+
+# Onde o aluno está: "1 de 3" com a barra; fora do que vence hoje, quando volta.
 def progressNode(+shown: Nat, +total: Nat) -> V.ViewNode:
   V.viewEl("div", [V.attrClass("review-progress")], [
-    V.viewEl("span", [V.attrClass("review-kicker")], [V.viewText(todayKicker())]),
     V.viewEl("span", [V.attrClass("review-position")], [V.viewText(progressText(shown, total))]),
     V.viewEl("progress", [
       V.attrClass("review-bar-track"),
@@ -634,22 +627,14 @@ def progressNode(+shown: Nat, +total: Nat) -> V.ViewNode:
     ], Nil{})
   ])
 
-def aheadNode(+kicker: String, +when: String) -> V.ViewNode:
+def aheadNode(+when: String) -> V.ViewNode:
   V.viewEl("div", [V.attrClass("review-progress")], [
-    V.viewEl("span", [V.attrClass("review-kicker")], [V.viewText(kicker)]),
     V.viewEl("span", [V.attrClass("review-position")], [
       V.viewText(M.msg("review.returnsWord")),
       V.viewText(" "),
       V.viewText(when)
     ])
   ])
-
-def aheadKickerFor.pick(+someDue: Bool) -> String:
-  match someDue:
-    case True{}:
-      aheadKicker()
-    case False{}:
-      allDoneKicker()
 
 def headerFor.pick(+due: Bool, +when: String, +id: String, +xs: List<&2, ReviewEntry>, +done: Nat) -> V.ViewNode:
   match due:
@@ -659,7 +644,7 @@ def headerFor.pick(+due: Bool, +when: String, +id: String, +xs: List<&2, ReviewE
         progressTotal(done, countEntries(dueEntries(xs)))
       )
     case False{}:
-      aheadNode(aheadKickerFor.pick(Bool.not(Nat.is_eq(countEntries(dueEntries(xs)), 0n))), when)
+      aheadNode(when)
 
 def headerFor(+e: ReviewEntry, +xs: List<&2, ReviewEntry>, +done: Nat) -> V.ViewNode:
   match e:
@@ -671,28 +656,46 @@ def entryInterval(+e: ReviewEntry) -> Nat:
     case ReviewEntry{_, _, _, _, _, _, _, _, +interval, _}:
       interval
 
-def gradesWhen(+e: ReviewEntry, +grades: Bool) -> List<&2, V.ViewNode>:
-  V.viewWhen(grades, gradesRow(entryId(e), entryInterval(e)))
+# Antes de pedir, os caminhos; depois, só o "Como foi?".
+def stepNode(+e: ReviewEntry, +revealed: Bool) -> V.ViewNode:
+  match revealed:
+    case True{}:
+      gradesRow(entryId(e), entryInterval(e))
+    case False{}:
+      cardActions(e)
 
-def reviewMain.with(+e: ReviewEntry, +xs: List<&2, ReviewEntry>, +done: Nat, +grades: Bool) -> V.ViewNode:
+def reviewMain.with(+e: ReviewEntry, +xs: List<&2, ReviewEntry>, +done: Nat, +revealed: Bool) -> V.ViewNode:
   V.viewEl("section", [
     V.attrId("review-today"),
     V.attrClass("review-main"),
     V.attrAria("label", M.msg("review.today.title"))
-  ], V.viewJoin([
-    [headerFor(e, xs, done)],
-    [reviewCard(e)],
-    gradesWhen(e, grades)
-  ]))
+  ], [headerFor(e, xs, done), reviewCard(e, revealed), stepNode(e, revealed), keepActions(entryId(e))])
 
-def reviewMain.pick(+m: Maybe<&2, ReviewEntry>, +xs: List<&2, ReviewEntry>, +done: Nat, +grades: Bool) -> V.ViewNode:
+# Nada vence e nada foi escolhido: acabou por hoje.
+def reviewDone(+next: String) -> V.ViewNode:
+  V.viewEl("section", [V.attrId("review-today"), V.attrClass("review-main review-done"), V.attrAria("label", M.msg("review.today.title"))], [
+    V.viewEl("h3", [V.attrClass("review-empty-title")], [V.viewText(M.msg("review.done.title"))]),
+    V.viewEl("p", [V.attrClass("review-empty")], [V.viewText(M.msg("review.done.next")), V.viewText(" "), V.viewText(next), V.viewText(".")]),
+    V.viewEl("button", [V.attrType("button"), V.attrClass("review-show-all")], [V.viewText(M.msg("review.done.all"))])
+  ])
+
+def nextWhen(+m: Maybe<&2, ReviewEntry>) -> String:
+  match m:
+    case Some{+e}:
+      match e:
+        case ReviewEntry{_, _, _, _, _, _, +when, _, _, _}:
+          when
+    case None{}:
+      ""
+
+def reviewMain.pick(+m: Maybe<&2, ReviewEntry>, +xs: List<&2, ReviewEntry>, +done: Nat, +revealed: Bool) -> V.ViewNode:
   match m:
     case Some{e}:
-      reviewMain.with(e, xs, done, grades)
+      reviewMain.with(e, xs, done, revealed)
     case None{}:
-      V.viewEl("section", [V.attrId("review-today"), V.attrClass("review-main")], Nil{})
+      reviewDone(nextWhen(firstEntry(xs)))
 
-# ---------- a coluna da direita: "Todos os itens" ----------
+# ---------- a lista "Todos" ----------
 
 def rowSrc.pick(+noPath: Bool, +name: String, +page: Nat) -> String:
   match noPath:
@@ -736,18 +739,12 @@ def groupNode(+title: String, +current: String, +xs: List<&2, ReviewEntry>) -> L
     })
   )
 
-def reviewAside(+xs: List<&2, ReviewEntry>, +current: String, +pattern: String) -> V.ViewNode:
-  V.viewEl("aside", [V.attrId("review-list"), V.attrClass("review-all"), V.attrAria("label", allTitle())], [
-    V.viewEl("div", [V.attrClass("review-all-head")], [
-      V.viewEl("h3", Nil{}, [V.viewText(allTitle())]),
-      V.viewEl("span", [V.attrClass("review-all-count")], [V.viewText(Nat.show(countEntries(xs)))])
-    ]),
-    V.viewEl("div", [V.attrClass("review-all-body")], V.viewJoin([
-      V.viewWhen(Bool.not(blank(pattern)), V.viewEl("p", [V.attrClass("review-pattern")], [V.viewText(pattern)])),
-      groupNode(dueGroupTitle(), current, dueEntries(xs)),
-      groupNode(laterGroupTitle(), current, laterEntries(xs))
-    ]))
-  ])
+def reviewAll(+xs: List<&2, ReviewEntry>, +current: String, +pattern: String) -> V.ViewNode:
+  V.viewEl("section", [V.attrId("review-list"), V.attrClass("review-all"), V.attrAria("label", allTitle())], V.viewJoin([
+    V.viewWhen(Bool.not(blank(pattern)), V.viewEl("p", [V.attrClass("review-pattern")], [V.viewText(pattern)])),
+    groupNode(dueGroupTitle(), current, dueEntries(xs)),
+    groupNode(laterGroupTitle(), current, laterEntries(xs))
+  ]))
 
 def currentId(+m: Maybe<&2, ReviewEntry>) -> String:
   match m:
@@ -767,42 +764,23 @@ def reviewEmpty() -> V.ViewNode:
     V.viewEl("p", [V.attrClass("review-empty")], [V.viewText(emptyBody())])
   ])
 
-def reviewBoard.full(+xs: List<&2, ReviewEntry>, +m: Maybe<&2, ReviewEntry>, +done: Nat, +grades: Bool, pattern: String) -> List<&2, V.ViewNode>:
-  [reviewMain.pick(m, xs, done, grades), reviewAside(xs, currentId(m), pattern)]
-
-def reviewBoard.pick(+xs: List<&2, ReviewEntry>, +id: String, +done: Nat, +grades: Bool, +empty: Bool, +pattern: String) -> List<&2, V.ViewNode>:
+# `all` é a lista inteira; sem ele, o item do dia. `revealed` é o aluno ter pedido
+# a tentativa do item que está na tela.
+def reviewBoard.pick(+xs: List<&2, ReviewEntry>, +id: String, +done: Nat, +revealed: Bool, +empty: Bool, +all: Bool, +pattern: String) -> List<&2, V.ViewNode>:
   match empty:
     case True{}:
-      Con{reviewEmpty(), V.viewWhen(Bool.not(blank(pattern)), reviewAside(xs, "", pattern))}
+      Con{reviewEmpty(), V.viewWhen(Bool.not(blank(pattern)), V.viewEl("p", [V.attrClass("review-pattern")], [V.viewText(pattern)]))}
     case False{}:
-      reviewBoard.full(xs, currentEntry(xs, id), done, grades, pattern)
+      match all:
+        case True{}:
+          [reviewAll(xs, currentId(currentEntry(xs, id)), pattern)]
+        case False{}:
+          [reviewMain.pick(currentEntry(xs, id), xs, done, revealed)]
 
-def reviewBoard(+xs: List<&2, ReviewEntry>, +id: String, +done: Nat, +grades: Bool, pattern: String) -> List<&2, V.ViewNode>:
-  reviewBoard.pick(xs, id, done, grades, Nat.is_eq(countEntries(xs), 0n), pattern)
+def reviewBoard(+xs: List<&2, ReviewEntry>, +id: String, +done: Nat, +revealed: Bool, +all: Bool, +pattern: String) -> List<&2, V.ViewNode>:
+  reviewBoard.pick(xs, id, done, revealed, Nat.is_eq(countEntries(xs), 0n), all, pattern)
 
-# ---------- barra e vazio ----------
-
-def courseNode(+course: String) -> List<&2, V.ViewNode>:
-  V.viewWhen(
-    Bool.not(blank(course)),
-    V.viewEl("span", [V.attrClass("review-course")], [V.viewText(String.trim(course))])
-  )
-
-def reviewBar(+course: String, +due: Nat, +total: Nat, +known: Bool) -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("review-head")], V.viewJoin([
-    [V.viewEl("h2", Nil{}, [V.viewText(reviewTitle())])],
-    courseNode(course),
-    [V.viewEl("span", [V.attrClass("review-count")], [V.viewText(countLine(due, total, known))])],
-    [V.viewEl("button", [
-      V.attrType("button"),
-      V.attrClass("review-close"),
-      V.attrTitle(closeLabel()),
-      V.attrAria("label", closeLabel()),
-      V.attrOn("click", "CloseReview")
-    ], [V.viewText(closeLabel())])]
-  ]))
-
-# ---------- diálogo (o miolo; o <dialog> é do index.html) ----------
+# ---------- o diálogo ----------
 
 def reviewQuestionField(value: String) -> V.ViewNode:
   V.viewEl("label", Nil{}, [

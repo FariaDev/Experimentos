@@ -6534,3 +6534,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Livre sem nada aberto:** o tutor ocupa a tela, com a pergunta no meio e três caminhos (`free-study-chrome.mjs`). Criar matéria continua no ⋯.
 - **Altura da caixa:** só é gravada quando a pessoa puxa a alça. As três linhas que a 1.5.3 gravava sozinha não contam como escolha.
 - **Para o teste do Lucas:** arrastar a janela solta e a pequena pela barra.
+
+## Redesenho, fatia 9: Caderno (22/12)
+
+- **Três vistas na aba:** Revisão (um item por vez), Todos e Notas, num risco da cor da matéria. "Anotações nos PDFs" fica no fim da mesma linha.
+- **Só a questão primeiro (nº 17):** a tentativa, a resposta certa do cartão de livro e o "Como foi?" não existem na tela antes de a pessoa pedir. É lei em `provas-bend/review.bend` (`review_hidden_attempt`, `review_hidden_grades`), provada para qualquer item. O botão diz "Comparar com o que tentei", "Ver a resposta certa" ou "Já tentei", conforme o que o item guarda.
+- **Errei:** no lugar das notas aparece "Que tipo de erro foi?". Sem nada vencido, a tela mostra a figura da matéria, quando volta o próximo e o caminho para Todos.
+- **Notas:** lista e nota lado a lado; empilham quando a folha tem menos de 640 px. As ações vêm depois do texto.
+- **Dado salvo:** itens, notas e datas não mudaram.

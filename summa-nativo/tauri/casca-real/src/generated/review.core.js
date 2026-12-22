@@ -1886,9 +1886,6 @@ function $removeSame(_items_0, _key_0) {
 function $reviewTitle() {
   return $msg_msg("review.title");
 }
-function $closeLabel() {
-  return $msg_msg("review.close");
-}
 function $emptyTitle() {
   return $msg_msg("review.empty.title");
 }
@@ -1897,33 +1894,6 @@ function $emptyBody() {
 }
 function $countText(_n_0) {
   return $msg_msg1("review.count", "count", $$Nat_show(_n_0));
-}
-function $countLine_none(_total_0) {
-  return $msg_msg1("review.countLine.none", "total", $$Nat_show(_total_0));
-}
-function $countLine_some(_due_0, _total_0, _noDue_0) {
-  if (_noDue_0) {
-    return $countLine_none(_total_0);
-  } else {
-    return $msg_msg2("review.countLine.some", "due", $$Nat_show(_due_0), "total", $$Nat_show(_total_0));
-  }
-}
-function $countLine_known(_due_0, _total_0, _empty_0) {
-  if (_empty_0) {
-    return "";
-  } else {
-    return $countLine_some(_due_0, _total_0, $$Nat_is_eq(_due_0, 0));
-  }
-}
-function $countLine_pick(_due_0, _total_0, _known_0) {
-  if (!_known_0) {
-    return $countText(_total_0);
-  } else {
-    return $countLine_known(_due_0, _total_0, $$Nat_is_eq(_total_0, 0));
-  }
-}
-function $countLine(_due_0, _total_0, _known_0) {
-  return $countLine_pick(_due_0, _total_0, _known_0);
 }
 function $pageLabel(_page_0) {
   return $msg_msg1("review.ref.page", "page", $$Nat_show(_page_0));
@@ -2008,15 +1978,6 @@ function $dueGroupTitle() {
 function $laterGroupTitle() {
   return $msg_msg("review.group.later");
 }
-function $todayKicker() {
-  return $msg_msg("review.kicker.today");
-}
-function $allDoneKicker() {
-  return $msg_msg("review.kicker.done");
-}
-function $aheadKicker() {
-  return $msg_msg("review.kicker.ahead");
-}
 function $refMissingWarn() {
   return $msg_msg("review.warn.missing");
 }
@@ -2098,7 +2059,7 @@ function $preferEntry(_a_0, _b_0) {
   }
 }
 function $currentEntry(_xs_0, _id_0) {
-  return $preferEntry($$findEntry(_xs_0, _id_0), $$preferEntry($$firstEntry($$dueEntries(_xs_0)), $$firstEntry(_xs_0)));
+  return $preferEntry($$findEntry(_xs_0, _id_0), $$firstEntry($$dueEntries(_xs_0)));
 }
 function $positionOf_step(_found_0, _here_0, _rest_0) {
   if (_found_0) {
@@ -2180,37 +2141,70 @@ function $notesNode(_attempt_0, _difficulty_0, _ref_0) {
 function $cardButton(_id_0, _cls_0, _label_0, _title_0) {
   return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass(_cls_0), tail: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Con", head: $$view_attrTitle(_title_0), tail: { $: "Con", head: $$view_attrAria("label", _title_0), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText(_label_0), tail: { $: "Nil" } });
 }
-function $cardActions(_id_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$cardButton(_id_0, "review-redo primary", $$redoLabel(), $$redoTitle()), tail: { $: "Con", head: $$cardButton(_id_0, "review-similar", $$similarLabel(), $$similarTitle()), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-spacer"), tail: { $: "Nil" } }, { $: "Nil" }), tail: { $: "Con", head: $$cardButton(_id_0, "review-edit", $$editLabel(), $$editTitle()), tail: { $: "Con", head: $$cardButton(_id_0, "review-remove", $$removeLabel(), $$removeTitle()), tail: { $: "Nil" } } } } } });
+function $revealLabel_pick(_book_0, _bare_0) {
+  if (_book_0) {
+    return $msg_msg("review.reveal.book");
+  } else {
+    if (_bare_0) {
+      return $msg_msg("review.reveal.bare");
+    } else {
+      return $msg_msg("review.reveal");
+    }
+  }
 }
-function $reviewCard(_e_0) {
+function $refIsBook(_ref_0) {
+  const _path_0 = _ref_0["path"];
+  return $String_starts_with(_path_0, "livro:");
+}
+function $revealLabel(_e_0) {
+  const _attempt_0 = _e_0["attempt"];
+  const _difficulty_0 = _e_0["difficulty"];
+  const _ref_0 = _e_0["ref"];
+  return $revealLabel_pick($$refIsBook(_ref_0), $$Bool_and($$blank(_attempt_0), $$blank(_difficulty_0)));
+}
+function $cardActions(_e_0) {
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$cardButton($$entryId(_e_0), "review-reveal primary", $$revealLabel(_e_0), $$revealLabel(_e_0)), tail: { $: "Con", head: $$cardButton($$entryId(_e_0), "review-redo", $$redoLabel(), $$redoTitle()), tail: { $: "Con", head: $$cardButton($$entryId(_e_0), "review-similar", $$similarLabel(), $$similarTitle()), tail: { $: "Nil" } } } });
+}
+function $entryNotes(_e_0) {
+  const _attempt_0 = _e_0["attempt"];
+  const _difficulty_0 = _e_0["difficulty"];
+  const _ref_0 = _e_0["ref"];
+  return $notesNode(_attempt_0, _difficulty_0, _ref_0);
+}
+function $notesWhen(_e_0, _revealed_0) {
+  if (_revealed_0) {
+    return $entryNotes(_e_0);
+  } else {
+    return { $: "Nil" };
+  }
+}
+function $reviewCard(_e_0, _revealed_0) {
   const _id_0 = _e_0["id"];
   const _question_0 = _e_0["question"];
   const _attempt_0 = _e_0["attempt"];
   const _difficulty_0 = _e_0["difficulty"];
   const _ref_0 = _e_0["ref"];
+  const _due_0 = _e_0["due"];
+  const _when_0 = _e_0["when"];
   const _saved_0 = _e_0["saved"];
+  const _interval_0 = _e_0["interval"];
   const _warn_0 = _e_0["warn"];
-  return $view_viewEl("article", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrClass("review-item review-card"), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Nil" } }, tail: { $: "Nil" } } }), $$view_viewJoin({ $: "Con", head: { $: "Con", head: $$metaRow(_ref_0, _saved_0, _warn_0), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrClass("review-question"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_question_0), tail: { $: "Nil" } }), tail: { $: "Nil" } }, tail: { $: "Con", head: $$warnNode(_warn_0), tail: { $: "Con", head: $$notesNode(_attempt_0, _difficulty_0, _ref_0), tail: { $: "Con", head: { $: "Con", head: $$cardActions(_id_0), tail: { $: "Nil" } }, tail: { $: "Nil" } } } } } }));
+  return $view_viewEl("article", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrClass("review-item review-card"), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Nil" } }, tail: { $: "Nil" } } }), $$view_viewJoin({ $: "Con", head: { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrClass("review-question"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_question_0), tail: { $: "Nil" } }), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$metaRow(_ref_0, _saved_0, _warn_0), tail: { $: "Nil" } }, tail: { $: "Con", head: $$warnNode(_warn_0), tail: { $: "Con", head: $$notesWhen({ $: "ReviewEntry", id: _id_0, question: _question_0, attempt: _attempt_0, difficulty: _difficulty_0, ref: _ref_0, due: _due_0, when: _when_0, saved: _saved_0, interval: _interval_0, warn: _warn_0 }, _revealed_0), tail: { $: "Nil" } } } } }));
+}
+function $keepActions(_id_0) {
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-keep"), tail: { $: "Nil" } }, { $: "Con", head: $$cardButton(_id_0, "review-edit", $$editLabel(), $$editTitle()), tail: { $: "Con", head: $$cardButton(_id_0, "review-remove", $$removeLabel(), $$removeTitle()), tail: { $: "Nil" } } });
 }
 function $progressNode(_shown_0, _total_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-progress"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-kicker"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$todayKicker()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-position"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$progressText(_shown_0, _total_0)), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("progress", { $: "Con", head: $$view_attrClass("review-bar-track"), tail: { $: "Con", head: $$view_attr("max", $$Nat_show(_total_0)), tail: { $: "Con", head: $$view_attr("value", $$Nat_show(_shown_0)), tail: { $: "Con", head: $$view_attrAria("label", $$progressText(_shown_0, _total_0)), tail: { $: "Nil" } } } } }, { $: "Nil" }), tail: { $: "Nil" } } } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-progress"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-position"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$progressText(_shown_0, _total_0)), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("progress", { $: "Con", head: $$view_attrClass("review-bar-track"), tail: { $: "Con", head: $$view_attr("max", $$Nat_show(_total_0)), tail: { $: "Con", head: $$view_attr("value", $$Nat_show(_shown_0)), tail: { $: "Con", head: $$view_attrAria("label", $$progressText(_shown_0, _total_0)), tail: { $: "Nil" } } } } }, { $: "Nil" }), tail: { $: "Nil" } } });
 }
-function $aheadNode(_kicker_0, _when_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-progress"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-kicker"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_kicker_0), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-position"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("review.returnsWord")), tail: { $: "Con", head: $$view_viewText(" "), tail: { $: "Con", head: $$view_viewText(_when_0), tail: { $: "Nil" } } } }), tail: { $: "Nil" } } });
-}
-function $aheadKickerFor_pick(_someDue_0) {
-  if (_someDue_0) {
-    return $aheadKicker();
-  } else {
-    return $allDoneKicker();
-  }
+function $aheadNode(_when_0) {
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-progress"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-position"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("review.returnsWord")), tail: { $: "Con", head: $$view_viewText(" "), tail: { $: "Con", head: $$view_viewText(_when_0), tail: { $: "Nil" } } } }), tail: { $: "Nil" } });
 }
 function $headerFor_pick(_due_0, _when_0, _id_0, _xs_0, _done_0) {
   if (_due_0) {
     return $progressNode($$progressShown(_done_0, $$positionOf($$dueEntries(_xs_0), _id_0)), $$progressTotal(_done_0, $$countEntries($$dueEntries(_xs_0))));
   } else {
-    return $aheadNode($$aheadKickerFor_pick($$Bool_not($$Nat_is_eq($$countEntries($$dueEntries(_xs_0)), 0))), _when_0);
+    return $aheadNode(_when_0);
   }
 }
 function $headerFor(_e_0, _xs_0, _done_0) {
@@ -2223,18 +2217,34 @@ function $entryInterval(_e_0) {
   const _interval_0 = _e_0["interval"];
   return _interval_0;
 }
-function $gradesWhen(_e_0, _grades_0) {
-  return $view_viewWhen(_grades_0, $$gradesRow($$entryId(_e_0), $$entryInterval(_e_0)));
+function $stepNode(_e_0, _revealed_0) {
+  if (_revealed_0) {
+    return $gradesRow($$entryId(_e_0), $$entryInterval(_e_0));
+  } else {
+    return $cardActions(_e_0);
+  }
 }
-function $reviewMain_with(_e_0, _xs_0, _done_0, _grades_0) {
-  return $view_viewEl("section", { $: "Con", head: $$view_attrId("review-today"), tail: { $: "Con", head: $$view_attrClass("review-main"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("review.today.title")), tail: { $: "Nil" } } } }, $$view_viewJoin({ $: "Con", head: { $: "Con", head: $$headerFor(_e_0, _xs_0, _done_0), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$reviewCard(_e_0), tail: { $: "Nil" } }, tail: { $: "Con", head: $$gradesWhen(_e_0, _grades_0), tail: { $: "Nil" } } } }));
+function $reviewMain_with(_e_0, _xs_0, _done_0, _revealed_0) {
+  return $view_viewEl("section", { $: "Con", head: $$view_attrId("review-today"), tail: { $: "Con", head: $$view_attrClass("review-main"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("review.today.title")), tail: { $: "Nil" } } } }, { $: "Con", head: $$headerFor(_e_0, _xs_0, _done_0), tail: { $: "Con", head: $$reviewCard(_e_0, _revealed_0), tail: { $: "Con", head: $$stepNode(_e_0, _revealed_0), tail: { $: "Con", head: $$keepActions($$entryId(_e_0)), tail: { $: "Nil" } } } } });
 }
-function $reviewMain_pick(_m_0, _xs_0, _done_0, _grades_0) {
+function $reviewDone(_next_0) {
+  return $view_viewEl("section", { $: "Con", head: $$view_attrId("review-today"), tail: { $: "Con", head: $$view_attrClass("review-main review-done"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("review.today.title")), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrClass("review-empty-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("review.done.title")), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("p", { $: "Con", head: $$view_attrClass("review-empty"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("review.done.next")), tail: { $: "Con", head: $$view_viewText(" "), tail: { $: "Con", head: $$view_viewText(_next_0), tail: { $: "Con", head: $$view_viewText("."), tail: { $: "Nil" } } } } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("review-show-all"), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$msg_msg("review.done.all")), tail: { $: "Nil" } }), tail: { $: "Nil" } } } });
+}
+function $nextWhen(_m_0) {
+  if (_m_0.$ === "Some") {
+    const _t_0 = _m_0["value"];
+    const _when_0 = _t_0["when"];
+    return _when_0;
+  } else {
+    return "";
+  }
+}
+function $reviewMain_pick(_m_0, _xs_0, _done_0, _revealed_0) {
   if (_m_0.$ === "Some") {
     const _e_0 = _m_0["value"];
-    return $reviewMain_with(_e_0, _xs_0, _done_0, _grades_0);
+    return $reviewMain_with(_e_0, _xs_0, _done_0, _revealed_0);
   } else {
-    return $view_viewEl("section", { $: "Con", head: $$view_attrId("review-today"), tail: { $: "Con", head: $$view_attrClass("review-main"), tail: { $: "Nil" } } }, { $: "Nil" });
+    return $reviewDone($$nextWhen($$firstEntry(_xs_0)));
   }
 }
 function $rowSrc_pick(_noPath_0, _name_0, _page_0) {
@@ -2270,8 +2280,8 @@ function $rowNodes(_current_0, _xs_0) {
 function $groupNode(_title_0, _current_0, _xs_0) {
   return $view_viewWhen($$Bool_not($$Nat_is_eq($$countEntries(_xs_0), 0)), $$view_viewEl("div", { $: "Con", head: $$view_attrClass("review-group"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("h4", { $: "Con", head: $$view_attrClass("review-group-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_title_0), tail: { $: "Nil" } }), tail: $$rowNodes(_current_0, _xs_0) }));
 }
-function $reviewAside(_xs_0, _current_0, _pattern_0) {
-  return $view_viewEl("aside", { $: "Con", head: $$view_attrId("review-list"), tail: { $: "Con", head: $$view_attrClass("review-all"), tail: { $: "Con", head: $$view_attrAria("label", $$allTitle()), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewEl("div", { $: "Con", head: $$view_attrClass("review-all-head"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("h3", { $: "Nil" }, { $: "Con", head: $$view_viewText($$allTitle()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-all-count"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$Nat_show($$countEntries(_xs_0))), tail: { $: "Nil" } }), tail: { $: "Nil" } } }), tail: { $: "Con", head: $$view_viewEl("div", { $: "Con", head: $$view_attrClass("review-all-body"), tail: { $: "Nil" } }, $$view_viewJoin({ $: "Con", head: $$view_viewWhen($$Bool_not($$blank(_pattern_0)), $$view_viewEl("p", { $: "Con", head: $$view_attrClass("review-pattern"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_pattern_0), tail: { $: "Nil" } })), tail: { $: "Con", head: $$groupNode($$dueGroupTitle(), _current_0, $$dueEntries(_xs_0)), tail: { $: "Con", head: $$groupNode($$laterGroupTitle(), _current_0, $$laterEntries(_xs_0)), tail: { $: "Nil" } } } })), tail: { $: "Nil" } } });
+function $reviewAll(_xs_0, _current_0, _pattern_0) {
+  return $view_viewEl("section", { $: "Con", head: $$view_attrId("review-list"), tail: { $: "Con", head: $$view_attrClass("review-all"), tail: { $: "Con", head: $$view_attrAria("label", $$allTitle()), tail: { $: "Nil" } } } }, $$view_viewJoin({ $: "Con", head: $$view_viewWhen($$Bool_not($$blank(_pattern_0)), $$view_viewEl("p", { $: "Con", head: $$view_attrClass("review-pattern"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_pattern_0), tail: { $: "Nil" } })), tail: { $: "Con", head: $$groupNode($$dueGroupTitle(), _current_0, $$dueEntries(_xs_0)), tail: { $: "Con", head: $$groupNode($$laterGroupTitle(), _current_0, $$laterEntries(_xs_0)), tail: { $: "Nil" } } } }));
 }
 function $currentId(_m_0) {
   if (_m_0.$ === "Some") {
@@ -2284,24 +2294,19 @@ function $currentId(_m_0) {
 function $reviewEmpty() {
   return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-empty-block"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrClass("review-empty-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$emptyTitle()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("p", { $: "Con", head: $$view_attrClass("review-empty"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$emptyBody()), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
 }
-function $reviewBoard_full(_xs_0, _m_0, _done_0, _grades_0, _pattern_0) {
-  return { $: "Con", head: $$reviewMain_pick(_m_0, _xs_0, _done_0, _grades_0), tail: { $: "Con", head: $$reviewAside(_xs_0, $$currentId(_m_0), _pattern_0), tail: { $: "Nil" } } };
-}
-function $reviewBoard_pick(_xs_0, _id_0, _done_0, _grades_0, _empty_0, _pattern_0) {
+function $reviewBoard_pick(_xs_0, _id_0, _done_0, _revealed_0, _empty_0, _all_0, _pattern_0) {
   if (_empty_0) {
-    return { $: "Con", head: $$reviewEmpty(), tail: $$view_viewWhen($$Bool_not($$blank(_pattern_0)), $$reviewAside(_xs_0, "", _pattern_0)) };
+    return { $: "Con", head: $$reviewEmpty(), tail: $$view_viewWhen($$Bool_not($$blank(_pattern_0)), $$view_viewEl("p", { $: "Con", head: $$view_attrClass("review-pattern"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_pattern_0), tail: { $: "Nil" } })) };
   } else {
-    return $reviewBoard_full(_xs_0, $$currentEntry(_xs_0, _id_0), _done_0, _grades_0, _pattern_0);
+    if (_all_0) {
+      return { $: "Con", head: $$reviewAll(_xs_0, $$currentId($$currentEntry(_xs_0, _id_0)), _pattern_0), tail: { $: "Nil" } };
+    } else {
+      return { $: "Con", head: $$reviewMain_pick($$currentEntry(_xs_0, _id_0), _xs_0, _done_0, _revealed_0), tail: { $: "Nil" } };
+    }
   }
 }
-function $reviewBoard(_xs_0, _id_0, _done_0, _grades_0, _pattern_0) {
-  return $reviewBoard_pick(_xs_0, _id_0, _done_0, _grades_0, $$Nat_is_eq($$countEntries(_xs_0), 0), _pattern_0);
-}
-function $courseNode(_course_0) {
-  return $view_viewWhen($$Bool_not($$blank(_course_0)), $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-course"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$String_trim(_course_0)), tail: { $: "Nil" } }));
-}
-function $reviewBar(_course_0, _due_0, _total_0, _known_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("review-head"), tail: { $: "Nil" } }, $$view_viewJoin({ $: "Con", head: { $: "Con", head: $$view_viewEl("h2", { $: "Nil" }, { $: "Con", head: $$view_viewText($$reviewTitle()), tail: { $: "Nil" } }), tail: { $: "Nil" } }, tail: { $: "Con", head: $$courseNode(_course_0), tail: { $: "Con", head: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-count"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$countLine(_due_0, _total_0, _known_0)), tail: { $: "Nil" } }), tail: { $: "Nil" } }, tail: { $: "Con", head: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("review-close"), tail: { $: "Con", head: $$view_attrTitle($$closeLabel()), tail: { $: "Con", head: $$view_attrAria("label", $$closeLabel()), tail: { $: "Con", head: $$view_attrOn("click", "CloseReview"), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText($$closeLabel()), tail: { $: "Nil" } }), tail: { $: "Nil" } }, tail: { $: "Nil" } } } } }));
+function $reviewBoard(_xs_0, _id_0, _done_0, _revealed_0, _all_0, _pattern_0) {
+  return $reviewBoard_pick(_xs_0, _id_0, _done_0, _revealed_0, $$Nat_is_eq($$countEntries(_xs_0), 0), _all_0, _pattern_0);
 }
 function $reviewQuestionField(_value_0) {
   return $view_viewEl("label", { $: "Nil" }, { $: "Con", head: $$view_viewText($$questionLabel()), tail: { $: "Con", head: $$view_viewEl("textarea", { $: "Con", head: $$view_attrId("review-question"), tail: { $: "Con", head: $$view_attr("rows", "3"), tail: { $: "Con", head: $$view_attr("required", ""), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText(_value_0), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
@@ -2966,7 +2971,6 @@ var $$countEntries = $countEntries;
 var $$findEntry = $findEntry;
 var $$entryId = $entryId;
 var $$firstEntry = $firstEntry;
-var $$preferEntry = $preferEntry;
 var $$positionOf_go = $positionOf_go;
 var $$view_attrType = $view_attrType;
 var $$view_attrClass = $view_attrClass;
@@ -2995,32 +2999,32 @@ var $$String_starts_with = $String_starts_with;
 var $$refAttemptLabel = $refAttemptLabel;
 var $$noteNode = $noteNode;
 var $$difficultyLabel = $difficultyLabel;
+var $$refIsBook = $refIsBook;
+var $$revealLabel = $revealLabel;
+var $$cardButton = $cardButton;
 var $$redoLabel = $redoLabel;
 var $$redoTitle = $redoTitle;
-var $$cardButton = $cardButton;
 var $$similarLabel = $similarLabel;
 var $$similarTitle = $similarTitle;
+var $$metaRow = $metaRow;
+var $$warnNode = $warnNode;
+var $$notesWhen = $notesWhen;
 var $$editLabel = $editLabel;
 var $$editTitle = $editTitle;
 var $$removeLabel = $removeLabel;
 var $$removeTitle = $removeTitle;
-var $$metaRow = $metaRow;
-var $$warnNode = $warnNode;
-var $$notesNode = $notesNode;
-var $$cardActions = $cardActions;
-var $$todayKicker = $todayKicker;
 var $$progressText = $progressText;
 var $$msg_msg = $msg_msg;
 var $$positionOf = $positionOf;
 var $$progressShown = $progressShown;
 var $$progressTotal = $progressTotal;
-var $$aheadKickerFor_pick = $aheadKickerFor_pick;
 var $$entryInterval = $entryInterval;
-var $$gradesRow = $gradesRow;
 var $$view_attrId = $view_attrId;
 var $$headerFor = $headerFor;
 var $$reviewCard = $reviewCard;
-var $$gradesWhen = $gradesWhen;
+var $$stepNode = $stepNode;
+var $$keepActions = $keepActions;
+var $$nextWhen = $nextWhen;
 var $$rowSrc = $rowSrc;
 var $$view_viewWhen = $view_viewWhen;
 var $$rowNode = $rowNode;
@@ -3031,16 +3035,11 @@ var $$groupNode = $groupNode;
 var $$laterGroupTitle = $laterGroupTitle;
 var $$emptyTitle = $emptyTitle;
 var $$emptyBody = $emptyBody;
-var $$reviewMain_pick = $reviewMain_pick;
-var $$currentId = $currentId;
-var $$reviewAside = $reviewAside;
 var $$reviewEmpty = $reviewEmpty;
 var $$currentEntry = $currentEntry;
-var $$reviewTitle = $reviewTitle;
-var $$courseNode = $courseNode;
-var $$countLine = $countLine;
-var $$closeLabel = $closeLabel;
-var $$view_attrOn = $view_attrOn;
+var $$currentId = $currentId;
+var $$reviewAll = $reviewAll;
+var $$reviewMain_pick = $reviewMain_pick;
 var $$questionLabel = $questionLabel;
 var $$attemptLabel = $attemptLabel;
 var $$cancelLabel = $cancelLabel;
@@ -3270,15 +3269,9 @@ var review_default = {
   replaceSame: run_lib((a0, a1, a2) => run_loop($replaceSame(a0, a1, a2)), 3),
   removeSame: run_lib((a0, a1) => run_loop($removeSame(a0, a1)), 2),
   reviewTitle: run_lib(() => str_out(run_loop($reviewTitle())), 0),
-  closeLabel: run_lib(() => str_out(run_loop($closeLabel())), 0),
   emptyTitle: run_lib(() => str_out(run_loop($emptyTitle())), 0),
   emptyBody: run_lib(() => str_out(run_loop($emptyBody())), 0),
   countText: run_lib((a0) => str_out(run_loop($countText(nat_in(a0)))), 1),
-  "countLine.none": run_lib((a0) => str_out(run_loop($countLine_none(nat_in(a0)))), 1),
-  "countLine.some": run_lib((a0, a1, a2) => str_out(run_loop($countLine_some(nat_in(a0), nat_in(a1), a2))), 3),
-  "countLine.known": run_lib((a0, a1, a2) => str_out(run_loop($countLine_known(nat_in(a0), nat_in(a1), a2))), 3),
-  "countLine.pick": run_lib((a0, a1, a2) => str_out(run_loop($countLine_pick(nat_in(a0), nat_in(a1), a2))), 3),
-  countLine: run_lib((a0, a1, a2) => str_out(run_loop($countLine(nat_in(a0), nat_in(a1), a2))), 3),
   pageLabel: run_lib((a0) => str_out(run_loop($pageLabel(nat_in(a0)))), 1),
   "refLine.if": run_lib((a0, a1, a2) => str_out(run_loop($refLine_if(str_in(a0), nat_in(a1), a2))), 3),
   refLine: run_lib((a0, a1) => str_out(run_loop($refLine(str_in(a0), nat_in(a1)))), 2),
@@ -3304,9 +3297,6 @@ var review_default = {
   allTitle: run_lib(() => str_out(run_loop($allTitle())), 0),
   dueGroupTitle: run_lib(() => str_out(run_loop($dueGroupTitle())), 0),
   laterGroupTitle: run_lib(() => str_out(run_loop($laterGroupTitle())), 0),
-  todayKicker: run_lib(() => str_out(run_loop($todayKicker())), 0),
-  allDoneKicker: run_lib(() => str_out(run_loop($allDoneKicker())), 0),
-  aheadKicker: run_lib(() => str_out(run_loop($aheadKicker())), 0),
   refMissingWarn: run_lib(() => str_out(run_loop($refMissingWarn())), 0),
   refOutsideWarn: run_lib(() => str_out(run_loop($refOutsideWarn())), 0),
   entryId: run_lib((a0) => str_out(run_loop($entryId(a0))), 1),
@@ -3340,30 +3330,34 @@ var review_default = {
   refAttemptLabel: run_lib((a0) => str_out(run_loop($refAttemptLabel(a0))), 1),
   notesNode: run_lib((a0, a1, a2) => run_loop($notesNode(str_in(a0), str_in(a1), a2)), 3),
   cardButton: run_lib((a0, a1, a2, a3) => run_loop($cardButton(str_in(a0), str_in(a1), str_in(a2), str_in(a3))), 4),
-  cardActions: run_lib((a0) => run_loop($cardActions(str_in(a0))), 1),
-  reviewCard: run_lib((a0) => run_loop($reviewCard(a0)), 1),
+  "revealLabel.pick": run_lib((a0, a1) => str_out(run_loop($revealLabel_pick(a0, a1))), 2),
+  refIsBook: run_lib((a0) => run_loop($refIsBook(a0)), 1),
+  revealLabel: run_lib((a0) => str_out(run_loop($revealLabel(a0))), 1),
+  cardActions: run_lib((a0) => run_loop($cardActions(a0)), 1),
+  entryNotes: run_lib((a0) => run_loop($entryNotes(a0)), 1),
+  notesWhen: run_lib((a0, a1) => run_loop($notesWhen(a0, a1)), 2),
+  reviewCard: run_lib((a0, a1) => run_loop($reviewCard(a0, a1)), 2),
+  keepActions: run_lib((a0) => run_loop($keepActions(str_in(a0))), 1),
   progressNode: run_lib((a0, a1) => run_loop($progressNode(nat_in(a0), nat_in(a1))), 2),
-  aheadNode: run_lib((a0, a1) => run_loop($aheadNode(str_in(a0), str_in(a1))), 2),
-  "aheadKickerFor.pick": run_lib((a0) => str_out(run_loop($aheadKickerFor_pick(a0))), 1),
+  aheadNode: run_lib((a0) => run_loop($aheadNode(str_in(a0))), 1),
   "headerFor.pick": run_lib((a0, a1, a2, a3, a4) => run_loop($headerFor_pick(a0, str_in(a1), str_in(a2), a3, nat_in(a4))), 5),
   headerFor: run_lib((a0, a1, a2) => run_loop($headerFor(a0, a1, nat_in(a2))), 3),
   entryInterval: run_lib((a0) => run_loop($entryInterval(a0)), 1),
-  gradesWhen: run_lib((a0, a1) => run_loop($gradesWhen(a0, a1)), 2),
+  stepNode: run_lib((a0, a1) => run_loop($stepNode(a0, a1)), 2),
   "reviewMain.with": run_lib((a0, a1, a2, a3) => run_loop($reviewMain_with(a0, a1, nat_in(a2), a3)), 4),
+  reviewDone: run_lib((a0) => run_loop($reviewDone(str_in(a0))), 1),
+  nextWhen: run_lib((a0) => str_out(run_loop($nextWhen(a0))), 1),
   "reviewMain.pick": run_lib((a0, a1, a2, a3) => run_loop($reviewMain_pick(a0, a1, nat_in(a2), a3)), 4),
   "rowSrc.pick": run_lib((a0, a1, a2) => str_out(run_loop($rowSrc_pick(a0, str_in(a1), nat_in(a2)))), 3),
   rowSrc: run_lib((a0, a1, a2) => str_out(run_loop($rowSrc(str_in(a0), nat_in(a1), str_in(a2)))), 3),
   rowNode: run_lib((a0, a1) => run_loop($rowNode(str_in(a0), a1)), 2),
   rowNodes: run_lib((a0, a1) => run_loop($rowNodes(str_in(a0), a1)), 2),
   groupNode: run_lib((a0, a1, a2) => run_loop($groupNode(str_in(a0), str_in(a1), a2)), 3),
-  reviewAside: run_lib((a0, a1, a2) => run_loop($reviewAside(a0, str_in(a1), str_in(a2))), 3),
+  reviewAll: run_lib((a0, a1, a2) => run_loop($reviewAll(a0, str_in(a1), str_in(a2))), 3),
   currentId: run_lib((a0) => str_out(run_loop($currentId(a0))), 1),
   reviewEmpty: run_lib(() => run_loop($reviewEmpty()), 0),
-  "reviewBoard.full": run_lib((a0, a1, a2, a3, a4) => run_loop($reviewBoard_full(a0, a1, nat_in(a2), a3, str_in(a4))), 5),
-  "reviewBoard.pick": run_lib((a0, a1, a2, a3, a4, a5) => run_loop($reviewBoard_pick(a0, str_in(a1), nat_in(a2), a3, a4, str_in(a5))), 6),
-  reviewBoard: run_lib((a0, a1, a2, a3, a4) => run_loop($reviewBoard(a0, str_in(a1), nat_in(a2), a3, str_in(a4))), 5),
-  courseNode: run_lib((a0) => run_loop($courseNode(str_in(a0))), 1),
-  reviewBar: run_lib((a0, a1, a2, a3) => run_loop($reviewBar(str_in(a0), nat_in(a1), nat_in(a2), a3)), 4),
+  "reviewBoard.pick": run_lib((a0, a1, a2, a3, a4, a5, a6) => run_loop($reviewBoard_pick(a0, str_in(a1), nat_in(a2), a3, a4, a5, str_in(a6))), 7),
+  reviewBoard: run_lib((a0, a1, a2, a3, a4, a5) => run_loop($reviewBoard(a0, str_in(a1), nat_in(a2), a3, a4, str_in(a5))), 6),
   reviewQuestionField: run_lib((a0) => run_loop($reviewQuestionField(str_in(a0))), 1),
   reviewAttemptField: run_lib((a0) => run_loop($reviewAttemptField(str_in(a0))), 1),
   reviewDifficultyField: run_lib((a0) => run_loop($reviewDifficultyField(str_in(a0))), 1),

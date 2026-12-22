@@ -47,19 +47,16 @@ export function createReviewGrading({items,select,scored,refresh}){
   const grade=grades?.querySelector('button.review-grade');
   if(!log)return;
   if(!grades||grade?.getAttribute('data-id')!==log.id){accept();return;}
-  for(const button of grades.querySelectorAll('button.review-grade')){
-   button.setAttribute('disabled','');
-  }
-  const correction=document.createElement('div');
-  correction.className='review-kind-correction';
+  /* Errei: no lugar das notas, a pergunta sobre o erro. */
+  const title=document.createElement('h4');
+  title.className='review-grades-title';title.textContent=t('review.kind.ask');
   const row=renderErrorKindChips(log.kind,tag=>amend(log,row,tag));
   const next=document.createElement('button');
   next.type='button';
-  next.className='review-kind-next';
+  next.className='review-kind-next primary';
   next.textContent=t(items().some(item=>item.dueNow)?'review.nextItem':'review.kind.done');
   next.addEventListener('click',()=>{select('');focusQuestion();});
-  correction.append(row,next);
-  grades.append(correction);
+  grades.replaceChildren(title,row,next);
  }
 
  async function grade(id,result){

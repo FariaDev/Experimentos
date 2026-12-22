@@ -117,21 +117,6 @@ def Laws.review_ref_hint_line():
 def Laws.review_ref_hint_none():
   {==}
 
-def Laws.review_count_line_due():
-  {==}
-
-def Laws.review_count_line_none_due():
-  {==}
-
-def Laws.review_count_line_empty():
-  {==}
-
-def Laws.review_count_line_unknown():
-  {==}
-
-def Laws.review_count_line_unknown_one():
-  {==}
-
 def Laws.review_progress_text():
   {==}
 
@@ -162,9 +147,6 @@ def Laws.review_current_chosen_later():
 def Laws.review_current_vanished_goes_first_due():
   {==}
 
-def Laws.review_current_nothing_due_first():
-  {==}
-
 def Laws.review_current_empty():
   {==}
 
@@ -192,40 +174,10 @@ def Laws.review_grade_button_result():
 def Laws.review_grade_button_id():
   {==}
 
-def Laws.review_board_empty_one_block():
-  {==}
-
-def Laws.review_board_empty_class():
-  {==}
-
-def Laws.review_board_two_columns():
-  {==}
-
-def Laws.review_board_main_id():
-  {==}
-
-def Laws.review_board_aside_id():
-  {==}
-
-def Laws.review_main_with_grades():
-  {==}
-
-def Laws.review_main_without_grades():
-  {==}
-
 def Laws.review_card_id():
   {==}
 
 def Laws.review_card_question():
-  {==}
-
-def Laws.review_card_parts_full():
-  {==}
-
-def Laws.review_card_parts_thin():
-  {==}
-
-def Laws.review_card_parts_warn():
   {==}
 
 def Laws.review_card_ref_disabled_on_warn():
@@ -235,45 +187,6 @@ def Laws.review_card_ref_page():
   {==}
 
 def Laws.review_card_ref_text():
-  {==}
-
-def Laws.review_aside_count():
-  {==}
-
-def Laws.review_aside_groups():
-  {==}
-
-def Laws.review_aside_one_group():
-  {==}
-
-def Laws.review_aside_group_title():
-  {==}
-
-def Laws.review_aside_current_marked():
-  {==}
-
-def Laws.review_aside_other_not_marked():
-  {==}
-
-def Laws.review_bar_kids_course():
-  {==}
-
-def Laws.review_bar_kids_bare():
-  {==}
-
-def Laws.review_bar_title():
-  {==}
-
-def Laws.review_bar_course():
-  {==}
-
-def Laws.review_bar_count():
-  {==}
-
-def Laws.review_bar_close_handler():
-  {==}
-
-def Laws.review_bar_close_label():
   {==}
 
 def Laws.review_dialog_kids():
@@ -388,4 +301,67 @@ def Laws.review_card_ref_empty_path():
   {==}
 
 def Laws.review_card_ref_empty_page():
+  {==}
+
+def Laws.review_hidden_attempt(e):
+  {==}
+
+def Laws.review_revealed_attempt(e):
+  {==}
+
+def Laws.review_hidden_grades(e):
+  {==}
+
+def Laws.review_revealed_grades(e):
+  {==}
+
+def Laws.review_hidden_card_parts():
+  {==}
+
+def Laws.review_revealed_card_parts():
+  {==}
+
+def Laws.review_revealed_card_thin():
+  {==}
+
+def Laws.review_card_parts_warn():
+  {==}
+
+def Laws.review_reveal_label():
+  {==}
+
+def Laws.review_reveal_label_book():
+  {==}
+
+def Laws.review_reveal_label_bare():
+  {==}
+
+def Laws.review_current_nothing_due_none():
+  {==}
+
+def Laws.review_board_empty_class():
+  {==}
+
+def Laws.review_board_one_item():
+  {==}
+
+def Laws.review_board_main_id():
+  {==}
+
+def Laws.review_board_list_id():
+  {==}
+
+def Laws.review_board_done():
+  {==}
+
+def Laws.review_list_groups():
+  {==}
+
+def Laws.review_list_one_group():
+  {==}
+
+def Laws.review_list_group_title():
+  {==}
+
+def Laws.review_list_current_marked():
   {==}

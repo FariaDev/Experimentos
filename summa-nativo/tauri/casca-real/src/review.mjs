@@ -19,6 +19,8 @@ import {livroAberto} from './livros/aberto.mjs';
 import {toNat} from './bend-nat.mjs';
 import {abrirLivroDoCaderno} from './livros-estante.mjs';
 import {coreRef,coreItem,coreItemPlain,entryOf} from './review-entry.mjs';
+import {ensureMath,hydrateMathIn,markup} from './markdown.mjs';
+import {subjectFigure} from './subject.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {composerField} from './composer/composer-field.mjs';
 
@@ -47,23 +49,26 @@ const notebook=createNotebookNotes({
  api:window.desk,error:toast,ask:draftNoteQuestion,
  review:note=>openReviewDialog({item:{question:note.title},
   ref:{name:note.displayPath,path:'note:'+note.rel,page:1}}),
+ shown:()=>{board.revealed='';paint();},
 });
 
 /* ---------- desenho ---------- */
 
-/* A tela é UM quadro (núcleo `reviewBoard`): à esquerda o item do dia — o
-   progresso, o cartão e o "Como foi?" —, à direita "Todos os itens". Os itens
-   vêm da agenda (`studyReviewToday` → `all`), que já traz o id estável, quando
-   volta e o intervalo atual; sem agenda (host de teste) cai para a lista
-   guardada, com tudo vencendo hoje.
+/* O núcleo (`reviewBoard`) desenha uma coisa por vez: o item do dia ou a lista
+   inteira. A tentativa e o "Como foi?" só entram depois de o aluno pedir
+   (`board.revealed` é o id desse item; outro item volta fechado). Os itens vêm
+   da agenda (`studyReviewToday` → `all`), que já traz o id estável, quando volta
+   e o intervalo atual; sem agenda (host de teste) cai para a lista guardada,
+   com tudo vencendo hoje.
 
    `done` conta o que o aluno já marcou nesta abertura: o "1 de 3" não volta a
    "1 de 2" a cada item que sai da fila. */
 
-const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',done:0,sequence:0};
+const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',revealed:'',done:0,sequence:0};
 const grading=createReviewGrading({items:scheduleItems,select:selectReview,refresh,scored:(wasDue,selected)=>{
  if(wasDue)board.done+=1;
  board.selected=selected;
+ if(!selected)board.revealed='';
 }});
 let boardCourse='';
 
@@ -76,12 +81,6 @@ function scheduleItems(){
  return items().map((item,index)=>({...item,id:`item-${index}`,dueNow:true,active:true,nextLabel:message('review.when.today')}));
 }
 
-function courseName(){
- const courses=Array.isArray(S.appConfig?.courses)?S.appConfig.courses:[];
- const one=courses.find(course=>String(course.id)===String(S.currentCourseId));
- return String(one?.name||'');
-}
-
 function toList(array){
  return array.reduceRight((tail,head)=>({$:'Con',head,tail}),{$:'Nil'});
 }
@@ -91,7 +90,7 @@ function focusKey(){
  const view=$('#review-view');
  if(!node||!view||!view.contains(node))return null;
  const id=/** @type {HTMLElement} */ (node).dataset?.id;
- const cls=['review-row','review-redo','review-similar','review-grade'].find(name=>node.classList.contains(name));
+ const cls=['review-row','review-reveal','review-redo','review-similar','review-grade'].find(name=>node.classList.contains(name));
  return cls&&id?{cls,id,result:/** @type {HTMLElement} */ (node).dataset.result||''}:null;
 }
 
@@ -105,23 +104,44 @@ function restoreFocus(key){
 function paint(){
  const entries=scheduleItems().filter(item=>item.active!==false).map(entryOf);
  const known=Boolean(board.data);
- const due=entries.filter(entry=>entry.due).length;
  const key=focusKey();
  const bar=$('#review-bar');
  if(bar){
-  renderChildren(bar,[reviewCore.reviewBar(courseName(),toNat(due),toNat(entries.length),known)]);
+  bar.querySelector('.review-pdf-notes')?.remove();
   /* As anotações nos PDFs eram item do menu Estudar; a porta agora é o Caderno. */
   const notes=document.createElement('button');
   notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.textContent=t('study.notes');
   bar.append(notes);
  }
- notebook.attach(bar?.querySelector('.review-head'),known?due:0);
  const view=$('#review-view');
  if(!view)return;
- renderChildren(view,reviewCore.reviewBoard(toList(entries),String(board.selected||''),toNat(board.done),true,board.data?.errorPattern||''));
+ const list=toList(entries),selected=String(board.selected||'');
+ const current=reviewCore.currentId(reviewCore.currentEntry(list,selected));
+ const revealed=!!current&&current===board.revealed;
+ renderChildren(view,reviewCore.reviewBoard(list,selected,toNat(board.done),revealed,notebook.all(),board.data?.errorPattern||''));
+ view.classList.toggle('is-list',notebook.all());
+ for(const track of view.querySelectorAll('.review-bar-track'))track.style.setProperty('--steps',String(track.max));
+ const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
+ const figure=course&&subjectFigure(course);
+ if(figure)view.querySelector('.review-done')?.prepend(figure);
+ paintMath(view);
+ /* Como nas abas, o material aparece sem a extensão; `data-name` guarda o nome inteiro. */
+ for(const node of view.querySelectorAll('.review-ref,.review-row-src'))node.textContent=(node.textContent||'').replace(/\.pdf(?=,)/i,'');
  grading.paint(view.querySelector('.review-grades'),known);
  for(const kid of view.querySelectorAll('.review-card .review-question'))kid.tabIndex=-1;
  restoreFocus(key);
+}
+
+/* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
+function paintMath(view){
+ for(const node of view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title')){
+  const source=node.textContent||'';
+  if(!/\$|\\[([]/.test(source))continue;
+  node.innerHTML=markup(source,false);
+  const only=node.children.length===1&&node.firstElementChild?.tagName==='P'?node.firstElementChild:null;
+  if(only)node.replaceChildren(...only.childNodes);
+  void ensureMath().then(()=>hydrateMathIn(node));
+ }
 }
 
 async function refresh(){
@@ -154,8 +174,15 @@ export function applyReviewItems(items){
 
 function selectReview(id){
  grading.accept();
- board.selected=String(id||'');
+ board.selected=String(id||'');board.revealed='';
  paint();
+}
+
+/* Só aqui a tentativa passa a existir na tela. */
+function revealReview(id){
+ board.selected=board.revealed=String(id||'');
+ paint();
+ $('#review-view .review-grade')?.focus({preventScroll:true});
 }
 
 function entryItem(id){
@@ -183,7 +210,7 @@ export function activateReview(target){
 function loadReviewBoard(){
  boardCourse=S.currentCourseId;
  board.sequence++;
- board.done=0;board.selected='';board.data=null;
+ board.done=0;board.selected='';board.revealed='';board.data=null;
  grading.reset();
  drawReview();
 }
@@ -416,12 +443,6 @@ $('#review-dialog')?.addEventListener('close',event=>{
 /* ---------- os cliques da lista ---------- */
 
 const reviewHandlers={
- CloseReview:({detail})=>{
-  closeTab();
-  if(detail!==0)return;
-  const target=$('#course-tabs button[role="tab"][aria-selected="true"]');
-  if(target instanceof HTMLElement)target.focus();
- },
  EditReview:event=>{
   const item=entryItem(event.currentTarget.dataset.id);
   if(item)openReviewDialog({mode:'edit',item:coreItemPlain(item)});
@@ -430,7 +451,9 @@ const reviewHandlers={
  RedoReview:event=>usePrompt(event.currentTarget.dataset.id,'redo'),
  RemoveReview:event=>removeItem(event.currentTarget.dataset.id),
  GradeReview:event=>grading.grade(event.currentTarget.dataset.id,event.currentTarget.dataset.result),
- SelectReview:event=>selectReview(event.currentTarget.dataset.id),
+ SelectReview:event=>{selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
+ RevealReview:event=>revealReview(event.currentTarget.dataset.id),
+ ShowAllReviews:()=>notebook.showAll(),
  OpenReviewRef:event=>{
   const button=event.currentTarget;
   if(button.dataset.path?.startsWith('note:')){notebook.showNote(button.dataset.path.slice(5));return;}
@@ -446,7 +469,8 @@ const reviewHandlers={
 function handlerFrom(node){
  const fromAttr=reviewHandlers[node.dataset?.handler||''];
  if(fromAttr)return fromAttr;
- if(node.classList?.contains('review-close'))return reviewHandlers.CloseReview;
+ if(node.classList?.contains('review-reveal'))return reviewHandlers.RevealReview;
+ if(node.classList?.contains('review-show-all'))return reviewHandlers.ShowAllReviews;
  if(node.classList?.contains('review-edit'))return reviewHandlers.EditReview;
  if(node.classList?.contains('review-grade'))return reviewHandlers.GradeReview;
  if(node.classList?.contains('review-row'))return reviewHandlers.SelectReview;

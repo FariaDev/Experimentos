@@ -226,13 +226,13 @@ html.i18n-pending svg text{fill:transparent}
 .subject-fig .pend{transform-origin:24px 7px;transform:rotate(26deg)}
 .subject-fig .cis{transform-origin:24px 40px}
 .subject-fig :is(.gira,.reta){transform-origin:24px 25px}
-:is(button:hover,button:focus-visible)>.subject-fig .barra{animation:fig-barra .6s var(--ease-out) calc(var(--n)*70ms) backwards}
-:is(button:hover,button:focus-visible)>.subject-fig .risca{stroke-dasharray:1 2;animation:fig-risca .9s var(--ease-out)}
-:is(button:hover,button:focus-visible)>.subject-fig .pend{animation:fig-pend 2.4s cubic-bezier(.45,0,.55,1)}
-:is(button:hover,button:focus-visible)>.subject-fig .cis{animation:fig-cis 1.1s var(--ease-out)}
-:is(button:hover,button:focus-visible)>.subject-fig .gira{animation:fig-gira 1.3s cubic-bezier(.6,0,.2,1)}
-:is(button:hover,button:focus-visible)>.subject-fig .reta{animation:fig-reta 1.2s var(--ease-out)}
-:is(button:hover,button:focus-visible)>.subject-fig .no{animation:fig-no .35s ease-out calc(var(--n)*260ms) backwards}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .barra{animation:fig-barra .6s var(--ease-out) calc(var(--n)*70ms) backwards}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .risca{stroke-dasharray:1 2;animation:fig-risca .9s var(--ease-out)}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .pend{animation:fig-pend 2.4s cubic-bezier(.45,0,.55,1)}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .cis{animation:fig-cis 1.1s var(--ease-out)}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .gira{animation:fig-gira 1.3s cubic-bezier(.6,0,.2,1)}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .reta{animation:fig-reta 1.2s var(--ease-out)}
+:is(button:hover,button:focus-visible,.review-done)>.subject-fig .no{animation:fig-no .35s ease-out calc(var(--n)*260ms) backwards}
 @keyframes fig-barra{from{transform:scaleY(0)}}
 @keyframes fig-risca{from{stroke-dashoffset:1}}
 @keyframes fig-pend{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}

@@ -242,49 +242,20 @@ def entriesAll() -> List<&2, N.ReviewEntry>:
 def entriesLater() -> List<&2, N.ReviewEntry>:
   [entryC()]
 
-def boardAll() -> List<&2, V.ViewNode>:
-  N.reviewBoard(entriesAll(), "b2", 1n, True{}, "")
+def boardOpen() -> List<&2, V.ViewNode>:
+  N.reviewBoard(entriesAll(), "b2", 1n, True{}, False{}, "")
 
-def boardNoGrades() -> List<&2, V.ViewNode>:
-  N.reviewBoard(entriesAll(), "", 0n, False{}, "")
+def mainOpen() -> V.ViewNode:
+  first(boardOpen())
 
-def mainAll() -> V.ViewNode:
-  first(boardAll())
-
-def asideAll() -> V.ViewNode:
-  kidAt(boardAll(), 1n)
+def listAll() -> V.ViewNode:
+  first(N.reviewBoard(entriesAll(), "b2", 1n, False{}, True{}, ""))
 
 def cardAll() -> V.ViewNode:
-  kidAt(V.kidsOf(mainAll()), 1n)
-
-def gradesAll() -> V.ViewNode:
-  kidAt(V.kidsOf(mainAll()), 2n)
+  kidAt(V.kidsOf(mainOpen()), 1n)
 
 def gradeRowAll() -> V.ViewNode:
-  kidAt(V.kidsOf(gradesAll()), 1n)
-
-def barDue() -> V.ViewNode:
-  N.reviewBar("Cálculo I", 2n, 3n, True{})
-
-def barBare() -> V.ViewNode:
-  N.reviewBar("", 0n, 5n, False{})
-
-# ---------- a contagem da barra ----------
-
-law review_count_line_due:
-  {N.countLine(3n, 7n, True{}) == M.msg2("review.countLine.some", "due", "3", "total", "7") : String}
-
-law review_count_line_none_due:
-  {N.countLine(0n, 7n, True{}) == M.msg1("review.countLine.none", "total", "7") : String}
-
-law review_count_line_empty:
-  {N.countLine(0n, 0n, True{}) == "" : String}
-
-law review_count_line_unknown:
-  {N.countLine(0n, 5n, False{}) == M.msg1("review.count", "count", "5") : String}
-
-law review_count_line_unknown_one:
-  {N.countLine(0n, 1n, False{}) == M.msg1("review.count", "count", "1") : String}
+  kidAt(V.kidsOf(kidAt(V.kidsOf(mainOpen()), 2n)), 1n)
 
 # ---------- o progresso do dia ----------
 
@@ -325,10 +296,6 @@ law review_current_chosen_later:
 law review_current_vanished_goes_first_due:
   {N.currentId(N.currentEntry(entriesAll(), "zz")) == "a1" : String}
 
-# Nada vence hoje: sobra o primeiro da lista.
-law review_current_nothing_due_first:
-  {N.currentId(N.currentEntry(entriesLater(), "")) == "c3" : String}
-
 law review_current_empty:
   {N.currentId(N.currentEntry(Nil{}, "")) == "" : String}
 
@@ -360,100 +327,100 @@ law review_grade_button_id:
 
 # ---------- a tela ----------
 
-law review_board_empty_one_block:
-  {List.length(&2, V.ViewNode, N.reviewBoard(Nil{}, "", 0n, False{}, "")) == 1n : Nat}
-
-law review_board_empty_class:
-  {V.attrGet(V.attrsOf(first(N.reviewBoard(Nil{}, "", 0n, False{}, ""))), "class") == Some{"review-empty-block"} : Maybe<&2, String>}
-
-law review_board_two_columns:
-  {List.length(&2, V.ViewNode, boardAll()) == 2n : Nat}
-
-law review_board_main_id:
-  {V.attrGet(V.attrsOf(mainAll()), "id") == Some{"review-today"} : Maybe<&2, String>}
-
-law review_board_aside_id:
-  {V.attrGet(V.attrsOf(asideAll()), "id") == Some{"review-list"} : Maybe<&2, String>}
-
-law review_main_with_grades:
-  {List.length(&2, V.ViewNode, V.kidsOf(mainAll())) == 3n : Nat}
-
-# Sem o aluno ter aberto o "Como foi?", a coluna é só progresso e cartão.
-law review_main_without_grades:
-  {List.length(&2, V.ViewNode, V.kidsOf(first(boardNoGrades()))) == 2n : Nat}
-
 law review_card_id:
   {V.attrGet(V.attrsOf(cardAll()), "data-id") == Some{"b2"} : Maybe<&2, String>}
 
 law review_card_question:
-  {V.textOf(first(V.kidsOf(kidAt(V.kidsOf(cardAll()), 1n)))) == "Continuidade" : String}
-
-# O cartão do item com tentativa e dificuldade: meta, questão, notas e ações.
-law review_card_parts_full:
-  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryA()))) == 4n : Nat}
-
-# Sem tentativa nem dificuldade, as notas somem (não sobra vão).
-law review_card_parts_thin:
-  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryB()))) == 3n : Nat}
-
-# Com aviso da referência há uma linha a mais, e o botão da citação fica
-# desativado.
-law review_card_parts_warn:
-  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryWarn()))) == 4n : Nat}
+  {V.textOf(first(V.kidsOf(kidAt(V.kidsOf(cardAll()), 0n)))) == "Continuidade" : String}
 
 law review_card_ref_disabled_on_warn:
-  {V.attrGet(V.attrsOf(first(V.kidsOf(first(V.kidsOf(N.reviewCard(entryWarn())))))), "disabled") == Some{""} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(first(V.kidsOf(kidAt(V.kidsOf(N.reviewCard(entryWarn(), False{})), 1n)))), "disabled") == Some{""} : Maybe<&2, String>}
 
 law review_card_ref_page:
-  {V.attrGet(V.attrsOf(first(V.kidsOf(first(V.kidsOf(N.reviewCard(entryA())))))), "data-page") == Some{"3"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(first(V.kidsOf(kidAt(V.kidsOf(N.reviewCard(entryA(), False{})), 1n)))), "data-page") == Some{"3"} : Maybe<&2, String>}
 
 law review_card_ref_text:
-  {V.textOf(first(V.kidsOf(first(V.kidsOf(first(V.kidsOf(N.reviewCard(entryA())))))))) == M.msg2("review.ref.named", "name", "Limites.pdf", "page", "3") : String}
+  {V.textOf(first(V.kidsOf(first(V.kidsOf(kidAt(V.kidsOf(N.reviewCard(entryA(), False{})), 1n)))))) == M.msg2("review.ref.named", "name", "Limites.pdf", "page", "3") : String}
 
-# ---------- a lista "Todos os itens" ----------
+# ---------- a questão primeiro, a tentativa a pedido ----------
 
-law review_aside_count:
-  {V.textOf(first(V.kidsOf(first(V.kidsOf(first(V.kidsOf(asideAll()))))))) == M.msg("review.all.title") : String}
+# A tentativa não existe na tela antes de o aluno pedir, seja qual for o item.
+law review_hidden_attempt:
+  for e: N.ReviewEntry
+  {N.notesWhen(e, False{}) == Nil{} : List<&2, V.ViewNode>}
+
+# Pedida, ela aparece.
+law review_revealed_attempt:
+  for e: N.ReviewEntry
+  {N.notesWhen(e, True{}) == N.entryNotes(e) : List<&2, V.ViewNode>}
+
+# Nem o "Como foi?": antes de pedir, só os caminhos para tentar.
+law review_hidden_grades:
+  for e: N.ReviewEntry
+  {N.stepNode(e, False{}) == N.cardActions(e) : V.ViewNode}
+
+law review_revealed_grades:
+  for e: N.ReviewEntry
+  {N.stepNode(e, True{}) == N.gradesRow(N.entryId(e), N.entryInterval(e)) : V.ViewNode}
+
+# O cartão com tentativa e dificuldade, fechado: questão e referência.
+law review_hidden_card_parts:
+  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryA(), False{}))) == 2n : Nat}
+
+law review_revealed_card_parts:
+  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryA(), True{}))) == 3n : Nat}
+
+# Sem tentativa nem dificuldade, não sobra vão.
+law review_revealed_card_thin:
+  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryB(), True{}))) == 2n : Nat}
+
+# Com aviso da referência há uma linha a mais.
+law review_card_parts_warn:
+  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewCard(entryWarn(), False{}))) == 3n : Nat}
+
+law review_reveal_label:
+  {N.revealLabel(entryA()) == M.msg("review.reveal") : String}
+
+# No cartão de livro o que abre é a resposta certa.
+law review_reveal_label_book:
+  {N.revealLabel.pick(True{}, False{}) == M.msg("review.reveal.book") : String}
+
+law review_reveal_label_bare:
+  {N.revealLabel(entryB()) == M.msg("review.reveal.bare") : String}
+
+# Nada vence hoje e nada foi escolhido: não há item na tela.
+law review_current_nothing_due_none:
+  {N.currentId(N.currentEntry(entriesLater(), "")) == "" : String}
+
+law review_board_empty_class:
+  {V.attrGet(V.attrsOf(first(N.reviewBoard(Nil{}, "", 0n, False{}, False{}, ""))), "class") == Some{"review-empty-block"} : Maybe<&2, String>}
+
+# Uma coisa por vez: o item ou a lista.
+law review_board_one_item:
+  {List.length(&2, V.ViewNode, boardOpen()) == 1n : Nat}
+
+law review_board_main_id:
+  {V.attrGet(V.attrsOf(mainOpen()), "id") == Some{"review-today"} : Maybe<&2, String>}
+
+law review_board_list_id:
+  {V.attrGet(V.attrsOf(listAll()), "id") == Some{"review-list"} : Maybe<&2, String>}
+
+# Nada vence: o fim do dia, com o caminho para todos.
+law review_board_done:
+  {V.attrGet(V.attrsOf(first(N.reviewBoard(entriesLater(), "", 0n, False{}, False{}, ""))), "class") == Some{"review-main review-done"} : Maybe<&2, String>}
 
 # Dois grupos quando há o que vence hoje e o que vem depois.
-law review_aside_groups:
-  {List.length(&2, V.ViewNode, V.kidsOf(kidAt(V.kidsOf(asideAll()), 1n))) == 2n : Nat}
+law review_list_groups:
+  {List.length(&2, V.ViewNode, V.kidsOf(listAll())) == 2n : Nat}
 
-# Só o que vence hoje: um grupo.
-law review_aside_one_group:
-  {List.length(&2, V.ViewNode, V.kidsOf(kidAt(V.kidsOf(N.reviewAside(entriesLater(), "c3", "")), 1n))) == 1n : Nat}
+law review_list_one_group:
+  {List.length(&2, V.ViewNode, V.kidsOf(N.reviewAll(entriesLater(), "c3", ""))) == 1n : Nat}
 
-law review_aside_group_title:
-  {V.textOf(first(V.kidsOf(first(V.kidsOf(first(V.kidsOf(kidAt(V.kidsOf(asideAll()), 1n)))))))) == M.msg("review.group.due") : String}
+law review_list_group_title:
+  {V.textOf(first(V.kidsOf(first(V.kidsOf(first(V.kidsOf(listAll()))))))) == M.msg("review.group.due") : String}
 
-law review_aside_current_marked:
-  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(first(V.kidsOf(kidAt(V.kidsOf(asideAll()), 1n)))), 2n)), "aria-current") == Some{"true"} : Maybe<&2, String>}
-
-law review_aside_other_not_marked:
-  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(first(V.kidsOf(kidAt(V.kidsOf(asideAll()), 1n)))), 1n)), "aria-current") == None{} : Maybe<&2, String>}
-
-# ---------- a barra ----------
-
-law review_bar_kids_course:
-  {List.length(&2, V.ViewNode, V.kidsOf(barDue())) == 4n : Nat}
-
-law review_bar_kids_bare:
-  {List.length(&2, V.ViewNode, V.kidsOf(barBare())) == 3n : Nat}
-
-law review_bar_title:
-  {V.textOf(first(V.kidsOf(first(V.kidsOf(barDue()))))) == M.msg("review.title") : String}
-
-law review_bar_course:
-  {V.textOf(first(V.kidsOf(kidAt(V.kidsOf(barDue()), 1n)))) == "Cálculo I" : String}
-
-law review_bar_count:
-  {V.textOf(first(V.kidsOf(kidAt(V.kidsOf(barDue()), 2n)))) == M.msg2("review.countLine.some", "due", "2", "total", "3") : String}
-
-law review_bar_close_handler:
-  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(barDue()), 3n)), "on:click") == Some{"CloseReview"} : Maybe<&2, String>}
-
-law review_bar_close_label:
-  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(barDue()), 3n)), "aria-label") == Some{M.msg("review.close")} : Maybe<&2, String>}
+law review_list_current_marked:
+  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(first(V.kidsOf(listAll()))), 2n)), "aria-current") == Some{"true"} : Maybe<&2, String>}
 
 # ---------- o diálogo ----------
 

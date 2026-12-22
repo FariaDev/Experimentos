@@ -46,7 +46,7 @@ export function noteOpenLabelKey(obsidianInstalled) {
 }
 
 /** Cria a vista de notas e mantém as leituras ligadas à abertura e à matéria correntes.
- * @param {{course:()=>string, api:any, ask:(text:string)=>void, review:(note:any)=>void, error:(text:string)=>void}} deps
+ * @param {{course:()=>string, api:any, ask:(text:string)=>void, review:(note:any)=>void, error:(text:string)=>void, shown:(all:boolean)=>void}} deps `shown`: o item do dia ou a lista inteira entrou na tela
  * @example const notebook = createNotebookNotes(deps); notebook.open();
  */
 /** Onde pôr o cursor: o começo do trecho clicado no Markdown, ou o fim.
@@ -64,7 +64,7 @@ export function caretFor(source, clicked) {
  return source.length;
 }
 
-export function createNotebookNotes({course, api, ask, review, error}) {
+export function createNotebookNotes({course, api, ask, review, error, shown}) {
  const view = document.createElement('div');
  const reviewView = /** @type {HTMLElement} */ (document.querySelector('#review-view'));
  view.id = 'notebook-notes';
@@ -75,13 +75,11 @@ export function createNotebookNotes({course, api, ask, review, error}) {
  const rows = node('div', 'notebook-notes-rows');
  const reader = node('div', 'notebook-notes-reader');
  const segment = node('div', 'notebook-segment');
- const reviewButton = button('', '', () => switchView(false));
- const notesButton = button('', '', () => switchView(true));
- const reviewCount = node('span', 'notebook-count');
- const notesCount = node('span', 'notebook-count');
+ /** As três vistas do Caderno: o item do dia, a lista inteira e as notas. */
+ const VIEWS = ['review', 'all', 'notes'];
+ const tabs = VIEWS.map((id) => Object.assign(button('', '', () => switchView(id)), {role:'tab'}));
  const empty = node('p', 'notebook-notes-empty');
- const labels = [document.createTextNode(''), document.createTextNode('')];
- let active = false, notes = false, opening = 0, reading = 0, selected = '', due = 0, openedCourse = '';
+ let active = false, notes = false, all = false, opening = 0, reading = 0, selected = '', openedCourse = '';
  let obsidianInstalled = false;
  /** @type {{rel:string,title:string,mtime:number}[]} */
  let entries = [];
@@ -96,11 +94,23 @@ export function createNotebookNotes({course, api, ask, review, error}) {
  const dirty = () => editing && !!editor && editor.value !== documentNote?.content;
  const leaveEdit = () => !dirty() || window.confirm(t('notebook.discardEdit'));
  search.type = 'search';
- reviewButton.append(labels[0], reviewCount);
- notesButton.append(labels[1], notesCount);
- segment.append(reviewButton, notesButton);
+ segment.setAttribute('role', 'tablist');
+ segment.append(...tabs);
+ segment.addEventListener('keydown', event => {
+  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+  const at = tabs.findIndex(tab => tab === event.target);
+  if (!step || at < 0) return;
+  event.preventDefault();
+  const next = tabs[(at + step + tabs.length) % tabs.length];
+  next.click();
+  next.focus();
+ });
+ document.querySelector('#review-bar')?.prepend(segment);
  list.append(search, rows);
- view.append(list, reader, empty);
+ /* A medida é a da folha, não a da janela: `view` é o contêiner, `body` a grade. */
+ const body = node('div', 'notebook-notes-body');
+ body.append(list, reader);
+ view.append(body, empty);
  search.addEventListener('input', paintRows);
  window.addEventListener(LANGUAGE_EVENT, () => { paintTabs(); paintRows(); paintReader(); });
  window.addEventListener('desk-workspace', () => {
@@ -108,18 +118,17 @@ export function createNotebookNotes({course, api, ask, review, error}) {
  });
 
  function paintTabs() {
-  labels[0].data = t('notebook.review');
-  labels[1].data = t('notebook.notes');
-  reviewCount.textContent = String(due);
-  notesCount.textContent = String(entries.length);
-  reviewButton.setAttribute('aria-pressed', String(!notes));
-  notesButton.setAttribute('aria-pressed', String(notes));
+  const here = notes ? 'notes' : all ? 'all' : 'review';
+  segment.setAttribute('aria-label', t('tabs.review'));
+  tabs.forEach((tab, at) => {
+   tab.textContent = t(`notebook.${VIEWS[at]}`);
+   tab.setAttribute('aria-selected', String(VIEWS[at] === here));
+   tab.tabIndex = VIEWS[at] === here ? 0 : -1;
+  });
   search.placeholder = t('notebook.search');
   search.setAttribute('aria-label', search.placeholder);
   empty.textContent = t('notebook.empty');
-  segment.hidden = !course();
-  const heading = segment.parentElement?.querySelector('h2');
-  if (heading) heading.textContent = t(notes ? 'tabs.review' : 'review.title');
+  tabs[2].hidden = !course();
  }
 
  function paintRows() {
@@ -135,7 +144,7 @@ export function createNotebookNotes({course, api, ask, review, error}) {
    const item = button('notebook-notes-row', '', () => void select(row.rel, true));
    item.dataset.rel = row.rel;
    item.setAttribute('aria-current', String(row.rel === selected));
-   item.append(node('span', 'notebook-note-label', row.title), node('span', 'notebook-note-date', formatDate(row.mtime, {dateStyle:'medium'})));
+   item.append(node('span', 'notebook-note-label', row.title), node('span', 'notebook-note-date', formatDate(row.mtime, {day:'numeric', month:'short', ...(new Date(row.mtime).getFullYear() === start.getFullYear() ? {} : {year:'numeric'})})));
    rows.append(item);
   }
   if (!result.length && entries.length) rows.append(node('p', 'notebook-notes-group', t('notebook.noMatch')));
@@ -174,6 +183,9 @@ export function createNotebookNotes({course, api, ask, review, error}) {
   const article = node('article', 'notebook-note-document');
   const body = node('div', 'notebook-note-markdown');
   body.innerHTML = markup(note.content, false);
+  /* A nota costuma começar pelo próprio título, que já está em cima. */
+  const first = body.firstElementChild;
+  if (first?.tagName === 'H1' && foldNoteSearch(first.textContent || '').trim() === foldNoteSearch(note.title).trim()) first.remove();
   installMessageLinks(body);
   /* Como no Obsidian (rodada 4): clicar no texto abre a edição ali mesmo,
      com o cursor perto do trecho clicado. Link e seleção de texto não contam. */
@@ -304,13 +316,16 @@ export function createNotebookNotes({course, api, ask, review, error}) {
   } catch (reason) { if (id === opening && active && notes) report(reason); }
  }
 
- function switchView(value, preferred = '') {
-  notes = value && Boolean(course());
+ /** @param {string} view @param {string} [preferred] a nota a abrir */
+ function switchView(view, preferred = '') {
+  notes = view === 'notes' && Boolean(course());
+  all = view === 'all';
   localStorage.setItem(STORE, notes ? 'notes' : 'review');
   reading++;
   if (preferred) search.value = '';
   sync();
   if (notes) void reload(preferred);
+  else shown(all);
  }
 
  function open(preferred = '') {
@@ -329,6 +344,7 @@ export function createNotebookNotes({course, api, ask, review, error}) {
   }
   search.value = '';
   paintRows();
+  all = false;
   notes = Boolean(openedCourse) && Boolean(preferred || localStorage.getItem(STORE) === 'notes');
   if (preferred && notes) localStorage.setItem(STORE, 'notes');
   sync();
@@ -336,19 +352,11 @@ export function createNotebookNotes({course, api, ask, review, error}) {
  }
 
  return {
-  attach(head, count) {
-   due = count;
-   const focused = segment.contains(document.activeElement) ? document.activeElement : null;
-   const close = head?.querySelector('.review-close');
-   if (close) {
-    head.insertBefore(segment, close);
-    if (focused instanceof HTMLElement) focused.focus({preventScroll:true});
-   }
-   paintTabs();
-  },
   open,
   close() { active = false; opening++; reading++; sync(); },
-  showNote: (rel) => switchView(true, rel),
-  showReview: () => switchView(false),
+  showNote: (rel) => switchView('notes', rel),
+  showReview: () => switchView('review'),
+  showAll: () => switchView('all'),
+  all: () => all,
  };
 }
