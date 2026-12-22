@@ -13,7 +13,7 @@ import {pdfPaperChosenDark,pdfPapersSnapshot,restorePdfPapers} from './pdf/pdf-p
 import {beginTabs,hiddenPdfSnapshot,tabsSnapshot} from './tabs.mjs';import {restoreTabs} from './tabs-model.mjs';import {resetPdfMemory} from './pdf/pdf-memory.mjs';
 import {deactivateGeogebra} from './ggb.mjs';
 import {initCalculator} from './calc.mjs';
-import {beginCourse as beginSupport,attachPanels as attachSupport,formOpen,savedSupport} from './support.mjs';
+import {beginCourse as beginSupport,attachPanels as attachSupport,formOpen,savedSupport} from './support.mjs';import {setAlwaysOnTop} from './sidechat/sidechat-detach.mjs';
 import deskFlagsCore from './generated/deskflags.core.js';
 import conferirCore from './generated/conferir.core.js';
 import boxCore from './generated/composerbox.core.js';
@@ -37,7 +37,7 @@ import {applyDisplayState} from './settings/display-preferences.mjs';import {app
 import {visibleRefs,refGoes,flipRef,clearRefs,chosenChatWidth} from './tutor/tutor-prefs.mjs';
 import {normalizeComposerPins} from './composer/composer-pins.mjs';
 import {loadStudyPlan,studyPlanSnapshot} from './study/study-plan.mjs';
-import {applyComposerHeight} from './composer/composer-resize.mjs';import {composerField,composerText,setComposerText} from './composer/composer-field.mjs';
+import {applyComposerHeight,composerHeightToSave} from './composer/composer-resize.mjs';import {chosenComposerHeight} from './composer/composer-height.mjs';import {composerField,composerText,setComposerText} from './composer/composer-field.mjs';
 import {tutorNotebookCount} from './tutor/tutor-notebooks.mjs';
 import {tempoMark} from './startup-marks.mjs';
 
@@ -238,7 +238,7 @@ export function visiblePageRef(){
  const panel=panels.find((p,i)=>p.path&&(i===0||S.refVisible));
  return panel?.path?{path:panel.path,page:panel.page}:null;
 }
-export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),tabs:tabsSnapshot(),pdfRotations:pdfRotationsSnapshot(),pdfPapers:pdfPapersSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:Math.round(composerField()?.getBoundingClientRect().height??0),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
+export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),tabs:tabsSnapshot(),pdfRotations:pdfRotationsSnapshot(),pdfPapers:pdfPapersSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:composerHeightToSave(composerField()),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
 /* A seta de Enviar só acende quando há o que enviar: texto (sem só espaços),
    imagem, PDF ou página do Ambitus na bandeja. A fila não conta: o botão envia o composer, e a
    fila tem o "Enviar agora" da própria faixa. O estado de Parar não muda. */
@@ -581,7 +581,8 @@ function applyCourseData(data){
  /* As abas da matéria: o que foi salvo, ou o que a 1.5.3 deixou nos dois leitores. */
  const segundo=savedSupport(S.currentCourseId);
  S.restored=restoreTabs({pdfs:data.state.pdfs||[],tabs:data.state.tabs,preferred:data.preferred||[],
-  secondVisible:(S.appConfig.desk?.panels?.length??2)>1&&(segundo?segundo.tab==='form'&&segundo.open:data.state.referenceVisible!==false)});
+  secondVisible:(S.appConfig.desk?.panels?.length??2)>1&&(segundo?segundo.tab==='form'&&segundo.open:data.state.referenceVisible!==false),
+  sidechat:segundo?.tab==='chat'&&segundo.open});
  S.refVisible=S.restored.beside;S.panels[1].el.hidden=!S.refVisible;S.pdfDivider.hidden=!S.refVisible;$('#pdf-grid').classList.toggle('single',!S.refVisible);
  if(Number.isFinite(Number(data.state.pdfSplit)))setPdfSplitPct(Number(data.state.pdfSplit));
  updateCheckButton();
@@ -612,8 +613,8 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  for(const saved of pdfs)if(!S.library.some(p=>p.path===saved.path))S.library.push({path:String(saved.path),name:String(saved.path).split(/[/\\]/).at(-1)||'',folder:''});
  /* A área de apoio entra antes de os PDFs abrirem: lado a lado ou uma folha só,
     e o segundo leitor vai para o lugar dele. */
- beginSupport({courseId:S.currentCourseId,formLabel:desk.specs[1]?.label,beside,sidechatDetached:data.state?.sidechatDetached===true,sidechatAlwaysOnTop:data.state?.sidechatAlwaysOnTop===true});
- attachSupport(S.panels,S.pdfDivider);
+ beginSupport(beside);setAlwaysOnTop(data.state?.sidechatAlwaysOnTop===true);
+ attachSupport(S.panels);
  const loads=S.panels.flatMap((panel,i)=>{panel.populate();return pdfs[i]?.path?[panel.load(pdfs[i].path,pdfs[i])]:[];});
  beginTabs(order,active);
  await Promise.all(loads);tempoMark('summa:loadcourse-pdfs-done',String(data?.courseId||''));
@@ -623,7 +624,7 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  if(chatWidth===null)document.documentElement.style.removeProperty('--chat');
  else document.documentElement.style.setProperty('--chat',chatWidth+'px');
  document.documentElement.style.setProperty('--calc',(data.state.calcHeight||220)+'px');
- applyComposerHeight(composerField(),$('#chat'),data.state.composerHeight);
+ applyComposerHeight(composerField(),$('#chat'),chosenComposerHeight(data.state.composerHeight,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reading-size'))));
  window.dispatchEvent(new CustomEvent('desk-layout-ready',{detail:{layout:data.state.viewLayout??null}}));
  save();
  return true;

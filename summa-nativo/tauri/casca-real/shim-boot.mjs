@@ -9989,12 +9989,12 @@ const pedirAPrincipal = ehLateralSoltado
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
     o texto de `#sidechat-title` do painel ou, sem ele, o rótulo do
-    alternador no idioma da UI (`sidechat.toggle.aria`, "Chat lateral"/
+    alternador no idioma da UI (`sidechat.toggle.aria`, "Conversa à parte"/
     "Side chat"). Pura para o teste da fatia 16. */
 function tituloJanelaLateralSoltado(textoTituloPainel, idiomaUi) {
   const limpo = String(textoTituloPainel || '').trim();
   if (limpo) return limpo;
-  return idiomaUi === 'en' ? 'Side chat' : 'Chat lateral';
+  return idiomaUi === 'en' ? 'Side chat' : 'Conversa à parte';
 }
 
 /** O título que a janela lateral solta publica no Rust, sem repetir envio. */
@@ -10094,14 +10094,16 @@ async function soltarLateralPorte() {
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
   await gravarEstadoComAviso('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
-  /* O painel da principal fecha (a conversa segue na janela solta); o
-     clique de fechar salva o rascunho como na fiel ao recolher. */
-  document.querySelector('#sidechat-close')?.click();
+  /* A aba da principal fecha: a conversa segue na janela solta, e sair da
+     vista salva o rascunho. */
+  window.dispatchEvent(new Event('desk-sidechat-close'));
   /* Depois do salvamento que o clique põe na fila. */
   setTimeout(() => { if (estadoEmMemoria.sidechatDetached === true) lateral.ceder(); }, 0);
 }
 
-let lateralFechaSemPainel = false;
+/* "Trazer de volta" abre a aba na frente; fechar pelo botão do sistema só a
+   deixa na tira, sem tirar a pessoa do que está lendo. */
+let lateralVoltaAFrente = false;
 let lateralSoltaViva = false;
 const arbitroDeFerramentas = criarArbitroDeFerramentas({
   executar: (pedido) => aoPedidoMesa(pedido),
@@ -10111,14 +10113,12 @@ const arbitroDeFerramentas = criarArbitroDeFerramentas({
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
-  const semPainel = lateralFechaSemPainel;
-  lateralFechaSemPainel = false;
+  const aFrente = lateralVoltaAFrente;
+  lateralVoltaAFrente = false;
   lateral.retomar();
   try { await nucleosB7().ajudantes.mostrarLateralSalvo(await deskReal.sidechatOpen({})); }
   catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
-  if (semPainel) return;
-  const painel = document.querySelector('#sidechat');
-  if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+  window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
 /** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
@@ -10178,17 +10178,13 @@ if (typeof document !== 'undefined') {
       void invoke('casca_sidechat_soltar', {}).catch(() => {});
       return;
     }
-    const botao = alvo.closest('#sidechat-detach');
-    if (!botao) return;
+    if (!alvo.closest('#sidechat-detach')) return;
     evento.preventDefault();
     evento.stopPropagation();
-    const pop = botao.closest('#sidechat-more-pop');
+    const pop = alvo.closest('#sidechat-more-pop');
     if (pop instanceof HTMLElement) pop.hidden = true;
     document.querySelector('#sidechat-more')?.setAttribute('aria-expanded', 'false');
-    /* Na janela solta, o mesmo item é o "Trazer de volta": fechar a janela
-       Tauri dispara o retorno no principal. */
-    if (ehLateralSoltado) void invoke('casca_sidechat_fechar', {}).catch(() => {});
-    else void soltarLateralPorte();
+    void soltarLateralPorte();
   }, true);
 }
 
@@ -10230,10 +10226,9 @@ if (!ehLateralSoltado) {
         atalho.click();
         atalho.remove();
       },
-      /* O × da janela solta fecha o chat; só "Trazer de volta" reabre o painel. */
-      fechar: async () => {
-        lateralFechaSemPainel = true;
-        await invoke('casca_sidechat_fechar', {}).catch((erro) => { lateralFechaSemPainel = false; throw erro; });
+      voltar: async () => {
+        lateralVoltaAFrente = true;
+        await invoke('casca_sidechat_fechar', {}).catch((erro) => { lateralVoltaAFrente = false; throw erro; });
       },
     },
   });
@@ -10241,8 +10236,8 @@ if (!ehLateralSoltado) {
      que aqui não consegue criar a janela com `window.open`). */
   let aoAbrir = true;
   window.addEventListener?.('desk-layout-ready', () => {
-    /* Trocar de matéria reabre o painel (`beginCourse` não vê a janela solta). */
-    if (lateralSoltaViva) document.querySelector('#sidechat:not([hidden]) #sidechat-close')?.click();
+    /* A matéria que entra pode ter a aba guardada; a conversa está na janela solta. */
+    if (lateralSoltaViva) window.dispatchEvent(new Event('desk-sidechat-close'));
     else if (aoAbrir && estadoEmMemoria.sidechatDetached === true) void soltarLateralPorte();
     aoAbrir = false;
   });
@@ -10265,22 +10260,8 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     if (!painel) return;
     if (painel.parentElement !== document.body) document.body.appendChild(painel);
     if (painel.hidden) painel.hidden = false;
+    marcarArrastoBarra();
     esconderForaDoPainel(painel);
-    /* B.11 fatia 8 (DECISÃO nº 25): nesta janela dedicada o renderer nunca
-       marca detached — isDetachedSidechat lê a janela window.open fiel,
-       que o WKWebView não cria — então paintDetachButton esconde o pino,
-       o item "sempre por cima" e o botão de trazer de volta mesmo com a
-       flag ligada. Quem sabe que a janela está solta é este shim: o selo
-       segue a flag persistida sidechatAlwaysOnTop (a mesma que o item do
-       menu alterna via desk.sidechatAlwaysOnTop), o item fica visível no
-       menu e o botão voltar fecha esta janela pelo comando Rust. */
-    const ligado = estadoEmMemoria.sidechatAlwaysOnTop === true;
-    const pino = painel.querySelector('#sidechat-pin');
-    if (pino instanceof HTMLElement && pino.hidden === ligado) pino.hidden = !ligado;
-    const itemTopo = painel.querySelector('#sidechat-always-on-top');
-    if (itemTopo instanceof HTMLElement && itemTopo.hidden) itemTopo.hidden = false;
-    const voltar = painel.querySelector('#sidechat-return');
-    if (voltar instanceof HTMLElement && voltar.hidden) voltar.hidden = false;
     /* Título da janela solta (fatia 16): aqui o nome acessível da janela
        é o do painel, como no `syncChildChrome` fiel — o builder nasce
        "Chat lateral" e este passo corrige para o texto real nos dois
@@ -10293,18 +10274,12 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     evento.stopImmediatePropagation();
     void pedirAPrincipal('peca', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('sidechatPedido', `peca: ${erro.message}`));
   });
-  document.addEventListener('click', (evento) => {
-    const alvo = /** @type {any} */ (evento.target);
-    if (!(alvo instanceof Element)) return;
-    if (!alvo.closest('#sidechat-return')) return;
-    evento.preventDefault();
-    evento.stopPropagation();
-    void invoke('casca_sidechat_fechar', {}).catch(() => {});
-  }, true);
   void (async () => {
     const estilo = document.createElement('style');
     estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
     document.head.appendChild(estilo);
+    document.body.classList.add('sidechat-window');
+    if (plataformaAtual() === 'darwin') document.body.classList.add('mac-lights');
     focarAoMontarCompositorLateral(document, window, pintarSozinho);
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
@@ -10326,18 +10301,15 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        (desliga e religa; o estado final volta ao ligado). */
     await new Promise((resolver) => setTimeout(resolver, 1500));
     const sondarSoltado = () => {
-      const pino = document.querySelector('#sidechat-pin');
       const chip = document.querySelector('#sidechat-engine');
       const cabeca = document.querySelector('.sidechat-head');
       const item = document.querySelector('#sidechat-always-on-top');
-      registrarReal('sidechatSoltar', `sonda solta: pinoHidden=${pino?.hidden} sempreTopo=${estadoEmMemoria.sidechatAlwaysOnTop === true} itemChecked=${item?.getAttribute('aria-checked')} itemHidden=${item?.hidden} chipTexto=${chip?.textContent ?? '<ausente>'} chipHidden=${chip?.hidden} chipDisplay=${chip ? getComputedStyle(chip).display : '<ausente>'} cabecaLargura=${cabeca?.clientWidth}`);
+      registrarReal('sidechatSoltar', `sonda solta: sempreTopo=${estadoEmMemoria.sidechatAlwaysOnTop === true} ligado=${item?.getAttribute('aria-pressed')} itemHidden=${item?.hidden} chipTexto=${chip?.textContent ?? '<ausente>'} chipHidden=${chip?.hidden} chipDisplay=${chip ? getComputedStyle(chip).display : '<ausente>'} cabecaLargura=${cabeca?.clientWidth}`);
     };
     sondarSoltado();
     /* INICIO-HARNESS-PROVA */
     const modoSoltado = await invoke('casca_lado_prova').catch(() => '');
     if (modoSoltado === 'detach') {
-      document.querySelector('#sidechat-more')?.click();
-      await new Promise((resolver) => setTimeout(resolver, 900));
       document.querySelector('#sidechat-always-on-top')?.click();
       await new Promise((resolver) => setTimeout(resolver, 1600));
       registrarReal('sidechatSoltar', 'clique sempre-no-topo (desligar) feito');
@@ -10345,10 +10317,6 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       document.querySelector('#sidechat-always-on-top')?.click();
       await new Promise((resolver) => setTimeout(resolver, 1600));
       registrarReal('sidechatSoltar', 'clique sempre-no-topo (religar) feito');
-      sondarSoltado();
-      const pop = document.querySelector('#sidechat-more-pop');
-      if (pop instanceof HTMLElement && !pop.hidden) document.querySelector('#sidechat-more')?.click();
-      await new Promise((resolver) => setTimeout(resolver, 600));
       sondarSoltado();
     }
     /* FIM-HARNESS-PROVA */
@@ -10657,7 +10625,7 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
 
 function marcarArrastoBarra() {
   if (typeof document === 'undefined') return;
-  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head').forEach((el) => {
+  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head, .sidechat-window .sidechat-head, .sidechat-window .sidechat-head-title').forEach((el) => {
     el.setAttribute('data-tauri-drag-region', '');
   });
 }
@@ -10821,7 +10789,7 @@ function posicionarLuzes() {
 }
 
 function ligarLuzesMac() {
-  if (plataformaAtual() !== 'darwin' || !document.body || document.body.classList.contains('mac-lights')) return;
+  if (ehLateralSoltado || plataformaAtual() !== 'darwin' || !document.body || document.body.classList.contains('mac-lights')) return;
   document.body.classList.add('mac-lights');
   marcarArrastoBarra();
   posicionarLuzes();

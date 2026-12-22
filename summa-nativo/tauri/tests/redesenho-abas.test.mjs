@@ -89,3 +89,10 @@ test('`tabs` torto não derruba a carga', () => {
   assert.equal(sanitizeTabs({order: 'x'}), null);
   assert.deepEqual(sanitizeTabs({order: [1, null, 'pdf:', 'plan'], active: 'plan', beside: 1}), {order: ['plan'], active: 'plan', beside: false});
 });
+
+test('a conversa lateral aberta na 1.5.3 vira aba atrás; quem já tem abas não ganha outra', () => {
+  const migrado = restoreTabs({pdfs: [pdf(A)], sidechat: true});
+  assert.deepEqual([migrado.order, migrado.active], [[pdfTabId(A), 'sidechat'], pdfTabId(A)]);
+  const tabs = {order: [pdfTabId(A)], active: pdfTabId(A), beside: false};
+  assert.deepEqual(restoreTabs({pdfs: [pdf(A)], tabs, sidechat: true}).order, [pdfTabId(A)]);
+});

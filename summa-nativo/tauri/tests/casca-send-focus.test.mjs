@@ -277,7 +277,6 @@ test('#sidechat-send segue o mesmo padrão da 1.5.3 e recebe o mesmo foco no mou
   assert.ok(sidechat.includes('sendEl.disabled=state.unavailable||state.busy||state.uncertain||!hasText;'),
     'fiel: paintSend desabilita #sidechat-send no envio (rascunho esvazia)');
   assert.ok(sidechat.includes('sendEl.disabled=true;'), 'fiel: renderUnavailable também desabilita #sidechat-send');
-  assert.ok(css.includes(':is(#send,#sidechat-send)'), 'fiel: CSS compartilha os dois botões de envio');
 });
 
 test('botão direito, não principal, desabilitado, fora dos botões, Ctrl+click e já focado não focam', async () => {

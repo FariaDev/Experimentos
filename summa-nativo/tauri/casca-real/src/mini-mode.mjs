@@ -22,16 +22,18 @@ import {isChatFull, setChatFull} from './chat/chat-full.mjs';
 
 /**
  * O liga/desliga do modo mini, sem DOM.
- * @param {{host: (request: {on?: boolean, alwaysOnTop?: boolean}) => Promise<{on: boolean, alwaysOnTop: boolean}>,
+ * @param {{host: (request: {on?: boolean, alwaysOnTop?: boolean, height?: number}) => Promise<{on: boolean, alwaysOnTop: boolean}>,
  *   chatFull: {get: () => boolean, set: (value: boolean) => unknown}, expandTutor?: () => void, prepare?: () => void, onChange?: () => void}} deps
  *   `host`: a janela (o canal `mini-mode`); `chatFull`: o chat na tela inteira; `expandTutor`: reabre a coluna recolhida; `prepare`: fecha menus abertos; `onChange`: repinta
- * @returns {{isOn: () => boolean, pinned: () => boolean, enter: () => Promise<boolean>, leave: () => Promise<boolean>, toggle: () => Promise<boolean>, togglePin: () => Promise<boolean>}}
+ * @returns {{isOn: () => boolean, pinned: () => boolean, enter: () => Promise<boolean>, leave: () => Promise<boolean>, toggle: () => Promise<boolean>, togglePin: () => Promise<boolean>,
+ *   folded: () => boolean, fold: (height: number) => Promise<boolean>}}
  * @example const flow = createMiniFlow({host: window.desk.miniMode, chatFull: {get: isChatFull, set: setChatFull}}); await flow.enter();
  */
 export function createMiniFlow({host, chatFull, expandTutor = () => {}, prepare = () => {}, onChange = () => {}}) {
   let on = false;
   let wasFull = false;
   let pinned = true;
+  let folded = false;
   /** @type {Promise<boolean> | null} */
   let running = null;
 
@@ -61,6 +63,7 @@ export function createMiniFlow({host, chatFull, expandTutor = () => {}, prepare 
     prepare();
     await host({on: false});
     on = false;
+    folded = false;
     chatFull.set(wasFull);
     onChange();
     return false;
@@ -79,6 +82,21 @@ export function createMiniFlow({host, chatFull, expandTutor = () => {}, prepare 
     enter: () => (on ? Promise.resolve(true) : serial(runEnter)),
     leave: () => (on ? serial(runLeave) : Promise.resolve(false)),
     toggle() { return on ? this.leave() : this.enter(); },
+    folded: () => folded,
+    /** Recolhe a conversa: a janela fica com `height`; 0 a devolve. */
+    async fold(height) {
+      if (!on) return false;
+      folded = height > 0;
+      onChange();
+      try {
+        await host({height});
+      } catch (error) {
+        folded = !folded;
+        onChange();
+        throw error;
+      }
+      return folded;
+    },
     async togglePin() {
       const state = await host({alwaysOnTop: !pinned});
       pinned = state?.alwaysOnTop !== false;
@@ -118,10 +136,8 @@ const courseName = () => textOf('#course-tabs .here span:not(.subject-initial)')
 function paintTitle() {
   if (!header) return;
   const title = header.querySelector('.mini-title-text');
-  const course = header.querySelector('.mini-course');
   const name = textOf('#session-title .session-title-text');
   if (title) title.textContent = name;
-  if (course) course.textContent = courseName();
   header.querySelector('.mini-title')?.setAttribute('title', [name, courseName()].filter(Boolean).join(' · '));
 }
 
@@ -134,12 +150,26 @@ function paintLabels() {
   const back = /** @type {HTMLElement} */ (header.querySelector('#mini-back'));
   back.title = t('mini.back');
   back.setAttribute('aria-label', t('mini.back'));
+  const fold = /** @type {HTMLElement} */ (header.querySelector('#mini-fold'));
+  const label = t(flow.folded() ? 'mini.unfold' : 'mini.fold');
+  fold.title = label;
+  fold.setAttribute('aria-label', label);
+  fold.setAttribute('aria-expanded', String(!flow.folded()));
 }
 
 function paint() {
   document.body.classList.toggle('mini-mode', flow?.isOn() === true);
+  document.body.classList.toggle('mini-folded', flow?.folded() === true);
   paintTitle();
   paintLabels();
+}
+
+/** Recolhida, a janela mede o cabeçalho e a caixa; aberta, volta ao que era. */
+function toggleFold() {
+  if (!flow) return;
+  const composer = document.querySelector('#composer');
+  const height = flow.folded() ? 0 : Math.ceil((header?.offsetHeight || 0) + (composer?.getBoundingClientRect().height || 0));
+  flow.fold(height).catch(fail);
 }
 
 /** @returns {HTMLElement} o cabeçalho mini: título, alfinete e "Voltar à Mesa" (o CSS o mostra só no modo) */
@@ -150,9 +180,7 @@ function buildHeader() {
   title.className = 'mini-title';
   const text = document.createElement('span');
   text.className = 'mini-title-text';
-  const course = document.createElement('small');
-  course.className = 'mini-course';
-  title.append(text, course);
+  title.append(text);
   const pin = document.createElement('button');
   pin.type = 'button';
   pin.id = 'mini-pin';
@@ -163,8 +191,14 @@ function buildHeader() {
   back.id = 'mini-back';
   back.className = 'icon-btn';
   back.innerHTML = icon('maximize2');
-  el.append(title, pin, back);
+  const fold = document.createElement('button');
+  fold.type = 'button';
+  fold.id = 'mini-fold';
+  fold.className = 'icon-btn';
+  fold.innerHTML = icon('chevronDown');
+  el.append(title, pin, fold, back);
   pin.addEventListener('click', () => { flow?.togglePin().catch(fail); });
+  fold.addEventListener('click', toggleFold);
   back.addEventListener('click', () => { void toggleMiniMode(); });
   return el;
 }

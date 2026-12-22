@@ -112,6 +112,15 @@
    "tutor/tutor-header.mjs",
    "tutor/tutor-prefs.mjs",
    "tutor/tutor.css"
+  ],
+  "8 conversa à parte": [
+   "composer/composer-align.mjs",
+   "sidechat/sidechat-context.mjs",
+   "sidechat/sidechat-detach.mjs",
+   "sidechat/sidechat-message-view.mjs",
+   "sidechat/sidechat-tab.mjs",
+   "sidechat/sidechat.mjs",
+   "study/study-result-destination.mjs"
   ]
  }
 }

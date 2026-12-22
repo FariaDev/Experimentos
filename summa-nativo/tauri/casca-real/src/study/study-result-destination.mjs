@@ -6,7 +6,6 @@
 import {toast} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {selectTab,closeLivrosTab} from '../header-tabs.mjs';
-import {selectTab as selectSupportTab} from '../support.mjs';
 import {openSavedSidechat,revealSidechatMessage} from '../sidechat/sidechat-loader.mjs';
 import {openPdfNotes} from '../pdf/pdf-notes-loader.mjs';
 import {openRef} from '../nav-loader.mjs';
@@ -27,7 +26,7 @@ export async function openStudyDestination(destination,hit,sidechat,{annotate=fa
  closeLivrosTab();
  /* #183: o lateral também abre na fala encontrada, como o principal. */
  if(destination.kind==='sidechat'){
-  selectSupportTab('chat');await openSavedSidechat(sidechat);await afterHistoryLayout();
+  selectTab('sidechat');await openSavedSidechat(sidechat);await afterHistoryLayout();
   revealSidechatMessage(destination.messageIndex??hit?.messageIndex,hit?.snippet);return true;
  }
  if(destination.kind==='note'){

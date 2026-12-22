@@ -77,6 +77,8 @@
     Texto de status usa as versões -text, que passam AA em --bg, --surface e
     --side; tests/contrast.test.mjs confere. O erro é o rosa aprovado do
     Carbon r2 (docs/design/DECISOES.md, 2026-11-11). */
+ /* As quatro notas: revisão do Caderno e correção da prova. */
+ --grade-missed:light-dark(#ad1f2d,#f29a9c);--grade-hard:light-dark(#7d5200,#e9bd62);--grade-good:light-dark(#1a6b46,#84cba6);--grade-easy:light-dark(#1c5a9e,#8dbcf0);
  --danger-text:light-dark(#bd1c67,#e78eaa);
  --success-text:light-dark(#166e31,#42be65);
  --warn-text:light-dark(#9a5508,#fbbf24);
@@ -129,7 +131,7 @@
     de mensagem; --r-round é círculo ou pílula. As folhas não escrevem px. */
  --r-xs:6px;--r-inner:8px;--r-sm:10px;--r-seg:11px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-toast:24px;--r-round:999px;
  /* Tipografia: nenhum texto abaixo de 13px. */
- --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-display:30px;
+ --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-title:26px;--fs-display:30px;--fs-hero:32px;
  /* Espaçamento (ritmo de 2px; a escala de 4 a 24 cobre o dia a dia) */
  --space-hairline:1px;--space-0:2px;--space-1:4px;--space-2:6px;--space-3:8px;--space-4:10px;--space-5:12px;--space-6:16px;--space-7:24px;
  /* Interruptor: 34×20 com contorno de 1,5px e bolinha de 11px a 3px da borda. */

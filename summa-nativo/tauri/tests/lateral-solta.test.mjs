@@ -60,7 +60,7 @@ test('mandar ao tutor escreve no campo da principal, com citação, foco e aviso
   await espera(900);
   assert.deepEqual(registros, []);
   assert.equal(evento.parado, true, 'o renderer da lateral não escreve no campo escondido dela');
-  assert.equal(campo.value, 'já escrito\n\nDo chat lateral:\n> linha 1\n>\n> linha 2\n\n');
+  assert.equal(campo.value, 'já escrito\n\nDa conversa à parte:\n> linha 1\n>\n> linha 2\n\n');
   assert.equal(campo.focos, 1);
   assert.deepEqual(campo.selecao, [campo.value.length, campo.value.length]);
   assert.equal(avisos.textContent, 'A resposta está no rascunho do tutor, como citação. Revise e envie.');
@@ -197,15 +197,15 @@ test('tema, acento, densidade e idioma da principal chegam à janela solta', () 
   assert.deepEqual(idiomas, ['en'], 'o idioma só troca quando muda');
 });
 
-test('na janela solta, "Como funciona", × e os avisos viram pedidos à principal', () => {
+test('na janela solta, "Como funciona", Trazer de volta e os avisos viram pedidos à principal', () => {
   /** @type {any[]} */
   const pedidos = [];
   const pedir = async (/** @type {string} */ acao, /** @type {any} */ dados) => { pedidos.push([acao, dados]); };
   const guia = clique({'#sidechat [data-open-guide]': {dataset: {openGuide: 'lateral'}}});
-  const fechar = clique({'#sidechat-close': {}});
+  const voltar = clique({'#sidechat-return': {}});
   const outro = clique({});
-  for (const evento of [guia, fechar, outro]) tratarCliqueDaLateralSolta(evento, pedir, () => {});
-  assert.deepEqual([guia.parado, fechar.parado, outro.parado], [true, true, false]);
+  for (const evento of [guia, voltar, outro]) tratarCliqueDaLateralSolta(evento, pedir, () => {});
+  assert.deepEqual([guia.parado, voltar.parado, outro.parado], [true, true, false]);
 
   const original = globalThis.MutationObserver;
   /** @type {any} */
@@ -213,7 +213,7 @@ test('na janela solta, "Como funciona", × e os avisos viram pedidos à principa
   globalThis.MutationObserver = /** @type {any} */ (class { constructor(/** @type {any} */ fn) { mudou = fn; } observe() {} });
   try { repassarAvisosDaLateral(/** @type {any} */ ({}), pedir, () => {}); } finally { globalThis.MutationObserver = original; }
   mudou([{addedNodes: [{textContent: 'Contexto atualizado'}, {textContent: ' '}]}]);
-  assert.deepEqual(pedidos, [['guia', {secao: 'lateral'}], ['fechar', undefined], ['aviso', {texto: 'Contexto atualizado'}]]);
+  assert.deepEqual(pedidos, [['guia', {secao: 'lateral'}], ['voltar', undefined], ['aviso', {texto: 'Contexto atualizado'}]]);
 });
 
 test('com a janela solta, cada ferramenta do tutor é executada uma vez, na janela certa', async () => {

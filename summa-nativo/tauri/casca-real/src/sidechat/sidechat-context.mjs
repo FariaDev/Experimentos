@@ -10,11 +10,11 @@ import {h} from './sidechat-message-view.mjs';
 
 /**
  * Cria o desenho e a atualização do popover de contexto do chat lateral.
- * @param {{state:{id:string,context:Record<string, any>|null,messages:Record<string, any>[],cards:Record<string, any>[]},api:()=>any,currentRefs:()=>Record<string, any>[],normalizeMessage:(raw:unknown)=>object|null,paintScope:()=>void,root:()=>HTMLElement|null,pop:()=>HTMLElement|null}} deps
+ * @param {{state:{id:string,context:Record<string, any>|null,messages:Record<string, any>[],cards:Record<string, any>[]},api:()=>any,currentRefs:()=>Record<string, any>[],normalizeMessage:(raw:unknown)=>object|null,root:()=>HTMLElement|null,pop:()=>HTMLElement|null}} deps
  * @returns {{refsLabel:(refs:unknown)=>string,paintContextPop:()=>void,toggleContextPop:()=>void,hideContextPop:()=>void,refreshContext:()=>Promise<void>}}
- * @example const context=createSidechatContext({state,api:()=>window.desk,currentRefs:()=>[],normalizeMessage:(raw)=>raw,paintScope(){},root:()=>null,pop:()=>null});
+ * @example const context=createSidechatContext({state,api:()=>window.desk,currentRefs:()=>[],normalizeMessage:(raw)=>raw,root:()=>null,pop:()=>null});
  */
-export function createSidechatContext({state,api,currentRefs,normalizeMessage,paintScope,root,pop}){
+export function createSidechatContext({state,api,currentRefs,normalizeMessage,root,pop}){
  function refsLabel(refs){
   const list=Array.isArray(refs)?refs:[];
   if(!list.length)return uiT('sidechat.refs.none');
@@ -68,7 +68,6 @@ export function createSidechatContext({state,api,currentRefs,normalizeMessage,pa
    if(Array.isArray(payload?.messages)&&payload.messages.length&&!state.messages.length)state.messages=payload.messages.map(normalizeMessage).filter(message=>message&&String(message.text||'').trim());
    if(Array.isArray(payload?.cards))state.cards=payload.cards.filter(card=>card&&typeof card.id==='string');
    paintContextPop();
-   paintScope();
    const context=state.context||{};
    toast(uiMessage('toast.contextUpdated',{refs:refsLabel(context.refs)}));
   }catch(error){

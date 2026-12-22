@@ -5,8 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {visibleRefs, refGoes, flipRef, clearRefs, chosenChatWidth} from '../casca-real/src/tutor/tutor-prefs.mjs';
+import {composerHeightToSave} from '../casca-real/src/composer/composer-resize.mjs';
+import {normalizarEstadoAoGravar} from '../casca-real/estado-shim.mjs';
 import {sessionContextLine} from '../casca-real/src/session-context.mjs';
-import {composerHeightLimits, clampComposerHeight} from '../casca-real/src/composer/composer-height.mjs';
+import {composerHeightLimits, clampComposerHeight, chosenComposerHeight} from '../casca-real/src/composer/composer-height.mjs';
 
 const ler = (/** @type {string} */ rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -37,6 +39,17 @@ test('a caixa começa em uma linha e respeita a altura que a pessoa salvou', () 
   const fatos = {lineHeight: 24, columnHeight: 600};
   assert.equal(composerHeightLimits(fatos).default, 24);
   assert.equal(clampComposerHeight(96, fatos), 96);
+});
+
+test('a altura da caixa só é guardada quando a pessoa ajusta', () => {
+  assert.equal(composerHeightToSave({style: {height: ''}}), null, 'cresceu com o texto');
+  assert.equal(composerHeightToSave({style: {height: '96px'}}), 96);
+  assert.equal(chosenComposerHeight(72, 15), null, 'três linhas da 1.5.3 com letra de 15');
+  assert.equal(chosenComposerHeight(67, 14), null);
+  assert.equal(chosenComposerHeight(120, 15), 120);
+  const atual = {composerHeight: 96};
+  assert.equal(normalizarEstadoAoGravar(atual, {composerHeight: null}).composerHeight, undefined, 'voltou ao padrão');
+  assert.equal(normalizarEstadoAoGravar(atual, {}).composerHeight, 96);
 });
 
 test('caixa: Conferir na fileira, um id de cada, e todo item do clipe com ação', () => {

@@ -17,7 +17,6 @@
    topo: no modo de rolagem da coluna (janela baixa) o cabeçalho continua à
    vista e os menus, ancorados nele, andam juntos. */
 .chat-top{position:sticky;top:0;z-index:6;flex:none;background:var(--side)}
-.sidechat-head{display:flex;align-items:center;column-gap:var(--space-2);flex-wrap:nowrap;flex:none;background:var(--side)}
 /* Uma linha só, como as barras dos leitores ao lado: com o contexto dentro da
    barra o cabeçalho tinha 57px contra os 40px delas, e a borda de baixo do
    tutor ficava 17px abaixo da do Enunciado. A padding e a altura vêm da regra
@@ -27,8 +26,8 @@
  flex:none;background:var(--side);container-type:inline-size;container-name:tutor-head;
 }
 .chat-head-actions{grid-column:2;grid-row:1;align-self:center}
-.chat-head button,.sidechat-head button{border:0;background:transparent;box-shadow:none}
-.chat-head .icon-btn:hover,.sidechat-head .icon-btn:hover{background:var(--hover)}
+:is(.chat-head,.sidechat-head) button{border:0;background:transparent;box-shadow:none}
+.chat-head .icon-btn:hover{background:var(--hover)}
 .chat-head .session-title{
  display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);min-width:0;
  height:auto;min-height:24px;padding:0 var(--space-2);color:var(--fg);font-size:var(--fs-lg);font-weight:600;text-align:left;
@@ -39,7 +38,7 @@
 .chat-head .session-title[aria-expanded="true"]{background:var(--selected)}
 .session-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .session-title .icon{flex:none;color:var(--faint)}
-.chat-head-actions,.sidechat-head-actions{display:flex;align-items:center;gap:var(--space-1);flex:none;margin-right:calc(var(--bar-end) - var(--pad))}
+.chat-head-actions{display:flex;align-items:center;gap:var(--space-1);flex:none;margin-right:calc(var(--bar-end) - var(--pad))}
 #chat>#ctx-meter,#chat>#auto-compact{display:none}
 /* Menus do cabeçalho (sessão nova e mais opções): mesma forma do `.pdf-more-pop`. */
 .chat-pop{

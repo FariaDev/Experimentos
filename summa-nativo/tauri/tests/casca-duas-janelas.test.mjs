@@ -253,7 +253,7 @@ test('trocar de matéria na principal leva a lateral solta junto, com o estado j
   } finally { delete alvo.addEventListener; }
 });
 
-test('aviso, peça, guia e × da lateral solta agem na principal', async () => {
+test('aviso, peça, guia e a volta da lateral solta agem na principal', async () => {
   const mesa = new Mesa({courseId: 'curso-b1'});
   const principal = await mesa.abrir('principal', 'acoes-principal');
   const alvo = /** @type {any} */ (globalThis);
@@ -266,8 +266,7 @@ test('aviso, peça, guia e × da lateral solta agem na principal', async () => {
   alvo.document = {
     createElement: () => ({dataset: {}, remove() {}, click() { feitos.push(['guia', this.dataset.openGuide]); }}),
     body: {append() {}},
-    querySelector: (/** @type {string} */ seletor) => (seletor === '#sidechat' ? {hidden: true}
-      : seletor === '#sidechat-toggle' ? {click: () => feitos.push(['painel reaberto'])} : null),
+    querySelector: () => null,
     querySelectorAll: () => [],
   };
   try {
@@ -276,14 +275,14 @@ test('aviso, peça, guia e × da lateral solta agem na principal', async () => {
     await pedirAPrincipal(mesa, principal, 'guia', {secao: 'lateral'});
     assert.deepEqual(feitos.splice(0), [['aviso', 'pronto'], ['quadro-goto-piece', {pecaId: 'act-1', passo: 3}], ['guia', 'lateral']]);
 
-    await pedirAPrincipal(mesa, principal, 'fechar');
+    await pedirAPrincipal(mesa, principal, 'voltar');
     assert.equal(contar(principal, 'casca_sidechat_fechar'), 1);
     await mesa.emitir('casca-sidechat-fechou', undefined);
     await principal.usar(() => espera());
-    assert.deepEqual(feitos.splice(0).map(([nome]) => nome), ['relido'], '× fecha sem reabrir o painel');
+    assert.deepEqual(feitos.splice(0), [['relido', 'string'], ['desk-sidechat-open', {behind: false}]], 'trazer de volta abre a aba');
     await mesa.emitir('casca-sidechat-fechou', undefined);
     await principal.usar(() => espera());
-    assert.deepEqual(feitos.map(([nome]) => nome), ['relido', 'painel reaberto'], 'trazer de volta reabre');
+    assert.deepEqual(feitos, [['relido', 'string'], ['desk-sidechat-open', {behind: true}]], 'fechar pelo sistema deixa a aba atrás');
   } finally {
     Object.assign(ajudantes, {mostrarAviso, mostrarLateralSalvo});
     delete alvo.document;
@@ -297,8 +296,8 @@ test('fechar a Mesa com a lateral solta a traz solta na próxima abertura', asyn
   let prontos = [];
   alvo.addEventListener = (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { if (tipo === 'desk-layout-ready') prontos.push(fn); };
   let painelAberto = false;
-  alvo.document = {addEventListener() {}, querySelectorAll: () => [], querySelector: (/** @type {string} */ seletor) => (
-    seletor === '#sidechat:not([hidden]) #sidechat-close' && painelAberto ? {click: () => { painelAberto = false; }} : null)};
+  alvo.document = {addEventListener() {}, querySelectorAll: () => [], querySelector: () => null};
+  alvo.dispatchEvent = (/** @type {Event} */ evento) => { if (evento.type === 'desk-sidechat-close') painelAberto = false; return true; };
   try {
     const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true});
     const principal = await mesa.abrir('principal', 'reabrir-1');
@@ -317,7 +316,7 @@ test('fechar a Mesa com a lateral solta a traz solta na próxima abertura', asyn
     const semLateral = await outra.abrir('principal', 'reabrir-2');
     await semLateral.usar(() => prontos.forEach((fn) => fn()));
     assert.equal(contar(semLateral, 'casca_sidechat_soltar'), 0);
-  } finally { delete alvo.addEventListener; delete alvo.document; }
+  } finally { delete alvo.addEventListener; delete alvo.document; delete alvo.dispatchEvent; }
 });
 
 /** O servidor do tutor, só com o que o chat lateral pede. @param {any} args */

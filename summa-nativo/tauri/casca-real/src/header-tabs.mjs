@@ -16,6 +16,7 @@ import {FREE_COURSE_ID} from './study/free-names.mjs';
 import {tempoMark} from './startup-marks.mjs';
 import {paintSubject,subjectFigure} from './subject.mjs';
 import {connectTabs} from './tabs.mjs';
+import {initSidechatTab} from './sidechat/sidechat-tab.mjs';
 
 /* Abas de matéria e menus Estudar/Ajustes (#43 fase 2: saiu do main.mjs). As
    ações dos itens moram no main e entram por `initHeaderTabs`. */
@@ -77,19 +78,20 @@ window.addEventListener('desk-review-summary',event=>{
 function activeTabId(){return estanteAberta()?LIVROS_TAB_ID:S.reviewActive?'review':(S.currentCourseId||'');}
 /* O Plano e as Configurações ocupam a folha como o Caderno (redesenho, fatia 4).
    `S.stagePanel` diz qual dos dois está à vista; os nós são do index. */
-const STAGE_PANELS={plan:'#study-plan-pop',settings:'#settings-dialog'};
+const STAGE_PANELS={plan:'#study-plan-pop',settings:'#settings-dialog',sidechat:'#sidechat-stage'};
 function paintStagePanel(id){
+ if(id===(S.stagePanel||''))return;
  S.stagePanel=id;
  for(const [panel,selector] of Object.entries(STAGE_PANELS)){const el=$(selector);if(el)el.hidden=panel!==id;}
  $('#stage')?.classList.toggle('panel',!!id);
+ window.dispatchEvent(new CustomEvent('desk-stage-panel',{detail:{id}}));
 }
 /** Põe o Plano ou as Configurações na folha.
- * @param {'plan'|'settings'} id @returns {void} @example showStagePanel('plan') */
+ * @param {'plan'|'settings'|'sidechat'} id @returns {void} @example showStagePanel('plan') */
 export function showStagePanel(id){
  if(S.stagePanel===id)return;
  leaveTools();
  paintStagePanel(id);
- window.dispatchEvent(new CustomEvent('desk-stage-panel',{detail:{id}}));
  markCourseTab(id);
 }
 /** A ferramenta que está na folha; '' com os PDFs à vista. @returns {string} */
@@ -181,7 +183,7 @@ function tabVisible(id){return tabShown(S.appConfig.desk,id,courseTabsOnly(tabsC
 function selectTab(id,target=''){
  if(!id||!tabVisible(id))return;tempoMark('summa:tab-request',String(id));
  if(id==='settings'){headerActions.openSettings();return;}
- if(id==='plan'){showStagePanel('plan');return;}
+ if(id==='plan'||id==='sidechat'){showStagePanel(id);return;}
  if(id===LIVROS_TAB_ID){
   if(!estanteAberta()){leaveTools();abrirEstante();markCourseTab(id);}
   return;
@@ -325,6 +327,7 @@ function initHeaderTabs({openSettings,closeSettings,syncPaletteField,menu}){
  });
  window.addEventListener('desk-tabs-lock',()=>renderTabsView());
  initStudyPlanView(()=>selectTab('plan'));
+ initSidechatTab(selectTab);
  connectTabs({open:selectTab,leaveTool:leaveToolTab,activeTool,closeSettings});
  initTitleBar({doc:document,desk:/** @type {any} */ (window).desk,label:()=>t('chrome.appMenu'),languageEvent:LANGUAGE_EVENT});
 }

@@ -24,7 +24,7 @@ import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** Quantos PDFs o menu + mostra antes do "Ver todos". */
 const ADD_MENU_PDFS = 6;
-const TOOL_ICON = {review: 'book', geogebra: 'graph', '/livros': 'bookshelf', plan: 'listChecks', settings: 'settings'};
+const TOOL_ICON = {review: 'book', geogebra: 'graph', '/livros': 'bookshelf', plan: 'listChecks', settings: 'settings', sidechat: 'messageSquare'};
 
 /** @type {{order: string[], focus: number}} */
 const strip = {order: [], focus: 0};
@@ -158,6 +158,14 @@ export function activateTab(id) {
 /* Na Livre, material e peça não fecham: fechar daria a impressão de apagar. */
 const closable = (/** @type {string} */ id) => isToolTab(id) || (!free && !!tabPdfPath(id));
 
+/** Põe a ferramenta na tira sem abrir. @param {string} id @returns {void} @example keepTab('sidechat') */
+export function keepTab(id) {
+  if (strip.order.includes(id)) return;
+  strip.order.push(id);
+  paintTabs();
+  save();
+}
+
 /** @param {string} id @returns {Promise<void>} @example await closeTab('review') */
 export async function closeTab(id) {
   const at = strip.order.indexOf(id);
@@ -218,7 +226,7 @@ function faceOf(id) {
     return {name: name.replace(/\.pdf$/i, ''), icon: ''};
   }
   if (isToolTab(id)) {
-    const names = {review: t('tabs.review'), geogebra: 'GeoGebra', '/livros': t('tabs.livros'), plan: t('plan.trigger'), settings: t('chrome.settings')};
+    const names = {review: t('tabs.review'), geogebra: 'GeoGebra', '/livros': t('tabs.livros'), plan: t('plan.trigger'), settings: t('chrome.settings'), sidechat: t('sidechat.tab')};
     return {name: names[id], icon: TOOL_ICON[id]};
   }
   return {name: free?.pieces.find((piece) => piece.id === id)?.name || '', icon: 'layers'};
@@ -278,6 +286,7 @@ export function paintTabs() {
     if (focused) (current ?? list).querySelector('.tab-open')?.focus();
     current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
     markCut(list);
+    window.dispatchEvent(new Event('desk-tabs-painted'));
   }
   const pair = $('#tabs-beside');
   if (pair) {
@@ -445,10 +454,7 @@ export function connectTabs(actions) {
   wireAddMenu();
   window.addEventListener('desk-tab-marked', (event) => {
     const {id} = /** @type {CustomEvent<{id: string}>} */ (event).detail ?? {id: ''};
-    if (isToolTab(id) && !strip.order.includes(id)) {
-      strip.order.push(id);
-      save();
-    }
+    if (isToolTab(id)) keepTab(id);
     paintTabs();
   });
   window.addEventListener('desk-support-changed', paintTabs);

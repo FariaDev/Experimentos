@@ -3,16 +3,22 @@ import {$,S,toast,loadCourse,layoutSnapshot} from '../state.mjs';
 import {t,text as translated} from '../ui-text.mjs';
 import {displayFreeTitle} from './free-names.mjs';
 import {FREE_COURSE_ID,FREE_DIALOGS,freeState,hasOpenPdf,isFreeData,mainOf,refsOf,workspaceOf} from './free-study-base.mjs';
-import {setFreeTabs} from '../tabs.mjs';
+import {setFreeTabs,tabsSnapshot} from '../tabs.mjs';
+import {setChatFull} from '../chat/chat-full.mjs';
 import {loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/quadro-pieces.mjs';
 
 /* Aba Livre — o cabeçalho da sessão (materiais, vazio orientado), a chegada
    dos dados do host com guarda de geração e os avisos dos diálogos.
    Saiu de free-study.mjs na #43 fase 2. */
 
-function setEmpty(empty){
- mainOf()?.classList.toggle('free-empty',!!empty);
- refsOf()?.classList.toggle('free-empty',!!empty);
+/* Sem nada aberto (nem material, nem aba de ferramenta), o tutor ocupa a tela.
+   Só a virada mexe na tela inteira: quem sair dela à mão fica fora. */
+let blank=false;
+function setBlank(next){
+ if(next===blank)return;
+ blank=next;
+ document.body.classList.toggle('free-blank',blank);
+ setChatFull(blank);
 }
 function paint(data){
  let free=isFreeData(data);
@@ -32,7 +38,7 @@ function paint(data){
  if(!free){
   setFreeTabs(null);
   if(piece){loadQuadroPieces('',schedulePaint);paintQuadroPieces(piece,'');}
-  setEmpty(false);
+  setBlank(false);
   return;
  }
  const workspace=workspaceOf(data)||{};
@@ -52,7 +58,7 @@ function paint(data){
   selectQuadroPiece(id);
   schedulePaint();
  }});
- setEmpty(!materials.length&&!quadro.tabs.length&&!hasOpenPdf());
+ setBlank(!materials.length&&!quadro.tabs.length&&!hasOpenPdf()&&!tabsSnapshot().order.length);
 }
 /* O `loadCourse` avisa o chrome antes de terminar de carregar os PDFs (os
    caminhos entram logo depois, no mesmo tick): repintar no próximo frame pega o
@@ -118,7 +124,7 @@ function setDialogBusy(selector,busy){
  for(const field of dialog.querySelectorAll('input,textarea,select,button'))field.disabled=!!busy;
 }
 function setBarBusy(busy){
- for(const selector of ['#free-open-pdf','#free-generate-pdf','#free-promote','#free-empty-open','#free-tutor-pdf','#free-empty-tutor','#free-empty-promote','#free-pdf-verify','#free-add-material','#study-tutor-pdf']){
+ for(const selector of ['#free-open-pdf','#free-generate-pdf','#free-promote','#free-empty-open','#free-tutor-pdf','#free-empty-tutor','#free-pdf-verify','#free-add-material','#study-tutor-pdf']){
   const button=$(selector);
   if(button)button.disabled=!!busy;
  }
@@ -160,5 +166,7 @@ function assistantSources(){
  }
  return out;
 }
+
+window.addEventListener('desk-tabs-painted',schedulePaint);
 
 export {connectPdfDialog,paint,schedulePaint,receive,applyData,flushState,setDialogBusy,setBarBusy,notice,assistantSources};

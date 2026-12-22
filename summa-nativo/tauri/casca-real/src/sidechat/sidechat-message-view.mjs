@@ -1,6 +1,7 @@
 // @ts-check
 import {toast} from '../state.mjs';
 import {icon} from '../../icons.mjs';
+import {thinkingMarkMarkup} from '../thinking-mark.mjs';
 import {copiedMark,flashMark} from '../icon-motion.mjs';
 import {insertMainDraft} from '../chat/chat.mjs';
 import {bendList} from '../chat/chat-assets.mjs';
@@ -146,16 +147,18 @@ export function sidechatMessageCard(message,engineLabel){
     sem reenviar sozinho; a ação fica em ícone, como no principal. */
  if(failed)actions.append(actionButton('msg-retry sidechat-retry',uiT('sidechat.retry'),uiT('sidechat.retry'),'rotateCcw'));
  if(!failed&&message.role==='assistant'&&String(message.text||'').trim()){
-  /* Ação só do lateral, no mesmo grupo de ícones do componente do tutor. */
-  actions.append(actionButton('sidechat-to-main',uiT('sidechat.toMain'),uiT('sidechat.toMainTitle'),'textQuote'));
+  actions.append(h('button',{type:'button',class:'sidechat-to-main link-strong',title:uiT('sidechat.toMainTitle'),text:uiT('sidechat.toMain')}));
  }
  return card;
 }
-/* Cartão ao vivo: mesmo componente, com os três pontos no lugar do corpo e
+/* Cartão ao vivo: mesmo componente, com "Pensando…" no lugar do corpo e
    sem ações — a resposta ainda está mudando (como no stream do principal). */
 export function sidechatLiveCard(engineLabel){
  const {card,body}=buildCard('assistant',engineLabel,false);
- body.append(h('span',{class:'sidechat-thinking','aria-hidden':'true'},h('span'),h('span'),h('span')));
+ const thinking=h('span',{class:'sidechat-thinking'}),mark=h('span',{class:'work-mark','data-lamp':'thinking','aria-hidden':'true'});
+ mark.innerHTML=thinkingMarkMarkup();
+ thinking.append(mark,uiT('work.live.thinking'));
+ body.append(thinking);
  card.classList.add('live');
  card.setAttribute('aria-busy','true');
  card.querySelector('.message-actions')?.remove();

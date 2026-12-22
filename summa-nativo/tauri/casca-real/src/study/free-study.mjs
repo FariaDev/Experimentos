@@ -1,4 +1,5 @@
 // @ts-check
+import {selectTab} from '../header-tabs.mjs';
 import {$,S,toast,reconnectAfterBridgeStop,labelBtn} from '../state.mjs';
 import {send} from '../chat/chat.mjs';
 import {createModelPanel} from '../material-models-ui.mjs';
@@ -288,11 +289,11 @@ function paintBarLabels(){
  labelBtn($('#free-open-pdf'),'plus',t('free.openPdf'));
  labelBtn($('#free-tutor-pdf'),'filePen',t('free.bar.tutorPdf'));
  labelBtn($('#free-add-material'),'upload',t('free.addMaterial'));
- labelBtn($('#free-empty-tutor'),'filePen',t('free.bar.tutorPdf'));
- labelBtn($('#free-empty-promote'),'book',t('free.promote'));
+ labelBtn($('#free-empty-tutor'),'plus',t('free.empty.create'));
+ labelBtn($('#free-empty-ggb'),'graph',t('free.empty.ggb'));
  labelBtn($('#free-generate-pdf'),'textQuote',t('free.generatePdf'));
  labelBtn($('#free-promote'),'book',t('free.promote'));
- labelBtn($('#free-empty-open'),'plus',t('free.openPdf'));
+ labelBtn($('#free-empty-open'),'file',t('free.empty.open'));
 }
 
 export function initFreeStudy(){
@@ -309,7 +310,7 @@ export function initFreeStudy(){
  $('#free-add-material').onclick=openAddMaterial;
  $('#free-add-form').addEventListener('submit',event=>{if(event.submitter?.id==='free-add-save'){event.preventDefault();addMaterial();}});
  $('#free-empty-tutor').onclick=openTutorPdfDialog;
- $('#free-empty-promote').onclick=openPromoteDialog;
+ $('#free-empty-ggb').onclick=()=>selectTab('geogebra');
  $('#free-generate-pdf').onclick=()=>openPdfDialog();
  $('#free-promote').onclick=openPromoteDialog;
  $('#free-title').addEventListener('change',renameSession);

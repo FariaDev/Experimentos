@@ -16,6 +16,7 @@ import {createSidechatDraft} from './sidechat-draft.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
 import {revealMessageBubble} from '../chat/reveal-message.mjs';
 import {sidechatAttachParts,bindSidechatAttach} from './sidechat-attach.mjs';
+import {setAlwaysOnTop,toggleAlwaysOnTop} from './sidechat-detach.mjs';
 import {createSidechatTurnMark} from './sidechat-turn-mark.mjs';
 /* ---------------------------------------------------------------------------
    Chat lateral: uma conversa INDEPENDENTE da principal, no espaço da área de
@@ -49,7 +50,7 @@ function api(){return bridgeOverride||window.desk;}
    Estado/DOM isolados: nada aqui usa `#messages`, `#prompt`, `#pi-dialog` nem a
    fila do composer principal. */
 const state={id:'',engine:'',model:'',runId:'',scope:null,messages:[],cards:[],draft:'',busy:false,sending:false,sendGen:0,uncertain:false,stopping:false,context:null,requests:new Map(),visible:false,gen:0,opening:null,unavailable:false};
-let root=null,promptEl=null,msgsEl=null,activityEl=null,sendEl=null,stopEl=null,ctxPop=null,engineEl=null,morePop=null,scopeTextEl=null;
+let root=null,promptEl=null,msgsEl=null,activityEl=null,sendEl=null,stopEl=null,ctxPop=null,morePop=null;
 let paintTimer=0,liveText='',liveEl=null,sideScroll=null,attach=null;
 /* O aviso do limite do grátis no LATERAL (#144), com a troca de modelo da
    própria sessão lateral: o componente é o mesmo do tutor. */
@@ -67,52 +68,51 @@ let ackWatch=null;
 const {showRequest,answerRequest,submitFreeAnswer}=createSidechatRequests({state,api:()=>api(),messagesEl:()=>msgsEl,scrollBottom:()=>sideScroll?.scrollBottom()});
 /* Popover de contexto: saiu para sidechat-context.mjs; as funções continuam
    com os mesmos nomes para quem chama (mount, repaint, refresh). */
-const {paintContextPop,toggleContextPop,hideContextPop,refreshContext}=createSidechatContext({state,api:()=>api(),currentRefs,normalizeMessage:normalizeSidechatMessage,paintScope,root:()=>root,pop:()=>ctxPop});
+const {paintContextPop,toggleContextPop,hideContextPop,refreshContext}=createSidechatContext({state,api:()=>api(),currentRefs,normalizeMessage:normalizeSidechatMessage,root:()=>root,pop:()=>ctxPop});
 
 /* ---------- DOM ---------- */
 
 export function mountSidechat(container){
  if(root){if(root.parentElement!==container)container.append(root);return root;}
- /* Mesmo desenho da coluna do tutor (ticket #19): cabeçalho de --bar (nome,
-    chat novo, Mais opções, fechar), a linha de escopo acima da caixa — no
-    lugar da "Vai junto" — e a MESMA caixa de mensagem, só com Enviar/Parar.
-    O texto da linha de escopo e o nome da única ação de contexto são do núcleo
-    (`core/sidechat.bend`); o estado, a fila e o envio seguem independentes. */
- const menuItem=h('button',{type:'button',id:'sidechat-context',role:'menuitem','aria-haspopup':'dialog','aria-expanded':'false'});
- menuItem.innerHTML=`${icon('textQuote')} <span></span>`;
+ /* Na aba, a conversa ocupa a folha: a frase de abertura, as falas e a caixa.
+    A barra só aparece na janela solta (`body.sidechat-window`), menos o ⋯, que
+    vale nos dois lugares. */
+ const item=(id,glyph,attrs={})=>{
+  const button=h('button',{type:'button',id,role:'menuitem',...attrs});
+  button.innerHTML=`${icon(glyph)} <span></span>`;
+  return button;
+ };
  const attachParts=sidechatAttachParts();
  root=h('section',{id:'sidechat',hidden:''},
   h('div',{class:'sidechat-head'},
-   h('h3',{class:'sidechat-head-title'},h('span',{id:'sidechat-title'}),h('span',{id:'sidechat-engine',class:'sidechat-engine',hidden:''}),h('span',{id:'sidechat-pin',class:'sidechat-pin',role:'img',hidden:''})),
+   h('h3',{class:'sidechat-head-title'},h('span',{id:'sidechat-title'})),
    h('div',{class:'sidechat-head-actions'},
-    h('button',{type:'button',id:'sidechat-new',class:'icon-btn'}),
+    h('button',{type:'button',id:'sidechat-always-on-top',class:'icon-btn','aria-pressed':'false'}),
     h('button',{type:'button',id:'sidechat-more',class:'icon-btn','aria-haspopup':'menu','aria-expanded':'false','aria-controls':'sidechat-more-pop'}),
-    h('button',{type:'button',id:'sidechat-close',class:'icon-btn'}))),
-  h('div',{id:'sidechat-more-pop',class:'chat-pop',role:'menu',hidden:''},menuItem),
+    h('button',{type:'button',id:'sidechat-return',class:'icon-btn'}))),
+  h('div',{id:'sidechat-more-pop',class:'chat-pop',role:'menu',hidden:''},
+   item('sidechat-new','plus'),
+   item('sidechat-refresh','rotateCw'),
+   item('sidechat-context','textQuote',{'aria-haspopup':'dialog','aria-expanded':'false'}),
+   item('sidechat-detach','external')),
   h('div',{id:'sidechat-context-pop',role:'dialog',hidden:''}),
   h('div',{id:'sidechat-messages','aria-live':'polite'}),
-  h('div',{id:'sidechat-activity',role:'status'}),
+  h('div',{id:'sidechat-activity',class:'sr-only',role:'status'}),
   h('div',{id:'sidechat-composer'},
-   h('div',{id:'sidechat-scope',class:'goes-along'},
-    h('span',{id:'sidechat-scope-text',role:'status'}),
-    h('div',{class:'sidechat-scope-meta'},
-     h('span',{id:'sidechat-scope-lock',class:'scope-lock',role:'img',tabindex:'0'}),
-     h('span',{id:'sidechat-scope-note'}),
-     h('button',{type:'button',id:'sidechat-refresh'}))),
    h('div',{id:'sidechat-box',class:'composer-box'},
     attachParts.tray,
-    h('textarea',{id:'sidechat-prompt',class:'composer-field',rows:'3'}),
-    h('div',{class:'composer-actions'},
-     attachParts.clip,
-     h('button',{type:'button',id:'sidechat-stop',hidden:''}),
-     h('button',{type:'button',id:'sidechat-send',class:'primary'}))),
+    attachParts.clip,
+    h('textarea',{id:'sidechat-prompt',class:'composer-field',rows:'1'}),
+    h('button',{type:'button',id:'sidechat-stop',hidden:''}),
+    h('button',{type:'button',id:'sidechat-send',class:'primary'})),
    attachParts.pop,attachParts.input));
  container.append(root);
  window.addEventListener('desk-tutor-link',syncLegacyLateral);
  syncLegacyLateral();
- labelBtn(root.querySelector('#sidechat-new'),'plus');
  labelBtn(root.querySelector('#sidechat-more'),'more');
- labelBtn(root.querySelector('#sidechat-close'),'close');
+ labelBtn(root.querySelector('#sidechat-always-on-top'),'pin');
+ labelBtn(root.querySelector('#sidechat-return'),'maximize2');
+ labelBtn(root.querySelector('#sidechat-stop'),'square');
  promptEl=root.querySelector('#sidechat-prompt');attach=bindSidechatAttach(attachParts,{prompt:promptEl,root,onChange:()=>paintSend()});
  msgsEl=root.querySelector('#sidechat-messages');
  activityEl=root.querySelector('#sidechat-activity');
@@ -120,8 +120,6 @@ export function mountSidechat(container){
  stopEl=root.querySelector('#sidechat-stop');
  ctxPop=root.querySelector('#sidechat-context-pop');
  morePop=root.querySelector('#sidechat-more-pop');
- engineEl=root.querySelector('#sidechat-engine');
- scopeTextEl=root.querySelector('#sidechat-scope-text');
  relabelSidechat();
  window.addEventListener(LANGUAGE_EVENT,repaintForLanguage);
 
@@ -138,8 +136,8 @@ export function mountSidechat(container){
  });
  sendEl.addEventListener('click',()=>sendMessage());
  stopEl.addEventListener('click',()=>stopMessage());
- root.querySelector('#sidechat-new').addEventListener('click',()=>newSidechat());
- root.querySelector('#sidechat-close').addEventListener('click',()=>window.dispatchEvent(new Event('desk-sidechat-close')));
+ root.querySelector('#sidechat-new').addEventListener('click',()=>{hideMorePop();newSidechat();});
+ root.querySelector('#sidechat-always-on-top').addEventListener('click',()=>toggleAlwaysOnTop());
  root.querySelector('#sidechat-more').addEventListener('click',()=>toggleMorePop());
  root.querySelector('#sidechat-more').addEventListener('keydown',event=>{
   if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
@@ -148,8 +146,8 @@ export function mountSidechat(container){
   focusMoreItem(event.key==='ArrowUp'||event.key==='End'?-1:0);
  });
  morePop.addEventListener('keydown',onMorePopKeydown);
- menuItem.addEventListener('click',()=>{hideMorePop();toggleContextPop();});
- root.querySelector('#sidechat-refresh').addEventListener('click',()=>refreshContext());
+ root.querySelector('#sidechat-context').addEventListener('click',()=>{hideMorePop();toggleContextPop();});
+ root.querySelector('#sidechat-refresh').addEventListener('click',()=>{hideMorePop();refreshContext();});
  msgsEl.addEventListener('click',onMessagesClick);
  /* Links no corpo da resposta abrem pelo diálogo da Mesa (F), como na coluna. */
  installMessageLinks(msgsEl);
@@ -644,12 +642,6 @@ function engineLabel(){
  const engine=state.engine||S.engine||'pi';
  return engine==='opencode'?'OpenCode':(engine==='pi'?'Tutor':'');
 }
-function renderEngine(){
- if(!engineEl)return;
- const label=engineLabel();
- engineEl.hidden=!label;
- engineEl.textContent=label;
-}
 function renderUnavailable(){
  freeLimit.hide();
  if(root)root.dataset.state='unavailable';
@@ -662,29 +654,22 @@ function renderError(text){noteText(text);}
 function renderAll(){
  paintHeader();
  renderMessages();
- renderEngine();
  if(state.unavailable)renderUnavailable();
-}
-/* Linha de escopo: de onde veio o contexto (material e página) e que ele não
-   entra na sessão principal. O contexto copiado manda; antes de existir um (a
-   abertura ainda está em curso) vale o que está aberto nos leitores agora. */
-function scopeLabels(){
- const refs=state.context?(Array.isArray(state.context.refs)?state.context.refs:[]):currentRefs();
- return refs.map(ref=>`${String(ref?.path||'').split(/[/\\]/).pop()||'PDF'} p. ${Number(ref?.page)||1}`);
 }
 /* Os rótulos fixos do painel saem do catálogo (#41): montados uma vez e refeitos
    quando a interface troca de idioma. */
 const SIDECHAT_LABELS=[
  ['#sidechat','aria-label','sidechat.toggle.aria'],['#sidechat-title','text','sidechat.toggle.aria'],
- ['#sidechat-new','title','sidechat.newTitle'],['#sidechat-new','aria-label','sidechat.newAria'],
+ ['#sidechat-new','title','sidechat.newTitle'],['#sidechat-new span','text','sidechat.newAria'],
+ ['#sidechat-detach span','text','sidechat.detach'],
  ['#sidechat-more','title','sidechat.moreTitle'],['#sidechat-more','aria-label','sidechat.moreAria'],
- ['#sidechat-close','title','sidechat.toggle.close'],['#sidechat-close','aria-label','sidechat.toggle.close'],
+ ['#sidechat-return','title','sidechat.attachToDesk'],['#sidechat-return','aria-label','sidechat.attachToDesk'],
+ ['#sidechat-always-on-top','title','sidechat.alwaysOnTop'],['#sidechat-always-on-top','aria-label','sidechat.alwaysOnTop'],
  ['#sidechat-more-pop','aria-label','sidechat.moreAria'],['#sidechat-context-pop','aria-label','sidechat.contextAria'],
  ['#sidechat-context','title','sidechat.contextItemTitle'],['#sidechat-context span','text','sidechat.contextItem'],
- ['#sidechat-refresh','title','sidechat.refreshTitle'],['#sidechat-refresh','aria-label','scope.refresh'],
- ['#sidechat-scope-note','text','sidechat.scopeShort'],
+ ['#sidechat-refresh','title','sidechat.refreshTitle'],['#sidechat-refresh span','text','sidechat.contextRefresh'],
  ['#sidechat-prompt','placeholder','sidechat.promptPlaceholder'],['#sidechat-prompt','aria-label','sidechat.promptAria'],
- ['#sidechat-stop','text','sidechat.stop'],['#sidechat-send','aria-label','sidechat.sendAria']
+ ['#sidechat-stop','title','sidechat.stop'],['#sidechat-stop','aria-label','sidechat.stop'],['#sidechat-send','aria-label','sidechat.sendAria']
 ];
 function relabelSidechat(){
  if(!root)return;
@@ -695,31 +680,12 @@ function relabelSidechat(){
   if(attribute==='text')el.textContent=uiT(key);else el.setAttribute(attribute,uiT(key));
  }
  labelBtn(root.querySelector('#sidechat-send'),'arrowUp',uiT('sidechat.send'));
- /* Em coluna estreita só o ícone fica (o CSS esconde o rótulo): a linha de escopo
-    cabe em duas linhas e o nome acessível segue completo. */
- labelBtn(root.querySelector('#sidechat-refresh'),'rotateCw',uiT('scope.refresh'));
 }
 function repaintForLanguage(){
  relabelSidechat();
  renderAll();
  freeLimit.repaint();
  if(ctxPop&&!ctxPop.hidden)paintContextPop();
-}
-function paintScope(){
- if(!scopeTextEl)return;
- const labels=scopeLabels();
- const list=labels.reduceRight((tail,head)=>({$:'Con',head,tail}),{$:'Nil'});
- const text=uiText(String(sidechatCore.scopeLine(list)));
- if(scopeTextEl.textContent!==text)scopeTextEl.textContent=text;
- /* Coluna estreita corta com reticências (composer.css): o title guarda a
-    linha completa, com os dois materiais e páginas (achado 11). */
- if(scopeTextEl.title!==text)scopeTextEl.title=text;
- const lock=root.querySelector('#sidechat-scope-lock');
- if(lock){
-  if(!lock.querySelector('.icon'))lock.innerHTML=icon('lock');
-  lock.setAttribute('aria-label',uiT('scope.outside'));
-  lock.title=uiT('scope.outside');
- }
 }
 function paintSend(){
  const tray=attach?.snapshot?.()||{};const hasText=Boolean(String(state.draft||'').trim())||Boolean(tray.images?.length)||Boolean(tray.notebooks?.length); /* #109: só imagem ou página do Ambitus na bandeja liga o Enviar */
@@ -732,7 +698,6 @@ function paintSend(){
  }
 }
 function paintHeader(){
- paintScope();
  const busy=state.busy||state.stopping;
  if(stopEl)stopEl.hidden=!busy;
  paintSend();
@@ -750,11 +715,17 @@ function tagMessageIndex(el,index){
  if(el&&Number.isInteger(index)&&index>=0)el.setAttribute('data-message-index',String(index));
  return el;
 }
+/* De onde a conversa partiu, e que ela não volta para lá. */
+function introText(){
+ const session=(document.querySelector('#session-title .session-title-text')?.textContent||'').trim();
+ /* Sem assunto, o nome é "Sessão de 14/12": a frase não o repete. */
+ return session&&!/^(Sessão|Session)\b/.test(session)?uiT('sidechat.intro',{session}):uiT('sidechat.introPlain');
+}
 function renderMessages(){
  if(!msgsEl)return;const follow=sideScroll?.isFollowing()??true,frag=(msgsEl.ownerDocument||document).createDocumentFragment();
+ frag.append(h('p',{class:'sidechat-intro',text:introText()}));
  for(const message of state.messages)frag.append(tagMessageIndex(sidechatMessageCard(message,engineLabel()),message.messageIndex));
  renderSideCards(frag,state,sideCardApi(state,api));
- if(!state.messages.length&&!state.cards.length&&!state.uncertain)frag.append(h('p',{class:'sidechat-empty',text:uiT('sidechat.empty')}));
  if(state.uncertain)frag.append(h('p',{class:'sidechat-warn',text:uiT('sidechat.warn')}));
  msgsEl.replaceChildren(frag);
  for(const card of state.requests.values())if(!card.isConnected)msgsEl.append(card);

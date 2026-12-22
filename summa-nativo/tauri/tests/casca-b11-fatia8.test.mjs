@@ -80,10 +80,9 @@ test('o caminho de produção da indexação não abre janela nem iframe', () =>
   assert.match(nucleos, /montarIndice\(doc, \{rasterizar: rasterizarPagina, progresso\}\)/);
 });
 
-test('a janela solta do porte publica o pino pela flag persistida', () => {
+test('a janela solta do porte diz se está por cima', () => {
   const shim = readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8');
-  assert.match(shim, /querySelector\('#sidechat-pin'\)/);
   assert.match(shim, /estadoEmMemoria\.sidechatAlwaysOnTop === true/);
-  assert.match(shim, /sonda solta: pinoHidden=/);
+  assert.match(shim, /sonda solta: sempreTopo=/);
   assert.match(shim, /chip texto=/);
 });

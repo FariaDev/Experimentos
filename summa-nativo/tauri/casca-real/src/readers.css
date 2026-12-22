@@ -11,11 +11,11 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
    (dentro da conta). Os controles têm --ctl; onde a barra quebra, cada linha
    continua com --bar. A altura dos controles entra com especificidade zero
    (`:where`): quem precisa de outra a dá. */
-.chat-head,.sidechat-head,#ggb-bar,#review-bar{
+.chat-head,#ggb-bar{
  min-height:var(--bar);padding:var(--bar-y) var(--pad) calc(var(--bar-y) - 1px);row-gap:calc(var(--bar-y) * 2);
  border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;
 }
-:where(.chat-head,.sidechat-head,#ggb-bar,#review-bar,#calc-bar) :is(button,select,input){height:var(--ctl)}
+:where(.chat-head,#ggb-bar,#calc-bar) :is(button,select,input){height:var(--ctl)}
 #pdf-grid.single .pdf-panel{flex:1 1 0}
 #pdf-grid.single .pdf-divider{display:none}
 
@@ -120,7 +120,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
    de cor. O contorno não pega clique e fica abaixo dos menus que abrem do
    painel. */
 #sidebar{position:relative}
-:is(#sidebar,#sidechat):focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--border-strong);pointer-events:none}
+#sidebar:focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--border-strong);pointer-events:none}
 #sidebar:has(#conversations-pop:not([hidden]))::after{display:none}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
    painel é `tabindex="0"` e estava sem indicador (WCAG 2.4.7). O contorno
@@ -264,18 +264,6 @@ body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,
 body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
 /* Só há uma coluna: o contorno de "painel ativo" desenharia a janela inteira. */
 body.chat-full #sidebar:focus-within::after{display:none}
-/* Chat lateral na tela inteira (#193): o MESMO `#sidechat` vira um painel fixo
-   de 17.5rem na borda direita da janela. Com espaço para coluna + painel
-   (`sidechat-docked`), a coluna do tutor termina onde o painel começa e a barra
-   de rolagem de `#messages` fica encostada nele; sem espaço, o painel cobre a
-   coluna, que mantém a largura. O nó é reposicionado pelo `support.mjs`. */
-body.chat-full.sidechat-panel #sidechat{
- position:fixed;top:0;right:0;bottom:0;width:17.5rem;flex:none;z-index:7;
- border-left:1px solid var(--border-strong);
-}
-/* O recorte é no `#sidebar`, não no `#chat`: a calculadora e o divisor são
-   irmãos do chat e precisam centrar na mesma coluna. */
-body.chat-full.sidechat-panel.sidechat-docked #sidebar{padding-right:17.5rem;box-sizing:border-box}
 /* Com o tutor recolhido sobra a coluna da calculadora: o botão de reabrir
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */
 /* Mesa afinada (carbon-r3, A): o cabeçalho do leitor lê como "rótulo e

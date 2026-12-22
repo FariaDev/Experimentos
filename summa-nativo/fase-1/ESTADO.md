@@ -6523,3 +6523,14 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Aba cortada:** some aos poucos na borda. **Menu do PDF:** só "Ajustar à largura" volta o zoom.
 - **Conferido no app:** enviar com o tutor desligado liga e responde; se ele falha ao ligar, a pergunta fica guardada e vai quando ele atende. Barra de rolagem e Anotar, por eventos do WebKit. Soltar um PDF de verdade não dá para simular: o Rust só aceita o arrasto do sistema.
 - **Para usar:** `node scripts/abrir-redesenho.mjs <binário> [claro|escuro] [pt|en]` abre com material inventado, em pasta temporária.
+
+## Redesenho, fatia 8: conversa à parte, janela pequena e Livre vazio (22/12)
+
+- **Aba À parte:** o chat lateral virou aba da folha (`sidechat/sidechat-tab.mjs`, id `sidechat`). Abre pelo ⋯ do tutor, pela busca e pelo atalho de antes. Uma frase diz de onde ela veio; Nova conversa, Atualizar o contexto, Ver o contexto copiado e Soltar em outra janela estão no ⋯ da aba. Os arquivos das conversas não mudaram.
+- **Segundo PDF:** `support.mjs` só cuida do lado a lado. Saiu `composer/composer-align.mjs`: não há mais duas caixas na mesma linha.
+- **Migração:** conversa que a 1.5.3 deixou aberta à direita volta como aba, atrás (`restoreTabs`, `PLANO.md`).
+- **Janela solta:** barra de 46 px com título, fixar por cima, ⋯ e trazer de volta. No Mac o conteúdo vai até o topo (`janela.rs`). Fechar a janela deixa a aba atrás; "Trazer de volta" a põe na frente.
+- **Janela pequena:** título, fixar, recolher a conversa e voltar. Recolher deixa a caixa e prende a borda de baixo (`recolher_mini`).
+- **Livre sem nada aberto:** o tutor ocupa a tela, com a pergunta no meio e três caminhos (`free-study-chrome.mjs`). Criar matéria continua no ⋯.
+- **Altura da caixa:** só é gravada quando a pessoa puxa a alça. As três linhas que a 1.5.3 gravava sozinha não contam como escolha.
+- **Para o teste do Lucas:** arrastar a janela solta e a pequena pela barra.

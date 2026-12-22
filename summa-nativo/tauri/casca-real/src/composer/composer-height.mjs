@@ -1,5 +1,5 @@
 // @ts-check
-/* Altura do campo do tutor: o padrão de três linhas, o piso de duas e o teto
+/* Altura do campo do tutor: o padrão e o piso de uma linha e o teto
    de meia coluna. Só contas puras; quem mexe no DOM é o `composer-resize.mjs`.
    O campo rola por dentro, então a altura é uma escolha do aluno e não do
    conteúdo (o mesmo molde do #123, agora ajustável). */
@@ -16,6 +16,18 @@ export function composerHeightForLines(lines, lineHeight) {
   const line = Number(lineHeight);
   if (!Number.isFinite(line) || line <= 0) return 0;
   return Math.round(Math.max(0, Number(lines) || 0) * line);
+}
+
+/** A altura que a pessoa escolheu, ou `null`. A 1.5.3 gravava sozinha as três
+ *  linhas do padrão dela (1,6 vez o tamanho da letra): isso não é escolha.
+ *  @param {unknown} saved @param {number} readingSize tamanho da letra, em px
+ *  @returns {number|null}
+ *  @example chosenComposerHeight(72, 15) // null
+ */
+export function chosenComposerHeight(saved, readingSize) {
+  const height = Number(saved);
+  if (!(height > 0) || Math.abs(height - 3 * 1.6 * Number(readingSize)) < 1) return null;
+  return height;
 }
 
 /** Piso, teto e padrão da altura para a coluna atual. O teto é metade da

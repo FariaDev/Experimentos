@@ -151,6 +151,7 @@ Lida na carga, sem reescrever nada até o próximo salvamento:
 | Um PDF, ou nenhum | Uma aba, ou a folha vazia |
 | Matéria nunca aberta | Os PDFs que o app já escolhia, em abas, um de cada vez |
 | `invert: true` | Página escura escolhida naquele PDF |
+| Conversa lateral aberta à direita (`sidechat` na área de apoio) | Aba **À parte**, atrás da que estava aberta; a conversa continua no mesmo arquivo (fatia 8) |
 
 - `tabs` com caminho que saiu de `pdfs`, repetido ou de tipo desconhecido é ignorado; PDF de `pdfs` que não está em `tabs` entra no fim. A lista `pdfs` manda.
 - A 1.5.3 abre o arquivo novo: lê os dois primeiros lugares e ignora o resto. Se ela gravar, as abas extras saem da lista, mas os PDFs continuam na pasta.

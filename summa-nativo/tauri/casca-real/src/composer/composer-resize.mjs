@@ -26,6 +26,16 @@ export function composerHeightFacts(field, column) {
   };
 }
 
+/** A altura a guardar: a que a pessoa ajustou, ou `null`. A caixa também cresce
+ *  com o texto, e essa altura não é escolha.
+ *  @param {{style: {height: string}}|null} field @returns {number|null}
+ *  @example composerHeightToSave(prompt)
+ */
+export function composerHeightToSave(field) {
+  const height = Number.parseFloat(field?.style.height ?? '');
+  return height > 0 ? Math.round(height) : null;
+}
+
 /** Aplica a altura lembrada (ou volta ao padrão de uma linha, que cresce com o texto) no campo.
  *  @param {HTMLElement|null} field @param {HTMLElement|null} column @param {number|null|undefined} value
  *  @returns {number} a altura aplicada

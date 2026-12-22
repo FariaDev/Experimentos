@@ -8,7 +8,7 @@
    por parâmetro; o resto é importado das suas casas. */
 
 import {S, save, calcHeightPx} from './state.mjs';
-import {supportState, selectTab as selectSupportTab, setOpen as setSupportOpen} from './support.mjs';
+import {supportState, setOpen as setSupportOpen} from './support.mjs';
 import {showPdf} from './tabs.mjs';
 import {fitCalculator, getCalculatorCollapsed, setCalculatorCollapsed} from './calc.mjs';
 import {pdfSplitValue, setPdfSplitPct} from './pdf/pdf.mjs';
@@ -27,13 +27,13 @@ export function initLayoutSurface({readChatCollapsed, setChatCollapsed}) {
     save: () => save(true),
     panelCount: () => S.panels.length,
     calculatorEnabled: () => S.appConfig.desk?.calculator !== false,
-    referenceFacts: () => ({two: true, tabIsForm: supportState.tab === 'form', open: !!supportState.open}),
+    referenceFacts: () => ({two: true, tabIsForm: true, open: !!supportState.open}),
     readChatWidth: () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')) || 432,
     readCalcHeight: () => calcHeightPx(),
     readPdfSplit: () => pdfSplitValue(),
     readChatCollapsed,
     readCalculatorCollapsed: () => getCalculatorCollapsed(),
-    readReferenceVisible: () => supportState.tab === 'form' && supportState.open,
+    readReferenceVisible: () => supportState.open,
     /* Com abas não há leitor recolhido: um preset antigo que recolhia um deles
        passa a abrir só o outro. */
     readMinimized: () => panels().map(() => false),
@@ -42,7 +42,7 @@ export function initLayoutSurface({readChatCollapsed, setChatCollapsed}) {
     setPdfSplit: value => setPdfSplitPct(value),
     setChatCollapsed: value => setChatCollapsed(value === true),
     setCalculatorCollapsed: value => setCalculatorCollapsed(value === true),
-    showReference: () => selectSupportTab('form'), insistReference: () => selectSupportTab('form'),
+    showReference: () => setSupportOpen(true), insistReference: () => setSupportOpen(true),
     hideReference: () => setSupportOpen(false),
     setMinimized: (index, value) => {
       if (value !== true) return;

@@ -211,10 +211,10 @@ describe('costuras do porte achadas na auditoria', () => {
   test('título da lateral solta: texto do painel ou o rótulo do idioma', () => {
     const titulo = funcaoDoShim('tituloJanelaLateralSoltado', {});
     assert.equal(titulo('Matéria X', 'pt-BR'), 'Matéria X');
-    assert.equal(titulo('  ', 'pt-BR'), 'Chat lateral');
+    assert.equal(titulo('  ', 'pt-BR'), 'Conversa à parte');
     assert.equal(titulo('', 'en'), 'Side chat');
     assert.equal(titulo(null, 'en'), 'Side chat');
-    assert.equal(titulo(undefined, 'pt-BR'), 'Chat lateral');
+    assert.equal(titulo(undefined, 'pt-BR'), 'Conversa à parte');
   });
 
   test('o observador de título ignora a lateral e a pintura publica o título dela', () => {

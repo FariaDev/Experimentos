@@ -69,8 +69,8 @@ export function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
   if (typeof alvo?.closest !== 'function') return;
   const aoTutor = alvo.closest('.sidechat-to-main');
   const guia = alvo.closest('#sidechat [data-open-guide]');
-  const fechar = alvo.closest('#sidechat-close');
-  if (!aoTutor && !guia && !fechar) return;
+  const voltar = alvo.closest('#sidechat-return');
+  if (!aoTutor && !guia && !voltar) return;
   evento.preventDefault();
   evento.stopPropagation();
   const falhou = (/** @type {string} */ acao) => (/** @type {any} */ erro) => registrarChamada('sidechatPedido', `${acao}: ${erro.message}`);
@@ -84,7 +84,7 @@ export function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
     void pedir('guia', {secao: String(guia.dataset.openGuide || '')}).catch(falhou('guia'));
     return;
   }
-  void pedir('fechar').catch(falhou('fechar'));
+  void pedir('voltar').catch(falhou('voltar'));
 }
 
 /**

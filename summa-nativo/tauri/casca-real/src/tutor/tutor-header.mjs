@@ -3,7 +3,6 @@ import {$,S,labelBtn,paintSessionTitle,refreshModelCatalog} from '../state.mjs';
 import {visibleEngines} from '../visible-engines-ui.mjs';
 import {icon} from '../../icons.mjs';
 import {build,renderChildren} from '../view-host.mjs';
-import {sidechatOpen,toggleSidechat} from '../support.mjs';
 import {isChatFull,toggleChatFull} from '../chat/chat-full.mjs';
 import {miniMenuItem,toggleMiniMode} from '../mini-mode.mjs';
 import {resetModelSearch} from '../model-picker-ui.mjs';
@@ -222,11 +221,11 @@ function arrangeMore(pop){
  const apart=document.createElement('button');
  apart.type='button';apart.id='sidechat-toggle';apart.setAttribute('role','menuitem');
  apart.innerHTML=`${icon('messageSquare')} <span></span>`;
- apart.addEventListener('click',()=>toggleSidechat());
+ apart.addEventListener('click',()=>{closeTutorPops();window.dispatchEvent(new Event('desk-sidechat-open'));});
+ apart.querySelector('span:not(.icon)').textContent=t('sidechat.toggle.open');
  const line=document.createElement('span');line.className='menu-sep';line.setAttribute('role','separator');
  if(context)context.classList.add('goes-fallback');
  pop.replaceChildren(...[full,mini,apart,context,line,...session.reverse()].filter(Boolean));
- syncSidechatButton();
 }
 function renderMenus(){
  const handlers={
@@ -303,16 +302,6 @@ function syncChatFullButton(){
  item.dataset.state=platformKeyText('⌘⇧E');
  const glyph=item.querySelector('.icon');
  if(glyph)glyph.outerHTML=icon(full?'minimize':'maximize');
-}
-
-/* ---------- chat lateral ---------- */
-
-function syncSidechatButton(){
- const button=$('#sidechat-toggle');if(!button)return;
- const open=sidechatOpen();
- const label=t(open?'sidechat.toggle.close':'sidechat.toggle.open');
- const text=button.querySelector('span:not(.icon)');if(text)text.textContent=label;
- button.title=label;
 }
 
 /* ---------- popovers e teclado ---------- */
@@ -440,13 +429,10 @@ export function initTutorHeader(hostApi){
  initOfflineState();
  onOfflineChange(syncIndicator);
  syncIndicator();
- syncSidechatButton();
  syncChatFullButton();
  window.addEventListener('desk-tutor-link',()=>{syncIndicator();syncMore();syncContextDock();});
- window.addEventListener('desk-support-changed',syncSidechatButton);
  window.addEventListener('desk-chat-full-changed',syncChatFullButton);
  /* O nome da sessão sem assunto traz a data no idioma da interface ("Sessão de…"/"Session of…"). */
- window.addEventListener(LANGUAGE_EVENT,()=>{renderMenus();syncIndicator();syncContextDock();updateContextDock();syncSidechatButton();syncChatFullButton();paintSessionTitle();});
   window.addEventListener('desk-engine-facts',()=>{syncIndicator();syncMore();syncContextDock();renderMenus();});
  /* A caixa muda de largura (coluna arrastada, janela, chat lateral): o degrau
     do indicador é medido de novo. */

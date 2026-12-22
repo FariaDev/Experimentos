@@ -459,7 +459,7 @@ export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = 
     pdfRotations: sanitizarRotacoesPdf(recebido.pdfRotations),
     pdfPapers: sanitizePdfPapers(recebido.pdfPapers),
     viewLayout: normalizarViewLayout(recebido.viewLayout) ?? atual.viewLayout ?? null,
-    composerHeight: comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,
+    composerHeight: recebido.composerHeight === null ? undefined : comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,
     modelRecents: recebido.modelRecents === undefined ? atual.modelRecents : normalizeRecents(recebido.modelRecents),
     modelFavorites: recebido.modelFavorites === undefined ? atual.modelFavorites : normalizeFavorites(recebido.modelFavorites),
     modelDefault: recebido.modelDefault === undefined ? atual.modelDefault : normalizeModelDefault(recebido.modelDefault),

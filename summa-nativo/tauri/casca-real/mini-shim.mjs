@@ -29,7 +29,7 @@ function textoRecebidoMini(valor) {
  * `null`/`undefined` viram `{}`; não-objeto ou campo não-booleano
  * rejeita com o recebido e o esperado.
  * @param {unknown} payload
- * @returns {{on?: boolean, alwaysOnTop?: boolean}}
+ * @returns {{on?: boolean, alwaysOnTop?: boolean, height?: number}} `height`: a conversa recolhida (0 devolve)
  * @example validarPedidoMini({on: true}) // {on: true}
  */
 export function validarPedidoMini(payload) {
@@ -37,14 +37,16 @@ export function validarPedidoMini(payload) {
   if (typeof bruto !== 'object' || Array.isArray(bruto)) {
     throw new Error(`${PREFIXO_PEDIDO_MINI}${textoRecebidoMini(payload)}`);
   }
-  const {on, alwaysOnTop} = /** @type {{on?: unknown, alwaysOnTop?: unknown}} */ (bruto);
+  const {on, alwaysOnTop, height} = /** @type {{on?: unknown, alwaysOnTop?: unknown, height?: unknown}} */ (bruto);
   if ((on !== undefined && typeof on !== 'boolean')
-    || (alwaysOnTop !== undefined && typeof alwaysOnTop !== 'boolean')) {
+    || (alwaysOnTop !== undefined && typeof alwaysOnTop !== 'boolean')
+    || (height !== undefined && !(Number.isFinite(height) && Number(height) >= 0))) {
     throw new Error(`${PREFIXO_PEDIDO_MINI}${textoRecebidoMini(payload)}`);
   }
   return {
     ...(on === undefined ? {} : {on}),
     ...(alwaysOnTop === undefined ? {} : {alwaysOnTop}),
+    ...(height === undefined ? {} : {height: Number(height)}),
   };
 }
 
@@ -70,7 +72,7 @@ export function validarRespostaMini(resposta) {
  * O `desk.miniMode` do porte: valida o pedido como o host fiel, invoca
  * `casca_mini_modo` e devolve o estado estruturado `{on, alwaysOnTop}`.
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invocar
- * @returns {(pedido?: {on?: boolean, alwaysOnTop?: boolean}) => Promise<{on: boolean, alwaysOnTop: boolean}>}
+ * @returns {(pedido?: {on?: boolean, alwaysOnTop?: boolean, height?: number}) => Promise<{on: boolean, alwaysOnTop: boolean}>}
  * @example const miniMode = criarMiniMode(invoke); await miniMode({on: true});
  */
 export function criarMiniMode(invocar) {

@@ -23,8 +23,8 @@
 #composer-grip:hover,#composer-grip:focus-visible{border-top:var(--space-0) solid var(--ring)}
 #composer-grip:focus-visible{outline:none}
 /* O chat lateral segue a mesma regra: dois composers, uma só forma. */
-:is(#composer,#sidechat-composer){border-top:1px solid var(--border);transition:border-color var(--t-fast) var(--ease-out)}
-:is(#composer,#sidechat-composer):focus-within{border-top-color:var(--ring)}
+#composer{border-top:1px solid var(--border);transition:border-color var(--t-fast) var(--ease-out)}
+#composer:focus-within{border-top-color:var(--ring)}
 /* Conversa de um motor fora da vista (#release OpenCode): o histórico fica,
    o composer sai e este painel diz por quê, com o caminho para a sessão nova. */
 /* Conversa antiga (#release OpenCode): o aviso e a sessão nova moram no pé da
@@ -66,7 +66,7 @@
 /* Fila, anexos e chips começam na coluna do texto do campo, sem o recuo que
    tinham quando a caixa não existia (o respiro agora é o da caixa). */
 #composer-box>.queue-strip .queue-label{padding-left:0}
-#composer-box>#attachments,#sidechat-box>#sidechat-attachments{padding:var(--space-3) 0 0}
+#composer-box>#attachments{padding:var(--space-3) 0 0}
 #composer-box>.mention-chips{padding:var(--space-3) 0 0}
 .goes-along button{
  /* 24px: o menor alvo aceitável (WCAG 2.2 · 2.5.8); a linha tem 28px. */
@@ -75,45 +75,6 @@
 }
 .goes-along button[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
 .goes-along button[hidden]{display:none}
-/* A linha de escopo diz mais que um nome de arquivo: quebra em até duas
-   linhas em vez de cortar o "não entra na sessão principal". */
-/* Mesma altura da linha "Vai junto" do tutor: fica alinhada ao lado dela. */
-#sidechat-scope{flex-wrap:wrap;row-gap:0;align-items:center;min-height:24px;margin:0;padding-block:0}
-/* O texto nunca quebra por dentro e só ganha a linha própria quando a linha
-   inteira (texto + cadeado + legenda + ação) não cabe (montagem da rodada 5,
-   achado 1). Sem largura fixa, ele divide a linha e cresce até empurrar o
-   cadeado, a legenda e a ação para a direita. */
-#sidechat-scope>#sidechat-scope-text{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-/* Legenda curta junto do cadeado (#157, rodada 2, achado 1): diz em repouso
-   que a conversa não entra na sessão principal. Some abaixo de 200px, onde o
-   nome acessível do cadeado continua. */
-#sidechat-scope-note{flex:none;white-space:nowrap;line-height:1.4;color:var(--muted)}
-/* Cadeado, legenda e ação andam juntos: quando o texto não cabe na mesma
-   linha, o grupo desce inteiro e o `margin-left:auto` encosta a ação na borda
-   direita (montagem da rodada 5, achado 1). */
-.sidechat-scope-meta{display:flex;align-items:center;gap:var(--space-2);flex:none;margin-left:auto}
-#sidechat-scope button{height:24px;display:inline-flex;align-items:center;gap:var(--space-1)}
-/* Alvo de 24px com tamanho real (auditoria rodada 5, D2): a área invisível
-   (::after com inset:-6px) podia invadir o vizinho, como a do `.setup-link`. */
-#sidechat-scope-lock{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;color:var(--muted)}
-#sidechat-scope-lock .icon{width:12px;height:12px}
-#sidechat-scope-lock:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#sidechat-scope button .icon{width:12px;height:12px}
-/* Coluna estreita (900×650): o rótulo do "Atualizar contexto" nunca vira só
-   ícone (#754, sucedendo a rodada 5) — quem trunca é o nome do material, com
-   reticências, e o grupo desce inteiro quando a linha não cabe. A legenda
-   "Só aqui" só some abaixo de 200px (rodada 3, achado 3). */
-#sidechat-composer{container-type:inline-size;container-name:sidechat-composer}
-@container sidechat-composer (max-width:300px){
- #sidechat-scope{column-gap:var(--space-1)}
- .sidechat-scope-meta{gap:var(--space-1)}
- /* O texto abre a pilha na largura inteira (#754) e o grupo — cadeado,
-    legenda e ação com rótulo — desce junto para a linha de baixo. */
- #sidechat-scope>#sidechat-scope-text{flex-basis:100%}
-}
-@container sidechat-composer (max-width:200px){
- #sidechat-scope-note{display:none}
-}
 .composer-box{container-type:inline-size}
 /* Região ao vivo do aviso de sem internet (#142): fora da vista, mas lida pelo
    leitor de tela; o texto só troca quando o estado vira. */
@@ -190,17 +151,6 @@ textarea::placeholder{color:var(--faint)}
  field-sizing:fixed;height:calc(3lh);min-height:calc(2lh);max-height:none;
  padding:0;overflow:auto;
 }
-/* Janela solta do chat lateral (#157, rodada 1, achado 3): sem o tutor ao lado,
-   o composer não reserva a altura dele nem o pé da calculadora — o campo fica
-   fixo em três linhas, como o do tutor, e o Enviar não fica no pé de uma área
-   morta. `body>#sidechat` só casa no documento da filha: na Mesa o lateral mora
-   dentro de #support-body. */
-body>#sidechat #sidechat-composer{min-height:0}
-body>#sidechat #sidechat-box>#sidechat-prompt{
- flex:none;field-sizing:fixed;
- height:calc(3lh + 14px);min-height:calc(3lh + 14px);max-height:calc(3lh + 14px);
- overflow:auto;
-}
 .composer-box .composer-field:focus{outline:none;border-color:transparent;box-shadow:none}
 /* Campo do tutor sobre o CodeMirror (#56): a casca guarda a altura do campo e
    o editor ocupa tudo, rolando por dentro como o <textarea> rolava. */
@@ -218,7 +168,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .composer-math-display{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle}
 .composer-math-display .katex-display{margin:0;padding-inline-end:var(--space-1)}
 /* Foco do campo na janela solta: igual ao da Mesa — só a linha de cima do
-   compositor pinta (`:is(#composer,#sidechat-composer):focus-within`, acima), sem
+   compositor pinta (`#composer:focus-within`, acima), sem
    anel de 2px em volta do campo, que existia só na filha. */
 .composer-actions{display:flex;align-items:center;gap:var(--space-1);padding:var(--space-1) 0 0}
 .composer-actions button{
@@ -230,8 +180,8 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .composer-actions button:disabled{opacity:.45;background:transparent}
 /* Anexar é só o clipe (o nome acessível vem do aria-label); as outras duas
    mantêm o rótulo enquanto cabem. */
-.composer-actions :is(#attach,#sidechat-attach){width:32px;padding:0}
-.composer-actions :is(#attach,#sidechat-attach) span{display:none}
+.composer-actions #attach{width:32px;padding:0}
+.composer-actions #attach span{display:none}
 /* Referências é sempre só o ícone (#90); o estado ligado/desligado continua na
    forma do botão. */
 /* Enviar é a seta (#90): o nome acessível segue no aria-label do index.html. */
@@ -255,7 +205,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .attach-pop #phone-photo[hidden]{display:none}
 .attach-pop :is(#check,#sidechat-check) .label-short{display:none}
 /* Conferir desabilitado legível (#629): opacity 1 e --faint, distinto do habilitado; motivo no `title`. */
-.attach-pop :is(#check,#sidechat-check):disabled,.composer-actions :is(#check,#sidechat-check):disabled{opacity:1;background:transparent;color:var(--faint)}
+.attach-pop :is(#check,#sidechat-check):disabled,.composer-actions #check:disabled{opacity:1;background:transparent;color:var(--faint)}
 /* Escolha de fixos (#99): o mesmo popover do Anexar, com a marca de fixado
    antes do nome. O check é decorativo; o estado vai no aria-checked. */
 /* Fixo na fileira: só o ícone, como o Anexar; o nome acessível segue no
@@ -263,7 +213,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
    estreita. */
 .composer-actions [data-pinned="true"]{width:var(--ctl);padding:0;justify-content:center}
 .composer-actions [data-pinned="true"]>span{display:none}
-#composer-box .composer-actions #attach[aria-expanded="true"],#sidechat-box .composer-actions #sidechat-attach[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
+#composer-box .composer-actions #attach[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
 /* A página do caderno na bandeja é uma imagem de verdade: o mesmo quadrado
    `.attachment img` das outras imagens (54×54, × e clique para ampliar), com a
    etiqueta "pág. N" sobre a parte de baixo. Sem PNG, o quadrado leva o ícone
@@ -308,23 +258,22 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .phone-actions button[hidden]{display:none}
 .composer-actions .label-short{display:none}
 /* Enviar (ou Parar, no mesmo lugar) fecha a fileira à direita. */
-.composer-actions :is(#send,#sidechat-send),.composer-actions :is(#stop,#sidechat-stop):not([hidden]){margin-left:auto}
-.composer-actions :is(#send,#stop,#sidechat-send,#sidechat-stop)[hidden]{display:none}
+.composer-actions #send,.composer-actions #stop:not([hidden]){margin-left:auto}
+.composer-actions :is(#send,#stop)[hidden]{display:none}
 /* Com os dois à vista (resposta chegando), só o Parar empurra: duas margens
    automáticas dividiam a sobra e o Parar ia para o meio (v1.0.2). */
-.composer-actions :is(#stop,#sidechat-stop):not([hidden]) + :is(#send,#sidechat-send){margin-left:0}
+.composer-actions #stop:not([hidden]) + #send{margin-left:0}
 /* Referências: ligado = fundo escolhido; desligado = contorno vazio. A forma
    muda, não só a cor (vale também no modo só-ícone). */
-.composer-actions :is(#send,#sidechat-send).primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
-.composer-actions :is(#send,#sidechat-send).primary:hover{background:color-mix(in oklab,var(--fg) 88%,var(--bg));border-color:transparent}
-.composer-actions :is(#send,#sidechat-send).primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1}
+.composer-actions #send.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
+.composer-actions #send.primary:hover{background:color-mix(in oklab,var(--fg) 88%,var(--bg));border-color:transparent}
+.composer-actions #send.primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1}
 /* Enviar desligado no chat lateral (#157, rodada 1, achado 13): a opacidade
    .45 da regra base deixava o rótulo em 2,04:1 no claro. Em --muted sobre
    --selected o texto fica em 5,27:1 e o botão mantém a forma de desligado. */
-#sidechat .composer-actions #sidechat-send:disabled{opacity:1;background:var(--selected);border-color:transparent;color:var(--muted)}
 /* Parar: neutro e invertido (estado, não ação principal — sem acento). */
-.composer-actions :is(#stop,#sidechat-stop){background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:500}
-.composer-actions :is(#stop,#sidechat-stop):hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
+.composer-actions #stop{background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:500}
+.composer-actions #stop:hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
 .primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}
 .primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
 .primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1;box-shadow:none}

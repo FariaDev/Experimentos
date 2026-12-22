@@ -5,7 +5,7 @@
    função o que lê e grava. A lista `pdfs` manda; `tabs` só diz a ordem. */
 
 /** Abas que não são PDF e que existem uma vez por matéria. */
-export const TOOL_TAB_IDS = ['review', 'geogebra', '/livros', 'plan', 'settings'];
+export const TOOL_TAB_IDS = ['review', 'geogebra', '/livros', 'plan', 'settings', 'sidechat'];
 export const MAX_PDF_TABS = 40;
 const PDF_TAB = 'pdf:';
 const MAX_TAB_ID = 4096;
@@ -82,11 +82,11 @@ function migrateReaders(files, secondVisible) {
 /**
  * O estado salvo vira a tira e a ordem dos leitores. `pdfs` volta com os lugares
  * 0 e 1 (os dois leitores) primeiro; o primeiro é sempre o que está à vista.
- * @param {{pdfs?: (SavedPdf|null|undefined)[], tabs?: unknown, preferred?: (string|null|undefined)[], secondVisible?: boolean}} saved
+ * @param {{pdfs?: (SavedPdf|null|undefined)[], tabs?: unknown, preferred?: (string|null|undefined)[], secondVisible?: boolean, sidechat?: boolean}} saved
  * @returns {{pdfs: SavedPdf[], order: string[], active: string, beside: boolean}}
  * @example restoreTabs({pdfs: [{path: '/a.pdf'}, {path: '/b.pdf'}], secondVisible: true}).beside // true
  */
-export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisible = false}) {
+export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisible = false, sidechat = false}) {
   const known = sanitizeTabs(tabs);
   let files = withFile(pdfs);
   /** Matéria nunca aberta: o que o app já escolhia, uma aba de cada vez. */
@@ -98,6 +98,8 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
     : migrateReaders(files, secondVisible && !suggested);
   const order = known ? known.order.filter((id) => isToolTab(id) || paths.includes(tabPdfPath(id))) : [];
   for (const path of paths) if (!order.includes(pdfTabId(path))) order.push(pdfTabId(path));
+  /* A conversa à parte que a 1.5.3 deixou aberta à direita vira aba, atrás. */
+  if (!known && sidechat) order.push('sidechat');
   const two = beside && files.length > 1;
   /* Lado a lado, os dois lugares ficam como estavam; sozinha, a aba aberta vem
      para o primeiro leitor. */

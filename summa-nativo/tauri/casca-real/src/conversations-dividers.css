@@ -63,11 +63,7 @@
 .pdf-divider:hover::before,.pdf-divider:focus-visible::before{background:var(--muted)}
 
 /* 900x650 e telas apertadas: a área de apoio quebra e os textos longos encolhem. */
-@media(max-width:1000px){
- #sidechat-context-pop{max-height:50%}
-}
 @media(max-height:700px){
- #sidechat-context-pop{max-height:36%}
  /* Altura curta: o conteúdo da conversa (estudo, mensagens, anexos) pode
     exceder a coluna. O #chat vira o scroller e o Enviar fica colado embaixo
     (sticky), em vez de o conteúdo vazar por cima da calculadora ou empurrar o

@@ -564,7 +564,7 @@ fn titulo_inicial_da_lateral(idioma: &str) -> &'static str {
     if idioma == "en" {
         "Side chat"
     } else {
-        "Chat lateral"
+        "Conversa à parte"
     }
 }
 
@@ -644,6 +644,14 @@ pub async fn casca_sidechat_soltar(
     .min_inner_size(240.0, 240.0);
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
         construtor = construtor.position(pos_x, pos_y);
+    }
+    /* A barra da conversa é a barra da janela: título, por cima e trazer de volta. */
+    #[cfg(target_os = "macos")]
+    {
+        construtor = construtor
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(14.0, 25.0));
     }
     if sempre_topo_inicial_da_lateral(sempre_topo) {
         construtor = construtor.always_on_top(true);
@@ -734,6 +742,38 @@ pub fn casca_sidechat_fechar(app: AppHandle) -> Result<bool, String> {
 pub struct PedidoMini {
     pub on: Option<bool>,
     pub always_on_top: Option<bool>,
+    /// Altura do conteúdo com a conversa recolhida; 0 devolve a de antes.
+    #[serde(default)]
+    pub height: Option<f64>,
+}
+
+/// Os mesmos limites com outra altura, sem mexer na borda de baixo.
+fn com_a_base_fixa(limites: geometria::Limites, altura: f64) -> geometria::Limites {
+    geometria::Limites { y: limites.y + limites.height - altura, height: altura, ..limites }
+}
+
+/// "Recolher a conversa" no mini: a janela fica do tamanho do cabeçalho e da
+/// caixa, presa pela borda de baixo; pedir 0 a devolve à altura de antes.
+fn recolher_mini(alvo: &tauri::WebviewWindow, estado: &EstadoMini, pedida: f64) -> Result<(), String> {
+    let rotulo = alvo.label().to_string();
+    let Some(agora) = crate::limites_logicos_da_janela(&alvo.as_ref().window()) else { return Ok(()) };
+    let (altura, minima) = {
+        let mut abertas = estado.aberta.lock().unwrap_or_else(|e| e.into_inner());
+        if pedida > 0.0 {
+            let aberta = *abertas.entry(rotulo).or_insert(agora.height);
+            let altura = pedida.clamp(80.0, aberta.max(80.0));
+            (altura, altura)
+        } else {
+            (abertas.remove(&rotulo).unwrap_or(agora.height), geometria::MINI_MIN_ALTURA)
+        }
+    };
+    let novos = com_a_base_fixa(agora, altura);
+    let escala = alvo.scale_factor().unwrap_or(1.0);
+    let interna = ((novos.height * escala) as u32).saturating_sub(crate::delta_da_moldura(alvo));
+    let falha = |e: tauri::Error| format!("casca_mini_modo: recebido height={pedida}; esperado a janela aceitar {altura}: {e}");
+    alvo.set_min_size(Some(tauri::LogicalSize::new(geometria::MINI_MIN_LARGURA, minima))).map_err(falha)?;
+    alvo.set_size(tauri::PhysicalSize::new((novos.width * escala) as u32, interna)).map_err(falha)?;
+    alvo.set_position(tauri::PhysicalPosition::new((novos.x * escala) as i32, (novos.y * escala) as i32)).map_err(falha)
 }
 
 /// Estado devolvido ao renderer (o `{on, alwaysOnTop}` fiel).
@@ -761,6 +801,8 @@ pub(crate) struct AntesMini {
 pub struct EstadoMini {
     antes: Mutex<HashMap<String, AntesMini>>,
     ultimo_lembrete: Mutex<HashMap<String, Instant>>,
+    /// Altura de antes de recolher a conversa, por janela.
+    aberta: Mutex<HashMap<String, f64>>,
 }
 
 impl EstadoMini {
@@ -768,6 +810,7 @@ impl EstadoMini {
         Self {
             antes: Mutex::new(HashMap::new()),
             ultimo_lembrete: Mutex::new(HashMap::new()),
+            aberta: Mutex::new(HashMap::new()),
         }
     }
 
@@ -812,7 +855,10 @@ impl EstadoMini {
         dir: &str,
     ) -> Result<(), String> {
         match crate::limites_logicos_da_janela(&janela.as_ref().window()) {
-            Some(bounds) => gravar_mini(dir, Some(bounds), None),
+            Some(bounds) => {
+                let aberta = self.aberta.lock().unwrap_or_else(|e| e.into_inner()).get(janela.label()).copied();
+                gravar_mini(dir, Some(com_a_base_fixa(bounds, aberta.unwrap_or(bounds.height))), None)
+            }
             None => Ok(()),
         }
     }
@@ -1079,6 +1125,7 @@ fn sair_do_mini(
     };
     /* O lembrete não impede a volta: disco cheio não segura a janela. */
     let _ = estado.lembrar_bounds(alvo, dir);
+    estado.aberta.lock().unwrap_or_else(|e| e.into_inner()).remove(rotulo);
     let (areas, primaria) = areas_e_primaria(app);
     let restaurados = geometria::resgatar_normais(antes.bounds, &areas, primaria);
     let escala = alvo.scale_factor().unwrap_or(1.0);
@@ -1140,7 +1187,7 @@ pub fn casca_mini_modo(
     let rotulo = alvo.label().to_string();
     let dir = crate::dir_casca();
     let (salvo_bounds, salvo_topo) = mini_salvo(&dir);
-    let pedido = pedido.unwrap_or(PedidoMini { on: None, always_on_top: None });
+    let pedido = pedido.unwrap_or(PedidoMini { on: None, always_on_top: None, height: None });
     let mut topo = salvo_topo;
     if let Some(valor) = pedido.always_on_top {
         gravar_mini(&dir, None, Some(valor))?;
@@ -1155,6 +1202,9 @@ pub fn casca_mini_modo(
         Some(true) => entrar_no_mini(&app, &alvo, &rotulo, salvo_bounds, topo, estado.inner())?,
         Some(false) => sair_do_mini(&app, &alvo, &rotulo, &dir, estado.inner())?,
         None => {}
+    }
+    if let Some(altura) = pedido.height.filter(|valor| valor.is_finite() && estado.ligado(&rotulo)) {
+        recolher_mini(&alvo, estado.inner(), altura)?;
     }
     Ok(EstadoMiniResposta { on: estado.ligado(&rotulo), always_on_top: topo })
 }
@@ -2347,7 +2397,7 @@ mod testes_janela {
 
     #[test]
     fn lateral_nasce_com_titulo_localizado_antes_do_bootstrap() {
-        assert_eq!(titulo_inicial_da_lateral("pt-BR"), "Chat lateral");
+        assert_eq!(titulo_inicial_da_lateral("pt-BR"), "Conversa à parte");
         assert_eq!(titulo_inicial_da_lateral("en"), "Side chat");
         let fonte = include_str!("janela.rs");
         let (_, comando) = fonte.split_once("pub async fn casca_sidechat_soltar(").unwrap();
@@ -2573,6 +2623,14 @@ mod testes_janela {
         assert!(!estado.ligado(ROTULO_PRINCIPAL));
         assert_eq!(estado.limites_normais(ROTULO_PRINCIPAL), None);
         assert_eq!(estado.encerrar(ROTULO_PRINCIPAL).is_none(), true);
+    }
+
+    #[test]
+    fn recolher_o_mini_prende_a_borda_de_baixo_e_volta() {
+        let aberto = geometria::Limites { x: 1544.0, y: 544.0, width: 360.0, height: 480.0 };
+        let recolhido = com_a_base_fixa(aberto, 140.0);
+        assert_eq!((recolhido.y, recolhido.height), (884.0, 140.0));
+        assert_eq!(com_a_base_fixa(recolhido, 480.0), aberto);
     }
 
     #[test]

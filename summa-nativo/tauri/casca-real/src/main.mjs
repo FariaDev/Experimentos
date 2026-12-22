@@ -56,7 +56,6 @@ import {toggleDensity} from './settings/density.mjs';import {mountTabsSettings,p
 import {openEditor as openShortcuts} from './keys.mjs';
 import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
 import {aboutHandlers,initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
-import {installComposerAlign} from './composer/composer-align.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
 import {initSideNav,toggleSideNav} from './side-nav.mjs';
 import {newSession,continueSession,openConversation,renderConversations} from './course-conversations.mjs';
@@ -646,7 +645,6 @@ window.desk.onLinkConfirm?.((data)=>{
  const answer=ok=>window.desk.linkConfirmRespond?.({id,ok});
  Promise.resolve().then(()=>confirmOpenLink(url)).then(answer).catch(()=>answer(false));
 });
-installComposerAlign({root:document.documentElement,composer:$('#composer'),calculator:$('#calculator'),column:$('#sidebar')});
 /* Aba Livre (sessão avulsa): o carregador fica no lugar do módulo desde a partida (#desempenho) e o importa no primeiro estado livre, antes do `window.desk.init()` do rodapé. */
 mountFreeStudyBoot({window, state:S, toast});
 /* Folha "Lista 0" do leitor vazio (pdf.mjs): "Pedir ao tutor" abre o pedido de
