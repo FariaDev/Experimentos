@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{mock_builder, mock_context, noop_assets, INVOKE_KEY};
-use tauri::webview::InvokeRequest;
+use tauri::webview::{InvokeRequest, WebviewWindowBuilder};
 
 /* Sem argumentos nem estado gerido, todo comando que os pede responde erro: o
    que se mede é em que thread a resposta sai. */
@@ -35,7 +35,7 @@ fn comando_pesado_responde_fora_da_thread_de_quem_chamou() {
         ])
         .build(mock_context(noop_assets()))
         .expect("app de teste");
-    let janela = crate::isolamento_webview::aplicar(tauri::WebviewWindowBuilder::new(
+    let janela = crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
         &app,
         "principal",
         Default::default(),

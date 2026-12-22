@@ -403,7 +403,7 @@ pub(crate) fn preparar_no_boot(dir: &str) -> Result<Option<AvisoConfig>, String>
     match ler(&caminho) {
         LeituraConfig::Objeto(_) => return Ok(None),
         LeituraConfig::Falha(erro) => return Err(falha_de_leitura(&caminho, &erro)),
-        LeituraConfig::Ilegivel => quarentenar(&caminho)?,
+        LeituraConfig::Ilegivel => drop(quarentenar(&caminho)?),
         LeituraConfig::Ausente => {}
     }
     let Some(file) = copia_mais_nova(Path::new(dir)) else {
