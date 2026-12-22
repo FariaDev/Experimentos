@@ -572,7 +572,12 @@ fn verifica_no_boot(com_atualizador: bool, prova: bool) -> bool {
 
 fn ler_config_casca() -> ConfigCasca {
     let dir = dir_casca();
-    let estado_json = config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
+    /* M3: o ilegível vai para a cópia antes de o renderer abrir vazio; leitura
+       que falha bloqueia os saves desta execução. */
+    let estado_json = config_corrompida::estado_para_gravar(&dir)
+        .inspect_err(|erro| eprintln!("[estado] {erro}"))
+        .ok()
+        .filter(|texto| !texto.is_empty());
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
     let tutor_binario = tutor::binario_detectado(&dir);
@@ -1413,15 +1418,11 @@ fn casca_gravar_estado(
        leitura que não seja "ainda não existe" (NotFound) recusa o save
        em vez de fingir estado vazio — senão o transitório do Windows
        apagava mini/bounds ao regravar. */
-    let anterior = match config::ler_texto_com_retry(std::path::Path::new(&caminho_estado)) {
-        Ok(texto) => texto,
-        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(erro) => {
-            return Err(format!(
-                "casca_gravar_estado: recebido dir {dir:?}; esperado ler o estado anterior em {caminho_estado:?} antes de gravar: {erro}"
-            ));
-        }
-    };
+    let anterior = config_corrompida::estado_para_gravar(&dir).map_err(|erro| {
+        format!(
+            "casca_gravar_estado: recebido dir {dir:?}; esperado ler o estado anterior em {caminho_estado:?} antes de gravar: {erro}"
+        )
+    })?;
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
         Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
             .unwrap_or_else(|_| estado_json.clone()),

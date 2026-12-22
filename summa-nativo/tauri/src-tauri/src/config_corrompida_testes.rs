@@ -106,3 +106,40 @@ fn recuperacao_descarta_tipos_errados_e_o_que_nao_fechou() {
     assert_eq!(recuperar_texto("[1,2]"), None);
     assert_eq!(recuperar_texto(""), None);
 }
+
+#[test]
+fn m3_estado_ilegivel_vira_copia_antes_de_gravar() {
+    let (_tmp, dir) = pasta(None);
+    let caminho = Path::new(&dir).join("estado.json");
+    assert_eq!(estado_para_gravar(&dir), Ok(String::new()), "sem arquivo não há cópia");
+
+    fs::write(&caminho, r#"{"free":{"a":1}"#).unwrap();
+    assert_eq!(estado_para_gravar(&dir), Ok(String::new()));
+    let base = format!("estado.json.corrompido-{}", hoje_utc());
+    assert_eq!(fs::read_to_string(Path::new(&dir).join(&base)).unwrap(), r#"{"free":{"a":1}"#);
+    assert!(!caminho.exists());
+    let log = fs::read_to_string(Path::new(&dir).join("desk.log")).unwrap();
+    assert!(log.contains(&base), "{log}");
+
+    /* O segundo do mesmo dia não cai em cima do primeiro. */
+    fs::write(&caminho, b"\xff\xfe").unwrap();
+    assert_eq!(estado_para_gravar(&dir), Ok(String::new()));
+    assert_eq!(fs::read(Path::new(&dir).join(format!("{base}-2"))).unwrap(), b"\xff\xfe");
+
+    fs::write(&caminho, r#"{"theme":"dark"}"#).unwrap();
+    assert_eq!(estado_para_gravar(&dir), Ok(r#"{"theme":"dark"}"#.to_string()));
+    assert!(caminho.exists());
+}
+
+#[test]
+fn m3_leitura_falha_nao_vira_copia_nem_libera_gravacao() {
+    let (_tmp, dir) = pasta(None);
+    let caminho = Path::new(&dir).join("estado.json");
+    /* Uma pasta no lugar do arquivo: erro de leitura que não é "não existe". */
+    fs::create_dir(&caminho).unwrap();
+    assert!(estado_para_gravar(&dir).is_err());
+    assert!(caminho.is_dir(), "nada é movido");
+    fs::remove_dir(&caminho).unwrap();
+    fs::write(&caminho, r#"{"free":{}}"#).unwrap();
+    assert!(estado_para_gravar(&dir).is_err(), "quem leu vazio segue sem gravar até reabrir");
+}

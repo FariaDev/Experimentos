@@ -76,6 +76,37 @@ fn falha_de_leitura(caminho: &Path, erro: &std::io::Error) -> String {
     )
 }
 
+/// O `estado.json` atual para quem vai lê-lo ou regravá-lo: vazio sem arquivo
+/// ou com o ilegível já guardado na cópia; `Err` quando gravar destruiria dado.
+pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
+    let caminho = Path::new(dir).join("estado.json");
+    let chave = caminho.to_string_lossy().into_owned();
+    if SEM_LEITURA.lock().map(|p| p.contains(&chave)).unwrap_or(true) {
+        return Err(format!(
+            "estado.json: a leitura falhou nesta execução; esperado reabrir o app antes de gravar em {chave}"
+        ));
+    }
+    let guardar = |texto: String| -> Result<String, String> {
+        /* O renderer lê com `JSON.parse`: o que ele não abre como objeto ele
+           regravaria vazio. */
+        if serde_json::from_str::<Map<String, Value>>(&texto).is_ok() {
+            return Ok(texto);
+        }
+        if let Some(copia) = quarentenar(&caminho)? {
+            crate::desklog::anexar(dir, "estado", &format!("Cópia do estado ilegível em {copia}."));
+        }
+        Ok(String::new())
+    };
+    match crate::config::ler_bytes_com_retry(&caminho) {
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(erro) => {
+            marcar_sem_leitura(&chave);
+            Err(format!("estado.json: recebido erro de leitura ({erro}); esperado ler antes de gravar"))
+        }
+        Ok(bytes) => guardar(String::from_utf8(bytes).unwrap_or_default()),
+    }
+}
+
 fn hoje_utc() -> String {
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -84,8 +115,10 @@ fn hoje_utc() -> String {
     crate::copia::texto_iso(millis).chars().take(10).collect()
 }
 
-/// Renomeia o ilegível sem nunca cair em cima de uma cópia anterior.
-fn quarentenar(caminho: &Path) -> Result<(), String> {
+/// Renomeia o ilegível sem nunca cair em cima de uma cópia anterior; devolve o
+/// nome da cópia (`None` quando outro já o tinha movido).
+pub(crate) fn quarentenar(caminho: &Path) -> Result<Option<String>, String> {
+    let nome = caminho.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let base = format!("{}.corrompido-{}", caminho.display(), hoje_utc());
     let mut alvo = base.clone();
     let mut n = 2;
@@ -94,11 +127,11 @@ fn quarentenar(caminho: &Path) -> Result<(), String> {
         n += 1;
     }
     match crate::config::renomear_com_retry(caminho, Path::new(&alvo)) {
-        Ok(()) => Ok(()),
+        Ok(()) => Ok(Path::new(&alvo).file_name().map(|n| n.to_string_lossy().into_owned())),
         /* Outra abertura já moveu o ilegível. */
-        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(erro) => Err(format!(
-            "config.json ilegível: recebido erro ao guardar a cópia ({erro}); esperado renomear para {alvo} antes de ressemear — nada foi sobrescrito"
+            "{nome} ilegível: recebido erro ao guardar a cópia ({erro}); esperado renomear para {alvo} antes de gravar — nada foi sobrescrito"
         )),
     }
 }
