@@ -6449,4 +6449,14 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Lateral:** o shim deixou de chamar nela o que é da principal (menu, aparência, aviso de config, bandeja, fila, limpeza de cadernos e histórico de mídia).
 - **Limites:** as origens `mesa-activity:` e `mesa-ggb:` e os iframes da mesma origem contam como a janela que os hospeda. `ler_pdf`, `casca_estudo_gravar` e `casca_conversa_gravar` seguem liberados na lateral para qualquer argumento que o próprio comando aceite.
 - `src-tauri/gen/schemas/` e `src-tauri/permissions/` são gerados a cada build e saíram do git.
-- **Falta:** CI dos 3 sistemas e a prova da lateral solta no app.
+- **Conferido:** CI builds `50976338177` 6/6 em `9f1c7732` e, no app do Mac, a lateral solta (perguntar, conversa nova, menu, "Mandar ao tutor", trazer de volta, fechar) sem comando recusado.
+
+### 22/12 — Fase 2, otimização e cartões (`t3/fase-2`, sobre a F8, sem merge)
+
+- **Release com LTO e `codegen-units = 1`:** o app cai de 28,7 para 22 MB; abertura e memória ficam iguais (580 × 570 ms; 38 + 180 × 40 + 177 MB, 4 aberturas alternadas). O `panic` segue em unwind por causa das travas no `Drop`.
+- **Descartado por falta de ganho:** compactar o shim inline no build (2,6 → 1,5 MB, mesma abertura e memória). Quem tentar de novo: o compactador junta `<script>` num literal depois de um `<!--` e o bloco deixa de fechar.
+- **CPU parada com a lateral solta (~4%):** é o cursor piscando no campo focado; sem foco, 1,4%.
+- **Cartões:** `casca_cartao_gravar` troca um cartão só em `cards.json`; antes cada janela regravava o arquivo inteiro e podia apagar a resposta salva pela outra. É síncrono para manter a ordem do shim.
+- **Conferido:** suíte do Mac 17/17 em `5bdb46b0` (depois dele só mudou teste), CI como acima.
+- **Adiado para a janela leve do chat lateral, depois do redesenho:** soltar ou trazer com resposta em curso.
+- **Próximo passo:** o Lucas testa a fase 1 e depois `orq7/app/Summa-fase2-5bdb46b0.app`; sem isso nada daqui entra na `fase-1`.
