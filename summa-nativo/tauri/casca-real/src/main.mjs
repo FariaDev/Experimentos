@@ -192,7 +192,7 @@ function closePdfSearchLayer(){
  return true;
 }
 $('#chat-restore').onclick=()=>setChatCollapsed(false);
-$('#chat-restore').innerHTML=icon('messageSquare');
+$('#chat-restore').innerHTML=icon('panelRightClose');
 /* Recolhido, a caixa segue sobre a folha; quando a resposta termina, a conversa
    abre sozinha para a pessoa ler. */
 window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying)setChatCollapsed(false);replying=!!event.detail?.busy;});

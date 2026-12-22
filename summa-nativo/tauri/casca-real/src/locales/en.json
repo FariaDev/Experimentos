@@ -3363,6 +3363,7 @@
   "session.continuesFrom": "continues from {engine}",
   "session.legacy.continue": "Continue in {engine} with the context",
   "header.newSessionCurrent": "{engine} (current)",
+  "session.context.pdfs": "the {count:number} open PDFs",
   "session.context.page": "p. {page}",
   "work.counts.read.one": "{count} reading",
   "work.counts.read.other": "{count} readings",

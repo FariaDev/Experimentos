@@ -41,7 +41,7 @@ export function pdfGoesList(pdfs = []) {
 export function sessionContextLine({pdfs = [], exercise = ''} = {}) {
   const list = Array.isArray(pdfs) ? pdfs.filter((pdf) => pdf && String(pdf.name || '').trim()) : [];
   const parts = [];
-  if (list.length) parts.push(pdfGoesList(list));
+  if (list.length) parts.push(list.length > 1 ? t('session.context.pdfs', {count: list.length}) : pdfGoesList(list));
   const title = String(exercise || '').trim();
   if (title) parts.push(title);
   return parts.filter(Boolean).join(' · ');

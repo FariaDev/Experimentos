@@ -7,10 +7,10 @@
 #tabs-list::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
 .tab:hover{color:var(--fg);background:var(--hover)}
-.tab.on{background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
-.tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
+.tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
+.tab:is(.on,.shown)::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
 .tab-open{height:100%;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
-.tab.on .tab-open{font-weight:600}
+.tab:is(.on,.shown) .tab-open{font-weight:600}
 .tab-open:hover,.tab-open:active{background:none}
 .tab-open:focus-visible{outline-offset:-3px}
 .tab-open .icon{flex:none;width:16px;height:16px}

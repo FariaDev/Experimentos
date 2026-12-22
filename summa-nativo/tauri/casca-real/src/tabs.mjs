@@ -225,11 +225,13 @@ function faceOf(id) {
 }
 
 /** @param {string} id @param {boolean} active @returns {HTMLElement} */
-function tabNode(id, active) {
+function tabNode(id, active, shown) {
   const face = faceOf(id);
   const box = document.createElement('div');
   box.className = 'tab';
   box.classList.toggle('on', active);
+  /* A folha ao lado também está à vista: a aba dela sobe junto. */
+  box.classList.toggle('shown', shown);
   box.classList.toggle('tab-tool', !!face.icon);
   box.setAttribute('role', 'presentation');
   box.dataset.tab = id;
@@ -264,11 +266,13 @@ export function paintTabs() {
   if (!list) return;
   const active = activeTab();
   const tool = host.activeTool();
-  const next = JSON.stringify([active, strip.order.map((id) => [id, faceOf(id).name, closable(id)])]);
+  const inSheet = beside() && !tool ? S.panels.map((panel) => panel.path).filter(Boolean) : [];
+  const shown = (/** @type {string} */ id) => inSheet.includes(tabPdfPath(id));
+  const next = JSON.stringify([active, inSheet, strip.order.map((id) => [id, faceOf(id).name, closable(id)])]);
   if (next !== painted) {
     painted = next;
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement);
-    list.replaceChildren(...strip.order.map((id) => tabNode(id, id === active)));
+    list.replaceChildren(...strip.order.map((id) => tabNode(id, id === active, shown(id))));
     if (!list.querySelector('[tabindex="0"]')) list.querySelector('.tab-open')?.setAttribute('tabindex', '0');
     const current = list.querySelector('.tab.on');
     if (focused) (current ?? list).querySelector('.tab-open')?.focus();

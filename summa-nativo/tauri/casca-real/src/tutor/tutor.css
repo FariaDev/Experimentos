@@ -29,7 +29,7 @@
 #chat .tutor-state[data-state=off] .ts-primary:hover{background:var(--active)}
 
 /* ---------- caixa de mensagem ---------- */
-#composer{padding:0 14px;background:transparent}
+#composer{padding:0 14px;background:var(--side)}
 #composer>#composer-box,body:not(.chat-full) #composer>#composer-box{
  margin:0;padding:var(--space-2);border:1px solid var(--border-strong);border-radius:var(--r-xl);background:var(--raised);box-shadow:none;
 }
@@ -121,7 +121,7 @@ body.chat-collapsed #sidebar{
 }
 body.chat-collapsed #chat{display:block}
 body.chat-collapsed #chat>:not(#composer){display:none}
-body.chat-collapsed #composer{position:relative;padding:0}
+body.chat-collapsed #composer{position:relative;padding:0;background:transparent}
 body.chat-collapsed :is(#composer-grip,#composer-foot){display:none}
 body.chat-collapsed #composer>#composer-box{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
 body.chat-collapsed #composer-box>:is(#attachments,#mention-chips,#piece-ask,.queue-strip){flex:1 0 100%}

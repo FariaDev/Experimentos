@@ -75,7 +75,9 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
       ['course-tabs', {role: 'tablist', 'aria-label': 'Matérias'}],
       ['composer-field', {'aria-label': 'Mensagem para o tutor'}],
       ['send', {'aria-label': 'Enviar mensagem'}],
-      ['sidechat-toggle', {'aria-label': 'Chat lateral', 'aria-pressed': 'false'}],
+      /* O chat lateral virou item do ⋯ (redesenho, fatia 7), montado pelo `tutor-header.mjs`. */
+      ['chat-more', {'aria-label': 'Mais opções do tutor', 'aria-haspopup': 'menu'}],
+      ['calc-open', {'aria-haspopup': 'dialog', 'aria-expanded': 'false'}],
     ]);
     for (const [id, attrs] of esperado) {
       const achado = porId.get(id);

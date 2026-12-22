@@ -25,9 +25,12 @@ test('largura padrão gravada não vira escolha; a arrastada fica', () => {
   assert.equal(chosenChatWidth(520), 520);
 });
 
-test('a linha Vai junto diz o nome sem .pdf e a página', () => {
-  const linha = sessionContextLine({pdfs: [{name: 'Lista 3.pdf', page: 1}, {name: 'Apostila.PDF', page: 0}], exercise: 'Ex. 2'});
-  assert.match(linha, /^Lista 3, .*1 · Apostila · Ex\. 2$/);
+test('a linha Vai junto diz o PDF e a página, e só a conta quando são dois', () => {
+  const linha = sessionContextLine({pdfs: [{name: 'Lista 3.pdf', page: 1}], exercise: 'Ex. 2'});
+  assert.match(linha, /^Lista 3, .*1 · Ex\. 2$/);
+  const dois = sessionContextLine({pdfs: [{name: 'a.pdf', page: 1}, {name: 'b.pdf', page: 1}]});
+  assert.match(dois, /2/);
+  assert.doesNotMatch(dois, /a,/);
 });
 
 test('a caixa começa em uma linha e respeita a altura que a pessoa salvou', () => {
