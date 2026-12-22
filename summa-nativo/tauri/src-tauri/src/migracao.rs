@@ -125,6 +125,15 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
     }
 }
 
+/// O runtime da 1.5.3 para reescrever caminhos depois da cópia; sem config
+/// legível, o padrão.
+pub(crate) fn runtime_da_mesa(mesa: &Path) -> PathBuf {
+    match resolver_runtime(mesa) {
+        Ok(OrigemRuntime::Runtime(runtime)) => runtime,
+        _ => mesa.join("runtime"),
+    }
+}
+
 fn erro_runtime_ausente(runtime: &Path) -> String {
     format!(
         "a pasta de runtime da Summa 1.5.3 não existe em {}; esperado o runtimePath \

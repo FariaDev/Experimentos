@@ -65,6 +65,7 @@ mod midia;
 mod midia_registro;
 mod migracao;
 mod migracao_coleta;
+mod migracao_lojas;
 mod migracao_reescrita;
 mod monitores;
 mod notificacao;
@@ -262,6 +263,10 @@ fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
             std::process::exit(1);
         }
     }
+    /* Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
+       tinha migrado antes. */
+    migracao_lojas::converter_uma_vez(
+        std::path::Path::new(&destino), std::path::Path::new(&origem));
 }
 
 /// Diálogo nativo da falha de migração: o que houve e o que fazer,

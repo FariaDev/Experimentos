@@ -726,6 +726,17 @@ pub(crate) fn config_tem_materias(config: &Value) -> bool {
     !cursos_normalizados_da_config(config).is_empty() || !ocultas_da_config(config).is_empty()
 }
 
+/// Ids das matérias da config e das descobertas no cofre.
+pub(crate) fn ids_de_materias(dir: &str) -> Vec<String> {
+    let Some(config) = ler_json_objeto(&caminho_config(dir)) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> =
+        cursos_normalizados_da_config(&config).into_iter().map(|c| c.id).collect();
+    ids.extend(descobrir_cursos_config(Some(&config)).cursos);
+    ids
+}
+
 fn ocultas_da_config(config: &Value) -> Vec<(String, String)> {
     let Some(lista) = config.get("hiddenCourses").and_then(Value::as_array) else {
         return Vec::new();
