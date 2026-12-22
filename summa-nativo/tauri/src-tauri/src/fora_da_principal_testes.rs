@@ -7,6 +7,10 @@ use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{mock_builder, mock_context, noop_assets, INVOKE_KEY};
 use tauri::webview::{InvokeRequest, WebviewWindowBuilder};
 
+/* Fora da origem local do SO o Tauri recusa o pedido antes do comando, e a
+   resposta sai na thread de quem chamou. */
+const ORIGEM_LOCAL: &str = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+
 /* Sem argumentos nem estado gerido, todo comando que os pede responde erro: o
    que se mede é em que thread a resposta sai. */
 #[test]
@@ -73,7 +77,7 @@ fn comando_pesado_responde_fora_da_thread_de_quem_chamou() {
                 cmd: comando.to_string(),
                 callback: CallbackFn(0),
                 error: CallbackFn(1),
-                url: "tauri://localhost".parse().expect("url"),
+                url: ORIGEM_LOCAL.parse().expect("url"),
                 body: InvokeBody::default(),
                 headers: Default::default(),
                 invoke_key: INVOKE_KEY.to_string(),
