@@ -387,7 +387,7 @@ pub(crate) fn dir_dos_argumentos(dir_casca: &str) -> PathBuf {
 }
 
 /// `readImage` do shim: o canal `read-image` fiel devolve hit ou `null`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_midia_imagem_ler(dir_casca: String, caminho: String) -> Option<ImagemLida> {
     let dir = dir_dos_argumentos(&dir_casca);
     ler_imagem(&dir, &caminho)

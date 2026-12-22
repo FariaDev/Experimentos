@@ -277,7 +277,7 @@ fn versao_xournal_de_alvo(alvo: &str) -> String {
 
 /// Versão do Xournal++ sem alvo vindo do renderer: o host resolve a config
 /// isolada, a autodetecção do Linux ou o `.app` padrão do macOS.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_xournal_versao(estado: tauri::State<'_, crate::EstadoConfig>) -> String {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let (plataforma, detectado) = crate::executaveis::ambiente_xournal();

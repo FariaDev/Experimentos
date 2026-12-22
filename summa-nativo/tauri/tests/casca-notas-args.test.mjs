@@ -26,7 +26,7 @@ function paramsTextoDoRust() {
   const fonte = readFileSync(path.join(RAIZ, 'src-tauri/src/estudo.rs'), 'utf8');
   /** @type {Map<string, string[]>} */
   const assinaturas = new Map();
-  for (const m of fonte.matchAll(/#\[tauri::command\]\s*pub fn (casca_curso_\w+)\s*\(([^)]*)\)/g)) {
+  for (const m of fonte.matchAll(/#\[tauri::command(?:\(async\))?\]\s*pub fn (casca_curso_\w+)\s*\(([^)]*)\)/g)) {
     const textos = [...m[2].matchAll(/(\w+)\s*:\s*String\b/g)].map((p) => p[1]);
     assinaturas.set(m[1], textos);
   }

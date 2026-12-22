@@ -173,4 +173,5 @@ rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 # `tempfile::tempdir()`; no Linux o crate também é dependência
 # de produção, na seção por SO acima).
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tempfile = "3"

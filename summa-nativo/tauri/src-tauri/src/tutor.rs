@@ -827,7 +827,7 @@ pub fn casca_tutor_pasta_tinta() -> Result<String, String> {
 
 /// Perfil de estudo (TUTOR.md/LEARNER.md) para as instruções da sessão:
 /// o shim recebe só `{name, text}`, como o `studyProfile()` fiel.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_tutor_perfil(course_id: String, course_dir: String, vault_path: String) -> Vec<ArquivoPerfil> {
     resolver_perfil_tutor(&course_id, &course_dir, &vault_path)
 }

@@ -470,7 +470,7 @@ pub fn listar_livros(dir: &Path) -> Vec<String> {
     ids
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_livro_ler(id: String, nome: String) -> Result<Option<String>, String> {
     ler_livro(&dir_casca(), &id, &nome)
 }
@@ -846,7 +846,7 @@ pub fn gravar_nota(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_curso_notas_listar(course_id: String) -> Result<Vec<NotaCurso>, String> {
     Ok(listar_notas(&pasta_raiz_nota(&crate::dir_casca(), &course_id, None)?))
 }
@@ -910,7 +910,7 @@ pub fn casca_curso_pasta_abrir(pasta: String) -> Result<(), String> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_curso_obsidian() -> bool {
     crate::abrir_so::obsidian_disponivel()
 }
@@ -1212,7 +1212,7 @@ pub(crate) fn resolver_pdf_com(
     Err(pdf_recusa(caminho))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_pdf_resolver(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -1530,7 +1530,7 @@ fn ler_xopp_validado(
 /// allowlist canônica do host, confere regular no descritor único, aplica o
 /// teto comprimido de 32 MiB e pré-valida ZIP `PK`, XML <= 32 MiB e
 /// `DOCTYPE`/`ENTITY` em todos os membros gzip concatenados.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ler_xopp(
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     caminho: String,

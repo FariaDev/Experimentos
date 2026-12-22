@@ -1132,7 +1132,7 @@ fn descobrir_cursos_config(config: Option<&Value>) -> CursosDescoberta {
 /// nenhum caminho vem da webview) e devolve as matérias de
 /// `<vault>/Courses` com `_state.md` na ordem do `readdirSync`. Nada é
 /// escrito — nem no config, nem no cofre.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_cursos_descobrir(estado: tauri::State<'_, crate::EstadoConfig>) -> CursosDescoberta {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let config = ler_json_objeto(&caminho_config(&dir));

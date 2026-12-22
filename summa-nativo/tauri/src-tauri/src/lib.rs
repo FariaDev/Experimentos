@@ -83,6 +83,8 @@ mod phone;
 #[cfg(any(feature = "prova-relogio", debug_assertions))]
 mod relogio_prova;
 mod remetente;
+#[cfg(test)]
+mod fora_da_principal_testes;
 mod retomada;
 mod sobre;
 mod texto_js;
@@ -1495,7 +1497,7 @@ fn limite_pdf_da_finalidade(finalidade: &str) -> (Option<u64>, bool) {
 
 /// Bytes de um PDF como base64 — o `readPDF` do preload da Summa, via Rust.
 /// Recusa caminho sem `.pdf` e arquivo inexistente dizendo o que veio.
-#[tauri::command]
+#[tauri::command(async)]
 fn ler_pdf(
     estado: State<'_, EstadoConfig>,
     concessoes: State<'_, concessoes::EstadoConcessoes>,
