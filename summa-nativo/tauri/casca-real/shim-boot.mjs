@@ -2708,6 +2708,15 @@ async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) 
   await gravarEstadoComAviso('aplicarPatchEstado', false);
 }
 
+/** O aviso da config ilegível no payload do `init` (`boot-ipc-host.mts:80`):
+ *  o Rust o entrega uma vez por execução.
+ *  @param {Record<string, any>} dados */
+async function comAvisoDeConfig(dados) {
+  const aviso = /** @type {any} */ (await invoke('casca_config_aviso').catch(() => null));
+  if (aviso?.file) Object.assign(dados, {corruptConfigBackup: aviso.file, ...(aviso.recovered ? {corruptConfigRecovered: true} : {})});
+  return dados;
+}
+
 /** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
 async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
   /* B.11 fatia 13 (B1): o restore do estudo limpa e autoriza, como no
@@ -5683,11 +5692,11 @@ const deskReal = {
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
-      return dados;
+      return comAvisoDeConfig(dados);
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       await reiniciarConcessoesLeitor();
-      return popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria));
+      return comAvisoDeConfig(await popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria)));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados

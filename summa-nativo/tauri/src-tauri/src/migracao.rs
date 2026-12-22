@@ -50,6 +50,11 @@ fn sha256_hex(bytes: &[u8]) -> String {
     sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Config com BOM é válida na 1.5.3 (`parseConfigJson`).
+fn sem_bom_bytes(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
+}
+
 fn destino_com_dados(destino: &Path) -> bool {
     std::fs::read_dir(destino).map(|mut d| d.next().is_some()).unwrap_or(false)
 }
@@ -102,7 +107,7 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
     if caminho_config.exists() {
         let bytes = std::fs::read(&caminho_config).map_err(|e| format!(
             "ler {} da Summa 1.5.3; esperado config.json legível: {e}", caminho_config.display()))?;
-        let valor: Value = serde_json::from_slice(&bytes).map_err(|e| format!(
+        let valor: Value = serde_json::from_slice(sem_bom_bytes(&bytes)).map_err(|e| format!(
             "interpretar {} da Summa 1.5.3 ({e}); esperado JSON válido — nada foi copiado, \
              corrija o arquivo e abra de novo", caminho_config.display()))?;
         let obj = valor.as_object().ok_or_else(|| format!(
@@ -149,7 +154,7 @@ fn copiar_arquivo(
     if eh_json_do_app(&entrada.destino_rel) {
         let bytes = std::fs::read(&entrada.origem).map_err(|e| format!(
             "ler {} da pasta da Summa 1.5.3; esperado arquivo legível: {e}", entrada.origem.display()))?;
-        return match serde_json::from_slice::<Value>(&bytes) {
+        return match serde_json::from_slice::<Value>(sem_bom_bytes(&bytes)) {
             Ok(mut valor) => {
                 let mut neutralizou_runtime = false;
                 if rotulo == "config.json" {

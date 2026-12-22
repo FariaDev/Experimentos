@@ -312,7 +312,7 @@ fn gravar_temporario(
 /// Lê um JSON de objeto de `caminho`; ausente ou inválido vale `None`.
 fn ler_json_objeto(caminho: &Path) -> Option<Value> {
     let texto = ler_texto_com_retry(caminho).ok()?;
-    serde_json::from_str::<Value>(&texto)
+    serde_json::from_str::<Value>(crate::config_corrompida::sem_bom(&texto))
         .ok()
         .filter(|v| v.is_object())
 }
@@ -720,6 +720,12 @@ pub(crate) fn pasta_em_curso_autorizado(
     autorizar_pasta_curso(dir_casca, pdf_partida, pasta, comando).map(|a| a.raiz)
 }
 
+/// Há matéria ou oculta que o normalize manteria (a prova de sobrevivência
+/// da recuperação do config truncado).
+pub(crate) fn config_tem_materias(config: &Value) -> bool {
+    !cursos_normalizados_da_config(config).is_empty() || !ocultas_da_config(config).is_empty()
+}
+
 fn ocultas_da_config(config: &Value) -> Vec<(String, String)> {
     let Some(lista) = config.get("hiddenCourses").and_then(Value::as_array) else {
         return Vec::new();
@@ -1002,8 +1008,19 @@ pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detect
 /// `xournal_path_linux` sem trocar `existe: false` nem `config: null`, como
 /// o `seedConfig` fiel que já nasce com `detectXournalPath()`
 /// (`desk/config.cjs:335`).
-fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> ConfigLida {
-    let mut config = ler_json_objeto(&caminho_config(dir));
+fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> Result<ConfigLida, String> {
+    let caminho = caminho_config(dir);
+    let mut config = match crate::config_corrompida::ler(&caminho) {
+        crate::config_corrompida::LeituraConfig::Objeto(valor) => Some(valor),
+        crate::config_corrompida::LeituraConfig::Falha(erro) => {
+            crate::config_corrompida::marcar_sem_leitura(dir);
+            return Err(format!(
+                "casca_config_ler: recebido erro de leitura em {} ({erro}); esperado config.json legível",
+                caminho.display()
+            ));
+        }
+        _ => None,
+    };
     if plataforma == "linux" {
         if let Some(cfg) = config.as_mut() {
             preencher_xournal_path_linux(cfg, plataforma, detectado_xournal);
@@ -1022,14 +1039,14 @@ fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> C
     } else {
         None
     };
-    ConfigLida { config, existe, vault_existe, caminhos_cursos_existentes, xournal_path_linux }
+    Ok(ConfigLida { config, existe, vault_existe, caminhos_cursos_existentes, xournal_path_linux })
 }
 
 #[tauri::command]
 pub fn casca_config_ler(
     estado: tauri::State<'_, crate::EstadoConfig>,
     executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
-) -> ConfigLida {
+) -> Result<ConfigLida, String> {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let plataforma = std::env::consts::OS;
     let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
@@ -1265,7 +1282,8 @@ fn gravar_config_normalizado(
         return Err(ErroConfigGravar::novo(erro, String::new()));
     }
     let caminho = caminho_config(dir);
-    let raw = ler_json_objeto(&caminho);
+    let raw = crate::config_corrompida::cru_para_gravar(dir)
+        .map_err(|erro| ErroConfigGravar::novo(erro, String::new()))?;
     /* O caminho detectado é entregue pelo próprio host; lembrar aqui cobre
        a primeira gravação antes de qualquer `casca_config_ler`. */
     if plataforma == "linux" {
@@ -2701,6 +2719,21 @@ mod testes {
     }
 
     #[test]
+    fn gravar_por_cima_de_config_ilegivel_guarda_a_copia() {
+        let dir = dir_temporario("ilegivel");
+        std::fs::write(dir.join("config.json"), "{cortado").unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        gravar_config_de_teste(&dir, config_minima_executaveis("", "", ""), &executaveis, "darwin", "");
+        let copia = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().starts_with("config.json.corrompido-"))
+            .expect("cópia do ilegível");
+        assert_eq!(std::fs::read_to_string(copia.path()).unwrap(), "{cortado");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn gravar_atomico_substitui_destino_existente_inteiro() {
         let dir = dir_temporario("substitui");
         let alvo = dir.join("estado.json");
@@ -3133,7 +3166,7 @@ mod testes {
     #[test]
     fn config_lida_linux_virgem_expoe_xournal_path_detectado_sem_perder_existe_false() {
         let dir = dir_temporario("config-lida-virgem");
-        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp").expect("leitura");
         assert!(!lida.existe, "instalação virgem continua existe == false");
         assert!(lida.config.is_none(), "sem config.json o config cru continua null");
         assert!(!lida.vault_existe);
@@ -3156,7 +3189,7 @@ mod testes {
             serde_json::json!({"vaultPath": cofre.to_string_lossy(), "xournalPath": ""}).to_string(),
         )
         .unwrap();
-        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp").expect("leitura");
         assert!(lida.existe);
         assert!(lida.vault_existe);
         assert_eq!(
@@ -3171,7 +3204,7 @@ mod testes {
             serde_json::json!({"xournalPath": "/opt/xournalpp"}).to_string(),
         )
         .unwrap();
-        let salvo = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        let salvo = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp").expect("leitura");
         assert_eq!(salvo.config.as_ref().unwrap()["xournalPath"], "/opt/xournalpp", "salvo vence a autodetecção");
         assert_eq!(salvo.xournal_path_linux, None);
         std::fs::remove_dir_all(&dir).ok();
@@ -3180,7 +3213,7 @@ mod testes {
     #[test]
     fn config_lida_fora_do_linux_nao_autodetecta_nem_expoe_campo_linux() {
         let dir = dir_temporario("config-lida-darwin");
-        let lida = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp");
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp").expect("leitura");
         assert!(!lida.existe);
         assert!(lida.config.is_none());
         assert_eq!(lida.xournal_path_linux, None, "campo só existe no Linux virgem");
@@ -3192,7 +3225,7 @@ mod testes {
             serde_json::json!({"xournalPath": ""}).to_string(),
         )
         .unwrap();
-        let com_config = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp");
+        let com_config = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp").expect("leitura");
         assert_eq!(com_config.config.as_ref().unwrap()["xournalPath"], "", "fora do Linux não preenche");
         assert_eq!(com_config.xournal_path_linux, None);
         std::fs::remove_dir_all(&dir).ok();

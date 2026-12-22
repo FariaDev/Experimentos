@@ -36,6 +36,7 @@ mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
+mod config_corrompida;
 mod anexos_conversa;
 mod conversas;
 mod estudo;
@@ -2330,6 +2331,7 @@ pub fn run() {
         .manage(documentos_impressao)
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(concessoes::EstadoConcessoes::novo())
+        .manage(config_corrompida::EstadoAvisoConfig::default())
         .manage(pacote::EstadoPacote::novo())
         .manage(executaveis::EstadoExecutaveis::novo())
         .manage(tutor::EstadoTutor::novo())
@@ -2503,6 +2505,13 @@ pub fn run() {
             migrar_pasta_propria_uma_vez(app.handle());
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
+            /* #664/#684: o config ilegível sai para a cópia antes de qualquer
+               gravação; o aviso espera o `init` da webview. */
+            if let Some(aviso) = config_corrompida::preparar_no_boot(&dir_boot) {
+                if let Ok(mut guardado) = app.state::<config_corrompida::EstadoAvisoConfig>().0.lock() {
+                    *guardado = Some(aviso);
+                }
+            }
             recuperar_restauracao_ou_sair(app.handle(), &dir_boot);
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
@@ -2625,6 +2634,7 @@ pub fn run() {
             conferir::casca_conferir_global_obter,
             conferir::casca_conferir_global_definir,
             config::casca_config_ler,
+            config_corrompida::casca_config_aviso,
             config::casca_config_gravar,
             config::casca_cursos_descobrir,
             config::casca_bookmarks_ler,

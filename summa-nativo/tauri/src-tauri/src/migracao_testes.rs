@@ -499,3 +499,18 @@ fn salvar_runtime_diferente_da_casca_e_recusado() {
         crate::config::erro_runtime_diferente(&mudado, &dir_txt, true).unwrap(),
         "The data folder in use cannot change right now. Reopen the app after changing the runtime.");
 }
+
+#[test]
+fn config_com_bom_migra_e_neutraliza_o_runtime() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mesa = tmp.path().join("Mesa de Estudos");
+    let runtime = tmp.path().join("runtime-fora");
+    let destino = tmp.path().join("Summa Nativo");
+    let config = format!("\u{feff}{{\"runtimePath\":\"{}\"}}", json_esc(&runtime));
+    gravar(&mesa, "config.json", config.as_bytes());
+    gravar(&runtime, "desk.json", br#"{"theme":"dark"}"#);
+    migrar_para_pasta_propria(&destino, &mesa).unwrap();
+    let cfg: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
+    assert_eq!(cfg["runtimePath"], "");
+}
