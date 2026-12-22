@@ -45,7 +45,7 @@ O shim e os testes procuram telas por id. Conteúdo que só troca de lugar mant�
 | 4 | Saem `#quadro-tabs`, `#review-bar`, `#free-bar`, `#pdf-grid`. Entram a tira de abas e o + | `casca-b11-r9-quadro`, `casca-ggb-quadro-livre`, `caderno-recaptura`, `casca-restauro-layout-fiel` |
 | 5 | Saem `#course-menu`, `#course-pop`, `#course-tabs`, `#study-menu`, `#study-pop`, `#settings-menu`, `#settings-pop`, `#study-plan-menu`, `#study-plan-pop`, `#palette-field` | `materias-cofre-estado`, `casca-plano-largura`, `plano-recaptura`, `casca-titlebar-linux-reserva` e os testes Rust de geometria e barra de título |
 | 6 | os controles do leitor, montados por código | `casca-pdf`, `pdf-altura-grade`, `selecao-recaptura` |
-| 7 | Saem `#ctx-meter` e `#ctx-tip` da vista (vão para "Vai junto"), `#attach-pin-pop` e `#pin-*` se o Lucas confirmar | `casca-mensagens-largura`, `casca-mensagens-rolagem`, `casca-tutor-pre-mono`, `casca-tutor-bolhas`, `casca-opencode-popover-rolagem`, `opencode-rolagem-linux`, `opencode-host-recaptura`, `par-telas-tutor-sessao-clamp`, `phone-estados-par`, `casca-b11-followpar` |
+| 7 | Saem `#ctx-meter` e `#ctx-tip` da vista (vão para "Vai junto"), `#attach-pin-pop` e `#pin-*` | `casca-mensagens-largura`, `casca-mensagens-rolagem`, `casca-tutor-pre-mono`, `casca-tutor-bolhas`, `casca-opencode-popover-rolagem`, `opencode-rolagem-linux`, `opencode-host-recaptura`, `par-telas-tutor-sessao-clamp`, `phone-estados-par`, `casca-b11-followpar` |
 | 8 | `#sidechat-toggle` vira item do menu | `casca-duas-janelas`, `sidechat-recaptura`, `lateral-solta`, `casca-b11-r6-minimode` |
 | 9 | os da revisão | `casca-caderno-r3`, `caderno-recaptura` |
 | 10 | `#exam-round` passa a ocupar a coluna | `plano-recaptura`, `casca-estatisticas-restantes`, `casca-plano-residuos` |
@@ -130,7 +130,5 @@ Proposta pelo design system, com captura para o Lucas dentro da fatia. Nenhuma �
 
 1. Os ajustes de cor e o Conferir que clareia. **Antes da fatia 1.**
 2. Baixar a Wix Madefor Text (licença OFL, repositório do Google Fonts) e pôr no app. Ela não está neste Mac nem no design system. **Antes da fatia 1.**
-3. Tirar os botões fixados da caixa de mensagem (nº 15). Antes da 7.
-4. Tirar o mascote do Guia e da página do celular (nº 30). Antes da 12.
 
-As quatro mudanças da configuração inicial (fatia 14) foram aprovadas em 2026-12-22.
+Aprovado em 2026-12-22: as quatro mudanças da configuração inicial (fatia 14), a saída dos botões fixados da caixa de mensagem (nº 15, fatia 7) e a do mascote no Guia (nº 30, fatia 12). O mascote continua na página do celular.

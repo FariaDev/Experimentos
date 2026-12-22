@@ -27,7 +27,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 12 | Medidor de contexto fica à vista | Fica dentro de "Vai junto", com o Resumir. Só aparece fora dali quando estiver perto do limite | `desk/src/context-meter.mjs` | autonomia |
 | 13 | Calculadora é uma barra no rodapé | Abre por cima do campo de mensagem e some ao fechar | `desk/src/calc-float.mjs` | autonomia |
 | 14 | Escolher outra janela para o Conferir fica num seletor próprio | Fica no menu do clipe | `desk/src/conferir.mjs` | autonomia |
-| 15 | Dá para fixar ações na caixa de mensagem | Sai: o clipe já junta todas | `desk/src/composer/composer-pins.mjs` | **confirmar** (tira uma função) |
+| 15 | Dá para fixar ações na caixa de mensagem | Sai: o clipe já junta todas | `desk/src/composer/composer-pins.mjs` | aprovado em 2026-12-22 (tira uma função) |
 | 16 | No modo Livre, a tela abre com leitores vazios | Sem nada aberto, o tutor ocupa a tela | `desk/src/study/free-study-chrome.mjs` | autonomia |
 
 ## Estudo
@@ -52,7 +52,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 27 | A primeira abertura tem sete passos | Cinco: matéria, PDFs, tutor, escrita e pronto. Ferramentas e tour saem; o Guia cobre os dois. Ver "Configuração inicial", abaixo | `desk/src/setup/` e `core/firstrun.bend` | autonomia |
 | 28 | Aviso de atualização é um balão | É uma linha na lateral, acima de Configurações, que abre o diálogo | `desk/src/about-update.mjs` | autonomia |
 | 29 | O Guia é uma tela cheia | É uma aba | `desk/src/guide.mjs` | autonomia |
-| 30 | O mascote ∫ Σ ∇ aparece na busca vazia do Guia e na página do celular | Sai do Guia; a busca vazia fica só com a frase | `desk/src/guide.mjs`, `desk/phone-cast.cjs` | **confirmar** (tira um desenho) |
+| 30 | O mascote ∫ Σ ∇ aparece na busca vazia do Guia e na página do celular | Sai do Guia; a busca vazia fica só com a frase. Na página do celular ele continua | `desk/src/guide.mjs` | aprovado em 2026-12-22 (tira um desenho) |
 
 ## Existe hoje e não tem quadro próprio
 
