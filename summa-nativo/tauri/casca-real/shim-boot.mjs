@@ -29,7 +29,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
-import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -10679,6 +10679,7 @@ async function soltarLateralPorte() {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
   }).catch(() => {});
+  lateralSoltaViva = true;
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
   await gravarEstadoComAviso('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
@@ -10689,11 +10690,17 @@ async function soltarLateralPorte() {
   setTimeout(() => { if (estadoEmMemoria.sidechatDetached === true) lateral.ceder(); }, 0);
 }
 
+let lateralFechaSemPainel = false;
+let lateralSoltaViva = false;
+
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
+  const semPainel = lateralFechaSemPainel;
+  lateralFechaSemPainel = false;
   lateral.retomar();
   try { await nucleosB7().ajudantes.mostrarLateralSalvo(await deskReal.sidechatOpen({})); }
   catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
+  if (semPainel) return;
   const painel = document.querySelector('#sidechat');
   if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
 }
@@ -10748,6 +10755,13 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', (evento) => {
     const alvo = /** @type {any} */ (evento.target);
     if (!(alvo instanceof Element)) return;
+    /* Com a janela solta, o botão do cabeçalho a traz para a frente. */
+    if (lateralSoltaViva && alvo.closest('#sidechat-toggle')) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      void invoke('casca_sidechat_soltar', {}).catch(() => {});
+      return;
+    }
     const botao = alvo.closest('#sidechat-detach');
     if (!botao) return;
     evento.preventDefault();
@@ -10789,9 +10803,26 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
+      peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
+      guia: ({secao}) => {
+        /* O ouvinte de "Como funciona" é do documento: o clique passa por ele. */
+        const atalho = document.createElement('button');
+        atalho.hidden = true;
+        atalho.dataset.openGuide = secao;
+        document.body.append(atalho);
+        atalho.click();
+        atalho.remove();
+      },
+      /* O × da janela solta fecha o chat; só "Trazer de volta" reabre o painel. */
+      fechar: async () => {
+        lateralFechaSemPainel = true;
+        await invoke('casca_sidechat_fechar', {}).catch((erro) => { lateralFechaSemPainel = false; throw erro; });
+      },
     },
   });
   escutarEventoTauri('casca-sidechat-fechou', () => {
+    lateralSoltaViva = false;
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
@@ -10832,6 +10863,11 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     publicarTituloLateralSoltado();
   };
   document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
+  /* Registrado antes do renderer: o quadro desta página está escondido. */
+  window.addEventListener('quadro-goto-piece', (evento) => {
+    evento.stopImmediatePropagation();
+    void pedirAPrincipal('peca', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('sidechatPedido', `peca: ${erro.message}`));
+  });
   document.addEventListener('click', (evento) => {
     const alvo = /** @type {any} */ (evento.target);
     if (!(alvo instanceof Element)) return;
@@ -10854,6 +10890,8 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
+    const faixaDeAvisos = document.querySelector('#toast');
+    if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
     const ciclo = setInterval(pintarSozinho, 1000);
     ciclo.unref?.();

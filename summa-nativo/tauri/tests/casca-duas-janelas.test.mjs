@@ -216,3 +216,41 @@ test('trocar de matéria na principal leva a lateral solta junto, com o estado j
     assert.equal(contar(lateral, 'casca_sidechat_avisar'), 0);
   } finally { delete alvo.addEventListener; }
 });
+
+test('aviso, peça, guia e × da lateral solta agem na principal', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'acoes-principal');
+  const alvo = /** @type {any} */ (globalThis);
+  const {mostrarAviso, mostrarLateralSalvo} = ajudantes;
+  /** @type {any[]} */
+  const feitos = [];
+  ajudantes.mostrarAviso = async (/** @type {string} */ texto) => { feitos.push(['aviso', texto]); };
+  ajudantes.mostrarLateralSalvo = async (/** @type {any} */ carga) => { feitos.push(['relido', typeof carga?.id]); };
+  alvo.dispatchEvent = (/** @type {any} */ evento) => { feitos.push([evento.type, evento.detail]); return true; };
+  alvo.document = {
+    createElement: () => ({dataset: {}, remove() {}, click() { feitos.push(['guia', this.dataset.openGuide]); }}),
+    body: {append() {}},
+    querySelector: (/** @type {string} */ seletor) => (seletor === '#sidechat' ? {hidden: true}
+      : seletor === '#sidechat-toggle' ? {click: () => feitos.push(['painel reaberto'])} : null),
+    querySelectorAll: () => [],
+  };
+  try {
+    assert.equal((await pedirAPrincipal(mesa, principal, 'aviso', {texto: 'pronto'})).ok, true);
+    await pedirAPrincipal(mesa, principal, 'peca', {pecaId: 'act-1', passo: 3});
+    await pedirAPrincipal(mesa, principal, 'guia', {secao: 'lateral'});
+    assert.deepEqual(feitos.splice(0), [['aviso', 'pronto'], ['quadro-goto-piece', {pecaId: 'act-1', passo: 3}], ['guia', 'lateral']]);
+
+    await pedirAPrincipal(mesa, principal, 'fechar');
+    assert.equal(contar(principal, 'casca_sidechat_fechar'), 1);
+    await mesa.emitir('casca-sidechat-fechou', undefined);
+    await principal.usar(() => espera());
+    assert.deepEqual(feitos.splice(0).map(([nome]) => nome), ['relido'], '× fecha sem reabrir o painel');
+    await mesa.emitir('casca-sidechat-fechou', undefined);
+    await principal.usar(() => espera());
+    assert.deepEqual(feitos.map(([nome]) => nome), ['relido', 'painel reaberto'], 'trazer de volta reabre');
+  } finally {
+    Object.assign(ajudantes, {mostrarAviso, mostrarLateralSalvo});
+    delete alvo.document;
+    delete alvo.dispatchEvent;
+  }
+});

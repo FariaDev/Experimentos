@@ -68,13 +68,41 @@ export function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
   const alvo = evento.target;
   if (typeof alvo?.closest !== 'function') return;
   const aoTutor = alvo.closest('.sidechat-to-main');
-  if (!aoTutor) return;
+  const guia = alvo.closest('#sidechat [data-open-guide]');
+  const fechar = alvo.closest('#sidechat-close');
+  if (!aoTutor && !guia && !fechar) return;
   evento.preventDefault();
   evento.stopPropagation();
-  const texto = String(aoTutor.closest('.sidechat-msg')?._text || '');
-  if (!texto.trim()) return;
-  /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
-  void pedir('tutor', {texto}).catch((erro) => registrarChamada('sidechatPedido', `tutor: ${erro.message}`));
+  const falhou = (/** @type {string} */ acao) => (/** @type {any} */ erro) => registrarChamada('sidechatPedido', `${acao}: ${erro.message}`);
+  if (aoTutor) {
+    const texto = String(aoTutor.closest('.sidechat-msg')?._text || '');
+    /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
+    if (texto.trim()) void pedir('tutor', {texto}).catch(falhou('tutor'));
+    return;
+  }
+  if (guia) {
+    void pedir('guia', {secao: String(guia.dataset.openGuide || '')}).catch(falhou('guia'));
+    return;
+  }
+  void pedir('fechar').catch(falhou('fechar'));
+}
+
+/**
+ * Os avisos do lateral aparecem na principal, como na 1.5.3: a faixa de avisos
+ * daqui fica fora do painel e ninguém a vê.
+ * @param {Element} faixa o `#toast` desta página
+ * @param {(acao: string, dados?: any) => Promise<any>} pedir
+ * @param {(canal: string, texto: string) => void} registrarChamada
+ */
+export function repassarAvisosDaLateral(faixa, pedir, registrarChamada) {
+  new MutationObserver((mudancas) => {
+    for (const {addedNodes} of mudancas) {
+      for (const no of addedNodes) {
+        const texto = String(no.textContent || '').trim().slice(0, 2000);
+        if (texto) void pedir('aviso', {texto}).catch((erro) => registrarChamada('sidechatPedido', `aviso: ${erro.message}`));
+      }
+    }
+  }).observe(faixa, {childList: true});
 }
 
 /* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes

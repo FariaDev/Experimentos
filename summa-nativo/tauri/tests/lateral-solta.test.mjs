@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -189,4 +189,23 @@ test('tema, acento, densidade e idioma da principal chegam à janela solta', () 
   assert.deepEqual([...solta.conjunto].sort(), ['chat-full', 'dense']);
   aplicar();
   assert.deepEqual(idiomas, ['en'], 'o idioma só troca quando muda');
+});
+
+test('na janela solta, "Como funciona", × e os avisos viram pedidos à principal', () => {
+  /** @type {any[]} */
+  const pedidos = [];
+  const pedir = async (/** @type {string} */ acao, /** @type {any} */ dados) => { pedidos.push([acao, dados]); };
+  const guia = clique({'#sidechat [data-open-guide]': {dataset: {openGuide: 'lateral'}}});
+  const fechar = clique({'#sidechat-close': {}});
+  const outro = clique({});
+  for (const evento of [guia, fechar, outro]) tratarCliqueDaLateralSolta(evento, pedir, () => {});
+  assert.deepEqual([guia.parado, fechar.parado, outro.parado], [true, true, false]);
+
+  const original = globalThis.MutationObserver;
+  /** @type {any} */
+  let mudou;
+  globalThis.MutationObserver = /** @type {any} */ (class { constructor(/** @type {any} */ fn) { mudou = fn; } observe() {} });
+  try { repassarAvisosDaLateral(/** @type {any} */ ({}), pedir, () => {}); } finally { globalThis.MutationObserver = original; }
+  mudou([{addedNodes: [{textContent: 'Contexto atualizado'}, {textContent: ' '}]}]);
+  assert.deepEqual(pedidos, [['guia', {secao: 'lateral'}], ['fechar', undefined], ['aviso', {texto: 'Contexto atualizado'}]]);
 });

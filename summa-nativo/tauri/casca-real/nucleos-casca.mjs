@@ -111,8 +111,15 @@ async function trocarIdiomaDaPagina(idioma) {
   await setUiLanguage(idioma);
 }
 
+/** @param {string} texto já no idioma da tela */
+async function mostrarAviso(texto) {
+  const {toast} = await import('./src/state.mjs');
+  toast(texto);
+}
+
 /** @type {any} */
 const ajudantes = {
+  mostrarAviso,
   trocarIdiomaDaPagina,
   pdfsAbertos,
   mostrarLateralSalvo,
