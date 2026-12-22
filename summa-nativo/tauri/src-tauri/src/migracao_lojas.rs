@@ -208,7 +208,7 @@ impl Conversao<'_> {
             cartoes.sort_by_key(|c| c.get("createdAt").and_then(Value::as_u64).unwrap_or(0));
             let anterior = sessoes.insert(chave.clone(), serde_json::json!({"session": sessao, "cards": cartoes}));
             loja.insert("sessions".into(), Value::Object(sessoes.clone()));
-            if serde_json::to_string(&loja).map_or(0, |t| t.len()) > crate::estudo::MAX_ESTUDO_BYTES {
+            if serde_json::to_string(&loja).map_or(0, |t| t.len()) > crate::estudo::teto_estudo("cards.json") {
                 match anterior {
                     Some(balde) => sessoes.insert(chave, balde),
                     None => sessoes.remove(&chave),

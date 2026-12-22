@@ -48,6 +48,18 @@ pub const NOMES_LIVRO: &[&str] = &[
 
 /// Teto de um arquivo JSON de estudo (a 1.5.3 lê anotações até 4 MiB).
 pub const MAX_ESTUDO_BYTES: usize = 8 * 1024 * 1024;
+/// `cards.json` junta os cartões de todas as conversas, e a 1.5.3 tem um arquivo
+/// por conversa (até 200 cartões, sem teto de bytes): o teto fica fora do uso real.
+pub const MAX_CARTOES_BYTES: usize = 256 * 1024 * 1024;
+
+pub(crate) fn teto_estudo(nome: &str) -> usize {
+    if nome == "cards.json" {
+        MAX_CARTOES_BYTES
+    } else {
+        MAX_ESTUDO_BYTES
+    }
+}
+
 /// Teto de um arquivo de livro decodificado (o sintético tem ~30 KiB).
 pub const MAX_LIVRO_BYTES: usize = 64 * 1024 * 1024;
 /// Teto do conteúdo de uma nota do Caderno (o núcleo `tutornotes` da 1.5.3).
@@ -115,11 +127,16 @@ pub fn ler_estudo(dir: &Path, nome: &str) -> Result<Option<String>, String> {
                 .to_string(),
         );
     }
+    /* B3: o shim trata a recusa como loja vazia; o que não se leu agora não é
+       regravado até reabrir o app. */
+    let sem_leitura = || crate::config_corrompida::marcar_sem_leitura(&caminho.to_string_lossy());
+    let teto = teto_estudo(nome);
     match ler_bytes_com_retry(&caminho) {
         Ok(bytes) => {
-            if bytes.len() > MAX_ESTUDO_BYTES {
+            if bytes.len() > teto {
+                sem_leitura();
                 return Err(format!(
-                    "casca_estudo_ler: recebido {} bytes em {nome}; esperado no máximo {MAX_ESTUDO_BYTES}.",
+                    "casca_estudo_ler: recebido {} bytes em {nome}; esperado no máximo {teto}.",
                     bytes.len()
                 ));
             }
@@ -128,16 +145,23 @@ pub fn ler_estudo(dir: &Path, nome: &str) -> Result<Option<String>, String> {
             })
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("casca_estudo_ler: leitura de {nome} falhou: {e}")),
+        Err(e) => {
+            /* Pasta no lugar da loja é corrupção, que o shim põe de lado. */
+            if caminho.is_file() {
+                sem_leitura();
+            }
+            Err(format!("casca_estudo_ler: leitura de {nome} falhou: {e}"))
+        }
     }
 }
 
 /// Grava um arquivo JSON do estudo (atômico). Valida JSON parseável.
 pub fn gravar_estudo(dir: &Path, nome: &str, texto: &str) -> Result<(), String> {
     let caminho = caminho_estudo(dir, nome)?;
-    if texto.len() > MAX_ESTUDO_BYTES {
+    let teto = teto_estudo(nome);
+    if texto.len() > teto {
         return Err(format!(
-            "casca_estudo_gravar: recebido {} bytes; esperado JSON de até {MAX_ESTUDO_BYTES} bytes.",
+            "casca_estudo_gravar: recebido {} bytes; esperado JSON de até {teto} bytes.",
             texto.len()
         ));
     }
@@ -148,6 +172,8 @@ pub fn gravar_estudo(dir: &Path, nome: &str, texto: &str) -> Result<(), String> 
         std::fs::create_dir_all(pai)
             .map_err(|e| format!("casca_estudo_gravar: criar {} falhou: {e}", pai.display()))?;
     }
+    crate::config_corrompida::preservar_ilegivel(dir, &caminho)
+        .map_err(|e| format!("casca_estudo_gravar: {e}"))?;
     gravar_atomico(&caminho, texto.as_bytes())
         .map_err(|e| format!("casca_estudo_gravar: escrita de {nome} falhou: {e}"))
 }
@@ -1906,6 +1932,44 @@ pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn b3_loja_ilegivel_vai_para_a_copia_antes_de_ser_trocada() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loja = tmp.path().join("estudo").join("cards.json");
+        std::fs::create_dir_all(loja.parent().unwrap()).unwrap();
+        std::fs::write(&loja, "{cortado").unwrap();
+        gravar_estudo(tmp.path(), "cards.json", "{\"sessions\":{}}").unwrap();
+        let copia = std::fs::read_dir(loja.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().starts_with("cards.json.corrompido-"))
+            .expect("cópia do ilegível");
+        assert_eq!(std::fs::read_to_string(copia.path()).unwrap(), "{cortado");
+        assert_eq!(std::fs::read_to_string(&loja).unwrap(), "{\"sessions\":{}}");
+    }
+
+    #[test]
+    fn b3_cartoes_de_muitas_conversas_passam_de_8_mib() {
+        let tmp = tempfile::tempdir().unwrap();
+        let texto = format!("{{\"sessions\":\"{}\"}}", "x".repeat(9 * 1024 * 1024));
+        gravar_estudo(tmp.path(), "cards.json", &texto).unwrap();
+        assert_eq!(ler_estudo(tmp.path(), "cards.json").unwrap(), Some(texto.clone()));
+        /* Só a loja que junta todas as conversas tem o teto maior. */
+        assert!(gravar_estudo(tmp.path(), "review.json", &texto).is_err());
+    }
+
+    #[test]
+    fn b3_loja_que_nao_se_leu_nao_e_regravada() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loja = tmp.path().join("estudo").join("review.json");
+        std::fs::create_dir_all(loja.parent().unwrap()).unwrap();
+        let grande = format!("\"{}\"", "x".repeat(MAX_ESTUDO_BYTES));
+        std::fs::write(&loja, &grande).unwrap();
+        assert!(ler_estudo(tmp.path(), "review.json").is_err());
+        assert!(gravar_estudo(tmp.path(), "review.json", "{}").is_err(), "o shim leu vazio");
+        assert_eq!(std::fs::metadata(&loja).unwrap().len(), grande.len() as u64);
+    }
 
     fn dir_teste(rotulo: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

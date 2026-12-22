@@ -76,12 +76,40 @@ fn falha_de_leitura(caminho: &Path, erro: &std::io::Error) -> String {
     )
 }
 
+fn sem_leitura(chave: &str) -> bool {
+    SEM_LEITURA.lock().map(|p| p.contains(chave)).unwrap_or(true)
+}
+
+/// Antes de trocar um arquivo JSON inteiro: o que não se lê como JSON vai para a
+/// cópia; `Err` quando a troca destruiria dado.
+pub(crate) fn preservar_ilegivel(dir: &Path, caminho: &Path) -> Result<(), String> {
+    let nome = caminho.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let chave = caminho.to_string_lossy();
+    if sem_leitura(&chave) {
+        return Err(format!(
+            "{nome}: a leitura falhou nesta execução; esperado reabrir o app antes de gravar em {chave}"
+        ));
+    }
+    match crate::config::ler_bytes_com_retry(caminho) {
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(erro) => Err(format!("{nome}: recebido erro de leitura ({erro}); esperado ler antes de gravar")),
+        Ok(bytes) if serde_json::from_slice::<serde::de::IgnoredAny>(&bytes).is_ok() => Ok(()),
+        Ok(_) => {
+            if let Some(copia) = quarentenar(caminho)? {
+                let dir = dir.to_string_lossy();
+                crate::desklog::anexar(&dir, "estudo", &format!("Cópia de {nome} ilegível em {copia}."));
+            }
+            Ok(())
+        }
+    }
+}
+
 /// O `estado.json` atual para quem vai lê-lo ou regravá-lo: vazio sem arquivo
 /// ou com o ilegível já guardado na cópia; `Err` quando gravar destruiria dado.
 pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
     let caminho = Path::new(dir).join("estado.json");
     let chave = caminho.to_string_lossy().into_owned();
-    if SEM_LEITURA.lock().map(|p| p.contains(&chave)).unwrap_or(true) {
+    if sem_leitura(&chave) {
         return Err(format!(
             "estado.json: a leitura falhou nesta execução; esperado reabrir o app antes de gravar em {chave}"
         ));
