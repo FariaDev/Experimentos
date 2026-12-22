@@ -7,13 +7,10 @@
    liga/desliga são interruptores. O casco é montado por `settings-chrome.mjs`
    sobre os ids e o comportamento de sempre. */
 
-#settings-dialog{
- width:100vw;max-width:none;height:100vh;max-height:none;margin:0;padding:0;
- border:0;border-radius:0;box-shadow:none;background:var(--bg);
-}
-#settings-dialog[open]{display:flex;flex-direction:column}
+#settings-dialog{flex:1;min-height:0;margin:0;padding:0;background:var(--surface);container:configuracoes/inline-size}
+#settings-dialog:not([hidden]){display:flex;flex-direction:column}
 #settings-dialog form{
- display:grid;grid-template-columns:288px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 64px;
+ display:grid;grid-template-columns:clamp(168px,28cqi,240px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 64px;
  flex:1;min-height:0;max-height:none;padding:0;
 }
 #settings-dialog ::selection{background:var(--selection)}
@@ -69,7 +66,7 @@
    coluna e os rótulos quebrando cedo. Alargar só onde o painel tem folga;
    a 900px a coluna segue ocupando o painel inteiro, como antes. Depois das
    regras de 720px para vencer a cascata com a mesma especificidade. */
-@media (min-width:1200px){
+@container configuracoes (min-width:1200px){
  .settings-empty,.settings-content{max-width:940px}
  #settings-dialog .settings-notices{max-width:940px}
  #settings-form .set-sec{max-width:940px}

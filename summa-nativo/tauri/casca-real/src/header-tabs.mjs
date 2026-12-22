@@ -17,6 +17,7 @@ import {courseTabsOnly,tabShown,toolTabsFacts} from './tab-choice.mjs';
 import {FREE_COURSE_ID} from './study/free-names.mjs';
 import {tempoMark} from './startup-marks.mjs';
 import {paintSubject,subjectFigure} from './subject.mjs';
+import {connectTabs} from './tabs.mjs';
 
 /* Abas de matéria e menus Estudar/Ajustes (#43 fase 2: saiu do main.mjs). As
    ações dos itens moram no main e entram por `initHeaderTabs`. */
@@ -81,6 +82,35 @@ window.addEventListener('desk-review-summary',event=>{
  refreshTabsOnReviewCount();
 });
 function activeTabId(){return estanteAberta()?LIVROS_TAB_ID:S.reviewActive?'review':(S.currentCourseId||'');}
+/* O Plano e as Configurações ocupam a folha como o Caderno (redesenho, fatia 4).
+   `S.stagePanel` diz qual dos dois está à vista; os nós são do index. */
+const STAGE_PANELS={plan:'#study-plan-pop',settings:'#settings-dialog'};
+function paintStagePanel(id){
+ S.stagePanel=id;
+ for(const [panel,selector] of Object.entries(STAGE_PANELS)){const el=$(selector);if(el)el.hidden=panel!==id;}
+ $('#stage')?.classList.toggle('panel',!!id);
+}
+/** Põe o Plano ou as Configurações na folha.
+ * @param {'plan'|'settings'} id @returns {void} @example showStagePanel('plan') */
+export function showStagePanel(id){
+ if(S.stagePanel===id)return;
+ leaveTools();
+ paintStagePanel(id);
+ window.dispatchEvent(new CustomEvent('desk-stage-panel',{detail:{id}}));
+ markCourseTab(id);
+}
+/** A ferramenta que está na folha; '' com os PDFs à vista. @returns {string} */
+function activeTool(){return estanteAberta()?LIVROS_TAB_ID:S.reviewActive?'review':S.ggbActive?'geogebra':S.stagePanel||'';}
+/* Sai de qualquer ferramenta e devolve a folha aos PDFs. O caderno pode estar
+   ainda carregando (#desempenho): `deactivateReview` cancela a intenção. */
+function leaveTools(){
+ const had=activeTool();
+ deactivateReview();deactivateGeogebra();
+ if(estanteAberta())fecharEstante();
+ paintStagePanel('');
+ return had;
+}
+function leaveToolTab(){if(leaveTools())markCourseTab(S.currentCourseId||'');}
 /* Abas travadas (resposta, ligação, troca): o fato vem do `setTabsDisabled`
    do estado; antes do primeiro, o que o estado já diz. */
 function tabsLocked(){return typeof S.tabsLocked==='boolean'?S.tabsLocked:!!(S.busy||S.connecting||S.switching);}
@@ -175,26 +205,22 @@ function renderMenus(){
 function tabVisible(id){return tabShown(S.appConfig.desk,id,courseTabsOnly(tabsCourses).length>0);}
 function selectTab(id,target=''){
  if(!id||!tabVisible(id))return;tempoMark('summa:tab-request',String(id));
+ if(id==='settings'){headerActions.openSettings();return;}
+ if(id==='plan'){showStagePanel('plan');return;}
  if(id===LIVROS_TAB_ID){
-  if(!estanteAberta()){deactivateReview();deactivateGeogebra();abrirEstante();markCourseTab(id);}
+  if(!estanteAberta()){leaveTools();abrirEstante();markCourseTab(id);}
   return;
  }
- const saiuEstante=estanteAberta();
- if(saiuEstante)fecharEstante();
- /* O caderno, o applet e a estante não dividem a área de estudo. */
- if(id==='review'){if(!S.reviewActive||target){deactivateGeogebra();return activateReview(target).catch(error=>toast(error.message));}return;}
- if(id==='geogebra'){if(!S.ggbActive){deactivateReview();activateGeogebra();}return;}
- /* Qualquer outra aba sai do Caderno — inclusive a ativação que ainda está
-    carregando (#desempenho): `deactivateReview` cancela a intenção pendente. */
- const reviewWasActive=S.reviewActive;
- deactivateReview();
- if(S.ggbActive&&id===S.currentCourseId){deactivateGeogebra();markCourseTab(id);return;}
- /* A matéria atual já aberta: nada a trocar (durante a resposta ela fica
-    clicável para voltar do Caderno/GeoGebra; aqui não pode virar recusa). */
- if(id===S.currentCourseId&&!S.ggbActive){
-  if(reviewWasActive||saiuEstante)markCourseTab(id);
-  return;
+ if(id==='review'){
+  if(S.reviewActive&&!target)return;
+  if(!S.reviewActive)leaveTools();
+  return activateReview(target).catch(error=>toast(error.message));
  }
+ if(id==='geogebra'){if(!S.ggbActive){leaveTools();activateGeogebra();}return;}
+ /* A matéria atual: sai da ferramenta e volta aos PDFs dela, mesmo com o tutor
+    respondendo. Outra matéria troca. */
+ const had=leaveTools();
+ if(id===S.currentCourseId){if(had)markCourseTab(id);return;}
  selectCourse(id);
 }
 /**
@@ -293,9 +319,7 @@ function cycleToTab(dir){
  */
 async function applyTabChoice(){
  window.dispatchEvent(new Event('desk-tab-choice'));
- if(S.reviewActive&&!tabVisible('review'))deactivateReview();
- if(S.ggbActive&&!tabVisible('geogebra'))deactivateGeogebra();
- if(estanteAberta()&&!tabVisible(LIVROS_TAB_ID))fecharEstante();
+ if(activeTool()&&!tabVisible(activeTool()))leaveToolTab();
  const first=courseTabsOnly(tabsCourses)[0]?.id;
  if(S.currentCourseId===FREE_COURSE_ID&&!tabVisible(FREE_COURSE_ID)&&first)await selectCourse(first);
  else renderTabsView();
@@ -310,11 +334,11 @@ function refreshTabsOnReviewCount(){if(reviewCount()!==renderedReviewCount)rende
 
 /**
  * Recebe as ações do main e liga a medição das abas (resize e troca de conteúdo).
- * @param {{openSettings:Function, syncPaletteField:Function, menu:Record<string,Function>}} actions
+ * @param {{openSettings:Function, closeSettings:()=>Promise<boolean>, syncPaletteField:Function, menu:Record<string,Function>}} actions
  * @returns {void}
  * @example initHeaderTabs({openSettings,syncPaletteField,menu:{OpenHelp:openHelp}});
  */
-function initHeaderTabs({openSettings,syncPaletteField,menu}){
+function initHeaderTabs({openSettings,closeSettings,syncPaletteField,menu}){
  headerActions.openSettings=openSettings;
  headerActions.syncPaletteField=syncPaletteField;
  Object.assign(menuHandlers,menu);
@@ -327,7 +351,8 @@ function initHeaderTabs({openSettings,syncPaletteField,menu}){
   else renderCourseMenu();
  });
  window.addEventListener('desk-tabs-lock',()=>renderTabsView());
- initStudyPlanView();
+ initStudyPlanView(()=>selectTab('plan'));
+ connectTabs({open:selectTab,leaveTool:leaveToolTab,activeTool,closeSettings});
  initTitleBar({doc:document,desk:/** @type {any} */ (window).desk,label:()=>t('chrome.appMenu'),languageEvent:LANGUAGE_EVENT});
 }
 

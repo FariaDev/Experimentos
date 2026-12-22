@@ -7,7 +7,7 @@ import pdfnavCore from './generated/pdfnav.core.js';
 import {t,LANGUAGE_EVENT} from './ui-text.mjs';
 import {message} from './i18n.mjs';
 import {wholeNat} from './bend-nat.mjs';
-import {toggleReferencePanel} from './support.mjs';
+import {activeTab,showPdf} from './tabs.mjs';import {tabPdfPath} from './tabs-model.mjs';
 
 /* Navegação entre a resposta e o material (pedido 5): a citação que o "Citar"
    escreve (`Limites.pdf, p. 7`) — e qualquer citação parecida que o Pi devolva
@@ -54,32 +54,21 @@ function entryFor(name,path){
  return library.find(p=>String(p.name||'')===String(name||''))||null;
 }
 
-/* Segue uma citação: o painel que já mostra o arquivo (senão o primeiro). */
+/* Segue uma citação: a aba do arquivo, aberta ou nova. */
 export function openRef(name,page,path){
  const hit=entryFor(name,path);
  if(!hit){toast(message('pdf.nav.missing',{name:name||path}));return false;}
- const panels=navigationState.panels;
- const panel=panels.find(p=>p.path===hit.path)||panels[0];
- if(!panel){toast(message('pdf.nav.noReader'));return false;}
- if(panel.minimized)panel.toggleMinimized(false);
- /* Painel 2 recolhido — pela largura (#578) ou de propósito: a citação pede
-    o leitor à vista, pelo mesmo caminho do menu Estudar. Sem isto a navegação
-    acontece num leitor escondido e nada muda na tela. */
- if(panel===panels[1]&&!S.refVisible)toggleReferencePanel();
  const target=Math.max(1,Math.trunc(Number(page)||1));
- if(panel.path&&panel.path!==hit.path){
+ /* De onde se saiu: o PDF da aba aberta, ou o do primeiro leitor. A página
+    citada abre na aba do arquivo, que nasce se ainda não existia. */
+ const panels=navigationState.panels;
+ const from=panels.find(p=>p.path&&p.path===tabPdfPath(activeTab()))||panels[0];
+ const origin=from?.path?{path:from.path,page:from.page||1}:null;
+ const panel=showPdf(hit.path,{page:target});
+ if(!panel){toast(message('pdf.nav.noReader'));return false;}
+ if(origin&&(origin.path!==hit.path||origin.page!==target)){
   const stack=stackOf(panel);
-  if(stack.length<MAX_BACK)stack.push({path:panel.path,page:panel.page||1});
-  panel.load(hit.path,{page:target});
- }else{
-  /* Mesmo arquivo, outra página (o caso comum da citação): guarda a página
-     atual antes de pular, senão o Voltar não teria para onde voltar. */
-  const here=panel.page||1;
-  if(target!==here){
-   const stack=stackOf(panel);
-   if(stack.length<MAX_BACK)stack.push({path:panel.path,page:here});
-  }
-  panel.goto(target);
+  if(stack.length<MAX_BACK)stack.push(origin);
  }
  updateBack(panel);
  return true;
@@ -92,8 +81,7 @@ export function navBack(panel){
  // Entrada de outro curso (a biblioteca mudou): não há mais onde voltar.
  while(last&&!entryFor('',last.path))last=stack.pop();
  if(!last)return;
- if(panel.path===last.path)panel.goto(last.page);
- else panel.load(last.path,{page:last.page});
+ showPdf(last.path,{page:last.page});
  updateBack(panel);
 }
 

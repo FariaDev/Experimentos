@@ -3,7 +3,7 @@ import {$,S,toast,loadCourse,layoutSnapshot} from '../state.mjs';
 import {t,text as translated} from '../ui-text.mjs';
 import {displayFreeTitle} from './free-names.mjs';
 import {FREE_COURSE_ID,FREE_DIALOGS,freeState,hasOpenPdf,isFreeData,mainOf,refsOf,workspaceOf} from './free-study-base.mjs';
-import {renderQuadroTabs} from './quadro/quadro-tabs.mjs';
+import {setFreeTabs} from '../tabs.mjs';
 import {loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/quadro-pieces.mjs';
 
 /* Aba Livre — o cabeçalho da sessão (materiais, vazio orientado), a chegada
@@ -11,13 +11,8 @@ import {loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/qua
    Saiu de free-study.mjs na #43 fase 2. */
 
 function setEmpty(empty){
- const main=mainOf(),references=refsOf();
- main?.classList.toggle('free-empty',!!empty);
- references?.classList.toggle('free-empty',!!empty);
- /* #90: com a tela vazia, o destaque fica só na linha central; a barra recua. */
- const tutorPdf=document.getElementById('free-tutor-pdf');
- tutorPdf?.classList.toggle('primary',!empty);
- tutorPdf?.classList.toggle('free-quiet',!!empty);
+ mainOf()?.classList.toggle('free-empty',!!empty);
+ refsOf()?.classList.toggle('free-empty',!!empty);
 }
 function paint(data){
  let free=isFreeData(data);
@@ -26,15 +21,16 @@ function paint(data){
  if(free&&S.currentCourseId&&S.currentCourseId!==FREE_COURSE_ID)free=false;
  const bar=$('#free-bar');
  if(bar)bar.hidden=!free;
+ const field=$('#free-title-field');
+ if(field)field.hidden=!free;
  const pdfDraft=free?workspaceOf(data)?.pdfDraft:data.pdfDraft;
  showTutorPdfDraft(pdfDraft);
  const main=mainOf(),references=refsOf();
- const tabs=document.getElementById('quadro-tabs');
  const piece=document.getElementById('quadro-piece');
  main?.classList.toggle('workspace-free',free);
  references?.classList.toggle('workspace-free',free);
  if(!free){
-  if(tabs)renderQuadroTabs(tabs,[]);
+  setFreeTabs(null);
   if(piece){loadQuadroPieces('',schedulePaint);paintQuadroPieces(piece,'');}
   setEmpty(false);
   return;
@@ -52,14 +48,10 @@ function paint(data){
  const open=materials.find(material=>material.path===path)?.id||'';
  loadQuadroPieces(S.currentSession||'',schedulePaint,workspace.quadroOpen);
  const quadro=piece?paintQuadroPieces(piece,open):{open,tabs:[]};
- if(tabs)renderQuadroTabs(tabs,[...materials,...quadro.tabs],reader,quadro.open,material=>{
-  selectQuadroPiece(material.id);
+ setFreeTabs({materials,pieces:quadro.tabs,open:piece&&!piece.hidden?quadro.open:'',select:id=>{
+  selectQuadroPiece(id);
   schedulePaint();
- });
- if(piece&&!piece.hidden){
-  const label=tabs?.querySelector('[aria-selected="true"]');
-  if(label)piece.setAttribute('aria-labelledby',label.id);
- }
+ }});
  setEmpty(!materials.length&&!quadro.tabs.length&&!hasOpenPdf());
 }
 /* O `loadCourse` avisa o chrome antes de terminar de carregar os PDFs (os

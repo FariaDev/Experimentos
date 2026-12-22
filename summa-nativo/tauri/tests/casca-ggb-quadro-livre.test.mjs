@@ -146,7 +146,7 @@ async function subirCasca({sufixo, estadoInicial, pdfEscolhido = null}) {
 
 const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'materials/Aula.pdf', 'act-nova', 'act-velha'];
 
-test('Livre: aoMaterialLivreGerado limpa open, refaz quadro com materiais/atividades e mantém 2 leitores', async () => {
+test('Livre: aoMaterialLivreGerado limpa open, refaz quadro com materiais/atividades e mantém as outras abas', async () => {
   const {desk, estadoAtual} = await subirCasca({sufixo: 'material-gerado', estadoInicial: estadoLivreComTresLeitores()});
   const inicial = await desk.init();
   assert.deepEqual(inicial.state.quadro['free:s1'], {tabs: ['m_antigo1', 'm_antigo2', 'act-nova', 'act-velha'], open: 'act-velha'},
@@ -157,8 +157,8 @@ test('Livre: aoMaterialLivreGerado limpa open, refaz quadro com materiais/ativid
   const novo = leitorLivre('Aula.pdf', 1);
   const segundo = leitorLivre('antigo2.pdf', 2);
   const estado = estadoAtual();
-  assert.deepEqual(estado.free.sessions.s1.pdfs, [novo, segundo],
-    'o material gerado entra no primeiro leitor e o terceiro leitor some (current.slice(0,2), free-session-host.cjs:188)');
+  assert.deepEqual(estado.free.sessions.s1.pdfs, [novo, segundo, leitorLivre('antigo3.pdf', 3), leitorLivre('antigo1.pdf', 1)],
+    'o material gerado entra no primeiro leitor, e o que estava ali continua numa aba');
   assert.deepEqual(estado.quadro['free:s1'], {tabs: TABS_ESPERADAS, open: 'materials/Aula.pdf'},
     'persistFreeSession refaz o quadro com os materiais disponíveis e as atividades, e o open limpo deixa o leitor novo abrir (free-host.cjs:75-76)');
   assert.equal(salvoMaterial.data.workspace.quadroOpen, 'materials/Aula.pdf',
@@ -166,7 +166,7 @@ test('Livre: aoMaterialLivreGerado limpa open, refaz quadro com materiais/ativid
   assert.equal(estado.free.sessions.s1.quadroOpen, 'materials/Aula.pdf');
 });
 
-test('Livre: freeOpenPdf mantém 2 leitores, limpa open e refaz o quadro com atividades', async () => {
+test('Livre: freeOpenPdf mantém as outras abas, limpa open e refaz o quadro com atividades', async () => {
   const {desk, estadoAtual} = await subirCasca({
     sufixo: 'open-pdf', estadoInicial: estadoLivreComTresLeitores(), pdfEscolhido: '/origem/Importado.pdf',
   });
@@ -176,8 +176,8 @@ test('Livre: freeOpenPdf mantém 2 leitores, limpa open e refaz o quadro com ati
   const importado = aberto.workspace.materials.find((/** @type {any} */ item) => item.path.endsWith('/Importado.pdf'));
   assert.ok(importado, 'o PDF importado entrou no workspace');
   const estado = estadoAtual();
-  assert.deepEqual(estado.free.sessions.s1.pdfs, [leitorLivre('Importado.pdf', 1), leitorLivre('antigo2.pdf', 2)],
-    'freeOpenPdf usa current.slice(0,2) e deixa só dois leitores (free-session-host.cjs:188)');
+  assert.deepEqual(estado.free.sessions.s1.pdfs, [leitorLivre('Importado.pdf', 1), leitorLivre('antigo2.pdf', 2), leitorLivre('antigo3.pdf', 3), leitorLivre('antigo1.pdf', 1)],
+    'freeOpenPdf entra no primeiro leitor e as outras abas ficam');
   assert.deepEqual(estado.quadro['free:s1'], {
     tabs: ['m_antigo1', 'm_antigo2', importado.id, 'act-nova', 'act-velha'], open: importado.id,
   }, 'freeOpenPdf limpa o open anterior e refaz o quadro com materiais disponíveis e atividades (free-host.cjs:46-47)');
@@ -185,15 +185,15 @@ test('Livre: freeOpenPdf mantém 2 leitores, limpa open e refaz o quadro com ati
   assert.equal(estado.free.sessions.s1.quadroOpen, importado.id);
 });
 
-test('Livre: openDroppedPDF no segundo leitor mantém 2 leitores e refaz o quadro sem limpar o open', async () => {
+test('Livre: openDroppedPDF no segundo leitor mantém as outras abas e refaz o quadro sem limpar o open', async () => {
   const {desk, estadoAtual} = await subirCasca({sufixo: 'soltado', estadoInicial: estadoLivreComTresLeitores()});
   await desk.init();
   const solto = await desk.openDroppedPDF({name: 'Solto.pdf', caminhoTauri: '/origem/Solto.pdf'}, 1);
   const importado = solto.data.workspace.materials.find((/** @type {any} */ item) => item.path.endsWith('/Solto.pdf'));
   assert.ok(importado, 'o PDF solto entrou nos materiais da sessão');
   const estado = estadoAtual();
-  assert.deepEqual(estado.free.sessions.s1.pdfs, [leitorLivre('antigo1.pdf', 1), leitorLivre('Solto.pdf', 1)],
-    'focusFreeMaterial(material, 1) troca o segundo painel e corta em current.slice(0,2) (pdf-host.cjs:59, free-session-host.cjs:188)');
+  assert.deepEqual(estado.free.sessions.s1.pdfs, [leitorLivre('antigo1.pdf', 1), leitorLivre('Solto.pdf', 1), leitorLivre('antigo3.pdf', 3), leitorLivre('antigo2.pdf', 2)],
+    'soltar no segundo leitor troca só ele (pdf-host.cjs:59), e o que estava ali continua numa aba');
   assert.deepEqual(estado.quadro['free:s1'], {
     tabs: ['m_antigo1', 'm_antigo2', importado.id, 'act-nova', 'act-velha'], open: 'act-velha',
   }, 'soltar no índice 1 não limpa a peça aberta e refaz o quadro com materiais disponíveis e atividades');

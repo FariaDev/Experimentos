@@ -5,62 +5,9 @@
    Tudo aqui vive sob os prefixos #free-/.free- e só com o workspace da sessão
    livre marcado (main/#references.workspace-free|free-empty): a matéria normal
    continua com o mesmo layout e o mesmo texto dos leitores. */
-#free-bar{
- display:none;align-items:center;column-gap:var(--space-3);flex-wrap:wrap;
- background:var(--surface);flex-shrink:0;
-}
-#free-bar:not([hidden]){display:flex}
-#free-bar>strong{font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong);flex:0 0 auto}
-.free-field{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-xs);color:var(--muted);min-width:0}
-/* O campo já diz o que é (texto de exemplo);
-   o rótulo fica só para leitor de tela. */
-.free-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* #619: o título é o título editável do chat (`.session-title`): sem caixa
-   até o hover, e com o fio do acento no foco — nunca um campo com borda. */
-#free-bar input[type="text"]{
- border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--fg);
- font-size:var(--fs-lg);font-weight:600;padding:0 6px;min-width:0;
-}
-#free-bar input[type="text"]:hover{background:var(--hover)}
-#free-bar input[type="text"]:focus{outline:none;border-color:var(--ring);background:var(--raised)}
-#free-bar .free-bar-spacer{flex:1}
-#free-bar button{font-size:var(--fs-xs);padding:0 9px}
-/* Uma só ação preenchida (PDF pelo tutor); as outras são texto com ícone, sem
-   borda, e ganham fundo só sob o cursor. */
-#free-bar .free-quiet{border-color:transparent;background:transparent;box-shadow:none;color:var(--muted)}
-#free-bar .free-quiet:hover:not(:disabled){background:var(--hover);color:var(--fg)}
-/* A barra é uma linha só e guarda o essencial: título, Abrir PDF,
-   PDF pelo tutor e o menu ···. Montar PDF, Adicionar à matéria e Criar matéria
-   moram nesse menu, então nenhum rótulo some "um a um": só em coluna muito
-   estreita as duas ações viram ícone de uma vez. O título encolhe. */
-#free-bar{flex-wrap:nowrap;container-type:inline-size;container-name:free-host}
-#free-bar .free-field{flex:0 1 auto;min-width:72px}
-#free-bar .free-field>input{min-width:0;width:100%}
-#free-bar .free-field:has(#free-title){width:190px}
-#free-bar button{flex:none}
-#free-bar #free-more{padding:0}
-#free-bar .free-more-pop{right:var(--space-2)}
-#free-bar .free-more-pop button{padding:0 var(--space-2);font-size:var(--fs-sm)}
-#free-bar .free-more-pop button[disabled]{opacity:.5}
-@container free-host (max-width:520px){
- #free-bar>strong{display:none}
- #free-bar :is(#free-open-pdf,#free-tutor-pdf){width:var(--ctl);padding:0}
- #free-bar :is(#free-open-pdf,#free-tutor-pdf)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-}
+#free-title-field:not([hidden]){display:grid;gap:var(--space-1);margin:0 0 var(--space-3);font-size:var(--fs-sm);color:var(--muted)}
+#free-title{width:100%}
 #tutor-material-status{margin:0;padding:var(--space-3) var(--pad);background:var(--surface);border-bottom:1px solid var(--border);font-size:var(--fs-sm);flex-shrink:0}
-#quadro-tabs:not([hidden]){
- display:flex;flex:none;gap:var(--space-2);overflow-x:auto;padding:var(--space-2);
- background:var(--surface);border-bottom:1px solid var(--border);
-}
-#quadro-tabs button{
- flex:none;max-width:220px;gap:var(--space-2);font-size:var(--fs-sm);
- color:var(--muted);background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;
-}
-#quadro-tabs button:hover{background:var(--hover);color:var(--fg)}
-#quadro-tabs button[aria-selected="true"],#quadro-tabs button[aria-selected="true"]:hover{
- background:transparent;color:var(--fg);border-bottom-color:var(--ring);
-}
-#quadro-tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #quadro-piece:not([hidden]){flex:1;min-height:0;overflow:auto}
 #references:not(.support-chat) #quadro-piece:not([hidden]) ~ #pdf-grid{display:none}
 #quadro-piece:not([hidden]) ~ #pdf-grid>.pdf-panel,#quadro-piece:not([hidden]) ~ #pdf-grid .pdf-divider{display:none}
@@ -92,17 +39,13 @@
  gap:var(--space-5);text-align:center;padding:var(--space-5);overflow:auto;
 }
 #references.free-empty #free-empty{display:flex}
-/* O vazio já oferece Abrir PDF e PDF pelo tutor no centro; a barra não repete.
-   Com o chat de suporte o centro some, e a barra volta a ser o caminho. */
-#references.free-empty:not(.support-chat) #free-bar :is(#free-open-pdf,#free-tutor-pdf){display:none}
 #references.free-empty #pdf-grid{display:none}
 #references.free-empty.support-chat #pdf-grid{display:flex;flex:1;min-height:0}
 #references.free-empty.support-chat #pdf-grid>.pdf-panel,#references.free-empty.support-chat .pdf-divider{display:none}
 #references.free-empty.support-chat #support-slot{flex:1}
 #references.free-empty.support-chat #free-empty{display:none}
 main.free-empty{grid-template-columns:minmax(260px,1fr) 1px minmax(360px,min(54vw,640px))}
-/* GeoGebra/Caderno tomam a área de estudo inteira? A barra some como o resto. */
-#references.review #free-bar,#references.ggb #free-bar,#references.review #free-empty,#references.ggb #free-empty{display:none}
+#references:is(.review,.ggb) #free-empty{display:none}
 /* Diálogos da sessão livre (mesmo casco dos outros: cabeça, corpo rolável,
    ações fixas). Altura limitada para caber em 900x650 sem empurrar as ações. */
 #free-promote-dialog,#tutor-pdf-dialog{max-width:640px;width:min(640px,94vw);max-height:min(720px,90vh);padding:0;overflow:hidden}

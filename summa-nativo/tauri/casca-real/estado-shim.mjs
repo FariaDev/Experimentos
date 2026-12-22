@@ -11,6 +11,7 @@ import {loadedComposerPins, savedComposerPins} from './src/composer/composer-pin
 import {normalizeAccessibility} from './src/settings/accessibility-preferences.mjs';
 import {normalizeDisplayChoices} from './src/settings/display-preferences.mjs';
 import {normalizeAccent} from './src/accent-state.mjs';
+import {MAX_PDF_TABS, sanitizeTabs} from './src/tabs-model.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {sanitizeMemory} from './src/materials/model.mjs';
 import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
@@ -216,6 +217,7 @@ export function sanitizarEstadoCurso(valor) {
   return {
     ...fonte,
     pdfs: listaOuVazia(fonte.pdfs),
+    tabs: sanitizeTabs(fonte.tabs),
     sessions: listaOuVazia(fonte.sessions).filter((entrada) =>
       objetoSimples(entrada) && typeof /** @type {any} */ (entrada).path === 'string' && /** @type {any} */ (entrada).path),
     session: textoOuVazio(fonte.session),
@@ -291,6 +293,7 @@ export function sanitizarEstadoFiel(salvoBruto) {
   const saida = {
     ...fonte,
     pdfs: listaOuVazia(fonte.pdfs),
+    tabs: sanitizeTabs(fonte.tabs),
     session: textoOuVazio(fonte.session),
     study: objetoSimples(fonte.study) ? fonte.study : {},
     pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
@@ -402,6 +405,7 @@ export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida,
   return {
     ...estado,
     pdfs: salvo.pdfs || [],
+    tabs: salvo.tabs || null,
     materialFolders: salvo.materialFolders || {},
     pdfRotations: salvo.pdfRotations || {},
     referenceVisible: layout.referenceVisible,
@@ -419,8 +423,9 @@ export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida,
 
 /** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
 function normalizarPdfsAoGravar(pdfs, permitidos) {
-  return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
-    .filter((p) => !p?.path || permitidos.has(p.path))
+  return (/** @type {any[]} */ (pdfs) || [])
+    .filter((p, i) => (p?.path ? permitidos.has(p.path) : i < 2))
+    .slice(0, MAX_PDF_TABS)
     .map((p) => ({
       path: p.path, page: p.page, zoom: p.zoom, rotation: sanitizarRotacaoLeitor(p.rotation),
       scrollX: Number(p.scrollX) || 0, scrollY: Number(p.scrollY) || 0,
@@ -447,6 +452,7 @@ export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = 
     accent,
     ...normalizeDisplayChoices(recebido, atual),
     pdfs: normalizarPdfsAoGravar(recebido.pdfs, permitidos),
+    tabs: sanitizeTabs(recebido.tabs),
     pdfRotations: sanitizarRotacoesPdf(recebido.pdfRotations),
     viewLayout: normalizarViewLayout(recebido.viewLayout) ?? atual.viewLayout ?? null,
     composerHeight: comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,

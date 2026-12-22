@@ -282,55 +282,6 @@ function setupPreviewControls(){
  });
 }
 
-/* "Mais opções" da barra: Montar PDF, Adicionar à matéria e Criar matéria. Menu
-   comum da Mesa (`.chat-pop`): abre pelo ···, fecha com Esc, clique fora, Tab ou
-   ao escolher — e devolve o foco ao ···, de onde o diálogo aberto o devolve. */
-function initMoreMenu(){
- const trigger=$('#free-more'),pop=$('#free-more-pop');
- if(!trigger||!pop)return;
- const items=()=>[...pop.querySelectorAll('button')].filter(item=>!item.hidden);
- /** @param {{restoreFocus?: boolean}} [options] */
- const hide=({restoreFocus=false}={})=>{
-  if(pop.hidden)return;
-  pop.hidden=true;
-  trigger.setAttribute('aria-expanded','false');
-  if(restoreFocus)trigger.focus();
- };
- const show=()=>{
-  pop.hidden=false;
-  trigger.setAttribute('aria-expanded','true');
- };
- trigger.addEventListener('click',()=>{
-  if(pop.hidden){show();return;}
-  hide({restoreFocus:true});
- });
- trigger.addEventListener('keydown',event=>{
-  if(event.key!=='ArrowDown')return;
-  event.preventDefault();
-  if(pop.hidden)show();
-  items().find(item=>!item.disabled)?.focus();
- });
- pop.addEventListener('keydown',event=>{
-  if(event.key==='Tab'){hide();return;}
-  if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
-  event.preventDefault();
-  const list=items().filter(item=>!item.disabled);
-  const at=list.indexOf(document.activeElement);
-  const next=event.key==='ArrowDown'?(at+1)%list.length:(at<=0?list.length-1:at-1);
-  list[next]?.focus();
- });
- /* Em captura: roda antes do clique do item, então o diálogo que ele abrir
-    encontra o foco já no ··· e o devolve para lá ao fechar. */
- pop.addEventListener('click',()=>hide({restoreFocus:true}),true);
- document.addEventListener('click',event=>{
-  if(pop.hidden||/** @type {HTMLElement} */ (event.target)?.closest?.('#free-more, #free-more-pop'))return;
-  hide();
- });
- document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||pop.hidden)return;
-  hide({restoreFocus:true});
- });
-}
 
 /* Rótulos com ícone que o JS escreve (não passam pelo `data-i18n`): refeitos na troca de idioma. */
 function paintBarLabels(){
@@ -350,10 +301,8 @@ export function initFreeStudy(){
  window.__deskFreeStudy=true;
  connectQuadroPieces(schedulePaint);
  setupPreviewControls();
- labelBtn($('#free-more'),'more');
  paintBarLabels();
  window.addEventListener(LANGUAGE_EVENT,()=>{paintBarLabels();paintTutorPdfRefs();if(freeState.lastData)paint(freeState.lastData);const verify=$('#free-pdf-verify');if(verify){verify.textContent=t('free.pdf.verify');verify.title=t('free.pdf.verify.title');}});
- initMoreMenu();
  $('#free-open-pdf').onclick=openPdf;
  $('#free-empty-open').onclick=openPdf;
  $('#free-tutor-pdf').onclick=openTutorPdfDialog;

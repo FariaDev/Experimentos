@@ -52,7 +52,7 @@ function renderGgbState(){
  if(!state)return;
  state.hidden=!boardLoading&&!boardFailed;
  if(state.hidden)return;
- $('#references').style.setProperty('--ggb-bar-h',`${ggbArea().top}px`);
+ $('#stage').style.setProperty('--ggb-bar-h',`${ggbArea().top}px`);
  const title=$('#ggb-state-title'),body=$('#ggb-state-body'),retry=$('#ggb-state-retry');
  if(boardFailed){
   title.textContent=t('ggb.state.failed.title');
@@ -66,7 +66,7 @@ function renderGgbState(){
  syncGgbHint();
 }
 function ggbArea(){
- const ref=$('#references').getBoundingClientRect(),bar=$('#ggb-bar');
+ const ref=$('#stage').getBoundingClientRect(),bar=$('#ggb-bar');
  return {x:Math.round(ref.left),y:Math.round(ref.top+bar.offsetHeight),width:Math.round(ref.width),height:Math.round(Math.max(0,ref.height-bar.offsetHeight)),top:bar.offsetHeight};
 }
 function showFreezeShot(dataUrl,area){
@@ -76,7 +76,7 @@ function showFreezeShot(dataUrl,area){
  shot.setAttribute('aria-hidden','true');
  shot.src=dataUrl;
  shot.style.cssText=`top:${area.top}px;width:${area.width}px;height:${area.height}px`;
- $('#references').append(shot);
+ $('#stage').append(shot);
  return shot;
 }
 export async function freezeGgbView(){
@@ -126,7 +126,7 @@ if(typeof ResizeObserver==='function'){
    if(key===last)return;
    last=key;sendGgbRect();
   });
- }).observe($('#references'));
+ }).observe($('#stage'));
 }
 const watchOverlays=overlayWatch({active:()=>!!S.ggbActive,count:openOverlays,onChange:sendGgbRect});
 new MutationObserver(watchOverlays).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','open','class']});

@@ -55,6 +55,27 @@
    "setup/setup-markup.mjs",
    "state.mjs",
    "subject.mjs"
+  ],
+  "4 abas": [
+   "desk-areas.css",
+   "escape-policy.mjs",
+   "ggb.mjs",
+   "layout-surface.mjs",
+   "nav-menus.mjs",
+   "nav.mjs",
+   "pdf/pdf-memory.mjs",
+   "pdf/pdf-page-view.mjs",
+   "pdf/pdf-reader-labels.mjs",
+   "pdf/pdf.mjs",
+   "settings/settings-surface.mjs",
+   "study/free-study-chrome.mjs",
+   "study/free-study.mjs",
+   "study/quadro/quadro-tabs.mjs",
+   "study/study-plan-view.mjs",
+   "support.mjs",
+   "tabs-model.mjs",
+   "tabs.css",
+   "tabs.mjs"
   ]
  }
 }

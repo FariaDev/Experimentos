@@ -9,9 +9,10 @@ import {adopt as adoptQueue} from './queue/queue.mjs';
 import {setResumeRecord} from './resume.mjs';
 import {PdfPanel,makePdfDivider,setPdfSplitPct,pdfSplitValue} from './pdf/pdf.mjs';
 import {pdfRotationsSnapshot,restorePdfRotations} from './pdf/pdf-rotations.mjs';
+import {beginTabs,hiddenPdfSnapshot,tabsSnapshot} from './tabs.mjs';import {restoreTabs} from './tabs-model.mjs';import {resetPdfMemory} from './pdf/pdf-memory.mjs';
 import {deactivateGeogebra} from './ggb.mjs';
 import {initCalculator} from './calc.mjs';
-import {beginCourse as beginSupport,attachPanels as attachSupport,formOpen} from './support.mjs';
+import {beginCourse as beginSupport,attachPanels as attachSupport,formOpen,savedSupport} from './support.mjs';
 import deskFlagsCore from './generated/deskflags.core.js';
 import conferirCore from './generated/conferir.core.js';
 import boxCore from './generated/composerbox.core.js';
@@ -218,22 +219,24 @@ export function followBottom(stick){
  /* Sem mudança não houve rolagem do código; marcar engoliria o scroll do aluno. */
  if(el.scrollTop!==before)noteOwnScroll(el.scrollTop);
 }
-function pdfSnapshot(){return S.panels.map(p=>({path:p.path,page:p.page,zoom:p.zoom,rotation:p.rotation||0,scrollX:p.scrollX||0,scrollY:p.scrollY||0,invert:!!p.invert,minimized:!!p.minimized}));}
+/* Os dois leitores primeiro; depois as abas fora de vista, no mesmo formato. */
+function pdfSnapshot(){return [...S.panels.map(p=>({path:p.path,page:p.page,zoom:p.zoom,rotation:p.rotation||0,scrollX:p.scrollX||0,scrollY:p.scrollY||0,invert:!!p.invert,minimized:false})),...hiddenPdfSnapshot()];}
 export function calcHeightPx(){return parseInt(getComputedStyle(document.documentElement).getPropertyValue('--calc'))||220;}
 export function studySnapshot(){return {title:$('#exercise-title').value.trim(),xopp:$('#pick-xopp').dataset.path||''};}
 /* Páginas abertas (caminho + página) para o registro do Encerrar: os PDFs da
    mesa na ordem dos painéis — a forma e o teto saem do núcleo (`core/resume.bend`). */
 export function pageRefs(){return S.panels.filter(p=>p.path).map(p=>({path:p.path,page:p.page}));}
-/** Primeira página visível na ordem dos leitores.
+/** A página aberta: a do primeiro leitor com PDF à vista. Com uma ferramenta na
+ * frente (o Plano ligando uma tarefa), vale a que está atrás dela.
  * @returns {{path: string, page: number} | null}
  * @example const ref = visiblePageRef();
  */
 export function visiblePageRef(){
- const panels=/** @type {{path: string | null, page: number, minimized: boolean, el: HTMLElement}[]} */ (S.panels);
- const panel=panels.find(p=>p.path&&!p.minimized&&p.el.checkVisibility({visibilityProperty:true}));
+ const panels=/** @type {{path: string | null, page: number}[]} */ (S.panels);
+ const panel=panels.find((p,i)=>p.path&&(i===0||S.refVisible));
  return panel?.path?{path:panel.path,page:panel.page}:null;
 }
-export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),pdfRotations:pdfRotationsSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:Math.round(composerField()?.getBoundingClientRect().height??0),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
+export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),tabs:tabsSnapshot(),pdfRotations:pdfRotationsSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:Math.round(composerField()?.getBoundingClientRect().height??0),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
 /* A seta de Enviar só acende quando há o que enviar: texto (sem só espaços),
    imagem, PDF ou página do Ambitus na bandeja. A fila não conta: o botão envia o composer, e a
    fila tem o "Enviar agora" da própria faixa. O estado de Parar não muda. */
@@ -479,8 +482,10 @@ function applyDesk(desk){
  const title=desk?.title||'Summa';
  /* Os padrões do núcleo vêm em português; o leitor e os menus os traduzem
     ao pintar (auditoria rodada 5). O digitado passa direto. */
- const specs=desk?.panels?.length?desk.panels:[{label:'Enunciado'},{label:'Formulário & apoio',toggle:'Formulário'}];
- const two=specs.length>1;
+ const padrao=[{label:'Enunciado'},{label:'Formulário & apoio',toggle:'Formulário'}];
+ /* São sempre dois leitores: quem configurou um só começa com uma aba à vista e
+    pode pôr outra ao lado. */
+ const specs=desk?.panels?.length?[...desk.panels,...padrao.slice(desk.panels.length)]:padrao;
  /* `#reference-toggle` (hidden e rótulo) e `#xournal` (hidden) são decididos
     pelo `core/tabsview.bend` e aplicados no `renderMenus` do `main.mjs` — o
     mesmo fato do `desk` normalizado. O `aria-pressed` do toggle continua no
@@ -505,7 +510,7 @@ function applyDesk(desk){
     de boot do adaptador acontece antes do config, então re-aplicamos a view
     aqui com o fato já resolvido. */
  initCalculator();
- return {title,specs,two,flags};
+ return {title,specs,flags};
 }
 let courseLoadGeneration=0;
 /* Aplica o `initialData` ao `S` de forma síncrona — todas as atribuições de
@@ -563,18 +568,18 @@ function applyCourseData(data){
  S.bookmarks=Array.isArray(data.bookmarks)?data.bookmarks:[];
  S.reviewItems=Array.isArray(data.review)?data.review:[];
  S.panels=desk.specs.map((spec,i)=>new PdfPanel(i,spec.label));
- S.pdfDivider=desk.two?makePdfDivider():null;
+ S.pdfDivider=makePdfDivider();
  paintReadersDividerTitle();
- if(desk.two)S.panels[0].el.classList.add('pinned');
+ S.panels[0].el.classList.add('pinned');
  /* Visibilidade do 2º painel ANTES do primeiro await: junto com o chrome
     (desk-chrome) o boot fica visível inteiro de uma vez — teste e usuário não
     leem o layout pela metade enquanto os PDFs carregam. */
- if(desk.two){
-  S.refVisible=data.state.referenceVisible!==false;S.panels[1].el.hidden=!S.refVisible;if(S.pdfDivider)S.pdfDivider.hidden=!S.refVisible;$('#pdf-grid').classList.toggle('single',!S.refVisible);$('#reference-toggle')?.setAttribute('aria-pressed',String(S.refVisible));
-  if(Number.isFinite(Number(data.state.pdfSplit)))setPdfSplitPct(Number(data.state.pdfSplit));
- }else{
-  S.refVisible=false;$('#pdf-grid').classList.add('single');
- }
+ /* As abas da matéria: o que foi salvo, ou o que a 1.5.3 deixou nos dois leitores. */
+ const segundo=savedSupport(S.currentCourseId);
+ S.restored=restoreTabs({pdfs:data.state.pdfs||[],tabs:data.state.tabs,preferred:data.preferred||[],
+  secondVisible:(S.appConfig.desk?.panels?.length??2)>1&&(segundo?segundo.tab==='form'&&segundo.open:data.state.referenceVisible!==false)});
+ S.refVisible=S.restored.beside;S.panels[1].el.hidden=!S.refVisible;S.pdfDivider.hidden=!S.refVisible;$('#pdf-grid').classList.toggle('single',!S.refVisible);
+ if(Number.isFinite(Number(data.state.pdfSplit)))setPdfSplitPct(Number(data.state.pdfSplit));
  updateCheckButton();
  updateCourseFacts(data);
  updateWindowTitle();
@@ -598,20 +603,15 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
     de aplicar, para não invalidar a própria geração que as protege. */
  if(publishWorkspace)window.dispatchEvent(new CustomEvent('desk-workspace',{detail:data}));
  window.dispatchEvent(new Event('desk-chrome'));
- const preferred=data.preferred||[];
- const loads=[];
- for(let i=0;i<S.panels.length;i++){
-  const saved=data.state.pdfs?.[i];
-  if(saved?.path&&!S.library.some(p=>p.path===saved.path)){S.library.push({path:saved.path,name:saved.path.split(/[/\\]/).at(-1),folder:''});S.panels[i].populate();}
-  const path=saved?.path||preferred[i];
-  if(saved?.minimized)S.panels[i].toggleMinimized(true);
-  if(path)loads.push(S.panels[i].load(path,saved||{}));
- }
- /* A área de apoio entra depois dos painéis (e com os caminhos já definidos):
-    por matéria ela decide Formulário×Chat lateral e move o painel 2 para o slot
-    — o estado do leitor vive no painel, nenhum PDF recarrega por causa disso. */
- beginSupport({courseId:S.currentCourseId,two:desk.two,formLabel:desk.specs[1]?.label,referenceVisible:S.refVisible,sidechatDetached:data.state?.sidechatDetached===true,sidechatAlwaysOnTop:data.state?.sidechatAlwaysOnTop===true});
+ const {pdfs,order,active,beside}=S.restored;
+ resetPdfMemory(pdfs);
+ for(const saved of pdfs)if(!S.library.some(p=>p.path===saved.path))S.library.push({path:String(saved.path),name:String(saved.path).split(/[/\\]/).at(-1)||'',folder:''});
+ /* A área de apoio entra antes de os PDFs abrirem: lado a lado ou uma folha só,
+    e o segundo leitor vai para o lugar dele. */
+ beginSupport({courseId:S.currentCourseId,formLabel:desk.specs[1]?.label,beside,sidechatDetached:data.state?.sidechatDetached===true,sidechatAlwaysOnTop:data.state?.sidechatAlwaysOnTop===true});
  attachSupport(S.panels,S.pdfDivider);
+ const loads=S.panels.flatMap((panel,i)=>{panel.populate();return pdfs[i]?.path?[panel.load(pdfs[i].path,pdfs[i])]:[];});
+ beginTabs(order,active);
  await Promise.all(loads);tempoMark('summa:loadcourse-pdfs-done',String(data?.courseId||''));
  if(loadGeneration!==courseLoadGeneration)return false;
  updateContextSummary();

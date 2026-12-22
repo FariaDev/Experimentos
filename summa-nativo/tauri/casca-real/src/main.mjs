@@ -10,7 +10,7 @@ import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,
 import {fillPassivitySetting,passivitySettingDirty,saveSettingsFields} from './settings/passivity-settings.mjs';
 import {pathFieldValue,syncPathTitle} from './settings/path-fields.mjs';
 import {fillWebSearchSetting,webSearchSettingDirty,saveWebSearchSetting} from './settings/web-search-settings.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab} from './tabs.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {mountStudySearchBoot,openStudySearch,closeStudySearch} from './study/study-search-loader.mjs';
@@ -55,7 +55,7 @@ import * as queue from './queue/queue.mjs';
 import {toggleDensity} from './settings/density.mjs';import {mountTabsSettings,paintTabsPreview} from './settings/tabs-settings.mjs';
 import {openEditor as openShortcuts} from './keys.mjs';
 import {closeMenus,initNavMenus} from './nav-menus.mjs';
-import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab} from './header-tabs.mjs';
+import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
 import {aboutHandlers,initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
 import {installComposerAlign} from './composer/composer-align.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
@@ -83,7 +83,8 @@ const inkSettings=initInkSettings({status:()=>window.desk.ambitusInkStatus(),set
 window.desk.onAmbitusPage?.(createAmbitusPage({ready:()=>supportState.ready,attachTutor:attachTutorNotebook,toast}));window.desk.onAmbitusPageThumb?.(data=>{setTutorNotebookThumb(data);});window.desk.onCaptureAvailability?.(applyCaptureAvailability);
 setUiLanguage(currentLanguage());
 initNavMenus();
-initHeaderTabs({openSettings:(...args)=>openSettings(...args),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
+const settingsTab=mountSettingsSurface($('#settings-dialog'),{show:()=>showStagePanel('settings'),hide:()=>{void closeTab('settings');}});
+initHeaderTabs({openSettings:(...args)=>openSettings(...args),closeSettings:()=>settingsTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
 function openXournal(){window.desk.openXournal().catch(e=>toast(e.message));}
 /* O menu Estudar → Formulário delega à área de apoio (mesma semântica de antes:
    alterna o painel 2; se o Chat lateral está à frente, traz o Formulário). */
@@ -184,7 +185,7 @@ function toggleChat(){const now=Date.now();if(now-lastChatToggle<150)return;last
 /* #98: estado global da execução, sem persistir; a tecla mora no módulo. */
 initChatFull({expandTutor:()=>setChatCollapsed(false)});
 initMiniMode({expandTutor:()=>{closeLivrosTab();setChatCollapsed(false);},prepare:()=>{closeTutorPops();closeConferirNote();closePhonePop();},onError:toastFailure});
-function visiblePdfPanels(){return S.panels.filter(p=>!p.minimized&&p.el.getClientRects().length>0&&getComputedStyle(p.el).visibility!=='hidden');}
+function visiblePdfPanels(){return S.panels.filter(p=>p.el.getClientRects().length>0&&getComputedStyle(p.el).visibility!=='hidden');}
 function focusPdfFind(){const v=visiblePdfPanels();(v.find(p=>p.el.contains(document.activeElement))||v.find(p=>p.doc)||v[0])?.setFind(true);}
 /* Fecha a busca do leitor visível com foco, ou de outro visível antes dos ocultos. */
 function closePdfSearchLayer(){
@@ -441,6 +442,13 @@ function readSettingsForm(){
 /* `section`/`focus` levam o diálogo a um campo (o "Ajustes do tutor" abre em
    Pastas e programas com o campo do motor focado); sem eles abre em Matérias. */
 /** @param {{section?: string, focus?: string}} [options] */ async function openSettings({section='',focus=''}={}){
+ /* A aba já existe: só vem para a frente, com a edição como estava. */
+ if($('#settings-dialog').open){
+  showStagePanel('settings');
+  if(section)(await settingsModule.load()).prepareSettings({section});
+  if(focus){const field=$(focus);field?.scrollIntoView?.({block:'center'});field?.focus();}
+  return;
+ }
  await initOpenCodeProviders();
  const [settings,info]=await Promise.all([settingsModule.load(),window.desk.getConfig()]);
  S.appConfig={...S.appConfig,...info.config,platform:info.platform};
@@ -701,8 +709,8 @@ function paletteAvailableActions(){
  command('tutor-pdf',t('study.tutorPdf'),'filePen',{run:()=>openTutorPdf()});
  if(xournalMenuAvailable(S.appConfig))command('xournal',t('palette.openXournal'),'external',{run:()=>openXournal()});
  if(desk.endDay!==false)command('end-day',t('palette.endDay'),'moon',{disabled:!!S.busy,reason:t('palette.reason.stopFirst'),run:()=>openEndDay()});
- const panelsCfg=Array.isArray(desk.panels)?desk.panels:[];
- if(panelsCfg.length>1){
+ {
+  const panelsCfg=Array.isArray(desk.panels)?desk.panels:[];
   /* O nome personalizado do painel de apoio vem do config.json e não é traduzido. */
   const toggleName=translatedPanelToggle(String(panelsCfg[1]?.toggle||''))||t('tabs.referenceToggle');
   command('reference-toggle',t(S.refVisible?'palette.refToggle.hide':'palette.refToggle.show',{name:toggleName}),'columns',{search:t('palette.refToggle.search',{name:toggleName}),run:()=>toggleReference()});

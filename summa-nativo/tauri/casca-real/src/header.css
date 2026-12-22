@@ -90,13 +90,10 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 #ggb-bar .ggb-board-note{flex:0 1 auto;color:var(--muted)}
 #ggb-bar .ggb-back{flex:none;color:var(--muted);background:transparent;border-color:transparent}
 #ggb-bar .ggb-back:hover:not(:disabled){color:var(--fg);background:var(--hover)}
-#references.ggb #pdf-grid{visibility:hidden}
-#references.ggb .pdf-divider{display:none}
 /* Captura do applet no lugar da view nativa durante o arrasto do divisor do
    chat (ajustes do GeoGebra): presa à esquerda, no tamanho de antes, cortada
    se a coluna estreitar. */
-#references.ggb{position:relative}
-#references .ggb-freeze{position:absolute;left:0;z-index:3;max-width:none;pointer-events:none;user-select:none}
+#stage .ggb-freeze{position:absolute;left:0;z-index:3;max-width:none;pointer-events:none;user-select:none}
 /* Estado do applet no miolo (rodada 3, achado 1): o bloco reaproveita o vazio
    do Caderno (`.review-empty-*`); aqui só o lugar — abaixo da barra até o fim
    da área, centrado. O `--ggb-bar-h` vem do `ggb.mjs` (altura real da barra,

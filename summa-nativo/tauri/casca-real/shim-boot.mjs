@@ -37,6 +37,7 @@ import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
 import {criarProdutorTutorMaterial, textoMaterialTutorEm} from './tutor-material-shim.mjs';
 import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoCurso, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {pdfTabId} from './src/tabs-model.mjs';
 import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
 import {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory, resolveModel, draftModel} from './src/materials/model.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
@@ -660,7 +661,7 @@ function estadoSintetico() {
   /* composerPins ['check'] espelha `loadedComposerPins(undefined)` do fiel
      (desk-state-sanitize.cjs): quem nunca escolheu tem o Conferir fixado. */
   return {
-    pdfs: [], session: '', study: {}, draft: '', theme: temaEstado, accent: 'subject',
+    pdfs: [], tabs: null, session: '', study: {}, draft: '', theme: temaEstado, accent: 'subject',
     chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 0.5,
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
@@ -2644,7 +2645,7 @@ function snapshotEstadoLivre() {
     preview: registroAtivo && sessaoAtualVar.path === registroAtivo.nativePath
       && typeof sessaoAtualVar.preview === 'string' ? sessaoAtualVar.preview : '',
     quadroOpen: typeof quadroVivo?.open === 'string' ? quadroVivo.open : '',
-    pdfs: estadoEmMemoria.pdfs, pdfRotations: estadoEmMemoria.pdfRotations,
+    pdfs: estadoEmMemoria.pdfs, tabs: estadoEmMemoria.tabs || null, pdfRotations: estadoEmMemoria.pdfRotations,
     study: estadoEmMemoria.study, referenceVisible: estadoEmMemoria.referenceVisible,
     chatWidth: estadoEmMemoria.chatWidth, calcHeight: estadoEmMemoria.calcHeight,
     pdfSplit: estadoEmMemoria.pdfSplit,
@@ -2753,15 +2754,22 @@ async function montarQuadroLivre(registro, leitorPath, materiais = null) {
   return restoreQuadro([...disponiveis, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitorPath);
 }
 
-/** O `focusFreeMaterial` fiel (`free-session-host.cjs:184-192`): os dois
- * primeiros leitores (`current.slice(0,2)`), o material no índice pedido e,
+/** O `focusFreeMaterial` (`free-session-host.cjs:184-192`), com as abas no
+ * lugar do corte em dois leitores: o material no índice pedido e,
  * no índice 0, limpa a peça lembrada de `quadro[free:<id>].open`. */
 function focarMaterialLivre(material, indice = 0) {
   if (!material || typeof material.path !== 'string' || !material.path) return;
   const atuais = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [null, null];
-  const leitores = atuais.slice(0, 2);
+  const leitores = [...atuais];
+  while (leitores.length <= indice) leitores.push(null);
+  const anterior = leitores[indice];
   leitores[indice] = {path: material.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
-  estadoEmMemoria = {...estadoEmMemoria, pdfs: leitores};
+  /* O PDF que estava ali continua numa aba: guarda a página dele. */
+  const repetido = leitores.findIndex((p, i) => i !== indice && p?.path === material.path);
+  if (repetido >= 0) leitores[repetido] = anterior?.path === material.path ? null : anterior;
+  else if (anterior?.path) leitores.push(anterior);
+  const tabs = indice === 0 && estadoEmMemoria.tabs ? {...estadoEmMemoria.tabs, active: pdfTabId(material.path)} : estadoEmMemoria.tabs;
+  estadoEmMemoria = {...estadoEmMemoria, pdfs: leitores, tabs};
   if (indice !== 0) return;
   const registro = livreSessoes.ativo();
   const quadro = estadoEmMemoria.quadro;
@@ -2860,6 +2868,7 @@ function capturarLayoutSessaoCurso(estado, estudoLimpo) {
   return {
     draft: layout.draft,
     pdfs: Array.isArray(estado.pdfs) ? estado.pdfs.map((/** @type {any} */ item) => item && typeof item === 'object' && !Array.isArray(item) ? {...item} : item) : [],
+    tabs: estado.tabs || null,
     pdfRotations: estado.pdfRotations && typeof estado.pdfRotations === 'object' && !Array.isArray(estado.pdfRotations) ? {...estado.pdfRotations} : {},
     study: estudoLimpo && typeof estudoLimpo === 'object' ? {...estudoLimpo} : {},
     referenceVisible: layout.referenceVisible,
@@ -2890,6 +2899,7 @@ async function persistirCursoDaMesa() {
   }
   const entrada = {
     pdfs: estadoEmMemoria.pdfs,
+    tabs: estadoEmMemoria.tabs || null,
     materialFolders: estadoEmMemoria.materialFolders || {},
     referenceVisible: estadoEmMemoria.referenceVisible,
     chatWidth: estadoEmMemoria.chatWidth,
@@ -5574,9 +5584,10 @@ const deskReal = {
     return apagou || Boolean(apagouLegado);
   },
   openDroppedPDF: async (/** @type {any} */ arquivo, /** @type {any} */ indicePainel) => {
-    /* O portão do painel fiel (pdf-drop-host.cjs:39): índice fora dos
-       leitores configurados recusa antes de tocar o arquivo. */
-    const totalPaineis = Math.max(2, Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.length : 2);
+    /* O portão do painel fiel (pdf-drop-host.cjs:39): são sempre dois leitores
+       (as outras abas não têm lugar na tela); índice fora recusa antes de tocar
+       o arquivo. */
+    const totalPaineis = 2;
     if (!Number.isInteger(indicePainel) || indicePainel < 0 || indicePainel >= totalPaineis) {
       throw new Error('Leitor inválido.');
     }

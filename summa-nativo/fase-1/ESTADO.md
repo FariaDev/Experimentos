@@ -6476,3 +6476,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Figura e cor:** `src/subject.mjs` decide a figura (campo `figure` do config ou o nome) e a cor (campo `color` ou a figura). A cor entra por `data-subject` em `<html>` e em cada figura; Conferir, aba, citação, ligado e progresso a usam, e nenhum texto. Cor livre só muda de luminosidade na tela: o config fica como veio.
 - **Cor de destaque:** `subject` (padrão) ou `graphite`. Violeta salvo vira `subject` na carga, pela lei `accent`. Quem nunca escolheu na 1.5.3 tem `graphite` gravado e continua em Grafite: o arquivo não distingue os dois casos.
 - **Ícone:** segue só o tema, nunca a matéria. O Dock usa o escuro do pacote ou `summa-light-dock.png`. A página do celular e as peças continuam em Grafite até a fatia delas.
+
+### 22/12 — Redesenho, fatia 4: tudo em abas (`claude/redesign-integracao-b1ceeb`, sem merge)
+
+- **Tira de abas:** `src/tabs.mjs` (tela) sobre `src/tabs-model.mjs` (regra pura, embutida também no shim). PDFs, Caderno, GeoGebra, Livros, Plano e Configurações abrem no mesmo palco (`#stage`), com o tutor sempre ao lado. Na Livre, as abas são os materiais e as peças, e não fecham.
+- **Estado salvo:** `pdfs` guarda até 40 abas; os lugares 0 e 1 continuam sendo os dois leitores. `tabs` diz ordem, aba aberta e lado a lado. Estado da 1.5.3 sem `tabs` migra na carga (`restoreTabs`); a tabela está no `PLANO.md` e os casos em `tests/redesenho-abas.test.mjs`.
+- **Leitores:** sempre dois, reaproveitados. O lugar de cada PDF mora em `pdf/pdf-memory.mjs` e vale para os dois. Saíram recolher leitor, a faixa de reabrir e o recolher sozinho abaixo de 440px por leitor: agora o segundo só some com a janela abaixo de 900px.
+- **Configurações:** `#settings-dialog` virou seção da folha; `settings/settings-surface.mjs` mantém a cara de `<dialog>` para o código que a preenche. As nove seções novas são da fatia 12.
+- **`focarMaterialLivre`** não corta mais em dois leitores: o PDF que estava ali continua numa aba.

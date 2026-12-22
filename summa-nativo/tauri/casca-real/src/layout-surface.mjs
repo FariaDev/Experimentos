@@ -8,7 +8,8 @@
    por parâmetro; o resto é importado das suas casas. */
 
 import {S, save, calcHeightPx} from './state.mjs';
-import {supportState, selectTab as selectSupportTab, mostrarFormulario, setOpen as setSupportOpen} from './support.mjs';
+import {supportState, selectTab as selectSupportTab, setOpen as setSupportOpen} from './support.mjs';
+import {showPdf} from './tabs.mjs';
 import {fitCalculator, getCalculatorCollapsed, setCalculatorCollapsed} from './calc.mjs';
 import {pdfSplitValue, setPdfSplitPct} from './pdf/pdf.mjs';
 import {registerLayoutSurface, applyViewLayout, initLayoutPresetsUI} from './layout-presets.mjs';
@@ -26,29 +27,38 @@ export function initLayoutSurface({readChatCollapsed, setChatCollapsed}) {
     save: () => save(true),
     panelCount: () => S.panels.length,
     calculatorEnabled: () => S.appConfig.desk?.calculator !== false,
-    referenceFacts: () => ({two: !!supportState.two, tabIsForm: supportState.tab === 'form', open: !!supportState.open}),
+    referenceFacts: () => ({two: true, tabIsForm: supportState.tab === 'form', open: !!supportState.open}),
     readChatWidth: () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')) || 390,
     readCalcHeight: () => calcHeightPx(),
     readPdfSplit: () => pdfSplitValue(),
     readChatCollapsed,
     readCalculatorCollapsed: () => getCalculatorCollapsed(),
     readReferenceVisible: () => supportState.tab === 'form' && supportState.open,
-    readMinimized: () => panels().map(p => !!p.minimized),
+    /* Com abas não há leitor recolhido: um preset antigo que recolhia um deles
+       passa a abrir só o outro. */
+    readMinimized: () => panels().map(() => false),
     setChatWidth: px => document.documentElement.style.setProperty('--chat', Math.round(px) + 'px'),
     setCalcHeight: px => document.documentElement.style.setProperty('--calc', Math.round(px) + 'px'),
     setPdfSplit: value => setPdfSplitPct(value),
     setChatCollapsed: value => setChatCollapsed(value === true),
     setCalculatorCollapsed: value => setCalculatorCollapsed(value === true),
-    showReference: () => selectSupportTab('form'), insistReference: () => mostrarFormulario(),
+    showReference: () => selectSupportTab('form'), insistReference: () => selectSupportTab('form'),
     hideReference: () => setSupportOpen(false),
-    setMinimized: (index, value) => panels()[index]?.toggleMinimized(value === true),
+    setMinimized: (index, value) => {
+      if (value !== true) return;
+      const other = panels()[1 - index]?.path;
+      setSupportOpen(false);
+      if (index === 0 && other) showPdf(other);
+    },
   };
   registerLayoutSurface(layoutSurface);
   const layoutPresetsUi = initLayoutPresetsUI({});
   /* O root dispara depois de leitores/apoio carregados; sem `layout` é no-op. */
   window.addEventListener('desk-layout-ready', event => {
     const layout = /** @type {{detail?: {layout?: unknown}}} */ (event)?.detail?.layout;
-    if (layout) applyViewLayout(layout);
+    /* Qual PDF está à vista e se há dois é das abas (`tabs-model.mjs`): o
+       layout salvo pela 1.5.3 desfaria a migração aqui. */
+    if (layout && typeof layout === 'object') applyViewLayout({...layout, minimized: undefined, referenceVisible: undefined});
     fitCalculator();
   });
   return layoutPresetsUi;

@@ -3,7 +3,6 @@
    aberta (tarefas editáveis no lugar e o bloco de Anotações). As regras estão em `study-plan.mjs`; aqui só o DOM e os eventos. O
    gatilho e a lista são o `#study-plan-menu` do index.html: o clique fora e o fechamento com os outros menus são do `nav-menus.mjs`. */
 import {$, S, save, visiblePageRef, toast} from '../state.mjs';
-import {setMenuOpen} from '../nav-menus.mjs';
 import {openRef} from '../nav-loader.mjs';
 import {FREE_COURSE_ID} from './free-study-base.mjs';
 import {planShown} from '../tab-choice.mjs';
@@ -210,7 +209,6 @@ function useExamOffer(id, kind) {
   if (!exam) return;
   const days = plan.examOfferDays(exam, isoOfDay(localDayOf(new Date())));
   if (days === null) return;
-  setMenuOpen(menu, false, {animate: false});
   void draftExamPrompt(exam, days, kind);
 }
 
@@ -354,15 +352,14 @@ function unlinkFromPdf(id) {
 }
 
 /**
- * Abre o PDF da tarefa na página dela e fecha a lista.
+ * Abre o PDF da tarefa na página dela, na aba do arquivo.
  * @param {string} id
  * @returns {void}
  * @example openTaskPage('a')
  */
 function openTaskPage(id) {
   const task = taskOf(id);
-  if (!task?.pdf || !menu) return;
-  setMenuOpen(menu, false);
+  if (!task?.pdf) return;
   openRef(baseName(task.pdf), task.page, task.pdf).catch((error) => toast(error.message));
 }
 
@@ -403,7 +400,6 @@ function onPopClick(event) {
   else if (action === 'exam-delete') commitExam(plan.removeExam(plan.studyPlanSnapshot(), id), {id: '', action: 'exam-add'});
   else if (action === 'exam-plan' || action === 'exam-mock') useExamOffer(id, action === 'exam-plan' ? 'plan' : 'mock');
   else if (action === 'exam-round') {
-    setMenuOpen(menu, false, {animate: false});
     void startExamRound(id);
   }
   else if (action === 'link') linkToOpenPdf(id);
@@ -468,10 +464,11 @@ function onPopKey(event) {
 /**
  * Liga a lista e os avisos de troca de matéria. Chamado uma vez no boot, pelo
  * `initHeaderTabs`.
+ * @param {() => void} [openPlan] abre a aba do Plano
  * @returns {void}
- * @example initStudyPlanView()
+ * @example initStudyPlanView(() => selectTab('plan'))
  */
-export function initStudyPlanView() {
+export function initStudyPlanView(openPlan = () => {}) {
   menu = $('#study-plan-menu');
   pop = $('#study-plan-pop');
   if (!menu || !pop) return;
@@ -482,7 +479,10 @@ export function initStudyPlanView() {
   pop.addEventListener('change', onPopChange);
   pop.addEventListener('input', onPopInput);
   pop.addEventListener('keydown', onPopKey);
-  menu.addEventListener('desk-menu-open', renderPop);
+  menu.querySelector('.study-plan-trigger')?.addEventListener('click', () => openPlan());
+  window.addEventListener('desk-stage-panel', (event) => {
+    if (/** @type {CustomEvent<{id: string}>} */ (event).detail?.id === 'plan') renderPop();
+  });
   /* Trocar o idioma repinta o Plano: a lista já desenhada guardava o texto antigo (#110). */
   window.addEventListener('desk-language', () => {
     paintTrigger();

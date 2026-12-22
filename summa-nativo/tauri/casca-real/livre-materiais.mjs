@@ -17,6 +17,7 @@ import {
 } from './livre-shim.mjs';
 import {normalizarOcultasConfig} from './config-shim.mjs';
 import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
+import {pdfTabId, tabPdfPath} from './src/tabs-model.mjs';
 import {criarPromocaoStoreLivre} from './livre-promocao-store.mjs';
 import {criarRecuperacaoLivre} from './livre-recuperacao.mjs';
 
@@ -431,6 +432,7 @@ function criarMateriaisLivres(sessoes, deps) {
       draft: layout.draft,
       study: saved.study,
       pdfs: saved.pdfs || [],
+      tabs: saved.tabs || null,
       pdfRotations: saved.pdfRotations || {},
       referenceVisible: layout.referenceVisible,
       chatWidth: layout.chatWidth,
@@ -459,6 +461,12 @@ function criarMateriaisLivres(sessoes, deps) {
     const origem = deps.lerEstadoLivrePromocao() || {};
     const saved = sanitizarEstadoCurso(origem.entrada || {});
     const vivo = origem.estadoVivo && typeof origem.estadoVivo === 'object' ? origem.estadoVivo : {};
+    const trocarAba = (/** @type {string} */ id) => {
+      const caminho = tabPdfPath(id);
+      if (!caminho) return id;
+      const destino = materialMap.get(caminho);
+      return destino ? pdfTabId(destino) : '';
+    };
     const pdfs = [];
     const seen = new Set();
     for (const item of saved.pdfs || []) {
@@ -467,6 +475,12 @@ function criarMateriaisLivres(sessoes, deps) {
       seen.add(target);
       pdfs.push({...item, path: target});
     }
+    /* As abas seguem os PDFs para a pasta nova. */
+    const tabs = saved.tabs && {
+      ...saved.tabs,
+      order: saved.tabs.order.map((/** @type {string} */ id) => trocarAba(id)).filter(Boolean),
+      active: trocarAba(saved.tabs.active),
+    };
     const pdfRotations = {};
     for (const [from, rotation] of Object.entries(saved.pdfRotations || {})) {
       const target = materialMap.get(from);
@@ -480,7 +494,7 @@ function criarMateriaisLivres(sessoes, deps) {
       ? await deps.limparEstudoPromocao(vivo.study)
       : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
     return {
-      pdfs, pdfRotations,
+      pdfs, tabs, pdfRotations,
       session: nativePath,
       sessions: [{path: nativePath, started, preview}],
       sessionStudies: {[nativePath]: study},

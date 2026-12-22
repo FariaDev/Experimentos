@@ -5,11 +5,6 @@
 /* Uma tela, duas colunas: à esquerda o item do dia (progresso, cartão e "Como
    foi?"), à direita "Todos os itens" em 340px; sem itens, um bloco só no meio.
    Serifa só no enunciado e no título do vazio (--serif); o resto é a UI. */
-/* Os leitores seguem montados (e com a largura certa) por baixo do caderno,
-   mas fora do fluxo: o quadro do caderno fica com a altura toda. */
-#references.review{position:relative}
-#references.review #pdf-grid{visibility:hidden;position:absolute;inset:0}
-#references.review .pdf-divider{display:none}
 #review-bar{display:flex;align-items:center;background:var(--surface)}
 /* Mesmo caso da `#ggb-bar` (header.css): o id vence o `[hidden]` do navegador
    e a barra vazia ficaria ocupando a linha de cima da área de estudo. */
@@ -19,11 +14,8 @@
 .review-head h2{margin:0;font-size:var(--fs-md);font-weight:600;color:var(--fg-strong);white-space:nowrap}
 .review-course{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-md);color:var(--faint)}
 .review-count{margin-left:auto;font-size:var(--fs-md);color:var(--faint);white-space:nowrap}
-/* Fechar o caderno é um × sem borda, como nos outros cabeçalhos; o texto e o
-   rótulo acessível continuam vindo do núcleo. */
-.review-close{width:var(--ctl);padding:0;border-color:transparent;background:transparent;box-shadow:none;color:var(--muted);font-size:0}
-.review-close::before{content:"×";font-size:var(--fs-xl);line-height:1}
-.review-close:hover{background:var(--hover);color:var(--fg)}
+/* Quem fecha o caderno é o × da aba. */
+.review-close{display:none}
 #review-view{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,34%,340px);background:var(--bg)}
 #review-view[hidden]{display:none}
 .review-main{container-type:inline-size;container-name:review-main;min-width:0;min-height:0;overflow:auto;padding:var(--space-7) 32px;display:flex;flex-direction:column;gap:var(--space-6)}

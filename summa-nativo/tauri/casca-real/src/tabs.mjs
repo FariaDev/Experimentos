@@ -1,0 +1,446 @@
+// @ts-check
+/* A tira de abas (redesenho, fatia 4): os PDFs da matéria, as ferramentas
+   abertas e, na sessão Livre, os materiais e as peças. A regra do estado salvo
+   é do `tabs-model.mjs`; quem abre e fecha cada ferramenta continua sendo o
+   `header-tabs.mjs`, que entra por `connectTabs`.
+
+   Dois leitores bastam para qualquer número de abas: sem lado a lado, a aba
+   aberta fica sempre no primeiro; com lado a lado, clicar numa aba fora de
+   vista troca o leitor que tem o foco. */
+import {$, S, save, toast} from './state.mjs';
+import {icon} from '../icons.mjs';
+import {t, LANGUAGE_EVENT} from './ui-text.mjs';
+import {pdfMemory} from './pdf/pdf-memory.mjs';
+import {createMaterialPicker} from './material-picker-ui.mjs';
+import {isToolTab, pdfTabId, tabPdfPath} from './tabs-model.mjs';
+import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
+import {menuStep} from './menu-roving.mjs';
+
+/** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
+/** @typedef {{id: string, name: string, path?: string}} FreePiece */
+/** @typedef {{materials: FreePiece[], pieces: FreePiece[], open: string, select: (id: string) => void}} FreeFacts */
+
+/** Quantos PDFs o menu + mostra antes do "Ver todos". */
+const ADD_MENU_PDFS = 6;
+const TOOL_ICON = {review: 'book', geogebra: 'graph', '/livros': 'bookshelf', plan: 'listChecks', settings: 'settings'};
+
+/** @type {{order: string[], focus: number}} */
+const strip = {order: [], focus: 0};
+/** @type {FreeFacts|null} */
+let free = null;
+/** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
+const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
+let painted = '';
+/** @type {ReturnType<typeof createMaterialPicker>} */
+let picker = null;
+
+const pdfPaths = () => strip.order.map(tabPdfPath).filter(Boolean);
+const beside = () => !!S.refVisible;
+
+/** O leitor à vista que recebe a próxima aba. @returns {PdfPanel|undefined} */
+function focusedReader() {
+  return beside() ? S.panels[strip.focus] ?? S.panels[0] : S.panels[0];
+}
+
+/** A aba aberta. @returns {string} */
+export function activeTab() {
+  const tool = host.activeTool();
+  if (tool) return tool;
+  if (free?.open) return free.open;
+  const path = focusedReader()?.path;
+  return path ? pdfTabId(path) : '';
+}
+
+/* ---------- estado ---------- */
+
+/** A matéria entrou: a ordem vem do `restoreTabs`. Antes de os leitores carregarem.
+ * @param {string[]} order @param {string} active @returns {void}
+ * @example beginTabs(['pdf:/m/Lista.pdf'], 'pdf:/m/Lista.pdf') */
+export function beginTabs(order, active) {
+  strip.order = [...order];
+  strip.focus = Math.max(0, S.panels.findIndex((panel) => panel.path && pdfTabId(panel.path) === active));
+  free = null;
+  const tool = host.activeTool();
+  if (tool && !strip.order.includes(tool)) strip.order.push(tool);
+  paintTabs();
+}
+
+/** @returns {import('./tabs-model.mjs').SavedTabs} */
+export function tabsSnapshot() {
+  return {order: strip.order.filter((id) => isToolTab(id) || tabPdfPath(id)), active: activeTab(), beside: formOpen()};
+}
+
+/** Os PDFs em aba que não estão em nenhum dos dois leitores, com o lugar de cada um. */
+export function hiddenPdfSnapshot() {
+  const loaded = new Set(S.panels.map((panel) => panel.path));
+  return pdfPaths().filter((path) => !loaded.has(path)).map((path) => ({
+    path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, ...pdfMemory.get(path), invert: false, minimized: false,
+  }));
+}
+
+/** Um leitor vai abrir `path`: a aba nasce ao lado da que ele mostrava, e um PDF
+ * nunca fica nos dois leitores (o outro fica com o que saiu daqui).
+ * @param {PdfPanel} panel @param {string|null} previous o que ele mostrava @returns {void} */
+export function readerLoads(panel, previous) {
+  const {path} = panel;
+  if (!path) return;
+  const id = pdfTabId(path);
+  if (!strip.order.includes(id)) {
+    const at = previous ? strip.order.indexOf(pdfTabId(previous)) : -1;
+    strip.order.splice(at < 0 ? strip.order.length : at + 1, 0, id);
+  }
+  const other = S.panels.find((reader) => reader !== panel && reader.path === path);
+  if (other) {
+    if (previous && previous !== path && strip.order.includes(pdfTabId(previous))) void other.load(previous);
+    else other.clear();
+  }
+  paintTabs();
+}
+
+/** O leitor clicado ou focado passa a ser o da aba aberta. @param {PdfPanel} panel @returns {void} */
+export function readerFocused(panel) {
+  const index = S.panels.indexOf(panel);
+  if (index < 0 || index === strip.focus) return;
+  strip.focus = index;
+  paintTabs();
+}
+
+/** Os materiais e as peças da sessão Livre são as abas dela; `null` na matéria.
+ * @param {FreeFacts|null} facts @returns {void} */
+export function setFreeTabs(facts) {
+  free = facts;
+  if (facts) {
+    const pdfs = facts.materials.filter((item) => item.path).map((item) => pdfTabId(String(item.path)));
+    const kept = strip.order.filter((id) => isToolTab(id) || pdfs.includes(id) || S.panels.some((panel) => panel.path && pdfTabId(panel.path) === id) || facts.pieces.some((piece) => piece.id === id));
+    strip.order = [...new Set([...kept, ...pdfs, ...facts.pieces.map((piece) => piece.id)])];
+  }
+  paintTabs();
+}
+
+/* ---------- abrir e fechar ---------- */
+
+/**
+ * Mostra um PDF na aba dele, em qualquer dos leitores à vista, e sai da
+ * ferramenta aberta. `page` leva à página.
+ * @param {string} path @param {{page?: number}} [options]
+ * @returns {PdfPanel|undefined} o leitor que ficou com ele
+ * @example showPdf('/m/Lista 3.pdf', {page: 2})
+ */
+export function showPdf(path, {page} = {}) {
+  host.leaveTool();
+  if (free?.open) free.select('');
+  const visible = beside() ? S.panels : S.panels.slice(0, 1);
+  const shown = visible.find((panel) => panel.path === path);
+  const panel = shown ?? focusedReader();
+  if (!panel) return undefined;
+  strip.focus = S.panels.indexOf(panel);
+  if (!shown) void panel.load(path, page ? {...pdfMemory.get(path), page, scrollY: 0} : {});
+  else if (page) panel.goto(page);
+  paintTabs();
+  save();
+  return panel;
+}
+
+/** @param {string} id @returns {void} */
+export function activateTab(id) {
+  const path = tabPdfPath(id);
+  if (path) showPdf(path);
+  else if (isToolTab(id)) host.open(id);
+  else {
+    host.leaveTool();
+    free?.select(id);
+    paintTabs();
+  }
+}
+
+/* Na Livre, material e peça não fecham: fechar daria a impressão de apagar. */
+const closable = (/** @type {string} */ id) => isToolTab(id) || (!free && !!tabPdfPath(id));
+
+/** @param {string} id @returns {Promise<void>} @example await closeTab('review') */
+export async function closeTab(id) {
+  const at = strip.order.indexOf(id);
+  if (at < 0 || !closable(id)) return;
+  if (id === 'settings' && !(await host.closeSettings())) return;
+  const active = activeTab() === id;
+  strip.order = strip.order.filter((other) => other !== id);
+  const next = strip.order[at] ?? strip.order[at - 1] ?? '';
+  const path = tabPdfPath(id);
+  if (path) closePdf(path);
+  else if (active) {
+    if (next) activateTab(next);
+    else host.leaveTool();
+  }
+  paintTabs();
+  save();
+}
+
+/** O leitor que mostrava o PDF fechado pega a aba vizinha; sem vizinha, lado a
+ * lado vira uma folha só. @param {string} path */
+function closePdf(path) {
+  const panel = S.panels.find((reader) => reader.path === path);
+  if (!panel) return;
+  const [first, second] = S.panels;
+  const spare = pdfPaths().find((other) => !S.panels.some((reader) => reader.path === other));
+  const visible = panel === first || beside();
+  if (visible && spare) {
+    void panel.load(spare);
+    return;
+  }
+  const remaining = panel === first ? second?.path : '';
+  if (beside()) setBeside(false);
+  strip.focus = 0;
+  if (remaining) void first.load(remaining);
+  if (panel === first && !remaining) first.clear();
+  if (panel === second || remaining) second?.clear();
+}
+
+function toggleBeside() {
+  const [first, second] = S.panels;
+  if (!beside() && second && !second.path) {
+    const paths = pdfPaths();
+    const at = first.path ? paths.indexOf(first.path) : -1;
+    const next = paths[at + 1] ?? paths.find((path) => path !== first.path);
+    if (next && next !== first.path) void second.load(next);
+  }
+  strip.focus = 0;
+  toggleReferencePanel();
+}
+
+/* ---------- a tira ---------- */
+
+/** @param {string} id @returns {{name: string, icon: string}} */
+function faceOf(id) {
+  const path = tabPdfPath(id);
+  if (path) {
+    const name = free?.materials.find((item) => item.path === path)?.name || S.library.find((item) => item.path === path)?.name || path.split(/[/\\]/).at(-1) || '';
+    return {name: name.replace(/\.pdf$/i, ''), icon: ''};
+  }
+  if (isToolTab(id)) {
+    const names = {review: t('tabs.review'), geogebra: 'GeoGebra', '/livros': t('tabs.livros'), plan: t('plan.trigger'), settings: t('chrome.settings')};
+    return {name: names[id], icon: TOOL_ICON[id]};
+  }
+  return {name: free?.pieces.find((piece) => piece.id === id)?.name || '', icon: 'layers'};
+}
+
+/** @param {string} id @param {boolean} active @returns {HTMLElement} */
+function tabNode(id, active) {
+  const face = faceOf(id);
+  const box = document.createElement('div');
+  box.className = 'tab';
+  box.classList.toggle('on', active);
+  box.classList.toggle('tab-tool', !!face.icon);
+  box.setAttribute('role', 'presentation');
+  box.dataset.tab = id;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tab-open';
+  button.setAttribute('role', 'tab');
+  button.setAttribute('aria-selected', String(active));
+  button.setAttribute('aria-controls', 'stage');
+  button.tabIndex = active ? 0 : -1;
+  button.title = face.name;
+  if (face.icon) button.innerHTML = icon(face.icon);
+  const label = document.createElement('span');
+  label.textContent = face.name;
+  button.append(label);
+  box.append(button);
+  if (closable(id)) {
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'tab-close';
+    close.tabIndex = -1;
+    close.setAttribute('aria-label', t('tabs.close', {name: face.name}));
+    close.innerHTML = icon('close');
+    box.append(close);
+  }
+  return box;
+}
+
+/** Repinta a tira; sem mudança, não troca nó nenhum (o foco e o hover ficam). */
+export function paintTabs() {
+  const list = $('#tabs-list');
+  if (!list) return;
+  const active = activeTab();
+  const tool = host.activeTool();
+  const next = JSON.stringify([active, strip.order.map((id) => [id, faceOf(id).name, closable(id)])]);
+  if (next !== painted) {
+    painted = next;
+    const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement);
+    list.replaceChildren(...strip.order.map((id) => tabNode(id, id === active)));
+    if (!list.querySelector('[tabindex="0"]')) list.querySelector('.tab-open')?.setAttribute('tabindex', '0');
+    const current = list.querySelector('.tab.on');
+    if (focused) (current ?? list).querySelector('.tab-open')?.focus();
+    current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
+  const pair = $('#tabs-beside');
+  if (pair) {
+    pair.hidden = !!tool || !!free?.open || (pdfPaths().length < 2 && !beside());
+    pair.setAttribute('aria-pressed', String(beside()));
+  }
+}
+
+/* ---------- menu + ---------- */
+
+/** @param {string} label @param {string} name @param {() => void} run @returns {HTMLButtonElement} */
+function menuItem(label, name, run) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('role', 'menuitem');
+  button.innerHTML = icon(name);
+  const text = document.createElement('span');
+  text.textContent = label;
+  button.append(text);
+  button.addEventListener('click', run);
+  return button;
+}
+
+function paintAddMenu() {
+  const box = $('#tabs-add-course');
+  if (!box) return;
+  box.hidden = S.workspace?.kind === 'free';
+  if (box.hidden) {
+    box.replaceChildren();
+    return;
+  }
+  const opened = new Set(pdfPaths());
+  const others = S.library.filter((item) => item.path && !opened.has(item.path));
+  const nodes = [];
+  if (S.library.length) {
+    const title = document.createElement('p');
+    title.className = 'menu-title';
+    title.textContent = t('tabs.add.of', {course: String(S.activeCourseName || '')});
+    nodes.push(title);
+  }
+  for (const item of others.slice(0, ADD_MENU_PDFS)) nodes.push(menuItem(item.name.replace(/\.pdf$/i, ''), 'file', () => showPdf(item.path)));
+  if (others.length > ADD_MENU_PDFS) nodes.push(menuItem(t('tabs.add.all'), 'search', () => picker?.open()));
+  if (nodes.length) nodes.push(document.createElement('hr'));
+  nodes.push(menuItem(t('tabs.add.computer'), 'upload', () => {
+    host.leaveTool();
+    focusedReader()?.openFile().catch((error) => toast(error.message));
+  }));
+  box.replaceChildren(...nodes);
+}
+
+/** @param {boolean} open @param {{focus?: boolean}} [options] */
+function setAddMenu(open, {focus = false} = {}) {
+  const pop = $('#tabs-add-pop'), button = $('#tabs-add');
+  if (!pop || !button || pop.hidden === !open) return;
+  if (open) paintAddMenu();
+  pop.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) {
+    /* A tira rola; o menu abre sob o + sem passar da borda do palco. */
+    const bar = $('#tabs').getBoundingClientRect(), at = button.getBoundingClientRect();
+    pop.style.left = `${Math.max(0, Math.min(at.left - bar.left, bar.width - pop.offsetWidth - 8))}px`;
+  }
+  if (!focus) return;
+  if (open) addItems()[0]?.focus();
+  else button.focus();
+}
+
+/** @returns {HTMLButtonElement[]} */
+function addItems() {
+  return [...$('#tabs-add-pop').querySelectorAll('button[role=menuitem]')].filter((item) => !item.disabled && item.getClientRects().length);
+}
+
+function wireAddMenu() {
+  const pop = $('#tabs-add-pop'), button = $('#tabs-add');
+  button.innerHTML = icon('plus');
+  button.addEventListener('click', () => setAddMenu(pop.hidden, {focus: true}));
+  /* Em captura: o menu fecha antes de o item agir, e o diálogo que ele abrir
+     devolve o foco ao +. */
+  pop.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('button')) setAddMenu(false, {focus: true});
+  }, true);
+  pop.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') return setAddMenu(false);
+    const items = addItems();
+    const next = menuStep(event.key, items.indexOf(/** @type {any} */ (document.activeElement)), items.length);
+    if (next === null) return;
+    event.preventDefault();
+    items[next].focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && !event.target.closest('#tabs-add,#tabs-add-pop')) setAddMenu(false);
+    picker?.closeOutside(event.target);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !pop.hidden) setAddMenu(false, {focus: true});
+  });
+  const select = document.createElement('select');
+  select.hidden = true;
+  $('#tabs').append(select);
+  picker = createMaterialPicker({
+    select, trigger: button, container: $('#tabs'),
+    library: () => S.library,
+    panelLabel: () => String(S.activeCourseName || ''),
+    onPick: (path) => showPdf(path),
+    onOpenFile: () => focusedReader()?.openFile(),
+    onFoldersChanged: () => save(),
+  });
+}
+
+/* ---------- ligação ---------- */
+
+/** @param {KeyboardEvent} event */
+function onStripKey(event) {
+  const list = /** @type {HTMLElement} */ (event.currentTarget);
+  const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('.tab-open')]);
+  const at = tabs.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  if (at < 0) return;
+  const id = strip.order[at];
+  if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault();
+    void closeTab(id);
+    return;
+  }
+  const next = {Home: 0, End: tabs.length - 1, ArrowLeft: (at + tabs.length - 1) % tabs.length, ArrowRight: (at + 1) % tabs.length}[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  event.stopPropagation();
+  tabs[next].focus();
+  activateTab(strip.order[next]);
+}
+
+/**
+ * Liga a tira às ferramentas e aos avisos de troca. Uma vez, no boot.
+ * @param {typeof host} actions
+ * @returns {void}
+ * @example connectTabs({open: selectTab, leaveTool, activeTool, closeSettings})
+ */
+export function connectTabs(actions) {
+  Object.assign(host, actions);
+  const list = $('#tabs-list');
+  if (!list) return;
+  const tabOf = (/** @type {Event} */ event) => (event.target instanceof Element ? /** @type {HTMLElement|null} */ (event.target.closest('[data-tab]')) : null);
+  list.addEventListener('click', (event) => {
+    const id = tabOf(event)?.dataset.tab;
+    if (!id) return;
+    if (/** @type {Element} */ (event.target).closest('.tab-close')) void closeTab(id);
+    else activateTab(id);
+  });
+  list.addEventListener('auxclick', (event) => {
+    const id = tabOf(event)?.dataset.tab;
+    if (event.button === 1 && id) void closeTab(id);
+  });
+  list.addEventListener('keydown', onStripKey);
+  /* A roda do mouse anda na tira quando há mais abas do que cabem. */
+  list.addEventListener('wheel', (event) => {
+    if (list.scrollWidth <= list.clientWidth || event.deltaX) return;
+    list.scrollLeft += event.deltaY;
+  }, {passive: true});
+  const pair = $('#tabs-beside');
+  pair.innerHTML = icon('columns');
+  pair.addEventListener('click', toggleBeside);
+  wireAddMenu();
+  window.addEventListener('desk-tab-marked', (event) => {
+    const {id} = /** @type {CustomEvent<{id: string}>} */ (event).detail ?? {id: ''};
+    if (isToolTab(id) && !strip.order.includes(id)) strip.order.push(id);
+    paintTabs();
+  });
+  window.addEventListener('desk-support-changed', paintTabs);
+  window.addEventListener(LANGUAGE_EVENT, () => {
+    painted = '';
+    paintTabs();
+  });
+}

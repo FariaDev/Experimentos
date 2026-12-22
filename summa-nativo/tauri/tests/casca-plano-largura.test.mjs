@@ -350,7 +350,5 @@ test('observadores reagem a abrir/fechar, repintar conteúdo, redimensionar e n�
 test('CSS do Plano segue intocado (sem gutter nem barra estilizada no shim)', () => {
   assert.ok(!planoCss.includes('scrollbar-gutter'), 'study-plan.css sem scrollbar-gutter');
   assert.ok(!planoCss.includes('::-webkit-scrollbar'), 'study-plan.css sem ::-webkit-scrollbar');
-  assert.ok(planoCss.includes('#study-plan-pop{'), 'regra do popover localizada');
-  assert.ok(planoCss.includes('width:var(--plan-pop-width)'), 'largura fixa do popover intacta');
-  assert.ok(planoCss.includes('max-height:min(600px,75vh)'), 'teto de altura do popover intacto');
+  assert.ok(planoCss.includes('#study-plan-pop{'), 'o Plano é uma aba da folha: rola nela mesma');
 });

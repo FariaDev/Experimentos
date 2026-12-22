@@ -44,8 +44,6 @@ export const documentAria = (label) => message('pdf.view.docAria', {label});
 export const findAria = (label) => message('pdf.view.findAria', {label});
 /** @param {string} label nome acessível do botão e do menu "Mais opções". @example moreAria('Enunciado') */
 export const moreAria = (label) => message('pdf.view.moreAria', {label});
-/** @param {string} label nome acessível da faixa do leitor recolhido. @example restoreAria('Enunciado') */
-export const restoreAria = (label) => message('pdf.view.restoreAria', {label});
 /** Posição real do pager e do campo de página, nunca só o rótulo (#90).
  * @param {number} page @param {number} total @example pageAria(2, 5) // Página 2 de 5 */
 export const pageAria = (page, total) => message('pdf.view.pageAria', {page: String(page), total: String(total)});
@@ -238,17 +236,6 @@ const shotBtn = () => viewEl('button', [
   attr('title', shotTitle()), onAttr('click', 'PageShot'),
 ], [viewText(shotMenuLabel())]);
 
-/** Botão de colapsar do menu "Mais opções" (o host o troca ao minimizar).
- * @param {boolean} minimized
- * @example collapseBtnNode(false) */
-export function collapseBtnNode(minimized) {
-  const title = pdfView.collapseTitle(!!minimized);
-  return viewEl('button', [
-    ...itemAttrs('collapse', minimized ? 'chevronUp' : 'chevronDown', title),
-    attr('title', title), boolAttr('aria-pressed', !!minimized), onAttr('click', 'ToggleCollapse'),
-  ], [viewText(title)]);
-}
-
 const navBtn = (label) => viewEl('button', [
   ...itemAttrs('nav', 'bookmark', navAria(label)),
   attr('title', navButtonTitle()), attr('aria-expanded', 'false'), onAttr('click', 'ToggleNav'),
@@ -316,7 +303,7 @@ const zoomRow = () => viewEl('div', [classAttr('more-zoom')], [
   ]),
 ]);
 
-const moreMenu = (label, rotation, minimized) => viewEl('div', [
+const moreMenu = (label, rotation) => viewEl('div', [
   classAttr('pdf-more-pop'), attr('role', 'group'), ariaAttr('label', moreAria(label)), attr('hidden', ''),
 ], [
   shotBtn(),
@@ -324,15 +311,6 @@ const moreMenu = (label, rotation, minimized) => viewEl('div', [
   invertBtn(),
   rotateBtnNode(label, rotation),
   navBtn(label),
-  collapseBtnNode(minimized),
-]);
-
-const restoreBtn = (label) => viewEl('button', [
-  classAttr('pdf-restore'), ariaAttr('label', restoreAria(label)), attr('title', restoreAria(label)),
-  onAttr('click', 'ToggleCollapse'),
-], [
-  viewEl('span', [classAttr('pdf-restore-icon'), dataAttr('icon', 'chevronLeft')], []),
-  viewEl('span', [classAttr('pdf-restore-label')], [viewText(label)]),
 ]);
 
 /* ---------- palco, busca, painel e divisor ---------- */
@@ -350,18 +328,17 @@ const findForm = (label) => viewEl('form', [
 ]);
 
 /** O painel inteiro do leitor (a `section`), montado uma vez por matéria.
- * @param {{label: string, options: {name: string, path: string}[], path: string, minimized: boolean, findOpen: boolean, rotation: number}} facts
- * @example panelShellNode({label: 'Enunciado', options: [], path: '', minimized: false, findOpen: false, rotation: 0}) */
+ * @param {{label: string, options: {name: string, path: string}[], path: string, findOpen: boolean, rotation: number}} facts
+ * @example panelShellNode({label: 'Enunciado', options: [], path: '', findOpen: false, rotation: 0}) */
 export function panelShellNode(facts) {
-  const {label, minimized, rotation} = facts;
+  const {label, rotation} = facts;
   return viewEl('section', [
-    pdfView.panelClass(!!minimized, false), ariaAttr('label', label), attr('tabindex', '0'),
+    pdfView.panelClass(false, false), ariaAttr('label', label), attr('tabindex', '0'),
   ], [
     titleBar(facts),
     stage(),
     findForm(label),
-    moreMenu(label, rotation, minimized),
-    restoreBtn(label),
+    moreMenu(label, rotation),
   ]);
 }
 

@@ -373,6 +373,7 @@ function criarSessoesLivres(deps) {
     const layout = normalizarLayoutCarregado({...salvo, theme});
     const patch = {
       pdfs: salvo.pdfs.slice(),
+      tabs: salvo.tabs,
       pdfRotations: salvo.pdfRotations,
       referenceVisible: layout.referenceVisible,
       chatWidth: layout.chatWidth,
@@ -447,6 +448,7 @@ function criarSessoesLivres(deps) {
         engine: entradaCorrente.engine || entradaAnterior.engine || 'opencode',
         draft: rascunho,
         pdfs: Array.isArray(entradaCorrente.pdfs) ? entradaCorrente.pdfs : [],
+        tabs: entradaCorrente.tabs || null,
         pdfRotations: entradaCorrente.pdfRotations && typeof entradaCorrente.pdfRotations === 'object' ? entradaCorrente.pdfRotations : {},
         study: estudoLimpo,
         referenceVisible: entradaCorrente.referenceVisible !== false,

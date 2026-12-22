@@ -5,7 +5,6 @@
 
 /* Três planos colados: leitores, a linha da divisória (1px) e o tutor. */
 main{height:calc(100vh - var(--header));display:grid;grid-template-columns:minmax(0,1fr) 1px var(--chat)}
-#references{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--bg)}
 #pdf-grid{display:flex;flex:1;min-height:0}
 
 /* Barra de painel: --bar por linha, recuo de --pad e uma linha de 1px embaixo
@@ -13,11 +12,11 @@ main{height:calc(100vh - var(--header));display:grid;grid-template-columns:minma
    continua com --bar (a do leitor nunca quebra: é uma linha só). A altura dos
    controles entra com especificidade zero (`:where`): quem precisa de outra
    (campo de página, botão de texto) a dá. */
-.pdf-panel>.pdf-title,.chat-head,.sidechat-head,#ggb-bar,#free-bar,#review-bar{
+.pdf-panel>.pdf-title,.chat-head,.sidechat-head,#ggb-bar,#review-bar{
  min-height:var(--bar);padding:var(--bar-y) var(--pad) calc(var(--bar-y) - 1px);row-gap:calc(var(--bar-y) * 2);
  border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;
 }
-:where(.pdf-panel>.pdf-title,.chat-head,.sidechat-head,#ggb-bar,#free-bar,#review-bar,#calc-bar) :is(button,select,input){height:var(--ctl)}
+:where(.pdf-panel>.pdf-title,.chat-head,.sidechat-head,#ggb-bar,#review-bar,#calc-bar) :is(button,select,input){height:var(--ctl)}
 #pdf-grid.single .pdf-panel{flex:1 1 0}
 #pdf-grid.single .pdf-divider{display:none}
 
@@ -72,52 +71,6 @@ body.dense .pdf-nav-pop{padding:var(--space-2);gap:var(--space-2)}
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
 .pdf-panel.pinned{flex:0 0 clamp(240px,var(--pdf-left,50%),calc(100% - var(--pdf-other,240px)))}
-#pdf-grid.other-min{--pdf-other:120px}
-/* com um leitor minimizado, o split não vale: o que sobrou ocupa a mesa */
-#pdf-grid.has-min .pdf-panel.pinned{flex:0 0 auto}
-#pdf-grid.has-other-min .pdf-panel.pinned{flex:1 1 0}
-/* Slot de apoio recolhido (Formulário recolhido ou chat solto em outra janela):
-   o leitor fixado cresce para ocupar o espaço que sobrou — sem isto ficavam
-   ~490px vazios em 1440×900 e ~220px em 900×650 (#157, rodada 1, achado 2). */
-#pdf-grid:has(>#support-slot.collapsed)>.pdf-panel.pinned:not(.minimized){flex:1 1 0}
-/* Leitor recolhido: uma faixa estreita com o rótulo na vertical e o botão que
-   reabre; o resto do painel (barra, palco, busca, menus) some enquanto isso. A
-   faixa de cima tem a altura das barras, para a linha de 1px casar com elas. */
-#pdf-grid .pdf-panel.minimized,#pdf-grid .pdf-panel.pinned.minimized{flex:0 0 var(--strip);max-width:var(--strip);min-width:0}
-.pdf-panel.minimized>:not(.pdf-restore){display:none!important}
-.pdf-restore{display:none}
-.pdf-panel.minimized .pdf-restore{
- display:flex;flex-direction:column;align-items:center;flex:1;min-height:0;width:100%;
- padding:0;border:0;border-radius:0;background:var(--surface);color:var(--muted);gap:0;
-}
-.pdf-restore:hover{background:var(--hover);color:var(--fg)}
-.pdf-restore-icon{display:flex;align-items:center;justify-content:center;flex:none;width:100%;height:var(--bar);border-bottom:1px solid var(--border)}
-#pdf-grid>.pdf-panel .pdf-restore-icon svg{transform:scaleX(-1)}
-.pdf-restore-label{
- writing-mode:vertical-rl;flex:0 1 auto;min-height:0;margin-top:var(--space-4);
- font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-/* A faixa do segundo leitor encolhe a área de apoio até a largura dela; sem a
-   divisória (não há o que arrastar), a área traz a sua linha de 1px. */
-#support-slot:has(>#support-body:not(.chat)>.pdf-panel.minimized){flex:0 0 var(--strip)}
-#pdf-grid:has(.pdf-panel.minimized) .pdf-divider{display:none}
-#pdf-grid:has(.pdf-panel.minimized) #support-slot{border-left:1px solid var(--border-strong)}
-/* Formulário recolhido (dois leitores): o slot vira a faixa de reabrir, com a
-   mesma forma do leitor recolhido — ícone sob a altura das barras e o rótulo na
-   vertical. O chat lateral e o segundo leitor não aparecem nesse estado. */
-#support-restore{display:none}
-#support-slot.collapsed,#pdf-grid.single #support-slot.collapsed{flex:0 0 var(--strip);max-width:var(--strip);border-left:1px solid var(--border-strong)}
-#support-slot.collapsed>#support-body{display:none}
-#support-slot.collapsed>#support-restore{
- display:flex;flex-direction:column;align-items:center;flex:1;min-height:0;width:100%;
- padding:0;border:0;border-radius:0;background:var(--surface);color:var(--muted);gap:0;box-shadow:none;
-}
-#support-restore:hover{background:var(--hover);color:var(--fg)}
-/* Foco da faixa "Chat em outra janela" (rodada 3, achado 1): o anel global de
-   2px, com offset positivo, caía atrás do leitor e do tutor posicionados — no
-   claro não aparecia e no escuro só 1px vazava. Nesta faixa de 33px o anel é
-   desenhado por dentro, visível nos dois temas. */
-#support-restore:focus-visible{outline-offset:-2px}
 /* Painel ativo (#42): uma regra só para a coluna do tutor e o chat lateral.
    O painel onde está o foco (alvo das setas, do campo de mensagem) ganha o
    contorno de foco por dentro — nenhum deles tem borda própria para trocar
