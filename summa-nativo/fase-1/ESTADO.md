@@ -6440,3 +6440,13 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - Xournal++ fechado sem o envio real no Windows.
   - F8 (ACL do app, que limita os comandos por janela) vai para a fase 2.
 - **Placar:** `57 [x] / 2 [~] / 0 [ ]` (geometria e configurações).
+
+### 22/12 — Fase 2, fatia F8: cada janela só alcança os comandos que usa (`t3/summa-fase2-f8-acl`, sem merge)
+
+- **Como funciona:** `src-tauri/comandos_app.rs` lista os comandos do app; com ela no `build.rs`, comando sem permissão é recusado antes de chegar ao código. `capabilities/comandos-principal.json` libera os 213; `comandos-lateral.json`, 63; as janelas de impressão, nenhum.
+- **Comando novo:** entra no `generate_handler!`, em `comandos_app.rs` e em `comandos-principal.json`; em `comandos-lateral.json` só se a lateral usar. `tests/acl-comandos.test.mjs` falha se faltar.
+- **Prova:** os 3 comandos de prova e a janela `anti-loopback-prova` têm permissão em `capabilities-prova/`, que só entra em debug ou com `prova-sondas`, `prova-phone` ou `prova-relogio`.
+- **Lateral:** o shim deixou de chamar nela o que é da principal (menu, aparência, aviso de config, bandeja, fila, limpeza de cadernos e histórico de mídia).
+- **Limites:** as origens `mesa-activity:` e `mesa-ggb:` e os iframes da mesma origem contam como a janela que os hospeda. `ler_pdf`, `casca_estudo_gravar` e `casca_conversa_gravar` seguem liberados na lateral para qualquer argumento que o próprio comando aceite.
+- `src-tauri/gen/schemas/` e `src-tauri/permissions/` são gerados a cada build e saíram do git.
+- **Falta:** CI dos 3 sistemas e a prova da lateral solta no app.
