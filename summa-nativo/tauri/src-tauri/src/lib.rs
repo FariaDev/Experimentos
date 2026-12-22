@@ -23,6 +23,7 @@ mod ambitus;
 mod aparencia;
 mod atualizacao_segura;
 mod barra_titulo;
+mod boot_recusado;
 mod caderno_fundo;
 mod cadernos;
 mod caminho;
@@ -241,9 +242,9 @@ fn dir_casca() -> String {
 /// definida ela nunca roda. Falha mostra diálogo nativo ao aluno e
 /// encerra o app sem criar a pasta do porte, para não abrir vazio e
 /// nunca mais migrar.
-fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
+fn migrar_pasta_propria_uma_vez() -> Result<(), boot_recusado::Recusa> {
     if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
-        return;
+        return Ok(());
     }
     let (casa, appdata, xdg) = (
         std::env::var("HOME").ok(),
@@ -260,10 +261,10 @@ fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
         Ok(_) => {}
         Err(erro) => {
             eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
-            mostrar_falha_migracao(app, &erro);
-            std::process::exit(1);
+            return Err(aviso_falha_migracao(&erro));
         }
     }
+    Ok(())
 }
 
 /// Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
@@ -284,10 +285,8 @@ fn converter_lojas_da_153() {
 }
 
 /// Diálogo nativo da falha de migração: o que houve e o que fazer,
-/// no idioma resolvido do processo, sem jargão. Bloqueante de
-/// propósito — sem o OK do aluno o processo sai em seguida.
-fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+/// no idioma resolvido do processo, sem jargão.
+fn aviso_falha_migracao(detalhe: &str) -> boot_recusado::Recusa {
     let em_ingles = idioma_resolvido_do_processo().starts_with("en");
     let (titulo, mensagem) = if em_ingles {
         ("Summa Nativo — your data could not be copied",
@@ -300,19 +299,13 @@ fn mostrar_falha_migracao(app: &tauri::AppHandle, detalhe: &str) {
                   sua pasta antiga continua como estava. Feche a Summa 1.5.3 se ela estiver aberta, \
                   confira se há espaço em disco e abra este app de novo.\n\n{detalhe}"))
     };
-    let _ = app.dialog()
-        .message(mensagem)
-        .title(titulo)
-        .kind(MessageDialogKind::Error)
-        .buttons(MessageDialogButtons::Ok)
-        .blocking_show();
+    boot_recusado::Recusa {titulo, mensagem}
 }
 
 /// Restauração interrompida por queda volta ao estado anterior antes de
 /// qualquer leitura da pasta; se não der, o app não abre, como na 1.5.3
 /// (`boot-host.mts:69-72`).
-fn recuperar_restauracao_ou_sair(app: &tauri::AppHandle, dir: &str) {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+fn recuperar_restauracao_no_boot(dir: &str) -> Result<(), boot_recusado::Recusa> {
     match restauracao::recuperar_no_boot(std::path::Path::new(dir)) {
         Ok(0) => {}
         Ok(quantas) => diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}"),
@@ -324,15 +317,10 @@ fn recuperar_restauracao_ou_sair(app: &tauri::AppHandle, dir: &str) {
             } else {
                 "Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados."
             };
-            let _ = app.dialog()
-                .message(mensagem)
-                .title("Summa")
-                .kind(MessageDialogKind::Error)
-                .buttons(MessageDialogButtons::Ok)
-                .blocking_show();
-            std::process::exit(1);
+            return Err(boot_recusado::Recusa {titulo: "Summa", mensagem: mensagem.to_string()});
         }
     }
+    Ok(())
 }
 
 /// Só a pasta padrão de dados é compartilhada entre aberturas.
@@ -2306,6 +2294,9 @@ pub fn run() {
     let construtor = if trava_instancia_unica(std::env::var("SUMMA_NATIVO_CASCA_DIR").ok().as_deref()) {
         construtor.plugin(tauri_plugin_single_instance::init(|app, _argumentos, _pasta| {
             use tauri::Manager as _;
+            if boot_recusado::recusado() {
+                return;
+            }
             if let Some(janela) = app.get_webview_window("principal") {
                 let _ = janela.unminimize();
                 let _ = janela.show();
@@ -2384,6 +2375,9 @@ pub fn run() {
         })
         .on_window_event(|janela, evento| {
             use tauri::{Emitter, WindowEvent};
+            if boot_recusado::recusado() {
+                return;
+            }
             // B.11 N36: o foco saiu da janela — esconde a barra do menu se a
             // máquina do Alt a tinha visível (o `autoHideMenuBar` do Electron);
             // a janela fechada sai do mapa (o sidechat reaberto nasce oculto).
@@ -2552,7 +2546,10 @@ pub fn run() {
             // Primeira abertura: cópia única da 1.5.3 para a pasta
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
-            migrar_pasta_propria_uma_vez(app.handle());
+            if let Err(recusa) = migrar_pasta_propria_uma_vez() {
+                boot_recusado::recusar(app.handle(), recusa);
+                return Ok(());
+            }
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
             /* #664/#684: o config ilegível sai para a cópia antes de qualquer
@@ -2562,7 +2559,10 @@ pub fn run() {
                     *guardado = Some(aviso);
                 }
             }
-            recuperar_restauracao_ou_sair(app.handle(), &dir_boot);
+            if let Err(recusa) = recuperar_restauracao_no_boot(&dir_boot) {
+                boot_recusado::recusar(app.handle(), recusa);
+                return Ok(());
+            }
             converter_lojas_da_153();
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
@@ -2640,7 +2640,7 @@ pub fn run() {
             aparencia::aplicar_no_boot(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(boot_recusado::com_guarda(tauri::generate_handler![
             config_inicial,
             ler_pdf,
             emitir_evento,
@@ -2857,7 +2857,7 @@ pub fn run() {
             sobre::casca_xournal_ultima_pagina,
             sobre::casca_xournal_ultima_json,
             janela::casca_opencode_abrir_console
-        ])
+        ]))
         .build(contexto)
         .expect("erro ao construir o app Tauri");
     #[cfg(unix)]
@@ -2876,6 +2876,9 @@ pub fn run() {
         });
     }
     aplicacao.run(|app_handle, evento| {
+            if boot_recusado::recusado() {
+                return;
+            }
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
