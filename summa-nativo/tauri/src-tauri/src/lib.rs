@@ -2325,6 +2325,19 @@ fn contexto_do_app<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
 
+/// A janela já nasce no tamanho salvo. O macOS guarda o quadro com que ela
+/// aparece em cada tela e o devolve quando outra tela some: nascendo com os
+/// 1600×1020 da configuração, ela crescia até a área útil do Mac ao tirar a TV.
+fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, salvos: Option<geometria::Limites>) {
+    let Some(salvos) = salvos else { return };
+    for janela in &mut contexto.config_mut().app.windows {
+        if janela.label == "principal" {
+            janela.width = salvos.width.max(janela.min_width.unwrap_or(0.0));
+            janela.height = salvos.height.max(janela.min_height.unwrap_or(0.0));
+        }
+    }
+}
+
 pub fn run() {
     opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
@@ -2390,6 +2403,8 @@ pub fn run() {
     let mut contexto = contexto_do_app();
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
+    let casca = dir_casca_sem_criar();
+    nascer_no_tamanho_salvo(&mut contexto, geometria::ler_guardados_do_estado(&casca).or_else(|| geometria::ler_guardados(&casca)));
     let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
@@ -3017,6 +3032,20 @@ mod test_idioma_e_saida {
         assert_eq!(primeiro_locale_preferido(&[], "en_US"), "en_US");
         assert_eq!(primeiro_locale_preferido(&["  ".to_string()], "pt_BR"), "pt_BR");
         assert_eq!(resolver_idioma_ui(None, &primeiro_locale_preferido(&["pt-BR".to_string()], "en_US")), "pt-BR");
+    }
+
+    #[test]
+    fn janela_nasce_no_tamanho_salvo_e_nunca_abaixo_do_minimo() {
+        use super::{contexto_do_app, geometria::Limites, nascer_no_tamanho_salvo};
+        let medida = |salvos: Option<(f64, f64)>| {
+            let mut contexto = contexto_do_app::<tauri::test::MockRuntime>();
+            nascer_no_tamanho_salvo(&mut contexto, salvos.map(|(width, height)| Limites { x: 1430.0, y: 120.0, width, height }));
+            let janela = &contexto.config().app.windows[0];
+            (janela.width, janela.height)
+        };
+        assert_eq!(medida(Some((1100.0, 700.0))), (1100.0, 700.0));
+        assert_eq!(medida(Some((300.0, 200.0))), (720.0, 650.0));
+        assert_eq!(medida(None), (1600.0, 1020.0));
     }
 
     #[test]
