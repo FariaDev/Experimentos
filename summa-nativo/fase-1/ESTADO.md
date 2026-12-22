@@ -6471,3 +6471,5 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 ### 22/12 — Redesenho, fatias 1 a 3: a base (`claude/redesign-integracao-b1ceeb`, sem merge)
 
 - **Tokens e fonte:** `style.css` leva os valores de `redesign/tokens.css`; `--r-xs` (6px) é o canto de marca, tecla e código dentro do texto. A interface usa Wix Madefor Text variável, com a OFL na pasta das fontes, também na página do celular. A tabela de altura de linha que imitava a Plex no Chromium saiu com o gerador e os testes dela. `tests/redesenho-tokens.test.mjs` confere contraste, tamanho mínimo e valor literal.
+- **Peças:** botão em pílula, campo preenchido sem contorno, menu com linhas de 38px, segmento, interruptor de 34×20, caixa de marcar redonda, diálogo com 20px de canto e aviso escuro. As regras de base moram em `style.css` e valem para o que não tem desenho próprio; cada folha só guarda a exceção. Dentro de menu, `--field-fill` sobe um degrau.
+- **Imitação que saiu do shim:** placeholder, setas de número, alça, caixas de marcar, cores do arXiv e, antes da hora prevista (fatia 12), as duas larguras do Backup, porque cortavam o texto do campo com o recuo novo.

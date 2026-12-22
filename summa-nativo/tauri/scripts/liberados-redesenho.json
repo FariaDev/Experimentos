@@ -37,6 +37,14 @@
    "summa-qol.css",
    "support-sidechat.css",
    "tutor/tutor-chat.css"
+  ],
+  "2 Peças": [
+   "backup-panel-style.mjs",
+   "composer/slash-menu.css",
+   "livros-estante.css",
+   "material-picker.css",
+   "notices.css",
+   "opencode-providers.css"
   ]
  }
 }

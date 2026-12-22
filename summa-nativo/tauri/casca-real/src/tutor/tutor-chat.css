@@ -46,8 +46,8 @@
 .chat-pop{
  position:absolute;top:calc(var(--bar) - var(--space-1));right:var(--space-2);z-index:12;
  display:flex;flex-direction:column;gap:var(--space-hairline);overflow:auto;
- width:max-content;min-width:min(240px,calc(100% - var(--space-5)));max-width:calc(100% - var(--space-5));padding:var(--space-1);
- border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--raised);box-shadow:var(--shadow-pop);
+ width:max-content;min-width:min(240px,calc(100% - var(--space-5)));max-width:calc(100% - var(--space-5));padding:var(--space-2);
+ border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);
 }
 .chat-pop[hidden]{display:none;visibility:hidden}
 /* "Nova sessão com…" respira abaixo do + e o título alinha com o texto dos
@@ -58,12 +58,12 @@
 /* O item usa o corpo de 14px do menu do mock (--text-14 vira --fs-lg); a
    sessão nova e o Mais opções compartilham o mesmo tamanho. */
 .chat-pop button{
- justify-content:flex-start;width:100%;height:var(--ctl);padding:0 var(--space-2);gap:var(--space-3);
- border:0;background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);text-align:left;
+ justify-content:flex-start;width:100%;height:38px;padding:0 10px;gap:10px;
+ border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);text-align:left;
 }
 .chat-pop button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-pop button .icon{flex:none}
-.chat-pop button:hover{background:var(--hover)}
+.chat-pop button:hover{background:var(--selected)}
 .chat-pop button:active{background:var(--active)}
 .chat-pop button[hidden]{display:none}
 .chat-pop button:disabled{opacity:.5;cursor:default}
@@ -272,7 +272,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .img-wrap .img-copy{
  position:absolute;top:var(--space-2);right:var(--space-2);opacity:0;pointer-events:none;
  transition:opacity var(--t-fast) var(--ease-out);
- font-size:var(--fs-xs);padding:3px 9px;border-radius:var(--r-sm);
+ font-size:var(--fs-xs);padding:3px 9px;border-radius:var(--r-round);
  background:var(--fg-strong);color:var(--bg);border-color:transparent;
 }
 .img-wrap:hover .img-copy,.img-wrap:focus-within .img-copy{opacity:1;pointer-events:auto}
@@ -285,7 +285,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .history-media-note{font-size:var(--fs-sm);color:var(--muted)}
 .history-media.is-failed{border-color:var(--danger-text)}
 .history-media.is-failed .history-media-note{color:var(--danger-text)}
-.history-media-retry,.step-output-retry,.step-output-load{align-self:flex-start;padding:2px 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--accent-text);font-family:inherit;font-size:var(--fs-sm)}
+.history-media-retry,.step-output-retry,.step-output-load{align-self:flex-start;padding:2px 8px;border:1px solid var(--border);border-radius:var(--r-round);background:var(--surface);color:var(--accent-text);font-family:inherit;font-size:var(--fs-sm)}
 .history-media-retry:hover,.step-output-retry:hover,.step-output-load:hover{background:var(--hover)}
 .step-output{display:flex;flex-direction:column;gap:var(--space-1)}
 .step-output-note{font-size:var(--fs-sm);color:var(--muted)}

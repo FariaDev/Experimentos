@@ -11,7 +11,7 @@
 #help-dialog[open]{display:block}
 #help-dialog .guide{display:grid;grid-template-columns:288px minmax(0,1fr);height:100%;margin:0;padding:0}
 #help-dialog [hidden]{display:none!important}
-.guide-side{display:flex;flex-direction:column;gap:var(--space-6);min-height:0;padding:var(--space-7) var(--space-6);background:var(--code);border-right:1px solid var(--border)}
+.guide-side{display:flex;flex-direction:column;gap:var(--space-6);min-height:0;padding:var(--space-7) var(--space-6);background:var(--nav);border-right:1px solid var(--border)}
 .guide-head{display:flex;flex-direction:row;align-items:center;gap:var(--space-5);margin:0}
 /* A integral ao lado do título; o seletor composto vence o tamanho de `.brand-icon`. */
 .guide-head .guide-lamp{width:32px;height:32px;flex:none;border-radius:0}
@@ -114,7 +114,7 @@
 #about-dialog{width:min(540px,94vw);max-width:540px;max-height:min(640px,92vh);padding:0;overflow:hidden}
 #about-dialog[open]{display:flex;flex-direction:column}
 #about-dialog form{display:flex;flex-direction:column;min-height:0;max-height:min(640px,92vh);padding:0;margin:0}
-.about-head{display:flex;align-items:center;gap:14px;padding:20px 20px 16px;flex:none}
+.about-head{display:flex;align-items:center;gap:14px;padding:26px 28px 16px;flex:none}
 /* A marca é o ícone do app no acento, como a do cabeçalho (#70, #100):
    arquivo pela classe `.brand-icon`; o seletor composto vence o tamanho dela. */
 .about-head .about-mark{flex:none;width:44px;height:44px;border-radius:var(--r-sm)}
@@ -128,7 +128,7 @@
 .about-origin-label{flex:none}
 .about-origin-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);color:var(--muted)}
 .about-head .dialog-close{align-self:flex-start}
-.about-update{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 20px;box-sizing:border-box;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--code);flex:none}
+.about-update{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:6px 28px;box-sizing:border-box;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--code);flex:none}
 .update-icon{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:var(--r-round);font-size:var(--fs-sm);font-weight:700;line-height:1;background:var(--selected);color:var(--muted)}
 .update-icon[data-state="ok"]{background:color-mix(in oklab,var(--success) 22%,transparent);color:var(--success-text)}
 .update-icon .icon{width:12px;height:12px;display:block}
@@ -140,7 +140,7 @@
 .about-update button:not(.icon-btn){height:30px;padding:0 10px;box-shadow:none}
 .about-update button:not(.icon-btn,.btn-layer){border:0;background:transparent;color:var(--accent-text)}
 .about-update button:not(.icon-btn,.btn-layer):hover{text-decoration:underline}
-.about-update button.primary{background:var(--accent-fill);color:var(--accent-fg);border-radius:var(--r-sm)}
+.about-update button.primary{background:var(--accent-fill);color:var(--accent-fg);border-radius:var(--r-round)}
 .about-update button.primary:hover{text-decoration:none;filter:brightness(1.06)}
 .about-update button.primary[disabled]{opacity:.55}
 .about-update .icon-btn{width:30px;height:30px;color:var(--muted)}
@@ -182,12 +182,12 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 #update-panel-bar:is([data-update-phase="ready"],[data-update-phase="applying"]){background:var(--accent-text)}
 #update-panel-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 #update-panel-actions button{font-size:var(--fs-sm)}
-.about-installer-switch{padding:6px 20px;border-bottom:1px solid var(--border);flex:none}
+.about-installer-switch{padding:6px 28px;border-bottom:1px solid var(--border);flex:none}
 .about-installer-switch button{min-height:30px;max-width:100%;white-space:normal;font-size:var(--fs-sm)}
 .update-notes{flex-basis:100%;margin:0 0 4px;padding-left:30px;font-size:var(--fs-xs);color:var(--faint);white-space:pre-wrap}
 /* Avisos de atualização (#45): uma linha por ferramenta, sem toast nem modal. */
 .about-notices{flex:none;display:flex;flex-direction:column;border-bottom:1px solid var(--border)}
-.about-notice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 20px;box-sizing:border-box}
+.about-notice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 28px;box-sizing:border-box}
 .about-notice + .about-notice{border-top:1px solid var(--border)}
 .about-notice .update-text{flex:1 1 180px;min-width:0;margin:0;font-size:var(--fs-sm)}
 .about-notice .notice-btn{height:28px;padding:0 8px;border:0;background:transparent;box-shadow:none;color:var(--accent-text);font-size:var(--fs-sm)}
@@ -203,7 +203,7 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 /* O mesmo ponto no item Ajustes do menu: sem ele, quem abria o ⚙ não sabia
    onde a linha da atualização morava (#52 manda seguir o ponto até as Configurações). */
 #settings-menu:has(#settings-trigger[data-dot="true"]) #settings-pop #settings::after{content:"";width:7px;height:7px;margin-left:auto;border-radius:var(--r-round);background:var(--accent-text);flex:none}
-.about-body{flex:1;min-height:0;overflow:auto;padding:16px 20px 12px}
+.about-body{flex:1;min-height:0;overflow:auto;padding:16px 28px 12px}
 .about-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
 .about-section-head h3{margin:0;font-size:var(--fs-sm);font-weight:600;color:var(--muted)}
 .about-section-head .icon-btn{width:30px;height:30px;color:var(--muted)}
@@ -246,7 +246,7 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 .about-repo{margin:8px 0 0;font-size:var(--fs-xs);color:var(--faint)}
 /* Aviso da licença MIT do que foi adaptado de perto (#42): texto pequeno, rola se precisar. */
 .about-license{margin:8px 0 0;max-height:96px;overflow:auto;font-size:var(--fs-2xs);line-height:1.5;color:var(--faint)}
-.about-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin:0;padding:0 20px;border-top:1px solid var(--border);flex:none}
+.about-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;margin:0;padding:0 28px;border-top:1px solid var(--border);flex:none}
 .about-by{font-size:var(--fs-sm);color:var(--muted)}
 .about-links{display:flex;align-items:center;gap:4px}
 .about-links .guide-link{align-self:center;padding:0 8px}

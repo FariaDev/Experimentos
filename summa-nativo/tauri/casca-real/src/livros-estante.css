@@ -1,6 +1,6 @@
 main:has(>#livros-shelf:not([hidden])){display:flex}
 main:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf){display:none!important}
-#livros-shelf{flex:1;min-height:0;overflow:auto;padding:clamp(16px,3vw,32px);background:var(--stage);container-type:inline-size}
+#livros-shelf{flex:1;min-height:0;overflow:auto;padding:clamp(16px,3vw,32px);background:var(--bg);container-type:inline-size}
 /* #327: auto-fit com teto de 260px fecha as colunas vazias e centra os livros;
    com auto-fill e 1fr, um livro só ficava no canto esquerdo de uma grade de 1040px. */
 #livros-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),260px));justify-content:center;align-items:start;gap:24px;max-width:1280px;margin:0 auto}
@@ -52,6 +52,6 @@ main:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf){display:none!importan
 .livros-novo-vazio{grid-column:1/-1;justify-self:center;width:min(260px,100%)}
 .livros-arxiv{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sm)}
 .livros-arxiv label{color:var(--muted)}
-.livros-arxiv-linha{display:flex;gap:6px;min-width:0}
-.livros-arxiv input{flex:1;min-width:0}
+.livros-arxiv-linha{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.livros-arxiv input{flex:1 1 100%;min-width:0}
 .livros-arxiv button{flex:none}

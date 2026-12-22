@@ -108,8 +108,8 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 .nav-menu{position:relative}
 .nav-pop{
  display:none;position:absolute;right:0;top:calc(100% - 2px);min-width:188px;
- background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--r-md);
- padding:var(--space-1);z-index:8;flex-direction:column;gap:var(--space-hairline);
+ background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--r-lg);
+ padding:var(--space-2);z-index:8;flex-direction:column;gap:var(--space-hairline);
  box-shadow:var(--shadow-pop);
 }
 .nav-menu.open .nav-pop{display:flex}
@@ -118,11 +118,11 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 #study-pop button:has(.menu-kbd){justify-content:space-between}
 #study-pop .menu-kbd{margin-left:auto;padding-left:var(--space-5);font-size:var(--fs-xs);color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .nav-pop button{
- /* Mesmo item dos menus do tutor e do leitor (`.more-item`): 28px, recuo 6px. */
- width:100%;justify-content:flex-start;border:0;background:transparent;height:var(--ctl);padding:0 var(--space-2);font-size:var(--fs-sm);
+ /* Mesmo item dos menus do tutor e do leitor (`.more-item`). */
+ width:100%;justify-content:flex-start;border:0;background:transparent;height:38px;padding:0 10px;gap:10px;font-size:var(--fs-md);
  border-radius:var(--r-sm);box-shadow:none;color:var(--fg);
 }
-.nav-pop button:hover{background:var(--hover)}
+.nav-pop button:hover{background:var(--selected)}
 .nav-pop button:active{background:var(--active)}
 /* Corpo do diálogo de Configurações (`.help-body.settings-body`). */
 .settings-body{
@@ -195,7 +195,7 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 .model-pop-lead{font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong)}
 .model-pop-note .fine{line-height:1.5}
 .chat-pop .model-pop-note button{
- width:auto;justify-content:center;padding:0 var(--space-3);border-radius:var(--r-sm);
+ width:auto;justify-content:center;padding:0 var(--space-3);border-radius:var(--r-round);
  background:var(--accent-fill);color:var(--accent-fg);font-weight:500;
 }
 .chat-pop .model-pop-note button:hover{background:var(--accent-fill);filter:brightness(1.08)}
@@ -205,8 +205,8 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 #study-context{display:flex;gap:var(--space-2)}
 #study-context[hidden]{display:none}
 #study-context input{
- flex:1;min-width:0;padding:var(--space-2) var(--space-3);border:1px solid var(--border);
- border-radius:var(--r-sm);background:var(--surface);color:var(--fg);font-size:var(--fs-sm);
+ flex:1;min-width:0;padding:var(--space-2) var(--space-3);border:0;
+ border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font-size:var(--fs-sm);
 }
 #study-context input::placeholder{color:var(--faint)}
 #study-context button{display:block;flex:none;font-size:var(--fs-xs);padding:5px 7px;max-width:135px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}

@@ -1,8 +1,8 @@
 /* Janela de novidades da versão (`release-notes-ui.mjs`). */
 #release-notes-dialog{max-width:640px;width:min(640px,calc(100% - 32px));max-height:min(780px,calc(100vh - 48px));padding:0;overflow:hidden}
 #release-notes-dialog[open]{display:flex;flex-direction:column}
-#release-notes-dialog .dialog-actions{margin:0;padding:var(--space-5) 24px;border-top:1px solid var(--border)}
-.release-body{overflow:auto;min-height:0;padding:24px 24px var(--space-5)}
+#release-notes-dialog .dialog-actions{margin:0;padding:var(--space-5) 28px;border-top:1px solid var(--border)}
+.release-body{overflow:auto;min-height:0;padding:24px 28px var(--space-5)}
 .release-note+.release-note{margin-top:24px;padding-top:24px;border-top:1px solid var(--border)}
 .release-note .help-lead{margin-bottom:var(--space-5)}
 .release-section{margin-top:18px}
@@ -32,7 +32,7 @@
 .release-login-body{flex:1;min-width:0}
 .release-login-head{display:flex;align-items:center;gap:var(--space-3);min-height:22px}
 .release-badge{flex:none;padding:0 var(--space-1);border-radius:var(--r-xs);background:var(--tint);color:var(--accent-text);font-size:var(--fs-xs);font-weight:600}
-.release-signup{margin-left:auto;height:24px;padding:0 var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-sm);background:transparent;color:var(--fg-strong);font-size:var(--fs-sm);cursor:pointer}
+.release-signup{margin-left:auto;height:24px;padding:0 var(--space-3);border:0;border-radius:var(--r-round);background:var(--raised);color:var(--fg-strong);font-size:var(--fs-sm);cursor:pointer}
 .release-signup:hover{background:var(--hover)}
 .release-signup:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 .release-login-body p{margin:var(--space-1) 0 var(--space-2);font-size:var(--fs-sm);color:var(--muted)}

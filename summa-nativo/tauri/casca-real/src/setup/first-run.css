@@ -172,7 +172,7 @@ body[data-first-run] #setup[data-dragging] .setup-card{outline-color:var(--accen
 .setup-step .setup-label[for]{margin-top:8px}
 .setup-examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .setup-examples span{font-size:var(--fs-sm);color:var(--muted)}
-.setup-examples button{height:24px;padding:0 10px;border-radius:var(--r-sm);font-size:var(--fs-sm)}
+.setup-examples button{height:24px;padding:0 10px;border-radius:var(--r-round);font-size:var(--fs-sm)}
 
 /* ---------- PDFs ---------- */
 .setup-drop{min-height:120px;margin-top:6px;flex-direction:column;gap:8px;padding:16px;border:1.5px dashed var(--border-strong);border-radius:var(--r-sm);background:var(--code);text-align:center;color:var(--fg-strong)}
@@ -329,10 +329,10 @@ body[data-first-run] #setup[data-dragging] .setup-card{outline-color:var(--accen
 /* Tema em Boas-vindas e, no Pronto, o Conferir e o "Mais opções" recolhido
    (setup-options.mjs). Mesmo desenho dos Ajustes, sem trazer o formulário. */
 .setup-theme{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.setup-segmented{display:inline-flex;align-self:flex-start;padding:2px;gap:2px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--stage)}
-.setup-segmented button{height:30px;padding:0 14px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;font-size:var(--fs-sm);color:var(--muted)}
+.setup-segmented{display:inline-flex;align-self:flex-start;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
+.setup-segmented button{height:32px;padding:0 14px;border:0;border-radius:var(--r-inner);background:transparent;box-shadow:none;font-size:var(--fs-sm);color:var(--muted)}
 .setup-segmented button:hover{color:var(--fg)}
-.setup-segmented button[aria-checked="true"]{background:var(--surface);color:var(--fg-strong);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.setup-segmented button[aria-checked="true"]{background:var(--selected);color:var(--fg);font-weight:600}
 .setup-conferir{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;margin-top:8px;padding-right:6px;border:1px solid var(--border);border-radius:var(--r-sm)}
 .setup-conferir>.setup-label,.setup-conferir>.setup-note{padding:10px 12px}
 .setup-conferir[hidden]{display:none}

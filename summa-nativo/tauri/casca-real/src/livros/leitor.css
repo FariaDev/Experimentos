@@ -39,7 +39,7 @@
 .livros-trilha span{position:relative;flex-basis:0;height:4px;border-radius:var(--r-round);overflow:hidden;background:var(--border)}
 .livros-trilha span.is-current{height:6px}
 .livros-trilha i{position:absolute;inset:0 auto 0 0;background:var(--accent-fill)}
-.livros-pop{position:absolute;z-index:2;top:43px;max-height:min(440px,70%);overflow:auto;padding:8px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);box-shadow:var(--shadow-pop)}
+.livros-pop{position:absolute;z-index:2;top:43px;max-height:min(440px,70%);overflow:auto;padding:var(--space-2);border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-pop)}
 .livros-sumario{left:44px;width:min(340px,calc(100% - 52px))}
 .livros-menu{right:8px}
 .livros-menu button{display:block;width:100%;text-align:start}
@@ -63,7 +63,7 @@
 .livros-marcas-nota{grid-column:1;color:var(--muted);font-size:var(--fs-sm);overflow-wrap:anywhere}
 .livros-marcas-form{display:flex;flex-direction:column;gap:8px}
 .livros-marcas-form q{padding-inline-start:8px;border-inline-start:2px solid var(--border)}
-.livros-marcas-form textarea{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg);color:var(--fg);resize:vertical}
+.livros-marcas-form textarea{width:100%;padding:6px 8px;border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);resize:vertical}
 .livros-marcas-acoes{display:flex;justify-content:flex-end;gap:8px}
 .livros-marcas-acoes .primary{background:var(--accent-fill);color:var(--accent-fg)}
 .livros-marcas-acoes .primary:hover{background:var(--primary-hover)}
@@ -180,8 +180,8 @@
 .livros-exercicio-linha.is-correct b{color:var(--success-text)}
 .livros-exercicio-linha.is-wrong b{color:var(--danger-text)}
 .livros-exercicio-form,.livros-exercicio-acoes{display:flex;gap:8px;margin-top:8px}
-.livros-exercicio-form input{min-width:0;flex:1;padding:6px 8px;border:1px solid var(--border);
- border-radius:var(--r-sm);background:var(--bg);color:var(--fg);font-family:monospace}
+.livros-exercicio-form input{min-width:0;flex:1;padding:6px 8px;border:0;
+ border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font-family:monospace}
 .livros-exercicio-acoes{flex-wrap:wrap;gap:4px;margin-inline-start:-5px}
 .livros-exercicio-acoes button{padding:4px 5px;border-color:transparent;background:transparent;font-size:var(--fs-sm);text-decoration:underline;text-underline-offset:2px}
 .livros-exercicio-acoes button:disabled{color:var(--muted);text-decoration:none}

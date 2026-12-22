@@ -83,7 +83,7 @@ Saem na fatia indicada, com o teste delas.
 | Shim: `aplicarEstiloMateriasLineHeight`, `Proximos`, `Leitor`, `Paleta`, `Config`, `PlanoLineHeight` | O mesmo, por tela | 1 |
 | Shim: `aplicarEstiloEstatisticasLineHeight` | Marcador com canto de 2 px | 1 |
 | Shim: `aplicarEstiloPlaceholderPadrao`, `PlaceholderComposer`, `PlaceholderArxiv`, `ArxivCores` | Campo do Chromium | 2 |
-| Shim: `aplicarEstiloCheckboxPlano`, `CheckboxBackup`, `AlcaTextarea`, `SpinnerPagina` | Caixa de marcar, alça e setas do Chromium | 2 |
+| Shim: `aplicarEstiloCheckboxPlano`, `CheckboxBackup`, `AlcaTextarea`, `SpinnerPagina`, `BackupGeometria`, `CampoPastaBackup` | Caixa de marcar, alça e setas do Chromium | 2 |
 | Shim: `instalarSincroniaTituloAbaCaderno` | Dica da aba do Caderno | 4 |
 | Shim: `aplicarAjusteLarguraPlanoPop` | 2 px da barra de rolagem | 5 |
 | Shim e `barra_titulo.rs`: altura de 43 e 44 px | Barra do topo antiga; passa a 46 | 5 |
@@ -93,7 +93,7 @@ Saem na fatia indicada, com o teste delas.
 | `modelos-rolagem-shim.mjs`, o resto | Lista de modelos com 293 px | 7 |
 | `mensagens-rolagem-shim.mjs` | Desenhar mensagens antes de aparecerem. Só sai se a conversa longa não piscar no WebKit | 7 |
 | `pre-mono-shim.mjs` | Linha e traço do código. `plataformaUsaCorrecoesWebKit` é usado por outros: sai por último | 7 |
-| Shim: `aplicarAjusteLarguraCorpoConfig`, `CorpoBackup`, `BackupGeometria`, `CampoPastaBackup` | Larguras do Chromium | 12 |
+| Shim: `aplicarAjusteLarguraCorpoConfig`, `CorpoBackup` | Larguras do Chromium | 12 |
 | Shim: `aplicarAjusteLarguraPaleta` | 2 px da barra | 13 |
 
 Ficam, porque corrigem função e não aparência: `envio-foco-shim.mjs` (foco do Enviar no Mac), `corte-git-backup.mjs` e o espaço dos botões da janela no Windows (138 px) e no Linux (113 px).

@@ -133,7 +133,7 @@ body:not(.chat-full) #composer-box{padding-top:24px}
 .attachment .attachment-preview{display:block;padding:0;border:0;background:none;cursor:zoom-in}
 .attachment .file{display:flex;align-items:center;box-sizing:border-box;max-width:190px;height:54px;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--hover);color:var(--fg);font-size:var(--fs-sm);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .attachment .attachment-remove{
- position:absolute;top:-7px;right:-7px;width:18px;height:18px;min-width:0;padding:0;border-radius:var(--r-sm);
+ position:absolute;top:-7px;right:-7px;width:18px;height:18px;min-width:0;padding:0;border-radius:var(--r-round);
  background:var(--surface);color:var(--muted);border:1px solid var(--border-strong);
  font-size:var(--fs-xs);line-height:1;
 }
@@ -150,7 +150,7 @@ body:not(.chat-full) #composer-box{padding-top:24px}
 .piece-ask{margin:0;padding:var(--space-3) var(--space-3) 0}
 .piece-ask[hidden]{display:none}
 .piece-ask-row{display:flex;align-items:center;gap:var(--space-1);max-width:100%}
-.piece-ask-chip{min-width:0;max-width:100%;padding:2px var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--hover);color:var(--fg);font-size:var(--fs-sm);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.piece-ask-chip{min-width:0;max-width:100%;padding:2px var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-round);background:var(--hover);color:var(--fg);font-size:var(--fs-sm);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .piece-ask-chip[aria-expanded="true"]{background:var(--active)}
 .piece-ask-remove{flex:none;width:24px;height:24px;min-width:0;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-size:var(--fs-md);line-height:1;cursor:pointer}
 .piece-ask-remove:hover{background:var(--active);color:var(--fg)}
@@ -171,8 +171,8 @@ body:not(.chat-full) #composer-box{padding-top:24px}
 .mention-item .mention-icon .icon{width:16px;height:16px}
 .mention-pop{max-width:calc(100vw - 16px)}
 textarea{
- width:100%;resize:vertical;max-height:180px;min-height:56px;border:1px solid var(--border-strong);
- border-radius:var(--r-sm);background:var(--surface);padding:var(--space-3) var(--space-4);line-height:1.5;
+ width:100%;resize:vertical;max-height:180px;min-height:56px;border:0;
+ border-radius:var(--r-md);background:var(--field-fill);padding:var(--space-3) var(--space-4);line-height:1.5;
  color:var(--fg);font-size:var(--reading-size);
  transition:border-color var(--t-fast) var(--ease-out),box-shadow var(--t-fast) var(--ease-out);
 }
@@ -229,7 +229,6 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .composer-actions button:hover{background:var(--hover);color:var(--fg)}
 .composer-actions button:active{background:var(--active)}
 .composer-actions button:disabled{opacity:.45;background:transparent}
-.composer-actions .icon{width:14px;height:14px}
 /* Anexar é só o clipe (o nome acessível vem do aria-label); as outras duas
    mantêm o rótulo enquanto cabem. */
 .composer-actions :is(#attach,#sidechat-attach){width:32px;padding:0}
@@ -248,14 +247,14 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
    popover acima do clipe. Os itens mostram ícone e nome; o Conferir mantém a
    redação inteira (#35, #38). */
 .attach-pop{
- position:absolute;z-index:12;display:flex;flex-direction:column;min-width:196px;padding:var(--space-1);
- border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--raised);box-shadow:var(--shadow-pop);
+ position:absolute;z-index:12;display:flex;flex-direction:column;min-width:196px;padding:var(--space-2);
+ border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);
 }
 .attach-pop[hidden]{display:none}
-.attach-pop button{display:flex;align-items:center;gap:var(--space-2);justify-content:flex-start;width:100%;height:var(--ctl);padding:0 var(--space-2);border:0;background:transparent;box-shadow:none;font-size:var(--fs-sm);color:var(--fg);text-align:left;white-space:nowrap}
-.attach-pop button:hover{background:var(--hover)}
+.attach-pop button{display:flex;align-items:center;gap:var(--space-2);justify-content:flex-start;width:100%;height:38px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;font-size:var(--fs-md);color:var(--fg);text-align:left;white-space:nowrap}
+.attach-pop button:hover{background:var(--selected)}
 .attach-pop button:disabled{opacity:.45;background:transparent}
-.attach-pop button .icon{flex:none;width:14px;height:14px;color:var(--muted)}
+.attach-pop button .icon{flex:none;color:var(--muted)}
 .attach-pop #phone-photo[hidden]{display:none}
 .attach-pop :is(#check,#sidechat-check) .label-short{display:none}
 /* Conferir desabilitado legível (#629): opacity 1 e --faint, distinto do habilitado; motivo no `title`. */
@@ -296,7 +295,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .phone-pop{
  position:absolute;z-index:12;display:flex;flex-direction:column;gap:var(--space-2);overflow:auto;
  width:min(320px,calc(100% - var(--space-5)));padding:var(--space-3);
- border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--raised);box-shadow:var(--shadow-pop);
+ border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);
  font-size:var(--fs-sm);color:var(--fg);
 }
 .phone-pop[hidden]{display:none}
@@ -309,7 +308,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .phone-address{font-size:var(--fs-xs);color:var(--muted)}
 .phone-address code{display:block;margin-top:var(--space-1);font-size:var(--fs-xs);color:var(--fg-strong);overflow-wrap:anywhere;user-select:all}
 .phone-network{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-xs);color:var(--muted)}
-.phone-network select{flex:1;min-width:0;padding:var(--space-1) var(--space-2);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);font-size:var(--fs-xs);color:var(--fg)}
+.phone-network select{flex:1;min-width:0;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--r-md);background:var(--field-fill);font-size:var(--fs-xs);color:var(--fg)}
 .phone-state{font-weight:600;color:var(--fg-strong)}
 .phone-hint{padding:var(--space-2);border-radius:var(--r-sm);background:var(--tint)}
 .phone-actions{display:flex;justify-content:flex-end;gap:var(--space-2)}
@@ -347,7 +346,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 #check-note{
  position:fixed;overflow:auto;z-index:8;
  padding:var(--space-3);
- background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--r-md);box-shadow:var(--shadow-pop);
+ background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);
 }
 #check-note[hidden]{display:none}
 #check-note .check-note-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2)}
@@ -376,7 +375,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 #settings-form .cfg-conferir{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2)}
 #settings-form .cfg-conferir-label{font-size:var(--fs-sm);color:var(--fg)}
 #settings-form .cfg-conferir-row{align-items:center;margin-top:0;min-height:var(--ctl)}
-#settings-form .cfg-conferir-app{flex:1;min-width:0;display:flex;align-items:center;height:var(--ctl);padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);font-size:var(--fs-sm);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#settings-form .cfg-conferir-app{flex:1;min-width:0;display:flex;align-items:center;height:var(--ctl);padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--r-round);background:var(--surface);font-size:var(--fs-sm);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #settings-form .cfg-conferir-back{height:var(--ctl);padding:0;border:0;background:transparent;box-shadow:none;color:var(--accent-text);font-size:var(--fs-sm);cursor:pointer}
 #settings-form .cfg-conferir-back:hover{text-decoration:underline}
 #settings-form .cfg-conferir-back[hidden]{display:none}

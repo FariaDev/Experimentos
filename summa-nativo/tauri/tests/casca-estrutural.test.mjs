@@ -143,23 +143,8 @@ test('trava de locale: fiel e porte recusam despejo com locale ≠ pt-BR', () =>
   assert.match(decodificador, /despejo recusado/, 'a recusa nomeia o despejo recusado');
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /::placeholder-color/, 'a cor do placeholder entra no despejo (leitor)');
-  assert.match(shim, /shim-placeholder-padrao/, 'o override da cor padrão do placeholder está no shim');
-  assert.match(shim, /input::placeholder\{color:rgb\(117,117,117\);opacity:1\}/, 'a cor é a medida na fiel nos dois temas');
-  assert.doesNotMatch(shim, /textarea::placeholder\{color:rgb\(117,117,117\)/, 'textarea fica fora: a regra fiel var(--faint) manda (G2/G3)');
-  assert.match(shim, /summa-composer::placeholder\{color:inherit\}/, 'o host do composer herda a tinta como na fiel (Chromium 22/244; WebKit pintava o padrão 169 — medido no par do chip, opencode-paridade-estrutural)');
   assert.match(shim, /systemLocale: \(\) => configCasca\?\.systemLocale \|\| localeSistema/, 'a casca expõe o systemLocale do Rust ao renderer');
   assert.match(ler('src-tauri/src/lib.rs'), /preferredLanguages\(\)/, 'o Rust lê as línguas preferidas do SO (caso B)');
-});
-
-test('spinner do campo "p.": override só nos pseudo-elementos do #study-note-page', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /#study-note-page::-webkit-inner-spin-button,#study-note-page::-webkit-outer-spin-button\{-webkit-appearance:none;margin:0\}/, 'a regra suprime os pseudo-elementos com a declaração da fiel');
-  assert.match(shim, /aplicarEstiloSpinnerPagina\(\);/, 'o boot aplica o override do spinner');
-  assert.doesNotMatch(shim, /#study-note-page\{/, 'o appearance do campo segue auto (sem regra no elemento)');
-  const fielNotas = ler('casca-real/src/pdf/pdf-notes.mjs');
-  assert.match(fielNotas, /id: 'study-note-page', type: 'number'/, 'o campo fiel é input number');
-  const fielQol = ler('casca-real/src/pdf/pdf-reader-qol.css');
-  assert.match(fielQol, /::-webkit-inner-spin-button\{-webkit-appearance:none;margin:0\}/, 'a fiel usa a mesma declaração no outro número');
 });
 
 test('ERROVISIVEL: toast do casca_curso_notas_ler só no porte reprova; sem ele passa', () => {
@@ -303,41 +288,6 @@ test('decodificador: kept-json e fallback em fluxo único expandem igual ao comp
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }
-});
-
-test('spinner do Backup: override só nos pseudo-elementos dos campos numéricos', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /\.mesa-bkp input\[type="number"\]::-webkit-inner-spin-button/);
-  assert.match(shim, /\.mesa-bkp input\[type="number"\]::-webkit-outer-spin-button/);
-  assert.doesNotMatch(shim, /\.mesa-bkp input\[type="number"\]\{[^}]*appearance/, 'o appearance do campo segue auto; só os pseudo somem');
-});
-
-test('checkbox do Plano: override escopado repõe caixa 14px e raios medidos da fiel (2,5px desmarcada / 2px marcada)', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /const SEL_CHECKBOX_PLANO = '\.study-plan-row>input\[type=checkbox\]'/, 'escopo da linha do Plano na constante única');
-  assert.match(shim, /function regrasCheckboxMedida\(seletor, caixa, marca\)/, 'regras medidas compartilhadas entre Plano e Backup');
-  assert.match(shim, /border:1px solid light-dark\(rgb\(118,118,118\),rgb\(133,133,133\)\);border-radius:2\.5px/, 'raio 2,5px medido na fiel desmarcada (contorno externo de 5 dev px)');
-  assert.match(shim, /:checked\{background:var\(--accent-fill\);border-color:transparent;border-radius:2px\}/, 'marcada com o preenchimento do acento, sem costura e raio 2px');
-  assert.match(shim, /:checked::after\{content:"";position:absolute;left:-1px;top:-1px;width:\$\{marca\.lado\}px/, 'a marca da fiel é redesenhada pelo polígono medido, não a do UA');
-  assert.match(shim, /const MARCA_CHECKBOX_PLANO = 'polygon\(2\.03px 7\.83px/, 'polígono de 6 vértices medido na fiel presente no override');
-  assert.match(shim, /aplicarEstiloCheckboxPlano\(plataformaAtual\(\)\);/, 'o boot aplica o override da checkbox só com o gate de plataforma');
-  assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
-});
-
-test('alça de redimensionar: dois traços curtos recuados do canto, como na fiel', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /textarea::-webkit-resizer\{background-color:transparent;'\s*\+ 'background-image:linear-gradient\(135deg/, 'cada traço é uma faixa diagonal própria, sem listra repetida');
-  assert.doesNotMatch(shim, /textarea::-webkit-resizer\{[^}]*repeating-linear-gradient/, 'sem repeating-linear-gradient: a listra contínua até o canto era o resíduo do porte');
-  assert.match(shim, /background-size:7\.5px 7\.5px,4px 4px/, 'caixas dos dois traços medidos na fiel (pontas a 1,5 e 9px / 1,5 e 5,5px do canto interno)');
-  assert.match(shim, /background-position:right 1\.5px bottom 1\.5px,right 1\.5px bottom 1\.5px/, 'os dois traços recuados 1,5px das bordas interna direita/inferior');
-  assert.match(shim, /var\(--border-strong\)/, 'a cor do traço é o token da borda dos dois temas');
-  assert.match(shim, /aplicarEstiloAlcaTextarea\(\);/, 'o boot aplica o override da alça');
-});
-
-test('backup: geometria escopada à seção (coluna 303px da fiel)', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\]\{max-width:303px\}/, 'teto da coluna = largura 303px medida na fiel (porte media 315px; flex-basis no input não bastou)');
-  assert.match(shim, /aplicarEstiloBackupGeometria\(\);/, 'o boot aplica o override de geometria do Backup');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

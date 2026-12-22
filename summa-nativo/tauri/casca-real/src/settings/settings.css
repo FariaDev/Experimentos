@@ -23,7 +23,7 @@
 .settings-nav{
  grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;gap:var(--space-6);
  min-height:0;overflow:auto;padding:var(--space-7) var(--space-6);
- border-right:1px solid var(--border);background:var(--code);
+ border-right:1px solid var(--border);background:var(--nav);
 }
 .settings-nav h2{margin:0;font-size:var(--fs-3xl);line-height:1.2;font-weight:600;color:var(--fg-strong)}
 .settings-search{position:relative;display:block;margin:0}
@@ -122,7 +122,7 @@
 #settings-form .set-row input[type="search"],
 #settings-form .set-select select,
 #settings-dialog .settings-search input{
- border:0;border-radius:var(--r-sm);background:var(--code);color:var(--fg);
+ border:0;border-radius:var(--r-sm);background:var(--field-fill);color:var(--fg);
  font-size:var(--fs-lg);outline:none;
 }
 #settings-form .set-row input[type="text"],
@@ -140,18 +140,18 @@
 .set-select-icon{position:absolute;right:var(--space-4);top:50%;display:flex;color:var(--muted);transform:translateY(-50%);pointer-events:none}
 .set-select-icon .icon{width:16px;height:16px}
 
-/* Liga/desliga: pílula com o botão redondo, como no protótipo r2. O input
-   continua o checkbox de sempre; o label inteiro alterna. */
+/* Interruptor: contorno e bolinha; ligado, enche com a cor principal. O input
+   continua um checkbox e o label inteiro alterna. */
 .set-check{display:flex;flex-direction:row;align-items:center;gap:var(--space-3);margin:0;min-height:24px;font-size:var(--fs-sm);color:var(--muted);cursor:pointer}
 .settings-body .set-check{display:flex;flex-direction:row;align-items:center}
 .set-check input[type=checkbox]{
  appearance:none;-webkit-appearance:none;position:relative;width:var(--toggle-w);height:var(--toggle-h);flex:none;margin:0;padding:0;
- border:var(--space-hairline) solid var(--border-strong);border-radius:var(--r-round);background:var(--border-strong);
+ border:var(--toggle-line) solid var(--border-strong);border-radius:var(--r-round);background:transparent;
  cursor:pointer;transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
 }
 .set-check input[type=checkbox]::before{
  content:"";position:absolute;top:var(--toggle-inset);left:var(--toggle-inset);width:var(--toggle-knob);height:var(--toggle-knob);border-radius:var(--r-round);
- background:var(--bg);transition:transform var(--t-fast) var(--ease-out),background var(--t-fast) var(--ease-out);
+ background:var(--border-strong);transition:transform var(--t-fast) var(--ease-out),background var(--t-fast) var(--ease-out);
 }
 .set-check input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}
 .set-check input[type=checkbox]:checked::before{transform:translateX(var(--toggle-shift));background:var(--accent-fg)}
@@ -198,20 +198,20 @@
 .cfg-course-head{margin:0 0 var(--space-3);font-size:var(--fs-sm);color:var(--faint)}
 .cfg-course-head>span:nth-child(2){grid-column:2 / 5}
 #settings-dialog .cfg-course :is(input.cfg-name,input.cfg-path){
- width:100%;height:30px;box-sizing:border-box;padding:0 var(--space-4);min-width:0;
- border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--fg);font-size:var(--fs-md);
+ width:100%;height:var(--field);box-sizing:border-box;padding:0 14px;min-width:0;
+ border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font-size:var(--fs-md);
 }
 #settings-dialog .cfg-course :is(input.cfg-name,input.cfg-path):focus{border-color:var(--ring);outline:none;box-shadow:var(--ring-shadow)}
 #settings-dialog .cfg-course .cfg-browse{
- height:30px;padding:0 var(--space-5);border:1px solid var(--border-strong);border-radius:var(--r-sm);
- background:transparent;box-shadow:none;color:var(--fg-strong);font-size:var(--fs-md);font-weight:600;white-space:nowrap;
+ height:30px;padding:0 var(--space-5);border:0;border-radius:var(--r-round);
+ background:var(--raised);box-shadow:none;color:var(--fg-strong);font-size:var(--fs-md);font-weight:600;white-space:nowrap;
 }
 #settings-dialog .cfg-course .cfg-browse:hover{background:var(--hover)}
 .cfg-course .cfg-remove{width:var(--ctl);height:var(--ctl);padding:0;font-size:var(--fs-2xl);font-weight:400;line-height:1;color:var(--muted)}
 .cfg-course .cfg-remove:hover{color:var(--danger-text)}
 #cfg-add-course{
  display:inline-flex;align-items:center;gap:var(--space-3);height:30px;margin:0 0 var(--space-5) calc(-1 * var(--space-4));padding:0 var(--space-4);
- border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;
+ border:0;border-radius:var(--r-round);background:transparent;box-shadow:none;
  color:var(--accent-text);font-size:var(--fs-md);font-weight:500;text-decoration:none;
 }
 #cfg-add-course::before{content:"+" / "";font-size:var(--fs-xl);font-weight:400;line-height:1}
@@ -252,7 +252,7 @@
 #settings-dialog #cfg-layout .cfg-layout-prefer-add::before, #study-plan-pop .cfg-layout-prefer-add::before{content:"+" / "";font-size:var(--fs-xl);font-weight:400;line-height:1}
 #settings-dialog #cfg-layout .cfg-layout-prefer-add:hover:not(:disabled), #study-plan-pop .cfg-layout-prefer-add:hover:not(:disabled){background:var(--hover)}
 #cfg-layout .cfg-layout-prefer-input,#cfg-layout .cfg-layout-label,#cfg-layout .cfg-layout-toggle{
- height:30px;padding:0 var(--space-4);border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);color:var(--fg);
+ height:var(--field);padding:0 14px;border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);
 }
 #cfg-layout .cfg-layout-prefer-input{flex:1;min-width:0}
 
@@ -269,7 +269,7 @@
 #settings-form .path-row{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-3);width:100%;margin:0;min-width:0}
 #settings-form .path-row>input{flex:1 1 auto;min-width:0}
 #settings-form .path-row>button{height:40px}
-#settings-form .set-row .path-row>input{height:40px;padding:0 var(--space-5);border:0;border-radius:var(--r-sm);background:var(--code);color:var(--fg)}
+#settings-form .set-row .path-row>input{height:40px;padding:0 var(--space-5);border:0;border-radius:var(--r-sm);background:var(--field-fill);color:var(--fg)}
 #settings-form .set-row .path-row>input:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 /* Caminho longo no campo (#753, rodada 3): sem foco, `path-fields.mjs`
    corta o meio na largura do campo (começo e fim visíveis; o completo no
@@ -286,7 +286,7 @@
  grid-column:2;grid-row:2;display:flex;align-items:center;gap:var(--space-3);margin:0;
  padding:0 48px;min-height:64px;border-top:1px solid var(--border);background:var(--bg);
 }
-#settings-dialog .settings-actions button{height:40px;padding:0 var(--space-6);border-radius:var(--r-sm);font-weight:600}
+#settings-dialog .settings-actions button{height:40px;padding:0 var(--space-6);border-radius:var(--r-round);font-weight:600}
 .settings-hint{margin-right:auto;font-size:var(--fs-sm);color:var(--faint)}
 .settings-hint.waiting{color:var(--muted)}
 .settings-hint[hidden]{display:none}

@@ -38,7 +38,7 @@ main{height:calc(100vh - var(--header));display:grid;grid-template-columns:minma
  position:absolute;top:calc(var(--bar) - var(--space-1));right:var(--space-2);z-index:12;
  width:min(330px,92%);max-height:min(60%,420px);overflow:auto;
  display:flex;flex-direction:column;gap:var(--space-3);
- padding:var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-md);
+ padding:var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-lg);
  background:var(--raised);box-shadow:var(--shadow-pop);
 }
 .nav-section{display:flex;flex-direction:column;gap:var(--space-hairline)}
@@ -245,16 +245,16 @@ body.dense .pdf-nav-pop{padding:var(--space-2);gap:var(--space-2)}
 .pdf-more-pop{
  position:absolute;top:calc(var(--bar) - var(--space-1));right:var(--space-2);z-index:12;
  display:flex;flex-direction:column;gap:var(--space-hairline);
- width:min(260px,calc(100% - var(--space-5)));padding:var(--space-1);
- border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--raised);box-shadow:var(--shadow-pop);
+ width:min(260px,calc(100% - var(--space-5)));padding:var(--space-2);
+ border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);
 }
 .more-item{
- justify-content:flex-start;width:100%;height:var(--ctl);padding:0 var(--space-2);gap:var(--space-3);
- border-color:transparent;background:transparent;box-shadow:none;color:var(--fg);
- font-size:var(--fs-sm);text-align:left;
+ justify-content:flex-start;width:100%;height:38px;padding:0 10px;gap:10px;
+ border-color:transparent;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);
+ font-size:var(--fs-md);text-align:left;
 }
 .more-item span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.more-item:hover{background:var(--hover)}
+.more-item:hover{background:var(--selected)}
 .more-item:active{background:var(--active)}
 .more-item[aria-pressed="true"],.more-item[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
 /* Página escura (#42) é liga/desliga: o estado aparece escrito à direita. O texto
@@ -262,7 +262,7 @@ body.dense .pdf-nav-pop{padding:var(--space-2);gap:var(--space-2)}
    `paintInvertState` do pdf.mjs mantém) para valer nos dois idiomas. */
 .more-item.invert::after{content:attr(data-state);margin-left:auto;padding-left:var(--space-3);font-size:var(--fs-xs);color:var(--faint)}
 .more-item.invert[aria-pressed="true"]::after{color:var(--accent-text)}
-.more-zoom{display:flex;align-items:center;justify-content:space-between;height:var(--ctl);padding:0 var(--space-1) 0 var(--space-2);font-size:var(--fs-sm);color:var(--fg)}
+.more-zoom{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 var(--space-1) 0 10px;font-size:var(--fs-md);color:var(--fg)}
 .more-zoom-ctl{display:inline-flex;align-items:center}
 .more-zoom-fit{
  /* Mesma altura dos vizinhos do menu (auditoria rodada 4, F6): 28px como os
@@ -271,7 +271,7 @@ body.dense .pdf-nav-pop{padding:var(--space-2);gap:var(--space-2)}
  height:var(--ctl);padding:0 var(--space-2);border-color:transparent;background:transparent;box-shadow:none;
  color:var(--muted);font-size:var(--fs-xs);
 }
-.more-zoom-fit:hover{background:var(--hover);color:var(--fg)}
+.more-zoom-fit:hover{background:var(--selected);color:var(--fg)}
 .pdf-more-pop .icon-btn{color:var(--fg)}
 .pdf-stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 .pdf-viewport{
@@ -459,8 +459,8 @@ body.chat-full.sidechat-panel.sidechat-docked #sidebar{padding-right:17.5rem;box
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */
 #chat-restore{
  position:fixed;right:var(--pad);bottom:var(--pad);z-index:9;
- padding:var(--space-1) 9px;border-radius:var(--r-sm);font-size:var(--fs-xs);
- background:var(--surface);color:var(--fg);border:1px solid var(--border-strong);
+ padding:var(--space-1) 9px;border-radius:var(--r-round);font-size:var(--fs-xs);
+ background:var(--raised);color:var(--fg);border:0;
  white-space:nowrap;
 }
 #chat-restore:hover{background:var(--hover)}

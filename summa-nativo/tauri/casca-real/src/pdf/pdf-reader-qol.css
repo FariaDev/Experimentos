@@ -21,9 +21,9 @@
 .pdf-panel .pdf-printed input{
  min-width:0;
  padding:1px var(--space-1);
- border:1px solid var(--border);
+ border:0;
  border-radius:var(--r-xs);
- background:var(--surface);
+ background:var(--field-fill);
  color:var(--fg);
  font-size:var(--fs-xs);
 }

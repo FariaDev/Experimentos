@@ -65,17 +65,17 @@
 .calc-angle-label{flex:none}
 /* Dois botões num grupo de fundo suave: o que vale fica na superfície, com o
    texto forte (aria-pressed), sem acento — é seleção, não ação. */
-.calc-seg,.pdf-seg{display:inline-flex;flex:none;padding:2px;gap:2px;background:var(--hover);border-radius:var(--r-sm)}
+.calc-seg,.pdf-seg{display:inline-flex;flex:none;padding:3px;gap:2px;background:var(--raised);border-radius:var(--r-seg)}
 .calc-seg button,.pdf-seg button{
- height:24px;min-width:56px;padding:0 var(--space-3);border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;
+ height:32px;min-width:56px;padding:0 var(--space-3);border:0;border-radius:var(--r-inner);background:transparent;box-shadow:none;
  font-size:var(--fs-xs);font-weight:600;color:var(--muted);
 }
 .calc-seg button:hover,.pdf-seg button:hover{color:var(--fg)}
-.calc-seg button[aria-pressed="true"],.pdf-seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg-strong);box-shadow:0 0 0 1px var(--border)}
+.calc-seg button[aria-pressed="true"],.pdf-seg button[aria-pressed="true"]{background:var(--selected);color:var(--fg)}
 #calc-hist{margin-top:var(--space-2)}
 .calc-hist-head{display:flex;align-items:center;justify-content:space-between;min-height:24px}
 .calc-hist-head h3{margin:0;font-size:var(--fs-xs);font-weight:600;color:var(--muted)}
-#calc-clear{height:24px;padding:0 var(--space-2);border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;font-size:var(--fs-xs);color:var(--muted)}
+#calc-clear{height:24px;padding:0 var(--space-2);border:0;border-radius:var(--r-round);background:transparent;box-shadow:none;font-size:var(--fs-xs);color:var(--muted)}
 #calc-clear:hover:not(:disabled){background:var(--hover);color:var(--fg)}
 #calc-clear:disabled{cursor:default}
 .calc-hist-empty{margin:0;padding:var(--space-1) 0;font-size:var(--fs-xs);color:var(--faint)}

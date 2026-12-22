@@ -110,7 +110,7 @@ const CSS = `
 .study-search-dialog .study-search-field{width:100%}
 .study-search-scroll{max-height:calc(100vh - 350px);min-height:120px;overflow:auto;margin:10px 0;padding:2px}
 .study-search-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.study-search-result{border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px;background:var(--surface)}
+.study-search-result{border:0;border-radius:var(--r-md);padding:10px 12px;background:var(--raised)}
 .study-search-result .study-search-meta{color:var(--muted);font-size:var(--fs-sm);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .study-search-result .study-search-title{font-weight:600;margin:2px 0 4px;overflow-wrap:anywhere}
 .study-search-result .study-search-snippet{margin:0;line-height:1.45;overflow-wrap:anywhere}

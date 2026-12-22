@@ -1,15 +1,13 @@
 /* As ferramentas de estudo moram no menu Estudar da barra superior; o menu
    é do `style.css`. Aqui ficam só os diálogos. */
-/* Casco comum (o mesmo desenho dos outros diálogos da Mesa): título de 15px com
-   o × sem borda no cabeçalho; rótulo colado no próprio campo (6px) e campos
-   separados por 16px; rodapé de 52px com filete, de ponta a ponta. A borda, o
-   raio e o fundo vêm da regra geral de `dialog` no style.css. */
+/* Casco comum dos outros diálogos; rótulo a 6px do campo, campos separados por
+   16px e rodapé com filete, de ponta a ponta. */
 .study-dialog{
  width:min(900px,calc(100vw - 32px));max-height:calc(100vh - 32px);
- padding:var(--space-6) 20px 20px;overflow:auto;
+ padding:26px 28px 24px;overflow:auto;
 }
 .study-dialog form{max-height:none;padding:0;margin:0;overflow:visible}
-.study-dialog h2{margin:0 0 var(--space-3);font-size:var(--fs-xl);font-weight:600}
+.study-dialog h2{margin:0 0 var(--space-3)}
 .study-head{display:flex;align-items:center;gap:var(--space-3);margin:0 0 var(--space-3)}
 .study-head h2{flex:1;min-width:0;margin:0}
 .study-dialog h3{font-size:var(--fs-md);font-weight:600;margin:var(--space-6) 0 var(--space-3)}
@@ -23,9 +21,9 @@
 #free-add-form select{width:100%}
 .study-dialog .study-footer{
  display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--space-3);
- min-height:52px;margin:var(--space-6) -20px -20px;padding:0 20px;border-top:1px solid var(--border);
+ min-height:64px;margin:var(--space-7) -28px -24px;padding:0 28px;border-top:1px solid var(--border);
 }
-.study-dialog .study-footer button{height:30px}
+.study-dialog .study-footer button{height:40px;padding-inline:18px}
 .study-dialog .study-muted{color:var(--muted);font-size:var(--fs-sm)}
 .study-dialog .study-row{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:center}
 .study-dialog .study-card{padding:14px;border:1px solid var(--border);border-radius:var(--r-sm);margin-top:10px}

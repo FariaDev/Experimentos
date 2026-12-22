@@ -23,13 +23,12 @@ body:not(.chat-collapsed) #toast{
  max-width:calc(var(--chat) - 2 * var(--pad));
 }
 .toast-item{
- background:var(--fg-strong);color:var(--bg);padding:var(--space-3) var(--space-6);border-radius:var(--r-sm);font-size:var(--fs-md);
+ display:flex;align-items:center;min-height:48px;background:var(--fg);color:var(--bg);padding:var(--space-3) 20px;border-radius:var(--r-toast);font-size:var(--fs-md);
  max-width:100%;overflow-wrap:anywhere;box-shadow:var(--shadow-pop);text-align:center;
 }
 #quote-btn{
- position:fixed;z-index:9;padding:var(--space-1) 9px;border-radius:var(--r-sm);font-size:var(--fs-xs);
- background:var(--surface);color:var(--fg);border:1px solid var(--border-strong);
+ position:fixed;z-index:9;min-height:var(--ctl);padding:0 14px;border-radius:var(--r-round);font-size:var(--fs-xs);
+ background:var(--raised);color:var(--fg);border:0;
  white-space:nowrap;
 }
-#quote-btn:hover{background:var(--hover)}
-#quote-btn .icon{width:12px;height:12px}
+#quote-btn:hover{background:var(--selected)}

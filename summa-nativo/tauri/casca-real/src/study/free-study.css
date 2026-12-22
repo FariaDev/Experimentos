@@ -108,19 +108,18 @@ main.free-empty{grid-template-columns:minmax(260px,1fr) 1px minmax(360px,min(54v
 #free-promote-dialog,#tutor-pdf-dialog{max-width:640px;width:min(640px,94vw);max-height:min(720px,90vh);padding:0;overflow:hidden}
 #free-promote-dialog form,#tutor-pdf-dialog form{display:flex;flex-direction:column;max-height:min(718px,calc(90vh - 2px));min-height:0}
 #free-pdf-dialog,#free-promote-dialog,#tutor-pdf-dialog{padding:0;overflow:hidden}
-#free-pdf-dialog .dialog-actions,#free-promote-dialog .dialog-actions,#tutor-pdf-dialog .dialog-actions{align-items:center;min-height:52px;margin:0;padding:var(--space-4) 20px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+#free-pdf-dialog .dialog-actions,#free-promote-dialog .dialog-actions,#tutor-pdf-dialog .dialog-actions{align-items:center;min-height:64px;margin:0;padding:var(--space-5) 28px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
 #tutor-pdf-request{width:100%;resize:vertical;min-height:90px}
-.free-dialog-body{overflow:auto;min-height:0;padding:0 20px var(--space-3)}
+.free-dialog-body{overflow:auto;min-height:0;padding:0 28px var(--space-3)}
 .free-dialog-body label{margin-bottom:var(--space-6)}
 #free-promote-dialog .free-dialog-body input,#tutor-pdf-dialog .free-dialog-body input{width:100%}
 .free-pdf-preview .fine{margin:0}
 /* Montar PDF (ticket #39): faixa de modelos, edição à esquerda, prévia A4 à
-   direita e rodapé de 52px com a frase de estado. Casco comum dos diálogos da
-   Mesa (raio 12, título 15, × de 28, controles de 30). */
+   direita e rodapé com a frase de estado. Casco comum dos diálogos. */
 #free-pdf-dialog{width:min(1160px,calc(100vw - 32px));max-width:none;height:min(720px,calc(100vh - 32px));max-height:none}
 #free-pdf-form{display:flex;flex-direction:column;height:100%;min-height:0}
 #free-pdf-dialog .help-head{padding-bottom:var(--space-2)}
-.pdf-model-wrap{flex:none;container-type:inline-size;padding:0 20px var(--space-5)}
+.pdf-model-wrap{flex:none;container-type:inline-size;padding:0 28px var(--space-5)}
 .pdf-model-caption{display:block;margin:0 0 var(--space-2);font-size:var(--fs-sm);color:var(--muted)}
 .pdf-model-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-3)}
 .pdf-model-card{
@@ -141,7 +140,7 @@ main.free-empty{grid-template-columns:minmax(260px,1fr) 1px minmax(360px,min(54v
  .pdf-model-card{gap:var(--space-2);padding:var(--space-2) var(--space-3)}
 }
 .pdf-builder{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);border-top:1px solid var(--border)}
-.pdf-builder-edit{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--space-6) 20px var(--space-4);border-right:1px solid var(--border)}
+.pdf-builder-edit{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--space-6) 28px var(--space-4);border-right:1px solid var(--border)}
 .pdf-builder-edit .help-lead{margin:0 0 var(--space-5)}
 .pdf-builder-pair{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--space-5)}
 .pdf-builder-pair label{margin-bottom:var(--space-5)}

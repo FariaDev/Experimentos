@@ -55,8 +55,8 @@
 .review-ref-line{position:relative;display:flex;align-items:center;gap:var(--space-3);margin:0 0 var(--space-6)}
 .review-ref-label{flex:none;font-size:var(--fs-sm);color:var(--muted)}
 .review-ref-trigger{
- display:block;flex:1;min-width:0;max-width:320px;height:30px;line-height:28px;padding:0 30px 0 9px;
- border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface);
+ display:block;flex:1;min-width:0;max-width:320px;height:var(--field);line-height:28px;padding:0 30px 0 9px;
+ border:0;border-radius:var(--r-md);background:var(--field-fill);
  color:var(--fg);font:inherit;font-size:var(--fs-md);text-align:left;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;box-shadow:none;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%238d8d8d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -71,7 +71,7 @@
 .review-ref-clear[hidden]{display:none}
 #review-form .material-pop{position:absolute;top:calc(100% + var(--space-1));left:0;width:min(360px,calc(100vw - 80px));max-height:min(50vh,320px);z-index:20}
 .review-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
-.review-actions button{height:30px;padding:0 12px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg)}
+.review-actions button{height:30px;padding:0 12px;border:0;border-radius:var(--r-round);background:transparent;box-shadow:none;color:var(--fg)}
 .review-actions button:hover{background:var(--hover)}
 .review-actions .primary{padding:0 14px;background:var(--primary);color:var(--primary-fg);font-weight:600}
 .review-actions .primary:hover{background:var(--primary-hover)}

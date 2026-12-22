@@ -59,7 +59,7 @@
  --primary:var(--accent-fill);
  --primary-hover:light-dark(color-mix(in oklab,var(--accent-fill) 78%,black),color-mix(in oklab,var(--accent-fill) 82%,white));
  --primary-fg:var(--accent-fg);
- --ring:var(--accent-text);
+ --ring:var(--fg);
  --danger:light-dark(#dc2626,#e2483d);
  --success:light-dark(#24a148,#42be65);
  --info:light-dark(#2f6fd6,#6ea1f0);
@@ -72,6 +72,8 @@
  --danger-text:light-dark(#bd1c67,#e78eaa);
  --success-text:light-dark(#166e31,#42be65);
  --warn-text:light-dark(#9a5508,#fbbf24);
+ /* Fundo do campo. Dentro de menu, que já é --raised, sobe um degrau. */
+ --field-fill:var(--raised);
  --user:var(--raised);
  --code:var(--raised);
  --code-str:light-dark(#0f766e,#5eead4);
@@ -121,16 +123,14 @@
  --ring-shadow-inset:inset 0 0 0 2px color-mix(in oklab,var(--ring) 30%,transparent);
  /* Raios: marca dentro do texto, controle, folha, menu, cartão, diálogo e caixa
     de mensagem; --r-round é círculo ou pílula. As folhas não escrevem px. */
- --r-xs:6px;--r-sm:10px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-round:999px;
+ --r-xs:6px;--r-inner:8px;--r-sm:10px;--r-seg:11px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-toast:24px;--r-round:999px;
  /* Tipografia: nenhum texto abaixo de 13px. */
  --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-display:30px;
  /* Espaçamento (ritmo de 2px; a escala de 4 a 24 cobre o dia a dia) */
  --space-hairline:1px;--space-0:2px;--space-1:4px;--space-2:6px;--space-3:8px;--space-4:10px;--space-5:12px;--space-6:16px;--space-7:24px;
- /* Interruptor do Carbon r2: 40×20, botão de 14px com 2px de folga. O deslocamento
-    desconta a borda de 1px para o botão encostar no canto oposto, como o das
-    Configurações (usado também no painel de cadernos). */
- --toggle-w:40px;--toggle-h:20px;--toggle-knob:14px;--toggle-inset:2px;
- --toggle-shift:calc(var(--toggle-w) - var(--toggle-knob) - var(--toggle-inset) * 2 - var(--space-hairline) * 2);
+ /* Interruptor: 34×20 com contorno de 1,5px e bolinha de 11px a 3px da borda. */
+ --toggle-w:34px;--toggle-h:20px;--toggle-line:1.5px;--toggle-knob:11px;--toggle-inset:3px;
+ --toggle-shift:calc(var(--toggle-w) - var(--toggle-knob) - var(--toggle-inset) * 2 - var(--toggle-line) * 2);
  /* Movimento (docs/design/movimento.md, #63): 3 durações, 2 curvas, o ritmo
     dos laços e o ponto de partida de cada entrada. O portão
     tests/motion-tokens.test.mjs recusa valor escrito fora daqui. */
@@ -162,7 +162,7 @@
  --pdf-dark-paper:#000;
  --livros-velo:rgb(255 255 255 / .45);
  --livros-velo-invertido:rgb(0 0 0 / .45);
- --chat:390px;--calc:220px;--header:44px;--bar:40px;--ctl:28px;--control-md:40px;--pad:12px;
+ --chat:390px;--calc:220px;--header:44px;--bar:40px;--ctl:32px;--field:42px;--control-md:40px;--pad:12px;
  --strip:34px;
  --bar-y:calc((var(--bar) - var(--ctl)) / 2);--bar-end:calc(var(--pad) - (var(--ctl) - 16px) / 2);
  font-family:var(--font-sans);
@@ -225,23 +225,38 @@ html.i18n-pending svg text{fill:transparent}
 body{margin:0;height:100vh;overflow:hidden;background:var(--bg)}
 ::selection{background:var(--selection)}
 button,input,textarea,select{font:inherit;color:inherit}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),textarea,select){border:0;border-radius:var(--r-md);background:var(--field-fill);padding:10px 14px}
+/* Peças. Botão é pílula sem contorno, um degrau acima do fundo; quem mora em
+   lista, barra ou menu troca o canto na própria folha. Campo é preenchido, sem
+   contorno; o foco é o anel global. */
 button{
- cursor:pointer;background:var(--surface);border:1px solid var(--border);
- border-radius:var(--r-sm);padding:6px 10px;
+ cursor:pointer;background:var(--raised);border:1px solid transparent;
+ border-radius:var(--r-round);padding:6px 14px;
  display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);
  transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out),color var(--t-fast) var(--ease-out),box-shadow var(--t-fast) var(--ease-out);
 }
-button:hover{background:var(--hover)}
+button:hover{background:var(--selected)}
 button:active{background:var(--active)}
 /* #819 (A10): a .45 o texto de um botão desabilitado comum compunha a ~3:1
    sobre a superfície e sumia; a .65 o --fg composto passa AA nos dois temas
    (5,57 claro, 7,43 escuro) e o botão segue visivelmente apagado. */
 button:disabled{cursor:default;opacity:.65;box-shadow:none}
-/* Botão de camada (Carbon r2, 2026-11-11): ação secundária sem fio, no fundo da
-   camada, texto --fg. É o Cancelar das Configurações e o que mais usar a classe. */
-.btn-layer{background:var(--code);border:0;color:var(--fg)}
-.btn-layer:hover{background:var(--hover)}
-.btn-layer:active{background:var(--active)}
+:is(.nav-pop,.chat-pop,.attach-pop,.phone-pop,.pdf-nav-pop,.pdf-more-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
+/* Caixa de marcar: círculo de 24px que enche com a cor principal. O interruptor
+   (`.set-check`, em settings.css) é outra peça. */
+input[type=checkbox]:not(.set-check>*){
+ appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:24px;height:24px;margin:0;padding:0;
+ border:2px solid var(--border-strong);border-radius:var(--r-round);background:transparent;cursor:pointer;
+ transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
+}
+input[type=checkbox]:not(.set-check>*)::before{content:"";width:6px;height:11px;margin-top:-3px;border:solid var(--primary-fg);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
+input[type=checkbox]:not(.set-check>*):hover{border-color:var(--fg)}
+input[type=checkbox]:not(.set-check>*):checked{background:var(--primary);border-color:var(--primary)}
+input[type=checkbox]:not(.set-check>*):checked::before{opacity:1}
+input[type=checkbox]:disabled{opacity:.65;cursor:default}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
 /* Só para leitor de tela (o status "N resultados" dos Cadernos). */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 /* Link de salto (#819, A11): fora da vista até o foco; no foco aparece sobre o
@@ -253,10 +268,10 @@ button:disabled{cursor:default;opacity:.65;box-shadow:none}
 #course-tabs button[role="tab"]:disabled,#course-pop button:disabled,.composer-actions #check.waiting:disabled{opacity:1}
 #course-tabs button[role="tab"]:disabled:not(.active),#course-pop button:disabled,.composer-actions #check.waiting:disabled{color:var(--muted)}
 #course-tabs button[role="tab"]:disabled:not(.active):hover{background:transparent}
-:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-.icon{width:16px;height:16px;flex-shrink:0}
+:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
+.icon{width:17px;height:17px;flex-shrink:0;stroke-width:1.75}
 .icon-btn{
- width:var(--ctl);height:var(--ctl);padding:0;border-color:transparent;background:transparent;
+ width:var(--ctl);height:var(--ctl);padding:0;border-radius:var(--r-sm);border-color:transparent;background:transparent;
  color:var(--muted);box-shadow:none;
 }
 .icon-btn:hover{background:var(--hover);border-color:transparent;color:var(--fg)}
