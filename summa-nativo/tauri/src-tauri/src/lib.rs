@@ -1128,7 +1128,7 @@ fn fechar_principal(app: &tauri::AppHandle) -> Result<(), String> {
     }
     if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
         diag!("[casca-janela] flush concluído; saindo pelo menu");
-        app.exit(0);
+        fechamento::sair(app);
         return Ok(());
     }
     diag!("[casca-janela] flush concluído; fechando");
@@ -1974,6 +1974,23 @@ pub struct InternoAtualizador {
     /// reiniciar do painel fiel (`ready` → `reiniciar_atualizacao`); o
     /// harness por env reinicia na hora e nem chega a guardar.
     pub instalado_pendente: Option<String>,
+    /// No Windows instalar encerra o processo na hora: o pacote já conferido
+    /// espera a saída do reinício, como o instalador da 1.5.3.
+    #[cfg(feature = "atualizador")]
+    pub pacote: Option<(tauri_plugin_updater::Update, Vec<u8>)>,
+}
+
+/// Abre o instalador guardado, com o save feito e o tutor parado. No Windows
+/// isto termina o processo; se falhar, o app só volta na versão atual.
+#[cfg(feature = "atualizador")]
+fn instalar_pacote_na_saida(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let pacote = app.state::<EstadoAtualizador>().0.lock().ok().and_then(|mut interno| interno.pacote.take());
+    if let Some((update, bytes)) = pacote {
+        if let Err(erro) = update.install(bytes) {
+            eprintln!("[atualizador] a instalação na saída falhou: {erro}");
+        }
+    }
 }
 
 /// Epoch em milissegundos (o `checkedAt` que o painel fiel formata).
@@ -2155,8 +2172,8 @@ async fn instalar_atualizacao(
         let app_verificando = app.clone();
         let estado_verificando = estado.0.clone();
         let versao_verificando = versao.clone();
-        let instalou = update
-            .download_and_install(
+        let baixou = update
+            .download(
                 move |tamanho_chunk, total| {
                     let soma = recebidos.fetch_add(tamanho_chunk as u64, Ordering::SeqCst)
                         + tamanho_chunk as u64;
@@ -2194,8 +2211,15 @@ async fn instalar_atualizacao(
                 },
             )
             .await;
+        let instalar_na_saida = cfg!(target_os = "windows") && !prova_envs::atualizar_instalar();
+        let instalou = baixou.and_then(|bytes| {
+            if instalar_na_saida {
+                return Ok(Some((update.clone(), bytes)));
+            }
+            update.install(bytes).map(|()| None)
+        });
         match instalou {
-            Ok(()) => {
+            Ok(pacote) => {
                 /* O `ready` fiel: instalado, aguardando o Reiniciar agora
                    do painel. Só o harness por env (`SUMMA_NATIVO_
                    ATUALIZAR_INSTALAR=1`, o calço da A.4) reinicia aqui;
@@ -2210,6 +2234,7 @@ async fn instalar_atualizacao(
                     interno.resultado = Some(fiel);
                     interno.progresso = Some(pronto.clone());
                     interno.instalado_pendente = Some(versao.clone());
+                    interno.pacote = pacote;
                 }
                 let _ = app.emit_to("principal", "casca-update-progress", pronto);
                 eprintln!("[atualizador] instalado {versao}; aguardando reinício…");
@@ -2262,8 +2287,16 @@ fn reiniciar_atualizacao(
     };
     match pendente {
         Some(versao) => {
-            eprintln!("[atualizador] reiniciando na {versao} instalada…");
-            app.restart();
+            eprintln!("[atualizador] salvando e encerrando para reiniciar na {versao}…");
+            /* Na casca, o caminho do Sair: `ExitRequested` adia a saída até o
+               save terminar e `fechamento::sair` reinicia no fim. */
+            fechamento::pedir_reinicio();
+            if casca_real_ligada() {
+                app.exit(0);
+            } else {
+                fechamento::sair(&app);
+            }
+            Ok(versao)
         }
         None => Err(
             "reiniciar_atualizacao: recebido pedido; esperado instalação concluída \
@@ -2890,6 +2923,10 @@ pub fn run() {
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
+                #[cfg(feature = "atualizador")]
+                if fechamento::reinicio_pedido() {
+                    instalar_pacote_na_saida(app_handle);
+                }
             }
             /* P2-10: o Sair/⌘Q do menu passa pelo `ExitRequested`, não pelo
                `CloseRequested` da janela — sem este braço, sair pelo menu
@@ -2919,7 +2956,7 @@ pub fn run() {
                         if !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) {
                             SAIDA_FORCADA.store(true, std::sync::atomic::Ordering::SeqCst);
                             diag!("[casca-janela] teto do flush estourou; saindo à força");
-                            handle.exit(0);
+                            fechamento::sair(&handle);
                         }
                     });
                 }

@@ -49,6 +49,32 @@ impl EsperaDoSave {
     }
 }
 
+/// O reinício do atualizador pediu a saída: ela salva e encerra como o Sair, e
+/// só no fim o app volta na versão nova (`update-host.cjs`, `app.quit()`).
+static REINICIAR: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn pedir_reinicio() {
+    REINICIAR.store(true, Ordering::SeqCst);
+}
+
+pub(crate) fn reinicio_pedido() -> bool {
+    REINICIAR.load(Ordering::SeqCst)
+}
+
+/// Sai de vez, com o save já concluído ou vencido. O `restart` do Tauri na
+/// thread principal pula os eventos de saída; o `request_restart` não.
+pub(crate) fn sair(app: &tauri::AppHandle) {
+    sair_com(reinicio_pedido(), || app.request_restart(), || app.exit(0));
+}
+
+fn sair_com(reiniciar: bool, reinicio: impl FnOnce(), saida: impl FnOnce()) {
+    if reiniciar {
+        reinicio();
+    } else {
+        saida();
+    }
+}
+
 pub(crate) static ESPERA: EsperaDoSave =
     EsperaDoSave::nova(Duration::from_millis(1500), Duration::from_millis(3000));
 
@@ -76,6 +102,17 @@ mod testes {
         let inicio = Instant::now();
         assert!(e.venceu(|| false));
         assert!(inicio.elapsed() >= Duration::from_millis(460));
+    }
+
+    #[test]
+    fn so_o_reinicio_pedido_volta_a_abrir() {
+        let destino = |pedido| {
+            let fim = std::cell::Cell::new("");
+            sair_com(pedido, || fim.set("reiniciou"), || fim.set("saiu"));
+            fim.get()
+        };
+        assert_eq!(destino(false), "saiu");
+        assert_eq!(destino(true), "reiniciou");
     }
 
     #[test]
