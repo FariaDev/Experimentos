@@ -321,10 +321,10 @@ function criarMateriaisLivres(sessoes, deps) {
         id: `materials/${gravado.name}`,
         name: gravado.name,
         path: gravado.path,
-        kind: 'pdf',
+        kind: 'generated',
         bytes: gravado.bytes,
         sha256: (await deps.sha256Hex(gerado.bytes)).toLowerCase(),
-        createdAt: deps.agoraIso(),
+        addedAt: deps.agoraIso(),
       };
       const draftId = typeof payload?.draftId === 'string' ? payload.draftId : '';
       try {

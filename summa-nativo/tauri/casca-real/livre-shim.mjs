@@ -235,7 +235,9 @@ function normalizarMaterialLivre(bruto, agora) {
     id: textoCurtoLivre(cru.id) && String(cru.id).length <= 128 ? cru.id : '',
     name: typeof cru.name === 'string' && cru.name.length > 0 && cru.name.length <= tetoNomeLivre() ? cru.name : '',
     path: typeof cru.path === 'string' && cru.path.length > 0 && !/[\u0000\r\n]/.test(cru.path) ? cru.path : '',
-    kind: cru.kind === 'generated' ? 'generated' : cru.kind === 'imported' ? 'imported' : '',
+    /* O porte gravou PDF gerado como 'pdf' até 22/12/2026: recusar aqui
+       descartava a sessão inteira ao reabrir o app. */
+    kind: cru.kind === 'generated' || cru.kind === 'pdf' ? 'generated' : cru.kind === 'imported' ? 'imported' : '',
     bytes: inteiroLivre(cru.bytes),
     sha256: typeof cru.sha256 === 'string' && RE_SHA256_LIVRE.test(cru.sha256) ? cru.sha256.toLowerCase() : '',
     addedAt: textoCurtoLivre(cru.addedAt) && String(cru.addedAt).length <= 64 ? cru.addedAt : agora(),

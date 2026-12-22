@@ -435,7 +435,10 @@ export function connectTabs(actions) {
   wireAddMenu();
   window.addEventListener('desk-tab-marked', (event) => {
     const {id} = /** @type {CustomEvent<{id: string}>} */ (event).detail ?? {id: ''};
-    if (isToolTab(id) && !strip.order.includes(id)) strip.order.push(id);
+    if (isToolTab(id) && !strip.order.includes(id)) {
+      strip.order.push(id);
+      save();
+    }
     paintTabs();
   });
   window.addEventListener('desk-support-changed', paintTabs);

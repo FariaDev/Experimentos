@@ -200,3 +200,19 @@ test('Livre: openDroppedPDF no segundo leitor mantém as outras abas e refaz o q
   assert.equal(solto.data.workspace.quadroOpen, 'act-velha');
   assert.equal(estado.free.sessions.s1.quadroOpen, 'act-velha');
 });
+
+test('Livre: a sessão com PDF gerado volta inteira ao reabrir o app', async () => {
+  const {desk, estadoAtual} = await subirCasca({sufixo: 'gerado-antes', estadoInicial: estadoLivreComTresLeitores()});
+  await desk.init();
+  assert.equal((await desk.freeSaveMaterial({title: 'Aula', markdown: '# Óptica'})).saved, true);
+  const gravado = estadoAtual();
+  for (const tipo of ['generated', 'pdf']) {
+    const estado = structuredClone(gravado);
+    estado.free.workspaces.s1.materials.find((/** @type {any} */ item) => item.name === 'Aula.pdf').kind = tipo;
+    const outra = await subirCasca({sufixo: `gerado-depois-${tipo}`, estadoInicial: estado});
+    const inicial = await outra.desk.init();
+    assert.equal(inicial.workspace?.sessionId, 's1', tipo);
+    assert.ok(inicial.workspace.materials.some((/** @type {any} */ item) => item.name === 'Aula.pdf'), tipo);
+  }
+  assert.equal(gravado.free.workspaces.s1.materials.at(-1).kind, 'generated');
+});
