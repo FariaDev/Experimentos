@@ -1486,7 +1486,7 @@ pub(crate) fn listar_pdfs_autorizados(
     Ok(pdfs)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_listar_pdfs(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,

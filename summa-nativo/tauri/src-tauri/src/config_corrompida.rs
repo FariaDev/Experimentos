@@ -115,6 +115,7 @@ pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
         ));
     }
     let guardar = |texto: String| -> Result<String, String> {
+        let texto = sem_substituto_solto(texto);
         /* O renderer lê com `JSON.parse`: o que ele não abre como objeto ele
            regravaria vazio. */
         if serde_json::from_str::<Map<String, Value>>(&texto).is_ok() {
@@ -127,12 +128,51 @@ pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
     };
     match crate::config::ler_bytes_com_retry(&caminho) {
         Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(erro) => {
-            marcar_sem_leitura(&chave);
-            Err(format!("estado.json: recebido erro de leitura ({erro}); esperado ler antes de gravar"))
-        }
+        Err(erro) => Err(format!("estado.json: recebido erro de leitura ({erro}); esperado ler antes de gravar")),
         Ok(bytes) => guardar(String::from_utf8(bytes).unwrap_or_default()),
     }
+}
+
+/// O estado que a janela principal abre. Sem conseguir lê-lo ela abre vazia, e
+/// gravar esse vazio apagaria o disco: os saves param até reabrir. Num save que
+/// não lê o anterior o estado bom está na memória: só aquele é recusado.
+pub(crate) fn estado_para_abrir(dir: &str) -> Result<String, String> {
+    estado_para_gravar(dir).inspect_err(|_| {
+        marcar_sem_leitura(&Path::new(dir).join("estado.json").to_string_lossy());
+    })
+}
+
+/// Um texto cortado no meio de um emoji sai do `JSON.stringify` como `\ud83d`
+/// sem par: o `JSON.parse` aceita, o serde recusa o arquivo inteiro. Vira o
+/// caractere de substituição.
+pub(crate) fn sem_substituto_solto(texto: String) -> String {
+    let unidade = |i: usize| -> Option<u16> {
+        if texto.get(i..i + 2)? != "\\u" {
+            return None;
+        }
+        u16::from_str_radix(texto.get(i + 2..i + 6)?, 16).ok()
+    };
+    let mut saida = String::new();
+    let (mut copiado, mut i) = (0, 0);
+    while let Some(passo) = texto[i..].find('\\') {
+        i += passo;
+        i += match unidade(i) {
+            Some(0xD800..=0xDBFF) if matches!(unidade(i + 6), Some(0xDC00..=0xDFFF)) => 12,
+            Some(0xD800..=0xDFFF) => {
+                saida.push_str(&texto[copiado..i]);
+                saida.push_str("\\ufffd");
+                copiado = i + 6;
+                6
+            }
+            /* A barra e o caractere escapado, que pode ser outra barra. */
+            _ => 1 + texto[i + 1..].chars().next().map_or(0, char::len_utf8),
+        };
+    }
+    if copiado == 0 {
+        return texto;
+    }
+    saida.push_str(&texto[copiado..]);
+    saida
 }
 
 fn hoje_utc() -> String {

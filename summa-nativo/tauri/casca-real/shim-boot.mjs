@@ -10837,9 +10837,13 @@ if (!ehLateralSoltado) {
   });
   /* Quem fecha a Mesa com o lateral solto o reencontra solto (`reopenDetachedSidechat`,
      que aqui não consegue criar a janela com `window.open`). */
+  let aoAbrir = true;
   window.addEventListener?.('desk-layout-ready', () => {
-    if (estadoEmMemoria.sidechatDetached === true && !lateralSoltaViva) void soltarLateralPorte();
-  }, {once: true});
+    /* Trocar de matéria reabre o painel (`beginCourse` não vê a janela solta). */
+    if (lateralSoltaViva) document.querySelector('#sidechat:not([hidden]) #sidechat-close')?.click();
+    else if (aoAbrir && estadoEmMemoria.sidechatDetached === true) void soltarLateralPorte();
+    aoAbrir = false;
+  });
   escutarEventoTauri('casca-sidechat-fechou', () => {
     lateralSoltaViva = false;
     /* Fechada junto com a Mesa: a preferência fica (`mainGone` do host fiel). */

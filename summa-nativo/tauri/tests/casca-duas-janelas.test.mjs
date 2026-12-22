@@ -269,11 +269,17 @@ test('fechar a Mesa com a lateral solta a traz solta na próxima abertura', asyn
   /** @type {Array<() => void>} */
   let prontos = [];
   alvo.addEventListener = (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { if (tipo === 'desk-layout-ready') prontos.push(fn); };
-  alvo.document = {addEventListener() {}, querySelector: () => null, querySelectorAll: () => []};
+  let painelAberto = false;
+  alvo.document = {addEventListener() {}, querySelectorAll: () => [], querySelector: (/** @type {string} */ seletor) => (
+    seletor === '#sidechat:not([hidden]) #sidechat-close' && painelAberto ? {click: () => { painelAberto = false; }} : null)};
   try {
     const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true});
     const principal = await mesa.abrir('principal', 'reabrir-1');
     await principal.usar(() => prontos.forEach((fn) => fn()));
+    assert.equal(contar(principal, 'casca_sidechat_soltar'), 1);
+    painelAberto = true;
+    await principal.usar(() => prontos.forEach((fn) => fn()));
+    assert.equal(painelAberto, false, 'trocar de matéria não deixa o chat nas duas janelas');
     assert.equal(contar(principal, 'casca_sidechat_soltar'), 1);
     await mesa.emitir('casca-save-flush', undefined);
     await mesa.emitir('casca-sidechat-fechou', undefined);

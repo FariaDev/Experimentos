@@ -1489,8 +1489,6 @@ export function criarLateral(deps) {
       }
     },
     sidechatSave: async (input = {}) => {
-      /* O rascunho segue no espelho local até a janela solta (ou a volta) salvar. */
-      if (cedido) throw Error('O chat lateral está na janela solta.');
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
@@ -1627,8 +1625,16 @@ export function criarLateral(deps) {
     },
   };
 
+  /* Com a conversa na janela solta, nada daqui cria nem grava: a cópia em
+     memória é velha. O rascunho segue no espelho local até a volta. */
+  const metodosDaPagina = /** @type {typeof metodos} */ (Object.fromEntries(Object.entries(metodos).map(([nome, metodo]) => [
+    nome, async (/** @type {any} */ input) => {
+      if (cedido) throw Error('O chat lateral está na janela solta.');
+      return metodo(input);
+    }])));
+
   return {
-    metodos,
+    metodos: metodosDaPagina,
     /** A conversa principal desta página. @returns {{path: string, courseId: string}} */
     escopo: () => {
       const {path, courseId} = deps.sessaoPrincipal();

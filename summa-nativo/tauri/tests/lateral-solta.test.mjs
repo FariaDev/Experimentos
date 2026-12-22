@@ -115,6 +115,12 @@ test('com a lateral solta, a principal não regrava a cópia velha e relê tudo 
   await principal.metodos.sidechatSave({id, draft: 'antes de soltar'}).catch(() => {});
   assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).draft, 'digitado na janela solta');
 
+  /* Trocar de matéria na principal reabre o painel dela; "Novo" lá criaria outro lateral e gravaria o índice velho. */
+  const indice = () => JSON.stringify([...disco].filter(([nome]) => !nome.includes(id)));
+  const antes = indice();
+  await assert.rejects(principal.metodos.sidechatOpen({refs: [], fresh: true}), /janela solta/);
+  assert.equal(indice(), antes);
+
   principal.retomar?.();
   assert.equal((await principal.metodos.sidechatOpen({refs: []})).draft, 'digitado na janela solta');
   await principal.metodos.sidechatSave({id, draft: 'de volta'});

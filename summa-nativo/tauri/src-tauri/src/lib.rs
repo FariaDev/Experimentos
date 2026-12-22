@@ -561,8 +561,9 @@ pub struct ConfigCasca {
 }
 
 #[tauri::command]
-async fn casca_config() -> Result<ConfigCasca, String> {
-    tauri::async_runtime::spawn_blocking(ler_config_casca).await.map_err(|e| e.to_string())
+async fn casca_config(webview: tauri::Webview) -> Result<ConfigCasca, String> {
+    let da_principal = webview.label() == "principal";
+    tauri::async_runtime::spawn_blocking(move || ler_config_casca(da_principal)).await.map_err(|e| e.to_string())
 }
 
 /// O `scheduleUpdateCheck` fiel roda em toda abertura de quem tem atualizador.
@@ -570,11 +571,12 @@ fn verifica_no_boot(com_atualizador: bool, prova: bool) -> bool {
     com_atualizador || prova
 }
 
-fn ler_config_casca() -> ConfigCasca {
+fn ler_config_casca(da_principal: bool) -> ConfigCasca {
     let dir = dir_casca();
     /* M3: o ilegível vai para a cópia antes de o renderer abrir vazio; leitura
        que falha bloqueia os saves desta execução. */
-    let estado_json = config_corrompida::estado_para_gravar(&dir)
+    let ler_estado = if da_principal { config_corrompida::estado_para_abrir } else { config_corrompida::estado_para_gravar };
+    let estado_json = ler_estado(&dir)
         .inspect_err(|erro| eprintln!("[estado] {erro}"))
         .ok()
         .filter(|texto| !texto.is_empty());
@@ -1411,6 +1413,7 @@ fn casca_gravar_estado(
     estado_json: String,
 ) -> Result<(), String> {
     crate::remetente::garantir_remetente(&webview, "casca_gravar_estado")?;
+    let estado_json = config_corrompida::sem_substituto_solto(estado_json);
     validar_estado_json(&estado_json)?;
     let dir = dir_casca();
     let caminho_estado = format!("{dir}/estado.json");
@@ -3476,7 +3479,7 @@ mod test_plataforma {
         assert_eq!(plataforma_node("linux"), "linux");
         assert_eq!(plataforma_node("freebsd"), "freebsd");
         assert_eq!(
-            ler_config_casca().platform,
+            ler_config_casca(true).platform,
             plataforma_node(std::env::consts::OS)
         );
     }

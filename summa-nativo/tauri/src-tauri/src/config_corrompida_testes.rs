@@ -141,5 +141,24 @@ fn m3_leitura_falha_nao_vira_copia_nem_libera_gravacao() {
     assert!(caminho.is_dir(), "nada é movido");
     fs::remove_dir(&caminho).unwrap();
     fs::write(&caminho, r#"{"free":{}}"#).unwrap();
-    assert!(estado_para_gravar(&dir).is_err(), "quem leu vazio segue sem gravar até reabrir");
+    assert!(estado_para_gravar(&dir).is_ok(), "a falha de um save não impede o seguinte");
+
+    fs::remove_file(&caminho).unwrap();
+    fs::create_dir(&caminho).unwrap();
+    assert!(estado_para_abrir(&dir).is_err());
+    fs::remove_dir(&caminho).unwrap();
+    fs::write(&caminho, r#"{"free":{}}"#).unwrap();
+    assert!(estado_para_gravar(&dir).is_err(), "quem abriu vazio segue sem gravar até reabrir");
+}
+
+#[test]
+fn estado_com_emoji_cortado_ao_meio_abre_e_grava() {
+    let (_tmp, dir) = pasta(None);
+    let caminho = Path::new(&dir).join("estado.json");
+    /* `b` é uma barra escapada seguida de texto, não um emoji cortado. */
+    let cru = r#"{"a":"fim \ud83d","b":"\\ud83d","c":"\ud83d\ude00 \ude00x","d":"ação \\"}"#;
+    fs::write(&caminho, cru).unwrap();
+    let lido: Value = serde_json::from_str(&estado_para_gravar(&dir).unwrap()).unwrap();
+    assert_eq!(lido, serde_json::json!({"a": "fim \u{fffd}", "b": "\\ud83d", "c": "\u{1f600} \u{fffd}x", "d": "ação \\"}));
+    assert!(caminho.exists(), "o original não é posto de lado");
 }
