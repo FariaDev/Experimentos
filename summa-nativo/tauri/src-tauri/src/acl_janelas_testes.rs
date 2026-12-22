@@ -7,6 +7,7 @@ use std::time::Duration;
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse};
 use tauri::test::{mock_builder, MockRuntime, INVOKE_KEY};
 use tauri::webview::{InvokeRequest, WebviewWindowBuilder};
+use tauri::Manager;
 
 include!("../comandos_app.rs");
 
@@ -34,13 +35,15 @@ impl Mesa {
 
     /// Os `comandos` que passam da ACL quando a janela `rotulo` os chama.
     fn alcanca(&self, rotulo: &str, origem: &str, comandos: &[&str]) -> Vec<String> {
-        let janela = crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
-            &self.app,
-            rotulo,
-            Default::default(),
-        ))
-        .build()
-        .expect("janela de teste");
+        let janela = self.app.get_webview_window(rotulo).unwrap_or_else(|| {
+            crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
+                &self.app,
+                rotulo,
+                Default::default(),
+            ))
+            .build()
+            .expect("janela de teste")
+        });
         self.chegaram.lock().unwrap().clear();
         for comando in comandos {
             let (envia, recebe) = mpsc::channel();
@@ -62,7 +65,6 @@ impl Mesa {
             let chegou = self.chegaram.lock().unwrap().iter().any(|c| c == comando);
             assert_eq!(aceito, chegou, "{comando} em {rotulo}");
         }
-        janela.destroy().expect("fechar janela de teste");
         std::mem::take(&mut *self.chegaram.lock().unwrap())
     }
 }
