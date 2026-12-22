@@ -32,7 +32,7 @@ function estadoCom(promotion = null) {
  * Boot real do shim com invoke falso que valida o contrato estrito dos
  * comandos da promoção (só token ou nenhum argumento; nunca caminho/plano).
  */
-async function subirBoot(sufixo, {estado, diarios = [], planos = [], legados = [], estadoRestaurado = null}) {
+async function subirBoot(sufixo, {estado, diarios = [], planos = [], legados = [], estadoRestaurado = null, recusaDoDesfazer = ''}) {
   let estadoJson = JSON.stringify(estado);
   let diariosAtuais = clonar(diarios);
   /** @type {Map<string, any>} */
@@ -95,6 +95,11 @@ async function subirBoot(sufixo, {estado, diarios = [], planos = [], legados = [
       return {estado: 'migrado'};
     },
     casca_livre_promover_desfazer: (args) => {
+      /* `conferir` só pergunta se as guardas deixariam desfazer. */
+      if (args.conferir) {
+        if (recusaDoDesfazer) throw new Error(recusaDoDesfazer);
+        return true;
+      }
       assert.deepEqual(Object.keys(args), ['token'], 'desfazer plano recebe só token');
       assert.equal(typeof args.token, 'string', 'desfazer recebe token do host');
       const plano = planosPorToken.get(args.token);
@@ -266,10 +271,36 @@ test('F6b boot: diário em applying continua desfazendo pelo diário e o plano d
     boot.invocacoes.filter(([comando]) => comando === 'casca_livre_promover_desfazer'
       || comando === 'casca_livre_promover_esquecer'),
     [
+      ['casca_livre_promover_desfazer', {token, conferir: true}],
       ['casca_livre_promover_desfazer', {token}],
       ['casca_livre_promover_esquecer', {token}],
     ],
   );
+});
+
+test('M10 boot: desfazer recusado não restaura o estado antigo a cada abertura', async () => {
+  const token = 'f2'.repeat(12);
+  const plano = {
+    status: 'committing', token, folderName: 'Fisica', folderPath: '/pai/Fisica', parentDir: '/pai',
+    stagingPath: `/pai/.mesa-free-staging-${token}`, materials: [], at: '2026-01-01T12:00:00.000Z',
+    courseId: '', courseName: '',
+  };
+  const atual = estadoCom(plano);
+  atual.draft = 'escrito depois da queda';
+  const backup = estadoCom(plano);
+  backup.draft = 'antes';
+  const boot = await subirBoot('recusa', {
+    estado: atual,
+    diarios: [{token, journal: {fase: 'applying', registro: {sessaoId: 's1', courseId: 'curso-1', plano}}}],
+    estadoRestaurado: backup,
+    planos: [{token, status: 'committing', palco: false, pasta: true}],
+    recusaDoDesfazer: 'a pasta de destino tem conteúdo inesperado; nada foi apagado',
+  });
+  const comandos = boot.invocacoes.map(([comando]) => comando);
+  assert.ok(!comandos.includes('casca_livre_diario_restaurar'), 'o estado de agora fica');
+  assert.ok(!comandos.includes('casca_livre_diario_concluir'), 'o diário fica para a próxima abertura');
+  assert.equal(boot.estadoGravado().draft, 'escrito depois da queda');
+  assert.ok(boot.logs.some(({msg}) => msg.includes(`rollback do diário ${token} incompleto (store): a pasta de destino tem conteúdo inesperado`)));
 });
 
 test('F6b contrato: shim e casca.html listam planos sem argumentos e recuperação só usa token', () => {

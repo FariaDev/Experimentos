@@ -65,12 +65,31 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     return await desfazerStoreEConcluir(token, sessaoId);
   }
 
+  /**
+   * M10: restaurar antes de um desfazer que o host vai recusar apagaria, a cada
+   * abertura, o que foi salvo desde a promoção.
+   * @param {string} token @param {string} sessaoId @param {boolean} legadoConfirmado
+   * @returns {Promise<string>} a recusa, ou vazio quando pode restaurar
+   */
+  async function recusaDoDesfazer(token, sessaoId, legadoConfirmado) {
+    let alvo = legadoConfirmado ? token : '';
+    try { alvo = store.exigirRegistro(sessaoId).promotion?.token || alvo; } catch { /* sem registro: vale o legado */ }
+    if (!alvo) return '';
+    try { await deps.conferirDesfazerPromocao?.(alvo); return ''; }
+    catch (erro) { return textoDoErro(erro); }
+  }
+
   /** @param {string} token @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
   async function desfazerNoBoot(token, registro) {
-    await deps.restaurarDiario(token);
-    await deps.recarregarEstadoRestaurado?.();
     const estadoLegado = legadoPorToken.get(token);
     const legadoConfirmado = estadoLegado === 'migrado' || estadoLegado === 'existente' || estadoLegado === 'invalido';
+    const recusa = await recusaDoDesfazer(token, registro.sessaoId, legadoConfirmado);
+    if (recusa) {
+      logarLivre(`rollback do diário ${token} incompleto (store): ${recusa}`);
+      return {token, sessionId: registro.sessaoId, action: 'rollback-failed'};
+    }
+    await deps.restaurarDiario(token);
+    await deps.recarregarEstadoRestaurado?.();
     const resultado = await desfazerStoreEConcluir(token, registro.sessaoId, legadoConfirmado);
     logarLivre(resultado.ok
       ? `promoção ${token} desfeita (${registro.sessaoId})`

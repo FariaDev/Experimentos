@@ -56,6 +56,7 @@ function criarRustFalso() {
       return {estado: 'existente'};
     },
     casca_livre_promover_desfazer: (args) => {
+      if (args.conferir) return true;
       assert.deepEqual(Object.keys(args), ['token'], 'desfazer recebe só token');
       assert.equal(args.token, TOKEN);
       return true;

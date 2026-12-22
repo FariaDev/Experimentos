@@ -3029,6 +3029,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   lerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_plano', {token}),
   commitPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_commit', {token}),
   desfazerPromocaoDisco: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token}),
+  conferirDesfazerPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token, conferir: true}),
   lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
   conferirPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_conferir', {token}),
   devolverPalcoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_devolver', {token}),

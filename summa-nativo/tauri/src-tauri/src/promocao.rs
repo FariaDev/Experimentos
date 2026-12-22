@@ -1549,20 +1549,27 @@ pub(crate) fn palco_guardado(plano: &PlanoPromocao) -> bool {
 
 /// O `removeStagingGuarded` fiel (`free-workspace-promotion.cjs:39-53`): só
 /// remove palco guardado; link sai sem tocar no destino dele.
-fn remover_palco_guardado(plano: &PlanoPromocao) -> Result<(), String> {
+/// As guardas do `remover_palco_guardado`: o que há no palco, se puder sair.
+fn conferir_palco_guardado(plano: &PlanoPromocao) -> Result<Option<std::fs::Metadata>, String> {
     if !palco_guardado(plano) {
         return Err("staging fora da pasta autorizada; nada foi apagado".to_string());
     }
+    let meta = lstat_ou_ausente(Path::new(&plano.staging_path))?;
+    if meta.as_ref().is_some_and(|m| !m.is_dir() && !m.file_type().is_symlink()) {
+        return Err("staging não é pasta; nada foi apagado".to_string());
+    }
+    Ok(meta)
+}
+
+fn remover_palco_guardado(plano: &PlanoPromocao) -> Result<(), String> {
     let palco = Path::new(&plano.staging_path);
-    let Some(meta) = lstat_ou_ausente(palco)? else {
+    let Some(meta) = conferir_palco_guardado(plano)? else {
         return Ok(());
     };
     let removido = if meta.file_type().is_symlink() {
         std::fs::remove_file(palco)
-    } else if meta.is_dir() {
-        std::fs::remove_dir_all(palco)
     } else {
-        return Err("staging não é pasta; nada foi apagado".to_string());
+        std::fs::remove_dir_all(palco)
     };
     removido.map_err(|erro| format!("apagar {} falhou: {erro}", palco.display()))
 }
@@ -1780,11 +1787,12 @@ pub fn casca_livre_promover_commit(
 /// `legado` (reconstruído de estado/journal antigo) NUNCA apaga a pasta de
 /// destino/material: só remove palco guardado dentro da raiz segura do host.
 /// Carrega o plano do host pelo token, é idempotente e não apaga o plano.
-fn desfazer_plano_em(dir_host: &Path, plano: &PlanoPromocao) -> Result<bool, String> {
+fn desfazer_plano_em(dir_host: &Path, plano: &PlanoPromocao, so_conferir: bool) -> Result<bool, String> {
     let comando = "casca_livre_promover_desfazer";
     if plano.legado {
         if !plano.staging_path.is_empty() {
             match staging_legado_seguro(dir_host, &plano.parent_dir, &plano.staging_path, &plano.token) {
+                Some(_) if so_conferir => {}
                 Some(caminho) => remover_palco_guardado_legado(&caminho, comando)?,
                 None => {
                     return Err(
@@ -1802,17 +1810,27 @@ fn desfazer_plano_em(dir_host: &Path, plano: &PlanoPromocao) -> Result<bool, Str
             if lstat_ou_ausente(pasta)?.is_some() {
                 let conferida = conferir_pasta_do_plano(plano)?;
                 verificar_pasta_promovida(&conferida, &plano.materiais)?;
-                std::fs::remove_dir_all(&conferida).map_err(|erro| {
-                    format!("apagar {} falhou: {erro}", conferida.display())
-                })?;
+                if !so_conferir {
+                    std::fs::remove_dir_all(&conferida).map_err(|erro| {
+                        format!("apagar {} falhou: {erro}", conferida.display())
+                    })?;
+                }
             }
         }
         if !plano.staging_path.is_empty() {
-            remover_palco_guardado(plano)?;
+            if so_conferir {
+                conferir_palco_guardado(plano)?;
+            } else {
+                remover_palco_guardado(plano)?;
+            }
         }
         return Ok(true);
     }
-    remover_palco_guardado(plano)?;
+    if so_conferir {
+        conferir_palco_guardado(plano)?;
+    } else {
+        remover_palco_guardado(plano)?;
+    }
     Ok(true)
 }
 
@@ -1862,7 +1880,7 @@ fn tentar_limpar_legado_em(
 pub(crate) fn desfazer_em(dir_host: &Path, token: &str) -> Result<bool, String> {
     let comando = "casca_livre_promover_desfazer";
     match ler_plano_host(dir_host, token, comando) {
-        Ok(plano) => desfazer_plano_em(dir_host, &plano),
+        Ok(plano) => desfazer_plano_em(dir_host, &plano, false),
         Err(erro) => {
             if tentar_limpar_legado_em(dir_host, token, comando)? {
                 Ok(true)
@@ -1873,16 +1891,29 @@ pub(crate) fn desfazer_em(dir_host: &Path, token: &str) -> Result<bool, String> 
     }
 }
 
+/// M10: as mesmas guardas do desfazer, sem apagar nada. Sem plano legível não há
+/// o que antecipar.
+pub(crate) fn conferir_desfazer_em(dir_host: &Path, token: &str) -> Result<(), String> {
+    match ler_plano_host(dir_host, token, "casca_livre_promover_desfazer") {
+        Ok(plano) => desfazer_plano_em(dir_host, &plano, true).map(drop),
+        Err(_) => Ok(()),
+    }
+}
+
 /// Desfaz a promoção do token carregando o plano do host.
 #[tauri::command]
 pub fn casca_livre_promover_desfazer(
     estado: tauri::State<'_, crate::EstadoConfig>,
     webview: tauri::Webview,
     token: String,
+    conferir: Option<bool>,
 ) -> Result<bool, String> {
     let comando = "casca_livre_promover_desfazer";
     crate::remetente::garantir_remetente(&webview, comando)?;
     let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
+    if conferir == Some(true) {
+        return conferir_desfazer_em(Path::new(&dir_host), &token).map(|()| true);
+    }
     desfazer_em(Path::new(&dir_host), &token)
 }
 
@@ -2258,6 +2289,14 @@ mod testes {
         let repetido = commit_em(&casca, &plano.token).unwrap();
         assert_eq!(repetido.status, "promoted");
         assert!(repetido.staging_path.is_empty());
+        /* M10: a conferência recusa o mesmo que o desfazer e não apaga nada. */
+        let estranho = pai.join("Calculo").join("nota.md");
+        std::fs::write(&estranho, "do aluno").unwrap();
+        let recusa = conferir_desfazer_em(&casca, &plano.token).unwrap_err();
+        assert!(recusa.contains("conteúdo inesperado"), "{recusa}");
+        std::fs::remove_file(&estranho).unwrap();
+        conferir_desfazer_em(&casca, &plano.token).unwrap();
+        assert!(pai.join("Calculo/materials/Aula.pdf").is_file(), "conferir não apaga");
         // Desfazer a promoção confirmada remove a pasta conferida e preserva o plano.
         desfazer_em(&casca, &plano.token).unwrap();
         assert!(!pai.join("Calculo").exists());

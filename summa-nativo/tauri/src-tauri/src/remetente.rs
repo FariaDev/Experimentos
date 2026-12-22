@@ -482,6 +482,7 @@ mod testes {
                     "estado: tauri::State<'_, crate::EstadoConfig>",
                     "webview: tauri::Webview",
                     "token: String",
+                    "conferir: Option<bool>",
                 ],
                 proibidos: proibidos(&[
                     "caminho",

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vo+1Eez+MX9T71VbUljlhXvY08I75z1oaJzcQ1lEH8s=' 'wasm-unsafe-eval' 'sha256-vo+1Eez+MX9T71VbUljlhXvY08I75z1oaJzcQ1lEH8s=' 'sha256-vo+1Eez+MX9T71VbUljlhXvY08I75z1oaJzcQ1lEH8s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hgSbUj8NuayZquMr4l07CkNiLH4cyxtkd9IstUjYAAo=' 'wasm-unsafe-eval' 'sha256-hgSbUj8NuayZquMr4l07CkNiLH4cyxtkd9IstUjYAAo=' 'sha256-hgSbUj8NuayZquMr4l07CkNiLH4cyxtkd9IstUjYAAo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -22973,12 +22973,31 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     return await desfazerStoreEConcluir(token, sessaoId);
   }
 
+  /**
+   * M10: restaurar antes de um desfazer que o host vai recusar apagaria, a cada
+   * abertura, o que foi salvo desde a promoção.
+   * @param {string} token @param {string} sessaoId @param {boolean} legadoConfirmado
+   * @returns {Promise<string>} a recusa, ou vazio quando pode restaurar
+   */
+  async function recusaDoDesfazer(token, sessaoId, legadoConfirmado) {
+    let alvo = legadoConfirmado ? token : '';
+    try { alvo = store.exigirRegistro(sessaoId).promotion?.token || alvo; } catch { /* sem registro: vale o legado */ }
+    if (!alvo) return '';
+    try { await deps.conferirDesfazerPromocao?.(alvo); return ''; }
+    catch (erro) { return textoDoErro(erro); }
+  }
+
   /** @param {string} token @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
   async function desfazerNoBoot(token, registro) {
-    await deps.restaurarDiario(token);
-    await deps.recarregarEstadoRestaurado?.();
     const estadoLegado = legadoPorToken.get(token);
     const legadoConfirmado = estadoLegado === 'migrado' || estadoLegado === 'existente' || estadoLegado === 'invalido';
+    const recusa = await recusaDoDesfazer(token, registro.sessaoId, legadoConfirmado);
+    if (recusa) {
+      logarLivre(`rollback do diário ${token} incompleto (store): ${recusa}`);
+      return {token, sessionId: registro.sessaoId, action: 'rollback-failed'};
+    }
+    await deps.restaurarDiario(token);
+    await deps.recarregarEstadoRestaurado?.();
     const resultado = await desfazerStoreEConcluir(token, registro.sessaoId, legadoConfirmado);
     logarLivre(resultado.ok
       ? `promoção ${token} desfeita (${registro.sessaoId})`
@@ -43632,6 +43651,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   lerPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_plano', {token}),
   commitPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_commit', {token}),
   desfazerPromocaoDisco: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token}),
+  conferirDesfazerPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_desfazer', {token, conferir: true}),
   lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
   conferirPlanoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_conferir', {token}),
   devolverPalcoPromocao: (/** @type {string} */ token) => invoke('casca_livre_promover_devolver', {token}),
