@@ -3,9 +3,9 @@
    (desk/tests/syntax-check.mjs): compila (sem executar) todo .mjs/.js/.cjs
    do porte com vm.Script/vm.SourceTextModule e falha no primeiro erro
    de parse. Escopo adaptado ao que o porte mantém: raiz, scripts/,
-   tests/, testes-fakes/, testes-janela/, updater-teste/, src/ (recursivo)
-   e os shims soltos de casca-real/ (a árvore casca-real/src é cópia fiel
-   coberta pelo verificador de fidelidade e pelo check do próprio fiel).
+   tests/, testes-fakes/, testes-janela/, updater-teste/, src/ (recursivo),
+   os shims soltos de casca-real/ e casca-real/src, que o redesenho muda e a
+   fidelidade não cobre mais por inteiro.
    Diferença consciente do fiel: sem workers — lá são ~1,5 mil arquivos
    e o custo era um `node --check` por arquivo; aqui o parse em processo
    cobre o escopo em menos de um segundo. `[raiz]` por argumento é a
@@ -45,6 +45,7 @@ function coletarArquivos() {
     {dir: path.join(RAIZ, 'updater-teste'), recursivo: false},
     {dir: path.join(RAIZ, 'src'), recursivo: true},
     {dir: path.join(RAIZ, 'casca-real'), recursivo: false},
+    {dir: path.join(RAIZ, 'casca-real', 'src'), recursivo: true},
   ];
   for (const {dir, recursivo} of escopo) {
     if (!fs.existsSync(dir)) continue;

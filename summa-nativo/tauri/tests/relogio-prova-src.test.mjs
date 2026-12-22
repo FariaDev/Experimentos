@@ -416,8 +416,8 @@ test('casca.html: o shim clássico sombreia Date real antes dos módulos embutid
   assert.match(shim, /^\/\/ @ts-check\nconst Date = globalThis\.Date;/, 'shim-boot.mjs também sombreia Date no import ESM (testes)');
 });
 
-test('verify:fidelidade continua 673 e casca-real/src intacto', () => {
+test('verify:fidelidade passa: casca-real/src só muda nos liberados do redesenho', () => {
   const resultado = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'verificar-fidelidade-renderer.mjs')], {encoding: 'utf8'});
   assert.equal(resultado.status, 0, resultado.stderr);
-  assert.match(resultado.stdout, /verify:fidelidade: ok — 673 arquivos conferem/);
+  assert.match(resultado.stdout, /verify:fidelidade: ok/);
 });
