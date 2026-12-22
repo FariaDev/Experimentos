@@ -1704,7 +1704,7 @@ fn preparar_exportacao_caderno(
 /// Exporta a página pelo CLI do Xournal++ sobre a cópia temporária do XML
 /// higienizado no host (`caderno_fundo`), nos mesmos moldes da 1.5.3: 120 DPI,
 /// prazo de 15 s com kill, stderr descartado. Devolve o PNG em base64.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_caderno_exportar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
