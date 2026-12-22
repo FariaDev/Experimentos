@@ -6423,17 +6423,17 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Mesclados com CI verde:** B `43a7a947`, A `c9688f39`, C `e961c20c`.
 - **Correções no app, mescladas:** D1 + parte do D3 (`0aa5304a`), CI builds `50928132156` verde e suíte do Mac ok (janela 17/17 na repetição com o Mac reservado; as duas anteriores falharam em `boot-eventos`).
 - **Também mescladas:** D2 + M5 (`e875c38b`), CI builds `50935523010` verde e suíte do Mac 17/17.
-- **Lote da noite (`t3/noite-1`):** entra com o CI verde e a suíte do Mac no topo exato. Corrige a segunda auditoria (`orq7/auditoria-fase-1-parte-2.md`) e a revisão dessas correções (`orq7/revisao-final-noite-1.md`):
+- **Lote da noite, mesclado (`36cca015`):** CI builds `50957676265` 6/6, instaladores `50954369199` 3/3 e suíte do Mac 17/17 em `a497df76` (depois dele só mudou código de teste). Corrige a segunda auditoria (`orq7/auditoria-fase-1-parte-2.md`) e a revisão dessas correções (`orq7/revisao-final-noite-1.md`):
   - G6/M6/B6/B7: a janela solta do chat lateral não grava o estado, não confirma o fechamento e não repete trabalho da principal; o que ela faz na principal vai por pedido com resposta (`lateral-solta-shim.mjs`, `casca_sidechat_*`). Trazer de volta não perde mensagens nem rascunho, e a janela reabre solta.
   - M7: o X fecha com a página travada (1,8 s no app; 4,5 s no máximo se ela estiver salvando). M8/B8: abertura recusada só mostra o aviso e sai. M11/B5: reiniciar pelo atualizador salva antes.
   - M9: backup, restauração, listagem de PDFs e exportação do caderno saem da thread da janela. M3/B3: estado e lojas ilegíveis vão para uma cópia. B1: o host escolhe o que o backup leva de fora. M10: promoção que não se desfaz não restaura mais o estado antigo a cada abertura.
-  - Provado no app em `orq7/provas-janela/provar.mjs`: fechar normal, página travada, duas janelas e config ilegível.
+  - Provado no app em `orq7/provas-janela/provar.mjs`: fechar normal, página travada, duas janelas, reabrir solta, "Mandar ao tutor", trazer de volta e config ilegível.
 - **Fica na fase 2** (`orq5/fase-2-diferencas.md`): soltar ou trazer o lateral com resposta em curso; cartões gravados pelas duas janelas no mesmo instante; comandos que gravam ainda na thread da janela.
 - **Auditoria (`orq7/auditoria-fase-1.md`):** 5 achados graves e 5 médios, conferidos no código; as 10 lacunas de IPC fecharam. Passam na frente da fila:
   - D1 (`t3/dados-boot`): restauração interrompida desfeita no boot (G1), estado sem teto de 1 MB (G2), backup automático no boot (G4), favoritos (M1) e impressão com a janela encoberta.
   - D2 (`t3/dados-2`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
   - D3: instância única (G5) e backup de matérias achadas no cofre (M4) foram com D1; a restauração de backup da 1.5.3 (M5, `802ad661`) vai com o D2.
-- **Próximo passo:** mesclar o lote da noite e o teste manual do Lucas.
+- **Próximo passo:** teste manual do Lucas (`DEVIN.md` §8) com `orq7/app/Summa-a497df76.app`. Só ele fecha geometria e configurações.
 - **Faltam além disso:** geometria e configurações dependem do teste do Lucas (`DEVIN.md` §8, passos 16, 24 e 25).
 - **Decisões do Lucas (21/12, noite):**
   - Merge de B, A e C autorizado, um por vez, com o CI verde no commit exato. Ele pediu para seguir as recomendações da orquestradora sem esperar por ele; os lotes de correção entram pelas mesmas condições, mais a suíte do Mac quando mexem no app.

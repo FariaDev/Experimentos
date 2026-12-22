@@ -733,6 +733,13 @@ anote qualquer desvio com foto curta.
     exercitou. Se a página não render ou o envio falhar, registre foto e
     o item L1020 volta a critério do Duet.
 
+27. **Chat lateral em outra janela:** abra o chat lateral, solte-o pelo
+    menu `···` e mande uma pergunta. Clique em "Mandar ao tutor" numa
+    resposta: ela cai como citação no campo da janela principal. Troque
+    de matéria na principal: a janela solta acompanha. Feche o app com
+    ela solta e reabra: ela volta solta. Traga-a de volta: a conversa
+    continua inteira.
+
 ## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch
