@@ -334,7 +334,7 @@ pub fn remarpear_fonte(valor: &str, de: &str, para: &str) -> Option<String> {
     Some(format!("{base}{sep_para}{}", resto.join(&sep_para.to_string())))
 }
 
-fn remarpear_runtime(valor: &Value, de: &str, para: &str) -> Value {
+pub(crate) fn remarpear_runtime(valor: &Value, de: &str, para: &str) -> Value {
     match valor {
         Value::String(s) => Value::String(remarpear_fonte(s, de, para).unwrap_or_else(|| s.clone())),
         Value::Array(itens) => {
@@ -1331,6 +1331,28 @@ fn preparar_internos(
     let mut externos: Vec<String> = Vec::new();
     let mut pulados: Vec<String> = Vec::new();
     let mut bytes: u64 = 0;
+    /* A 1.5.3 grava a versão do Node em `host.node`; o porte grava vazio. O
+       backup dela entra no layout do porte, o do porte fica como está. */
+    let da_153 = manifesto
+        .get("host")
+        .and_then(|h| h.get("node"))
+        .and_then(Value::as_str)
+        .is_some_and(|n| !n.is_empty());
+    let destino_de = |rel: &str| -> String {
+        if da_153 {
+            crate::migracao_coleta::mapear_relativo_runtime(Path::new(rel))
+                .to_string_lossy()
+                .replace('\\', "/")
+        } else {
+            rel.to_string()
+        }
+    };
+    let mapeados: HashSet<String> = entradas
+        .iter()
+        .filter_map(|e| e.get("path").and_then(Value::as_str))
+        .filter(|rel| destino_de(rel) != *rel)
+        .map(destino_de)
+        .collect();
     for entrada in &entradas {
         if entrada.get("stored").and_then(Value::as_bool) == Some(false) {
             continue;
@@ -1347,17 +1369,24 @@ fn preparar_internos(
             pulados.push(format!("{rel} ({motivo})"));
             continue;
         }
-        let alvo = crate::zipmin::join_under(runtime, rel)?;
         let fonte = crate::zipmin::join_under(&data_dir, rel)?;
         if !fonte.exists() {
             return Err(format!("prévia inconsistente: falta {rel}"));
         }
+        /* O nome da 1.5.3 vence um homônimo já no layout do porte. */
+        if mapeados.contains(rel) {
+            continue;
+        }
+        let origem_rel = rel;
+        let rel = destino_de(rel);
+        let rel = rel.as_str();
+        let alvo = crate::zipmin::join_under(runtime, rel)?;
         let staged = crate::zipmin::join_under(staging, rel)?;
         copiar_arquivo(&fonte, &staged)?;
         let (hash, _) = crate::zipmin::hash_arquivo(&staged)?;
         let esperado = entrada.get("sha256").and_then(Value::as_str).unwrap_or("");
         if hash != esperado {
-            return Err(format!("falha ao preparar {rel} (hash diferente)"));
+            return Err(format!("falha ao preparar {origem_rel} (hash diferente)"));
         }
         if !de.is_empty() && eh_relocatable(rel) {
             if let Some(bruto) = ler_json_tolerante(&staged, 64 * 1024 * 1024) {
@@ -1384,6 +1413,51 @@ fn preparar_internos(
             substituidos.push(rel.to_string());
         } else {
             criados.push(rel.to_string());
+        }
+    }
+    let mut lojas: Vec<String> = Vec::new();
+    let mut tem_desk = false;
+    let mut tem_rascunhos = false;
+    if da_153 {
+        tem_desk = staging.join("estado.json").is_file();
+        tem_rascunhos = ler_json_tolerante(&staging.join("pdf-drafts.json"), 64 * 1024 * 1024)
+            .is_some_and(|v| v.is_object());
+        let materias = ler_json_tolerante(&staging.join("external/mesa-config.json"), 64 * 1024 * 1024)
+            .map(|c| crate::config::materias_da_config(&c))
+            .unwrap_or_default();
+        let antigo = Path::new(&antigo_runtime);
+        let para = runtime.to_string_lossy();
+        let log = crate::migracao_lojas::converter_backup(crate::migracao_lojas::Origem {
+            pasta: staging,
+            destino: runtime,
+            mesa: antigo,
+            runtime: antigo,
+            remarpear: (!de.is_empty()).then_some((de.as_str(), para.as_ref())),
+            materias,
+        })?;
+        for linha in log {
+            crate::desklog::anexar(&para, "backup", &linha);
+        }
+        for rel in ["estado.json", "estudo/cards.json", "estudo/exam-rounds.json"] {
+            if !staging.join(rel).is_file() {
+                continue;
+            }
+            let alvo = crate::zipmin::join_under(runtime, rel)?;
+            if eh_link_simbolico(&alvo) {
+                preservados.push(json!({"path": rel, "reason": "link simbólico preservado (não restaurado)"}));
+                substituidos.retain(|r| r != rel);
+                criados.retain(|r| r != rel);
+                continue;
+            }
+            lojas.push(rel.to_string());
+            if substituidos.iter().chain(criados.iter()).any(|r| r == rel) {
+                continue;
+            }
+            if alvo.exists() {
+                substituidos.push(rel.to_string());
+            } else {
+                criados.push(rel.to_string());
+            }
         }
     }
     let registro = ler_json_tolerante(&dir.join(crate::copia::EXCLUDED_NAME), 64 * 1024 * 1024);
@@ -1570,6 +1644,7 @@ fn preparar_internos(
             }))
             .collect::<Vec<_>>(),
         "materialsChanges": mudancas_material,
+        "converted": {"stores": lojas, "desk": tem_desk, "drafts": tem_rascunhos},
         "warnings": avisos,
         "relocation": {"from": de, "to": runtime.to_string_lossy(), "files": realocados, "stale": velhos.iter().cloned().collect::<Vec<_>>()},
     });
@@ -1945,6 +2020,15 @@ fn aplicar_passos(
                 "to": grupo.get("to").cloned().unwrap_or(Value::Null),
             }));
         }
+    }
+    if let Some(convertidas) = plano.get("converted") {
+        crate::migracao_lojas::completar_com_atual(
+            runtime,
+            staging,
+            &lista_de(convertidas, "stores"),
+            convertidas.get("desk").and_then(Value::as_bool) == Some(true),
+            convertidas.get("drafts").and_then(Value::as_bool) == Some(true),
+        )?;
     }
     let mut escritos: Vec<String> = Vec::new();
     for rel in substituidos.iter().chain(criados.iter()) {

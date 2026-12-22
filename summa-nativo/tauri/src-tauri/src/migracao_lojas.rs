@@ -22,7 +22,25 @@ use crate::migracao_reescrita::{reescrever_caminho, reescrever_valor, RaizesRees
 /// passada ressuscitaria o que o usuário apagou depois.
 const MARCA: &str = "conversao-lojas-153.json";
 
+/// De onde sai uma conversão e para onde os caminhos passam a apontar.
+pub(crate) struct Origem<'a> {
+    /// Onde estão as lojas cruas da 1.5.3 e onde saem as convertidas.
+    pub pasta: &'a Path,
+    /// A pasta de dados do porte, para onde os caminhos passam a apontar.
+    pub destino: &'a Path,
+    pub mesa: &'a Path,
+    pub runtime: &'a Path,
+    /// Prefixo de um backup feito noutra máquina ou pasta (`de`, `para`).
+    pub remarpear: Option<(&'a str, &'a str)>,
+    /// Matérias que `destino` não conhece (as da config do backup).
+    pub materias: Vec<String>,
+}
+
 struct Conversao<'a> {
+    pasta: &'a Path,
+    remarpear: Option<(&'a str, &'a str)>,
+    materias: Vec<String>,
+    gravacao_falhou: Option<String>,
     destino: &'a Path,
     runtime: &'a Path,
     raizes: RaizesReescrita,
@@ -77,7 +95,7 @@ fn sha1_hex(texto: &str) -> String {
 }
 
 /// Objeto JSON de `caminho`: `Ok(None)` sem arquivo, `Err` ilegível.
-fn ler_objeto(caminho: &Path) -> Result<Option<Map<String, Value>>, String> {
+pub(crate) fn ler_objeto(caminho: &Path) -> Result<Option<Map<String, Value>>, String> {
     let bytes = match crate::config::ler_bytes_com_retry(caminho) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -108,6 +126,13 @@ fn jsons(pasta: &Path) -> impl Iterator<Item = PathBuf> {
 }
 
 impl Conversao<'_> {
+    fn reescrever(&self, valor: &mut Value) {
+        if let Some((de, para)) = self.remarpear {
+            *valor = crate::restauracao::remarpear_runtime(valor, de, para);
+        }
+        reescrever_valor(valor, &self.raizes, self.destino);
+    }
+
     fn pular(&mut self, o_que: &str, motivo: &str) {
         self.log.push(format!("{o_que} não convertido ({motivo}); original preservado"));
     }
@@ -117,12 +142,13 @@ impl Conversao<'_> {
         if let Err(erro) = crate::config::gravar_atomico(caminho, texto.as_bytes()) {
             self.falhou = true;
             self.log.push(format!("gravação da conversão falhou: {erro}"));
+            self.gravacao_falhou = Some(erro);
         }
     }
 
     /// A loja de `estudo/` do porte, ou `None` (já logado) se ilegível.
     fn loja(&mut self, nome: &str) -> Option<Map<String, Value>> {
-        match ler_objeto(&self.destino.join("estudo").join(nome)) {
+        match ler_objeto(&self.pasta.join("estudo").join(nome)) {
             Ok(loja) => Some(loja.unwrap_or_default()),
             Err(motivo) => {
                 self.falhou = true;
@@ -133,7 +159,7 @@ impl Conversao<'_> {
     }
 
     fn cartoes(&mut self) {
-        let arquivos: Vec<PathBuf> = jsons(&self.destino.join("cards")).collect();
+        let arquivos: Vec<PathBuf> = jsons(&self.pasta.join("cards")).collect();
         if arquivos.is_empty() {
             return;
         }
@@ -144,7 +170,7 @@ impl Conversao<'_> {
             let rotulo = format!("cards/{}", nome_de(&arquivo));
             let lido = ler_objeto(&arquivo).and_then(|o| {
                 let mut valor = Value::Object(o.unwrap_or_default());
-                reescrever_valor(&mut valor, &self.raizes, self.destino);
+                self.reescrever(&mut valor);
                 let sessao = valor.get("session").and_then(Value::as_str).unwrap_or("").to_string();
                 match (valor.get("schemaVersion").and_then(Value::as_u64), valor.get("cards")) {
                     (Some(1), Some(Value::Array(cartoes))) if !sessao.is_empty() => {
@@ -194,7 +220,7 @@ impl Conversao<'_> {
             mudou = true;
         }
         if mudou {
-            self.gravar(&self.destino.join("estudo/cards.json"), &loja);
+            self.gravar(&self.pasta.join("estudo/cards.json"), &loja);
         }
     }
 
@@ -216,13 +242,18 @@ impl Conversao<'_> {
         }
         let mut saida = BTreeSet::new();
         estado.values().for_each(|v| citadas(v, &mut saida));
-        saida.extend(jsons(&self.destino.join("conversations")).map(|p| p.to_string_lossy().into_owned()));
+        /* Na restauração as conversas podem estar só no staging: valem pelo
+           caminho que terão no destino. */
+        let destino = self.destino.join("conversations");
+        for pasta in [self.pasta.join("conversations"), destino.clone()] {
+            saida.extend(jsons(&pasta).map(|p| destino.join(nome_de(&p)).to_string_lossy().into_owned()));
+        }
         saida
     }
 
     /// O nome do arquivo da rodada é um hash: refaz o par matéria × conversa.
     fn rodadas(&mut self, estado: &Map<String, Value>) {
-        let arquivos: Vec<PathBuf> = jsons(&self.destino.join("exam-rounds")).collect();
+        let arquivos: Vec<PathBuf> = jsons(&self.pasta.join("exam-rounds")).collect();
         if arquivos.is_empty() {
             return;
         }
@@ -238,6 +269,7 @@ impl Conversao<'_> {
         }
         materias.extend(estado.get("courseId").and_then(Value::as_str).map(str::to_string));
         materias.insert("mesa-free".to_string());
+        materias.extend(self.materias.iter().cloned());
         let conversas = self.conversas(estado);
         let mut mudou = false;
         for arquivo in arquivos {
@@ -245,7 +277,7 @@ impl Conversao<'_> {
             let registro = match ler_objeto(&arquivo) {
                 Ok(Some(o)) if o.get("phase").is_some_and(Value::is_string) => {
                     let mut valor = Value::Object(o);
-                    reescrever_valor(&mut valor, &self.raizes, self.destino);
+                    self.reescrever(&mut valor);
                     valor
                 }
                 Ok(_) => {
@@ -286,12 +318,12 @@ impl Conversao<'_> {
             }
         }
         if mudou {
-            self.gravar(&self.destino.join("estudo/exam-rounds.json"), &mapa);
+            self.gravar(&self.pasta.join("estudo/exam-rounds.json"), &mapa);
         }
     }
 
     fn rascunhos(&mut self, estado: &mut Map<String, Value>) -> bool {
-        let loja = match ler_objeto(&self.destino.join("pdf-drafts.json")) {
+        let loja = match ler_objeto(&self.pasta.join("pdf-drafts.json")) {
             Ok(Some(loja)) => loja,
             Ok(None) => return false,
             Err(motivo) => {
@@ -309,19 +341,7 @@ impl Conversao<'_> {
                 self.pular(&format!("rascunho {chave} de pdf-drafts.json"), "forma inesperada");
                 continue;
             };
-            /* `path.relative(runtime, sessão)` desfeito contra o runtime antigo. */
-            let mut absoluto = self.runtime.to_path_buf();
-            for parte in Path::new(&relativo).components() {
-                match parte {
-                    std::path::Component::ParentDir => {
-                        absoluto.pop();
-                    }
-                    std::path::Component::CurDir => {}
-                    outra => absoluto.push(outra),
-                }
-            }
-            let absoluto = absoluto.to_string_lossy().into_owned();
-            let conversa = reescrever_caminho(&absoluto, &self.raizes, self.destino).unwrap_or(absoluto);
+            let conversa = self.conversa_do_rascunho(&relativo);
             let nova = serde_json::to_string(&[materia, conversa]).unwrap_or_default();
             drafts.entry(nova).or_insert(rascunho);
         }
@@ -332,11 +352,37 @@ impl Conversao<'_> {
         true
     }
 
+    /// `path.relative(runtime, sessão)` desfeito: dentro do runtime vale o
+    /// mesmo relativo no destino; fora, resolve contra o runtime antigo.
+    fn conversa_do_rascunho(&self, relativo: &str) -> String {
+        let windows = self.runtime.to_string_lossy().contains('\\');
+        let relativo = if windows { relativo.replace('\\', "/") } else { relativo.to_string() };
+        let relativo = Path::new(&relativo);
+        let dentro = relativo.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+        if dentro {
+            let mut saida = self.destino.to_path_buf();
+            saida.extend(relativo.components());
+            return saida.to_string_lossy().into_owned();
+        }
+        let mut absoluto = self.runtime.to_path_buf();
+        for parte in relativo.components() {
+            match parte {
+                std::path::Component::ParentDir => {
+                    absoluto.pop();
+                }
+                std::path::Component::CurDir => {}
+                outra => absoluto.push(outra),
+            }
+        }
+        let absoluto = absoluto.to_string_lossy().into_owned();
+        reescrever_caminho(&absoluto, &self.raizes, self.destino).unwrap_or(absoluto)
+    }
+
     fn livres(&mut self, estado: &mut Map<String, Value>) -> bool {
         let mut free = estado.get("free").and_then(Value::as_object).cloned().unwrap_or_default();
         let mut workspaces = free.get("workspaces").and_then(Value::as_object).cloned().unwrap_or_default();
         let antes = workspaces.len();
-        for pasta in entradas(&self.destino.join("free")) {
+        for pasta in entradas(&self.pasta.join("free")) {
             let id = nome_de(&pasta);
             if workspaces.contains_key(&id) {
                 continue;
@@ -348,7 +394,7 @@ impl Conversao<'_> {
                         && o.get("title").is_some_and(Value::is_string) =>
                 {
                     let mut valor = Value::Object(o);
-                    reescrever_valor(&mut valor, &self.raizes, self.destino);
+                    self.reescrever(&mut valor);
                     workspaces.insert(id, valor);
                 }
                 Ok(Some(_)) => self.pular(&rotulo, "forma inesperada"),
@@ -365,19 +411,21 @@ impl Conversao<'_> {
     }
 }
 
-/// Converte as lojas copiadas em `destino`, reescrevendo os caminhos da
-/// pasta antiga (`mesa`/`runtime`). Devolve as linhas de log e se tudo que
-/// devia ser gravado foi gravado.
-pub(crate) fn converter(destino: &Path, mesa: &Path, runtime: &Path) -> (Vec<String>, bool) {
+/// Converte as lojas cruas de `origem.pasta`.
+fn rodar(origem: Origem<'_>) -> Conversao<'_> {
     let mut c = Conversao {
-        destino,
-        runtime,
-        raizes: RaizesReescrita::preparar(mesa, runtime),
+        pasta: origem.pasta,
+        destino: origem.destino,
+        runtime: origem.runtime,
+        raizes: RaizesReescrita::preparar(origem.mesa, origem.runtime),
+        remarpear: origem.remarpear,
+        materias: origem.materias,
+        gravacao_falhou: None,
         log: Vec::new(),
         falhou: false,
     };
     c.cartoes();
-    let caminho_estado = destino.join("estado.json");
+    let caminho_estado = c.pasta.join("estado.json");
     match ler_objeto(&caminho_estado) {
         Ok(lido) => {
             let mut estado = lido.unwrap_or_default();
@@ -394,7 +442,97 @@ pub(crate) fn converter(destino: &Path, mesa: &Path, runtime: &Path) -> (Vec<Str
             c.pular("rodadas, rascunhos e sessões livres (estado.json)", &motivo);
         }
     }
+    c
+}
+
+/// Converte as lojas copiadas em `destino`, reescrevendo os caminhos da
+/// pasta antiga (`mesa`/`runtime`). Devolve as linhas de log e se tudo que
+/// devia ser gravado foi gravado.
+pub(crate) fn converter(destino: &Path, mesa: &Path, runtime: &Path) -> (Vec<String>, bool) {
+    let c = rodar(Origem {
+        pasta: destino, destino, mesa, runtime, remarpear: None, materias: Vec::new(),
+    });
     (c.log, !c.falhou)
+}
+
+/// A conversão sobre o staging de um backup da 1.5.3: saem só os dados do
+/// backup. Falha de gravação é erro; entrada ilegível vira linha de log.
+pub(crate) fn converter_backup(origem: Origem<'_>) -> Result<Vec<String>, String> {
+    let c = rodar(origem);
+    match c.gravacao_falhou {
+        Some(erro) => Err(format!("falha ao preparar a restauração: {erro}")),
+        None => Ok(c.log),
+    }
+}
+
+/// O que o porte junta num arquivo só e a 1.5.3 guarda em vários: antes de
+/// aplicar, o staging (que vence) recebe do atual o que o backup não traz —
+/// o que a 1.5.3 deixaria no disco.
+pub(crate) fn completar_com_atual(
+    runtime: &Path, staging: &Path, lojas: &[String], tem_desk: bool, tem_rascunhos: bool,
+) -> Result<(), String> {
+    for rel in lojas {
+        let staged = staging.join(rel);
+        let Ok(Some(mut backup)) = ler_objeto(&staged) else { continue };
+        let atual = ler_objeto(&runtime.join(rel));
+        let saida = match rel.as_str() {
+            "estado.json" if !tem_desk => {
+                let mut base = atual
+                    .map_err(|e| format!("estado.json atual ilegível ({e}); nada foi restaurado"))?
+                    .unwrap_or_default();
+                if tem_rascunhos {
+                    base.insert("pdfDrafts".into(), backup.remove("pdfDrafts").unwrap_or_else(|| Value::Object(Map::new())));
+                }
+                if let Some(novos) = backup.get("free").and_then(|f| f.get("workspaces")).and_then(Value::as_object) {
+                    let mut free = base.get("free").and_then(Value::as_object).cloned().unwrap_or_default();
+                    let mut todos = free.get("workspaces").and_then(Value::as_object).cloned().unwrap_or_default();
+                    todos.extend(novos.clone());
+                    free.insert("workspaces".into(), Value::Object(todos));
+                    base.insert("free".into(), Value::Object(free));
+                }
+                base
+            }
+            "estado.json" => {
+                let atual = atual.ok().flatten().unwrap_or_default();
+                if let Some(rascunhos) = atual.get("pdfDrafts").filter(|_| !tem_rascunhos) {
+                    backup.insert("pdfDrafts".into(), rascunhos.clone());
+                }
+                if let Some(atuais) = atual.get("free").and_then(|f| f.get("workspaces")).and_then(Value::as_object) {
+                    let mut free = backup.get("free").and_then(Value::as_object).cloned().unwrap_or_default();
+                    let mut todos = atuais.clone();
+                    if let Some(novos) = free.get("workspaces").and_then(Value::as_object) {
+                        todos.extend(novos.clone());
+                    }
+                    free.insert("workspaces".into(), Value::Object(todos));
+                    backup.insert("free".into(), Value::Object(free));
+                }
+                backup
+            }
+            "estudo/cards.json" => {
+                let atual = atual.ok().flatten().unwrap_or_default();
+                if let Some(atuais) = atual.get("sessions").and_then(Value::as_object) {
+                    let mut todas = atuais.clone();
+                    if let Some(novas) = backup.get("sessions").and_then(Value::as_object) {
+                        todas.extend(novas.clone());
+                    }
+                    backup.insert("sessions".into(), Value::Object(todas));
+                }
+                backup
+            }
+            "estudo/exam-rounds.json" => {
+                let mut todas = atual.ok().flatten().unwrap_or_default();
+                if todas.get("phase").is_some_and(Value::is_string) {
+                    todas = Map::from_iter([(String::new(), Value::Object(todas))]);
+                }
+                todas.extend(backup);
+                todas
+            }
+            _ => continue,
+        };
+        let texto = serde_json::to_string(&saida).unwrap_or_default();
+        crate::config::gravar_atomico(&staged, texto.as_bytes())?;
+    }
+    Ok(())
 }
 
 /// A conversão da primeira abertura, também para quem migrou com um porte
