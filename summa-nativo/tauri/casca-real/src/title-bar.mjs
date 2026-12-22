@@ -9,7 +9,10 @@ import {icon} from '../icons.mjs';
 const TOP_BARS = [
   {selector: '#mini-head', when: body => body.classList.contains('mini-mode')},
   {selector: '.setup-bar', when: body => body.hasAttribute('data-first-run')},
-  {selector: 'body>header', when: () => true},
+  /* A última faixa até a borda direita: o cabeçalho do tutor ou, sem ele ao
+     lado (recolhido ou janela estreita), a tira de abas. */
+  {selector: '.chat-head', when: (body, win) => !body.classList.contains('chat-collapsed') && (body.classList.contains('chat-full') || win.innerWidth > 900)},
+  {selector: '#tabs', when: () => true},
 ];
 /* Largura dos três botões do Windows; vale até o `windowControlsOverlay` dizer a real. */
 const FALLBACK_RESERVE = 138;
@@ -30,11 +33,11 @@ export function cssColorToHex(value) {
  * A faixa do topo à vista agora.
  * @param {Document} doc
  * @returns {HTMLElement|null}
- * @example topBarOf(document); // <header> fora do mini e da primeira abertura
+ * @example topBarOf(document); // a faixa que encosta na borda direita
  */
 export function topBarOf(doc) {
   for (const bar of TOP_BARS) {
-    if (!bar.when(doc.body)) continue;
+    if (!bar.when(doc.body, doc.defaultView)) continue;
     const el = /** @type {HTMLElement|null} */ (doc.querySelector(bar.selector));
     if (el && el.offsetHeight > 0) return el;
   }

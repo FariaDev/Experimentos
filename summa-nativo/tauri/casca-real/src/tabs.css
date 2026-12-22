@@ -1,13 +1,13 @@
 /* A tira de abas e a folha (redesenho, fatia 4): `#tabs` em cima, `#stage`
    embaixo. A aba aberta tem o fundo da folha e a faixa na cor da matéria; ela e
    a folha se leem como uma peça só. */
-#references{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--bg);container:folha/inline-size}
-#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:0 6px 0 14px}
+#references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
+#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:0 6px 0 14px;background:var(--bg)}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
 #tabs-list::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
 .tab:hover{color:var(--fg);background:var(--hover)}
-.tab.on{background:var(--surface);color:var(--fg);border-color:var(--border)}
+.tab.on{background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
 .tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
 .tab-open{height:100%;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
 .tab.on .tab-open{font-weight:600}
@@ -34,7 +34,7 @@
 @container folha (max-width:560px){
  .tab-tool:not(.on) .tab-open>span,.tab-tool:not(.on)>.tab-close{display:none}
 }
-#stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface)}
+#stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
 /* Os leitores continuam montados, na largura certa, atrás de qualquer ferramenta. */
 #references:is(.ggb,.review) #pdf-grid,#stage.panel>#pdf-grid,#stage:has(>#livros-shelf:not([hidden]))>#pdf-grid{visibility:hidden;position:absolute;inset:0}
 #references:is(.ggb,.review) .pdf-divider,#stage.panel .pdf-divider{display:none}

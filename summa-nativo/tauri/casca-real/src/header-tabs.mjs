@@ -10,9 +10,7 @@ import {t,LANGUAGE_EVENT} from './ui-text.mjs';
 import {initTitleBar} from './title-bar.mjs';
 import {renderTutorMenus} from './tutor/tutor-header.mjs';
 import {initStudyPlanView} from './study/study-plan-view.mjs';
-import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 import {setChatFull} from './chat/chat-full.mjs';
-import {translatedPanelToggle} from './settings/layout-settings.mjs';
 import {courseTabsOnly,tabShown,toolTabsFacts} from './tab-choice.mjs';
 import {FREE_COURSE_ID} from './study/free-names.mjs';
 import {tempoMark} from './startup-marks.mjs';
@@ -36,11 +34,6 @@ function toCoreCourses(courses){
   out={$:'Con',head:{$:'Tab',id:String(c.id??''),name:String(c.name??'')},tail:out};
  }
  return out;
-}
-function menuFactsOf(){
- const desk=S.appConfig.desk||{};
- const panels=Array.isArray(desk.panels)?desk.panels:[];
- return {$:'MenuFacts',twoPanels:panels.length>1,toggle:translatedPanelToggle(String(panels[1]?.toggle||'')),refVisible:!!S.refVisible,xournal:xournalMenuAvailable(S.appConfig),win32:S.appConfig.platform==='win32',hasXournalPath:!!S.appConfig.xournalPath};
 }
 const LIVROS_TAB_ID='/livros';
 const tabsHandlers={SelectCourse:e=>selectTab(e.currentTarget.dataset.id),OpenGeoGebra:()=>selectTab('geogebra'),OpenReview:()=>selectTab('review'),OpenLivros:()=>selectTab(LIVROS_TAB_ID),NewCourse:()=>headerActions.openSettings()};
@@ -122,6 +115,36 @@ function drawSubjects(root){
   if(figure&&!button.querySelector('.subject-fig'))(button.querySelector(':scope>span')??button.firstChild)?.before(figure);
  }
 }
+/* A lateral lê na ordem do design: ferramentas, "Matérias", as matérias, a
+   Livre e o +. O núcleo diz quais existem e qual está aberta; aqui só a ordem.
+   O Plano é nó do index (o `study-plan-view.mjs` o pinta) e entra no lugar. */
+const planRow=$('#study-plan-menu');
+function arrangeSide(box){
+ const pick=id=>box.querySelector(`button[data-id="${id}"]`);
+ const review=pick('review'),free=pick(FREE_COURSE_ID),fresh=$('#new-tab'),title=document.createElement('span');
+ title.className='side-title';title.textContent=t('chrome.courses');
+ if(review){
+  const count=review.querySelector('#review-count'),name=document.createElement('span');
+  name.textContent=t('tabs.review');
+  review.replaceChildren(name,...(count?[count]:[]));review.insertAdjacentHTML('afterbegin',icon('book'));
+ }
+ if(free){const name=document.createElement('span');name.textContent=free.textContent;free.replaceChildren(name);free.insertAdjacentHTML('afterbegin',icon('pencil'));}
+ if(fresh){fresh.innerHTML=icon('plus');const name=document.createElement('span');name.textContent=t('nav.newCourse');fresh.append(name);}
+ box.querySelector('.tab-sep')?.remove();
+ box.prepend(...[review,pick('geogebra'),pick(LIVROS_TAB_ID),planRow,title].filter(node=>!!node));
+ box.append(...[free,fresh].filter(node=>!!node));
+ planRow?.querySelector('button')?.classList.toggle('active',S.stagePanel==='plan');
+ for(const button of box.querySelectorAll('button')){
+  button.classList.add('side-row');
+  const course=tabsCourses.find(c=>c?.id===button.dataset.id);
+  const here=!!course&&course.id===S.currentCourseId;
+  button.classList.toggle('here',here);
+  if(here)button.setAttribute('aria-current','true');
+  if(course&&!button.querySelector('span')){const name=document.createElement('span');name.textContent=button.textContent.trim();button.replaceChildren(...button.querySelectorAll('.subject-fig'),name);}
+  if(course&&!button.querySelector('.icon,.subject-fig')){const mark=document.createElement('span');mark.className='subject-initial';mark.textContent=button.textContent.trim().slice(0,1).toUpperCase();button.prepend(mark);}
+  if(!button.title)button.title=button.querySelector('span:not(.subject-initial)')?.textContent||'';
+ }
+}
 function renderTabsView(){
  paintSubject(document.documentElement,tabsCourses.find(c=>c?.id===S.currentCourseId));
  const box=$('#course-tabs');if(!box)return;
@@ -133,9 +156,9 @@ function renderTabsView(){
  renderChildren(box,tabsCore.courseTabsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,busy,String(renderedReviewCount),toolTabsFacts(S.appConfig.desk,t('free.tab'))),tabsHandlers);
  iconize(box);
  drawSubjects(box);
+ arrangeSide(box);
  if(focused){const again=box.querySelector(`button[data-id="${CSS.escape(focused)}"]`);if(again&&!again.disabled&&document.activeElement!==again)again.focus();}
- renderCourseMenu();
- fitTabs();
+ window.dispatchEvent(new Event('desk-courses-painted'));
 }
 /** Fecha a estante ao abrir outra superfície de estudo. @example closeLivrosTab(); */
 export function closeLivrosTab(){
@@ -143,64 +166,16 @@ export function closeLivrosTab(){
  fecharEstante();
  renderTabsView();
 }
-/* Janela estreita: o seletor único (`#course-menu`) lista as matérias e a
-   barra mostra só ele, o "+" e as ferramentas (Caderno, GeoGebra, Livros e
-   Livre, #326). O `tabs-compact` do
-   header liga em janela estreita ou quando as abas de matéria não cabem na
-   linha; é medido na janela e re-medido a cada mudança de tamanho ou de
-   conteúdo. */
-function renderCourseMenu(){
- const pop=$('#course-pop'),label=$('#course-menu-label');
- if(!pop)return;
- renderChildren(pop,tabsCore.courseMenuItemsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,tabsLocked()),tabsHandlers);
- iconize(pop);
- labelCourseOptions(pop);
- drawSubjects(pop);
- /* #618: com o lugar atual na Livre, o cabeçalho esconde a aba homônima no
-    modo compacto (o CSS decide; aqui só o fato entra na barra). */
- document.querySelector('header')?.classList.toggle('free-current',S.currentCourseId===FREE_COURSE_ID);
- const current=tabsCourses.find(c=>c?.id===S.currentCourseId);
- const courseName=String(current?.name||current?.id||t('tabs.course'));
- const triggerFigure=subjectFigure(current);
- label?.parentElement?.querySelector('.subject-fig')?.remove();
- if(label&&triggerFigure)label.before(triggerFigure);
- if(label&&label.textContent!==courseName){
-  label.textContent=courseName;
-  const trigger=label.parentElement;
-  if(trigger&&!trigger.querySelector('.icon'))trigger.insertAdjacentHTML('beforeend',icon('chevronDown'));
- }
-}
-/* Nome longo de matéria corta com reticências dentro do seletor (só um
-   <span> encolhe no flex do botão; a opção sem o check vinha como texto solto)
-   e aparece inteiro na dica; a dica do núcleo (opção travada, #42) prevalece. */
-function labelCourseOptions(pop){
- for(const item of pop.querySelectorAll('button[data-id]')){
-  const name=item.textContent.trim();
-  if(!item.querySelector('span')){const text=document.createElement('span');text.textContent=name;item.replaceChildren(text);}
-  if(!item.title)item.title=name;
- }
-}
-const TABS_COMPACT_MAX=1100;
-function fitTabs(){
- const header=document.querySelector('header'),tabs=$('#course-tabs'),nav=header?.querySelector('.header-nav');
- if(!header||!tabs||!nav)return;
- header.classList.remove('tabs-compact');
- /* Janela estreita (≤1100px) usa o seletor sempre; mais larga, só quando as
-    matérias não cabem na linha. */
- const overflow=window.innerWidth<=TABS_COMPACT_MAX||tabs.scrollWidth>tabs.clientWidth+1||header.scrollWidth>header.clientWidth+1;
- if(overflow)header.classList.add('tabs-compact');
-}
+/* Os itens que eram dos menus Estudar e Ajustes têm agora um lugar cada; o
+   botão diz a ação em `data-menu` e o main a dá em `initHeaderTabs`. */
 function renderMenus(){
- const facts=menuFactsOf(),study=$('#study-pop'),settings=$('#settings-pop');
- if(study){
-  renderChildren(study,tabsCore.studyItems(facts),menuHandlers);iconize(study);
-  /* A tecla da busca de estudos (study-search.mjs: Ctrl/Cmd+Shift+F) escrita para a plataforma. */
-  for(const kbd of study.querySelectorAll('.menu-kbd[data-shortcut="study-search"]'))kbd.textContent=navigator.userAgent.includes('Mac')?'⌘⇧F':'Ctrl+Shift+F';
- }
- if(settings){renderChildren(settings,tabsCore.settingsItems(),menuHandlers);iconize(settings);}
  renderTutorMenus();
  headerActions.syncPaletteField();
 }
+document.addEventListener('click',event=>{
+ const button=event.target instanceof Element?/** @type {HTMLElement|null} */(event.target.closest('[data-menu]')):null;
+ if(button)menuHandlers[button.dataset.menu||'']?.(event);
+});
 /* A aba some da barra e também dos atalhos e links que a abririam (#326). */
 function tabVisible(id){return tabShown(S.appConfig.desk,id,courseTabsOnly(tabsCourses).length>0);}
 function selectTab(id,target=''){
@@ -292,12 +267,13 @@ function focusEdgeTab(edge){
  if(id&&id!=='geogebra'&&id!==LIVROS_TAB_ID)tabFocusId=id;
  selectTab(id);
 }
-/* Abas que valem para ⌘⌥←/→ e ⌘1–9: as matérias e o GeoGebra, as que estão à
-   vista (o Caderno tem o próprio atalho; o "+" e o seletor não são abas). A
-   Livre abre a fileira (Mesa afinada), mas os números contam só a partir das
-   matérias: ⌘1 continua sendo a primeira matéria. */
+/* Abas que valem para ⌘Tab e ⌘1–9, na ordem de sempre: a Livre, as matérias, o
+   GeoGebra e os Livros. Os números contam a partir das matérias: ⌘1 continua
+   sendo a primeira delas, embora as ferramentas venham antes na lateral. */
 function numberedTabs(){
- return [...document.querySelectorAll('#course-tabs button[role="tab"]:not(#review-tab)')].filter(t=>t.getClientRects().length);
+ const tabs=/** @type {HTMLElement[]} */([...document.querySelectorAll('#course-tabs button[role="tab"]:not(#review-tab,[data-id="plan"])')]);
+ const rank=tab=>tab.dataset.id===FREE_COURSE_ID?0:tab.dataset.id==='geogebra'?2:tab.dataset.id===LIVROS_TAB_ID?3:1;
+ return tabs.sort((a,b)=>rank(a)-rank(b));
 }
 /** @param {number} n 1–9 @returns {HTMLElement|undefined} */
 function digitTab(n){
@@ -342,13 +318,10 @@ function initHeaderTabs({openSettings,closeSettings,syncPaletteField,menu}){
  headerActions.openSettings=openSettings;
  headerActions.syncPaletteField=syncPaletteField;
  Object.assign(menuHandlers,menu);
- window.addEventListener('resize',fitTabs);
- {const header=document.querySelector('header');if(header&&typeof ResizeObserver==='function')new ResizeObserver(()=>fitTabs()).observe(header);}
  window.addEventListener('desk-tab-marked',event=>{
   const id=/** @type {CustomEvent<{id:string}>} */ (event).detail?.id;
   if(id!==LIVROS_TAB_ID&&estanteAberta())fecharEstante();
-  if(id===LIVROS_TAB_ID||document.querySelector('#livros-tab[tabindex="0"]'))renderTabsView();
-  else renderCourseMenu();
+  renderTabsView();
  });
  window.addEventListener('desk-tabs-lock',()=>renderTabsView());
  initStudyPlanView(()=>selectTab('plan'));

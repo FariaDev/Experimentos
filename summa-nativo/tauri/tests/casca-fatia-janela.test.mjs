@@ -159,14 +159,13 @@ test('fechar após o flush persiste os bounds mesmo sem save do renderer', () =>
   assert.ok(persistir.index < fechar.indexOf('if SAINDO_PELO_MENU.load'), 'vale também ao sair pelo menu');
 });
 
-test('a geometria persistida usa posição externa e, com a faixa opaca do macOS, tamanho de moldura', () => {
+test('a geometria persistida usa posição externa e, no macOS, tamanho de moldura', () => {
   const lib = LER('src-tauri/src/lib.rs');
   const leitura = lib.match(/fn limites_logicos_da_janela\([^\n]+\n([\s\S]*?)\n\}/)?.[1];
   assert.match(leitura ?? '', /janela\.outer_position\(\)/);
-  // Fix da barra de título: com a faixa escura do macOS o conteúdo é
-  // menor que a moldura, então persiste o tamanho externo (o
+  // No macOS a moldura pode ser maior que o conteúdo; persiste o tamanho externo (o
   // `getBounds` fiel); a restauração desconta `delta_da_moldura`.
-  assert.match(leitura ?? '', /barra_titulo::barra_escura_fixa\(std::env::consts::OS\)/);
+  assert.match(leitura ?? '', /barra_titulo::moldura_do_sistema\(std::env::consts::OS\)/);
   assert.match(leitura ?? '', /janela\.outer_size\(\)/);
   assert.match(leitura ?? '', /janela\.inner_size\(\)/);
   assert.ok(lib.includes('limites_logicos_da_janela(&janela)'));

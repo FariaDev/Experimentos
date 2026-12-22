@@ -161,6 +161,7 @@ pub const COMANDOS: &[&str] = &[
     "casca_barra_modo",
     "casca_barra_overlay",
     "casca_barra_menu",
+    "casca_luzes",
     "casca_janela_controle",
     "casca_notificar",
     "casca_desk_log",

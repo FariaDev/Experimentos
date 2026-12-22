@@ -3,6 +3,7 @@
    ordem dos @import é a ordem da cascata, então não reordene. As fontes (#61)
    vêm primeiro; a janela de PDF liga o mesmo fonts.css pelo print.html. */
 @import url('fonts.css');
+@import url('side.css');
 @import url('header.css');
 @import url('model-picker.css');
 @import url('tabs.css');

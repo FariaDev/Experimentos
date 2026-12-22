@@ -15,6 +15,7 @@ import {createMaterialPicker} from './material-picker-ui.mjs';
 import {isToolTab, pdfTabId, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
+import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
 /** @typedef {{id: string, name: string, path?: string}} FreePiece */
@@ -318,6 +319,7 @@ function paintAddMenu() {
     host.leaveTool();
     focusedReader()?.openFile().catch((error) => toast(error.message));
   }));
+  if (xournalMenuAvailable(S.appConfig)) nodes.push(menuItem(t('tabs.xournal'), 'external', () => void window.desk.openXournal().catch((error) => toast(error.message))));
   box.replaceChildren(...nodes);
 }
 

@@ -1,0 +1,23 @@
+// @ts-check
+/* A lateral (redesenho, fatia 5): o estado salvo aceita só o que conhece e os
+   itens que eram dos menus Estudar e Ajustes têm um botão com ação ligada. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {navStateOf} from '../casca-real/src/side-nav-state.mjs';
+
+const ler = (/** @type {string} */ rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+
+test('disposição salva: valor torto ou de outra versão volta à lateral', () => {
+  const padrao = {layout: 'side', all: false};
+  for (const torto of [null, '', '{', '[]', '"minimal"', '{"layout":"topo","all":"sim"}']) assert.deepEqual(navStateOf(torto), padrao, String(torto));
+  assert.deepEqual(navStateOf('{"layout":"minimal","all":true}'), {layout: 'minimal', all: true});
+});
+
+test('todo item que saiu dos menus tem um botão, e toda ação de botão está ligada', () => {
+  const telas = ler('casca.html').slice(0, ler('casca.html').indexOf('</main>')) + ler('casca-real/src/study/study-plan-view.mjs') + ler('casca-real/src/review.mjs');
+  const pedidas = new Set([...telas.matchAll(/data-menu(?:="|': '|=')(\w+)|dataset\.menu='(\w+)'/g)].map((m) => m[1] || m[2]));
+  for (const acao of ['OpenStudyStats', 'OpenPdfNotes', 'OpenStudyBackup', 'OpenStudyShare', 'OpenShortcuts', 'OpenReleaseNotes', 'OpenTriage', 'OpenAbout']) assert.ok(pedidas.has(acao), acao);
+  const acoes = ler('casca-real/src/main.mjs') + ler('casca-real/src/study/study-tools.mjs');
+  for (const acao of pedidas) assert.match(acoes, new RegExp(`\\b${acao}\\b`), acao);
+});

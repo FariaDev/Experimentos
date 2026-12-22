@@ -154,6 +154,7 @@ function renderPop() {
   pop.replaceChildren(
     make('div', {class: 'study-plan-head'}, [
       make('span', {}, [t('plan.title')]),
+      make('button', {type: 'button', class: 'study-plan-stats', 'data-menu': 'OpenStudyStats'}, [t('study.stats')]),
       cur.tasks.length ? make('span', {class: 'study-plan-count'}, [t('plan.count', {done, total: cur.tasks.length})]) : null,
       atTaskLimit ? make('p', {id: 'study-plan-task-limit'}, [t('plan.taskLimit', {max: plan.PLAN_LIMITS.tasks})]) : null,
     ]),

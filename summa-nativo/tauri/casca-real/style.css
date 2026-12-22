@@ -167,7 +167,7 @@
  --pdf-dark-paper:#000;
  --livros-velo:rgb(255 255 255 / .45);
  --livros-velo-invertido:rgb(0 0 0 / .45);
- --chat:390px;--calc:220px;--header:44px;--bar:40px;--ctl:32px;--field:42px;--control-md:40px;--pad:12px;
+ --side-w:232px;--chat:390px;--calc:220px;--header:44px;--bar:40px;--ctl:32px;--field:42px;--control-md:40px;--pad:12px;
  --strip:34px;
  --bar-y:calc((var(--bar) - var(--ctl)) / 2);--bar-end:calc(var(--pad) - (var(--ctl) - 16px) / 2);
  font-family:var(--font-sans);

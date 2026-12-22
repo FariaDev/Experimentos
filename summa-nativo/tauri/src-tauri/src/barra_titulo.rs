@@ -12,15 +12,12 @@
 //! (desenhados com a cor/altura do overlay) e a janela perde as
 //! decorações do SO — o arrasto é o `data-tauri-drag-region` na faixa.
 //!
-//! No macOS a faixa é a do sistema nos dois lados e, como na fiel
-//! 1.5.3 (`title-bar-host.cjs:21-24,33-36` + `main.cjs:181`, sem
-//! `nativeTheme.themeSource`), segue a aparência efetiva do SO
-//! (Light Mode → clara; Dark Mode → escura). O `setup` remove
-//! `FullSizeContentView`, desliga `titlebarAppearsTransparent`,
-//! mantém `NSWindow.appearance = nil` para herdar o `NSApp` e
-//! devolve `titlebarSeparatorStyle = Automatic` (o `wry` grava
-//! `None`; o Electron padrão deixa o AppKit desenhar a linha de 1 px
-//! no pé da faixa), sem tocar o tema do conteúdo.
+//! No macOS (redesenho, fatia 5) a faixa é transparente e o conteúdo vai
+//! até o topo da janela: os três botões do sistema ficam sobre a lateral,
+//! ou antes da primeira aba no Minimal, na posição que o shim manda
+//! (`casca_luzes`). A aparência da janela é a do tema escolhido na Summa
+//! (`aparencia::aplicar_tema_da_janela`); só no tema "Sistema" ela segue o
+//! macOS.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,42 +65,16 @@ pub fn usa_overlay(plataforma: &str, sistema: bool) -> bool {
     !sistema
 }
 
-/// Configuração da faixa nativa de título no macOS: como na fiel 1.5.3
-/// (`title-bar-host.cjs:21-24,33-36` + `main.cjs:181`, sem
-/// `nativeTheme.themeSource`), a barra é a opaca padrão do AppKit e
-/// herda a aparência efetiva do `NSApp` (Light Mode → clara;
-/// Dark Mode → escura), sem fixar `DarkAqua` nem cor RGB na `NSWindow`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ConfigBarraMac {
-    pub titlebar_transparente: bool,
-    pub aparencia_fixa: Option<&'static str>,
-    pub cor_fundo_forcada: Option<(u8, u8, u8)>,
-}
-
-/// Devolve a configuração da faixa de título no macOS para o tema do SO:
-/// tanto no claro quanto no escuro, mantém a faixa opaca do AppKit e
-/// herda a aparência efetiva do `NSApp` (sem forçar aparência nem cor),
-/// deixando o próprio SO pintar claro no Light Mode e escuro no Dark Mode.
-pub fn config_barra_mac(_sistema_escuro: bool) -> ConfigBarraMac {
-    ConfigBarraMac {
-        titlebar_transparente: false,
-        aparencia_fixa: None,
-        cor_fundo_forcada: None,
-    }
-}
-
-/// Diz se a faixa do sistema é separada (opaca acima do conteúdo) nesta
-/// plataforma: só no macOS, onde a janela principal usa a moldura do SO
-/// (nunca o overlay) e `FullSizeContentView` é removido no `setup`. A
-/// aparência da faixa segue o SO (`config_barra_mac`); o nome legado é
-/// mantido para os chamadores de `delta_da_moldura` e geometria.
-pub fn barra_escura_fixa(plataforma: &str) -> bool {
+/// Diz se a janela desta plataforma guarda a moldura do SO: só no macOS.
+/// Com o conteúdo até o topo a moldura e o conteúdo têm a mesma altura, e
+/// `delta_da_moldura` mede 0; a conta continua para a barra do sistema.
+pub fn moldura_do_sistema(plataforma: &str) -> bool {
     matches!(plataforma, "macos" | "darwin")
 }
 
 /// A altura que a moldura soma ao conteúdo, em pixels físicos
-/// (externa − interna, nunca negativa): com a faixa opaca do macOS
-/// a moldura cresce esta altura sobre o conteúdo, e quem recebe
+/// (externa − interna, nunca negativa): com uma faixa do sistema acima
+/// dele a moldura cresce esta altura sobre o conteúdo, e quem recebe
 /// bounds de moldura mas chama `set_size` (conteúdo) desconta a
 /// delta para a janela cair no tamanho da moldura pedida.
 pub fn altura_extra_da_moldura(externa: u32, interna: u32) -> u32 {
@@ -168,87 +139,132 @@ fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("principal")
 }
 
-/// Deixa a faixa da janela principal no macOS seguindo a aparência
-/// efetiva do SO, como a fiel 1.5.3 (`titleBarOptions` devolve `{}` e
-/// `nativeTheme.themeSource` não é tocado): tira `FullSizeContentView`
-/// (o conteúdo deixa de ficar sob a faixa, preservando a delta da
-/// moldura), desliga `titlebarAppearsTransparent` e zera `appearance`
-/// (`None`) para herdar do `NSApp`. O tema do conteúdo web não muda.
-/// Fora do macOS, nada acontece.
+/// A posição pedida pelos três botões, para reaplicar quando o AppKit os
+/// devolve ao lugar dele (tamanho, tela cheia, tema, foco).
 #[cfg(target_os = "macos")]
-fn aplicar_barra_sistema_mac(app: &tauri::AppHandle) {
+static LUZES: Mutex<(f64, f64)> = Mutex::new((20.0, 26.0));
+
+/// Onde começa a faixa e onde fica cada botão, com `y` o centro deles a
+/// partir do topo da janela: (altura da faixa, y do botão dentro dela).
+pub fn geometria_das_luzes(y: f64, altura_botao: f64) -> (f64, f64) {
+    let faixa = (y * 2.0).max(altura_botao);
+    (faixa, (faixa - altura_botao) / 2.0)
+}
+
+/// Leva o conteúdo até o topo da janela principal e deixa a faixa
+/// transparente, sem título nem linha. Roda no `setup` (thread principal),
+/// antes do `colocar_janela`, que já mede a moldura final.
+#[cfg(target_os = "macos")]
+fn aplicar_barra_mac(app: &tauri::AppHandle) {
     let Some(janela) = janela_principal(app) else {
-        diag!("[casca-barra] mac sem janela principal; faixa do sistema nao aplicada");
+        diag!("[casca-barra] mac sem janela principal; faixa nao aplicada");
         return;
     };
-    /* Síncrono no `setup` (main thread), ANTES do `colocar_janela`:
-       tirar o `FullSizeContentView` na hora faz a delta da moldura
-       já existir quando a colocação desconta a faixa do tamanho —
-       pelo caminho assíncrono do runtime a moldura crescia 32 pt
-       depois da colocação (medido na fatia). */
-    let sistema_escuro = janela
-        .theme()
-        .map(|tema| tema == tauri::Theme::Dark)
-        .unwrap_or(false);
-    let config = config_barra_mac(sistema_escuro);
-    configurar_barra_sistema_mac(&janela, config);
-    if let Some((vermelho, verde, azul)) = config.cor_fundo_forcada {
-        let fundo = tauri::window::Color(vermelho, verde, azul, 255);
-        if let Err(erro) = janela.set_background_color(Some(fundo)) {
-            diag!("[casca-barra] mac fundo da janela recusado: {erro}");
-        }
-    }
-    diag!(
-        "[casca-barra] mac faixa do sistema seguindo aparencia do SO (sistema_escuro={sistema_escuro})"
-    );
-}
-
-/// Fora do macOS não há faixa do sistema para configurar (o overlay
-/// próprio é quem vale), então é um no-op.
-#[cfg(not(target_os = "macos"))]
-fn aplicar_barra_sistema_mac(_app: &tauri::AppHandle) {}
-
-/// O estilo do separador da faixa no macOS: `Automatic` é o padrão
-/// do AppKit que o Electron deixa intocado (o `wry` força `None` ao
-/// criar a webview, suprimindo a linha de 1 px do pé da faixa).
-#[cfg(target_os = "macos")]
-fn estilo_separador_titlebar_mac() -> objc2_app_kit::NSTitlebarSeparatorStyle {
-    objc2_app_kit::NSTitlebarSeparatorStyle::Automatic
-}
-
-/// Mantém a faixa nativa opaca e herdando a aparência efetiva do `NSApp`
-/// na `NSWindow` principal: sai o `FullSizeContentView` (o conteúdo
-/// deixa de ficar sob a faixa, como na janela padrão do Electron),
-/// `titlebarAppearsTransparent` fica desligado, `appearance` em `None`
-/// (o AppKit atualiza a barra sozinho ao alternar Light/Dark no SO,
-/// sem precisar de observador de `AppleInterfaceThemeChangedNotification`
-/// ) e `titlebarSeparatorStyle = Automatic` devolve a linha separadora
-/// de 1 px que o `wry` suprime com `None`.
-#[cfg(target_os = "macos")]
-fn configurar_barra_sistema_mac(janela: &tauri::WebviewWindow, config: ConfigBarraMac) {
-    use objc2_app_kit::NSAppearanceCustomization;
     let Ok(ponteiro) = janela.ns_window() else {
-        diag!("[casca-barra] mac sem NSWindow para configurar a faixa do sistema");
+        diag!("[casca-barra] mac sem NSWindow para configurar a faixa");
         return;
     };
     let ns_window: &objc2_app_kit::NSWindow =
         unsafe { &*ponteiro.cast::<objc2_app_kit::NSWindow>() };
-    let mut mascara = ns_window.styleMask();
-    mascara &= !objc2_app_kit::NSWindowStyleMask::FullSizeContentView;
-    ns_window.setStyleMask(mascara);
-    ns_window.setTitlebarAppearsTransparent(config.titlebar_transparente);
-    ns_window.setAppearance(None);
-    ns_window.setTitlebarSeparatorStyle(estilo_separador_titlebar_mac());
+    ns_window.setStyleMask(ns_window.styleMask() | objc2_app_kit::NSWindowStyleMask::FullSizeContentView);
+    ns_window.setTitlebarAppearsTransparent(true);
+    ns_window.setTitleVisibility(objc2_app_kit::NSWindowTitleVisibility::Hidden);
+    ns_window.setTitlebarSeparatorStyle(objc2_app_kit::NSTitlebarSeparatorStyle::None);
+    colocar_luzes(ns_window);
+    diag!("[casca-barra] mac conteudo ate o topo, faixa transparente");
+}
+
+/// Fora do macOS não há faixa do sistema para configurar.
+#[cfg(not(target_os = "macos"))]
+fn aplicar_barra_mac(_app: &tauri::AppHandle) {}
+
+/// Move os três botões para a posição guardada. A faixa (o avô dos botões)
+/// cresce até o dobro do centro, para o clique cair neles inteiro.
+#[cfg(target_os = "macos")]
+fn colocar_luzes(ns_window: &objc2_app_kit::NSWindow) {
+    use objc2_app_kit::{NSWindowButton, NSWindowStyleMask};
+    if ns_window.styleMask().contains(NSWindowStyleMask::FullScreen) {
+        return;
+    }
+    let (x, y) = LUZES.lock().map(|guardado| *guardado).unwrap_or((20.0, 26.0));
+    let botoes = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton]
+        .map(|tipo| ns_window.standardWindowButton(tipo));
+    let [Some(fechar), Some(minimizar), Some(ampliar)] = botoes else { return };
+    let Some(faixa) = (unsafe { fechar.superview().and_then(|pai| pai.superview()) }) else { return };
+    let botao = fechar.frame();
+    let (altura, dentro) = geometria_das_luzes(y, botao.size.height);
+    let mut quadro = faixa.frame();
+    quadro.size.height = altura;
+    quadro.origin.y = ns_window.frame().size.height - altura;
+    faixa.setFrame(quadro);
+    let passo = minimizar.frame().origin.x - botao.origin.x;
+    for (indice, vista) in [fechar, minimizar, ampliar].iter().enumerate() {
+        let mut origem = vista.frame().origin;
+        origem.x = x + passo * indice as f64;
+        origem.y = dentro;
+        vista.setFrameOrigin(origem);
+    }
+}
+
+/// Reaplica a posição dos botões na janela principal (thread principal).
+#[cfg(target_os = "macos")]
+pub fn repor_luzes(janela: &tauri::Window) {
+    if janela.label() != "principal" {
+        return;
+    }
+    if let Ok(ponteiro) = janela.ns_window() {
+        colocar_luzes(unsafe { &*ponteiro.cast::<objc2_app_kit::NSWindow>() });
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn repor_luzes(_janela: &tauri::Window) {}
+
+/// Trocar o tema do app refaz a faixa: os botões voltam ao lugar do AppKit e
+/// precisam ser postos de novo na volta seguinte da thread principal.
+pub fn repor_luzes_depois(app: &tauri::AppHandle) {
+    if let Some(janela) = janela_principal(app) {
+        let alvo = janela.as_ref().window();
+        let _ = janela.run_on_main_thread(move || repor_luzes(&alvo));
+    }
+}
+
+/// O shim diz onde os três botões do macOS ficam: `x` do primeiro e `y` do
+/// centro, em px da janela. Fora do macOS, `{ok:false}`.
+#[tauri::command]
+pub fn casca_luzes(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBarra, String> {
+    if !(0.0..=200.0).contains(&x) || !(8.0..=100.0).contains(&y) {
+        return Err(format!(
+            "casca_luzes: recebido x={x}, y={y}; esperado x de 0 a 200 e y de 8 a 100"
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(janela) = janela_principal(&app) {
+        if let Ok(mut guardado) = LUZES.lock() {
+            *guardado = (x, y);
+        }
+        let alvo = janela.clone();
+        janela
+            .run_on_main_thread(move || {
+                if let Ok(ponteiro) = alvo.ns_window() {
+                    colocar_luzes(unsafe { &*ponteiro.cast::<objc2_app_kit::NSWindow>() });
+                }
+            })
+            .map_err(|erro| format!("casca_luzes: {erro}"))?;
+        return Ok(ValorBarra { ok: true });
+    }
+    let _ = app;
+    Ok(ValorBarra { ok: false })
 }
 
 /// Desliga as decorações do SO quando a barra própria vale (o
-/// `titleBarStyle: 'hidden'` fiel); no macOS mantém a faixa opaca do
-/// sistema seguindo a aparência do SO e com `SUMMA_SYSTEM_TITLEBAR=1`
+/// `titleBarStyle: 'hidden'` fiel); no macOS leva o
+/// conteúdo até o topo da janela e com `SUMMA_SYSTEM_TITLEBAR=1`
 /// fora dele nada muda. Chamado no `setup` da casca real, antes da
 /// primeira pintura.
 pub fn aplicar_decoracoes(app: &tauri::AppHandle) {
-    if barra_escura_fixa(std::env::consts::OS) {
-        aplicar_barra_sistema_mac(app);
+    if moldura_do_sistema(std::env::consts::OS) {
+        aplicar_barra_mac(app);
         return;
     }
     if !usa_overlay_agora() {
@@ -474,74 +490,20 @@ mod testes_barra_titulo {
     }
 
     #[test]
-    fn faixa_opaca_do_sistema_so_no_macos() {
-        // No macOS a janela usa a moldura opaca do SO (sem FullSizeContentView).
-        assert!(barra_escura_fixa("macos"));
-        assert!(barra_escura_fixa("darwin"));
-        assert!(!barra_escura_fixa("windows"));
-        assert!(!barra_escura_fixa("win32"));
-        assert!(!barra_escura_fixa("linux"));
+    fn moldura_do_sistema_so_no_macos() {
+        assert!(moldura_do_sistema("macos"));
+        assert!(moldura_do_sistema("darwin"));
+        assert!(!moldura_do_sistema("windows"));
+        assert!(!moldura_do_sistema("linux"));
     }
 
     #[test]
-    fn config_barra_mac_segue_aparencia_do_so_no_claro_e_no_escuro() {
-        // Fiel 1.5.3 (`title-bar-host.cjs:21-24,33-36` + `main.cjs:181`):
-        // sem `nativeTheme.themeSource`, sem forçar DarkAqua nem cor RGB fixa.
-        let claro = config_barra_mac(false);
-        let escuro = config_barra_mac(true);
-        let esperado = ConfigBarraMac {
-            titlebar_transparente: false,
-            aparencia_fixa: None,
-            cor_fundo_forcada: None,
-        };
-        assert_eq!(claro, esperado);
-        assert_eq!(escuro, esperado);
-    }
-
-    #[test]
-    fn barra_titulo_nao_pina_dark_aqua_incondicionalmente() {
-        let fonte = include_str!("barra_titulo.rs");
-        let codigo = fonte.split("#[cfg(test)]").next().unwrap_or(fonte);
-        let corpo = codigo
-            .lines()
-            .filter(|linha| {
-                let trim = linha.trim_start();
-                !trim.starts_with("//") && !trim.starts_with('*') && !trim.starts_with("/*")
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let nome_proibido = concat!("NSAppearanceName", "DarkAqua");
-        assert!(
-            !corpo.contains(nome_proibido),
-            "barra_titulo.rs não pode pinar {nome_proibido} no código de produção"
-        );
-        assert!(
-            !corpo.contains("COR_BARRA_MACOS_ESCURA"),
-            "barra_titulo.rs não pode forçar COR_BARRA_MACOS_ESCURA"
-        );
-        assert!(
-            corpo.contains("setTitlebarAppearsTransparent(config.titlebar_transparente)"),
-            "barra_titulo.rs deve aplicar titlebar_transparente da config (false)"
-        );
-        assert!(
-            corpo.contains("setAppearance(None)"),
-            "barra_titulo.rs deve herdar a aparência efetiva do NSApp"
-        );
-        assert!(
-            corpo.contains("setTitlebarSeparatorStyle(estilo_separador_titlebar_mac())"),
-            "barra_titulo.rs deve restaurar o separador da titlebar suprimido pelo wry"
-        );
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn separador_da_titlebar_volta_ao_padrao_do_appkit() {
-        // O wry grava `NSTitlebarSeparatorStyle::None`; o Electron padrão
-        // deixa o AppKit desenhar a linha de 1 px (Automatic).
-        assert_eq!(
-            estilo_separador_titlebar_mac(),
-            objc2_app_kit::NSTitlebarSeparatorStyle::Automatic
-        );
+    fn luzes_ficam_centradas_no_y_pedido() {
+        // Lateral: centro a 26 px do topo, botão de 14 px.
+        assert_eq!(geometria_das_luzes(26.0, 14.0), (52.0, 19.0));
+        assert_eq!(geometria_das_luzes(36.0, 14.0), (72.0, 29.0));
+        // Pedido menor que o botão não dá posição negativa.
+        assert_eq!(geometria_das_luzes(4.0, 14.0), (14.0, 0.0));
     }
 
     #[test]

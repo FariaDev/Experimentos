@@ -2139,133 +2139,6 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
   return true;
 }
 
-/** Largura útil do popover do Plano (`#study-plan-pop`, fatia
- *  plano-estudo-largura-pop, 20/12): quando as ofertas renderizam o
- *  popover transborda `max-height:min(600px,75vh)` e a barra clássica
- *  `scrollbar-width:thin` (`:where(*){scrollbar-width:thin}` em
- *  casca-real/style.css:225-226) reserva 13px na WKWebView contra 11px no
- *  Chromium da fiel — `#study-plan-pop` (`casca-real/src/study/
- *  study-plan.css:14-18`) tem `width:var(--plan-pop-width)`,
- *  `box-sizing:border-box; padding:0` e a borda de 1px por lado do
- *  `.nav-pop` (`casca-real/src/header.css:109-114`), então o conteúdo cai
- *  de 427px (440 − 2 de borda − 11) para 425px e os filhos diretos
- *  esticados pelo flex column encolhem 2px (76 CAIXA nos dois temas).
- *  Como o padding horizontal do popover é 0 e alargar o border-box mudaria
- *  a caixa do próprio popover (440×425 na fiel), o excesso
- *  `larguraBarra - 11` é devolvido à margem direita de cada filho direto
- *  (`margemBase - excesso`, base lida do estilo computado antes do inline:
- *  0 nas seções e 8px em `.study-plan-add`), o que restaura os 427px de
- *  conteúdo sem tocar o border box; `overflow-x:hidden` enquanto ativo
- *  evita a barra horizontal de 2px fora do scrollport. Em overlay (barra
- *  0), sem transbordo ou fechado (display:none) limpa o inline; no `win32`
- *  (WebView2/Chromium, o motor da fiel) nem entra
- *  (`plataformaUsaCorrecoesWebKit`). */
-/** @type {WeakMap<Element, number>} */
-const MARGEM_BASE_FILHO_PLANO_POP = new WeakMap();
-
-/** Mede e ajusta a largura útil de `#study-plan-pop`; devolve o excesso
- *  compensado em px (0 quando limpo ou fora do WebKit). */
-function ajustarLarguraPlanoPop(pop, plataforma) {
-  if (!pop || !plataformaUsaCorrecoesWebKit(plataforma)) return 0;
-  const janela = (pop.ownerDocument && pop.ownerDocument.defaultView)
-    || (typeof window !== 'undefined' ? window : null);
-  const estiloPop = janela && typeof janela.getComputedStyle === 'function' ? janela.getComputedStyle(pop) : null;
-  const bordas = (Number.parseFloat(estiloPop && estiloPop.borderLeftWidth) || 0)
-    + (Number.parseFloat(estiloPop && estiloPop.borderRightWidth) || 0);
-  const transborda = pop.scrollHeight > pop.clientHeight;
-  const larguraBarra = pop.offsetWidth - pop.clientWidth - bordas;
-  const excesso = transborda && larguraBarra > 11 ? larguraBarra - 11 : 0;
-  const filhos = pop.children ? Array.from(pop.children) : [];
-  for (const filho of filhos) {
-    if (!filho || !filho.style) continue;
-    let desejado = '';
-    if (excesso > 0) {
-      if (!MARGEM_BASE_FILHO_PLANO_POP.has(filho)) {
-        const estiloFilho = janela && typeof janela.getComputedStyle === 'function' ? janela.getComputedStyle(filho) : null;
-        MARGEM_BASE_FILHO_PLANO_POP.set(filho, Number.parseFloat(estiloFilho && estiloFilho.marginRight) || 0);
-      }
-      const base = MARGEM_BASE_FILHO_PLANO_POP.get(filho) || 0;
-      desejado = `${base - excesso}px`;
-    }
-    if ((filho.style.marginRight || '') !== desejado) filho.style.marginRight = desejado;
-  }
-  const overflowX = excesso > 0 ? 'hidden' : '';
-  if ((pop.style.overflowX || '') !== overflowX) pop.style.overflowX = overflowX;
-  return excesso;
-}
-
-/** Liga o ajuste de largura de `#study-plan-pop` no boot e o mantém em
- *  abertura/fechamento do menu (`#study-plan-menu` ganha/perde `open`),
- *  repintura do conteúdo (MutationObserver no pop, `childList`/`subtree`,
- *  `characterData` e `hidden`/`class`), mudança de tamanho do pop e dos
- *  filhos diretos (ResizeObserver; `field-sizing:content` cresce/encolhe
- *  sem mutação de DOM) e resize da janela; a guarda de valor igual em
- *  `ajustarLarguraPlanoPop` impede laço com os próprios observadores.
- *  No `win32` nada é ligado; idempotente por `dataset.shimPlanoPopLargura`. */
-function aplicarAjusteLarguraPlanoPop(plataforma) {
-  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
-  if (typeof document === 'undefined' || !document.body) return false;
-  if (document.body.dataset.shimPlanoPopLargura) return true;
-  document.body.dataset.shimPlanoPopLargura = '1';
-  const reajustarPopPlano = () => {
-    const pop = document.querySelector('#study-plan-pop');
-    if (pop) ajustarLarguraPlanoPop(pop, plataforma);
-  };
-  const ligarPopPlano = (/** @type {HTMLElement} */ pop) => {
-    if (!pop || pop.dataset.shimPlanoPop) return;
-    pop.dataset.shimPlanoPop = '1';
-    const observadorTamanho = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(() => ajustarLarguraPlanoPop(pop, plataforma))
-      : null;
-    /** @type {Set<Element>} */
-    const filhosObservados = new Set();
-    const sincronizarFilhos = () => {
-      if (!observadorTamanho) return;
-      const atuais = new Set(Array.from(pop.children || []));
-      for (const filho of atuais) {
-        if (!filhosObservados.has(filho)) {
-          filhosObservados.add(filho);
-          observadorTamanho.observe(filho);
-        }
-      }
-      for (const filho of [...filhosObservados]) {
-        if (!atuais.has(filho)) {
-          filhosObservados.delete(filho);
-          observadorTamanho.unobserve(filho);
-        }
-      }
-    };
-    const ajustar = () => {
-      sincronizarFilhos();
-      ajustarLarguraPlanoPop(pop, plataforma);
-    };
-    sincronizarFilhos();
-    ajustar();
-    new MutationObserver(ajustar).observe(pop, {
-      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'],
-    });
-    const menu = typeof pop.closest === 'function' ? pop.closest('#study-plan-menu') : null;
-    if (menu && !menu.dataset.shimPlanoPopMenu) {
-      menu.dataset.shimPlanoPopMenu = '1';
-      new MutationObserver(ajustar).observe(menu, {
-        attributes: true, attributeFilter: ['class', 'hidden'],
-      });
-    }
-    if (observadorTamanho) observadorTamanho.observe(pop);
-  };
-  const procurarPopPlano = () => {
-    const pop = document.querySelector('#study-plan-pop');
-    if (pop) ligarPopPlano(pop);
-  };
-  procurarPopPlano();
-  new MutationObserver(procurarPopPlano).observe(document.body, {childList: true, subtree: true});
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', reajustarPopPlano);
-  }
-  registrarReal('planoPopLargura', 'ajuste de largura do popover do Plano ligado (respiro clássico 11px da fiel)');
-  return true;
-}
-
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -5230,7 +5103,6 @@ const deskReal = {
       aplicarAjusteLarguraPaleta();
       aplicarAjusteLarguraCorpoConfig();
       aplicarAjusteLarguraCorpoBackup(plataformaAtual());
-      aplicarAjusteLarguraPlanoPop(plataformaAtual());
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarAjusteLarguraMensagens(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
@@ -8442,8 +8314,7 @@ async function sondarProvaLateral(modo) {
     };
     const prontaMac = await esperarSonda(() => !!document.querySelector('#settings-trigger')
       && !!document.querySelector('#palette-field') && !!document.querySelector('#attach')
-      && (document.querySelector('#settings-pop')?.childElementCount ?? 0) > 0
-      && (document.querySelector('#course-menu-label')?.textContent || '').trim() !== '', 40000);
+      && !!document.querySelector('#course-tabs .here'), 40000);
     publicarMac(`pronto=${prontaMac ? 1 : 0}`);
     if (!prontaMac) return;
     await new Promise((resolver) => setTimeout(resolver, 500));
@@ -8530,11 +8401,6 @@ async function sondarProvaLateral(modo) {
        engrenagem; 25 s cobrem as três levas com folga medida. */
     await new Promise((resolver) => setTimeout(resolver, 25000));
     document.querySelector('#settings-trigger')?.click();
-    await esperarSonda(() => !document.querySelector('#settings-pop')?.hidden, 5000);
-    const itemConfig = [...document.querySelectorAll('#settings-pop button, #settings-pop [role="menuitem"]')]
-      .find((b) => /configura/i.test(`${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`));
-    registrarReal('sondaA11y16', `item-config=${itemConfig ? descrever16(itemConfig) : '(ausente)'}`);
-    itemConfig?.click();
     const abriu16 = await esperarSonda(() => document.querySelector('#settings-dialog')?.open, 10000);
     const dialogo16 = document.querySelector('#settings-dialog');
     registrarReal('sondaA11y16', `config-dialogo aberto=${abriu16} modal=${dialogo16 ? dialogo16.matches(':modal') : '-'} ativo=${descrever16(document.activeElement)}`);
@@ -9729,14 +9595,9 @@ async function sondarProvaBackupPar() {
       registrarReal('sondaBackupPar', `clicou ${rotulo}`);
       return true;
     };
-    /* Abre o painel pelo caminho público: menu Estudar → Backup. */
-    if (!await clicar('#study-menu .nav-trigger', 'menu Estudar')) return;
-    const itemBackup = await esperarSonda(() => [...document.querySelectorAll('#study-menu .nav-pop button')]
-      .find((b) => (b.textContent || '').trim() === 'Backup'), 15000)
-      ? [...document.querySelectorAll('#study-menu .nav-pop button')].find((b) => (b.textContent || '').trim() === 'Backup') : null;
-    if (!itemBackup) { registrarReal('sondaBackupPar', 'erro: item Backup do menu Estudar ausente'); return; }
-    itemBackup.click();
-    registrarReal('sondaBackupPar', 'clicou item Backup do menu Estudar');
+    /* Abre o painel pelo caminho público: Configurações → Backup. */
+    if (!await clicar('#settings-trigger', 'Configurações')) return;
+    if (!await clicar('[data-menu="OpenStudyBackup"]', 'Backup nas Configurações')) return;
     await etapa('painel', () => dialogo()?.open === true
       && String((/** @type {HTMLInputElement | null} */ (document.querySelector('#mesa-bkp-dest')))?.value || '').length > 0);
     if (!await clicar('[data-bkp-act="rodar"]', 'Criar backup agora')) return;
@@ -10792,7 +10653,7 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
 
 function marcarArrastoBarra() {
   if (typeof document === 'undefined') return;
-  document.querySelectorAll('header, .setup-bar, #mini-head').forEach((el) => {
+  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head').forEach((el) => {
     el.setAttribute('data-tauri-drag-region', '');
   });
 }
@@ -10836,7 +10697,8 @@ function alturaBarraTitulo() {
   const faixas = [
     {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
     {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
-    {seletor: 'body>header', visivel: true},
+    {seletor: '.chat-head', visivel: !document.body.classList.contains('chat-collapsed') && (document.body.classList.contains('chat-full') || window.innerWidth > 900)},
+    {seletor: '#tabs', visivel: true},
   ];
   for (const {seletor, visivel} of faixas) {
     if (!visivel) continue;
@@ -10894,18 +10756,18 @@ function instalarBotoesCaption() {
       : '');
   const rotulos = rotulosBarraPropria();
   const botoes = [
-    {acao: 'minimizar', rotulo: '–', titulo: rotulos.minimizar},
-    {acao: 'maximizar', rotulo: '▢', titulo: rotulos.maximizar},
-    {acao: 'fechar', rotulo: '✕', titulo: rotulos.fechar},
+    {acao: 'minimizar', traco: 'M5 12h14', titulo: rotulos.minimizar},
+    {acao: 'maximizar', traco: 'M6 6h12v12H6z', titulo: rotulos.maximizar},
+    {acao: 'fechar', traco: 'M6 6l12 12M18 6 6 18', titulo: rotulos.fechar},
   ];
-  for (const {acao, rotulo, titulo} of botoes) {
+  for (const {acao, traco, titulo} of botoes) {
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
-    botao.textContent = rotulo;
+    botao.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
     botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;border:0;background:transparent;`
-      + 'font-size:14px;cursor:pointer;-webkit-app-region:no-drag;'
+      + 'display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;'
       + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;padding:0;' : '');
     botao.addEventListener('click', () => {
       void invoke('casca_janela_controle', {acao}).catch(() => {});
@@ -10934,6 +10796,36 @@ function tentarInstalarCaption() {
   }, 400);
 }
 
+/* Os três botões do macOS (redesenho, fatia 5): o conteúdo sobe até o topo e
+   eles ficam sobre a lateral, ou antes da primeira aba no Minimal. A posição
+   é o centro vertical da faixa em que caem; quem os move é o Rust. */
+let luzesAtuais = '';
+function posicionarLuzes() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const classes = document.body.classList;
+  const minimal = classes.contains('nav-minimal');
+  let ponto = window.innerWidth <= 900 ? {x: 5, y: 22} : {x: 20, y: 26};
+  if (document.body.hasAttribute('data-first-run')) ponto = {x: 14, y: 22};
+  else if (classes.contains('mini-mode')) ponto = {x: 12, y: 20};
+  else if (minimal) ponto = classes.contains('chat-full') ? {x: 16, y: 33} : {x: 24, y: 36};
+  const chave = `${ponto.x},${ponto.y}`;
+  if (chave === luzesAtuais) return;
+  luzesAtuais = chave;
+  void invoke('casca_luzes', ponto).catch(() => { luzesAtuais = ''; });
+}
+
+function ligarLuzesMac() {
+  if (plataformaAtual() !== 'darwin' || !document.body || document.body.classList.contains('mac-lights')) return;
+  document.body.classList.add('mac-lights');
+  marcarArrastoBarra();
+  posicionarLuzes();
+  new MutationObserver(() => {
+    marcarArrastoBarra();
+    posicionarLuzes();
+  }).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-first-run']});
+  window.addEventListener('resize', posicionarLuzes);
+}
+
 function sincronizarBarraTitulo(/** @type {string} */ modo) {
   if (typeof document === 'undefined') return;
   try {
@@ -10950,6 +10842,7 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
       document.querySelector('#summa-caption-controls')?.remove();
       document.body?.classList.remove('custom-titlebar');
       document.querySelector('#app-menu-button')?.remove();
+      ligarLuzesMac();
     }
   } catch { /* a barra é decorativa: o SO segue mandando */ }
 }

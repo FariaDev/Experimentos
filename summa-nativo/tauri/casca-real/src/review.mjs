@@ -108,7 +108,13 @@ function paint(){
  const due=entries.filter(entry=>entry.due).length;
  const key=focusKey();
  const bar=$('#review-bar');
- if(bar)renderChildren(bar,[reviewCore.reviewBar(courseName(),toNat(due),toNat(entries.length),known)]);
+ if(bar){
+  renderChildren(bar,[reviewCore.reviewBar(courseName(),toNat(due),toNat(entries.length),known)]);
+  /* As anotações nos PDFs eram item do menu Estudar; a porta agora é o Caderno. */
+  const notes=document.createElement('button');
+  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.textContent=t('study.notes');
+  bar.append(notes);
+ }
  notebook.attach(bar?.querySelector('.review-head'),known?due:0);
  const view=$('#review-view');
  if(!view)return;
@@ -413,7 +419,7 @@ const reviewHandlers={
  CloseReview:({detail})=>{
   closeTab();
   if(detail!==0)return;
-  const target=$('header.tabs-compact #course-menu .nav-trigger')||$('#course-tabs button[role="tab"][aria-selected="true"]');
+  const target=$('#course-tabs button[role="tab"][aria-selected="true"]');
   if(target instanceof HTMLElement)target.focus();
  },
  EditReview:event=>{

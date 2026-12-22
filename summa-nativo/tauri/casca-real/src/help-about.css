@@ -195,14 +195,6 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 /* A mesma linha no topo das Configurações (#52): uma faixa com borda, no ritmo das seções. */
 .settings-notices{margin:var(--space-2) 0 var(--space-4);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);overflow:hidden}
 .settings-notices .about-notice{padding:8px 12px}
-/* O ponto no ⚙: aparece só com uma versão que a pessoa ainda não viu. Pinta com
-   --accent-text (#67): no escuro o --accent-fill fica abaixo de 3:1 contra o fundo
-   e o ponto é a única pista; no claro os dois tons são o mesmo. */
-.header-actions #settings-trigger{position:relative}
-.header-actions #settings-trigger[data-dot="true"]::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:var(--r-round);background:var(--accent-text);box-shadow:0 0 0 2px var(--bg)}
-/* O mesmo ponto no item Ajustes do menu: sem ele, quem abria o ⚙ não sabia
-   onde a linha da atualização morava (#52 manda seguir o ponto até as Configurações). */
-#settings-menu:has(#settings-trigger[data-dot="true"]) #settings-pop #settings::after{content:"";width:7px;height:7px;margin-left:auto;border-radius:var(--r-round);background:var(--accent-text);flex:none}
 .about-body{flex:1;min-height:0;overflow:auto;padding:16px 28px 12px}
 .about-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
 .about-section-head h3{margin:0;font-size:var(--fs-sm);font-weight:600;color:var(--muted)}

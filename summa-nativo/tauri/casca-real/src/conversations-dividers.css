@@ -53,17 +53,6 @@
 
 .dock-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex:none;height:var(--bar);padding:0 var(--space-3) 0 var(--space-5)}
 
-/* ---------- Caderno no cabeçalho ---------- */
-#course-tabs #review-tab{display:inline-flex;gap:var(--space-1);align-items:center}
-#review-tab #review-count{
- font-size:var(--fs-2xs);font-variant-numeric:tabular-nums;color:var(--muted);
- background:var(--hover);border-radius:var(--r-xs);padding:0 6px;line-height:14px;
-}
-#review-tab.has-items{color:var(--fg-strong)}
-#review-tab.has-items #review-count{background:var(--selected);color:var(--fg-strong);font-weight:600}
-/* Afinação: sem nada para revisar, o "0" some; o nome acessível do botão continua dizendo a contagem. */
-#review-tab:not(.has-items) #review-count{display:none}
-
 /* ---------- Divisórias: a linha de 1px basta; a pegada só aparece no hover e no foco ---------- */
 #divider::before,.pdf-divider::before,#calc-divider::before{
  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -78,11 +67,6 @@
 /* 900x650 e telas apertadas: a área de apoio quebra e os textos longos encolhem. */
 @media(max-width:1000px){
  #sidechat-context-pop{max-height:50%}
- /* Cabeçalho: a lista de matérias cede espaço para as ações (nenhuma ação some). */
- header{gap:var(--space-3)}
- /* A busca vira só o ícone (#27 B10); o nome acessível e o ⌘K seguem. */
- .header-actions > #palette-field{width:var(--ctl);padding:0;justify-content:center}
- #palette-field kbd,#palette-field .palette-field-text{display:none}
 }
 @media(max-height:700px){
  #sidechat-context-pop{max-height:36%}

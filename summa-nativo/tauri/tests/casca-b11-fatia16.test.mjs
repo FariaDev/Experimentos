@@ -69,7 +69,9 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
   test('nomes acessíveis dos controles principais (abas, composer, ações, leitor)', () => {
     const esperado = new Map([
       ['palette-field', {'aria-label': 'Buscar ações', 'aria-haspopup': 'dialog'}],
-      ['settings-trigger', {'aria-label': 'Configurações', 'aria-controls': 'settings-pop', 'aria-haspopup': 'true', title: 'Configurações'}],
+      ['settings-trigger', {title: 'Configurações'}],
+      ['side-new-session', {'aria-label': 'Sessão nova'}],
+      ['side-help', {'aria-label': 'Guia'}],
       ['course-tabs', {role: 'tablist', 'aria-label': 'Matérias'}],
       ['composer-field', {'aria-label': 'Mensagem para o tutor'}],
       ['send', {'aria-label': 'Enviar mensagem'}],

@@ -17,8 +17,10 @@
         "title": "Summa",
         "width": 1600,
         "height": 1020,
-        "minWidth": 900,
-        "minHeight": 650
+        "minWidth": 720,
+        "minHeight": 650,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {

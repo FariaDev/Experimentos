@@ -45,10 +45,10 @@ test('B9#3: sincronizar o overlay conserva só o botão do renderer, se presente
   }
 });
 
-test('B9#3: os gestos nativos da faixa são permitidos só na janela principal Win/Linux', () => {
+test('B9#3: os gestos nativos da faixa são permitidos só na janela principal', () => {
   const acl = JSON.parse(readFileSync(new URL('../src-tauri/capabilities/barra-titulo.json', import.meta.url), 'utf8'));
   assert.deepEqual(acl.windows, ['principal']);
-  assert.deepEqual(acl.platforms, ['linux', 'windows']);
+  assert.deepEqual(acl.platforms, ['linux', 'macOS', 'windows']);
   assert.deepEqual(acl.permissions, [
     'core:window:allow-start-dragging',
     'core:window:allow-internal-toggle-maximize',

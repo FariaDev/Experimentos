@@ -837,14 +837,14 @@ impl EstadoMini {
     }
 }
 
-/// O mínimo fora do mini por janela: a config da principal (900×650) e
+/// O mínimo fora do mini por janela: a config da principal (720×650) e
 /// o builder da lateral solta (240×240) — os únicos valores que este
 /// app passa a `set_min_size`/`min_inner_size` fora do modo mini.
 fn minimo_padrao(rotulo: &str) -> (f64, f64) {
     if rotulo == ROTULO_LATERAL {
         (240.0, 240.0)
     } else {
-        (900.0, 650.0)
+        (720.0, 650.0)
     }
 }
 
@@ -1016,7 +1016,7 @@ fn entrar_no_mini(
     let (areas, primaria) = areas_e_primaria(app);
     let colocada = geometria::resolver_mini(&areas, primaria, Some(bounds), salvo);
     let escala = alvo.scale_factor().unwrap_or(1.0);
-    /* O mínimo cai antes do tamanho: com 900×650 a janela não encolhia. */
+    /* O mínimo cai antes do tamanho: com 720×650 a janela não encolhia. */
     alvo.set_min_size(Some(tauri::LogicalSize::new(
         geometria::MINI_MIN_LARGURA,
         geometria::MINI_MIN_ALTURA,
@@ -2567,7 +2567,7 @@ mod testes_janela {
         /* Sem estado em disco: sem bounds salvos e topo ligado por
            padrão (o `miniAlwaysOnTop !== false` fiel). */
         assert_eq!(mini_salvo("/inexistente-summa-mini"), (None, true));
-        assert_eq!(minimo_padrao(ROTULO_PRINCIPAL), (900.0, 650.0));
+        assert_eq!(minimo_padrao(ROTULO_PRINCIPAL), (720.0, 650.0));
         assert_eq!(minimo_padrao(ROTULO_LATERAL), (240.0, 240.0));
         let estado = EstadoMini::novo();
         assert!(!estado.ligado(ROTULO_PRINCIPAL));

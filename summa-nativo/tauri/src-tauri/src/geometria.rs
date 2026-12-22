@@ -58,7 +58,7 @@ fn tamanho_ou_padrao(valor: f64, padrao: f64) -> f64 {
 /// O lugar da janela (o `placeWindow` fiel): `areas[0]` é o monitor
 /// preferido já escolhido pela borda (externo primeiro, interno depois).
 /// Sem bounds guardados visíveis, nasce 20 px dentro da área, com o tamanho
-/// guardado adaptado entre os tetos 1600×1020 e os mínimos 900×650.
+/// guardado adaptado entre os tetos 1600×1020 e os mínimos 720×650.
 pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Limites {
     let Some(area) = areas_preferidas.first() else {
         return Limites {
@@ -82,7 +82,7 @@ pub fn colocar(areas_preferidas: &[AreaUtil], guardados: Option<Limites>) -> Lim
     Limites {
         x: area.x + 20.0,
         y: area.y + 20.0,
-        width: largura_guardada.min(1600.0).min(area.width - 40.0).max(900.0),
+        width: largura_guardada.min(1600.0).min(area.width - 40.0).max(720.0),
         height: altura_guardada.min(1020.0).min(area.height - 40.0).max(650.0),
     }
 }
@@ -415,7 +415,7 @@ pub fn resolver_lateral(
 pub const MINI_LARGURA: f64 = 360.0;
 pub const MINI_ALTURA: f64 = 480.0;
 pub const MINI_MARGEM: f64 = 16.0;
-/// Mínimo do mini enquanto ligado (o `MINI_MIN` fiel; a Mesa tem 900×650 e
+/// Mínimo do mini enquanto ligado (o `MINI_MIN` fiel; a Mesa tem 720×650 e
 /// precisou cair antes do `setBounds` para a janela encolher).
 pub const MINI_MIN_LARGURA: f64 = 300.0;
 pub const MINI_MIN_ALTURA: f64 = 360.0;
@@ -704,7 +704,7 @@ mod testes_geometria {
     #[test]
     fn guardados_visiveis_ficam_como_estao_sem_teto_nem_piso() {
         // O fiel devolve `savedBounds` intacto quando a faixa aparece:
-        // nem o teto 1600×1020 nem o piso 900×650 tocam o que está visível.
+        // nem o teto 1600×1020 nem o piso 720×650 tocam o que está visível.
         let grande = lim(100.0, 80.0, 3000.0, 2000.0);
         assert_eq!(colocar(&[area()], Some(grande)), grande);
         let pequena = lim(100.0, 80.0, 500.0, 400.0);

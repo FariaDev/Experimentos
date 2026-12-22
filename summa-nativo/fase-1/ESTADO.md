@@ -6485,3 +6485,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Configurações:** `#settings-dialog` virou seção da folha; `settings/settings-surface.mjs` mantém a cara de `<dialog>` para o código que a preenche. As nove seções novas são da fatia 12.
 - **`focarMaterialLivre`** não corta mais em dois leitores: o PDF que estava ali continua numa aba.
 - **Fechar e reabrir, no app isolado:** estado da 1.5.3 com dois PDFs, quatro abas com ferramenta aberta e a Livre lado a lado voltam iguais. Dois defeitos corrigidos: abrir ferramenta não agendava o salvamento, e (já era do porte) PDF gerado pelo tutor na Livre era gravado como `kind:'pdf'`, que a carga recusava, descartando a sessão. Quem já gravou assim volta inteiro.
+
+### 22/12 — Redesenho, fatia 5: lateral, Minimal e barra da janela (`claude/redesign-integracao-b1ceeb`, sem merge)
+
+- **Lateral:** o `<header>` virou a coluna da esquerda (`src/side.css`): busca, ferramentas, matérias, sessões, Configurações e Guia. A árvore das matérias continua do `tabsview.bend`; `arrangeSide` (`header-tabs.mjs`) só põe na ordem do desenho. ⌘1–9 seguem contando a partir das matérias.
+- **Minimal:** `src/side-nav.mjs`, ⌘. ou Configurações, Aparência. Estado de interface em `localStorage` (`mesa.nav`), como a densidade. A 900px ou menos a lateral fica só com ícones e o tutor desce; mínimo da janela 720.
+- **Os menus Estudar e Ajustes saíram** (`nav-menus.mjs`): Estatísticas no Plano; Anotações no Caderno; Xournal++ no menu +; Compartilhar em Configurações, Matérias; Backup, Atalhos, Novidades, Relatar e Sobre no pé da navegação das Configurações, até a fatia 12. Todos seguem no ⌘K.
+- **Barra do macOS:** era do app: ela seguia o tema do sistema. Agora o conteúdo vai até o topo, os três botões ficam sobre a lateral (`casca_luzes`) e a aparência é a do tema da Summa; só "Sistema" segue o macOS. Windows e Linux: botões com o traço do desenho e espaço no cabeçalho do tutor; não vistos nesses sistemas.
+- **Imitação que saiu:** a largura do popover do Plano, com o teste dela.

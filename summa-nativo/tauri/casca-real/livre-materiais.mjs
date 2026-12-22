@@ -324,6 +324,7 @@ function criarMateriaisLivres(sessoes, deps) {
         kind: 'generated',
         bytes: gravado.bytes,
         sha256: (await deps.sha256Hex(gerado.bytes)).toLowerCase(),
+        createdAt: deps.agoraIso(),
         addedAt: deps.agoraIso(),
       };
       const draftId = typeof payload?.draftId === 'string' ? payload.draftId : '';

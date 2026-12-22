@@ -58,9 +58,8 @@ function elemento(tag, opcoes = {}) {
   };
 }
 
-/** Um seletor simples (`body>header`, `.classe`, `#id`) casa com o elemento? @param {any} el @param {string} seletor @returns {boolean} */
+/** Um seletor simples (`.classe`, `#id`) casa com o elemento? @param {any} el @param {string} seletor @returns {boolean} */
 function casa(el, seletor) {
-  if (seletor === 'body>header') return el.tag === 'header';
   if (seletor.startsWith('#')) return el.id === seletor.slice(1);
   if (seletor.startsWith('.')) return el.className.split(/\s+/).includes(seletor.slice(1));
   return false;
@@ -70,7 +69,7 @@ function casa(el, seletor) {
  * Documento/janela falsos com o shim ligado pela extração das funções reais:
  * `sincronizarBarraTitulo` roda uma vez no papel que o Rust confirma em
  * `casca_barra_modo`. Tudo o que as asserções leem volta na cena. A ordem do
- * corpo espelha o DOM real: `.setup-bar` oculto antes do `<header>` e
+ * corpo espelha o DOM real: `.setup-bar` oculto antes do cabeçalho do tutor e
  * `#mini-head` (dentro do `#chat`) depois.
  * @param {{plataforma: string, modo?: 'overlay' | 'system', overlayNativo?: any, firstRun?: boolean, miniMode?: boolean, barras?: {tag: string, id?: string, className?: string, offsetHeight?: number}[]}} opcoes
  */
@@ -99,7 +98,7 @@ function montarCena({plataforma, modo = 'overlay', overlayNativo = undefined, fi
   };
   const barrasPadrao = [
     {tag: 'div', className: 'setup-bar', offsetHeight: 0},
-    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', className: 'chat-head', offsetHeight: 44},
     {tag: 'div', id: 'mini-head', offsetHeight: 0},
   ];
   for (const opcoes of barras ?? barrasPadrao) body.children.push(elemento(opcoes.tag, opcoes));
@@ -221,7 +220,7 @@ test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a fai
 
   const primeiraAbertura = montarCena({plataforma: 'linux', firstRun: true, barras: [
     {tag: 'div', className: 'setup-bar', offsetHeight: 52},
-    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', className: 'chat-head', offsetHeight: 44},
     {tag: 'div', id: 'mini-head', offsetHeight: 0},
   ]});
   assert.equal(
@@ -232,7 +231,7 @@ test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a fai
 
   const mini = montarCena({plataforma: 'linux', miniMode: true, barras: [
     {tag: 'div', className: 'setup-bar', offsetHeight: 0},
-    {tag: 'header', offsetHeight: 0},
+    {tag: 'div', className: 'chat-head', offsetHeight: 0},
     {tag: 'div', id: 'mini-head', offsetHeight: 40},
   ]});
   assert.equal(
@@ -243,7 +242,7 @@ test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a fai
 
   const semMini = montarCena({plataforma: 'linux', barras: [
     {tag: 'div', className: 'setup-bar', offsetHeight: 0},
-    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', className: 'chat-head', offsetHeight: 44},
     {tag: 'div', id: 'mini-head', offsetHeight: 40},
   ]});
   assert.equal(
@@ -254,7 +253,7 @@ test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a fai
 
   const semFirstRun = montarCena({plataforma: 'linux', barras: [
     {tag: 'div', className: 'setup-bar', offsetHeight: 52},
-    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', className: 'chat-head', offsetHeight: 44},
   ]});
   assert.equal(
     semFirstRun.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
@@ -264,7 +263,7 @@ test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a fai
 
   const vazio = montarCena({plataforma: 'linux', barras: [
     {tag: 'div', className: 'setup-bar', offsetHeight: 0},
-    {tag: 'header', offsetHeight: 0},
+    {tag: 'div', className: 'chat-head', offsetHeight: 0},
     {tag: 'div', id: 'mini-head', offsetHeight: 0},
   ]});
   assert.equal(
@@ -288,6 +287,18 @@ test('Linux overlay: o title-bar.mjs real conserva 113px no sync e após resize'
   assert.equal(cena.navigator.windowControlsOverlay.getTitlebarAreaRect().width, 900 - 113);
 });
 
+test('sem o tutor ao lado, a faixa que encosta na direita é a tira de abas', () => {
+  const barras = [{tag: 'div', className: 'chat-head', offsetHeight: 46}, {tag: 'div', id: 'tabs', offsetHeight: 52}];
+  const altura = (/** @type {any} */ cena) => cena.navigator.windowControlsOverlay.getTitlebarAreaRect().height;
+  const cena = montarCena({plataforma: 'linux', barras});
+  assert.equal(altura(cena), 46);
+  cena.classes.add('chat-collapsed');
+  assert.equal(altura(cena), 52, 'tutor recolhido');
+  cena.classes.delete('chat-collapsed');
+  cena.win.innerWidth = 720;
+  assert.equal(altura(cena), 52, 'tutor embaixo da folha');
+});
+
 test('Linux: overlay nativo visível não é sobrescrito', () => {
   const nativo = {
     visible: true,
@@ -307,7 +318,7 @@ test('win32 overlay: continua 138px (3×46) e não sobrescreve windowControlsOve
     'position:fixed;top:0;right:0;display:flex;z-index:9999;-webkit-app-region:no-drag;',
     'o container do Windows fica byte a byte como estava',
   );
-  const cssBotaoWindows = 'width:46px;height:100%;border:0;background:transparent;font-size:14px;cursor:pointer;-webkit-app-region:no-drag;';
+  const cssBotaoWindows = 'width:46px;height:100%;border:0;background:transparent;display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;';
   assert.deepEqual(cena.caixa.children.map((botao) => botao.style.cssText), [cssBotaoWindows, cssBotaoWindows, cssBotaoWindows]);
   assert.equal(cena.propriedades.get('--titlebar-reserve'), '138px');
   assert.equal(Object.prototype.hasOwnProperty.call(cena.navigator, 'windowControlsOverlay'), false, 'sem overlay artificial no Windows');

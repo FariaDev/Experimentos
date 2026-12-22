@@ -121,7 +121,5 @@
 
 #review-draft-status{font-size:var(--fs-xs);color:var(--muted)}
 
-/* Atualização conhecida: ação persistente junto aos menus, nos dois temas. */
-.header-actions #update-notice{color:var(--fg);border:1px solid var(--accent-text);background:var(--hover);font-weight:600;padding:var(--space-1) var(--space-3);white-space:nowrap}
-.header-actions #update-notice:hover{background:var(--active)}
-.header-actions #update-notice:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+/* Anotações dos PDFs, no fim da barra do Caderno. */
+#review-bar .review-pdf-notes{flex:none;margin-left:var(--space-2);font-size:var(--fs-sm)}

@@ -66,6 +66,7 @@ export function paintSessionTitle(){
  if(span)span.textContent=text;
  updateContextSummary();
  title.setAttribute('aria-label',t('session.aria',{name:text}));
+ window.dispatchEvent(new Event('desk-sessions-painted'));
 }
 export function fillSessions(data){
  /* Metadados do motor (engine/capabilities) entram ANTES do

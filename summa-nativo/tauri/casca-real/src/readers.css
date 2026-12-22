@@ -4,7 +4,7 @@
 /* ---------- Área de referências ---------- */
 
 /* Três planos colados: leitores, a linha da divisória (1px) e o tutor. */
-main{height:calc(100vh - var(--header));display:grid;grid-template-columns:minmax(0,1fr) 1px var(--chat)}
+main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:minmax(0,1fr) 1px var(--chat)}
 #pdf-grid{display:flex;flex:1;min-height:0}
 
 /* Barra de painel: --bar por linha, recuo de --pad e uma linha de 1px embaixo
@@ -403,7 +403,7 @@ body.chat-full #sidebar:focus-within::after{display:none}
    de rolagem de `#messages` fica encostada nele; sem espaço, o painel cobre a
    coluna, que mantém a largura. O nó é reposicionado pelo `support.mjs`. */
 body.chat-full.sidechat-panel #sidechat{
- position:fixed;top:var(--header);right:0;bottom:0;width:17.5rem;flex:none;z-index:7;
+ position:fixed;top:0;right:0;bottom:0;width:17.5rem;flex:none;z-index:7;
  border-left:1px solid var(--border-strong);
 }
 /* O recorte é no `#sidebar`, não no `#chat`: a calculadora e o divisor são

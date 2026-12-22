@@ -165,3 +165,11 @@ fn diagnostico_de_aparencia_so_sai_pelo_diag_gate_de_debug() {
     assert_eq!(diagnosticos, 10, "todos os diagnósticos de aparencia.rs passam por diag! ({diagnosticos})");
     assert!(include_str!("lib.rs").contains("macro_rules! diag"), "diag! é o gate único em lib.rs");
 }
+
+#[test]
+fn tema_da_janela_segue_a_escolha_e_so_o_sistema_devolve_none() {
+    assert_eq!(tema_da_janela("dark"), Some(tauri::Theme::Dark));
+    assert_eq!(tema_da_janela("light"), Some(tauri::Theme::Light));
+    assert_eq!(tema_da_janela("auto"), None);
+    assert_eq!(tema_da_janela("system"), None);
+}

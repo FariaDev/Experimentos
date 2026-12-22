@@ -1,0 +1,242 @@
+// @ts-check
+/* A lateral e o Minimal (redesenho, fatia 5). As matérias e as ferramentas da
+   lateral são do `header-tabs.mjs`; aqui ficam as sessões, o ⌘., a barra do
+   Minimal e as duas opções das Configurações. */
+import {$, S} from './state.mjs';
+import {icon} from '../icons.mjs';
+import {t, LANGUAGE_EVENT} from './ui-text.mjs';
+import {readNavState, writeNavState} from './side-nav-state.mjs';
+import {subjectFigure} from './subject.mjs';
+import {sessionNameOf} from './session-labels.mjs';
+import {effortKeyTarget} from './effort-strip.mjs';
+
+/** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
+const SIDE_SESSIONS = 12;
+const LAYOUTS = /** @type {const} */ (['side', 'minimal']);
+
+/** @typedef {{id?: string, name?: string, kind?: string, color?: string, figure?: string}} Course */
+/** @type {{courses: () => Course[], selectCourse: (id: string) => void, openSession: (path: string) => unknown, newSession: () => unknown, openSettings: () => void, openHelp: () => void}} */
+const host = {courses: () => [], selectCourse: () => {}, openSession: () => {}, newSession: () => {}, openSettings: () => {}, openHelp: () => {}};
+let state = readNavState();
+
+/** @returns {boolean} */
+export const isMinimal = () => state.layout === 'minimal';
+
+/** @param {string} label @param {string} html @returns {HTMLButtonElement} */
+function iconButton(label, html) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-btn';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.innerHTML = html;
+  return button;
+}
+
+/** @param {Course|undefined} course @returns {Element} a figura ou a inicial */
+function courseMark(course) {
+  const figure = subjectFigure(course);
+  if (figure) return figure;
+  const mark = document.createElement('span');
+  mark.className = 'subject-initial';
+  mark.textContent = String(course?.name || '').trim().slice(0, 1).toUpperCase() || '·';
+  return mark;
+}
+
+/* ---------- Minimal ---------- */
+
+function paintMinimalBar() {
+  const box = $('#tabs-nav');
+  if (!box) return;
+  box.hidden = !isMinimal();
+  const mark = $('#tabs-nav-mark');
+  if (box.hidden) {
+    mark.replaceChildren();
+    return;
+  }
+  const courses = host.courses();
+  const current = courses.find((course) => course?.id === S.currentCourseId);
+  const show = iconButton(state.all ? t('nav.show') : t('nav.peek', {course: String(current?.name || '')}), '');
+  show.id = 'side-show';
+  show.addEventListener('click', () => (state.all ? setLayout('side') : peek(true)));
+  if (state.all) show.innerHTML = icon('sidebar');
+  else show.append(courseMark(current));
+  mark.replaceChildren(show);
+  if (!state.all) return;
+  const nav = document.createElement('nav');
+  nav.setAttribute('aria-label', t('chrome.courses'));
+  for (const course of courses) {
+    if (!course?.id) continue;
+    const button = iconButton(String(course.name || course.id), '');
+    button.append(courseMark(course));
+    if (course.id === S.currentCourseId) button.setAttribute('aria-current', 'true');
+    button.addEventListener('click', () => host.selectCourse(String(course.id)));
+    nav.append(button);
+  }
+  const line = document.createElement('span');
+  line.className = 'tabs-nav-line';
+  mark.append(nav, line);
+}
+
+/** No Minimal, a lateral desliza por cima da folha até o foco ou o mouse sair.
+ * @param {boolean} open */
+function peek(open) {
+  document.body.classList.toggle('nav-peek', open);
+  if (open) /** @type {HTMLElement|null} */ (document.querySelector('#course-tabs .here') ?? $('#side-toggle'))?.focus();
+}
+
+/* O ≡ do Windows e do Linux: no topo da lateral ou antes da primeira aba. */
+function placeAppMenu() {
+  const button = $('#app-menu-button');
+  const place = isMinimal() ? $('#tabs-nav') : $('header .header-nav');
+  if (button && place && button.parentElement !== place) place.prepend(button);
+}
+
+function paint() {
+  document.body.classList.toggle('nav-minimal', isMinimal());
+  if (!isMinimal()) document.body.classList.remove('nav-peek');
+  const toggle = $('#side-toggle');
+  if (toggle) {
+    if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
+    const label = t(isMinimal() ? 'nav.keep' : 'nav.hide');
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+  }
+  placeAppMenu();
+  paintMinimalBar();
+  paintSettings();
+  window.dispatchEvent(new CustomEvent('desk-nav-changed', {detail: {minimal: isMinimal()}}));
+}
+
+/** @param {'side'|'minimal'} layout @returns {void} */
+export function setLayout(layout) {
+  state = writeNavState({layout});
+  paint();
+  window.dispatchEvent(new Event('resize'));
+}
+
+/** ⌘.: esconde ou mostra a lateral. @returns {void} */
+export function toggleSideNav() {
+  setLayout(isMinimal() ? 'side' : 'minimal');
+}
+
+/* ---------- sessões ---------- */
+
+function paintSessions() {
+  const list = $('#side-sessions');
+  if (!list) return;
+  const rows = S.sessions.slice(0, SIDE_SESSIONS);
+  const current = S.sessions.find((session) => session.path === S.currentSession);
+  if (current && !rows.includes(current)) rows.splice(-1, 1, current);
+  const focused = list.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.path : '';
+  list.replaceChildren(...rows.map((session) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'side-row side-session';
+    button.dataset.path = session.path;
+    const name = document.createElement('span');
+    name.textContent = sessionNameOf(session);
+    button.title = name.textContent;
+    if (session.path === S.currentSession) button.setAttribute('aria-current', 'true');
+    button.append(name);
+    return button;
+  }));
+  if (focused) /** @type {HTMLElement|null} */ (list.querySelector(`[data-path="${CSS.escape(focused)}"]`))?.focus();
+  $('#side-sessions-head').hidden = false;
+}
+
+/* ---------- Configurações ---------- */
+
+function paintSettings() {
+  const box = $('#nav-mode');
+  if (box) {
+    box.replaceChildren(...LAYOUTS.map((layout) => {
+      const button = document.createElement('button');
+      const on = layout === state.layout;
+      button.type = 'button';
+      button.dataset.level = layout;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(on));
+      button.tabIndex = on ? 0 : -1;
+      button.className = on ? 'selected' : '';
+      button.textContent = t(`nav.layout.${layout}`);
+      return button;
+    }));
+  }
+  const all = /** @type {HTMLInputElement|null} */ ($('#nav-all'));
+  if (!all) return;
+  all.checked = state.all;
+  /** @type {HTMLElement} */ (all.closest('label')).hidden = !isMinimal();
+}
+
+function wireSettings() {
+  const box = $('#nav-mode');
+  box?.addEventListener('click', (event) => {
+    const layout = event.target instanceof Element && /** @type {HTMLElement|null} */ (event.target.closest('[data-level]'))?.dataset.level;
+    if (layout === 'side' || layout === 'minimal') setLayout(layout);
+  });
+  box?.addEventListener('keydown', (event) => {
+    const target = effortKeyTarget(event.key, LAYOUTS.length, LAYOUTS.indexOf(state.layout));
+    if (target < 0) return;
+    event.preventDefault();
+    setLayout(LAYOUTS[target]);
+    /** @type {HTMLElement|null} */ (box.querySelector('[aria-checked=true]'))?.focus();
+  });
+  $('#nav-all')?.addEventListener('change', (event) => {
+    state = writeNavState({all: /** @type {HTMLInputElement} */ (event.target).checked});
+    paint();
+  });
+}
+
+/**
+ * Liga a lateral uma vez, no boot.
+ * @param {typeof host} actions
+ * @returns {void}
+ * @example initSideNav({courses, selectCourse: selectTab, openSession: openConversation, newSession, openSettings, openHelp})
+ */
+export function initSideNav(actions) {
+  Object.assign(host, actions);
+  const settings = $('#settings-trigger'), help = $('#side-help'), fresh = $('#side-new-session');
+  settings.insertAdjacentHTML('afterbegin', icon('settings'));
+  settings.addEventListener('click', () => host.openSettings());
+  help.innerHTML = icon('help');
+  help.addEventListener('click', () => host.openHelp());
+  fresh.innerHTML = icon('plus');
+  fresh.addEventListener('click', () => host.newSession());
+  $('#side-toggle').addEventListener('click', toggleSideNav);
+  $('#side-sessions').addEventListener('click', (event) => {
+    const path = event.target instanceof Element && /** @type {HTMLElement|null} */ (event.target.closest('[data-path]'))?.dataset.path;
+    if (path && path !== S.currentSession) void host.openSession(path);
+  });
+  const nav = /** @type {HTMLElement} */ (document.querySelector('body>header'));
+  nav.addEventListener('focusout', (event) => {
+    if (!nav.contains(/** @type {Node|null} */ (event.relatedTarget))) peek(false);
+  });
+  nav.addEventListener('mouseleave', () => {
+    if (!nav.contains(document.activeElement)) peek(false);
+  });
+  /* Esc fecha a lateral espiada antes de qualquer outra camada. */
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !document.body.classList.contains('nav-peek')) return;
+    event.stopPropagation();
+    event.preventDefault();
+    peek(false);
+    $('#side-show')?.focus();
+  }, true);
+  window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== '.') return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    toggleSideNav();
+  });
+  wireSettings();
+  window.addEventListener('desk-sessions-painted', paintSessions);
+  window.addEventListener('desk-tab-marked', paintMinimalBar);
+  window.addEventListener('desk-courses-painted', paintMinimalBar);
+  window.addEventListener(LANGUAGE_EVENT, () => {
+    paint();
+    paintSessions();
+  });
+  paint();
+  paintSessions();
+}

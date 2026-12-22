@@ -1353,12 +1353,12 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
 }
 
 /// A altura física que a moldura soma ao conteúdo nesta janela:
-/// a faixa opaca do macOS (`barra_titulo::barra_escura_fixa`), ou 0
+/// a faixa opaca do macOS (`barra_titulo::moldura_do_sistema`), ou 0
 /// fora dela. Quem recebe bounds de moldura e chama `set_size`
 /// (conteúdo) desconta esta delta para a moldura cair no tamanho
 /// pedido.
 pub(crate) fn delta_da_moldura(janela: &tauri::WebviewWindow) -> u32 {
-    if !barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+    if !barra_titulo::moldura_do_sistema(std::env::consts::OS) {
         return 0;
     }
     let externa = janela.outer_size().map(|t| t.height).unwrap_or(0);
@@ -1372,7 +1372,7 @@ pub(crate) fn delta_da_moldura(janela: &tauri::WebviewWindow) -> u32 {
 /// menor que a moldura — sem a faixa, os dois eram o mesmo tamanho.
 fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limites> {
     let posicao = janela.outer_position().ok()?;
-    let tamanho = if barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+    let tamanho = if barra_titulo::moldura_do_sistema(std::env::consts::OS) {
         janela.outer_size().ok()?
     } else {
         janela.inner_size().ok()?
@@ -2426,6 +2426,9 @@ pub fn run() {
             menu::tratar_clique(app, evento.id().as_ref());
         })
         .on_window_event(|janela, evento| {
+            if matches!(evento, WindowEvent::Resized(_) | WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_)) {
+                barra_titulo::repor_luzes(janela);
+            }
             use tauri::{Emitter, WindowEvent};
             if boot_recusado::recusado() {
                 return;
@@ -2865,6 +2868,7 @@ pub fn run() {
             barra_titulo::casca_barra_modo,
             barra_titulo::casca_barra_overlay,
             barra_titulo::casca_barra_menu,
+            barra_titulo::casca_luzes,
             barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
             desklog::casca_desk_log,

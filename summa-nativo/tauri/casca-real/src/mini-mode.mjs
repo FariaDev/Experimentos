@@ -112,14 +112,17 @@ function textOf(selector) {
   return (document.querySelector(selector)?.textContent || '').trim();
 }
 
+/** A matéria aberta, como a lateral a escreve. @returns {string} */
+const courseName = () => textOf('#course-tabs .here span:not(.subject-initial)');
+
 function paintTitle() {
   if (!header) return;
   const title = header.querySelector('.mini-title-text');
   const course = header.querySelector('.mini-course');
   const name = textOf('#session-title .session-title-text');
   if (title) title.textContent = name;
-  if (course) course.textContent = textOf('#course-menu-label');
-  header.querySelector('.mini-title')?.setAttribute('title', [name, textOf('#course-menu-label')].filter(Boolean).join(' · '));
+  if (course) course.textContent = courseName();
+  header.querySelector('.mini-title')?.setAttribute('title', [name, courseName()].filter(Boolean).join(' · '));
 }
 
 function paintLabels() {
@@ -216,7 +219,7 @@ export function initMiniMode({expandTutor, prepare, onError} = {}) {
   window.addEventListener(LANGUAGE_EVENT, paint);
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(paintTitle);
-    for (const selector of ['#session-title', '#course-menu-label']) {
+    for (const selector of ['#session-title', '#course-tabs']) {
       const node = document.querySelector(selector);
       if (node) watch.observe(node, {childList: true, characterData: true, subtree: true});
     }

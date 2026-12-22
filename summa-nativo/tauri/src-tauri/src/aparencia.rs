@@ -259,11 +259,9 @@ fn tema_icones_do_sistema() -> String {
 fn aplicar_cor_de_fundo(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), String> {
     let (r, g, b) = cor_de_fundo(theme);
     let cor = tauri::window::Color(r, g, b, 255);
-    /* No macOS a faixa nativa opaca segue a aparência efetiva do SO
-       (`barra_titulo.rs`: sem `FullSizeContentView`,
-       `titlebarAppearsTransparent=false` e `appearance=None`); o fundo do
-       tema vai só para a camada da webview, como o conteúdo atrás do
-       webContents no Electron. Nas demais plataformas vale o
+    /* No macOS o conteúdo vai até o topo da janela (`barra_titulo.rs`); o
+       fundo do tema vai só para a camada da webview, como o conteúdo atrás
+       do webContents no Electron. Nas demais plataformas vale o
        `WebviewWindow::set_background_color` inteiro. */
     #[cfg(target_os = "macos")]
     let resultado = {
@@ -348,7 +346,27 @@ fn guardar_tema_atual(theme: &str) {
     }
 }
 
+/// O tema da janela para o SO: o escolhido na Summa, ou `None` para seguir o
+/// sistema quando a escolha é "Sistema".
+pub fn tema_da_janela(theme: &str) -> Option<tauri::Theme> {
+    match theme {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None,
+    }
+}
+
+/// Botões, menus e janelas do macOS seguem o tema da Summa, inclusive a janela
+/// solta. Vem antes do ícone, que no `auto` lê o tema do sistema.
+fn aplicar_tema_da_janela(janela: &tauri::WebviewWindow, theme: &str) {
+    if cfg!(target_os = "macos") {
+        janela.app_handle().set_theme(tema_da_janela(theme));
+        crate::barra_titulo::repor_luzes_depois(janela.app_handle());
+    }
+}
+
 fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), String> {
+    aplicar_tema_da_janela(janela, theme);
     let (r, g, b) = cor_de_fundo(theme);
     if let Err(erro) = aplicar_cor_de_fundo(janela, theme) {
         diag!("{erro}");
@@ -384,8 +402,7 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
 
 /// O boot fiel (`desk/main.cjs:175-181,196-203`): cor do estado salvo, icone
 /// inicial de `startupWindowIcon` na janela e `appIcon.apply` com o tema e o
-/// saneado. No macOS a cor vai só à camada da webview; a faixa
-/// nativa da `NSWindow` segue a aparência efetiva do SO (`barra_titulo.rs`).
+/// saneado. No macOS a cor vai só à camada da webview.
 pub fn aplicar_no_boot(app: &tauri::AppHandle) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();

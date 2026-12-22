@@ -54,11 +54,11 @@ import * as mentions from './composer/mentions.mjs';
 import * as queue from './queue/queue.mjs';
 import {toggleDensity} from './settings/density.mjs';import {mountTabsSettings,paintTabsPreview} from './settings/tabs-settings.mjs';
 import {openEditor as openShortcuts} from './keys.mjs';
-import {closeMenus,initNavMenus} from './nav-menus.mjs';
 import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
 import {aboutHandlers,initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
 import {installComposerAlign} from './composer/composer-align.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
+import {initSideNav,toggleSideNav} from './side-nav.mjs';
 import {newSession,continueSession,openConversation,renderConversations} from './course-conversations.mjs';
 import {composerField,composerText} from './composer/composer-field.mjs';
 import {composerEnterAction} from './composer/composer-enter.mjs';
@@ -82,7 +82,6 @@ const inkSettings=initInkSettings({status:()=>window.desk.ambitusInkStatus(),set
 /* A página mandada pelo Ambitus vai SEMPRE à bandeja do tutor principal (ambitus-page.mjs). */
 window.desk.onAmbitusPage?.(createAmbitusPage({ready:()=>supportState.ready,attachTutor:attachTutorNotebook,toast}));window.desk.onAmbitusPageThumb?.(data=>{setTutorNotebookThumb(data);});window.desk.onCaptureAvailability?.(applyCaptureAvailability);
 setUiLanguage(currentLanguage());
-initNavMenus();
 const settingsTab=mountSettingsSurface($('#settings-dialog'),{show:()=>showStagePanel('settings'),hide:()=>{void closeTab('settings');}});
 initHeaderTabs({openSettings:(...args)=>openSettings(...args),closeSettings:()=>settingsTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
 function openXournal(){window.desk.openXournal().catch(e=>toast(e.message));}
@@ -226,7 +225,6 @@ window.addEventListener('keydown',e=>{
   const action=escapeDecisions.get(e)??decideEscape(collectEscapeFacts(document,S));
   if(action==='modal')return;
   if(action==='palette'){e.preventDefault();closePalette();return;}
-  if(action==='menu'){closeMenus({blur:true});return;}
   if(action==='popover'){
    e.preventDefault();
    $('#update-panel:popover-open')?.hidePopover();
@@ -254,7 +252,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='\\'){e.preventDefault();toggleChat();return;}
   if(/^[1-9]$/.test(e.key)){e.preventDefault();const tab=digitTab(Number(e.key));if(tab)selectTab(tab.dataset.id);return;}
  }
- if((e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End')&&/** @type {HTMLElement|null} */ (e.target)?.closest?.('#course-tabs')){e.preventDefault();if(e.key==='Home'||e.key==='End')focusEdgeTab(e.key==='End'?'last':'first');else moveTabFocus(e.key==='ArrowRight'?1:-1);return;}
+ if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Home'||e.key==='End')&&/** @type {HTMLElement|null} */ (e.target)?.closest?.('#course-tabs')){e.preventDefault();if(e.key==='Home'||e.key==='End')focusEdgeTab(e.key==='End'?'last':'first');else moveTabFocus(e.key==='ArrowDown'?1:-1);return;}
  if(typingTarget(e.target)||e.target===document.getElementById('divider')||e.target===document.getElementById('calc-divider')||(e.target instanceof Element&&(e.target.classList.contains('pdf-divider')||e.target.closest('[role="dialog"],:popover-open'))))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst)return;e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
 });
@@ -735,6 +733,7 @@ function paletteAvailableActions(){
  command('new-session',t('palette.newSession'),'plus',{search:t('palette.newSession.search'),disabled:busy,reason:waitReply,run:()=>newSession()});
  command('export-chat',t('palette.exportSession'),'download',{search:t('palette.exportSession.search'),run:()=>exportSession()});
  command('session-library',t('palette.sessionLibrary'),'search',{search:t('palette.sessionLibrary.search'),run:()=>conversationLibrary.open().catch(error=>toast(error.message))});
+ command('side-nav',t('palette.sideNav'),'sidebar',{kbd:paletteKey('side-nav','⌘.'),run:()=>toggleSideNav()});
  command('chat-toggle',t(chatCollapsed?'palette.tutor.show':'palette.tutor.hide'),'columns',{kbd:paletteKey('chat-toggle','⌘\\'),run:()=>toggleChat()});
  calculatorCommands(command);
  command('mini-mode',t(isMiniMode()?'palette.miniMode.leave':'palette.miniMode'),isMiniMode()?'maximize2':'pictureInPicture2',{kbd:paletteKey('mini-mode','⌘⇧M'),search:t('palette.miniMode.search'),run:()=>toggleMiniMode()});
@@ -765,18 +764,16 @@ function syncPaletteField(){
  if(!field.querySelector('.icon'))field.insertAdjacentHTML('afterbegin',icon('search'));
  const kbd=$('#palette-field-kbd');
  if(kbd)kbd.textContent=paletteKey('command-palette','⌘K');
- const trigger=$('#settings-trigger');
- if(trigger&&!trigger.querySelector('.icon'))trigger.innerHTML=icon('settings');
 }
 {
  const field=$('#palette-field');
  if(field)field.addEventListener('click',e=>{
   e.stopPropagation();
-  closeMenus({animate:false});
   if(!document.querySelector('dialog[open]'))openPalette();
  });
 }
 syncPaletteField();
+initSideNav({courses:getTabsCourses,selectCourse:selectTab,openSession:openConversation,newSession,openSettings:()=>openSettings(),openHelp:()=>openHelp()});
 /* Menu nativo (root liga `preload.onMenuPalette`) — vale com o WebContentsView
    do GeoGebra focado, quando o keydown do renderer não chega. */
 window.desk.onMenuPalette?.(()=>{if(!document.querySelector('dialog[open]'))openPalette();});
