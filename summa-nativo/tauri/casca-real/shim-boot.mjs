@@ -349,6 +349,15 @@ async function mudarEstadoPelaPrincipal(campo, valor) {
   await invoke('casca_sidechat_estado', {campo, valor});
 }
 
+/** Cor de fundo e ícone da janela principal; falha de aparência não impede quem chama. */
+async function aplicarAparenciaDaJanela() {
+  if (chamadoraEhLateral) return;
+  await invoke('casca_aparencia_janela', {
+    theme: estadoEmMemoria.theme,
+    accent: estadoEmMemoria.accent,
+  }).catch(() => undefined);
+}
+
 /* Cache do GeoGebra por matéria (`<casca>/ggb/<id>.b64`), porte de
    `desk/ggb-cache.cjs` da 1.5.3: o persist fiel grava o desenho da matéria
    viva (`course-state-host.cjs:93`) e lê no boot/troca/restauro
@@ -613,6 +622,8 @@ function deskConferirLigado() {
  * o menu inicial do Rust segue valendo.
  */
 async function sincronizarMenuNativo() {
+  /* O menu é da principal: o mapa e a escolha da lateral são cópias. */
+  if (chamadoraEhLateral) return;
   try {
     await metodosConfig.carregarConfig().catch(() => null);
     /* R5: o rótulo sai da mesma resolução do `languageGet` (salvo > sistema),
@@ -1931,7 +1942,7 @@ const metodosConferir = criarMetodosConferir({
  *  ligado, a flag ligada e o mundo presente, registra o ⌘⇧C já na abertura. */
 let globalConferirAplicado = false;
 async function aplicarGlobalConferirSalvo() {
-  if (globalConferirAplicado) return;
+  if (chamadoraEhLateral || globalConferirAplicado) return;
   globalConferirAplicado = true;
   await metodosConfig.carregarConfig().catch(() => null);
   if (configCasca?.capturarDisponivel !== true || estadoEmMemoria.conferirGlobal !== true || !deskConferirLigado()) return;
@@ -2739,6 +2750,8 @@ async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) 
  *  o Rust o entrega uma vez por execução.
  *  @param {Record<string, any>} dados */
 async function comAvisoDeConfig(dados) {
+  /* Lido pela lateral, o aviso não apareceria na Mesa. */
+  if (chamadoraEhLateral) return dados;
   const aviso = /** @type {any} */ (await invoke('casca_config_aviso').catch(() => null));
   if (aviso?.file) Object.assign(dados, {corruptConfigBackup: aviso.file, ...(aviso.recovered ? {corruptConfigRecovered: true} : {})});
   return dados;
@@ -5535,7 +5548,9 @@ const metodosMidia = criarMetodosMidia({
 /* R8-followup: o markerize da abertura persiste o registro no Rust a cada
    connect/openSession (o `register` fiel); o payload de tela sai pelo
    `historicoParaTela` do apoio. */
-const markerizarHistorico = criarMarkerizadorHistorico({
+/* O registro guarda uma sessão só, a da Mesa: na lateral a imagem segue no
+   próprio payload, como quando a gravação falha. */
+const markerizarHistorico = chamadoraEhLateral ? async (/** @type {any} */ mensagens) => mensagens : criarMarkerizadorHistorico({
   gravarRegistro: async (entradas) => await invoke('casca_midia_historico_gravar', {
     dirCasca: configCasca?.dir || '', entradasJson: JSON.stringify(entradas),
   }),
@@ -5603,7 +5618,7 @@ const deskReal = {
   init: async () => {
     drenarFilaCicloB7();
     registrarChamada('init', 'real: dados iniciais sintéticos');
-    void invoke('casca_cadernos_limpar')
+    if (!chamadoraEhLateral) void invoke('casca_cadernos_limpar')
       .then((resultado) => {
         if (resultado?.ran === true) {
           registrarReal('limpezaCadernos', `removidos=${(resultado.removed || []).join(',') || 'nenhum'} mantidos=${(resultado.kept || []).join(',') || 'nenhum'}`);
@@ -5618,10 +5633,7 @@ const deskReal = {
          porte o mesmo comando do save (dono único da escolha em
          `aparencia.rs`) aplica a cor e o ícone do estado já saneado. Falha de
          aparência não impede o boot. */
-      await invoke('casca_aparencia_janela', {
-        theme: estadoEmMemoria.theme,
-        accent: estadoEmMemoria.accent,
-      }).catch(() => undefined);
+      await aplicarAparenciaDaJanela();
       await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
@@ -5989,10 +6001,7 @@ const deskReal = {
        `persist()` (`:51`): o Rust escolhe a cor pelo tema e o ícone pelo
        tema/acento/SO como `app-icon-host.cjs` (`aparencia.rs`). Falha de
        aparência não impede a gravação do estado. */
-    await invoke('casca_aparencia_janela', {
-      theme: estadoEmMemoria.theme,
-      accent: estadoEmMemoria.accent,
-    }).catch(() => undefined);
+    await aplicarAparenciaDaJanela();
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do
@@ -6013,6 +6022,9 @@ const deskReal = {
   /* Bandeja/fila persistentes (B.9) e PDF solto (B.9): o Rust guarda em
      pending.json e valida o solto como o pdf-drop-host fiel. */
   traySave: async (/** @type {any} */ bandeja) => {
+    /* A bandeja e a fila guardadas são as da Mesa; a página escondida da
+       lateral só tem uma cópia velha delas. */
+    if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
     const resultado = await invoke('casca_tray_gravar', {
       dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
       images: bandeja?.images ?? [], pdfs: bandeja?.pdfs ?? [], notebooks: bandeja?.notebooks ?? [],
@@ -6021,6 +6033,7 @@ const deskReal = {
     return resultado;
   },
   pendingSave: async (/** @type {any} */ fila) => {
+    if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
     const resultado = await invoke('casca_fila_gravar', {
       dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
       items: fila?.items ?? [], held: fila?.held === true,
@@ -7044,7 +7057,9 @@ for (const [eventoTauri, canalDesk] of [
   ['casca-menu-settings', 'onMenuSettings'],
   ['casca-menu-about', 'onMenuAbout'],
 ]) {
-  escutarEventoTauri(eventoTauri, () => dispararOuvintes(canalDesk, undefined));
+  /* O ouvinte sem alvo da lateral receberia também o menu endereçado à
+     principal, e abriria Configurações ou Sobre na página escondida. */
+  if (!chamadoraEhLateral) escutarEventoTauri(eventoTauri, () => dispararOuvintes(canalDesk, undefined));
 }
 /* B.10: o progresso do download do updater e o pedido de flush ao fechar
    chegam do Rust pelos mesmos canais de evento do menu. */
@@ -7067,7 +7082,7 @@ for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'o
 }
 /* B.5/B.9: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara
    o `onMenuCheck` que o renderer copiado escuta para rodar o Conferir. */
-assinarMenuCheckConferir({
+if (!chamadoraEhLateral) assinarMenuCheckConferir({
   escutaEvento: escutarEventoTauri,
   registrarChamada,
   disparar: dispararOuvintes,
