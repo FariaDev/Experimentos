@@ -7,7 +7,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {LATERAL, permissoesDe, comandoDaPermissao} from './apoio-acl.mjs';
 
 const RAIZ = new URL('../src-tauri/', import.meta.url);
-const ler = (/** @type {string} */ caminho) => readFileSync(new URL(caminho, RAIZ), 'utf8');
+const ler = (/** @type {string} */ caminho) => readFileSync(new URL(caminho, RAIZ), 'utf8').replaceAll('\r\n', '\n');
 
 /** Os comandos do `generate_handler!`, separados pelos que têm `#[cfg]`. */
 function registrados() {
