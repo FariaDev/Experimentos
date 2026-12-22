@@ -13,7 +13,7 @@ import {anchoredScrollTop, pageOffsets, scrollAnchorAt} from './pdf-scroll.mjs';
 /** @typedef {HTMLElement & {_viewport?: PdfViewport}} PdfPageEl */
 /** @typedef {{rotate: number, getViewport: (options: {scale: number, rotation: number}) => PdfViewport}} PdfPageLike */
 /** @typedef {{numPages: number, getPage: (n: number) => Promise<PdfPageLike>}} PdfDocLike */
-/** @typedef {{doc: PdfDocLike | null, _renderSeq: number, _layout: PdfMeasurer | null, pageEls: PdfPageEl[], _pageH: number[], _pageGap: number, _layingOut: boolean, scrollY: number, _scrollWitness: number | null, q: (selector: string) => ({scrollTop: number, offsetWidth: number} | null), updateCurrentPage: () => void}} PdfPanelHost */
+/** @typedef {{doc: PdfDocLike | null, _renderSeq: number, _layout: PdfMeasurer | null, pageEls: PdfPageEl[], _pageH: number[], _pageGap: number, _pageHead?: number, _layingOut: boolean, scrollY: number, _scrollWitness: number | null, q: (selector: string) => ({scrollTop: number, offsetWidth: number} | null), updateCurrentPage: () => void}} PdfPanelHost */
 /** @typedef {{measure: (n: number) => Promise<PdfViewport>, viewportOf: (n: number) => (PdfViewport | undefined), has: (n: number) => boolean, doc: PdfDocLike}} PdfMeasurer */
 
 /** Páginas seguintes à atual medidas antes da primeira pintura. */
@@ -174,7 +174,7 @@ export function applyMeasuredSizes(host, entries) {
   // Painel escondido (tela inteira do tutor, minimizado): offsets são zero e
   // tocar o scroll apagaria a posição salva (#98). Aplica os tamanhos, não mexe na rolagem.
   const visible = box.offsetWidth > 0;
-  const anchor = visible ? scrollAnchorAt(pageOffsets(host._pageH, host._pageGap), box.scrollTop) : null;
+  const anchor = visible ? scrollAnchorAt(pageOffsets(host._pageH, host._pageGap, host._pageHead), box.scrollTop) : null;
   host._layingOut = true;
   for (const [n, viewport] of pending) {
     const el = host.pageEls[n - 1];
@@ -186,7 +186,7 @@ export function applyMeasuredSizes(host, entries) {
     host._pageH[n - 1] = viewport.height;
   }
   if (visible && anchor) {
-    const anchoredTop = anchoredScrollTop(pageOffsets(host._pageH, host._pageGap), anchor);
+    const anchoredTop = anchoredScrollTop(pageOffsets(host._pageH, host._pageGap, host._pageHead), anchor);
     // Testemunha: o evento de rolagem desta escrita pode chegar depois que
     // `_layingOut` cai; o painel reconhece o valor e não o mistura com a
     // rolagem da pessoa (que cancela um goto pendente).

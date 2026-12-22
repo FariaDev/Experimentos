@@ -2,10 +2,10 @@
 /* Presets legados dos roteiros (lote D): editor, porte, Ambitus GUI, cópia
    B.7, CDP, fatia janela, nota Markdown, pdf-escala e MediaBox n.37. */
 import {createHash} from 'node:crypto';
-import {cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR} from '../../casca-real/tutor-fake.mjs';
-import {INSTANTE_CONGELADO_MS, exigirOpcao} from './nucleo.mjs';
+import {INSTANTE_CONGELADO_MS, exigirOpcao, montarEstadoTravado} from './nucleo.mjs';
 const LIMITES_B11_PAR = Object.freeze({x: 69, y: 49, width: 1191, height: 763});
 const TEXTO_XOPP_AMBITUS_GUI = 'xopp sintético da prova B.11 Ambitus GUI — só a existência importa\n';
 export const NOTA_MARKDOWN_SEMENTE = Object.freeze({
@@ -269,4 +269,99 @@ export function semearRuntimeMediaboxN37(runtime, instanteMs = INSTANTE_CONGELAD
     textoAulaBase: '%PDF-1.7 aula-base sintética da prova n37\n',
     sha256Real: false, comUiLanguage: false, comMaterial: false, instanteMs,
   });
+}
+
+/* ---------- abrir o redesenho para usar à mão ---------- */
+
+const TEXTOS_ABRIR_REDESENHO = {
+  pt: {
+    materias: ['Cálculo I', 'Física I', 'Álgebra Linear', 'Estatística', 'História'],
+    lista: ['Lista 3', 'Lista 3: derivadas', ['1. Derive f(x) = 3x² - 2x.', '2. Derive g(x) = x cos x.', '3. Derive h(x) = ln(x² + 1).', '4. Ache a reta tangente a y = x² em x = 1.']],
+    apostila: ['Apostila', '2.3 Regra do produto', ['A derivada de um produto não é o produto das derivadas.', 'Se f e g têm derivada em x, então', "(fg)' = f'g + fg'."]],
+    outros: ['Prova 1 2025', 'Resumo de integrais'],
+  },
+  en: {
+    materias: ['Calculus I', 'Physics I', 'Linear Algebra', 'Statistics', 'History'],
+    lista: ['Problem set 3', 'Problem set 3: derivatives', ['1. Differentiate f(x) = 3x² - 2x.', '2. Differentiate g(x) = x cos x.', '3. Differentiate h(x) = ln(x² + 1).', '4. Find the line tangent to y = x² at x = 1.']],
+    apostila: ['Course notes', '2.3 The product rule', ['The derivative of a product is not the product of derivatives.', 'If f and g have a derivative at x, then', "(fg)' = f'g + fg'."]],
+    outros: ['Exam 1 2025', 'Integrals sheet'],
+  },
+};
+
+/**
+ * PDF A4 de texto corrido, sem dependência.
+ * @param {string} titulo @param {string[]} linhas @param {number} paginas
+ * @returns {Buffer}
+ */
+export function pdfInventado(titulo, linhas, paginas) {
+  const escapar = (/** @type {string} */ texto) => texto.replace(/[\\()]/g, '\\$&');
+  const escrever = (/** @type {string} */ fonte, /** @type {number} */ y, /** @type {string} */ texto) => `BT /${fonte} Tf 72 ${y} Td (${escapar(texto)}) Tj ET`;
+  /** @type {string[]} */
+  const objetos = [];
+  const filhos = Array.from({length: paginas}, (_, i) => `${5 + i * 2} 0 R`).join(' ');
+  objetos.push('<</Type/Catalog/Pages 2 0 R>>', `<</Type/Pages/Kids[${filhos}]/Count ${paginas}>>`);
+  for (const fonte of ['Times-Bold', 'Times-Roman']) objetos.push(`<</Type/Font/Subtype/Type1/BaseFont/${fonte}/Encoding/WinAnsiEncoding>>`);
+  for (let i = 0; i < paginas; i++) {
+    const texto = [escrever('F1 22', 750, titulo), ...linhas.map((linha, n) => escrever('F2 14', 705 - n * 36, linha)), escrever('F2 11', 60, String(i + 1))].join('\n');
+    objetos.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6 + i * 2} 0 R>>`);
+    objetos.push(`<</Length ${Buffer.byteLength(texto, 'latin1')}>>\nstream\n${texto}\nendstream`);
+  }
+  let corpo = '%PDF-1.4\n';
+  const inicios = objetos.map((objeto, i) => {
+    const inicio = Buffer.byteLength(corpo, 'latin1');
+    corpo += `${i + 1} 0 obj\n${objeto}\nendobj\n`;
+    return inicio;
+  });
+  const tabela = Buffer.byteLength(corpo, 'latin1');
+  corpo += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${inicios.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
+  corpo += `trailer<</Size ${objetos.length + 1}/Root 1 0 R>>\nstartxref\n${tabela}\n%%EOF\n`;
+  return Buffer.from(corpo, 'latin1');
+}
+
+/**
+ * Material inventado do lançador `abrir-redesenho.mjs`: matérias, PDFs e conversa.
+ * @param {{runtimeDir: string}} iso base de `criarBaseIsolada`
+ * @param {any} tela a tela `tutor-sessao` de `par-telas`
+ * @param {'claro'|'escuro'} tema @param {'pt'|'en'} lingua
+ * @returns {string} o nome da matéria aberta
+ */
+export function semearAbrirRedesenho(iso, tela, tema, lingua) {
+  const cor = tema === 'escuro' ? 'dark' : 'light';
+  const opcoes = typeof tela.opcoesEstado === 'function' ? tela.opcoesEstado({tema: cor, lado: 'porte', raiz: iso.runtimeDir}) : {...tela.opcoesEstado};
+  montarEstadoTravado(tela.estado, {
+    ...opcoes, lado: 'porte', raiz: iso.runtimeDir, tema: cor, uiLanguage: lingua === 'en' ? 'en' : 'pt-BR',
+    instanteMs: INSTANTE_CONGELADO_MS, bounds: {x: 40, y: 60, width: 1440, height: 900},
+  });
+  const textos = TEXTOS_ABRIR_REDESENHO[lingua];
+  const arquivoConfig = path.join(iso.runtimeDir, 'config.json');
+  const config = JSON.parse(readFileSync(arquivoConfig, 'utf8'));
+  const materia = config.courses[0];
+  materia.name = textos.materias[0];
+  textos.materias.slice(1).forEach((name, i) => {
+    const pasta = path.join(iso.runtimeDir, `materia-${i + 2}`);
+    mkdirSync(pasta, {recursive: true});
+    config.courses.push({id: `materia-${i + 2}`, name, path: pasta});
+  });
+  writeFileSync(arquivoConfig, JSON.stringify(config));
+
+  const pasta = materia.path || path.join(iso.runtimeDir, 'curso-b1');
+  mkdirSync(pasta, {recursive: true});
+  const gravar = (/** @type {string} */ nome, /** @type {string} */ titulo, /** @type {string[]} */ linhas) => {
+    const destino = path.join(pasta, `${nome}.pdf`);
+    writeFileSync(destino, pdfInventado(titulo, linhas, 6));
+    return destino;
+  };
+  const abertos = [textos.lista, textos.apostila].map(([nome, titulo, linhas]) => gravar(/** @type {string} */ (nome), /** @type {string} */ (titulo), /** @type {string[]} */ (linhas)));
+  for (const nome of textos.outros) gravar(nome, nome, /** @type {string[]} */ (textos.apostila[2]));
+  const arquivoEstado = path.join(iso.runtimeDir, 'estado.json');
+  const estado = JSON.parse(readFileSync(arquivoEstado, 'utf8'));
+  estado.pdfs = abertos.map((caminho) => ({path: caminho, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false}));
+  delete estado.tabs;
+  const doCurso = estado.courseStates?.[materia.id];
+  if (doCurso) {
+    delete doCurso.tabs;
+    doCurso.pdfs = estado.pdfs;
+  }
+  writeFileSync(arquivoEstado, JSON.stringify(estado));
+  return textos.materias[0];
 }

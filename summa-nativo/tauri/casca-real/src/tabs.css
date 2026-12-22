@@ -3,7 +3,11 @@
    a folha se leem como uma peça só. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
 #tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:0 6px 0 14px;background:var(--bg)}
-#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:28px}
+/* Aba que não cabe some aos poucos na borda, em vez de cortar no meio da letra. */
+#tabs-list:is(.cut-start,.cut-end){mask-image:linear-gradient(to right,transparent,black var(--cut-start,0px),black calc(100% - var(--cut-end,0px)),transparent)}
+#tabs-list.cut-start{--cut-start:28px}
+#tabs-list.cut-end{--cut-end:28px}
 #tabs-list::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
 .tab:hover{color:var(--fg);background:var(--hover)}

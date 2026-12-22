@@ -5,7 +5,7 @@
 
 /* Três planos colados: leitores, a linha da divisória (1px) e o tutor. */
 main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:minmax(0,1fr) 1px var(--chat)}
-#pdf-grid{display:flex;flex:1;min-height:0}
+#pdf-grid{--sheet-gap:10px;display:flex;flex:1;min-height:0}
 
 /* Barra de painel: --bar por linha, recuo de --pad e uma linha de 1px embaixo
    (dentro da conta). Os controles têm --ctl; onde a barra quebra, cada linha
@@ -21,7 +21,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 
 /* Lado a lado são duas folhas, com 10px entre elas: a borda e o canto passam do
    palco para cada uma. */
-.pdf-divider{cursor:col-resize;position:relative;flex:0 0 10px;z-index:5}
+.pdf-divider{cursor:col-resize;position:relative;flex:0 0 var(--sheet-gap);z-index:5}
 #pdf-grid:not(.single) .pdf-panel{border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
 #references:not(.ggb,.review) #stage:not(.panel):not(:has(>#livros-shelf:not([hidden]))):has(>#pdf-grid:not(.single)){border-color:transparent;border-radius:0;background:none}
 
@@ -113,7 +113,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 /* 240px é o mínimo de um leitor com a barra única (material legível, último
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
-.pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - 5px),calc(var(--pdf-left,50%) - 5px),max(50% - 5px,100% - var(--pdf-other,250px)))}
+.pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
 /* Painel ativo (#42): uma regra só para a coluna do tutor e o chat lateral.
    O painel onde está o foco (alvo das setas, do campo de mensagem) ganha o
    contorno de foco por dentro — nenhum deles tem borda própria para trocar
@@ -131,16 +131,26 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 /* As barras nativas saem (`.over-scroll`): a página vai de borda a borda e mede o
    mesmo com mouse ou trackpad. */
 .pdf-viewport{overflow:auto;flex:1;position:relative;min-height:0;background:var(--surface)}
-.pdf-viewport:has(>.pdf-document){background:var(--stage)}
+.pdf-viewport.inverted:has(>.pdf-document){background:var(--pdf-dark-paper)}
 /* Página escura (#42, tom em #107): o filtro e o papel vêm dos tokens, para a
    escolha Inverter/Suave valer na hora. Só o desenho (canvas/img) é filtrado:
    a camada de texto, a seleção e a busca ficam alinhadas e sem filtro, e o
    recorte (`toBlob`) e a captura leem o canvas cru. */
 .pdf-viewport.inverted .pdf-page canvas,.pdf-viewport.inverted .pdf-page img{filter:var(--pdf-dark-filter)}
-.pdf-viewport.inverted .pdf-page{background:var(--pdf-dark-paper)}
+/* O branco invertido vira preto; `lighten` o troca pelo cinza da folha sem mexer
+   no texto claro. A mistura fica dentro da página. */
+.pdf-viewport.inverted .pdf-page{background:var(--pdf-dark-paper);isolation:isolate}
+.pdf-viewport.inverted .pdf-page canvas{mix-blend-mode:lighten}
 /* A página vai de uma borda à outra do leitor (o `render` do pdf.mjs mede a
-   largura útil do palco); entre uma página e outra sobra uma faixa do palco. */
-.pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content}
+   largura útil do palco). Os 46px do alto são da pílula de controles, para ela
+   não cobrir o começo do texto; o `pdf-scroll.mjs` desconta esse espaço. A folha
+   é uma só: entre as páginas fica um fio. */
+.pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content;padding-top:46px}
+.pdf-document>.pdf-page+.pdf-page{box-shadow:var(--pdf-line)}
+.pdf-viewport.inverted .pdf-page+.pdf-page{box-shadow:var(--pdf-dark-line)}
+/* A folha de prévia dos materiais (`pdf-template.css`) também se chama
+   `.pdf-page` e tem margem própria: aqui ela tiraria o desenho do lugar. */
+.pdf-viewport .pdf-page{padding:0}
 /* A página é sempre branca com texto escuro: os tons dela são os do tema claro
    nos dois temas (`only light` faz o light-dark() resolver para o claro aqui). */
 .pdf-page{display:flex;align-items:center;justify-content:center;background:white;position:relative;color-scheme:only light}

@@ -92,7 +92,9 @@
    "motion.css",
    "nav-loader.mjs",
    "overlay-scrollbar.mjs",
+   "pdf/pdf-layout.mjs",
    "pdf/pdf-papers.mjs",
+   "pdf/pdf-scroll.mjs",
    "reader-status-fit.mjs"
   ],
   "7 tutor": [

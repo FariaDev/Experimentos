@@ -142,7 +142,11 @@ fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
 /// A posição pedida pelos três botões, para reaplicar quando o AppKit os
 /// devolve ao lugar dele (tamanho, tela cheia, tema, foco).
 #[cfg(target_os = "macos")]
-static LUZES: Mutex<(f64, f64)> = Mutex::new((20.0, 26.0));
+static LUZES: Mutex<(f64, f64, Option<f64>)> = Mutex::new((20.0, 26.0, None));
+
+/// A distância do sistema entre um botão e outro, lida antes de movê-los.
+#[cfg(target_os = "macos")]
+static PASSO_DO_SISTEMA: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
 
 /// Onde começa a faixa e onde fica cada botão, com `y` o centro deles a
 /// partir do topo da janela: (altura da faixa, y do botão dentro dela).
@@ -186,7 +190,7 @@ fn colocar_luzes(ns_window: &objc2_app_kit::NSWindow) {
     if ns_window.styleMask().contains(NSWindowStyleMask::FullScreen) {
         return;
     }
-    let (x, y) = LUZES.lock().map(|guardado| *guardado).unwrap_or((20.0, 26.0));
+    let (x, y, pedido) = LUZES.lock().map(|guardado| *guardado).unwrap_or((20.0, 26.0, None));
     let botoes = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton]
         .map(|tipo| ns_window.standardWindowButton(tipo));
     let [Some(fechar), Some(minimizar), Some(ampliar)] = botoes else { return };
@@ -197,7 +201,8 @@ fn colocar_luzes(ns_window: &objc2_app_kit::NSWindow) {
     quadro.size.height = altura;
     quadro.origin.y = ns_window.frame().size.height - altura;
     faixa.setFrame(quadro);
-    let passo = minimizar.frame().origin.x - botao.origin.x;
+    let do_sistema = *PASSO_DO_SISTEMA.get_or_init(|| minimizar.frame().origin.x - botao.origin.x);
+    let passo = pedido.unwrap_or(do_sistema);
     for (indice, vista) in [fechar, minimizar, ampliar].iter().enumerate() {
         let mut origem = vista.frame().origin;
         origem.x = x + passo * indice as f64;
@@ -230,18 +235,22 @@ pub fn repor_luzes_depois(app: &tauri::AppHandle) {
 }
 
 /// O shim diz onde os três botões do macOS ficam: `x` do primeiro e `y` do
-/// centro, em px da janela. Fora do macOS, `{ok:false}`.
+/// centro, em px da janela; `passo` é a distância entre eles (sem ele, a do
+/// sistema). Fora do macOS, `{ok:false}`.
 #[tauri::command]
-pub fn casca_luzes(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBarra, String> {
+pub fn casca_luzes(app: tauri::AppHandle, x: f64, y: f64, passo: Option<f64>) -> Result<ValorBarra, String> {
     if !(0.0..=200.0).contains(&x) || !(8.0..=100.0).contains(&y) {
         return Err(format!(
             "casca_luzes: recebido x={x}, y={y}; esperado x de 0 a 200 e y de 8 a 100"
         ));
     }
+    if passo.is_some_and(|valor| !(16.0..=40.0).contains(&valor)) {
+        return Err(format!("casca_luzes: recebido passo={passo:?}; esperado de 16 a 40"));
+    }
     #[cfg(target_os = "macos")]
     if let Some(janela) = janela_principal(&app) {
         if let Ok(mut guardado) = LUZES.lock() {
-            *guardado = (x, y);
+            *guardado = (x, y, passo);
         }
         let alvo = janela.clone();
         janela

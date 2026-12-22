@@ -13,7 +13,7 @@ import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {isToolTab, pdfTabId, tabPdfPath} from './tabs-model.mjs';
+import {isToolTab, markCut, pdfTabId, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
@@ -277,6 +277,7 @@ export function paintTabs() {
     const current = list.querySelector('.tab.on');
     if (focused) (current ?? list).querySelector('.tab-open')?.focus();
     current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    markCut(list);
   }
   const pair = $('#tabs-beside');
   if (pair) {
@@ -436,6 +437,8 @@ export function connectTabs(actions) {
     if (list.scrollWidth <= list.clientWidth || event.deltaX) return;
     list.scrollLeft += event.deltaY;
   }, {passive: true});
+  list.addEventListener('scroll', () => markCut(list), {passive: true});
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => markCut(list)).observe(list);
   const pair = $('#tabs-beside');
   pair.innerHTML = icon('columns');
   pair.addEventListener('click', toggleBeside);

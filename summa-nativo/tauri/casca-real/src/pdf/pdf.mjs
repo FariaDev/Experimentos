@@ -1,7 +1,7 @@
 // @ts-check
 import {bindPointerDrag} from '../pointer-drag.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from './pdfjs-loader.mjs';
-import {nearestPageIndex} from './pdf-scroll.mjs';
+import {currentPageAt,pageLanding,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
 import {createPdfMeasurer,fillPdfLayout,firstPaintPages,measuredViewport,pageBoxes,reestimate} from './pdf-layout.mjs';
 import {icon} from '../../icons.mjs';
 import {$,S,toast,save,updateContextSummary,updateWindowTitle,layoutSnapshot,loadCourse,deskLogError} from '../state.mjs';
@@ -142,7 +142,7 @@ export class PdfPanel {
   this._findRevision=0;
   /** @type {import('./pdf-layout.mjs').PdfMeasurer|null} */ this._layout=null;
   /** @type {import('./pdf-layout.mjs').PdfPageEl[]} */ this.pageEls=[];
-  Object.assign(this,{page:1,zoom:1,scrollX:0,scrollY:0,invert:false,findOpen:false,loading:false,path:null,doc:null,rotation:0,findTerm:'',findPages:[],findTotal:0,findActive:0,findOcc:null,textDoc:null,textPages:null,pageLabels:[],pageOffset:null,printedOpen:false,dropHint:null,printedRow:null,_shown:false,_dropping:false,_dropOver:false,_drop:null,_pageH:[],_pageGap:0,_gotoPending:null,_scrollWitness:null});
+  Object.assign(this,{page:1,zoom:1,scrollX:0,scrollY:0,invert:false,findOpen:false,loading:false,path:null,doc:null,rotation:0,findTerm:'',findPages:[],findTotal:0,findActive:0,findOcc:null,textDoc:null,textPages:null,pageLabels:[],pageOffset:null,printedOpen:false,dropHint:null,printedRow:null,_shown:false,_dropping:false,_dropOver:false,_drop:null,_pageH:[],_pageHead:0,_pageGap:0,_gotoPending:null,_scrollWitness:null});
   this.handlers={
    // A última opção do seletor é "Abrir PDF…": ela abre o arquivo e devolve a
    // seleção ao documento atual (o `<select>` não fica preso na sentinela).
@@ -494,7 +494,7 @@ export class PdfPanel {
  }
  /** A página `n` em 2× para o tutor (#252); quem chama zera. @param {number} n @returns {Promise<HTMLCanvasElement|null>} */
  async exportCanvas(n){const doc=this.doc;if(!doc)return null;const viewport=this.pageEls[n-1]?._viewport||await measuredViewport(this,n).catch(()=>null);return viewport&&this.doc===doc?exportPageCanvas(await doc.getPage(n),viewport,window.devicePixelRatio||1):null;}
- fitWidth(){const ratio=1/this.zoom;this.zoom=1;this.scrollY*=ratio;this.render();save(true);}
+ fitWidth(){const ratio=1/this.zoom;this.zoom=1;this.scrollY=zoomedScrollTop(this.scrollY,ratio,this._pageHead);this.render();save(true);}
  async find(e){
   e.preventDefault();
   if(!this.doc)return;
@@ -563,8 +563,8 @@ export class PdfPanel {
   swapInto(btn,rotateBtnNode(this.label,toNat(this.rotation)),this.handlers);
   if(hadFocus)this.q('.rotate')?.focus();
  }
- nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY*=this.zoom/before;this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>this.render(),50);}
- rememberScroll(){const box=this.q('.pdf-viewport');if(!box)return;this.scrollX=box.scrollLeft;this.scrollY=box.scrollTop;}
+ nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY=zoomedScrollTop(this.scrollY,this.zoom/before,this._pageHead);this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>this.render(),50);}
+ rememberScroll(){Object.assign(this,scrollToRemember(this.q('.pdf-viewport')));}
  async load(path,settings={}){if(!path)return;tempoMark('summa:pdf-request',String(this.index));if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});const id=++this.version;this.cancelRenders();this.textDoc=null;this.textPages=null;this.pageLabels=[];this.pageOffset=null;const memo=Object.prototype.hasOwnProperty.call(settings,'zoom')||Object.prototype.hasOwnProperty.call(settings,'page')?null:pdfMemory.get(path);const use=memo||settings;/* Prioridade da orientação: memo do painel > rotação explícita do snapshot
    (0 incluído) > mapa por caminho. O mapa é compartilhado entre leitores; o
    snapshot é de cada painel — com o mesmo PDF nos dois, cada um volta na sua
@@ -614,7 +614,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this._outlineDoc=doc;this._outline=out;
   return out;
  }
- goto(n){if(!this.doc)return;const page=Math.max(1,Math.min(this.doc.numPages,Math.trunc(n)||1));this.page=page;const target=this.pageEls[page-1];if(target&&target._viewport&&target.isConnected&&target.offsetParent){this._gotoPending=null;const box=this.q('.pdf-viewport');box.scrollTo({top:target.offsetTop,left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);return;}this.updatePageUI(true);this.renderVisible();save(true);if(target){this._gotoPending=page;measuredViewport(this,page).then(viewport=>{if(!viewport){if(this._gotoPending===page)this._gotoPending=null;return;}if(this.doc&&this._gotoPending===page){this._gotoPending=null;this.page=page;const now=this.pageEls[page-1],box=this.q('.pdf-viewport');if(now&&box&&box.offsetWidth){box.scrollTo({top:now.offsetTop,left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);}}}).catch(()=>{if(this._gotoPending===page)this._gotoPending=null;});}}
+ goto(n){if(!this.doc)return;const page=Math.max(1,Math.min(this.doc.numPages,Math.trunc(n)||1));this.page=page;const target=this.pageEls[page-1];if(target&&target._viewport&&target.isConnected&&target.offsetParent){this._gotoPending=null;const box=this.q('.pdf-viewport');box.scrollTo({top:pageLanding(target.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);return;}this.updatePageUI(true);this.renderVisible();save(true);if(target){this._gotoPending=page;measuredViewport(this,page).then(viewport=>{if(!viewport){if(this._gotoPending===page)this._gotoPending=null;return;}if(this.doc&&this._gotoPending===page){this._gotoPending=null;this.page=page;const now=this.pageEls[page-1],box=this.q('.pdf-viewport');if(now&&box&&box.offsetWidth){box.scrollTo({top:pageLanding(now.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);}}}).catch(()=>{if(this._gotoPending===page)this._gotoPending=null;});}}
  /** Fechou a aba e não há outra para o lugar: guarda onde estava e esvazia. */
  clear(){
   if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});
@@ -670,7 +670,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   for(const mark of this.el.querySelectorAll('.pdf-hl'))mark.replaceWith(mark.textContent??'');
   this.updateFindCount();
  }
- updateCurrentPage(){if(this.loading||this._gotoPending!=null||!this.pageEls.length||!this.el.isConnected)return;const box=this.q('.pdf-viewport');const center=box.scrollTop+box.clientHeight/2;const page=nearestPageIndex(this.pageEls,center)+1;if(page!==this.page){this.page=page;this.updatePageUI();}}
+ updateCurrentPage(){if(this.loading||this._gotoPending!=null||!this.pageEls.length||!this.el.isConnected)return;const box=this.q('.pdf-viewport');const page=currentPageAt(this.pageEls,this.page,box,this._pageHead);if(page!==this.page){this.page=page;this.updatePageUI();}}
  // Primeira pintura progressiva (#835): mede só o lote em volta da página
  // atual e monta todas as caixas (reais no lote, estimadas no resto); o
  // resto é medido em segundo plano (`pdf-layout.mjs`). A rotação efetiva é
@@ -684,7 +684,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    const estimate=layout.viewportOf(first[0]);if(!estimate)return;
    const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
    if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
-   this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const target=this.pageEls[this.page-1];if(target){const top=target.offsetTop,bottom=target.offsetTop+target.offsetHeight;if(box.scrollTop<top-1||box.scrollTop>bottom){box.scrollTop=top;this.scrollY=box.scrollTop;}}
+   this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
    this.updatePageUI();tempoMark('summa:pdf-layout');this._shown=true;this.renderVisible();requestAnimationFrame(()=>{this._layingOut=false;this.updateCurrentPage();});
    fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});
   }catch(e){this._layingOut=false;const text=prepareFailText(e);if(text&&seq===this._renderSeq&&doc===this.doc){deskLogError(`PDF não preparou: ${causeText(e)}`);if(this._shown){/* Documento já mostrado (resize/zoom): mantém o que está na tela, tenta de novo uma vez e só então avisa no balão; o painel é só da abertura, sem documento utilizável. */if(!retry)await this.render(true);else toast(text);}else{/* Mesmo estado da falha de abertura (#842): a frase mora no painel com o Abrir outro; sem balão duplicando. */this.loading=false;this.failReason=text;this.paintViewport();this.paintPrinted();updateContextSummary();}}}} releasePageCanvas(el){

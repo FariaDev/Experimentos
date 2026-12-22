@@ -106,3 +106,9 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
   const placed = keepPlaces || !front ? files : [front, ...files.filter((pdf) => pdf !== front)];
   return {pdfs: placed, order, active: known?.active || (first ? pdfTabId(first) : ''), beside: two};
 }
+
+/** Marca de que lado a tira tem aba cortada. @param {{scrollLeft: number, scrollWidth: number, clientWidth: number, classList: DOMTokenList}} list */
+export function markCut(list) {
+  list.classList.toggle('cut-start', list.scrollLeft > 1);
+  list.classList.toggle('cut-end', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
+}

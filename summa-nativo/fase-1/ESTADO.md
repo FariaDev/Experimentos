@@ -6512,3 +6512,14 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Largura:** 432 px, ou 384 até 1180 px. O 390 que a 1.5.3 gravava sozinha não conta como escolha.
 - **Folhas:** o visual novo está em `tutor/tutor.css`.
 - **Rolagem:** `mensagens-rolagem-shim` fica. Em conversa longa com fórmulas, a primeira subida ainda ajusta a posição em até uns 100 px.
+
+## Redesenho, correções das fatias 4 a 7 (22/12)
+
+- **Folha do PDF:** 46 px reservados antes da primeira página, também no Minimal (`readers.css`). Página, citação, zoom e posição salva descontam esse espaço (`pdf-scroll.mjs`).
+- **Posição salva:** dois erros que já vinham da 1.5.3 e apareciam com página mais baixa que a janela. A página corrente pulava para a seguinte ao parar numa página, e a medida feita antes de o PDF carregar zerava a rolagem guardada.
+- **PDF escuro:** o papel é o cinza da folha (`#212121`), com `lighten` por cima da inversão, inclusive depois da última página. "Suave" segue com o texto mais apagado. O `padding` do `.pdf-page` da prévia de materiais vazava para o leitor e tirava o desenho 4 px do lugar.
+- **Minimal com dois PDFs:** uma moldura, um fio entre as folhas.
+- **720 px:** os três botões da janela ficam a 20 px um do outro (`luzes-shim.mjs`, `casca_luzes` com `passo`).
+- **Aba cortada:** some aos poucos na borda. **Menu do PDF:** só "Ajustar à largura" volta o zoom.
+- **Conferido no app:** enviar com o tutor desligado liga e responde; se ele falha ao ligar, a pergunta fica guardada e vai quando ele atende. Barra de rolagem e Anotar, por eventos do WebKit. Soltar um PDF de verdade não dá para simular: o Rust só aceita o arrasto do sistema.
+- **Para usar:** `node scripts/abrir-redesenho.mjs <binário> [claro|escuro] [pt|en]` abre com material inventado, em pasta temporária.

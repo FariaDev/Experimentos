@@ -116,6 +116,7 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
    shim só recorta keydown/keyup/clique; quem decide/aplica é o Rust,
    casca_menu_alt e a máquina AltMenu). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
+import {pontoDasLuzes} from './luzes-shim.mjs';
 /* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
@@ -10806,12 +10807,14 @@ let luzesAtuais = '';
 function posicionarLuzes() {
   if (typeof document === 'undefined' || !document.body) return;
   const classes = document.body.classList;
-  const minimal = classes.contains('nav-minimal');
-  let ponto = window.innerWidth <= 900 ? {x: 5, y: 22} : {x: 20, y: 26};
-  if (document.body.hasAttribute('data-first-run')) ponto = {x: 14, y: 22};
-  else if (classes.contains('mini-mode')) ponto = {x: 12, y: 20};
-  else if (minimal) ponto = classes.contains('chat-full') ? {x: 16, y: 33} : {x: 24, y: 36};
-  const chave = `${ponto.x},${ponto.y}`;
+  const ponto = pontoDasLuzes({
+    largura: window.innerWidth,
+    primeiraVez: document.body.hasAttribute('data-first-run'),
+    mini: classes.contains('mini-mode'),
+    minimal: classes.contains('nav-minimal'),
+    tutorInteiro: classes.contains('chat-full'),
+  });
+  const chave = `${ponto.x},${ponto.y},${ponto.passo ?? ''}`;
   if (chave === luzesAtuais) return;
   luzesAtuais = chave;
   void invoke('casca_luzes', ponto).catch(() => { luzesAtuais = ''; });

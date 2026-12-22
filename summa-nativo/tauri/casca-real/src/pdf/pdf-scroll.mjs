@@ -36,18 +36,88 @@ export function nearestPageIndex(pages, center) {
  * sem reler o layout a cada lote medido.
  * @param {number[]} heights altura aplicada de cada página, em ordem
  * @param {number} gap vão entre páginas em px
+ * @param {number} [head] espaço antes da primeira página (`pageLanding`)
  * @returns {number[]} offsetTop de cada página
  * @example pageOffsets([100, 50], 8) // [0, 108]
  */
-export function pageOffsets(heights, gap) {
+export function pageOffsets(heights, gap, head = 0) {
   /** @type {number[]} */
   const offsets = [];
-  let top = 0;
+  let top = head;
   for (const height of heights) {
     offsets.push(top);
     top += height + gap;
   }
   return offsets;
+}
+
+/**
+ * Onde parar para mostrar uma página: a pílula de controles cobre a faixa
+ * `head` do alto da folha, então a página começa logo abaixo dela.
+ * @param {number} offsetTop topo da página na folha
+ * @param {number} head espaço reservado antes da primeira página
+ * @returns {number} `scrollTop`
+ * @example pageLanding(146, 46) // 100
+ */
+export function pageLanding(offsetTop, head) {
+  return Math.max(0, offsetTop - head);
+}
+
+/**
+ * A página que se está lendo. Quem acabou de parar numa página continua nela;
+ * fora disso, vale a mais próxima do meio da tela. Só o meio não basta: com
+ * páginas mais baixas que a janela ele cai na seguinte, e "próxima" e reabrir
+ * o app pulavam uma.
+ * @param {Array<{offsetTop: number, offsetHeight: number}>} pages
+ * @param {number} page página corrente, 1-based
+ * @param {{scrollTop: number, clientHeight: number}} box @param {number} head
+ * @returns {number} 1-based
+ * @example currentPageAt([{offsetTop: 46, offsetHeight: 100}], 1, {scrollTop: 0, clientHeight: 600}, 46) // 1
+ */
+export function currentPageAt(pages, page, box, head) {
+  const at = pages[page - 1];
+  if (at && Math.abs(pageLanding(at.offsetTop, head) - box.scrollTop) < 2) return page;
+  return nearestPageIndex(pages, box.scrollTop + box.clientHeight / 2) + 1;
+}
+
+/**
+ * A posição a guardar. Antes de o PDF aparecer a folha está vazia e parada no
+ * zero: guardar isso apagaria a posição salva.
+ * @param {{scrollLeft: number, scrollTop: number, querySelector: (selector: string) => unknown}|null} box
+ * @returns {{scrollX: number, scrollY: number}|null} null = nada a guardar
+ * @example scrollToRemember(null) // null
+ */
+export function scrollToRemember(box) {
+  return box?.querySelector('.pdf-document') ? {scrollX: box.scrollLeft, scrollY: box.scrollTop} : null;
+}
+
+/**
+ * `scrollTop` ao remontar as páginas: a posição guardada vale se ela é da
+ * página corrente; senão (página pedida sem posição) vai ao começo da página.
+ * @param {Array<{offsetTop: number, offsetHeight: number}>} pages
+ * @param {number} page página corrente, 1-based
+ * @param {{scrollTop: number, clientHeight: number}} box @param {number} head
+ * @returns {number}
+ * @example restoredScrollTop([{offsetTop: 46, offsetHeight: 100}], 1, {scrollTop: 0, clientHeight: 600}, 46) // 0
+ */
+export function restoredScrollTop(pages, page, box, head) {
+  const at = pages[page - 1];
+  if (!at) return box.scrollTop;
+  const top = pageLanding(at.offsetTop, head);
+  const inside = box.scrollTop >= top - 1 && box.scrollTop <= at.offsetTop + at.offsetHeight;
+  if (inside || (box.scrollTop > 0 && currentPageAt(pages, page, box, head) === page)) return box.scrollTop;
+  return top;
+}
+
+/**
+ * `scrollTop` depois de mudar o zoom: só as páginas crescem, o espaço do alto não.
+ * @param {number} scrollTop @param {number} ratio zoom novo sobre o antigo
+ * @param {number} head espaço reservado antes da primeira página
+ * @returns {number}
+ * @example zoomedScrollTop(146, 2, 46) // 246
+ */
+export function zoomedScrollTop(scrollTop, ratio, head) {
+  return scrollTop <= head ? scrollTop : (scrollTop - head) * ratio + head;
 }
 
 /**
