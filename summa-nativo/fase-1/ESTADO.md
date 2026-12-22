@@ -6460,3 +6460,10 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Conferido:** suíte do Mac 17/17 em `5bdb46b0` (depois dele só mudou teste), CI como acima.
 - **Adiado para a janela leve do chat lateral, depois do redesenho:** soltar ou trazer com resposta em curso.
 - **Próximo passo:** o Lucas testa a fase 1 e depois `orq7/app/Summa-fase2-5bdb46b0.app`; sem isso nada daqui entra na `fase-1`.
+
+### 22/12 — Redesenho, fatia 0: terreno (`claude/redesign-integracao-b1ceeb`, sobre a `t3/fase-2`, sem merge)
+
+- **Fidelidade:** `verify:fidelidade` aceita diferença só nos arquivos de `scripts/liberados-redesenho.json`, por fatia; liberado que não mudou reprova. `npm run check` passou a ler `casca-real/src`.
+- **Leis:** `npm run leis:gerar` recompila `provas-bend/` com a toolchain fixada e `leis:conferir` acusa diferença. As 75 saíram iguais às da 1.5.3.
+- **Plano, medidas de imitação e contraste:** `summa-redesenho/redesign/PLANO.md`. Nenhuma tela mudou.
+- **Próximo passo:** OK do Lucas ao plano; depois, a base (tokens, fonte, peças, ícone).
