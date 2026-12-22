@@ -132,4 +132,5 @@ Proposta pelo design system, com captura para o Lucas dentro da fatia. Nenhuma �
 2. Baixar a Wix Madefor Text (licença OFL, repositório do Google Fonts) e pôr no app. Ela não está neste Mac nem no design system. **Antes da fatia 1.**
 3. Tirar os botões fixados da caixa de mensagem (nº 15). Antes da 7.
 4. Tirar o mascote do Guia e da página do celular (nº 30). Antes da 12.
-5. As quatro mudanças da configuração inicial. Antes da 14.
+
+As quatro mudanças da configuração inicial (fatia 14) foram aprovadas em 2026-12-22.

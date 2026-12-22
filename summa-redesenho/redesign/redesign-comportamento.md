@@ -80,10 +80,10 @@ Desenho em `prototipo/Abertura12.dc.html`. Ele troca o `Abertura10`, que tinha d
 
 | Hoje | No desenho novo | Decisão |
 | --- | --- | --- |
-| Instala o OpenCode, chama o tutor e só depois mostra as contas | A pessoa escolhe a conta primeiro; a instalação começa por causa da escolha e segue para o login daquela conta | **confirmar** |
-| O programa do Conferir é um detalhe no Pronto | Vira o passo "Onde você escreve?", com Xournal++, outro programa ou papel | **confirmar** |
-| A permissão de Gravação de Tela só aparece como erro no primeiro Conferir | É pedida nesse passo, com a explicação. Pode ficar para depois | **confirmar** |
-| Fechar no meio recomeça a primeira abertura | Precisa guardar o passo e as escolhas, porque o macOS só libera a captura depois de reabrir o app | **confirmar** |
+| Instala o OpenCode, chama o tutor e só depois mostra as contas | A pessoa escolhe a conta primeiro; a instalação começa por causa da escolha e segue para o login daquela conta | aprovado em 2026-12-22 |
+| O programa do Conferir é um detalhe no Pronto | Vira o passo "Onde você escreve?", com Xournal++, outro programa ou papel | aprovado em 2026-12-22 |
+| A permissão de Gravação de Tela só aparece como erro no primeiro Conferir | É pedida nesse passo, com a explicação. Pode ficar para depois | aprovado em 2026-12-22 |
+| Fechar no meio recomeça a primeira abertura | Precisa guardar o passo e as escolhas, porque o macOS só libera a captura depois de reabrir o app | aprovado em 2026-12-22 |
 | Tema e acento em Boas-vindas; som, avisos, atalho global e tamanho do texto no Pronto | Saem daqui. O tema segue o sistema e tudo continua nas Configurações | autonomia |
 | Sete passos com cena ilustrada | O símbolo da marca, grande: as barras refinam a cada passo e viram a barra de progresso da instalação | aprovado, junto com a marca |
 
