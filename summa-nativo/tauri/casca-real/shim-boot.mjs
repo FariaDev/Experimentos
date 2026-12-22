@@ -29,7 +29,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
-import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -1072,7 +1072,12 @@ let sessaoCartaoForcada = null;
    devolve `{relinked: false}` sem derrubar nada. */
 const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
-  aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+  aoPedidoMesa: (pedido) => {
+    if (!chamadoraEhLateral) { arbitroDeFerramentas.receber(pedido); return; }
+    void ferramentaNaLateralSolta(pedido, {
+      pedir: pedirAPrincipal, turnoVivo: () => !!lateral?.turnoLateralVivo(), executar: aoPedidoMesa, registrarChamada,
+    });
+  },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
@@ -1856,6 +1861,9 @@ async function tratarPedidoAmbitusTransporte(carga) {
 /** Escuta os dois canais do ouvinte, retira a identidade e avisa o
  * pronto: o que chegar antes do aviso fica segurado na fila do ouvinte. */
 async function ligarTransporteAmbitus() {
+  /* A página enviada pelo Ambitus vai ao tutor da principal; duas respostas ao
+     mesmo pedido deixariam valer a que chegasse antes. */
+  if (chamadoraEhLateral) return;
   if (!escutarEventoTauri('casca-ambitus-request', (carga) => { void tratarPedidoAmbitusTransporte(carga); })) {
     registrarReal('ambitusTransporte', 'STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)');
     return;
@@ -10692,6 +10700,11 @@ async function soltarLateralPorte() {
 
 let lateralFechaSemPainel = false;
 let lateralSoltaViva = false;
+const arbitroDeFerramentas = criarArbitroDeFerramentas({
+  executar: (pedido) => aoPedidoMesa(pedido),
+  lateralSolta: () => lateralSoltaViva,
+  principalOcupada: () => tradutorTutor.ocupado(),
+});
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
@@ -10803,6 +10816,7 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
       guia: ({secao}) => {

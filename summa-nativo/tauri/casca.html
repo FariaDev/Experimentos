@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UX94vr7bYAK+ozbr9BLudnhlDSm42Zau6VTJKHwIwhc=' 'wasm-unsafe-eval' 'sha256-UX94vr7bYAK+ozbr9BLudnhlDSm42Zau6VTJKHwIwhc=' 'sha256-UX94vr7bYAK+ozbr9BLudnhlDSm42Zau6VTJKHwIwhc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YQ+t4irQC+1jJnKjo283mZ+JNXbGavnuwFKR/VQ4qWg=' 'wasm-unsafe-eval' 'sha256-YQ+t4irQC+1jJnKjo283mZ+JNXbGavnuwFKR/VQ4qWg=' 'sha256-YQ+t4irQC+1jJnKjo283mZ+JNXbGavnuwFKR/VQ4qWg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -28752,6 +28752,58 @@ function repassarAvisosDaLateral(faixa, pedir, registrarChamada) {
   }).observe(faixa, {childList: true});
 }
 
+/** Cartão de pergunta, a única ferramenta que nasce no lateral. @param {any} pedido */
+const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind !== 'note';
+
+/**
+ * As ferramentas do tutor chegam às duas janelas. A principal executa todas,
+ * menos o cartão pedido num turno vivo da janela solta: esse ela segura até a
+ * outra dizer se é dela, para nunca ser criado duas vezes nem se perder.
+ * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, principalOcupada: () => boolean, prazoMs?: number}} deps
+ */
+function criarArbitroDeFerramentas({executar, lateralSolta, principalOcupada, prazoMs = 1500}) {
+  /** @type {Map<string, any>} pedido em espera, ou `null` depois de decidido */
+  const vistos = new Map();
+  const decidirAqui = (/** @type {string} */ id) => {
+    const pedido = vistos.get(id);
+    if (!pedido) return;
+    vistos.set(id, null);
+    void executar(pedido);
+  };
+  return {
+    receber: (/** @type {any} */ pedido) => {
+      if (!podeSerDaLateral(pedido) || !lateralSolta() || principalOcupada()) { void executar(pedido); return; }
+      if (vistos.has(pedido.id)) return;
+      vistos.set(pedido.id, pedido);
+      setTimeout(() => decidirAqui(pedido.id), prazoMs);
+    },
+    /** A resposta da lateral. @param {{id: string, assumir: boolean}} dados @returns {boolean} se a lateral executa */
+    decidir: ({id, assumir}) => {
+      if (!assumir) { decidirAqui(id); return false; }
+      if (principalOcupada() || (vistos.has(id) && vistos.get(id) === null)) return false;
+      vistos.set(id, null);
+      return true;
+    },
+  };
+}
+
+/**
+ * O lado da janela solta: só executa o cartão que a principal lhe passar.
+ * @param {any} pedido
+ * @param {{pedir: (acao: string, dados?: any) => Promise<any>, turnoVivo: () => boolean, executar: (pedido: any) => unknown, registrarChamada: (canal: string, texto: string) => void}} deps
+ */
+async function ferramentaNaLateralSolta(pedido, {pedir, turnoVivo, executar, registrarChamada}) {
+  if (!podeSerDaLateral(pedido)) return;
+  const assumir = turnoVivo();
+  try {
+    await pedir('ferramenta', {id: pedido.id, assumir});
+  } catch (erro) {
+    if (assumir) registrarChamada('sidechatPedido', `ferramenta ${pedido.id} ficou com a principal: ${/** @type {any} */ (erro).message}`);
+    return;
+  }
+  if (assumir) await executar(pedido);
+}
+
 /* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
    do corpo. Aqui vão os que mudam a aparência do painel; `style` e as outras
    classes são da disposição das colunas, que a lateral não mostra. */
@@ -41606,7 +41658,12 @@ let sessaoCartaoForcada = null;
    devolve `{relinked: false}` sem derrubar nada. */
 const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
-  aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+  aoPedidoMesa: (pedido) => {
+    if (!chamadoraEhLateral) { arbitroDeFerramentas.receber(pedido); return; }
+    void ferramentaNaLateralSolta(pedido, {
+      pedir: pedirAPrincipal, turnoVivo: () => !!lateral?.turnoLateralVivo(), executar: aoPedidoMesa, registrarChamada,
+    });
+  },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
@@ -42390,6 +42447,9 @@ async function tratarPedidoAmbitusTransporte(carga) {
 /** Escuta os dois canais do ouvinte, retira a identidade e avisa o
  * pronto: o que chegar antes do aviso fica segurado na fila do ouvinte. */
 async function ligarTransporteAmbitus() {
+  /* A página enviada pelo Ambitus vai ao tutor da principal; duas respostas ao
+     mesmo pedido deixariam valer a que chegasse antes. */
+  if (chamadoraEhLateral) return;
   if (!escutarEventoTauri('casca-ambitus-request', (carga) => { void tratarPedidoAmbitusTransporte(carga); })) {
     registrarReal('ambitusTransporte', 'STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)');
     return;
@@ -51226,6 +51286,11 @@ async function soltarLateralPorte() {
 
 let lateralFechaSemPainel = false;
 let lateralSoltaViva = false;
+const arbitroDeFerramentas = criarArbitroDeFerramentas({
+  executar: (pedido) => aoPedidoMesa(pedido),
+  lateralSolta: () => lateralSoltaViva,
+  principalOcupada: () => tradutorTutor.ocupado(),
+});
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
@@ -51337,6 +51402,7 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
       guia: ({secao}) => {

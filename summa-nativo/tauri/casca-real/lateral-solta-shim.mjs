@@ -105,6 +105,58 @@ export function repassarAvisosDaLateral(faixa, pedir, registrarChamada) {
   }).observe(faixa, {childList: true});
 }
 
+/** Cartão de pergunta, a única ferramenta que nasce no lateral. @param {any} pedido */
+const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind !== 'note';
+
+/**
+ * As ferramentas do tutor chegam às duas janelas. A principal executa todas,
+ * menos o cartão pedido num turno vivo da janela solta: esse ela segura até a
+ * outra dizer se é dela, para nunca ser criado duas vezes nem se perder.
+ * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, principalOcupada: () => boolean, prazoMs?: number}} deps
+ */
+export function criarArbitroDeFerramentas({executar, lateralSolta, principalOcupada, prazoMs = 1500}) {
+  /** @type {Map<string, any>} pedido em espera, ou `null` depois de decidido */
+  const vistos = new Map();
+  const decidirAqui = (/** @type {string} */ id) => {
+    const pedido = vistos.get(id);
+    if (!pedido) return;
+    vistos.set(id, null);
+    void executar(pedido);
+  };
+  return {
+    receber: (/** @type {any} */ pedido) => {
+      if (!podeSerDaLateral(pedido) || !lateralSolta() || principalOcupada()) { void executar(pedido); return; }
+      if (vistos.has(pedido.id)) return;
+      vistos.set(pedido.id, pedido);
+      setTimeout(() => decidirAqui(pedido.id), prazoMs);
+    },
+    /** A resposta da lateral. @param {{id: string, assumir: boolean}} dados @returns {boolean} se a lateral executa */
+    decidir: ({id, assumir}) => {
+      if (!assumir) { decidirAqui(id); return false; }
+      if (principalOcupada() || (vistos.has(id) && vistos.get(id) === null)) return false;
+      vistos.set(id, null);
+      return true;
+    },
+  };
+}
+
+/**
+ * O lado da janela solta: só executa o cartão que a principal lhe passar.
+ * @param {any} pedido
+ * @param {{pedir: (acao: string, dados?: any) => Promise<any>, turnoVivo: () => boolean, executar: (pedido: any) => unknown, registrarChamada: (canal: string, texto: string) => void}} deps
+ */
+export async function ferramentaNaLateralSolta(pedido, {pedir, turnoVivo, executar, registrarChamada}) {
+  if (!podeSerDaLateral(pedido)) return;
+  const assumir = turnoVivo();
+  try {
+    await pedir('ferramenta', {id: pedido.id, assumir});
+  } catch (erro) {
+    if (assumir) registrarChamada('sidechatPedido', `ferramenta ${pedido.id} ficou com a principal: ${/** @type {any} */ (erro).message}`);
+    return;
+  }
+  if (assumir) await executar(pedido);
+}
+
 /* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
    do corpo. Aqui vão os que mudam a aparência do painel; `style` e as outras
    classes são da disposição das colunas, que a lateral não mostra. */

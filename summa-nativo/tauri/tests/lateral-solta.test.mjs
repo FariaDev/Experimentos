@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -208,4 +208,29 @@ test('na janela solta, "Como funciona", × e os avisos viram pedidos à principa
   try { repassarAvisosDaLateral(/** @type {any} */ ({}), pedir, () => {}); } finally { globalThis.MutationObserver = original; }
   mudou([{addedNodes: [{textContent: 'Contexto atualizado'}, {textContent: ' '}]}]);
   assert.deepEqual(pedidos, [['guia', {secao: 'lateral'}], ['fechar', undefined], ['aviso', {texto: 'Contexto atualizado'}]]);
+});
+
+test('com a janela solta, cada ferramenta do tutor é executada uma vez, na janela certa', async () => {
+  /** @param {{turnoVivo?: boolean, ocupada?: boolean, muda?: boolean}} caso @param {any} pedido */
+  const rodar = async ({turnoVivo = false, ocupada = false, muda = false}, pedido) => {
+    /** @type {string[]} */
+    const feitos = [];
+    const arbitro = criarArbitroDeFerramentas({
+      executar: () => feitos.push('principal'), lateralSolta: () => true, principalOcupada: () => ocupada, prazoMs: 40,
+    });
+    const {pedir, registrarChamada} = ligar({ferramenta: (/** @type {any} */ dados) => arbitro.decidir(dados) || !dados.assumir});
+    arbitro.receber(pedido);
+    if (!muda) {
+      await ferramentaNaLateralSolta(pedido, {pedir, turnoVivo: () => turnoVivo, executar: () => feitos.push('lateral'), registrarChamada});
+    }
+    await espera(80);
+    return feitos;
+  };
+  const quiz = {id: 'p1', kind: 'card', cardKind: 'quiz'};
+  assert.deepEqual(await rodar({turnoVivo: true}, quiz), ['lateral']);
+  assert.deepEqual(await rodar({turnoVivo: false}, quiz), ['principal']);
+  assert.deepEqual(await rodar({turnoVivo: true, ocupada: true}, quiz), ['principal']);
+  assert.deepEqual(await rodar({muda: true}, quiz), ['principal'], 'lateral que não responde não perde o cartão');
+  assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p2', kind: 'card', cardKind: 'note'}), ['principal']);
+  assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p3', kind: 'geogebra-run'}), ['principal']);
 });

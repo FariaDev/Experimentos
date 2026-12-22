@@ -147,6 +147,15 @@ test('B5: só a principal procura versão nova ao abrir', async () => {
   assert.equal(contar(lateral, 'verificar_atualizacao'), 0);
 });
 
+test('só a principal responde aos pedidos do Ambitus', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'ambitus-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'ambitus-lateral');
+  await mesa.emitir('casca-ambitus-request', {id: 'a1', metodo: 'GET', caminho: '/x', host: '', token: '', contentType: '', corpoBase64: ''});
+  assert.equal(contar(principal, 'casca_ambitus_responder'), 1);
+  assert.equal(contar(lateral, 'casca_ambitus_responder'), 0);
+});
+
 test('B6 e B7: a lateral não grava o ciclo de estudo nem recupera promoções', async () => {
   const mesa = new Mesa({courseId: 'curso-b1'});
   const principal = await mesa.abrir('principal', 'b67-principal');

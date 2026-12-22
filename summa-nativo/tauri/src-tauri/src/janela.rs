@@ -483,6 +483,7 @@ fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Valu
         "aviso" => texto("texto", 8_000),
         "peca" => texto("pecaId", 200) && dados.get("passo").is_some_and(|v| v.is_number()),
         "guia" => dados.get("secao").and_then(|v| v.as_str()).is_some_and(|v| v.len() <= 40),
+        "ferramenta" => texto("id", 200) && dados.get("assumir").is_some_and(|v| v.is_boolean()),
         "contexto" | "fechar" => dados.is_null(),
         _ => false,
     };
@@ -2406,6 +2407,8 @@ mod testes_janela {
         assert!(pedir("peca", json!({"pecaId": "act-1"})).is_err());
         assert!(pedir("guia", json!({"secao": "lateral"})).is_ok());
         assert!(pedir("fechar", json!(null)).is_ok());
+        assert!(pedir("ferramenta", json!({"id": "7", "assumir": true})).is_ok());
+        assert!(pedir("ferramenta", json!({"id": "7"})).is_err());
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral("principal", "a1", "tutor", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral(ROTULO_LATERAL, "a 1", "tutor", json!({"texto": "oi"})).is_err());
