@@ -42,7 +42,7 @@ header{
 #new-tab{border-color:transparent;background:transparent;flex:0 0 auto;height:var(--ctl);align-self:center;border-bottom:0}
 .tab-sep{width:1px;height:16px;background:var(--border);margin:0 var(--space-1);flex-shrink:0}
 .ggb-tab,#livros-tab,#course-tabs [data-id="mesa-free"]{gap:5px}
-#course-tabs button:has(>.subject-fig),#course-pop button:has(>.subject-fig){gap:var(--space-3)}
+#course-tabs button:has(>.subject-fig),#course-pop button{gap:var(--space-3)}
 /* Seletor único: só aparece com `header.tabs-compact`. */
 #course-menu{display:none;flex:0 1 auto;min-width:0}
 header.tabs-compact #course-menu{display:block}
@@ -58,7 +58,7 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 #course-menu .nav-pop button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #course-menu .nav-pop button .icon{flex:none}
 /* Sem o check, o texto alinha com o da opção ativa. */
-#course-pop button:not(:has(.icon)){padding-inline-start:calc(10px + 16px + var(--space-2))}
+#course-pop button:not(:has(.icon)){padding-inline-start:calc(10px + 17px + var(--space-3))}
 /* Busca de comandos: campo à vista; abre a paleta (⌘K). */
 .header-actions > #palette-field{
  display:inline-flex;align-items:center;gap:var(--space-3);width:168px;padding:0 var(--space-3);

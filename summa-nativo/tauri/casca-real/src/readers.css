@@ -125,9 +125,10 @@ body.dense .pdf-nav-pop{padding:var(--space-2);gap:var(--space-2)}
    painel. No leitor o anel fica só na barra de ferramentas (auditoria de
    UI/UX, rodada 1, C1): o contorno no painel inteiro pesava. */
 #sidebar{position:relative}
-:is(#sidebar,#sidechat):focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--ring);pointer-events:none}
+:is(#sidebar,#sidechat):focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--border-strong);pointer-events:none}
+#sidebar:has(#conversations-pop:not([hidden]))::after{display:none}
 .pdf-panel>.pdf-title{position:relative}
-.pdf-panel>.pdf-title:focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--ring);pointer-events:none}
+.pdf-panel>.pdf-title:focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--border-strong);pointer-events:none}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
    painel é `tabindex="0"` e estava sem indicador (WCAG 2.4.7). O contorno
    discreto de 1px só aparece no `:focus-visible` — Tab até o painel mostra,

@@ -33,7 +33,7 @@
  display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);min-width:0;
  height:auto;min-height:24px;padding:0 var(--space-2);color:var(--fg);font-size:var(--fs-lg);font-weight:600;text-align:left;
 }
-.chat-head .session-title{grid-column:1;grid-row:1}
+.chat-head .session-title{grid-column:1;grid-row:1;justify-self:start;max-width:100%;border-radius:var(--r-sm)}
 @container tutor-head (max-width:340px){.chat-head .session-title{min-width:0}}
 .chat-head .session-title:hover{background:var(--hover)}
 .chat-head .session-title[aria-expanded="true"]{background:var(--selected)}
