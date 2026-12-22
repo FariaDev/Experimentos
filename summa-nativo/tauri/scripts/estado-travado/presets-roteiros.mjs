@@ -326,10 +326,9 @@ export function pdfInventado(titulo, linhas, paginas) {
  * @returns {string} o nome da matéria aberta
  */
 export function semearAbrirRedesenho(iso, tela, tema, lingua) {
-  const cor = tema === 'escuro' ? 'dark' : 'light';
-  const opcoes = typeof tela.opcoesEstado === 'function' ? tela.opcoesEstado({tema: cor, lado: 'porte', raiz: iso.runtimeDir}) : {...tela.opcoesEstado};
+  const opcoes = typeof tela.opcoesEstado === 'function' ? tela.opcoesEstado({tema, lado: 'porte', raiz: iso.runtimeDir}) : {...tela.opcoesEstado};
   montarEstadoTravado(tela.estado, {
-    ...opcoes, lado: 'porte', raiz: iso.runtimeDir, tema: cor, uiLanguage: lingua === 'en' ? 'en' : 'pt-BR',
+    ...opcoes, lado: 'porte', raiz: iso.runtimeDir, tema, uiLanguage: lingua === 'en' ? 'en' : 'pt-BR',
     instanteMs: INSTANTE_CONGELADO_MS, bounds: {x: 40, y: 60, width: 1440, height: 900},
   });
   const textos = TEXTOS_ABRIR_REDESENHO[lingua];

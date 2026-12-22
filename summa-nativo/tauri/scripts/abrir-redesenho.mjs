@@ -27,7 +27,7 @@ function principal() {
   const local = lingua === 'en' ? 'en_US.UTF-8' : 'pt_BR.UTF-8';
   const app = /** @type {import('node:child_process').ChildProcess} */ (lancarAppIsolado(iso, binario, ['-AppleLanguages', lingua === 'en' ? '(en)' : '(pt-BR)'], {
     env: ambienteIsolado(iso, {
-      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: tema === 'escuro' ? 'dark' : 'light',
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1', SUMMA_NATIVO_FAKE_OPENCODE: path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
       SUMMA_NATIVO_DEBUG: '0', LANG: local, LC_ALL: local,
     }),
