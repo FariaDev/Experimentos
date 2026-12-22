@@ -165,22 +165,20 @@ function razaoContraste(hexA, hexB) {
   return (maior + 0.05) / (menor + 0.05);
 }
 
-describe('anel de foco nos dois temas e dois acentos', () => {
-  test('a regra é outline de 2px na cor --ring (= --accent-text)', () => {
-    assert.match(styleCss, /:focus-visible\{outline:2px solid var\(--ring\);outline-offset:1px\}/);
-    assert.equal(tokens.get('ring'), 'var(--accent-text)');
+describe('anel de foco nos dois temas', () => {
+  test('a regra é outline de 2px na cor --ring (= --fg)', () => {
+    assert.match(styleCss, /:focus-visible\{outline:2px solid var\(--ring\);outline-offset:-1px\}/);
+    assert.equal(tokens.get('ring'), 'var(--fg)');
   });
 
-  test('contraste do anel >= 3:1 sobre cada superfície grande, nos 4 combos', () => {
+  test('contraste do anel >= 3:1 sobre cada superfície grande, nos dois temas', () => {
     const superficies = ['bg', 'surface', 'side', 'stage', 'raised'];
-    for (const acento of ['graphite', 'violet']) {
-      for (const claro of [true, false]) {
-        const anel = resolverTema(`var(--acc-${acento}-text)`, claro);
-        for (const sup of superficies) {
-          const fundo = resolverTema(`var(--${sup})`, claro);
-          const razao = razaoContraste(anel, fundo);
-          assert.ok(razao >= 3, `anel ${acento}/${claro ? 'claro' : 'escuro'} (${anel}) sobre --${sup} (${fundo}): contraste ${razao.toFixed(2)} < 3`);
-        }
+    for (const claro of [true, false]) {
+      const anel = resolverTema(`var(--ring)`, claro);
+      for (const sup of superficies) {
+        const fundo = resolverTema(`var(--${sup})`, claro);
+        const razao = razaoContraste(anel, fundo);
+        assert.ok(razao >= 3, `anel ${claro ? 'claro' : 'escuro'} (${anel}) sobre --${sup} (${fundo}): contraste ${razao.toFixed(2)} < 3`);
       }
     }
   });

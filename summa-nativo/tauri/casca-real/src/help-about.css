@@ -115,7 +115,7 @@
 #about-dialog[open]{display:flex;flex-direction:column}
 #about-dialog form{display:flex;flex-direction:column;min-height:0;max-height:min(640px,92vh);padding:0;margin:0}
 .about-head{display:flex;align-items:center;gap:14px;padding:26px 28px 16px;flex:none}
-/* A marca é o ícone do app no acento, como a do cabeçalho (#70, #100):
+/* A marca é o ícone do app:
    arquivo pela classe `.brand-icon`; o seletor composto vence o tamanho dela. */
 .about-head .about-mark{flex:none;width:44px;height:44px;border-radius:var(--r-sm)}
 .about-id{flex:1;min-width:0}

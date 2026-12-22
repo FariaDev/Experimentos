@@ -16,6 +16,7 @@ import {translatedPanelToggle} from './settings/layout-settings.mjs';
 import {courseTabsOnly,tabShown,toolTabsFacts} from './tab-choice.mjs';
 import {FREE_COURSE_ID} from './study/free-names.mjs';
 import {tempoMark} from './startup-marks.mjs';
+import {paintSubject,subjectFigure} from './subject.mjs';
 
 /* Abas de matéria e menus Estudar/Ajustes (#43 fase 2: saiu do main.mjs). As
    ações dos itens moram no main e entram por `initHeaderTabs`. */
@@ -83,7 +84,16 @@ function activeTabId(){return estanteAberta()?LIVROS_TAB_ID:S.reviewActive?'revi
 /* Abas travadas (resposta, ligação, troca): o fato vem do `setTabsDisabled`
    do estado; antes do primeiro, o que o estado já diz. */
 function tabsLocked(){return typeof S.tabsLocked==='boolean'?S.tabsLocked:!!(S.busy||S.connecting||S.switching);}
+/* A figura entra antes do nome da matéria; a cor da matéria aberta, na página. */
+function drawSubjects(root){
+ for(const button of root.querySelectorAll('button[data-id]')){
+  const course=tabsCourses.find(c=>c?.id===button.dataset.id);
+  const figure=course&&subjectFigure(course);
+  if(figure&&!button.querySelector('.subject-fig'))(button.querySelector(':scope>span')??button.firstChild)?.before(figure);
+ }
+}
 function renderTabsView(){
+ paintSubject(document.documentElement,tabsCourses.find(c=>c?.id===S.currentCourseId));
  const box=$('#course-tabs');if(!box)return;
  const busy=tabsLocked();
  renderedReviewCount=reviewCount();
@@ -92,6 +102,7 @@ function renderTabsView(){
  const focused=box.contains(document.activeElement)?/** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.id||'':'';
  renderChildren(box,tabsCore.courseTabsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,busy,String(renderedReviewCount),toolTabsFacts(S.appConfig.desk,t('free.tab'))),tabsHandlers);
  iconize(box);
+ drawSubjects(box);
  if(focused){const again=box.querySelector(`button[data-id="${CSS.escape(focused)}"]`);if(again&&!again.disabled&&document.activeElement!==again)again.focus();}
  renderCourseMenu();
  fitTabs();
@@ -114,11 +125,15 @@ function renderCourseMenu(){
  renderChildren(pop,tabsCore.courseMenuItemsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,tabsLocked()),tabsHandlers);
  iconize(pop);
  labelCourseOptions(pop);
+ drawSubjects(pop);
  /* #618: com o lugar atual na Livre, o cabeçalho esconde a aba homônima no
     modo compacto (o CSS decide; aqui só o fato entra na barra). */
  document.querySelector('header')?.classList.toggle('free-current',S.currentCourseId===FREE_COURSE_ID);
  const current=tabsCourses.find(c=>c?.id===S.currentCourseId);
  const courseName=String(current?.name||current?.id||t('tabs.course'));
+ const triggerFigure=subjectFigure(current);
+ label?.parentElement?.querySelector('.subject-fig')?.remove();
+ if(label&&triggerFigure)label.before(triggerFigure);
  if(label&&label.textContent!==courseName){
   label.textContent=courseName;
   const trigger=label.parentElement;

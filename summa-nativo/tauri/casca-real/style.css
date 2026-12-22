@@ -26,18 +26,31 @@
  /* Borda de controle: 3:1 sobre --raised e --hover nos dois temas. */
  --border-strong:light-dark(#808080,#7f7f7f);
  --raised:light-dark(#f1f1f1,#2a2a2a);
- /* Acento (ticket #9): duas opções, cada uma com tom próprio no claro e no
-    escuro. `--accent-fill` pinta a ação principal e o alternador; `--accent-text`
-    é o tom de link e de glifo (no escuro é mais claro que o preenchimento, para
-    ler sobre as superfícies escuras); `--accent-fg` é o texto sobre o
-    preenchimento (grafite no escuro: texto escuro sobre o fill claro) e
-    `--accent-paper` o tom de link sobre folha branca, que não depende do tema.
-    A escolha entra por `data-accent` no `<html>` (src/state.mjs#applyAccent);
-    grafite é o padrão de quem nunca escolheu. Azul, verde, laranja e rosa
-    saíram (2026-11-12): quem tinha um deles salvo cai no grafite. */
+ /* Cor da matéria: `data-subject` escolhe o tom, em `<html>` e em cada figura
+    (src/subject.mjs). Ela marca a aba ativa, a ação principal, a citação, o
+    que está ligado e o progresso; nunca é cor de texto, e o texto sobre ela é
+    sempre --subject-fg. `--sub-none` é a Livre, a matéria sem figura e quem
+    escolhe Grafite (`data-accent`). */
+ --sub-calc:light-dark(#8f7ddb,#a596e6);
+ --sub-fis:light-dark(#b88518,#d9ab45);
+ --sub-alg:light-dark(#409674,#62ac8d);
+ --sub-comp:light-dark(#3a93a8,#5bacbf);
+ --sub-geo:light-dark(#468bca,#6fa8dc);
+ --sub-est:light-dark(#bb6ca8,#cf8bc0);
+ --sub-qui:light-dark(#808e27,#a9b84f);
+ --sub-none:light-dark(#8c8c8c,#c4c4c4);
+
+ --subject:var(--sub-none);
+ --subject-fg:#161616;
+ --subject-hover:light-dark(color-mix(in oklab,var(--subject) 90%,white),color-mix(in oklab,var(--subject) 84%,var(--fg)));
+ /* Notas da revisão: cor de texto; o fundo é a mesma cor a 13%. */
+ --grade-again:light-dark(#ad1f2d,#f29a9c);
+ --grade-hard:light-dark(#7d5200,#e9bd62);
+ --grade-good:light-dark(#1a6b46,#84cba6);
+ --grade-easy:light-dark(#1c5a9e,#8dbcf0);
+ /* Grafite: a página do celular lê estes dois no Rust (phone/pagina.rs). */
  --acc-graphite:light-dark(#303030,#e6e6e6);--acc-graphite-text:light-dark(#303030,#e6e6e6);
- --acc-violet:light-dark(#8044ca,#8957d0);--acc-violet-text:light-dark(#8044ca,#b89cea);
- --accent-fill:var(--acc-graphite);--accent-text:var(--acc-graphite-text);--accent-fg:light-dark(#ffffff,#161616);--accent-paper:#303030;
+ --accent-fill:var(--subject);--accent-text:var(--fg);--accent-fg:var(--subject-fg);--accent-paper:#303030;
  /* Trio (#100): o corpo, o claro, o membro, o sinal e a tinta de cada mascote
     seguem o acento. As cores são as da tabela do ticket; os valores abaixo
     sobem o mínimo para 3:1 de desenho e 4,5:1 dos sinais, medido em
@@ -48,16 +61,11 @@
  --trio-graphite-membro:light-dark(#44444a,#8e8e96);
  --trio-graphite-sinal:light-dark(#2c2c30,#d4d4d8);
  --trio-graphite-tinta:light-dark(#18181a,#18181a);
- --trio-violet-corpo:light-dark(#6d4fd8,#7053d9);
- --trio-violet-claro:light-dark(#8b74ec,#8b74ec);
- --trio-violet-membro:light-dark(#5a3fc4,#8b74ec);
- --trio-violet-sinal:light-dark(#3f2a9e,#8b74ec);
- --trio-violet-tinta:light-dark(#1a1033,#1a1033);
  --trio-corpo:var(--trio-graphite-corpo);--trio-claro:var(--trio-graphite-claro);
  --trio-membro:var(--trio-graphite-membro);--trio-sinal:var(--trio-graphite-sinal);
  --trio-tinta:var(--trio-graphite-tinta);
  --primary:var(--accent-fill);
- --primary-hover:light-dark(color-mix(in oklab,var(--accent-fill) 78%,black),color-mix(in oklab,var(--accent-fill) 82%,white));
+ --primary-hover:var(--subject-hover);
  --primary-fg:var(--accent-fg);
  --ring:var(--fg);
  --danger:light-dark(#dc2626,#e2483d);
@@ -94,16 +102,13 @@
  /* Linha sob o mouse nos menus: um degrau acima do --raised, abaixo da escolhida
     (--active). */
  --hover-row:var(--selected);
- --tint:color-mix(in oklab,var(--primary) 11%,transparent);
+ --tint:var(--selected);
  --mark:color-mix(in oklab,var(--fg) 16%,transparent);
  --selection:color-mix(in oklab,var(--ring) 26%,transparent);
  /* Achados da busca no material ficam sobre a página, sempre branca: âmbar fixo
     lê nos dois temas com qualquer acento (o acento no escuro pode ser claro). */
  --find-mark:rgb(250 204 21/.42);
  --find-current:rgb(249 115 22/.6);
- /* O realce da busca nos cadernos deriva do acento sobre a camada flutuante
-    (Carbon r2, 2026-11-11): sai o âmbar fixo. */
- --highlight:color-mix(in oklch,var(--accent-fill) 18%,var(--raised));
  /* Papéis fixos fora do par claro/escuro: a página branca do PDF, a seleção
     dela e a cena da primeira abertura não seguem o tema. */
  /* Chevron do seletor de documento do leitor (desenho do Lucide, em máscara:
@@ -204,8 +209,36 @@ html.i18n-pending svg text{fill:transparent}
    hover. A redução de movimento escolhida fica em motion.css. */
 :root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}
 :root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link,.cfg-conferir-back,.layout-presets-open){text-decoration:underline;text-underline-offset:.18em}
-:root[data-accent=violet]{--accent-fill:var(--acc-violet);--accent-text:var(--acc-violet-text);--accent-fg:#ffffff;--accent-paper:#8044ca;--trio-corpo:var(--trio-violet-corpo);--trio-claro:var(--trio-violet-claro);--trio-membro:var(--trio-violet-membro);--trio-sinal:var(--trio-violet-sinal);--trio-tinta:var(--trio-violet-tinta)}
-:root[data-accent=graphite]{--accent-fill:var(--acc-graphite);--accent-text:var(--acc-graphite-text);--accent-fg:light-dark(#ffffff,#161616);--accent-paper:#303030;--trio-corpo:var(--trio-graphite-corpo);--trio-claro:var(--trio-graphite-claro);--trio-membro:var(--trio-graphite-membro);--trio-sinal:var(--trio-graphite-sinal);--trio-tinta:var(--trio-graphite-tinta)}
+[data-subject=calc]{--subject:var(--sub-calc)}
+[data-subject=fis]{--subject:var(--sub-fis)}
+[data-subject=alg]{--subject:var(--sub-alg)}
+[data-subject=comp]{--subject:var(--sub-comp)}
+[data-subject=geo]{--subject:var(--sub-geo)}
+[data-subject=est]{--subject:var(--sub-est)}
+[data-subject=qui]{--subject:var(--sub-qui)}
+[data-subject=own]{--subject:var(--sub-own)}
+:root[data-accent=graphite],:root[data-accent=graphite] [data-subject]{--subject:var(--sub-none)}
+/* Figura da matéria: parada; mexe uma vez com o mouse em cima ou com o foco. */
+.subject-fig{width:20px;height:20px;flex:none;overflow:visible;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.subject-fig .c{fill:var(--subject);stroke:none}
+.subject-fig .barra{transform-box:fill-box;transform-origin:50% 100%}
+.subject-fig .pend{transform-origin:24px 7px;transform:rotate(26deg)}
+.subject-fig .cis{transform-origin:24px 40px}
+.subject-fig :is(.gira,.reta){transform-origin:24px 25px}
+:is(button:hover,button:focus-visible)>.subject-fig .barra{animation:fig-barra .6s var(--ease-out) calc(var(--n)*70ms) backwards}
+:is(button:hover,button:focus-visible)>.subject-fig .risca{stroke-dasharray:1 2;animation:fig-risca .9s var(--ease-out)}
+:is(button:hover,button:focus-visible)>.subject-fig .pend{animation:fig-pend 2.4s cubic-bezier(.45,0,.55,1)}
+:is(button:hover,button:focus-visible)>.subject-fig .cis{animation:fig-cis 1.1s var(--ease-out)}
+:is(button:hover,button:focus-visible)>.subject-fig .gira{animation:fig-gira 1.3s cubic-bezier(.6,0,.2,1)}
+:is(button:hover,button:focus-visible)>.subject-fig .reta{animation:fig-reta 1.2s var(--ease-out)}
+:is(button:hover,button:focus-visible)>.subject-fig .no{animation:fig-no .35s ease-out calc(var(--n)*260ms) backwards}
+@keyframes fig-barra{from{transform:scaleY(0)}}
+@keyframes fig-risca{from{stroke-dashoffset:1}}
+@keyframes fig-pend{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}
+@keyframes fig-cis{from{transform:skewX(26deg)}}
+@keyframes fig-gira{from{transform:rotate(-120deg)}}
+@keyframes fig-reta{0%{transform:rotate(38deg)}55%{transform:rotate(-9deg)}}
+@keyframes fig-no{from{opacity:0}}
 
 *{box-sizing:border-box}
 /* Barras de rolagem finas e neutras em toda a Summa (pedido do Lucas,
@@ -279,9 +312,9 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}
 
 /* Citação do material dentro da resposta (pdfref.bend): abre a página no leitor. */
 .pdf-ref{
- display:inline;padding:0 2px;margin:0;border:0;background:transparent;
- color:var(--ring);font:inherit;cursor:pointer;text-decoration:underline dotted;
- text-underline-offset:2px;
+ display:inline;padding:0;margin:0;border:0;border-radius:2px;background:transparent;
+ color:var(--fg);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;
+ text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;
 }
 .pdf-ref:hover{background:var(--hover)}
 .pdf-ref:active{background:var(--active)}

@@ -9,7 +9,7 @@ import {SCENE_SVG} from './setup-scene.mjs';
 
 const SETUP_MARKUP = `
   <div class="setup-bar">
-    <span class="setup-brand"><img class="brand-icon" src="assets/app-icon/integral-light-graphite-128.png" alt="">Summa</span>
+    <span class="setup-brand"><img class="brand-icon" src="assets/app-icon/summa-16.svg" alt="">Summa</span>
     <nav class="setup-bar-actions" aria-label="Idioma e ajuda" data-i18n-attr="aria-label=setup.barAria">
       <!-- Idioma (#41): "Português · English", nos dois idiomas de propósito — quem não lê o idioma de agora ainda acha o seu. -->
       <div id="first-run-language" class="first-run-language" role="group" aria-label="Idioma / Language"><button type="button" data-language="pt-BR" aria-pressed="true">Português</button><span aria-hidden="true">·</span><button type="button" data-language="en" aria-pressed="false">English</button></div>
@@ -36,9 +36,9 @@ const SETUP_MARKUP = `
             <button type="button" role="radio" data-language="en" aria-checked="false"><strong>English</strong></button>
           </div>
         </div>
-        <!-- Cor de acento (#70): vale na hora, como nas Configurações. -->
-        <div class="setup-accent" role="radiogroup" aria-label="Cor de acento" data-i18n-attr="aria-label=settings.accent" id="setup-accent">
-          <span class="setup-label" data-i18n="settings.accent">Cor de acento</span>
+        <!-- Cor de destaque (#70): vale na hora, como nas Configurações. -->
+        <div class="setup-accent" role="radiogroup" aria-label="Cor de destaque" data-i18n-attr="aria-label=settings.accent" id="setup-accent">
+          <span class="setup-label" data-i18n="settings.accent">Cor de destaque</span>
           <div class="accent-options"></div>
         </div>
       </div>

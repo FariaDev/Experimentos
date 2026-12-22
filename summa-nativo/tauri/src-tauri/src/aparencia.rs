@@ -1,57 +1,43 @@
-//! Cor de fundo da janela e ícone do app no boot e ao salvar o estado, como
-//! a fiel 1.5.3 (`desk/desk-state-host.cjs:49-50`; boot em
-//! `desk/main.cjs:175-181,196-203`).
+//! Cor de fundo da janela e ícone do app, no boot e ao salvar o estado.
 //!
-//! A cor vem só do tema: `#191919` quando `theme === 'dark'` e `#f7f7f7`
-//! nos demais (`light`, `auto`, ausente; `desk-state-host.cjs:41,49`). O
-//! ícone segue tema + acento + tema do sistema (`desk/app-icon-host.cjs:67-70`):
-//! no macOS o Dock recebe `integral-<variante>-dock.png`, exceto a variante
-//! do pacote `dark-graphite` e o modo tingido/transparente do sistema, que
-//! ficam/restauram o ícone do pacote (`:95-113`); no Windows a janela recebe
-//! `integral-<variante>-256.png` (`:114-115`); no Linux o `apply` fiel não tem
-//! efeito e aqui também não (`:108-117`). No boot a fiel ainda cria a
-//! `BrowserWindow` com `icon: startupWindowIcon(...)` (`main.cjs:181`;
-//! `app-icon-host.cjs:23-30`) e reaplica o ícone no `nativeTheme.on('updated')`
-//! (`main.cjs:177`); `nativeTheme.themeSource` não é tocado na fiel.
+//! As duas coisas seguem só o tema: a cor da matéria nunca muda o ícone. No
+//! macOS o Dock recebe `summa-light-dock.png` no claro; no escuro e no modo
+//! tingido ou transparente do sistema fica o ícone do pacote. No Windows a
+//! janela recebe `summa-<tema>-256.png`; no Linux nada muda depois do boot.
 
 use std::io::Cursor;
 use std::sync::Mutex;
 use tauri::Manager;
 
-/// Ícones do pacote fiel usados por `startupWindowIcon`/`appIconPaths`
-/// (`desk/assets/mesa.ico` e `mesa-1024.png`, copiados da 1.5.3).
+/// Ícones do pacote usados na criação da janela.
 const MESA_ICO: &[u8] = include_bytes!("../../casca-real/assets/mesa.ico");
 const MESA_1024_PNG: &[u8] = include_bytes!("../../casca-real/assets/mesa-1024.png");
 
-/// Fundo escuro (`#191919`) e claro (`#f7f7f7`) da fiel (`desk-state-host.cjs:49`).
-pub const COR_FUNDO_ESCURA: (u8, u8, u8) = (0x19, 0x19, 0x19);
-pub const COR_FUNDO_CLARA: (u8, u8, u8) = (0xf7, 0xf7, 0xf7);
+/// O `--bg` escuro e claro de `casca-real/style.css`.
+pub const COR_FUNDO_ESCURA: (u8, u8, u8) = (0x16, 0x16, 0x16);
+pub const COR_FUNDO_CLARA: (u8, u8, u8) = (0xff, 0xff, 0xff);
 /// O `applied` do `createAppIcon` fiel (`app-icon-host.cjs:96`): vazio,
 /// `package` ou o id da variante aplicada.
 const ICONE_VAZIO: &str = "";
 const ICONE_PACOTE: &str = "package";
 static ICONE_APLICADO: Mutex<String> = Mutex::new(String::new());
-/// O `state.accent`/`state.theme` que o `nativeTheme.on('updated')` fiel lê
-/// (`desk/main.cjs:177`): o último par aplicado no boot ou no save.
-static APARENCIA_ATUAL: Mutex<Option<(String, String)>> = Mutex::new(None);
+/// O último tema aplicado no boot ou no save: é o que se reaplica quando o
+/// tema do sistema muda.
+static TEMA_ATUAL: Mutex<Option<String>> = Mutex::new(None);
 
-/// As quatro variantes do ícone integral (`app-icon-host.cjs:78-82`).
+/// As duas variantes do ícone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VarianteIcone {
-    LightGraphite,
-    DarkGraphite,
-    LightViolet,
-    DarkViolet,
+    Light,
+    Dark,
 }
 
 impl VarianteIcone {
-    /// O sufixo do arquivo (`integral-<id>-dock.png` / `-256.png`).
+    /// O trecho do nome do arquivo (`summa-<id>-dock.png` / `-256.png`).
     pub fn id(self) -> &'static str {
         match self {
-            VarianteIcone::LightGraphite => "light-graphite",
-            VarianteIcone::DarkGraphite => "dark-graphite",
-            VarianteIcone::LightViolet => "light-violet",
-            VarianteIcone::DarkViolet => "dark-violet",
+            VarianteIcone::Light => "light",
+            VarianteIcone::Dark => "dark",
         }
     }
 }
@@ -70,26 +56,26 @@ pub enum AcaoIcone {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IconeInicial {
     MesaIco,
-    IntegralDarkGraphite256,
+    SummaDark256,
     Mesa1024,
 }
 
 /// O `startupWindowIcon` fiel (`app-icon-host.cjs:23-30`): Windows usa
-/// `mesa.ico`; Linux usa a variante compacta `integral-dark-graphite-256.png`
+/// `mesa.ico`; Linux usa a variante compacta `summa-dark-256.png`
 /// quando existe; sem ela e nas demais plataformas, `mesa-1024.png`.
 pub fn startup_icone(plataforma: &str, compacto_existe: bool) -> IconeInicial {
     if matches!(plataforma, "win32" | "windows") {
         return IconeInicial::MesaIco;
     }
     if plataforma == "linux" && compacto_existe {
-        return IconeInicial::IntegralDarkGraphite256;
+        return IconeInicial::SummaDark256;
     }
     IconeInicial::Mesa1024
 }
 
-/// Tema e acento efetivos do estado salvo no boot (`desk/src/boot-host.mts:113-121`,
+/// Tema efetivo do estado salvo no boot (`desk/src/boot-host.mts:113-121`,
 /// `desk/state-adapter.cjs:92-96`), com o tema forçado do harness por cima.
-pub fn tema_e_acento_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> (String, String) {
+pub fn tema_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> String {
     let valor: serde_json::Value = estado_json
         .and_then(|texto| serde_json::from_str::<serde_json::Value>(texto).ok())
         .unwrap_or(serde_json::Value::Null);
@@ -98,17 +84,12 @@ pub fn tema_e_acento_do_boot(estado_json: Option<&str>, tema_forcado: Option<&st
         "light" | "dark" | "auto" => tema_salvo,
         _ => "auto",
     };
-    let acento = if valor.get("accent").and_then(|v| v.as_str()) == Some("violet") {
-        "violet"
-    } else {
-        "graphite"
-    };
     let tema = match tema_forcado {
         Some("claro") => "light",
         Some("escuro") => "dark",
         _ => tema,
     };
-    (tema.to_string(), acento.to_string())
+    tema.to_string()
 }
 
 /// O `setBackgroundColor` fiel (`desk-state-host.cjs:49`): só `'dark'` é escuro.
@@ -120,16 +101,13 @@ pub fn cor_de_fundo(theme: &str) -> (u8, u8, u8) {
     }
 }
 
-/// O `iconVariant` fiel (`app-icon-host.cjs:67-70`): `'auto'`/`'system'`
-/// seguem o tema do sistema; `'violet'` é a única tinta violeta (o resto
-/// cai em grafite) e qualquer tema que não seja `'dark'` é claro.
-pub fn variante_icone(theme: &str, accent: &str, system_dark: bool) -> VarianteIcone {
-    let dark = theme == "dark" || ((theme == "auto" || theme == "system") && system_dark);
-    match (dark, accent == "violet") {
-        (true, true) => VarianteIcone::DarkViolet,
-        (true, false) => VarianteIcone::DarkGraphite,
-        (false, true) => VarianteIcone::LightViolet,
-        (false, false) => VarianteIcone::LightGraphite,
+/// `'auto'`/`'system'` seguem o tema do sistema; qualquer outro que não seja
+/// `'dark'` é claro.
+pub fn variante_icone(theme: &str, system_dark: bool) -> VarianteIcone {
+    if theme == "dark" || ((theme == "auto" || theme == "system") && system_dark) {
+        VarianteIcone::Dark
+    } else {
+        VarianteIcone::Light
     }
 }
 
@@ -144,7 +122,6 @@ pub fn modo_tingido_icones(icon_theme: &str) -> bool {
 pub fn decisao_icone(
     plataforma: &str,
     theme: &str,
-    accent: &str,
     system_dark: bool,
     icon_theme: &str,
     aplicado: &str,
@@ -152,11 +129,11 @@ pub fn decisao_icone(
 ) -> (AcaoIcone, String) {
     let macos = matches!(plataforma, "macos" | "darwin");
     let windows = matches!(plataforma, "windows" | "win32");
-    let variante = variante_icone(theme, accent, system_dark);
-    /* `:103-107`: no macOS o pacote (`dark-graphite`) e o modo tingido ou
+    let variante = variante_icone(theme, system_dark);
+    /* `:103-107`: no macOS o pacote (escuro) e o modo tingido ou
        transparente do sistema ficam no ícone do bundle; vindo de uma
        variante própria, a imagem vazia restaura o pacote. */
-    if macos && (modo_tingido_icones(icon_theme) || variante == VarianteIcone::DarkGraphite) {
+    if macos && (modo_tingido_icones(icon_theme) || variante == VarianteIcone::Dark) {
         if aplicado == ICONE_PACOTE {
             return (AcaoIcone::Nenhuma, aplicado.to_string());
         }
@@ -201,7 +178,7 @@ fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
 /// Decodifica a maior entrada do ICO fiel (`mesa.ico`, 16..256) para o
 /// `tauri::image::Image` RGBA que `Window::set_icon` recebe (`startupWindowIcon`,
 /// `app-icon-host.cjs:24`). A entrada de 256 é o mesmo PNG da variante
-/// `integral-dark-graphite-256.png` (`app-icon-host.cjs:26`).
+/// `summa-dark-256.png` (`app-icon-host.cjs:26`).
 fn decodificar_ico(bytes: &[u8]) -> Result<ImagemRgba, String> {
     let diretorio = ico::IconDir::read(Cursor::new(bytes))
         .map_err(|erro| format!("startupWindowIcon: ICO inválido: {erro}"))?;
@@ -223,26 +200,22 @@ fn decodificar_ico(bytes: &[u8]) -> Result<ImagemRgba, String> {
 #[cfg(any(target_os = "macos", test))]
 fn bytes_dock(variante: VarianteIcone) -> &'static [u8] {
     match variante {
-        VarianteIcone::LightGraphite => include_bytes!("../../casca-real/assets/app-icon/integral-light-graphite-dock.png"),
-        VarianteIcone::DarkGraphite => include_bytes!("../../casca-real/assets/app-icon/integral-dark-graphite-dock.png"),
-        VarianteIcone::LightViolet => include_bytes!("../../casca-real/assets/app-icon/integral-light-violet-dock.png"),
-        VarianteIcone::DarkViolet => include_bytes!("../../casca-real/assets/app-icon/integral-dark-violet-dock.png"),
+        VarianteIcone::Light => include_bytes!("../../casca-real/assets/app-icon/summa-light-dock.png"),
+        VarianteIcone::Dark => include_bytes!("../../casca-real/assets/app-icon/summa-dark-dock.png"),
     }
 }
 
 fn bytes_janela(variante: VarianteIcone) -> &'static [u8] {
     match variante {
-        VarianteIcone::LightGraphite => include_bytes!("../../casca-real/assets/app-icon/integral-light-graphite-256.png"),
-        VarianteIcone::DarkGraphite => include_bytes!("../../casca-real/assets/app-icon/integral-dark-graphite-256.png"),
-        VarianteIcone::LightViolet => include_bytes!("../../casca-real/assets/app-icon/integral-light-violet-256.png"),
-        VarianteIcone::DarkViolet => include_bytes!("../../casca-real/assets/app-icon/integral-dark-violet-256.png"),
+        VarianteIcone::Light => include_bytes!("../../casca-real/assets/app-icon/summa-light-256.png"),
+        VarianteIcone::Dark => include_bytes!("../../casca-real/assets/app-icon/summa-dark-256.png"),
     }
 }
 
 fn imagem_do_icone_inicial(escolha: IconeInicial) -> Result<ImagemRgba, String> {
     match escolha {
         IconeInicial::MesaIco => decodificar_ico(MESA_ICO),
-        IconeInicial::IntegralDarkGraphite256 => decodificar_png(bytes_janela(VarianteIcone::DarkGraphite)),
+        IconeInicial::SummaDark256 => decodificar_png(bytes_janela(VarianteIcone::Dark)),
         IconeInicial::Mesa1024 => decodificar_png(MESA_1024_PNG),
     }
 }
@@ -333,7 +306,7 @@ fn aplicar_dock(_variante: Option<VarianteIcone>) -> Result<(), String> {
     Ok(())
 }
 
-fn aplicar_icone(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Result<(), String> {
+fn aplicar_icone(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), String> {
     let sistema_escuro = janela.theme().map(|tema| tema == tauri::Theme::Dark).unwrap_or(false);
     let tema_icones = tema_icones_do_sistema();
     let aplicado = ICONE_APLICADO
@@ -343,7 +316,6 @@ fn aplicar_icone(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Re
     let (acao, novo) = decisao_icone(
         std::env::consts::OS,
         theme,
-        accent,
         sistema_escuro,
         &tema_icones,
         &aplicado,
@@ -370,20 +342,20 @@ fn aplicar_icone(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Re
     Ok(())
 }
 
-fn guardar_aparencia_atual(theme: &str, accent: &str) {
-    if let Ok(mut atual) = APARENCIA_ATUAL.lock() {
-        *atual = Some((theme.to_string(), accent.to_string()));
+fn guardar_tema_atual(theme: &str) {
+    if let Ok(mut atual) = TEMA_ATUAL.lock() {
+        *atual = Some(theme.to_string());
     }
 }
 
-fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Result<(), String> {
+fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), String> {
     let (r, g, b) = cor_de_fundo(theme);
     if let Err(erro) = aplicar_cor_de_fundo(janela, theme) {
         diag!("{erro}");
     }
-    aplicar_icone(janela, theme, accent)?;
+    aplicar_icone(janela, theme)?;
     diag!(
-        "[casca-aparencia] fundo=#{} tema={theme:?} acento={accent:?}",
+        "[casca-aparencia] fundo=#{} tema={theme:?}",
         hex_cor((r, g, b))
     );
     Ok(())
@@ -396,7 +368,7 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
     let tema_forcado = crate::prova_envs::tema();
-    let (theme, _) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    let theme = tema_do_boot(estado.as_deref(), tema_forcado.as_deref());
     let (r, g, b) = cor_de_fundo(&theme);
     let cor = tauri::utils::config::Color(r, g, b, 255);
     for janela in contexto.config_mut().app.windows.iter_mut() {
@@ -412,58 +384,56 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
 
 /// O boot fiel (`desk/main.cjs:175-181,196-203`): cor do estado salvo, icone
 /// inicial de `startupWindowIcon` na janela e `appIcon.apply` com o tema e o
-/// acento saneados. No macOS a cor vai só à camada da webview; a faixa
+/// saneado. No macOS a cor vai só à camada da webview; a faixa
 /// nativa da `NSWindow` segue a aparência efetiva do SO (`barra_titulo.rs`).
 pub fn aplicar_no_boot(app: &tauri::AppHandle) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
     let tema_forcado = crate::prova_envs::tema();
-    let (theme, accent) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
-    guardar_aparencia_atual(&theme, &accent);
+    let theme = tema_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    guardar_tema_atual(&theme);
     let Some(janela) = app.get_webview_window("principal") else {
-        diag!("[casca-aparencia] boot sem janela principal; tema={theme:?} acento={accent:?}");
+        diag!("[casca-aparencia] boot sem janela principal; tema={theme:?}");
         return;
     };
     if let Err(erro) = aplicar_icone_inicial(&janela, std::env::consts::OS, true) {
         diag!("[casca-aparencia] boot: {erro}");
     }
-    if let Err(erro) = aplicar_aparencia(&janela, &theme, &accent) {
+    if let Err(erro) = aplicar_aparencia(&janela, &theme) {
         diag!("[casca-aparencia] boot: {erro}");
     }
 }
 
-/// O `nativeTheme.on('updated', () => appIcon?.apply(win, state.accent, state.theme))`
-/// fiel (`desk/main.cjs:177`): reaplica o ícone com o último tema e acento
+/// O tema do sistema mudou: reaplica o ícone com o último tema
 /// aplicados quando o tema do sistema muda (afeta `auto`/`system`); o fundo
 /// e o `themeSource` não mudam (a fiel não define `themeSource`).
 pub fn reaplicar_icone_no_tema_do_sistema(app: &tauri::AppHandle) {
     let Some(janela) = app.get_webview_window("principal") else { return };
-    let par = APARENCIA_ATUAL.lock().ok().and_then(|guardado| guardado.clone());
-    let Some((theme, accent)) = par else { return };
-    match aplicar_icone(&janela, &theme, &accent) {
+    let par = TEMA_ATUAL.lock().ok().and_then(|guardado| guardado.clone());
+    let Some(theme) = par else { return };
+    match aplicar_icone(&janela, &theme) {
         Ok(()) => diag!(
-            "[casca-aparencia] nativeTheme updated: ícone reaplicado tema={theme:?} acento={accent:?}"
+            "[casca-aparencia] nativeTheme updated: ícone reaplicado tema={theme:?}"
         ),
         Err(erro) => diag!("[casca-aparencia] nativeTheme updated: {erro}"),
     }
 }
 
 /// Aplicação do `save-state` fiel (`desk-state-host.cjs:49-50`): cor de fundo
-/// pelo tema e ícone pelo tema + acento (com o sistema no `auto`), antes do
+/// e ícone pelo tema (com o sistema no `auto`), antes do
 /// `persist()`; não altera o estado persistido. É também o comando único que
 /// o boot do shim chama com o estado saneado (`desk/main.cjs:175-181,196-203`).
 #[tauri::command]
 pub fn casca_aparencia_janela(
     app: tauri::AppHandle,
     theme: String,
-    accent: String,
 ) -> Result<(), String> {
-    guardar_aparencia_atual(&theme, &accent);
+    guardar_tema_atual(&theme);
     let Some(janela) = app.get_webview_window("principal") else {
-        diag!("[casca-aparencia] sem janela principal; tema={theme:?} acento={accent:?}");
+        diag!("[casca-aparencia] sem janela principal; tema={theme:?}");
         return Ok(());
     };
-    aplicar_aparencia(&janela, &theme, &accent)
+    aplicar_aparencia(&janela, &theme)
 }
 
 #[cfg(test)]

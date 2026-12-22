@@ -52,14 +52,14 @@ async function carregarCasca({sufixo, estado = null, busca = ''}) {
 
 test('boot aplica cor e ícone do estado salvo pelo comando uma vez, como a fiel', async () => {
   const {inicial, comandos} = await carregarCasca({
-    sufixo: 'escuro-violeta',
+    sufixo: 'escuro',
     estado: {theme: 'dark', accent: 'violet', courseId: 'curso-b1'},
   });
   const aparencia = comandos.filter(([comando]) => comando === 'casca_aparencia_janela');
   assert.equal(aparencia.length, 1, 'o init chama casca_aparencia_janela uma vez (desk/main.cjs:175-181,196-203)');
-  assert.deepEqual(aparencia[0][1], {theme: 'dark', accent: 'violet'});
+  assert.deepEqual(aparencia[0][1], {theme: 'dark'});
   assert.equal(inicial.state.theme, 'dark');
-  assert.equal(inicial.state.accent, 'violet');
+  assert.equal(inicial.state.accent, 'subject', 'Violeta salvo vira a cor da matéria');
 });
 
 test('boot aplica o tema e o acento efetivos após sanear o estado e o override da URL', async () => {
@@ -70,7 +70,7 @@ test('boot aplica o tema e o acento efetivos após sanear o estado e o override 
   });
   const pedidosOverride = escuroForcado.comandos.filter(([comando]) => comando === 'casca_aparencia_janela');
   assert.equal(pedidosOverride.length, 1);
-  assert.deepEqual(pedidosOverride[0][1], {theme: 'dark', accent: 'violet'},
+  assert.deepEqual(pedidosOverride[0][1], {theme: 'dark'},
     'o fundo do boot acompanha o tema efetivo da carga (desk/main.cjs:181)');
   assert.equal(escuroForcado.inicial.state.theme, 'dark');
 
@@ -80,12 +80,13 @@ test('boot aplica o tema e o acento efetivos após sanear o estado e o override 
   });
   const pedidosInvalidos = invalido.comandos.filter(([comando]) => comando === 'casca_aparencia_janela');
   assert.equal(pedidosInvalidos.length, 1);
-  assert.deepEqual(pedidosInvalidos[0][1], {theme: 'auto', accent: 'graphite'},
-    'tema/acento inválidos caem no padrão do deskLayout (desk/src/boot-host.mts:113-121; desk/state-adapter.cjs:92-96)');
+  assert.equal(invalido.inicial.state.accent, 'subject');
+  assert.deepEqual(pedidosInvalidos[0][1], {theme: 'auto'},
+    'tema inválido cai no padrão do deskLayout (desk/src/boot-host.mts:113-121; desk/state-adapter.cjs:92-96)');
 
   const virgem = await carregarCasca({sufixo: 'virgem', estado: null});
   const pedidosVirgens = virgem.comandos.filter(([comando]) => comando === 'casca_aparencia_janela');
   assert.equal(pedidosVirgens.length, 1);
-  assert.deepEqual(pedidosVirgens[0][1], {theme: 'auto', accent: 'graphite'},
-    'sem estado salvo o boot aplica o padrão auto/graphite da fiel (desk/main.cjs:181)');
+  assert.deepEqual(pedidosVirgens[0][1], {theme: 'auto'},
+    'sem estado salvo o boot aplica o tema auto (desk/main.cjs:181)');
 });

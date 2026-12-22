@@ -62,19 +62,19 @@ test('save-state aplica cor e ícone pelo comando da casca antes de persistir, c
     estado: {theme: 'light', accent: 'graphite', courseId: 'curso-b1'},
   });
   comandos.length = 0;
-  await desk.save({theme: 'dark', accent: 'violet'});
+  await desk.save({theme: 'dark', accent: 'subject'});
   const aparencia = comandos.filter(([comando]) => comando === 'casca_aparencia_janela');
   assert.equal(aparencia.length, 1, 'o save chama casca_aparencia_janela uma vez (desk-state-host.cjs:49-50)');
-  assert.deepEqual(aparencia[0][1], {theme: 'dark', accent: 'violet'});
+  assert.deepEqual(aparencia[0][1], {theme: 'dark'});
   const posicaoAparencia = comandos.findIndex(([comando]) => comando === 'casca_aparencia_janela');
   const posicaoGravar = comandos.findIndex(([comando]) => comando === 'casca_gravar_estado');
   assert.ok(posicaoAparencia >= 0 && posicaoGravar > posicaoAparencia,
     'a aparência é aplicada antes de persistir (desk-state-host.cjs:49-51)');
   assert.equal(estadoPersistido().theme, 'dark');
-  assert.equal(estadoPersistido().accent, 'violet');
+  assert.equal(estadoPersistido().accent, 'subject');
 });
 
-test('save-state manda o tema e o acento saneados do estado; auto e ausente seguem o corrente', async () => {
+test('save-state manda o tema saneado do estado; auto e ausente seguem o corrente', async () => {
   const {desk, comandos} = await carregarCasca({
     sufixo: 'saneado',
     estado: {theme: 'dark', accent: 'violet', courseId: 'curso-b1'},
@@ -86,11 +86,11 @@ test('save-state manda o tema e o acento saneados do estado; auto e ausente segu
     return pedidos.at(-1)?.[1];
   };
   await desk.save({theme: 'roxo', accent: 'roxo', draft: 'x'});
-  assert.deepEqual(ultimoPedido(), {theme: 'dark', accent: 'violet'},
-    'tema/acento inválidos caem no corrente, como saveState (state-adapter.cjs:101-112)');
+  assert.deepEqual(ultimoPedido(), {theme: 'dark'},
+    'tema inválido cai no corrente, como saveState (state-adapter.cjs:101-112)');
   await desk.save({theme: 'auto', accent: 'graphite'});
-  assert.deepEqual(ultimoPedido(), {theme: 'auto', accent: 'graphite'});
+  assert.deepEqual(ultimoPedido(), {theme: 'auto'});
   await desk.save({draft: 'y'});
-  assert.deepEqual(ultimoPedido(), {theme: 'auto', accent: 'graphite'},
-    'save sem tema/acento mantém o corrente');
+  assert.deepEqual(ultimoPedido(), {theme: 'auto'},
+    'save sem tema mantém o corrente');
 });

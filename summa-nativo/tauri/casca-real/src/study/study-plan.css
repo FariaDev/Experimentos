@@ -33,7 +33,7 @@
 .study-plan-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
 .study-plan-text{display:block;field-sizing:content;resize:none;width:100%;min-width:0;min-height:24px;box-sizing:border-box;overflow:hidden;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;padding:var(--space-0) var(--space-1);font:inherit;font-size:var(--fs-md);line-height:1.5;color:var(--fg);box-shadow:none}
 .study-plan-text:hover{background:var(--surface)}
-.study-plan-text:focus{outline:none;background:var(--raised);border-color:var(--accent-fill)}
+.study-plan-text:focus{outline:none;background:var(--raised);border-color:var(--ring)}
 .study-plan-row.done .study-plan-text{color:var(--faint);text-decoration:line-through}
 .study-plan-meta{display:flex;min-width:0;padding-inline-start:var(--space-1)}
 .study-plan-meta:empty{display:none}
@@ -65,7 +65,7 @@
    A borda é a forte dos campos das Configurações (--border-strong): no escuro a
    --border é a cor do fundo do popover e o campo lia como bloco preto sem borda. */
 .study-plan-notes textarea{width:100%;box-sizing:border-box;min-height:60px;resize:vertical;border:0;border-radius:var(--r-md);background:var(--field-fill);padding:var(--space-3);font:inherit;font-size:var(--fs-sm);line-height:1.5;color:var(--fg)}
-.study-plan-notes textarea:focus{outline:none;border-color:var(--accent-fill);background:var(--raised)}
+.study-plan-notes textarea:focus{outline:none;border-color:var(--ring);background:var(--raised)}
 .study-plan-exams{display:grid;gap:var(--space-2);padding:var(--space-5) var(--space-6);border-top:1px solid var(--border)}
 .study-plan-exams h3{margin:0;font-size:var(--fs-xs);font-weight:500;color:var(--muted)}
 .study-plan-exam-list{list-style:none;margin:0;padding:0}
@@ -81,7 +81,7 @@
 .study-plan-exam-form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--space-3);padding:var(--space-3);background:var(--code);border-radius:var(--r-sm)}
 .study-plan-exam-form label{display:grid;gap:var(--space-1);font-size:var(--fs-xs);color:var(--muted)}
 .study-plan-exam-form input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--raised);padding:var(--space-2);font:inherit;color:var(--fg)}
-.study-plan-exam-form input:focus{outline:none;border-color:var(--accent-fill)}
+.study-plan-exam-form input:focus{outline:none;border-color:var(--ring)}
 .study-plan-exam-form p,.study-plan-exam-buttons{grid-column:1/-1}
 .study-plan-exam-form p{margin:0;font-size:var(--fs-xs);overflow-wrap:anywhere}
 .study-plan-exam-buttons{display:flex;gap:var(--space-2)}

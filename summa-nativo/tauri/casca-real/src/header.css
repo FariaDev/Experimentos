@@ -27,14 +27,14 @@ header{
  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
 }
 #course-tabs::-webkit-scrollbar{display:none}
-/* Abas do r1: barra inteira, texto de 14px e sublinhado de 2px no acento; a
+/* Abas do r1: barra inteira, texto de 14px e sublinhado de 2px na cor da matéria; a
    ativa não leva pílula cinza (o preenchimento é só do hover). */
 #course-tabs button{
  height:100%;flex:0 0 auto;font-size:var(--fs-lg);padding:0 var(--space-5);border:0;border-bottom:2px solid transparent;
  background:transparent;color:var(--muted);border-radius:0;white-space:nowrap;box-shadow:none;
 }
 #course-tabs button:hover{background:var(--hover);color:var(--fg)}
-#course-tabs button.active,#course-tabs button.active:hover{background:transparent;color:var(--fg);font-weight:500;border-bottom-color:var(--accent-fill)}
+#course-tabs button.active,#course-tabs button.active:hover{background:transparent;color:var(--fg);font-weight:600;border-bottom-color:var(--accent-fill)}
 #course-tabs button[role="tab"]:focus-visible{outline-offset:-3px}
 /* Só UMA aba lê como ativa (G3 da rodada 6): o sublinhado é o sinal; o hover
    de quem não está ativa continua sendo só o preenchimento neutro do r1. */
@@ -42,6 +42,7 @@ header{
 #new-tab{border-color:transparent;background:transparent;flex:0 0 auto;height:var(--ctl);align-self:center;border-bottom:0}
 .tab-sep{width:1px;height:16px;background:var(--border);margin:0 var(--space-1);flex-shrink:0}
 .ggb-tab,#livros-tab,#course-tabs [data-id="mesa-free"]{gap:5px}
+#course-tabs button:has(>.subject-fig),#course-pop button:has(>.subject-fig){gap:var(--space-3)}
 /* Seletor único: só aparece com `header.tabs-compact`. */
 #course-menu{display:none;flex:0 1 auto;min-width:0}
 header.tabs-compact #course-menu{display:block}

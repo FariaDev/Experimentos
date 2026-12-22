@@ -39,10 +39,8 @@ body[data-first-run] #toast{z-index:60}
 .setup-speech{max-width:var(--scene-w);box-sizing:border-box;margin:0;font-size:var(--fs-speech,var(--fs-lg));line-height:1.4;color:var(--fg-strong);text-align:center}
 .setup-speech:empty{display:none}
 /* A cena da opção I (docs/design/marca/movimento.html): a Mesa em miniatura,
-   a integral a pincel e o contorno na tinta. A tinta segue o tema e o acento;
-   os outros acentos usam o grafite do tema. */
+   a integral a pincel e o contorno na tinta. A tinta segue o tema. */
 .setup-scene{width:var(--scene-w);flex:none;line-height:0;--scene-ink:var(--fg)}
-:root[data-accent="violet"] .setup-scene{--scene-ink:var(--acc-violet-text)}
 .setup-scene svg{display:block;width:var(--scene-w);height:auto;aspect-ratio:520/300;overflow:visible}
 .setup-scene .mini-win{fill:var(--surface);stroke:var(--border)}
 .setup-scene .mini-bar{fill:var(--hover)}
@@ -152,7 +150,6 @@ body[data-first-run] #setup[data-dragging] .setup-card{outline-color:var(--accen
 .setup-accent .accent-option{width:200px;min-width:0;height:44px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 14px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:var(--fs-md);font-weight:600;color:var(--fg-strong)}
 .setup-accent .accent-option:hover{background:var(--hover)}
 .setup-accent .accent-option[aria-checked="true"]{border-color:var(--accent-paper);background:var(--tint,var(--hover));font-weight:600}
-.setup-accent .accent-dot{width:16px;height:16px;outline:0}
 .setup-folder-remove{align-self:flex-start;margin:2px 0 0;font-size:var(--fs-sm)}
 #setup-language button{width:200px;height:56px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 14px;border:1.5px solid var(--border);border-radius:var(--r-sm);text-align:left;color:var(--fg-strong)}
 #setup-language button span{font-size:var(--fs-sm);color:var(--muted)}
@@ -259,7 +256,7 @@ body[data-first-run] #setup[data-dragging] .setup-card{outline-color:var(--accen
    com formulário (Boas-vindas, Nome, PDFs, Tutor, Abas e Pronto) a cena e
    a fala saem e o passo fica com o cartão inteiro — com a cena presente, a
    altura que sobrava para o passo rolava por dentro e cortava os controles
-   pela metade a 900×650 (Tema e Cor de acento nas Boas-vindas; regressão
+   pela metade a 900×650 (Tema e cor nas Boas-vindas; regressão
    da cena no cartão, rodada 5, achado 1). A fala vai junto: nesses passos
    ela só repete o rótulo, a caixa da pasta ou o título. O aviso do config
    corrompido mora na mesma coluna e fica: é persistente (#664), não

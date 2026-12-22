@@ -17,7 +17,7 @@
  display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-2);
  border-bottom:1px solid var(--border);
 }
-.material-search:focus-within{border-bottom-color:var(--accent-fill)}
+.material-search:focus-within{border-bottom-color:var(--ring)}
 .material-search-icon{display:inline-flex;flex:none;color:var(--faint)}
 .material-search-icon .icon{width:15px;height:15px}
 .material-search-input{

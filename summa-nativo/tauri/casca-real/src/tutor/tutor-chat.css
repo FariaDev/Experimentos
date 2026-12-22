@@ -247,8 +247,8 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 [data-hl="num"]{color:var(--code-num)}
 [data-hl="fn"]{color:var(--code-fn)}
 [data-hl="type"]{color:var(--code-type)}
-.message a{color:var(--accent-text)}
-.message a:hover{color:color-mix(in oklab,var(--accent-text) 72%,var(--fg-strong))}
+.message a{color:var(--fg);text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px}
+.message a:hover{background:var(--hover)}
 /* Bloco de fórmula (auditoria rodada 4, F1): só rola na horizontal; o `auto`
    nos dois eixos abria barra vertical por 2px (`clientHeight=53`,
    `scrollHeight=55`); #206: o tamanho vem de `--reading-math-size`. */
@@ -396,7 +396,6 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .work[data-live=true] .work-head{min-height:28px}
 .work[data-live=true] .work-mark{color:var(--fg)}
 .work-mark[data-lamp="thinking"]{color:var(--fg)}
-:root[data-accent=violet] .work-mark[data-lamp="thinking"]{color:var(--acc-violet-text)}
 .work-mark[data-lamp="thinking"] .thinking-mark,.work-mark[data-lamp="thinking"] .thinking-mark svg{display:block;width:18px;height:18px}
 .work-mark .thinking-mark-base{fill:currentColor}
 .work-shine{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;-webkit-mask-image:linear-gradient(90deg,color-mix(in srgb,var(--mix-black) 75%,transparent) 0 40%,var(--mix-black) 50%,color-mix(in srgb,var(--mix-black) 75%,transparent) 60% 100%);mask-image:linear-gradient(90deg,color-mix(in srgb,var(--mix-black) 75%,transparent) 0 40%,var(--mix-black) 50%,color-mix(in srgb,var(--mix-black) 75%,transparent) 60% 100%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:work-shine calc(var(--t-loop) * 1.5) linear infinite}

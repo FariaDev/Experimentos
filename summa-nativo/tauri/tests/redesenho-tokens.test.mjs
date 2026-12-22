@@ -64,6 +64,22 @@ test('texto passa AA em toda superfície e a borda de controle passa 3:1', () =>
   exigir(['border-strong'], ['bg', 'nav', 'surface', 'raised', 'hover'], 3);
 });
 
+test('cor da matéria: texto escuro a 5:1 sobre ela e 3:1 sobre as superfícies', () => {
+  const materias = ['calc', 'fis', 'alg', 'comp', 'geo', 'est', 'qui', 'none'].map((id) => `sub-${id}`);
+  for (const tema of TEMAS) {
+    for (const materia of materias) {
+      const cor = tom(materia, tema);
+      const texto = contraste(tom('subject-fg', tema), cor);
+      assert.ok(Math.round(texto * 100) / 100 >= 5, `texto sobre --${materia} no ${tema}: ${texto.toFixed(2)}`);
+      for (const fundo of ['bg', 'nav', 'surface']) {
+        const razao = contraste(cor, tom(fundo, tema));
+        assert.ok(razao >= 3, `--${materia} sobre --${fundo} no ${tema}: ${razao.toFixed(2)}`);
+      }
+    }
+  }
+  for (const nota of ['again', 'hard', 'good', 'easy']) exigir([`grade-${nota}`], ['bg', 'surface'], 4.5);
+});
+
 test('nenhum texto abaixo de 13px', () => {
   for (const [, nome, px] of style.matchAll(/--(fs-[\w-]+):([\d.]+)px/g)) {
     assert.ok(Number(px) >= 13, `--${nome}: ${px}px`);

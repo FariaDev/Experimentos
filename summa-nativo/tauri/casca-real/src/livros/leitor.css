@@ -25,7 +25,7 @@
 .pagina-larga .livros-folha{width:calc(min(100%,1400px) * var(--livros-zoom,1))}
 .livros-velo{position:absolute;backdrop-filter:blur(5px);background:var(--livros-velo);cursor:pointer}
 .livros-velo.is-revealed{opacity:0;pointer-events:none;transition:opacity 160ms ease-out}
-.livros-passo-atual{position:absolute;z-index:1;width:3px;margin-left:-9px;border-radius:var(--r-round);background:var(--accent-paper);pointer-events:none}
+.livros-passo-atual{position:absolute;z-index:1;width:3px;margin-left:-9px;border-radius:var(--r-round);background:var(--subject);pointer-events:none}
 .leitura-livre .livros-velo{visibility:hidden}
 .leitura-livre .livros-passo-atual{display:none}
 .livros-leitor-barra{display:flex;align-items:center;gap:8px;flex:none;margin:8px 16px 12px;padding:4px;border:1px solid var(--border);border-radius:var(--r-round);background:var(--bg)}
@@ -84,15 +84,15 @@
 .livros-bloco-caixa span{position:absolute;top:-1.5px;left:-1.5px;transform:translateX(-100%);min-width:16px;
  padding:0 3px;border-radius:var(--r-xs);background:var(--bloco-cor);color:var(--bg);font:600 var(--fs-xs)/16px monospace;pointer-events:none}
 .livros-toc-linha{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:32px;text-align:start}
-.livros-toc-linha[aria-current]{border-inline-start-color:var(--accent-fill);background:var(--stage)}
+.livros-toc-linha[aria-current]{border-inline-start-color:var(--fg);background:var(--stage)}
 .livros-toc-marca{color:var(--accent-text);font-size:var(--fs-sm)}
 :root[data-theme="dark"] .pagina-invertida canvas{filter:invert(1) hue-rotate(180deg)}
 :root[data-theme="dark"] .pagina-invertida .livros-velo{background:var(--livros-velo-invertido)}
-:root[data-theme="dark"] .pagina-invertida .livros-passo-atual{background:var(--accent-text)}
+:root[data-theme="dark"] .pagina-invertida .livros-passo-atual{background:var(--subject)}
 @media(prefers-color-scheme:dark){
  :root:not([data-theme]) .pagina-invertida canvas{filter:invert(1) hue-rotate(180deg)}
  :root:not([data-theme]) .pagina-invertida .livros-velo{background:var(--livros-velo-invertido)}
- :root:not([data-theme]) .pagina-invertida .livros-passo-atual{background:var(--accent-text)}
+ :root:not([data-theme]) .pagina-invertida .livros-passo-atual{background:var(--subject)}
 }
 /* Modo texto (rodada 4, protótipo): a página vira texto corrido em STIX, na
    largura de leitura e no tema da Summa; o zoom é o tamanho da letra. Figura e
@@ -111,7 +111,7 @@
 .livros-texto-figura img{border-radius:var(--r-xs);outline:1px solid var(--border)}
 .livros-texto .livros-oculto{opacity:0.35;filter:blur(5px);cursor:pointer;user-select:none}
 /* Blocos seguidos do mesmo passo formam uma barra só. */
-.livros-texto-atual::before{content:"";position:absolute;inset:0 auto 0 -14px;width:3px;border-radius:var(--r-round);background:var(--accent-text)}
+.livros-texto-atual::before{content:"";position:absolute;inset:0 auto 0 -14px;width:3px;border-radius:var(--r-round);background:var(--subject)}
 .livros-texto-atual:has(+ .livros-texto-atual)::before{bottom:-0.9em}
 .leitura-livre .livros-texto .livros-oculto{opacity:1;filter:none;cursor:auto;user-select:auto}
 .leitura-livre .livros-texto-atual::before{display:none}

@@ -22,7 +22,7 @@
  font-size:var(--fs-lg);font-weight:600;padding:0 6px;min-width:0;
 }
 #free-bar input[type="text"]:hover{background:var(--hover)}
-#free-bar input[type="text"]:focus{outline:none;border-color:var(--accent-fill);background:var(--raised)}
+#free-bar input[type="text"]:focus{outline:none;border-color:var(--ring);background:var(--raised)}
 #free-bar .free-bar-spacer{flex:1}
 #free-bar button{font-size:var(--fs-xs);padding:0 9px}
 /* Uma só ação preenchida (PDF pelo tutor); as outras são texto com ícone, sem
@@ -58,7 +58,7 @@
 }
 #quadro-tabs button:hover{background:var(--hover);color:var(--fg)}
 #quadro-tabs button[aria-selected="true"],#quadro-tabs button[aria-selected="true"]:hover{
- background:transparent;color:var(--fg);border-bottom-color:var(--accent-fill);
+ background:transparent;color:var(--fg);border-bottom-color:var(--ring);
 }
 #quadro-tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #quadro-piece:not([hidden]){flex:1;min-height:0;overflow:auto}

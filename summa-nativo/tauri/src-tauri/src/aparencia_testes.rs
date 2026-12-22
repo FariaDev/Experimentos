@@ -6,34 +6,24 @@ fn hex((r, g, b): (u8, u8, u8)) -> String {
 
 #[test]
 fn fundo_e_escuro_so_no_tema_dark_e_claro_nos_demais_como_a_fiel() {
-    /* `desk-state-host.cjs:49`: theme === 'dark' ? '#191919' : '#f7f7f7'. */
-    assert_eq!(hex(cor_de_fundo("dark")), "#191919");
-    assert_eq!(hex(cor_de_fundo("light")), "#f7f7f7");
-    assert_eq!(hex(cor_de_fundo("auto")), "#f7f7f7", "auto cai no claro como o literal fiel");
-    assert_eq!(hex(cor_de_fundo("system")), "#f7f7f7");
-    assert_eq!(hex(cor_de_fundo("roxo")), "#f7f7f7");
-    assert_eq!(hex(cor_de_fundo("")), "#f7f7f7");
+    /* O `--bg` de `style.css`; só 'dark' é escuro. */
+    assert_eq!(hex(cor_de_fundo("dark")), "#161616");
+    assert_eq!(hex(cor_de_fundo("light")), "#ffffff");
+    assert_eq!(hex(cor_de_fundo("auto")), "#ffffff", "auto cai no claro como o literal fiel");
+    assert_eq!(hex(cor_de_fundo("system")), "#ffffff");
+    assert_eq!(hex(cor_de_fundo("roxo")), "#ffffff");
+    assert_eq!(hex(cor_de_fundo("")), "#ffffff");
 }
 
 #[test]
-fn variante_segue_tema_acento_e_o_sistema_no_auto_como_icon_variant() {
-    /* `app-icon-host.cjs:67-70`. */
-    assert_eq!(variante_icone("light", "graphite", true), VarianteIcone::LightGraphite);
-    assert_eq!(variante_icone("light", "violet", true), VarianteIcone::LightViolet);
-    assert_eq!(variante_icone("dark", "graphite", false), VarianteIcone::DarkGraphite);
-    assert_eq!(variante_icone("dark", "violet", false), VarianteIcone::DarkViolet);
-    assert_eq!(variante_icone("auto", "violet", true), VarianteIcone::DarkViolet);
-    assert_eq!(variante_icone("auto", "violet", false), VarianteIcone::LightViolet);
-    assert_eq!(variante_icone("system", "graphite", true), VarianteIcone::DarkGraphite);
-    assert_eq!(variante_icone("system", "graphite", false), VarianteIcone::LightGraphite);
-    for accent in ["graphite", "roxo", "", "Violet", "../violet"] {
-        assert_eq!(
-            variante_icone("light", accent, false),
-            VarianteIcone::LightGraphite,
-            "qualquer acento que não seja violet usa grafite: {accent:?}"
-        );
+fn variante_segue_o_tema_e_o_sistema_no_auto() {
+    assert_eq!(variante_icone("light", true), VarianteIcone::Light);
+    assert_eq!(variante_icone("dark", false), VarianteIcone::Dark);
+    for auto in ["auto", "system"] {
+        assert_eq!(variante_icone(auto, true), VarianteIcone::Dark);
+        assert_eq!(variante_icone(auto, false), VarianteIcone::Light);
     }
-    assert_eq!(variante_icone("roxo", "violet", true), VarianteIcone::LightViolet);
+    assert_eq!(variante_icone("roxo", true), VarianteIcone::Light);
 }
 
 #[test]
@@ -49,73 +39,52 @@ fn modo_tingido_ou_transparente_do_macos_e_os_dois_prefixos_da_fiel() {
 }
 
 #[test]
-fn no_macos_o_dock_troca_so_quando_a_variante_muda_e_o_pacote_restaura_o_bundle() {
-    /* `app-icon-host.cjs:95-113`; espelha `tests/app-icon-host.test.mjs:70-96`. */
+fn no_macos_o_dock_troca_so_quando_a_variante_muda_e_o_escuro_restaura_o_pacote() {
     let mac = "darwin";
-    let (acao, estado) = decisao_icone(mac, "light", "graphite", false, "Regular", "", true);
-    assert_eq!(acao, AcaoIcone::AplicarNoDock(VarianteIcone::LightGraphite));
-    assert_eq!(estado, "light-graphite");
-    let (acao, estado) = decisao_icone(mac, "light", "graphite", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light-graphite"), "mesma variante não repete");
-    let (acao, estado) = decisao_icone(mac, "light", "violet", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::LightViolet), "light-violet"));
-    let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
+    let (acao, estado) = decisao_icone(mac, "light", false, "Regular", "", true);
+    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::Light), "light"));
+    let (acao, estado) = decisao_icone(mac, "light", false, "Regular", &estado, true);
+    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light"), "mesma variante não repete");
+    let (acao, estado) = decisao_icone(mac, "dark", false, "Regular", &estado, true);
     assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"),
-        "dark-graphite é a variante do pacote: o Dock volta ao ícone do bundle");
-    let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
+        "o escuro é o ícone do pacote: o Dock volta a ele");
+    let (acao, estado) = decisao_icone(mac, "dark", false, "Regular", &estado, true);
     assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"));
-    let (acao, estado) = decisao_icone(mac, "dark", "violet", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::DarkViolet), "dark-violet"));
-    let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"));
 }
 
 #[test]
 fn no_macos_comecar_no_pacote_nao_chama_o_dock_e_tingido_restaura_depois_de_png() {
-    /* `app-icon-host.cjs:98-107`; espelha `tests/app-icon-host.test.mjs:84-121`. */
     let mac = "macos";
-    let (acao, estado) = decisao_icone(mac, "dark", "graphite", false, "Regular", "", true);
+    let (acao, estado) = decisao_icone(mac, "dark", false, "Regular", "", true);
     assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"),
-        "começar no pacote não chama setIcon e marca package");
-    let (acao, estado) = decisao_icone(mac, "dark", "violet", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::DarkViolet), "dark-violet"));
-    let (acao, estado) = decisao_icone(mac, "light", "violet", false, "TintedLight", &estado, true);
+        "começar no pacote não chama o Dock e marca package");
+    let (_, estado) = decisao_icone(mac, "light", false, "Regular", &estado, true);
+    let (acao, estado) = decisao_icone(mac, "light", false, "TintedLight", &estado, true);
     assert_eq!((acao, estado.as_str()), (AcaoIcone::RestaurarPacoteNoDock, "package"),
         "modo tingido depois de um PNG volta ao pacote");
-    let (acao, estado) = decisao_icone(mac, "light", "violet", false, "ClearDark", &estado, true);
+    let (acao, estado) = decisao_icone(mac, "light", false, "ClearDark", &estado, true);
     assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"));
-    let (acao, estado) = decisao_icone(mac, "light", "violet", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNoDock(VarianteIcone::LightViolet), "light-violet"),
-        "Regular com um PNG volta a aplicar o PNG");
-    let (acao, estado) = decisao_icone(mac, "light", "violet", false, "TintedLight", "", true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "package"),
-        "começar já tingido não chama o Dock");
+    let (acao, _) = decisao_icone(mac, "light", false, "Regular", &estado, true);
+    assert_eq!(acao, AcaoIcone::AplicarNoDock(VarianteIcone::Light), "Regular volta a aplicar o PNG");
 }
 
 #[test]
-fn no_windows_a_janela_recebe_o_png_256_ate_a_variante_do_pacote_e_o_tema_do_macos_nao_conta() {
-    /* `app-icon-host.cjs:108-115`: o ramo do pacote/tingido é só darwin. */
+fn no_windows_a_janela_recebe_o_png_256_e_o_modo_tingido_do_macos_nao_conta() {
     let win = "win32";
-    let (acao, estado) = decisao_icone(win, "light", "violet", false, "TintedLight", "", true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::LightViolet), "light-violet"));
-    let (acao, estado) = decisao_icone(win, "light", "violet", false, "TintedLight", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light-violet"), "mesma variante não repete no Windows");
-    let (acao, estado) = decisao_icone(win, "dark", "graphite", false, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::DarkGraphite), "dark-graphite"),
-        "no Windows dark-graphite aplica o PNG 256, não restaura pacote");
-    let (acao, estado) = decisao_icone(win, "auto", "violet", true, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::DarkViolet), "dark-violet"));
-    let (acao, estado) = decisao_icone(win, "auto", "violet", true, "Regular", &estado, true);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "dark-violet"));
-    let (acao, estado) = decisao_icone(win, "light", "graphite", false, "Regular", "", false);
-    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, ""),
-        "sem janela viva não aplica nem marca como aplicado, como o win falso da fiel");
+    let (acao, estado) = decisao_icone(win, "light", false, "TintedLight", "", true);
+    assert_eq!((acao, estado.as_str()), (AcaoIcone::AplicarNaJanela(VarianteIcone::Light), "light"));
+    let (acao, estado) = decisao_icone(win, "light", false, "TintedLight", &estado, true);
+    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, "light"), "mesma variante não repete");
+    let (acao, _) = decisao_icone(win, "auto", true, "Regular", &estado, true);
+    assert_eq!(acao, AcaoIcone::AplicarNaJanela(VarianteIcone::Dark), "no Windows o escuro também aplica o PNG");
+    let (acao, estado) = decisao_icone(win, "light", false, "Regular", "", false);
+    assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, ""), "sem janela viva não aplica nem marca");
 }
 
 #[test]
 fn no_linux_o_save_nao_tem_efeito_como_o_apply_da_fiel() {
     for plataforma in ["linux", "freebsd", ""] {
-        let (acao, estado) = decisao_icone(plataforma, "dark", "violet", false, "Regular", "", true);
+        let (acao, estado) = decisao_icone(plataforma, "dark", false, "Regular", "", true);
         assert_eq!((acao, estado.as_str()), (AcaoIcone::Nenhuma, ""), "plataforma {plataforma:?}");
     }
 }
@@ -123,12 +92,12 @@ fn no_linux_o_save_nao_tem_efeito_como_o_apply_da_fiel() {
 #[test]
 fn icone_inicial_espelha_startup_window_icon_da_fiel() {
     /* `desk/app-icon-host.cjs:23-30`: win32 -> mesa.ico; linux com a
-       variante compacta presente -> integral-dark-graphite-256.png;
+       variante compacta presente -> summa-dark-256.png;
        linux sem ela e as demais plataformas -> mesa-1024.png. */
     assert_eq!(startup_icone("win32", true), IconeInicial::MesaIco);
     assert_eq!(startup_icone("win32", false), IconeInicial::MesaIco);
     assert_eq!(startup_icone("windows", true), IconeInicial::MesaIco);
-    assert_eq!(startup_icone("linux", true), IconeInicial::IntegralDarkGraphite256);
+    assert_eq!(startup_icone("linux", true), IconeInicial::SummaDark256);
     assert_eq!(startup_icone("linux", false), IconeInicial::Mesa1024);
     assert_eq!(startup_icone("darwin", true), IconeInicial::Mesa1024);
     assert_eq!(startup_icone("macos", true), IconeInicial::Mesa1024);
@@ -136,73 +105,35 @@ fn icone_inicial_espelha_startup_window_icon_da_fiel() {
 }
 
 #[test]
-fn tema_e_acento_do_boot_segue_a_carga_saneada_e_o_tema_forcado() {
-    /* `desk/src/boot-host.mts:113-121` + `desk/state-adapter.cjs:92-96`:
-       `sanitizeState` + `deskLayout` (tema inválido/ausente -> auto;
-       acento fora de violet -> graphite); `desk/main.cjs:181` usa o
-       `state.theme` já carregado. O `?tema=` do harness vence o salvo. */
-    assert_eq!(tema_e_acento_do_boot(None, None), ("auto".to_string(), "graphite".to_string()));
-    assert_eq!(
-        tema_e_acento_do_boot(Some("{lixo"), None),
-        ("auto".to_string(), "graphite".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"dark","accent":"violet"}"#), None),
-        ("dark".to_string(), "violet".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"light","accent":"graphite"}"#), None),
-        ("light".to_string(), "graphite".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"roxo","accent":"roxo"}"#), None),
-        ("auto".to_string(), "graphite".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"dark","accent":"violet"}"#), Some("claro")),
-        ("light".to_string(), "violet".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"light","accent":"violet"}"#), Some("escuro")),
-        ("dark".to_string(), "violet".to_string())
-    );
-    assert_eq!(
-        tema_e_acento_do_boot(Some(r#"{"theme":"light"}"#), Some("roxo")),
-        ("light".to_string(), "graphite".to_string())
-    );
+fn tema_do_boot_segue_a_carga_saneada_e_o_tema_forcado() {
+    assert_eq!(tema_do_boot(None, None), "auto");
+    assert_eq!(tema_do_boot(Some("{lixo"), None), "auto");
+    assert_eq!(tema_do_boot(Some(r#"{"theme":"roxo"}"#), None), "auto");
+    assert_eq!(tema_do_boot(Some(r#"{"theme":"dark","accent":"violet"}"#), None), "dark");
+    assert_eq!(tema_do_boot(Some(r#"{"theme":"dark"}"#), Some("claro")), "light");
+    assert_eq!(tema_do_boot(Some(r#"{"theme":"light"}"#), Some("escuro")), "dark");
+    assert_eq!(tema_do_boot(Some(r#"{"theme":"light"}"#), Some("roxo")), "light");
 }
 
 #[test]
-fn auto_reaplica_o_icone_quando_o_tema_do_sistema_muda_como_o_updated_da_fiel() {
-    /* `desk/main.cjs:175-177`: `systemDark` lê `nativeTheme.shouldUseDarkColors`
-       e `nativeTheme.on('updated')` chama `appIcon.apply(win, state.accent, state.theme)`. */
-    let (acao, estado) = decisao_icone("darwin", "auto", "violet", false, "Regular", "", true);
-    assert_eq!(
-        (acao, estado.as_str()),
-        (AcaoIcone::AplicarNoDock(VarianteIcone::LightViolet), "light-violet")
-    );
-    let (acao, depois) = decisao_icone("darwin", "auto", "violet", true, "Regular", &estado, true);
-    assert_eq!(
-        (acao, depois.as_str()),
-        (AcaoIcone::AplicarNoDock(VarianteIcone::DarkViolet), "dark-violet")
-    );
-    let (acao, fixo) = decisao_icone("darwin", "light", "violet", true, "Regular", "light-violet", true);
-    assert_eq!(
-        (acao, fixo.as_str()),
-        (AcaoIcone::Nenhuma, "light-violet"),
-        "tema fixo não muda com o tema do sistema"
-    );
+fn auto_reaplica_o_icone_quando_o_tema_do_sistema_muda() {
+    let (acao, estado) = decisao_icone("darwin", "auto", false, "Regular", "", true);
+    assert_eq!(acao, AcaoIcone::AplicarNoDock(VarianteIcone::Light));
+    let (acao, _) = decisao_icone("darwin", "auto", true, "Regular", &estado, true);
+    assert_eq!(acao, AcaoIcone::RestaurarPacoteNoDock);
+    let (acao, _) = decisao_icone("darwin", "light", true, "Regular", "light", true);
+    assert_eq!(acao, AcaoIcone::Nenhuma, "tema fixo não muda com o tema do sistema");
 }
 
 #[test]
 fn icones_do_pacote_embutidos_decodificam_como_startup_window_icon() {
     /* `desk/app-icon-host.cjs:23-30,83`: `mesa.ico` (Windows), a variante
-       compacta `integral-dark-graphite-256.png` (Linux) e `mesa-1024.png`
+       compacta `summa-dark-256.png` (Linux) e `mesa-1024.png`
        (fallback) são os três arquivos do `startupWindowIcon`. */
     let ico = decodificar_ico(MESA_ICO).expect("mesa.ico");
     assert_eq!((ico.largura, ico.altura), (256, 256), "maior entrada do mesa.ico");
     assert_eq!(ico.rgba.len(), 256 * 256 * 4);
-    let compacto = decodificar_png(bytes_janela(VarianteIcone::DarkGraphite)).expect("compacto");
+    let compacto = decodificar_png(bytes_janela(VarianteIcone::Dark)).expect("compacto");
     assert_eq!((compacto.largura, compacto.altura), (256, 256));
     assert_eq!(ico.rgba, compacto.rgba, "a entrada 256 do mesa.ico é o PNG compacto da variante");
     let grande = decodificar_png(MESA_1024_PNG).expect("mesa-1024.png");
@@ -211,14 +142,8 @@ fn icones_do_pacote_embutidos_decodificam_como_startup_window_icon() {
 }
 
 #[test]
-fn os_oito_pngs_embutidos_decodificam_nas_dimensoes_das_variantes() {
-    let todas = [
-        VarianteIcone::LightGraphite,
-        VarianteIcone::DarkGraphite,
-        VarianteIcone::LightViolet,
-        VarianteIcone::DarkViolet,
-    ];
-    for variante in todas {
+fn os_quatro_pngs_embutidos_decodificam_nas_dimensoes_das_variantes() {
+    for variante in [VarianteIcone::Light, VarianteIcone::Dark] {
         let dock = decodificar_png(bytes_dock(variante)).expect("dock png");
         assert_eq!((dock.largura, dock.altura), (512, 512), "dock {}", variante.id());
         assert_eq!(dock.rgba.len(), 512 * 512 * 4);

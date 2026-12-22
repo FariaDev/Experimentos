@@ -45,6 +45,16 @@
    "material-picker.css",
    "notices.css",
    "opencode-providers.css"
+  ],
+  "3 Figura, cor e ícone": [
+   "accent-picker.mjs",
+   "accent-state.mjs",
+   "generated/accent.core.js",
+   "header-tabs.mjs",
+   "main.mjs",
+   "setup/setup-markup.mjs",
+   "state.mjs",
+   "subject.mjs"
   ]
  }
 }
