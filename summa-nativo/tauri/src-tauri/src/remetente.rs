@@ -1083,10 +1083,13 @@ mod testes {
     }
 
     #[test]
-    fn gravar_o_estado_e_so_da_principal() {
-        let fonte = include_str!("lib.rs");
-        for comando in ["casca_gravar_estado"] {
-            validar_fonte(fonte, comando, &["webview: tauri::Webview"], &[])
+    fn gravar_o_estado_e_confirmar_o_fechamento_sao_so_da_principal() {
+        /* Na raiz da crate o `#[tauri::command]` não aceita `pub`. */
+        let fonte = include_str!("lib.rs").replace("\nfn casca_", "\npub fn casca_");
+        let app = ["app: tauri::AppHandle", "webview: tauri::Webview"];
+        let gravar = [app[0], app[1], "concessoes: State<'_, concessoes::EstadoConcessoes>", "estado_json: String"];
+        for (comando, assinatura) in [("casca_gravar_estado", &gravar[..]), ("casca_fechar_janela", &app[..])] {
+            validar_fonte(&fonte, comando, assinatura, &[])
                 .unwrap_or_else(|erro| panic!("{erro}"));
             assert!(remetente_permitido("mesa-sidechat", "tauri://localhost/casca.html", comando).is_err());
         }

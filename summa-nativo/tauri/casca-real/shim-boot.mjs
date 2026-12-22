@@ -7034,7 +7034,9 @@ for (const [eventoTauri, canalDesk] of [
 /* B.10: o progresso do download do updater e o pedido de flush ao fechar
    chegam do Rust pelos mesmos canais de evento do menu. */
 escutarEventoTauri('casca-update-progress', (carga) => dispararOuvintes('onUpdateProgress', carga));
-escutarEventoTauri('casca-save-flush', () => { void descarregarEFechar(); });
+/* Só a principal responde, como o `renderer-save-host.cjs`: o ouvinte sem alvo
+   da lateral receberia também o pedido endereçado à principal. */
+if (!chamadoraEhLateral) escutarEventoTauri('casca-save-flush', () => { void descarregarEFechar(); });
 /* B10: o cliente MCP caiu com a proposta aberta — aborta o pedido (o host
    responde `pending`/`cancelled` ao tutor e o diálogo segue aberto). */
 escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {

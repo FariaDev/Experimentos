@@ -115,3 +115,19 @@ test('G6: a lateral não grava o estado; o que ela muda chega à principal', asy
   assert.equal(contar(lateral, 'casca_gravar_estado'), 0);
   assert.equal(contar(lateral, 'casca_ggb_cache_gravar'), 0);
 });
+
+test('M6: com a lateral solta, só a principal salva e confirma o fechamento', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'm6-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'm6-lateral');
+  /** @type {string[]} */
+  const ordem = [];
+  await principal.desk.onSaveFlush(async () => {
+    await espera(10);
+    ordem.push('principal salvou');
+  });
+  await mesa.emitir('casca-save-flush', undefined);
+  assert.deepEqual(ordem, ['principal salvou']);
+  assert.equal(contar(principal, 'casca_fechar_janela'), 1);
+  assert.equal(contar(lateral, 'casca_fechar_janela'), 0);
+});

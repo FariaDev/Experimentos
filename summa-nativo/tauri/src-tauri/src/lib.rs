@@ -1112,9 +1112,11 @@ fn instalar_ciclo_estudo(app: tauri::AppHandle) {
 }
 
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
-/// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
+/// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela. Só a
+/// principal confirma, como no `renderer-save-host.cjs`.
 #[tauri::command]
-fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
+fn casca_fechar_janela(app: tauri::AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    crate::remetente::garantir_remetente(&webview, "casca_fechar_janela")?;
     use tauri::Manager;
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
     if let Some(limites) = limites_atuais_da_janela(&app) {
@@ -2487,7 +2489,7 @@ pub fn run() {
                         /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
                            do ciclo de estudo entra antes do flush/fechar. */
                         emitir_ciclo_estudo(janela, "freeze");
-                        let _ = janela.emit("casca-save-flush", ());
+                        let _ = janela.emit_to("principal", "casca-save-flush", ());
                     } else if deve_fechar_lateral_no_fechamento(
                         janela.label(),
                         casca_real,
@@ -2870,7 +2872,7 @@ pub fn run() {
                         /* Fiel `before-quit` (`desk/main.cjs:445-451`): freeze
                            antes do flush que adia a saída. */
                         emitir_ciclo_estudo(&janela, "freeze");
-                        let _ = janela.emit("casca-save-flush", ());
+                        let _ = janela.emit_to("principal", "casca-save-flush", ());
                     }
                     let handle = app_handle.clone();
                     std::thread::spawn(move || {
