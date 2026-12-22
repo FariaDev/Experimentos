@@ -17,6 +17,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 7 | Janela mínima de 900 × 650 | Funciona a 720 px de largura, com o tutor embaixo da folha | `desk/main.cjs` (`minWidth`) | autonomia |
 | 8 | O app abre na tela de sempre | Abre na mesma lista e página, com uma linha do tutor sobre onde parou: Continuar ou Sessão nova | `desk/src/resume.mjs` | aprovado (R7) |
 | 9 | Soltar um PDF só é percebido depois | Enquanto arrasta, a folha mostra onde ele vai cair | `desk/src/pdf/pdf-drop.mjs` | autonomia |
+| 31 | O PDF abre branco nos dois temas; "Página escura" se liga em cada leitor | No tema escuro, o PDF abre escuro, no modo de "Página escura do PDF". Pelo menu da folha dá para voltar ao branco, e a escolha fica guardada naquele PDF. Quem já tinha ligado a página escura mantém. Só a exibição muda, nunca o arquivo | `desk/src/pdf/pdf.mjs`, estado de interface | aprovado em 2026-12-22 |
 
 ## Tutor
 

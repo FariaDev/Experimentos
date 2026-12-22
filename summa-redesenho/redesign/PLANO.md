@@ -1,6 +1,6 @@
 # Plano do redesign no porte
 
-Resultado da fatia 0, em 22/12/2026. Nenhuma tela mudou. O desenho está no [`README.md`](README.md); aqui fica como ele entra no app.
+Resultado da fatia 0, em 22/12/2026, com o que cada fatia acrescentou. O desenho está no [`README.md`](README.md); aqui fica como ele entra no app.
 
 Caminhos sem pasta são de `summa-nativo/tauri/`; "o shim" é `casca-real/shim-boot.mjs`. Os nomes de id novos são proposta; a lista exata de cada fatia sai no começo dela.
 
@@ -119,6 +119,48 @@ Só a luminosidade muda. Todas ficam com pelo menos 3:1 sobre o branco e sobre a
 
 A cor livre do `config.json` passa a mirar 5:1 em vez dos 4,5:1 do guia, para o Conferir valer a mesma regra em toda matéria.
 
+## Fatia 4: as abas e o estado salvo
+
+Escrito antes do código, em 2026-12-22. **Nenhum dado salvo se perde.**
+
+### Como é hoje
+
+- `pdfs` é uma lista de exatamente dois lugares: `[leitor da esquerda, leitor da direita]`. Cada um guarda caminho, página, zoom, giro, rolagem, página escura e "recolhido". Ao gravar, o app corta em dois.
+- `pdfRotations` guarda o giro por arquivo. O segundo leitor à vista fica em `referenceVisible` e, por matéria, no `localStorage` (`mesa.support`), que tem a última palavra. A divisão entre os dois fica em `pdfSplit`.
+- Tudo isso vai para quatro lugares: o topo do arquivo, `courseStates[matéria]`, `sessionLayouts[sessão]` e `free.sessions[sessão]`.
+- O Rust só deixa ler um PDF de fora da pasta da matéria se o caminho estiver em alguma lista `pdfs`.
+- Caderno, GeoGebra, Livros e a peça do Quadro não guardam que estavam abertos, menos a peça (`quadro[...].open`).
+
+### Como fica
+
+- **`pdfs` cresce, não muda de forma.** Os lugares 0 e 1 continuam sendo os dois leitores; as outras abas de PDF vêm depois, no mesmo formato e com a posição delas. O corte passa de 2 para 40. Assim os quatro lugares e a permissão do Rust já valem para as abas novas.
+- **Campo novo `tabs`**, ao lado de `pdfs`: `{order, active, beside}`. `order` é a ordem da tira (`pdf:<caminho>`, `review`, `geogebra`, `/livros`, `plan`, `settings`), `active` é a aba aberta e `beside` diz se há duas lado a lado.
+- **Campo novo `pdfPapers`**, ao lado de `pdfRotations`: `{caminho: "dark" | "light"}`, só para quem escolheu. É da fatia 6.
+- São dois leitores de verdade, reaproveitados. A aba fora de vista guarda página, zoom, giro e rolagem e solta os desenhos da página.
+- `active` numa ferramenta volta no último PDF ao reabrir o app: abrir o GeoGebra sozinho no começo pesaria.
+
+### Migração
+
+Lida na carga, sem reescrever nada até o próximo salvamento:
+
+| Salvo pela 1.5.3 | Vira |
+| --- | --- |
+| Dois PDFs, os dois à vista | Duas abas, lado a lado |
+| Dois PDFs, o segundo escondido | Duas abas, a primeira aberta |
+| O primeiro recolhido na faixa | Duas abas, a segunda aberta |
+| Um PDF, ou nenhum | Uma aba, ou a folha vazia |
+| Matéria nunca aberta | Os PDFs que o app já escolhia, em abas, um de cada vez |
+| `invert: true` | Página escura escolhida naquele PDF |
+
+- `tabs` com caminho que saiu de `pdfs`, repetido ou de tipo desconhecido é ignorado; PDF de `pdfs` que não está em `tabs` entra no fim. A lista `pdfs` manda.
+- A 1.5.3 abre o arquivo novo: lê os dois primeiros lugares e ignora o resto. Se ela gravar, as abas extras saem da lista, mas os PDFs continuam na pasta.
+- Layouts salvos em Configurações continuam: "leitor recolhido" passa a abrir só o outro.
+- Na sessão Livre, as abas são os materiais e as peças da sessão, como hoje, e não fecham: fechar daria a impressão de apagar.
+
+### Ids
+
+Ficam `#references` e `#pdf-grid`, que o plano dizia tirar: o GeoGebra nativo e as medidas dependem deles. Saem `#quadro-tabs`, `#review-bar` como barra própria, `#free-bar` e a faixa `#support-restore`. Entram `#tabs`, `#tabs-list`, `#tabs-add`, `#tabs-beside` e `#stage`.
+
 ## O que falta desenhar
 
 Proposta pelo design system, com captura para o Lucas dentro da fatia. Nenhuma é desenho novo.
@@ -128,7 +170,7 @@ Proposta pelo design system, com captura para o Lucas dentro da fatia. Nenhuma �
 
 ## O que o Lucas precisa responder
 
-Nada pendente. Em 2026-12-22 o Lucas liberou a base (fatias 1 a 3) e respondeu:
+Nada pendente. Em 2026-12-22 o Lucas liberou a base (fatias 1 a 3) e, depois de ver as capturas, a tela principal (4 a 7), com o PDF escuro no tema escuro. Na base ele respondeu:
 
 1. Os ajustes de cor e o Conferir que clareia: **aprovados**. `tokens.css` e o protótipo já estão com os valores novos.
 2. Baixar a Wix Madefor Text do `google/fonts` e pôr no app: **aprovado**.
