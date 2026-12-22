@@ -101,7 +101,7 @@ Portões que o desenho muda de propósito, e que precisam ser atualizados com a 
 
 ### Cor livre no `config.json`
 
-Já existe matéria com `color` em hexadecimal (#166). Se a cor for uma das sete, use a do tema. Se for outra, ajuste só a luminosidade em OKLCH até `#161616` passar 4,5:1 sobre ela e ela passar 3:1 sobre o fundo. Guarde o valor original no arquivo.
+Já existe matéria com `color` em hexadecimal (#166). Se a cor for uma das sete, use a do tema. Se for outra, ajuste só a luminosidade em OKLCH até `#161616` passar 5:1 sobre ela e ela passar 3:1 sobre o fundo. Guarde o valor original no arquivo.
 
 ## Desempenho
 

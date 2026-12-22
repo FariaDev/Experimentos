@@ -115,7 +115,7 @@ Texto `#161616` sobre a cor, no tema claro. O app pede 5:1. No escuro todas pass
 
 Só a luminosidade muda. Todas ficam com pelo menos 3:1 sobre o branco e sobre a lateral; a Física dava 2,995 na lateral.
 
-**O mouse por cima do Conferir reprova em todas.** No claro, o protótipo escurece a cor (84% da cor com 16% do texto) e o contraste cai para 3,5 a 4,2. Proposta: clarear no claro também, com 90% da cor e 10% de branco. Fica entre 5,8 e 6,3. O escuro já clareia e fica como está.
+**O mouse por cima do Conferir reprova em todas.** No claro, o protótipo escurece a cor (84% da cor com 16% do texto) e o contraste cai para 3,5 a 4,2. Proposta: clarear também no claro, com 90% da cor e 10% de branco. Fica entre 5,8 e 6,3. O escuro já clareia e fica como está.
 
 A cor livre do `config.json` passa a mirar 5:1 em vez dos 4,5:1 do guia, para o Conferir valer a mesma regra em toda matéria.
 
@@ -128,7 +128,9 @@ Proposta pelo design system, com captura para o Lucas dentro da fatia. Nenhuma �
 
 ## O que o Lucas precisa responder
 
-1. Os ajustes de cor e o Conferir que clareia. **Antes da fatia 1.**
-2. Baixar a Wix Madefor Text (licença OFL, repositório do Google Fonts) e pôr no app. Ela não está neste Mac nem no design system. **Antes da fatia 1.**
+Nada pendente. Em 2026-12-22 o Lucas liberou a base (fatias 1 a 3) e respondeu:
 
-Aprovado em 2026-12-22: as quatro mudanças da configuração inicial (fatia 14), a saída dos botões fixados da caixa de mensagem (nº 15, fatia 7) e a do mascote no Guia (nº 30, fatia 12). O mascote continua na página do celular.
+1. Os ajustes de cor e o Conferir que clareia: **aprovados**. `tokens.css` e o protótipo já estão com os valores novos.
+2. Baixar a Wix Madefor Text do `google/fonts` e pôr no app: **aprovado**.
+
+Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (fatia 14), a saída dos botões fixados da caixa de mensagem (nº 15, fatia 7) e a do mascote no Guia (nº 30, fatia 12). O mascote continua na página do celular.
