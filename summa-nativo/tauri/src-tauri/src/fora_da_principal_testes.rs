@@ -35,7 +35,11 @@ fn comando_pesado_responde_fora_da_thread_de_quem_chamou() {
         ])
         .build(mock_context(noop_assets()))
         .expect("app de teste");
-    let janela = tauri::WebviewWindowBuilder::new(&app, "principal", Default::default())
+    let janela = crate::isolamento_webview::aplicar(tauri::WebviewWindowBuilder::new(
+        &app,
+        "principal",
+        Default::default(),
+    ))
         .build()
         .expect("janela de teste");
     let chamadora = std::thread::current().id();
