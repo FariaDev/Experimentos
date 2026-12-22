@@ -16,6 +16,8 @@
     "test:atualizador": "node updater-teste/executar.mjs",
     "publicar-atualizador": "node scripts/publicar-atualizador.mjs",
     "verify:fidelidade": "node scripts/verificar-fidelidade-renderer.mjs",
+    "leis:gerar": "node scripts/gerar-leis-bend.mjs",
+    "leis:conferir": "node scripts/gerar-leis-bend.mjs --conferir",
     "test:proof": "node scripts/verificar-provas-bend.mjs",
     "test:parity": "node tests/parity.mjs",
     "test:tear": "tear test tests/tear-lateral.tear.ts --runs 200",

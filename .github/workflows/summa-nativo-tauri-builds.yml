@@ -321,6 +321,17 @@ jobs:
           BEND_BIN: ${{ github.workspace }}/.bend-ci/bend2/main.ts
         run: npm run test:proof
 
+      # O artefato JS de cada lei tem de sair da fonte em provas-bend/. O
+      # resultado não depende do SO e o checkout do Windows troca os finais
+      # de linha, então Mac e Linux bastam.
+      - name: Leis Bend (gerado e fonte batem)
+        if: runner.os != 'Windows'
+        working-directory: summa-nativo/tauri
+        env:
+          BEND_BIN: ${{ github.workspace }}/.bend-ci/bend2/main.ts
+          BUN_BIN: bun
+        run: npm run leis:conferir
+
       # CI por fatia: constrói o app para os testes, SEM instaladores
       # (NSIS/dmg/msi etc. ficam no workflow summa-nativo-tauri-instaladores.yml).
       # No macOS o .app é necessário para o medidor pdf-escala; a assinatura é a
