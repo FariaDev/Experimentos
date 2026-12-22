@@ -85,6 +85,8 @@ mod relogio_prova;
 mod remetente;
 #[cfg(test)]
 mod fora_da_principal_testes;
+#[cfg(test)]
+mod acl_janelas_testes;
 mod retomada;
 mod sobre;
 mod texto_js;
@@ -2318,6 +2320,11 @@ fn reiniciar_atualizacao(
     }
 }
 
+/// O contexto do `tauri.conf.json`, com o manifesto de permissões do `build.rs`.
+fn contexto_do_app<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
 pub fn run() {
     opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
@@ -2380,7 +2387,7 @@ pub fn run() {
        definida, a janela principal (que nasce da config) precisa do
        perfil próprio ANTES de ser criada — por isso o contexto é
        montado aqui e ajustado em memória, nunca o tauri.conf.json. */
-    let mut contexto = tauri::generate_context!();
+    let mut contexto = contexto_do_app();
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
     let aplicacao = construtor

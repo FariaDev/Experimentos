@@ -10,3 +10,5 @@ atualizador-teste.key.pub
 .tear-failures/
 public/assets/
 .npm-cache/
+src-tauri/gen/schemas/
+src-tauri/permissions/

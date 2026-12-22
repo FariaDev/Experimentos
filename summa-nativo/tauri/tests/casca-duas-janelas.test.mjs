@@ -6,10 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
+import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {LATERAL, permissoesDe} from './apoio-acl.mjs';
 
 const espera = (ms = 30) => new Promise((resolver) => setTimeout(resolver, ms));
 
-/** @typedef {{desk: any, escutas: Record<string, (evento: any) => void>, comandos: Array<[string, any]>,
+/** @typedef {{desk: any, escutas: Record<string, (evento: any) => void>, comandos: Array<[string, any]>, recusados: string[],
  *   usar: (tarefa: () => any) => Promise<any>}} Janela */
 
 const ESCOLHA = {app: 'Blocos', key: 'blocos'};
@@ -25,6 +27,8 @@ class Mesa {
     this.aCaminho = [];
     /** @type {Janela[]} */
     this.janelas = [];
+    /** Com um tutor, responde aos pedidos HTTP dele. @type {((args: any) => any) | null} */
+    this.tutor = null;
   }
 
   /** O estado que está no disco agora. */
@@ -43,7 +47,7 @@ class Mesa {
   /** @param {'principal' | 'mesa-sidechat'} rotulo @param {string} nome @returns {Promise<Janela>} */
   async abrir(rotulo, nome) {
     /** @type {Janela} */
-    const janela = {desk: null, escutas: {}, comandos: [], usar: async (tarefa) => {
+    const janela = {desk: null, escutas: {}, comandos: [], recusados: [], usar: async (tarefa) => {
       const anterior = globalThis.__TAURI_INTERNALS__;
       globalThis.__TAURI_INTERNALS__ = {metadata: {currentWindow: {label: rotulo}}, invoke};
       try {
@@ -52,11 +56,16 @@ class Mesa {
         return saida;
       } finally { globalThis.__TAURI_INTERNALS__ = anterior; }
     }};
+    const permitidos = permissoesDe(rotulo);
     const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
       janela.comandos.push([comando, args]);
+      if (!permitidos.has(comando)) {
+        janela.recusados.push(comando);
+        throw `Command ${comando} not allowed by ACL`;
+      }
       if (comando === 'casca_config') {
         return {dir: '/tmp/duas-janelas', estadoJson: this.disco, pdf: null, medir: false, tutorFake: false,
-          tutorReal: false, tutorBinario: '', capturarDisponivel: true, atualizadorCheck: true, livre: false};
+          tutorReal: !!this.tutor, tutorBinario: this.tutor ? '/fake/opencode' : '', capturarDisponivel: true, atualizadorCheck: true, livre: false};
       }
       if (comando === 'casca_gravar_estado') { this.disco = args.estadoJson; return null; }
       if (comando === 'casca_sidechat_estado') { this.aCaminho.push(args); return null; }
@@ -66,6 +75,23 @@ class Mesa {
       if (comando === 'casca_conversa_ler') return this.conversas[args.nome] ?? null;
       if (comando === 'casca_conversa_gravar') { this.conversas[args.nome] = args.texto; return `/tmp/duas-janelas/conversations/${args.nome}`; }
       if (comando === 'casca_livre_diarios_listar') return [];
+      if (this.tutor) {
+        if (comando === 'casca_tutor_http') return this.tutor(args);
+        if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+        if (comando === 'casca_tutor_pasta_conversa') return `/tmp/duas-janelas/pastas/${args.id}`;
+        if (comando === 'casca_tutor_perfil' || comando === 'casca_legado_listar') return [];
+        if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
+        if (comando.startsWith('casca_lateral_')) {
+          const mapa = new Map(Object.entries(this.estudo));
+          const saida = await tratarComandoLateral(comando, args, {mapa});
+          this.estudo = Object.fromEntries(mapa);
+          return saida;
+        }
+        if (comando === 'casca_sidechat_pedir') {
+          setTimeout(() => janela.escutas['casca-sidechat-resposta']({payload: {id: args.id, ok: true, valor: null}}), 0);
+          return null;
+        }
+      }
       if (comando === 'verificar_atualizacao') return {disponivel: false, versao: null, notas: null, versaoAtual: '0.1.0'};
       return undefined;
     };
@@ -86,6 +112,7 @@ class Mesa {
       : (/** @type {any[]} */ ...args) => janela.usar(() => alvo[chave](...args)))});
     this.janelas.push(janela);
     await janela.desk.init();
+    assert.deepEqual(janela.recusados, [], `${rotulo} chamou comando negado ao abrir`);
     return janela;
   }
 }
@@ -291,4 +318,76 @@ test('fechar a Mesa com a lateral solta a traz solta na próxima abertura', asyn
     await semLateral.usar(() => prontos.forEach((fn) => fn()));
     assert.equal(contar(semLateral, 'casca_sidechat_soltar'), 0);
   } finally { delete alvo.addEventListener; delete alvo.document; }
+});
+
+/** O servidor do tutor, só com o que o chat lateral pede. @param {any} args */
+function tutorFalso({metodo, rota}) {
+  const caminho = String(rota).split('?')[0];
+  if (caminho === '/api/mcp') return {status: 200, payload: {data: [{name: 'mesa', status: {status: 'connected'}}]}};
+  if (caminho === '/api/model') {
+    return {status: 200, payload: {data: ['m1', 'm2'].map((id) => ({id, providerID: 'opencode', name: id,
+      capabilities: {input: ['text', 'image']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 100000}}))}};
+  }
+  if (caminho === '/api/model/default') return {status: 200, payload: {data: {id: 'm1', providerID: 'opencode'}}};
+  if (metodo === 'POST' && caminho === '/api/session') return {status: 200, payload: {data: {id: 'ses_teste'}}};
+  if (caminho.endsWith('/prompt')) return {status: 200, payload: {data: {type: 'user', id: 'msg_u1', sessionID: 'ses_teste'}}};
+  if (caminho.endsWith('/model')) return {status: 204, payload: null};
+  return {status: 200, payload: {data: []}};
+}
+
+test('a abertura e as ações da lateral não chamam comando negado pela ACL', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true, conferirGlobal: true,
+    modelDefault: {provider: 'opencode', id: 'm1'}});
+  mesa.tutor = tutorFalso;
+  const lateral = await mesa.abrir(LATERAL, 'acl-lateral');
+  const {desk} = lateral;
+
+  /* O que a página inteira pede ao subir escondida. */
+  await desk.getConfig();
+  await desk.languageGet();
+  await desk.setKeymap([{id: 'check', combo: 'Mod+Shift+C'}]).catch(() => {});
+  await desk.setUiScale(1);
+  await desk.conferirGlobalGet();
+  await desk.connect('acl');
+  await desk.conversations();
+  await desk.courseLibrary();
+  await desk.activityList();
+  await desk.studyNotesRead('/tmp/a.pdf').catch(() => {});
+  await desk.save({draft: ''});
+  await desk.traySave({images: [], pdfs: [], notebooks: []});
+  await desk.pendingSave({items: [], held: false});
+  await mesa.emitir('casca-menu-settings', undefined);
+
+  /* As ações da pessoa no chat lateral. */
+  const aberta = await desk.sidechatOpen({});
+  const id = String(aberta.id);
+  assert.match(id, /^sc-/);
+  await desk.sidechatWarm({id});
+  const envio = await desk.sidechatPrompt({id, text: 'por quê?', images: [{dataUrl: 'data:image/png;base64,iVBORw0KGgo='}]});
+  assert.notEqual(envio?.sent, false, JSON.stringify(envio));
+  await mesa.emitir('casca-mesa-pedido', {id: 'p1', kind: 'card', cardKind: 'quiz',
+    args: {pergunta: 'Quanto é 1 + 1?', opcoes: ['1', '2'], correta: 1}});
+  assert.equal(contar(lateral, 'casca_mesa_responder'), 1, 'o cartão do turno da lateral é dela');
+  await mesa.emitir('casca-tutor-sse', {type: 'session.text.ended', data: {sessionID: 'ses_teste', assistantMessageID: 'msg_a', text: 'porque sim'}});
+  await mesa.emitir('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: 'ses_teste'}});
+  const lida = await desk.sidechatRead({id});
+  const cartao = lida.cards?.[0]?.id;
+  await desk.sidechatCardAnswer({id, cardId: cartao, answer: 1}).catch(() => {});
+  assert.match(String((await desk.sidechatSetModel({id, model: {provider: 'opencode', id: 'm2'}})).model), /m2/);
+  await desk.sidechatContext({id, refs: []});
+  await desk.sidechatSave({id, draft: 'rascunho'});
+  await desk.sidechatAbort({id});
+  await desk.sidechatOpen({fresh: true});
+  await desk.sidechatAlwaysOnTop(true);
+  await desk.captureReady().catch(() => {});
+  await desk.captureDefault();
+  await desk.opencodeStatus();
+  await desk.readImage('/tmp/figura.png');
+  await desk.openExternal('https://exemplo.com');
+
+  assert.deepEqual(lateral.recusados, []);
+  for (const comando of ['casca_menu_atualizar', 'casca_aparencia_janela', 'casca_config_aviso', 'casca_cadernos_limpar',
+    'casca_conferir_global_definir', 'casca_tray_gravar', 'casca_fila_gravar']) {
+    assert.equal(contar(lateral, comando), 0, `${comando} é da principal`);
+  }
 });
