@@ -175,3 +175,8 @@ rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
+
+# O `panic` segue em unwind: as travas soltas no `Drop` contam com ele.
+[profile.release]
+lto = "fat"
+codegen-units = 1
