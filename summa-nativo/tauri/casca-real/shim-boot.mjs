@@ -5258,7 +5258,7 @@ async function checarAtualizacao() {
   }
 }
 
-/** O check do boot (`scheduleUpdateCheck` fiel), só com o env do harness. */
+/** O check do boot (`scheduleUpdateCheck` fiel). */
 async function verificarAtualizacaoCasca() {
   const resultado = await checarAtualizacao();
   registrarReal('updateCheckBoot', `status=${resultado.status} versao=${resultado.version ?? ''}`);
@@ -5708,9 +5708,9 @@ const deskReal = {
         ambitusLinked: ponteAmbitus.linked(),
       });
       registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
-      /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
-         verifica o updater e avisa o painel quando há versão nova. */
-      if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
+      /* O `scheduleUpdateCheck` fiel: o boot da principal verifica o updater e
+         avisa o painel quando há versão nova. */
+      if (configCasca?.atualizadorCheck && !chamadoraEhLateral) void verificarAtualizacaoCasca();
       return comAvisoDeConfig(dados);
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);

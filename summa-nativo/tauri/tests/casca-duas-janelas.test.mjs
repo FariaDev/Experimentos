@@ -134,3 +134,11 @@ test('M6: com a lateral solta, só a principal salva e confirma o fechamento', a
   assert.ok(passos.includes('casca_flush_em_curso'), 'a página avisa o host que começou a salvar');
   assert.ok(passos.indexOf('casca_flush_em_curso') < passos.indexOf('casca_fechar_janela'));
 });
+
+test('B5: só a principal procura versão nova ao abrir', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'b5-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'b5-lateral');
+  assert.equal(contar(principal, 'verificar_atualizacao'), 1);
+  assert.equal(contar(lateral, 'verificar_atualizacao'), 0);
+});

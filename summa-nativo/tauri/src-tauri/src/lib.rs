@@ -546,8 +546,9 @@ pub struct ConfigCasca {
     /// B.10: o plugin do updater está compilado neste binário (feature
     /// `atualizador`); sem ela, os comandos de update recusam nomeados.
     pub atualizador_disponivel: bool,
-    /// B.10: `SUMMA_NATIVO_ATUALIZADOR=1` liga o check do boot da casca
-    /// (o `scheduleUpdateCheck` fiel), que dispara `onUpdateAvailable`.
+    /// B.10: o check do boot da casca (o `scheduleUpdateCheck` fiel), que
+    /// dispara `onUpdateAvailable`: sempre com a feature do atualizador; sem
+    /// ela, só com `SUMMA_NATIVO_ATUALIZADOR=1`.
     pub atualizador_check: bool,
     /// B.10 (destino B.2 nº 7): `SUMMA_NATIVO_CASCA_ROLAR=1` faz o harness
     /// dirigir o scroll real do leitor da casca e emitir `rolagem_fim`.
@@ -560,6 +561,11 @@ pub struct ConfigCasca {
 #[tauri::command]
 async fn casca_config() -> Result<ConfigCasca, String> {
     tauri::async_runtime::spawn_blocking(ler_config_casca).await.map_err(|e| e.to_string())
+}
+
+/// O `scheduleUpdateCheck` fiel roda em toda abertura de quem tem atualizador.
+fn verifica_no_boot(com_atualizador: bool, prova: bool) -> bool {
+    com_atualizador || prova
 }
 
 fn ler_config_casca() -> ConfigCasca {
@@ -589,7 +595,7 @@ fn ler_config_casca() -> ConfigCasca {
         capturar_disponivel: conferir::capturar_disponivel(),
         virgem: virgem_de(prova_envs::casca_virgem()),
         atualizador_disponivel: cfg!(feature = "atualizador"),
-        atualizador_check: prova_envs::atualizador(),
+        atualizador_check: verifica_no_boot(cfg!(feature = "atualizador"), prova_envs::atualizador()),
         rolar_casca: prova_envs::casca_rolar(),
         livre: prova_envs::casca_livre(),
     }
@@ -2990,6 +2996,14 @@ mod test_idioma_e_saida {
         assert_eq!(primeiro_locale_preferido(&[], "en_US"), "en_US");
         assert_eq!(primeiro_locale_preferido(&["  ".to_string()], "pt_BR"), "pt_BR");
         assert_eq!(resolver_idioma_ui(None, &primeiro_locale_preferido(&["pt-BR".to_string()], "en_US")), "pt-BR");
+    }
+
+    #[test]
+    fn check_do_boot_roda_com_a_feature_sem_variavel_de_teste() {
+        use super::verifica_no_boot;
+        assert!(verifica_no_boot(true, false));
+        assert!(!verifica_no_boot(false, false));
+        assert!(verifica_no_boot(false, true));
     }
 
     #[test]
