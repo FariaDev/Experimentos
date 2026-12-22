@@ -361,7 +361,7 @@ function paintComposerLabels(){
  labelBtn($('#send'),'arrowUp');
  labelBtn($('#include-refs'),'book',t('composer.refs'));
  labelBtn($('#attach'),'paperclip',t('composer.attach'));
- labelBtn($('#quote-btn'),'textQuote',t('quote.button'));
+ labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
 }
 paintComposerLabels();
 window.addEventListener(LANGUAGE_EVENT,paintComposerLabels);

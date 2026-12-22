@@ -113,7 +113,6 @@
     dela e a cena da primeira abertura não seguem o tema. */
  /* Chevron do seletor de documento do leitor (desenho do Lucide, em máscara:
     a cor vem de --muted, então acompanha os dois temas). */
- --reader-caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --pdf-select:rgb(0 0 255/.25);
  --sheet-line:light-dark(#9a9aa6,#6f6f6f);
  --search-mark:#ffe58a;
@@ -274,7 +273,7 @@ button:active{background:var(--active)}
    sobre a superfície e sumia; a .65 o --fg composto passa AA nos dois temas
    (5,57 claro, 7,43 escuro) e o botão segue visivelmente apagado. */
 button:disabled{cursor:default;opacity:.65;box-shadow:none}
-:is(.nav-pop,.chat-pop,.attach-pop,.phone-pop,.pdf-nav-pop,.pdf-more-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
+:is(.nav-pop,.chat-pop,.attach-pop,.phone-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 /* Caixa de marcar: círculo de 24px que enche com a cor principal. O interruptor
    (`.set-check`, em settings.css) é outra peça. */

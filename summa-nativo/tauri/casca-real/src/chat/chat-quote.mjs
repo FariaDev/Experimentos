@@ -1,4 +1,5 @@
 // @ts-check
+import {openPdfNotes,readerSelectionSnapshot} from '../pdf/pdf-notes-loader.mjs';
 import {$,S,save,toast} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {addAttachments} from './chat-attachments.mjs';
@@ -123,7 +124,7 @@ export function messageQuote(selection){
  if(text.length>8000)text=text.slice(0,8000).trimEnd()+'…';
  return text;
 }
-export function hideQuoteButton(){$('#quote-btn').hidden=true;}
+export function hideQuoteButton(){$('#quote-btn').hidden=true;const pop=$('#quote-pop');if(pop)pop.hidden=true;}
 /* Rect zerado com a seleção intacta: o conteúdo com `content-visibility`
    ainda não materializou (Mac rodada 4b). */
 const QUOTE_RETRIES=4,QUOTE_RETRY_MS=80;
@@ -155,10 +156,12 @@ function updateQuoteButton(){
   if(decision.action==='retry'){quoteTries+=1;quoteTimer=setTimeout(updateQuoteButton,QUOTE_RETRY_MS);return;}
   quoteTries=0;
   if(decision.action!=='show'||!rect){hideQuoteButton();return;}
-  const button=$('#quote-btn');
-  button.hidden=false;
-  button.style.left=Math.round(Math.max(8,Math.min(rect.right-24,innerWidth-70)))+'px';
-  button.style.top=Math.round(Math.min(rect.bottom+8,innerHeight-40))+'px';
+  /* Acima do trecho, centrado nele; sem espaço em cima, embaixo. */
+  const pop=$('#quote-pop');
+  $('#quote-btn').hidden=false;$('#annotate-btn').hidden=!readerSelectionSnapshot(document);pop.hidden=false;
+  const width=pop.offsetWidth,height=pop.offsetHeight;
+  pop.style.left=`${Math.round(Math.max(8,Math.min(rect.left+rect.width/2-width/2,innerWidth-width-8)))}px`;
+  pop.style.top=`${Math.round(rect.top-height-8>=8?rect.top-height-8:Math.min(rect.bottom+8,innerHeight-height-8))}px`;
  },120);
 }
 async function insertQuote(){
@@ -213,4 +216,12 @@ export function installQuoteListeners(){
  $('#quote-btn').addEventListener('mousedown',e=>{e.preventDefault();quotePending=selectionQuoteOf(window.getSelection());});
  $('#quote-btn').addEventListener('mouseleave',()=>{quotePending=null;});
  $('#quote-btn').addEventListener('click',()=>insertQuote());
+ /** O trecho sai da seleção no apertar: o diálogo que abre a desfaz. */
+ let note=null;
+ $('#annotate-btn')?.addEventListener('mousedown',e=>{e.preventDefault();note=readerSelectionSnapshot(document);});
+ $('#annotate-btn')?.addEventListener('click',()=>{
+  const preset=note||readerSelectionSnapshot(document);
+  note=null;hideQuoteButton();
+  if(preset)openPdfNotes(preset).catch(error=>toast(error.message));
+ });
 }

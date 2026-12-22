@@ -1,5 +1,5 @@
 // @ts-check
-import {dropOpeningText,dropHintText,documentAria,findAria,moreAria,rotateAria,navBackAria,navAria,printedToggleAria,printedInputAria,printedOffsetInputAria} from './pdf-page-view.mjs';
+import {dropOpeningText,dropHintText,documentAria,findAria,moreAria,rotateAria,navBackAria,navAria,marksAria,controlsAria,printedToggleAria,printedInputAria,printedOffsetInputAria} from './pdf-page-view.mjs';
 import {text} from '../ui-text.mjs';
 import {toNat} from '../bend-nat.mjs';
 
@@ -18,16 +18,14 @@ export function paintPdfDropHint(hint,label,opening=false){
 export function relabelPdfReader(panel){
  const {el,label,rotation}=panel;
  el.setAttribute('aria-label',label);
- panel.q('.pdf-title > strong').textContent=label;
  for(const [selector,name] of [
   ['.pdf-select',documentAria(label)],['.back',navBackAria(label)],
   ['.find-toggle, .pdf-find input',findAria(label)],['.more, .pdf-more-pop',moreAria(label)],
-  ['.rotate',rotateAria(label,toNat(rotation??0))],['.nav',navAria(label)],
+  ['.rotate',rotateAria(label,toNat(rotation??0))],['.pdf-nav-pop',navAria(label)],['.marks, .pdf-marks-pop',marksAria(label)],['.pdf-title',controlsAria(label)],
   ['.pdf-printed',printedToggleAria(label)],['.printed-input',printedInputAria(label)],
   ['.printed-offset',printedOffsetInputAria(label)]
  ])for(const control of el.querySelectorAll(selector))control.setAttribute('aria-label',text(name));
- panel.titleSelect();
  paintPdfDropHint(panel.dropHint,label,panel._dropping);
  panel.paintPrinted();
- panel.paintInvertState();
+ if(panel.doc)panel.updatePageUI();
 }

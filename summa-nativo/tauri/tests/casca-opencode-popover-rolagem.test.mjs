@@ -74,8 +74,6 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
         'linux: padding-right:4px do macOS não aplica');
       assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:16px}'),
         'linux: padding-right 16px fecha linha 294px com a fiel Linux medida no dispatch 50637284811 (fiel=294, barra=10, paddingH=10)');
-      assert.ok(estilo.textContent.includes('.pdf-viewport{padding-right:10px;--gutter:10px!important}'),
-        'linux: .pdf-viewport reserva os 10px da calha clássica (scrollbar-gutter:stable) e fixa o --gutter em 10px');
     }
     assert.ok(!estilo.textContent.includes('.model-row[data-row]{content-visibility:visible'),
       'não sobrescreve a regra base .model-row[data-row] do CSS vendorizado');

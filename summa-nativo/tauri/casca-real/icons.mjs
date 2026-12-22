@@ -4,6 +4,11 @@
 const svg=(d)=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 const icons={
+ quote:svg('<path d="M5 17c3-1 4-3.500 4-7H5V6h5v5c0 4-1.500 6.500-5 7.500M14 17c3-1 4-3.500 4-7h-4V6h5v5c0 4-1.500 6.500-5 7.500"/>'),
+ printedNumber:svg('<path d="M9 4 7 20M17 4l-2 16M4 9h16M3.500 15h16"/>'),
+ pageImage:svg('<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="m4 16 5-4.500 4 3.500 2.500-2 4.500 3.500"/>'),
+ darkPage:svg('<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>'),
+ fitWidth:svg('<path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5"/>'),
  plus:svg('<path d="M5 12h14"/><path d="M12 5v14"/>'),
  menu:svg('<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>'),
  minus:svg('<path d="M5 12h14"/>'),
@@ -44,7 +49,7 @@ const icons={
  board:svg('<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>'),
  graph:svg('<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16c3 0 4-9 7-9 2 0 3 3 6 3"/>'),
  contrast:svg('<circle cx="12" cy="12" r="10"/><path d="M12 6a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/>'),
- rotateCw:svg('<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'),
+ rotateCw:svg('<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v4.5h-4.5"/>'),
  /* "Tentar de novo" (#164): o Lucide `rotate-ccw`, no mesmo traço dos vizinhos. */
  crop:svg('<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>'),
  rotateCcw:svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
@@ -56,7 +61,7 @@ const icons={
  /* Faísca própria da Mesa (#61, icones-r2.html variante A), no traço 2 dos
     vizinhos; o resto do conjunto é o Lucide. */
  sparkles:svg('<path d="M11 3Q11.8 10.2 19 11Q11.8 11.8 11 19Q10.2 11.8 3 11Q10.2 10.2 11 3Z"/><path d="M19 2.5v4M17 4.5h4"/>'),
- bookmark:svg('<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'),
+ bookmark:svg('<path d="M7 4.5h10V20l-5-4-5 4z"/>'),
  copy:svg('<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'),
  pencil:svg('<path d="M5 19l1-4L16.5 4.500l3 3L9 18z"/>'),
  lock:svg('<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),

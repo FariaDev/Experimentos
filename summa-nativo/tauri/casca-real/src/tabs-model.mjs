@@ -45,6 +45,18 @@ export function sanitizeTabs(raw) {
   return {order: clean, active: clean.includes(active) ? String(active) : '', beside: beside === true};
 }
 
+/**
+ * O papel que o aluno escolheu em cada PDF, `{caminho: 'dark' | 'light'}`, como
+ * sai do disco. Ausente ou torto = `null`, que quer dizer "gravado pela 1.5.3".
+ * @param {unknown} raw @returns {Record<string, 'dark'|'light'>|null}
+ * @example sanitizePdfPapers({'/a.pdf': 'dark', '/b.pdf': 'azul'}) // {'/a.pdf': 'dark'}
+ */
+export function sanitizePdfPapers(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw).filter(([path, paper]) => path && path !== '__proto__' && path.length <= MAX_TAB_ID && (paper === 'dark' || paper === 'light'));
+  return Object.fromEntries(entries);
+}
+
 /** @param {(SavedPdf|null|undefined)[]} pdfs @returns {SavedPdf[]} os com arquivo, sem repetir */
 function withFile(pdfs) {
   const seen = new Set();

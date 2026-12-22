@@ -197,7 +197,7 @@ test('carga: campos inválidos do estado gravado voltam saneados como na fiel', 
     sessions: {
       'ok-1': {
         pdfs: [], sessions: [{path: '/s'}], session: '', sessionStudies: {}, study: {},
-        tabs: null, pdfRotations: {'/b.pdf': 270}, materialFolders: {A: true},
+        tabs: null, pdfRotations: {'/b.pdf': 270}, pdfPapers: null, materialFolders: {A: true},
         studyPlan: {tasks: [{id: 't1', text: '', done: false, pdf: '/x.pdf', page: 1}], notes: '', exams: [], examDismissedOn: ''},
         passivityDismissals: {exercise: {day: 3, raised: false}}, ggbBase64: '',
       },
@@ -229,7 +229,7 @@ test('carga: campos inválidos do estado gravado voltam saneados como na fiel', 
   assert.equal(Object.hasOwn(estado.courseStates, '__proto__'), false);
   assert.deepEqual(estado.courseStates.curso1, {
     pdfs: [], sessions: [{path: '/s'}], session: '', sessionStudies: {}, study: {},
-    tabs: null, pdfRotations: {'/b.pdf': 270}, materialFolders: {A: true},
+    tabs: null, pdfRotations: {'/b.pdf': 270}, pdfPapers: null, materialFolders: {A: true},
     studyPlan: PLANO_VAZIO, passivityDismissals: {exercise: {day: 2, raised: false}}, ggbBase64: '',
   });
   assert.equal(estado.composerHeight, 120);
@@ -260,12 +260,12 @@ test('carga: estado válido fica como está', async () => {
     nativePath: 'tutor/s1', engine: 'opencode', draft: 'rascunho', preview: 'oi', quadroOpen: 'act-peca1',
     pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1}], sessions: [{path: '/s1'}], session: '/s1',
     sessionStudies: {'/s1': {title: 'Aula'}}, study: {title: 'Estudo', xopp: ''},
-    tabs: null, pdfRotations: {'/iso/a.pdf': 90}, materialFolders: {A: true}, studyPlan: PLANO_VAZIO,
+    tabs: null, pdfRotations: {'/iso/a.pdf': 90}, pdfPapers: null, materialFolders: {A: true}, studyPlan: PLANO_VAZIO,
     passivityDismissals: {exercise: {day: 3, raised: true}}, ggbBase64: 'R0dC',
   };
   const curso = {
     pdfs: [{path: '/iso/b.pdf'}], sessions: [{path: '/s'}], session: '/s', sessionStudies: {},
-    study: {title: 'B', xopp: ''}, tabs: null, pdfRotations: {'/iso/b.pdf': 270}, materialFolders: {B: false},
+    study: {title: 'B', xopp: ''}, tabs: null, pdfRotations: {'/iso/b.pdf': 270}, pdfPapers: null, materialFolders: {B: false},
     studyPlan: PLANO_VAZIO, passivityDismissals: {}, ggbBase64: '',
   };
   const gravado = {

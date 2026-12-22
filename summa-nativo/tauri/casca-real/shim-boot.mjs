@@ -664,7 +664,7 @@ function estadoSintetico() {
     pdfs: [], tabs: null, session: '', study: {}, draft: '', theme: temaEstado, accent: 'subject',
     chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 0.5,
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
-    pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
+    pdfRotations: {}, pdfPapers: null, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
     modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: false,
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
@@ -2519,6 +2519,7 @@ function snapshotEstadoLivre() {
       && typeof sessaoAtualVar.preview === 'string' ? sessaoAtualVar.preview : '',
     quadroOpen: typeof quadroVivo?.open === 'string' ? quadroVivo.open : '',
     pdfs: estadoEmMemoria.pdfs, tabs: estadoEmMemoria.tabs || null, pdfRotations: estadoEmMemoria.pdfRotations,
+    pdfPapers: estadoEmMemoria.pdfPapers || null,
     study: estadoEmMemoria.study, referenceVisible: estadoEmMemoria.referenceVisible,
     chatWidth: estadoEmMemoria.chatWidth, calcHeight: estadoEmMemoria.calcHeight,
     pdfSplit: estadoEmMemoria.pdfSplit,
@@ -2743,6 +2744,7 @@ function capturarLayoutSessaoCurso(estado, estudoLimpo) {
     pdfs: Array.isArray(estado.pdfs) ? estado.pdfs.map((/** @type {any} */ item) => item && typeof item === 'object' && !Array.isArray(item) ? {...item} : item) : [],
     tabs: estado.tabs || null,
     pdfRotations: estado.pdfRotations && typeof estado.pdfRotations === 'object' && !Array.isArray(estado.pdfRotations) ? {...estado.pdfRotations} : {},
+    pdfPapers: estado.pdfPapers || null,
     study: estudoLimpo && typeof estudoLimpo === 'object' ? {...estudoLimpo} : {},
     referenceVisible: layout.referenceVisible,
     chatWidth: layout.chatWidth,
@@ -2781,6 +2783,7 @@ async function persistirCursoDaMesa() {
     draft: estadoEmMemoria.draft,
     study: estudoLimpo,
     pdfRotations: estadoEmMemoria.pdfRotations || {},
+    pdfPapers: estadoEmMemoria.pdfPapers || null,
     studyPlan: estadoEmMemoria.studyPlan,
     passivityDismissals: anterior.passivityDismissals,
     sessionStudies,
@@ -8008,7 +8011,7 @@ async function sondarProvaLateral(modo) {
         : null;
     };
     const zoomDe = () => painelLeitor()?.querySelector('.zoom-label')?.textContent?.trim() ?? '';
-    const paginaDe = () => painelLeitor()?.querySelector('.pager-current')?.textContent?.trim() ?? '';
+    const paginaDe = () => String(parseInt(painelLeitor()?.querySelector('.pager')?.textContent ?? '', 10) || '');
     const menuAberto = () => {
       const pop = painelLeitor()?.querySelector('.pdf-more-pop');
       return !!pop && !pop.hidden;
@@ -8030,7 +8033,7 @@ async function sondarProvaLateral(modo) {
         viewport: centroDe(painel?.querySelector('.pdf-viewport') ?? null),
         more: centroDe(painel?.querySelector('.more') ?? null),
         invert: centroDe(painel?.querySelector('.pdf-more-pop .invert') ?? null),
-        nav: centroDe(painel?.querySelector('.pdf-more-pop .nav') ?? null),
+        nav: centroDe(painel?.querySelector('.pager') ?? null),
         rotate: centroDe(painel?.querySelector('.pdf-more-pop .rotate') ?? null),
       });
       const noPontoItem = (/** @type {string} */ sel) => {
@@ -8040,7 +8043,7 @@ async function sondarProvaLateral(modo) {
         return el ? `${el.tagName}.${String(el.className || '').slice(0, 30)}` : '';
       };
       registrarReal('sondaLeitor15',
-        `alvos-menu invert=${noPontoItem('.pdf-more-pop .invert')} nav=${noPontoItem('.pdf-more-pop .nav')} rotate=${noPontoItem('.pdf-more-pop .rotate')}`);
+        `alvos-menu invert=${noPontoItem('.pdf-more-pop .invert')} nav=${noPontoItem('.pager')} rotate=${noPontoItem('.pdf-more-pop .rotate')}`);
     };
     const pronta = await esperarSonda(
       () => document.querySelector('.pdf-page canvas') && zoomDe() !== '', 90000);
@@ -8098,7 +8101,7 @@ async function sondarProvaLateral(modo) {
       () => painelLeitor()?.querySelector('.pdf-viewport')?.classList.contains('inverted') === true, 45000);
     const botaoInvert = painelLeitor()?.querySelector('.pdf-more-pop .invert');
     registrarReal('sondaLeitor15', escura
-      ? `escura-ok aria-pressed=${botaoInvert?.getAttribute('aria-pressed')} data-state=${botaoInvert?.dataset?.state ?? ''}`
+      ? `escura-ok aria-checked=${botaoInvert?.getAttribute('aria-checked')}`
       : 'escura FALHOU (.inverted não apareceu)');
     const clara = await esperarSonda(
       () => painelLeitor()?.querySelector('.pdf-viewport')?.classList.contains('inverted') === false, 45000);

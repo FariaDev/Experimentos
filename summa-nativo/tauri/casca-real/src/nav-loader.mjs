@@ -4,7 +4,7 @@ import {createLazyModule} from './lazy-module.mjs';
 /**
  * Cria uma fachada que busca a navegação só quando uma ação do leitor a usa.
  * @param {() => Promise<typeof import('./nav.mjs')>} importModule
- * @returns {{openRef: (...args: Parameters<typeof import('./nav.mjs').openRef>) => Promise<boolean>, navBack: (...args: Parameters<typeof import('./nav.mjs').navBack>) => Promise<void>, toggleNav: (...args: Parameters<typeof import('./nav.mjs').toggleNav>) => Promise<void>}}
+ * @returns {{openRef: (...args: Parameters<typeof import('./nav.mjs').openRef>) => Promise<boolean>, navBack: (...args: Parameters<typeof import('./nav.mjs').navBack>) => Promise<void>, fillPageMenu: (panel: any) => Promise<void>, fillMarksMenu: (panel: any) => Promise<void>, markPage: (panel: any) => Promise<void>, markPageNamed: (panel: any) => Promise<void>}}
  * @example const nav = createNavLoader(() => import('./nav.mjs')); await nav.openRef('Limites.pdf', 2);
  */
 export function createNavLoader(importModule = () => import('./nav.mjs')) {
@@ -12,7 +12,10 @@ export function createNavLoader(importModule = () => import('./nav.mjs')) {
   return {
     openRef: async (...args) => (await lazy.load()).openRef(...args),
     navBack: async (...args) => (await lazy.load()).navBack(...args),
-    toggleNav: async (...args) => (await lazy.load()).toggleNav(...args),
+    fillPageMenu: async (panel) => (await lazy.load()).fillPageMenu(panel),
+    fillMarksMenu: async (panel) => (await lazy.load()).fillMarksMenu(panel),
+    markPage: async (panel) => (await lazy.load()).markPage(panel),
+    markPageNamed: async (panel) => (await lazy.load()).markPageNamed(panel),
   };
 }
 
@@ -29,12 +32,8 @@ export const openRef = (...args) => nav.openRef(...args);
  * @example await navBack('painel');
  */
 export const navBack = (...args) => nav.navBack(...args);
-/** Alterna a navegação do leitor.
- * @param {...any} args painel que pediu a alternância
- * @returns {Promise<void>}
- * @example await toggleNav('painel');
- */
-export const toggleNav = (...args) => nav.toggleNav(...args);
+/* Os menus da folha: o conteúdo e as marcas são do `nav.mjs`. */
+export const {fillPageMenu, fillMarksMenu, markPage, markPageNamed} = nav;
 
 /* O toast mora no `state.mjs` (que depende do DOM): o import só acontece no
    caminho de erro, fora da partida e fora dos testes de nó. */

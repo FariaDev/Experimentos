@@ -273,15 +273,11 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
        paddingHorizontalLista=20 → linha 314 - 20 = 294 (Δ=0; o 17px
        provisório dava linha 293px). `GTK_OVERLAY_SCROLLING=0`
        foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
-       que fazia o `.model-list` reservar 21px (linha 283px, -10px).
-       No `.pdf-viewport` a fiel Linux reserva a calha clássica de 10px sempre
-       (`scrollbar-gutter:stable`, readers.css:288) e o overlay do WebKitGTK
-       deixa o palco 10px mais largo: `padding-right:10px` e `--gutter:10px`
-       com `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px). */
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:16px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
+        ? '.model-pop .model-list{padding-right:16px}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra;

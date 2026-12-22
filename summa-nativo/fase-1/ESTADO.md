@@ -6493,3 +6493,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Os menus Estudar e Ajustes saíram** (`nav-menus.mjs`): Estatísticas no Plano; Anotações no Caderno; Xournal++ no menu +; Compartilhar em Configurações, Matérias; Backup, Atalhos, Novidades, Relatar e Sobre no pé da navegação das Configurações, até a fatia 12. Todos seguem no ⌘K.
 - **Barra do macOS:** era do app: ela seguia o tema do sistema. Agora o conteúdo vai até o topo, os três botões ficam sobre a lateral (`casca_luzes`) e a aparência é a do tema da Summa; só "Sistema" segue o macOS. Windows e Linux: botões com o traço do desenho e espaço no cabeçalho do tutor; não vistos nesses sistemas.
 - **Imitação que saiu:** a largura do popover do Plano, com o teste dela.
+
+### 22/12 — Redesenho, fatia 6: controles na folha e PDF escuro (sem merge)
+
+- **Controles:** a barra do leitor virou uma pílula no canto da folha: página, busca, marcas e ⋯. O nome do arquivo está só na aba; o `<select>` continua no DOM, escondido, porque Anotações e citação leem o caminho dele. A busca ocupa o lugar da pílula. Lado a lado são duas folhas, com 10 px entre elas.
+- **Marcas:** um clique marca a página ("Lista 3, p. 2"); "Marcar com um nome…" é o diálogo de antes. O arquivo de favoritos é o mesmo. O menu também lista as anotações do PDF aberto.
+- **Trecho selecionado:** Citar e, no PDF, Anotar.
+- **PDF escuro (nº 31):** sem escolha, o papel segue o tema. A escolha fica em `pdfPapers` (`{caminho: 'dark' | 'light'}`), por matéria e por sessão Livre; escolher o mesmo que o tema já dá apaga a exceção. `invert: true` da 1.5.3 migra para `dark`. `invert: false` não migra: ela o gravava sempre, então o estado não diz se foi escolha.
+- **Barra de rolagem:** `overlay-scrollbar.mjs` desenha por cima e não reserva largura. Saíram o `--gutter` e os 10 px do Linux no `.pdf-viewport`.

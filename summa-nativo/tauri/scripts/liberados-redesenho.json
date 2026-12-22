@@ -86,6 +86,14 @@
    "side-nav.mjs",
    "side.css",
    "title-bar.mjs"
+  ],
+  "6 controles do PDF": [
+   "chat/chat-quote.mjs",
+   "motion.css",
+   "nav-loader.mjs",
+   "overlay-scrollbar.mjs",
+   "pdf/pdf-papers.mjs",
+   "reader-status-fit.mjs"
   ]
  }
 }

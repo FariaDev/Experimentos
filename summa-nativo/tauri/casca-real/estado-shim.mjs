@@ -11,7 +11,7 @@ import {loadedComposerPins, savedComposerPins} from './src/composer/composer-pin
 import {normalizeAccessibility} from './src/settings/accessibility-preferences.mjs';
 import {normalizeDisplayChoices} from './src/settings/display-preferences.mjs';
 import {normalizeAccent} from './src/accent-state.mjs';
-import {MAX_PDF_TABS, sanitizeTabs} from './src/tabs-model.mjs';
+import {MAX_PDF_TABS, sanitizePdfPapers, sanitizeTabs} from './src/tabs-model.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {sanitizeMemory} from './src/materials/model.mjs';
 import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
@@ -224,6 +224,7 @@ export function sanitizarEstadoCurso(valor) {
     sessionStudies: objetoSimples(fonte.sessionStudies) ? fonte.sessionStudies : {},
     study: objetoSimples(fonte.study) ? fonte.study : {},
     pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    pdfPapers: sanitizePdfPapers(fonte.pdfPapers),
     materialFolders: normalizeMaterialFolders(fonte.materialFolders),
     studyPlan: sanitizeStudyPlan(fonte.studyPlan),
     passivityDismissals: cleanDismissals(fonte.passivityDismissals),
@@ -297,6 +298,7 @@ export function sanitizarEstadoFiel(salvoBruto) {
     session: textoOuVazio(fonte.session),
     study: objetoSimples(fonte.study) ? fonte.study : {},
     pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    pdfPapers: sanitizePdfPapers(fonte.pdfPapers),
     materialFolders: normalizeMaterialFolders(fonte.materialFolders),
     ggbBase64: textoOuVazio(fonte.ggbBase64),
     viewLayout: normalizarViewLayout(fonte.viewLayout),
@@ -408,6 +410,7 @@ export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida,
     tabs: salvo.tabs || null,
     materialFolders: salvo.materialFolders || {},
     pdfRotations: salvo.pdfRotations || {},
+    pdfPapers: salvo.pdfPapers || null,
     referenceVisible: layout.referenceVisible,
     chatWidth: layout.chatWidth,
     calcHeight: layout.calcHeight,
@@ -454,6 +457,7 @@ export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = 
     pdfs: normalizarPdfsAoGravar(recebido.pdfs, permitidos),
     tabs: sanitizeTabs(recebido.tabs),
     pdfRotations: sanitizarRotacoesPdf(recebido.pdfRotations),
+    pdfPapers: sanitizePdfPapers(recebido.pdfPapers),
     viewLayout: normalizarViewLayout(recebido.viewLayout) ?? atual.viewLayout ?? null,
     composerHeight: comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,
     modelRecents: recebido.modelRecents === undefined ? atual.modelRecents : normalizeRecents(recebido.modelRecents),

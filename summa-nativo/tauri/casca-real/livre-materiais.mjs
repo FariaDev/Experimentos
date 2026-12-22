@@ -435,6 +435,7 @@ function criarMateriaisLivres(sessoes, deps) {
       pdfs: saved.pdfs || [],
       tabs: saved.tabs || null,
       pdfRotations: saved.pdfRotations || {},
+      pdfPapers: saved.pdfPapers || null,
       referenceVisible: layout.referenceVisible,
       chatWidth: layout.chatWidth,
       calcHeight: layout.calcHeight,
@@ -487,6 +488,8 @@ function criarMateriaisLivres(sessoes, deps) {
       const target = materialMap.get(from);
       if (target) pdfRotations[target] = rotation;
     }
+    const pdfPapers = saved.pdfPapers && Object.fromEntries(Object.entries(saved.pdfPapers)
+      .map(([from, paper]) => [materialMap.get(from), paper]).filter(([target]) => target));
     const nativePath = registro.nativePath || vivo.session || '';
     const started = Date.parse(registro.createdAt) || Date.parse(deps.agoraIso()) || Date.now();
     const preview = typeof deps.previaSessaoPromocao === 'function'
@@ -495,7 +498,7 @@ function criarMateriaisLivres(sessoes, deps) {
       ? await deps.limparEstudoPromocao(vivo.study)
       : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
     return {
-      pdfs, tabs, pdfRotations,
+      pdfs, tabs, pdfRotations, pdfPapers,
       session: nativePath,
       sessions: [{path: nativePath, started, preview}],
       sessionStudies: {[nativePath]: study},

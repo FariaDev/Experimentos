@@ -9,6 +9,7 @@ import {adopt as adoptQueue} from './queue/queue.mjs';
 import {setResumeRecord} from './resume.mjs';
 import {PdfPanel,makePdfDivider,setPdfSplitPct,pdfSplitValue} from './pdf/pdf.mjs';
 import {pdfRotationsSnapshot,restorePdfRotations} from './pdf/pdf-rotations.mjs';
+import {pdfPaperChosenDark,pdfPapersSnapshot,restorePdfPapers} from './pdf/pdf-papers.mjs';
 import {beginTabs,hiddenPdfSnapshot,tabsSnapshot} from './tabs.mjs';import {restoreTabs} from './tabs-model.mjs';import {resetPdfMemory} from './pdf/pdf-memory.mjs';
 import {deactivateGeogebra} from './ggb.mjs';
 import {initCalculator} from './calc.mjs';
@@ -220,7 +221,7 @@ export function followBottom(stick){
  if(el.scrollTop!==before)noteOwnScroll(el.scrollTop);
 }
 /* Os dois leitores primeiro; depois as abas fora de vista, no mesmo formato. */
-function pdfSnapshot(){return [...S.panels.map(p=>({path:p.path,page:p.page,zoom:p.zoom,rotation:p.rotation||0,scrollX:p.scrollX||0,scrollY:p.scrollY||0,invert:!!p.invert,minimized:false})),...hiddenPdfSnapshot()];}
+function pdfSnapshot(){return [...S.panels.map(p=>({path:p.path,page:p.page,zoom:p.zoom,rotation:p.rotation||0,scrollX:p.scrollX||0,scrollY:p.scrollY||0,invert:pdfPaperChosenDark(p.path),minimized:false})),...hiddenPdfSnapshot()];}
 export function calcHeightPx(){return parseInt(getComputedStyle(document.documentElement).getPropertyValue('--calc'))||220;}
 export function studySnapshot(){return {title:$('#exercise-title').value.trim(),xopp:$('#pick-xopp').dataset.path||''};}
 /* Páginas abertas (caminho + página) para o registro do Encerrar: os PDFs da
@@ -236,7 +237,7 @@ export function visiblePageRef(){
  const panel=panels.find((p,i)=>p.path&&(i===0||S.refVisible));
  return panel?.path?{path:panel.path,page:panel.page}:null;
 }
-export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),tabs:tabsSnapshot(),pdfRotations:pdfRotationsSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:Math.round(composerField()?.getBoundingClientRect().height??0),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
+export function layoutSnapshot(){return {draft:composerText(),study:studySnapshot(),pdfs:pdfSnapshot(),tabs:tabsSnapshot(),pdfRotations:pdfRotationsSnapshot(),pdfPapers:pdfPapersSnapshot(),materialFolders:materialFoldersSnapshot(),pdfSplit:pdfSplitValue(),referenceVisible:formOpen(),chatWidth:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')),calcHeight:calcHeightPx(),theme:S.currentTheme,accent:S.currentAccent,readingSize:S.readingSize,readingWidth:S.readingWidth,codeSize:S.codeSize,pdfDark:S.pdfDark,a11y:S.a11y,composerPins:S.composerPins,composerAlong:S.composerAlong,composerHeight:Math.round(composerField()?.getBoundingClientRect().height??0),viewLayout:captureViewLayout(),modelRecents:modelRecentsSnapshot(),modelFavorites:modelFavoritesSnapshot(),modelDefault:modelDefaultSnapshot(),modelLast:modelLastSnapshot(),releaseNotesSeen:releaseNotesSeen(),studyPlan:studyPlanSnapshot()};}
 /* A seta de Enviar só acende quando há o que enviar: texto (sem só espaços),
    imagem, PDF ou página do Ambitus na bandeja. A fila não conta: o botão envia o composer, e a
    fila tem o "Enviar agora" da própria faixa. O estado de Parar não muda. */
@@ -554,7 +555,7 @@ function applyCourseData(data){
  $('#pdf-grid').replaceChildren();S.library=data.library||[];
  /* Orientação por caminho: o mapa da matéria volta antes dos painéis, então o
     `load` de cada leitor já encontra a volta salva (legado sem mapa = 0). */
- restorePdfRotations(data.state.pdfRotations);
+ restorePdfRotations(data.state.pdfRotations);restorePdfPapers(data.state.pdfPapers,data.state.pdfs||[]);
  loadMaterialFolders(data.state.materialFolders);
  /* Plano da matéria (#110): o Livre não tem plano; o da matéria anterior não pode ficar. */
  loadStudyPlan(S.workspace?.kind==='course'?data.state.studyPlan:null);window.dispatchEvent(new Event('desk-study-plan-changed'));

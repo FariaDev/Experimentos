@@ -9,10 +9,10 @@
    do `core/msg.bend`): o `build` do view-host traduz e guarda a origem para
    a troca de idioma, como antes.
    Contrato do smoke (tags/classes/attrs 1:1 com o Electron):
-     section.pdf-panel > .pdf-title (strong, select.pdf-select, .back,
-     .pager, .page-number, .find-toggle, .more) + .pdf-stage (.pdf-viewport)
-     + form.pdf-find + .pdf-more-pop (.page-shot, .more-zoom, .invert,
-     .rotate, .nav, .collapse) + button.pdf-restore
+     section.pdf-panel > .pdf-title (select.pdf-select escondido, .back, .prev,
+     .pager, .next, .find-toggle, .marks, .more) + .pdf-stage (.pdf-viewport)
+     + form.pdf-find + .pdf-nav-pop (.page-number, .pdf-outline)
+     + .pdf-marks-pop + .pdf-more-pop
      .pdf-viewport > .pdf-document > .pdf-page[data-page][style]
      span > i.pdf-hl (destaque da busca) */
 import pdfView from '../generated/pdfview.core.js';
@@ -32,7 +32,6 @@ const dataAttr = (name, value) => attr(`data-${name}`, value);
 const boolAttr = (name, on) => attr(name, on ? 'true' : 'false');
 const onAttr = (event, handler) => attr(`on:${event}`, handler);
 const iconBtnAttrs = (cls, iconName, aria) => [classAttr(`${cls} icon-btn`), ariaAttr('label', aria), dataAttr('icon', iconName)];
-const itemAttrs = (cls, iconName, aria) => [classAttr(`${cls} more-item`), ariaAttr('label', aria), dataAttr('icon', iconName)];
 
 /* ---------- rótulos (mensagem do catálogo, no fio do núcleo) ----------
    Cada export devolve a mensagem no fio (`message()`), para o `build`
@@ -47,8 +46,6 @@ export const moreAria = (label) => message('pdf.view.moreAria', {label});
 /** Posição real do pager e do campo de página, nunca só o rótulo (#90).
  * @param {number} page @param {number} total @example pageAria(2, 5) // Página 2 de 5 */
 export const pageAria = (page, total) => message('pdf.view.pageAria', {page: String(page), total: String(total)});
-/** @example findButtonLabel() // Buscar */
-export const findButtonLabel = () => message('common.search');
 /** @param {string} label @param {number} rotation orientação corrente do leitor. @example rotateAria('Enunciado', 90) */
 export const rotateAria = (label, rotation) => message('pdf.view.rotateAria', {label, deg: String(rotation)});
 /** @param {number} rotation orientação nova, para o aviso do giro. @example rotateToast(180) // Orientação: 180° */
@@ -58,28 +55,30 @@ export const rotateToast = (rotation) => message('pdf.view.rotateToast', {deg: S
    grafo de navegação para a partida (`measure-boot.test.mjs`). */
 /** @param {string} label nome acessível do botão Voltar. @example navBackAria('Enunciado') */
 export const navBackAria = (label) => message('pdf.nav.backAria', {label});
-/** @param {string} label nome acessível do item Sumário e favoritos. @example navAria('Enunciado') */
+/** @param {string} label nome acessível do menu de página e sumário. @example navAria('Enunciado') */
 export const navAria = (label) => message('pdf.nav.ariaOf', {label});
+/** @param {string} label nome acessível do menu de marcas. @example marksAria('Enunciado') */
+export const marksAria = (label) => message('pdf.marks.ariaOf', {label});
+/** @param {string} label nome acessível do grupo de controles da folha. @example controlsAria('Enunciado') */
+export const controlsAria = (label) => message('pdf.view.controls', {label});
+/** @param {number} page @param {boolean} marked o item que marca a página. @example markText(3, true) */
+export const markText = (page, marked) => message(marked ? 'pdf.marks.marked' : 'pdf.marks.mark', {page: String(page)});
 const navBackTitle = () => message('pdf.nav.backTitle');
-const navButtonTitle = () => message('pdf.nav.button');
 /** @example emptyOptionLabel() // Nenhum material */
 export const emptyOptionLabel = () => message('pdf.view.empty');
 const openOptionLabel = () => message('pdf.view.open');
 const findPlaceholder = () => message('pdf.view.findPlaceholder');
-const findTitle = () => message('common.search');
+const findTitle = () => message('pdf.view.findTitle');
 const shotTitle = () => message('pdf.view.shot');
 const outAria = () => message('pdf.view.zoomOut');
 const inAria = () => message('pdf.view.zoomIn');
 const fitTitle = () => message('pdf.view.fit');
-const fitShortLabel = () => message('pdf.view.fitShort');
 const invertTitle = () => message('pdf.view.invertTitle');
-const invertAria = () => message('pdf.view.invert');
 const dividerAria = () => message('pdf.view.divider');
 const moreTitle = () => message('pdf.view.more');
 const zoomRowLabel = () => message('pdf.view.zoom');
 const shotMenuLabel = () => message('pdf.view.shotMenu');
 const invertMenuLabel = () => message('pdf.view.invert');
-const bookmarksLabel = () => message('pdf.view.bookmarks');
 const rotateTitle = (rotation) => message('pdf.view.rotateTitle', {deg: String(rotation)});
 
 /** Motivo do erro de abertura, trimado e cortado a 56 caracteres (#90).
@@ -217,100 +216,93 @@ export function optionNodes(options, path) {
 }
 
 const selectNode = (label, options, path) => viewEl('select', [
-  classAttr('pdf-select'), ariaAttr('label', documentAria(label)), onAttr('change', 'OpenDoc'),
+  classAttr('pdf-select'), ariaAttr('label', documentAria(label)), onAttr('change', 'OpenDoc'), attr('hidden', ''),
 ], optionNodes(options, path));
 
-/* ---------- barra única do leitor (botões de ícone com andaime `data-icon`) ---------- */
+/* ---------- controles da folha: a pílula no canto e os três menus ---------- */
 
-const iconBtn = (cls, iconName, aria, handler) => viewEl('button', [
-  ...iconBtnAttrs(cls, iconName, aria), onAttr('click', handler),
+const iconBtn = (cls, iconName, aria, handler, more = []) => viewEl('button', [
+  attr('type', 'button'), ...iconBtnAttrs(cls, iconName, aria), attr('title', aria), onAttr('click', handler), ...more,
+], []);
+const menuBtnAttrs = [attr('aria-haspopup', 'true'), attr('aria-expanded', 'false')];
+
+/** Item de menu: ícone e texto; o nome acessível é o próprio texto. */
+const itemNode = (cls, iconName, text, handler, more = []) => viewEl('button', [
+  attr('type', 'button'), attr('role', 'menuitem'), classAttr(cls), dataAttr('icon', iconName), onAttr('click', handler), ...more,
+], [viewText(text)]);
+const lineNode = () => viewEl('hr', [], []);
+
+const pagerBtn = () => viewEl('button', [
+  attr('type', 'button'), classAttr('pager'), ariaAttr('label', pageAria(1, 1)), attr('title', message('pdf.nav.button')),
+  ...menuBtnAttrs, onAttr('click', 'TogglePages'),
 ], []);
 
-const findToggleBtn = (label, open) => viewEl('button', [
-  ...iconBtnAttrs('find-toggle', 'search', findAria(label)),
-  attr('title', findTitle()), boolAttr('aria-pressed', open), onAttr('click', 'ToggleFind'),
-], []);
+const titleBar = ({label, options, path, findOpen}) => viewEl('div', [
+  classAttr('pdf-title'), attr('role', 'group'), ariaAttr('label', controlsAria(label)),
+], [
+  selectNode(label, options, path),
+  iconBtn('back', 'undo', navBackAria(label), 'NavBack', [attr('hidden', '')]),
+  iconBtn('prev', 'chevronLeft', message('pdf.view.prev'), 'Prev'),
+  pagerBtn(),
+  iconBtn('next', 'chevronRight', message('pdf.view.next'), 'Next'),
+  viewEl('span', [classAttr('pdf-sep'), ariaAttr('hidden', 'true')], []),
+  viewEl('button', [
+    attr('type', 'button'), ...iconBtnAttrs('find-toggle', 'search', findAria(label)),
+    attr('title', findTitle()), boolAttr('aria-pressed', findOpen), onAttr('click', 'ToggleFind'),
+  ], []),
+  iconBtn('marks', 'bookmark', marksAria(label), 'ToggleMarks', menuBtnAttrs),
+  iconBtn('more', 'more', moreAria(label), 'ToggleMore', menuBtnAttrs),
+]);
 
-const shotBtn = () => viewEl('button', [
-  ...itemAttrs('page-shot', 'camera', shotTitle()),
-  attr('title', shotTitle()), onAttr('click', 'PageShot'),
-], [viewText(shotMenuLabel())]);
+const popNode = (cls, aria, kids) => viewEl('div', [
+  classAttr(`${cls} pdf-pop chat-pop`), attr('role', 'group'), ariaAttr('label', aria), attr('hidden', ''),
+], kids);
 
-const navBtn = (label) => viewEl('button', [
-  ...itemAttrs('nav', 'bookmark', navAria(label)),
-  attr('title', navButtonTitle()), attr('aria-expanded', 'false'), onAttr('click', 'ToggleNav'),
-], [viewText(bookmarksLabel())]);
+/* O sumário entra aqui pelo `nav.mjs`, na primeira vez que o menu abre. */
+const pagesMenu = (label) => popNode('pdf-nav-pop', navAria(label), [
+  viewEl('label', [classAttr('pdf-goto')], [
+    viewEl('span', [], [viewText(message('pdf.nav.goToPage'))]),
+    viewEl('input', [
+      classAttr('page-number'), attr('type', 'text'), attr('inputmode', 'numeric'), attr('autocomplete', 'off'), attr('value', '1'),
+    ], []),
+  ]),
+  lineNode(),
+  viewEl('div', [classAttr('pdf-outline')], []),
+]);
 
-const backBtn = (label) => viewEl('button', [
-  ...iconBtnAttrs('back', 'chevronLeft', navBackAria(label)),
-  attr('title', navBackTitle()), onAttr('click', 'NavBack'), attr('hidden', ''),
-], []);
-
-const moreBtn = (label) => viewEl('button', [
-  ...iconBtnAttrs('more', 'more', moreAria(label)),
-  attr('title', moreTitle()), attr('aria-expanded', 'false'), onAttr('click', 'ToggleMore'),
-], []);
+const marksMenu = (label) => popNode('pdf-marks-pop', marksAria(label), [
+  viewEl('button', [
+    attr('type', 'button'), attr('role', 'menuitemcheckbox'), attr('aria-checked', 'false'), classAttr('mark'),
+    dataAttr('icon', 'bookmark'), onAttr('click', 'MarkPage'),
+  ], [viewText(markText(1, false))]),
+  itemNode('mark-named', 'pencil', message('pdf.marks.named'), 'MarkNamed'),
+  itemNode('annotate', 'textQuote', message('pdf.marks.annotate'), 'Annotate'),
+  viewEl('div', [classAttr('pdf-marks-list')], []),
+]);
 
 /** Botão de girar 90° (o host o troca a cada giro, para não perder o foco).
  * @param {string} label @param {number} rotation
  * @example rotateBtnNode('Enunciado', 90) */
-export const rotateBtnNode = (label, rotation) => viewEl('button', [
-  ...itemAttrs('rotate', 'rotateCw', rotateAria(label, rotation)),
-  attr('title', rotateTitle(rotation)), onAttr('click', 'Rotate'),
-], [viewText(message('pdf.view.rotate'))]);
-
-const pageInput = () => viewEl('input', [
-  classAttr('page-number'), attr('type', 'number'), attr('min', '1'), attr('value', '1'),
-  ariaAttr('label', pageAria(1, 1)), onAttr('change', 'GotoPage'), attr('hidden', ''),
-], []);
-
-const pagerBtn = () => viewEl('button', [
-  attr('type', 'button'), classAttr('pager'), ariaAttr('label', pageAria(1, 1)), onAttr('click', 'OpenPager'),
-], [
-  viewEl('span', [classAttr('pager-current')], []),
-  viewEl('span', [classAttr('page-total')], []),
+export const rotateBtnNode = (label, rotation) => itemNode('rotate', 'rotateCw', message('pdf.view.rotate'), 'Rotate', [
+  ariaAttr('label', rotateAria(label, rotation)), attr('title', rotateTitle(rotation)),
 ]);
 
-const titleBar = ({label, options, path, findOpen}) => viewEl('div', [classAttr('pdf-title')], [
-  viewEl('strong', [], [viewText(label)]),
-  selectNode(label, options, path),
-  backBtn(label),
-  pagerBtn(),
-  pageInput(),
-  findToggleBtn(label, findOpen),
-  moreBtn(label),
-]);
-
-/* ---------- menu "Mais opções" ---------- */
-
-const fitBtn = () => viewEl('button', [
-  attr('type', 'button'), classAttr('fit more-zoom-fit'), ariaAttr('label', fitTitle()),
-  attr('title', fitTitle()), onAttr('click', 'Fit'),
-], [viewText(fitShortLabel())]);
-
-const invertBtn = () => viewEl('button', [
-  ...itemAttrs('invert', 'contrast', invertAria()),
-  attr('title', invertTitle()), onAttr('click', 'ToggleInvert'),
-], [viewText(invertMenuLabel())]);
-
-const zoomRow = () => viewEl('div', [classAttr('more-zoom')], [
-  viewEl('span', [classAttr('more-zoom-title')], [viewText(zoomRowLabel())]),
-  viewEl('span', [classAttr('more-zoom-ctl')], [
+const moreMenu = (label, rotation) => popNode('pdf-more-pop', moreAria(label), [
+  viewEl('div', [classAttr('more-zoom')], [
+    viewEl('span', [classAttr('more-zoom-title')], [viewText(zoomRowLabel())]),
     iconBtn('out', 'minus', outAria(), 'ZoomOut'),
     viewEl('span', [classAttr('zoom-label')], []),
     iconBtn('in', 'plus', inAria(), 'ZoomIn'),
-    fitBtn(),
   ]),
-]);
-
-const moreMenu = (label, rotation) => viewEl('div', [
-  classAttr('pdf-more-pop'), attr('role', 'group'), ariaAttr('label', moreAria(label)), attr('hidden', ''),
-], [
-  shotBtn(),
-  zoomRow(),
-  invertBtn(),
+  itemNode('fit', 'fitWidth', fitTitle(), 'Fit'),
+  viewEl('button', [
+    attr('type', 'button'), attr('role', 'menuitemcheckbox'), attr('aria-checked', 'false'), classAttr('invert switch'),
+    dataAttr('icon', 'darkPage'), attr('title', invertTitle()), onAttr('click', 'ToggleInvert'),
+  ], [viewText(invertMenuLabel())]),
   rotateBtnNode(label, rotation),
-  navBtn(label),
+  lineNode(),
+  itemNode('page-shot', 'pageImage', shotMenuLabel(), 'PageShot', [attr('title', shotTitle())]),
+  itemNode('printed', 'printedNumber', message('pdf.printed.menu'), 'TogglePrinted'),
 ]);
 
 /* ---------- palco, busca, painel e divisor ---------- */
@@ -319,12 +311,20 @@ const stage = () => viewEl('div', [classAttr('pdf-stage')], [
   viewEl('div', [classAttr('pdf-viewport')], []),
 ]);
 
+/* A busca ocupa o lugar da pílula enquanto está aberta. */
 const findForm = (label) => viewEl('form', [
-  classAttr('pdf-find'), onAttr('submit', 'Find'), attr('hidden', ''),
+  classAttr('pdf-find'), attr('role', 'search'), onAttr('submit', 'Find'), attr('hidden', ''),
 ], [
-  viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
-  viewEl('span', [classAttr('find-count'), attr('hidden', '')], []),
-  viewEl('button', [], [viewText(findButtonLabel())]),
+  viewEl('label', [classAttr('find-field')], [
+    viewEl('i', [dataAttr('icon', 'search')], []),
+    viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
+  ]),
+  viewEl('span', [classAttr('find-count'), attr('role', 'status'), attr('hidden', '')], []),
+  iconBtn('find-prev', 'chevronLeft', message('pdf.view.findPrev'), 'FindPrev'),
+  viewEl('button', [
+    attr('type', 'submit'), ...iconBtnAttrs('find-next', 'chevronRight', message('pdf.view.findNext')), attr('title', message('pdf.view.findNext')),
+  ], []),
+  iconBtn('find-close', 'close', message('pdf.view.findClose'), 'ToggleFind'),
 ]);
 
 /** O painel inteiro do leitor (a `section`), montado uma vez por matéria.
@@ -338,6 +338,8 @@ export function panelShellNode(facts) {
     titleBar(facts),
     stage(),
     findForm(label),
+    pagesMenu(label),
+    marksMenu(label),
     moreMenu(label, rotation),
   ]);
 }
@@ -355,18 +357,20 @@ const pageNode = (box) => viewEl('div', [
   attr('style', `width:${box.width};height:${box.height}`),
 ], []);
 
-const failPanelNode = (reason) => viewEl('div', [
+/* O que aconteceu, com o nome do arquivo, e a saída. */
+const failPanelNode = ({reason, name, missing}) => viewEl('div', [
   classAttr('pdf-failed'), attr('role', 'alert'),
 ], [
-  viewEl('p', [classAttr('pdf-failed-text')], [viewText(failText(reason))]),
+  ...(name ? [viewEl('h2', [], [viewText(message(missing ? 'pdf.view.missingTitle' : 'pdf.view.failedTitle', {name}))])] : []),
+  viewEl('p', [classAttr('pdf-failed-text')], [viewText(name && missing ? message('pdf.view.missingHint') : failText(reason))]),
   viewEl('button', [
-    attr('type', 'button'), classAttr('pdf-failed-open'), ariaAttr('label', failOpenAria()), onAttr('click', 'OpenFile'),
+    attr('type', 'button'), classAttr('pdf-failed-open primary'), ariaAttr('label', failOpenAria()), onAttr('click', 'OpenFile'),
   ], [viewText(failOpenText())]),
 ]);
 
 /** O que o miolo do leitor mostra para cada estado; `null` em carregando (o
  * documento anterior fica até o novo render, como no Electron).
- * @param {{$: string, course?: string, reason?: string}} state
+ * @param {{$: string, course?: string, reason?: string, name?: string, missing?: boolean}} state
  * @param {{n: number, width: string, height: string}[]} [boxes]
  * @example viewportNode({$: 'PdfReady'}, [{n: 1, width: '612px', height: '792px'}]) */
 export function viewportNode(state, boxes = []) {
@@ -374,7 +378,7 @@ export function viewportNode(state, boxes = []) {
     case 'PdfEmpty': return pdfView.placeholder();
     case 'PdfSheet': return readerSheet.sheet(String(state.course ?? ''));
     case 'PdfReady': return viewEl('div', [classAttr('pdf-document')], (boxes ?? []).map(pageNode));
-    case 'PdfFailed': return failPanelNode(String(state.reason ?? ''));
+    case 'PdfFailed': return failPanelNode({reason: String(state.reason ?? ''), name: String(state.name ?? ''), missing: !!state.missing});
     default: return null;
   }
 }

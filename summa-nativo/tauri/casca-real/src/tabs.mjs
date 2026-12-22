@@ -11,6 +11,7 @@ import {$, S, save, toast} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
+import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
 import {isToolTab, pdfTabId, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
@@ -75,7 +76,7 @@ export function tabsSnapshot() {
 export function hiddenPdfSnapshot() {
   const loaded = new Set(S.panels.map((panel) => panel.path));
   return pdfPaths().filter((path) => !loaded.has(path)).map((path) => ({
-    path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, ...pdfMemory.get(path), invert: false, minimized: false,
+    path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, ...pdfMemory.get(path), invert: pdfPaperChosenDark(path), minimized: false,
   }));
 }
 

@@ -4,7 +4,7 @@ import {icon} from '../icons.mjs';
 import {applyIcons,build} from './view-host.mjs';
 import {renderBookmark} from './dialogs.mjs';
 import pdfnavCore from './generated/pdfnav.core.js';
-import {t,LANGUAGE_EVENT} from './ui-text.mjs';
+import {t} from './ui-text.mjs';
 import {message} from './i18n.mjs';
 import {wholeNat} from './bend-nat.mjs';
 import {activeTab,showPdf} from './tabs.mjs';import {tabPdfPath} from './tabs-model.mjs';
@@ -20,11 +20,10 @@ import {activeTab,showPdf} from './tabs.mjs';import {tabPdfPath} from './tabs-mo
    select da cabeça ou de matéria limpa a pilha — voltar para um documento que
    não está mais ali confundiria.
 
-   Aqui também mora o popover "Navegar" da cabeça de cada leitor: os favoritos
-   nomeados da matéria (`runtime/bookmarks.json` pelo IPC, a lista inteira em
-   `S.bookmarks`) e o sumário do documento (`panel.outline()`). O ESQUELETO e as
-   linhas são do núcleo (`core/pdfnav.bend`); este módulo só monta o corpo no
-   painel e liga os cliques. */
+   Aqui também se enchem os menus da folha: o sumário (`panel.outline()`), os
+   favoritos nomeados da matéria (`runtime/bookmarks.json` pelo IPC, a lista
+   inteira em `S.bookmarks`) e as anotações do PDF aberto. As linhas são do
+   núcleo (`core/pdfnav.bend`); as caixas, do `pdf-page-view.mjs`. */
 
 const MAX_BACK=20;
 const stacks=new Map();
@@ -90,27 +89,13 @@ export function clearNavStacks(){
  for(const panel of S.panels||[])updateBack(panel);
 }
 
-/* ---------- popover de navegação (favoritos + sumário) ---------- */
+/* ---------- menus da folha ---------- */
 
 /* Sobe do nó até o painel dono dele (o popover não tem id: cada leitor tem o
    seu). */
 function panelOfNode(node){
  const el=node?.closest?.('.pdf-panel');
  return (navigationState.panels||[]).find(p=>p.el===el)||null;
-}
-
-function navButtonOf(panel){return panel?.el?.querySelector?.('.pdf-more-pop button.nav')||null;}
-function popoverOf(panel){return panel?.el?.querySelector?.('.pdf-nav-pop')||null;}
-
-/* Rótulo do botão do livro (pedido 5): o texto canônico é do núcleo
-   (`pdfnav.bend`); este reforço garante "Sumário e favoritos" no título e no
-   nome acessível mesmo em artefato antigo — sem duplicar ícone/botão. */
-function labelNavButton(panel){
- const button=navButtonOf(panel);
- if(!button)return;
- const label=String(panel?.label||'').trim();
- button.setAttribute('aria-label',label?t('pdf.nav.ariaOf',{label}):t('pdf.nav.button'));
- button.title=t('pdf.nav.button');
 }
 
 /* As listas do host viram as listas do núcleo (`Bookmark`/`OutlineEntry`) —
@@ -134,48 +119,76 @@ async function outlineOf(panel){
  return [];
 }
 
-/* Remonta o corpo do popover: os favoritos mudam com a matéria e o sumário com
-   o documento. O estado aberto/fechado é o do próprio nó (`hidden`). */
-async function refreshPopover(panel){
- const pop=popoverOf(panel);
- if(!pop)return;
- const path=panel.path;
+/** Os nós de uma seção do núcleo dentro de `box`, com título. @param {Element} box @param {unknown} node */
+function putSection(box,node){
+ const section=build(node,navHandlers);
+ applyIcons(section,icon);
+ box.append(section);
+}
+
+/** O sumário do PDF no menu da página. @param {any} panel @returns {Promise<void>} */
+export async function fillPageMenu(panel){
+ const box=panel.q('.pdf-outline'),path=panel.path;
  const entries=await outlineOf(panel);
- if(!pop.isConnected||panel.path!==path)return;
- const open=!pop.hidden;
- const node=build(pdfnavCore.navPopover(open,bendBooks(navigationState.bookmarks),bendOutline(entries),String(path||'')),navHandlers);
- applyIcons(node,icon);
- pop.replaceWith(node);
- navButtonOf(panel)?.setAttribute('aria-expanded',String(open));
+ if(!box.isConnected||panel.path!==path)return;
+ box.replaceChildren();
+ const list=bendOutline(entries);
+ putSection(box,pdfnavCore.navSection(pdfnavCore.outlineTitle(),pdfnavCore.emptyOutline(list),pdfnavCore.outlineEmpty(),pdfnavCore.outlineRows(list)));
 }
 
-/* O popover nasce fechado na cabeça do leitor (o `panelShell` do núcleo não o
-   conhece: o corpo é do host, montado aqui). */
-function mountPopover(panel){
- if(!panel?.el||popoverOf(panel))return;
- const node=build(pdfnavCore.navPopover(false,{$:'Nil'},{$:'Nil'},String(panel.path||'')),navHandlers);
- applyIcons(node,icon);
- panel.el.append(node);
+const MENU_NOTES=6;
+/** As marcas da matéria e as anotações deste PDF. @param {any} panel @returns {Promise<void>} */
+export async function fillMarksMenu(panel){
+ const box=panel.q('.pdf-marks-list'),path=panel.path;
+ panel.paintMark();
+ const paint=notes=>{
+  box.replaceChildren();
+  const books=bendBooks(navigationState.bookmarks);
+  if((navigationState.bookmarks||[]).length)putSection(box,pdfnavCore.navSection(pdfnavCore.favoritesTitle(),false,'',pdfnavCore.bookmarkRows(books,String(path||''))));
+  if(notes.length)box.append(notesSection(panel,notes));
+ };
+ paint([]);
+ let notes=[];
+ try{notes=(await window.desk.studyNotesRead({}))?.items||[];}catch{/* o diálogo de Anotações diz o erro; o menu fica só com as marcas */}
+ if(!box.isConnected||panel.path!==path)return;
+ paint(notes.filter(note=>note?.ref?.path===path).slice(0,MENU_NOTES));
 }
 
-export async function toggleNav(panel){
- if(!panel?.el)return;
- mountPopover(panel);
- labelNavButton(panel);
- const pop=popoverOf(panel);
- if(!pop)return;
- pop.hidden=!pop.hidden;
- navButtonOf(panel)?.setAttribute('aria-expanded',String(!pop.hidden));
- if(!pop.hidden)await refreshPopover(panel);
-}
-
-function closePopovers(){
- for(const panel of S.panels||[]){
-  const pop=popoverOf(panel);
-  if(!pop||pop.hidden)continue;
-  pop.hidden=true;
-  navButtonOf(panel)?.setAttribute('aria-expanded','false');
+function notesSection(panel,notes){
+ const section=document.createElement('div');
+ section.className='nav-section';
+ const title=document.createElement('h4');
+ title.textContent=t('study.notes');
+ section.append(title);
+ for(const note of notes){
+  const page=Math.max(1,Number(note.ref.page)||1);
+  const button=document.createElement('button');
+  button.type='button';button.className='nav-note';
+  const text=document.createElement('span'),where=document.createElement('small');
+  text.textContent=String(note.note||note.quote||'');where.textContent=`${t('annot.pageShort')} ${page}`;
+  button.append(text,where);
+  button.addEventListener('click',()=>panel.goto(page));
+  section.append(button);
  }
+ return section;
+}
+
+/* Depois de gravar: o ícone de cada folha e a lista do menu aberto. */
+function repaintMarks(){
+ for(const panel of S.panels||[]){
+  panel.paintMark();
+  if(panel.openPop==='marks')void fillMarksMenu(panel);
+ }
+}
+
+/** Marca ou desmarca a página aberta. O nome sai do arquivo e da página.
+ * @param {any} panel @returns {Promise<void>} */
+export async function markPage(panel){
+ if(!panel?.path)return;
+ const page=panel.page||1;
+ const here=(navigationState.bookmarks||[]).filter(item=>item?.path===panel.path&&Number(item.page)===page);
+ if(!here.length)return saveBookmark({mode:'add',item:{name:`${suggestedName(panel).slice(0,48)}, ${t('annot.pageShort')} ${page}`,path:panel.path,page}});
+ for(const item of here)await saveBookmark({mode:'remove',item});
 }
 
 /* ---------- favorito nomeado ---------- */
@@ -187,9 +200,9 @@ function suggestedName(panel){
  return label||'Favorito';
 }
 
-/* O favorito nasce do leitor que pediu (o botão Navegar do painel dele): com
+/* O favorito nasce do leitor que pediu (o menu de marcas dele): com
    dois PDFs abertos, guarda a página do painel CERTO, não a do primeiro. */
-function openBookmarkDialog(panel){
+export function markPageNamed(panel){
  if(!panel?.path){toast(message('pdf.nav.openFirst'));return;}
  const dialog=$('#bookmark-dialog');
  if(!dialog)return;
@@ -203,8 +216,7 @@ async function saveBookmark(payload){
  try{
   const saved=await window.desk.bookmarksSave({...payload,courseId:S.currentCourseId});
   navigationState.bookmarks=Array.isArray(saved)?saved:[];
-  for(const panel of S.panels||[])await refreshPopover(panel);
-  if(payload.mode==='add')toast(message('toast.favoriteSaved'));
+  repaintMarks();
  }catch(err){toast(err.message);}
 }
 
@@ -219,17 +231,15 @@ $('#bookmark-dialog')?.addEventListener('close',event=>{
 });
 
 const navHandlers={
- SaveBookmark:event=>openBookmarkDialog(panelOfNode(event.currentTarget)),
- OpenBookmark:event=>{const button=event.currentTarget;closePopovers();openRef('',Number(button.dataset.page)||1,button.dataset.path||'');},
+ OpenBookmark:event=>{const button=event.currentTarget;openRef('',Number(button.dataset.page)||1,button.dataset.path||'');},
  /* O `data-id` da linha dá a POSIÇÃO na lista da tela; o registro removido é
     que vai pela IPC (a lista é filtrada, então a posição não identifica nada no
     arquivo). */
  RemoveBookmark:event=>{
-  const button=event.currentTarget;
-  const item=(navigationState.bookmarks||[])[Number(button.dataset.id)];
+  const item=(navigationState.bookmarks||[])[Number(event.currentTarget.dataset.id)];
   if(item)saveBookmark({mode:'remove',item});
  },
- OpenOutline:event=>{const button=event.currentTarget;const panel=panelOfNode(button);closePopovers();if(panel)openRef('',Number(button.dataset.page)||1,panel.path||'');}
+ OpenOutline:event=>{const button=event.currentTarget;const panel=panelOfNode(button);if(panel)openRef('',Number(button.dataset.page)||1,panel.path||'');}
 };
 
 /* Clique na citação: o handler delegado fica no `nav-loader.mjs` (estático),
@@ -237,23 +247,6 @@ const navHandlers={
 
 /* Trocar o arquivo pelo select da cabeça do leitor invalida a pilha daquele
    leitor (o curso novo carrega os arquivos dele pelo mesmo select). */
-document.addEventListener('click',event=>{
- const target=event.target;
- if(/** @type {HTMLElement} */ (target)?.closest?.('.pdf-nav-pop')||/** @type {HTMLElement} */ (target)?.closest?.('.pdf-more-pop button.nav'))return;
- /* Clique dentro de um diálogo modal (o do favorito, que nasce do popover)
-    não é clique "fora": o popover de onde ele veio continua aberto. */
- if(/** @type {HTMLElement} */ (target)?.closest?.('dialog'))return;
- closePopovers();
-});
-
-document.addEventListener('keydown',event=>{
- if(event.key==='Escape')closePopovers();
-});
-
 document.addEventListener('change',event=>{
  if(/** @type {HTMLElement} */ (event.target)?.classList?.contains('pdf-select'))clearNavStacks();
 },true);
-
-/* Os leitores nascem a cada matéria; o rótulo do livro entra junto com o chrome
-   (o painel 2 pode estar no slot da área de apoio, mas continua em S.panels). */
-for(const eventName of ['desk-chrome',LANGUAGE_EVENT])window.addEventListener(eventName,()=>{for(const panel of S.panels||[])labelNavButton(panel);});

@@ -202,7 +202,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
     sessions: {
       'ok-1': {
         pdfs: [], sessions: [{path: '/s'}], session: '', sessionStudies: {}, study: {},
-        tabs: null, pdfRotations: {'/b.pdf': 270}, materialFolders: {A: true},
+        tabs: null, pdfRotations: {'/b.pdf': 270}, pdfPapers: null, materialFolders: {A: true},
         studyPlan: {tasks: [{id: 't1', text: '', done: false, pdf: '/x.pdf', page: 1}], notes: '', exams: [], examDismissedOn: ''},
         passivityDismissals: {exercise: {day: 3, raised: false}}, ggbBase64: '',
       },
@@ -233,7 +233,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.equal(estado.releaseNotesSeen, 'v'.repeat(24));
   assert.deepEqual(estado.courseStates.curso1, {
     pdfs: [], sessions: [{path: '/s'}], session: '', sessionStudies: {}, study: {},
-    tabs: null, pdfRotations: {'/b.pdf': 270}, materialFolders: {A: true},
+    tabs: null, pdfRotations: {'/b.pdf': 270}, pdfPapers: null, materialFolders: {A: true},
     studyPlan: PLANO_VAZIO, passivityDismissals: {exercise: {day: 2, raised: false}}, ggbBase64: '',
   });
   assert.equal(estado.composerHeight, 120);
@@ -338,7 +338,7 @@ test('restauro: estado válido do backup fica como está', async () => {
     free: {activeId: 'ok-1', sessions: {'ok-1': {
       pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1}], sessions: [{path: '/s1'}], session: '/s1',
       sessionStudies: {'/s1': {title: 'Aula'}}, study: {title: 'Estudo', xopp: ''},
-      tabs: null, pdfRotations: {'/iso/a.pdf': 90}, materialFolders: {A: true}, studyPlan: PLANO_VAZIO,
+      tabs: null, pdfRotations: {'/iso/a.pdf': 90}, pdfPapers: null, materialFolders: {A: true}, studyPlan: PLANO_VAZIO,
       passivityDismissals: {exercise: {day: 3, raised: true}}, ggbBase64: 'R0dC',
     }}},
     conferirApp: {app: 'Xournal++', key: 'forjada', processId: '42'},
@@ -369,13 +369,13 @@ test('restauro: estado válido do backup fica como está', async () => {
         pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1.25, rotation: 90, scrollX: 1, scrollY: 2, invert: true, minimized: false}],
         sessions: [], session: sessaoOk, sessionStudies: {},
         study: {title: `  ${'T'.repeat(260)}  `, xopp: ` ${XOPP_AUTORIZADO} `},
-        tabs: null, pdfRotations: {'/iso/a.pdf': 180}, materialFolders: {Listas: false}, studyPlan: plano,
+        tabs: null, pdfRotations: {'/iso/a.pdf': 180}, pdfPapers: null, materialFolders: {Listas: false}, studyPlan: plano,
         passivityDismissals: {}, ggbBase64: 'QUJD',
         draft: 'rascunho', theme: 'dark', chatWidth: 480, calcHeight: 320, pdfSplit: .6, referenceVisible: false,
       },
       'curso-1': {
         pdfs: [{path: '/iso/b.pdf'}], sessions: [{path: '/s'}], session: '/s', sessionStudies: {},
-        study: {title: 'B', xopp: ''}, tabs: null, pdfRotations: {'/iso/b.pdf': 270}, materialFolders: {B: false},
+        study: {title: 'B', xopp: ''}, tabs: null, pdfRotations: {'/iso/b.pdf': 270}, pdfPapers: null, materialFolders: {B: false},
         studyPlan: PLANO_VAZIO, passivityDismissals: {}, ggbBase64: '',
       },
     },

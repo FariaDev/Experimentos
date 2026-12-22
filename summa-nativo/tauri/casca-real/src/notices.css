@@ -26,9 +26,6 @@ body:not(.chat-collapsed) #toast{
  display:flex;align-items:center;min-height:48px;background:var(--fg);color:var(--bg);padding:var(--space-3) 20px;border-radius:var(--r-toast);font-size:var(--fs-md);
  max-width:100%;overflow-wrap:anywhere;box-shadow:var(--shadow-pop);text-align:center;
 }
-#quote-btn{
- position:fixed;z-index:9;min-height:var(--ctl);padding:0 14px;border-radius:var(--r-round);font-size:var(--fs-xs);
- background:var(--raised);color:var(--fg);border:0;
- white-space:nowrap;
-}
-#quote-btn:hover{background:var(--selected)}
+/* Trecho selecionado: Citar e, no PDF, Anotar. */
+#quote-pop{position:fixed;right:auto;z-index:9;flex-direction:row;width:auto;min-width:0;padding:4px}
+#quote-pop button{width:auto;height:34px;padding:0 12px 0 8px}
