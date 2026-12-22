@@ -29,6 +29,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
+import {atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -10569,6 +10570,9 @@ void (async () => {
    menos o painel lateral. Fechar a janela solta volta o painel à principal
    (o Rust avisa pelo evento `casca-sidechat-fechou`). */
 const ehLateralSoltado = chamadoraEhLateral;
+const pedirAPrincipal = ehLateralSoltado
+  ? criarPedidosDaLateral({invoke, escutar: escutarEventoTauri})
+  : async () => { throw Error('só a janela solta pede à principal'); };
 
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
@@ -10718,6 +10722,12 @@ if (!ehLateralSoltado) {
     void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
     if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
+  atenderPedidosDaLateral({
+    invoke, escutar: escutarEventoTauri, registrarChamada,
+    acoes: {
+      tutor: ({texto}) => nucleosB7().ajudantes.mandarAoTutor(texto),
+    },
+  });
   escutarEventoTauri('casca-sidechat-fechou', () => {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
@@ -10759,6 +10769,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        idiomas. Roda com o painel no mesmo compasso da pintura. */
     publicarTituloLateralSoltado();
   };
+  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
   document.addEventListener('click', (evento) => {
     const alvo = /** @type {any} */ (evento.target);
     if (!(alvo instanceof Element)) return;

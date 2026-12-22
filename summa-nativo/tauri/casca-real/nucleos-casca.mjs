@@ -78,8 +78,21 @@ async function indexarLivro(bytes, progresso) {
   }
 }
 
+/** "Mandar ao tutor" da janela solta, feito na principal: o que o
+ *  `sendSidechatMessageToMain` da 1.5.3 faz com o texto da resposta.
+ *  @param {string} texto @returns {Promise<boolean>} */
+async function mandarAoTutor(texto) {
+  const [{insertMainDraft}, {t}, {message}, {toast}] = await Promise.all([
+    import('./src/chat/chat-quote.mjs'), import('./src/ui-text.mjs'), import('./src/i18n.mjs'), import('./src/state.mjs'),
+  ]);
+  if (!insertMainDraft(texto, t('sidechat.toMainSource'))) return false;
+  toast(message('sidechat.toMainDone'));
+  return true;
+}
+
 /** @type {any} */
 const ajudantes = {
+  mandarAoTutor,
   ajustarBlocos,
   indiceCorrigido,
   remapearPonto,

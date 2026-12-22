@@ -473,6 +473,47 @@ pub fn casca_sidechat_estado(webview: tauri::Webview, campo: String, valor: serd
         .map_err(|e| format!("casca_sidechat_estado: a janela principal não recebeu {campo}: {e}"))
 }
 
+/// Um pedido da janela solta à principal, que o executa e responde.
+fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Value) -> Result<serde_json::Value, String> {
+    let texto = |campo: &str, maximo: usize| {
+        dados.get(campo).and_then(|v| v.as_str()).is_some_and(|v| !v.trim().is_empty() && v.len() <= maximo)
+    };
+    let aceito = match acao {
+        "tutor" => texto("texto", 1_000_000),
+        _ => false,
+    };
+    if rotulo != ROTULO_LATERAL || !id_de_pedido(id) || !aceito {
+        return Err(format!(
+            "casca_sidechat_pedir: recebido {acao:?} da janela {rotulo:?}; esperado um pedido conhecido, com dados válidos, da janela {ROTULO_LATERAL:?}."
+        ));
+    }
+    Ok(serde_json::json!({"id": id, "acao": acao, "dados": dados}))
+}
+
+fn id_de_pedido(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+#[tauri::command]
+pub fn casca_sidechat_pedir(webview: tauri::Webview, id: String, acao: String, dados: serde_json::Value) -> Result<(), String> {
+    use tauri::Emitter;
+    let pedido = pedido_da_lateral(webview.label(), &id, &acao, dados)?;
+    webview.emit_to("principal", "casca-sidechat-pedido", pedido)
+        .map_err(|e| format!("casca_sidechat_pedir: a janela principal não recebeu {acao}: {e}"))
+}
+
+/// A resposta da principal: sem ela, a lateral trata o pedido como perdido.
+#[tauri::command]
+pub fn casca_sidechat_responder(webview: tauri::Webview, id: String, ok: bool, valor: serde_json::Value) -> Result<(), String> {
+    use tauri::Emitter;
+    crate::remetente::garantir_remetente(&webview, "casca_sidechat_responder")?;
+    if !id_de_pedido(&id) {
+        return Err("casca_sidechat_responder: recebido id de pedido inválido.".into());
+    }
+    webview.emit_to(ROTULO_LATERAL, "casca-sidechat-resposta", serde_json::json!({"id": id, "ok": ok, "valor": valor}))
+        .map_err(|e| format!("casca_sidechat_responder: a janela lateral não recebeu a resposta: {e}"))
+}
+
 /// Rótulo da janela desanexada do chat lateral (o nome fixo fiel).
 pub const ROTULO_LATERAL: &str = "mesa-sidechat";
 
@@ -2310,6 +2351,22 @@ mod testes_janela {
         assert!(mudanca_da_lateral(ROTULO_LATERAL, "sidechatAlwaysOnTop", json!("sim")).is_err());
         assert!(mudanca_da_lateral(ROTULO_LATERAL, "free", json!({})).is_err());
         assert!(mudanca_da_lateral("principal", "sidechatAlwaysOnTop", json!(true)).is_err());
+    }
+
+    #[test]
+    fn pedido_da_lateral_so_passa_com_acao_dados_e_janela_certos() {
+        use serde_json::json;
+        let pedir = |acao: &str, dados| pedido_da_lateral(ROTULO_LATERAL, "a1-2", acao, dados);
+        assert_eq!(
+            pedir("tutor", json!({"texto": "oi"})),
+            Ok(json!({"id": "a1-2", "acao": "tutor", "dados": {"texto": "oi"}}))
+        );
+        assert!(pedir("tutor", json!({"texto": "  "})).is_err());
+        assert!(pedir("tutor", json!({"texto": 3})).is_err());
+        assert!(pedir("tutor", json!({"texto": "x".repeat(1_000_001)})).is_err());
+        assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
+        assert!(pedido_da_lateral("principal", "a1", "tutor", json!({"texto": "oi"})).is_err());
+        assert!(pedido_da_lateral(ROTULO_LATERAL, "a 1", "tutor", json!({"texto": "oi"})).is_err());
     }
 
     #[test]

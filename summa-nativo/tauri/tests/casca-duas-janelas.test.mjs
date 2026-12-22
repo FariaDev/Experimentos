@@ -156,3 +156,28 @@ test('B6 e B7: a lateral não grava o ciclo de estudo nem recupera promoções',
   assert.ok(contar(principal, 'casca_livre_diarios_listar') > 0);
   assert.equal(contar(lateral, 'casca_livre_diarios_listar'), 0);
 });
+
+/** O que a principal responde a um pedido da lateral. @param {Mesa} mesa @param {Janela} principal */
+async function pedirAPrincipal(mesa, principal, /** @type {string} */ acao, /** @type {any} */ dados = null) {
+  await mesa.emitir('casca-sidechat-pedido', {id: `t-${acao}`, acao, dados});
+  const respostas = principal.comandos.filter(([nome, args]) => nome === 'casca_sidechat_responder' && args.id === `t-${acao}`);
+  assert.equal(respostas.length, 1, `uma resposta para ${acao}`);
+  return respostas[0][1];
+}
+
+test('mandar ao tutor: só a principal atende, e responde se escreveu', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'tutor-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'tutor-lateral');
+  const original = ajudantes.mandarAoTutor;
+  /** @type {string[]} */
+  const escritos = [];
+  ajudantes.mandarAoTutor = async (/** @type {string} */ texto) => { escritos.push(texto); return texto !== 'sem campo'; };
+  try {
+    assert.equal((await pedirAPrincipal(mesa, principal, 'tutor', {texto: 'oi'})).ok, true);
+    assert.deepEqual(escritos, ['oi']);
+    principal.comandos.length = 0;
+    assert.equal((await pedirAPrincipal(mesa, principal, 'tutor', {texto: 'sem campo'})).ok, false);
+    assert.equal(contar(lateral, 'casca_sidechat_responder'), 0);
+  } finally { ajudantes.mandarAoTutor = original; }
+});

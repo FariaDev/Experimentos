@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4JoDMQQxqSx7ECVmjz51qpA+wZ/e+I7YQpNNMoSP8pg=' 'wasm-unsafe-eval' 'sha256-4JoDMQQxqSx7ECVmjz51qpA+wZ/e+I7YQpNNMoSP8pg=' 'sha256-4JoDMQQxqSx7ECVmjz51qpA+wZ/e+I7YQpNNMoSP8pg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk=' 'wasm-unsafe-eval' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk=' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -28602,6 +28602,84 @@ function criarLateral(deps) {
 
 
 
+/* A janela solta do chat lateral age na página principal. Na 1.5.3 ela é filha
+   da principal e o mesmo módulo serve as duas; aqui são duas páginas, e o que
+   mexe na principal vai como pedido, que só vale depois da resposta dela. */
+
+const PRAZO_PEDIDO_LATERAL_MS = 8000;
+
+/**
+ * O lado da lateral: manda o pedido e espera a principal responder.
+ * @param {{invoke: (comando: string, args?: any) => Promise<any>, escutar: (canal: string, tratar: (carga: any) => void) => unknown, prazoMs?: number}} deps
+ * @returns {(acao: string, dados?: any) => Promise<any>} rejeita se a principal recusar ou não responder
+ */
+function criarPedidosDaLateral({invoke, escutar, prazoMs = PRAZO_PEDIDO_LATERAL_MS}) {
+  /** @type {Map<string, {resolver: (valor: any) => void, recusar: (erro: Error) => void}>} */
+  const esperando = new Map();
+  let contador = 0;
+  escutar('casca-sidechat-resposta', (resposta) => {
+    const espera = esperando.get(resposta?.id);
+    if (!espera) return;
+    if (resposta.ok === true) espera.resolver(resposta.valor ?? null);
+    else espera.recusar(Error('a janela principal recusou o pedido'));
+  });
+  return (acao, dados = null) => {
+    contador += 1;
+    const id = `${Date.now().toString(36)}-${contador}`;
+    return new Promise((resolver, recusar) => {
+      const relogio = setTimeout(() => recusar(Error('a janela principal não respondeu')), prazoMs);
+      esperando.set(id, {
+        resolver: (valor) => { clearTimeout(relogio); resolver(valor); },
+        recusar: (erro) => { clearTimeout(relogio); recusar(erro); },
+      });
+      invoke('casca_sidechat_pedir', {id, acao, dados}).catch((erro) => esperando.get(id)?.recusar(Error(String(erro))));
+    }).finally(() => esperando.delete(id));
+  };
+}
+
+/**
+ * O lado da principal: faz o que a lateral pediu e responde. `false`, erro ou
+ * ação desconhecida contam como recusa.
+ * @param {{invoke: (comando: string, args?: any) => Promise<any>, escutar: (canal: string, tratar: (carga: any) => void) => unknown,
+ *   acoes: Record<string, (dados: any) => any>, registrarChamada: (canal: string, texto: string) => void}} deps
+ */
+function atenderPedidosDaLateral({invoke, escutar, acoes, registrarChamada}) {
+  escutar('casca-sidechat-pedido', async (pedido) => {
+    const {id, acao, dados} = pedido || {};
+    let ok = false;
+    /** @type {any} */
+    let valor = null;
+    try {
+      if (!Object.hasOwn(acoes, acao)) throw Error('ação desconhecida');
+      valor = await acoes[acao](dados) ?? null;
+      ok = valor !== false;
+    } catch (erro) {
+      valor = null;
+      registrarChamada('sidechatPedido', `${acao}: ${erro}`);
+    }
+    await invoke('casca_sidechat_responder', {id, ok, valor})
+      .catch((erro) => registrarChamada('sidechatPedido', `resposta de ${acao} não saiu: ${erro}`));
+  });
+}
+
+/**
+ * Cliques da janela solta que valem na principal, antes do renderer daqui.
+ * @param {any} evento @param {(acao: string, dados?: any) => Promise<any>} pedir
+ * @param {(canal: string, texto: string) => void} registrarChamada
+ */
+function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
+  const alvo = evento.target;
+  if (typeof alvo?.closest !== 'function') return;
+  const aoTutor = alvo.closest('.sidechat-to-main');
+  if (!aoTutor) return;
+  evento.preventDefault();
+  evento.stopPropagation();
+  const texto = String(aoTutor.closest('.sidechat-msg')?._text || '');
+  if (!texto.trim()) return;
+  /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
+  void pedir('tutor', {texto}).catch((erro) => registrarChamada('sidechatPedido', `tutor: ${erro.message}`));
+}
+
 /* Medição de prévia de atividade na janela (B.8, o `publishPreview` do host
    real): o documento montado roda num iframe oculto pelo protocolo
    `mesa-activity:` (a figura medida roda estática por `srcdoc`, ver
@@ -50923,6 +51001,9 @@ void (async () => {
    menos o painel lateral. Fechar a janela solta volta o painel à principal
    (o Rust avisa pelo evento `casca-sidechat-fechou`). */
 const ehLateralSoltado = chamadoraEhLateral;
+const pedirAPrincipal = ehLateralSoltado
+  ? criarPedidosDaLateral({invoke, escutar: escutarEventoTauri})
+  : async () => { throw Error('só a janela solta pede à principal'); };
 
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
@@ -51072,6 +51153,12 @@ if (!ehLateralSoltado) {
     void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
     if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
+  atenderPedidosDaLateral({
+    invoke, escutar: escutarEventoTauri, registrarChamada,
+    acoes: {
+      tutor: ({texto}) => nucleosB7().ajudantes.mandarAoTutor(texto),
+    },
+  });
   escutarEventoTauri('casca-sidechat-fechou', () => {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
@@ -51113,6 +51200,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        idiomas. Roda com o painel no mesmo compasso da pintura. */
     publicarTituloLateralSoltado();
   };
+  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
   document.addEventListener('click', (evento) => {
     const alvo = /** @type {any} */ (evento.target);
     if (!(alvo instanceof Element)) return;

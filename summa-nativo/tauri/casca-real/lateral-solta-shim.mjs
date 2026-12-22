@@ -1,0 +1,78 @@
+// @ts-check
+/* A janela solta do chat lateral age na página principal. Na 1.5.3 ela é filha
+   da principal e o mesmo módulo serve as duas; aqui são duas páginas, e o que
+   mexe na principal vai como pedido, que só vale depois da resposta dela. */
+
+const PRAZO_PEDIDO_LATERAL_MS = 8000;
+
+/**
+ * O lado da lateral: manda o pedido e espera a principal responder.
+ * @param {{invoke: (comando: string, args?: any) => Promise<any>, escutar: (canal: string, tratar: (carga: any) => void) => unknown, prazoMs?: number}} deps
+ * @returns {(acao: string, dados?: any) => Promise<any>} rejeita se a principal recusar ou não responder
+ */
+export function criarPedidosDaLateral({invoke, escutar, prazoMs = PRAZO_PEDIDO_LATERAL_MS}) {
+  /** @type {Map<string, {resolver: (valor: any) => void, recusar: (erro: Error) => void}>} */
+  const esperando = new Map();
+  let contador = 0;
+  escutar('casca-sidechat-resposta', (resposta) => {
+    const espera = esperando.get(resposta?.id);
+    if (!espera) return;
+    if (resposta.ok === true) espera.resolver(resposta.valor ?? null);
+    else espera.recusar(Error('a janela principal recusou o pedido'));
+  });
+  return (acao, dados = null) => {
+    contador += 1;
+    const id = `${Date.now().toString(36)}-${contador}`;
+    return new Promise((resolver, recusar) => {
+      const relogio = setTimeout(() => recusar(Error('a janela principal não respondeu')), prazoMs);
+      esperando.set(id, {
+        resolver: (valor) => { clearTimeout(relogio); resolver(valor); },
+        recusar: (erro) => { clearTimeout(relogio); recusar(erro); },
+      });
+      invoke('casca_sidechat_pedir', {id, acao, dados}).catch((erro) => esperando.get(id)?.recusar(Error(String(erro))));
+    }).finally(() => esperando.delete(id));
+  };
+}
+
+/**
+ * O lado da principal: faz o que a lateral pediu e responde. `false`, erro ou
+ * ação desconhecida contam como recusa.
+ * @param {{invoke: (comando: string, args?: any) => Promise<any>, escutar: (canal: string, tratar: (carga: any) => void) => unknown,
+ *   acoes: Record<string, (dados: any) => any>, registrarChamada: (canal: string, texto: string) => void}} deps
+ */
+export function atenderPedidosDaLateral({invoke, escutar, acoes, registrarChamada}) {
+  escutar('casca-sidechat-pedido', async (pedido) => {
+    const {id, acao, dados} = pedido || {};
+    let ok = false;
+    /** @type {any} */
+    let valor = null;
+    try {
+      if (!Object.hasOwn(acoes, acao)) throw Error('ação desconhecida');
+      valor = await acoes[acao](dados) ?? null;
+      ok = valor !== false;
+    } catch (erro) {
+      valor = null;
+      registrarChamada('sidechatPedido', `${acao}: ${erro}`);
+    }
+    await invoke('casca_sidechat_responder', {id, ok, valor})
+      .catch((erro) => registrarChamada('sidechatPedido', `resposta de ${acao} não saiu: ${erro}`));
+  });
+}
+
+/**
+ * Cliques da janela solta que valem na principal, antes do renderer daqui.
+ * @param {any} evento @param {(acao: string, dados?: any) => Promise<any>} pedir
+ * @param {(canal: string, texto: string) => void} registrarChamada
+ */
+export function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
+  const alvo = evento.target;
+  if (typeof alvo?.closest !== 'function') return;
+  const aoTutor = alvo.closest('.sidechat-to-main');
+  if (!aoTutor) return;
+  evento.preventDefault();
+  evento.stopPropagation();
+  const texto = String(aoTutor.closest('.sidechat-msg')?._text || '');
+  if (!texto.trim()) return;
+  /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
+  void pedir('tutor', {texto}).catch((erro) => registrarChamada('sidechatPedido', `tutor: ${erro.message}`));
+}
