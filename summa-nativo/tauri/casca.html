@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA=' 'wasm-unsafe-eval' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA=' 'sha256-ImsTTm4W8mBHoaqlCfUWRebFjhugpvvBhNxHOa8PZIA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-h/gOVspQ9UxN0Kku8KgB67GhR2HdE4HZHHsyEKGWdOo=' 'wasm-unsafe-eval' 'sha256-h/gOVspQ9UxN0Kku8KgB67GhR2HdE4HZHHsyEKGWdOo=' 'sha256-h/gOVspQ9UxN0Kku8KgB67GhR2HdE4HZHHsyEKGWdOo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -28525,6 +28525,11 @@ function criarLateral(deps) {
 
   return {
     metodos,
+    /** A conversa principal desta página. @returns {{path: string, courseId: string}} */
+    escopo: () => {
+      const {path, courseId} = deps.sessaoPrincipal();
+      return {path, courseId};
+    },
     /** O que a janela solta copia desta página, já validado aqui. @param {unknown} refs */
     contextoVivo: (refs) => {
       const estudo = deps.estudoAtual();
@@ -28717,6 +28722,37 @@ function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
   if (!texto.trim()) return;
   /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
   void pedir('tutor', {texto}).catch((erro) => registrarChamada('sidechatPedido', `tutor: ${erro.message}`));
+}
+
+/* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
+   do corpo. Aqui vão os que mudam a aparência do painel; `style` e as outras
+   classes são da disposição das colunas, que a lateral não mostra. */
+const CLASSES_DO_PAINEL_LATERAL = ['dense', 'no-goes-line'];
+
+/** @param {Document} doc @returns {{atributos: Record<string, string>, classes: string[]}} */
+function aparenciaDaPagina(doc) {
+  const atributos = [...doc.documentElement.attributes]
+    .filter(({name}) => name === 'lang' || name.startsWith('data-'))
+    .map(({name, value}) => [name, value]);
+  return {
+    atributos: Object.fromEntries(atributos),
+    classes: CLASSES_DO_PAINEL_LATERAL.filter((classe) => doc.body.classList.contains(classe)),
+  };
+}
+
+/**
+ * Deixa a janela solta com a aparência da principal.
+ * @param {Document} doc @param {{atributos: Record<string, string>, classes: string[]}} aparencia
+ * @param {(idioma: string) => void} trocarIdioma
+ */
+function aplicarAparencia(doc, {atributos, classes}, trocarIdioma) {
+  const raiz = doc.documentElement;
+  const atual = aparenciaDaPagina(doc).atributos;
+  const {lang, ...dados} = atributos;
+  for (const [nome, valor] of Object.entries(dados)) if (atual[nome] !== valor) raiz.setAttribute(nome, valor);
+  for (const nome of Object.keys(atual)) if (nome !== 'lang' && !Object.hasOwn(dados, nome)) raiz.removeAttribute(nome);
+  for (const classe of CLASSES_DO_PAINEL_LATERAL) doc.body.classList.toggle(classe, classes.includes(classe));
+  if (lang && lang !== atual.lang) trocarIdioma(lang);
 }
 
 /* Medição de prévia de atividade na janela (B.8, o `publishPreview` do host
@@ -51166,6 +51202,52 @@ async function devolverLateralAPrincipal() {
   catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
   const painel = document.querySelector('#sidechat');
   if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+}
+
+/** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
+function avisarLateralSolta(assunto, dados) {
+  if (estadoEmMemoria.sidechatDetached !== true) return;
+  void invoke('casca_sidechat_avisar', {assunto, dados})
+    .catch((erro) => registrarChamada('sidechatAviso', `${assunto}: ${erro}`));
+}
+
+if (!ehLateralSoltado && typeof window !== 'undefined') {
+  /* Na 1.5.3 a lateral solta segue a conversa aberta na principal. A outra
+     página lê a conversa do disco, então o estado vai para lá antes do aviso. */
+  window.addEventListener?.('desk-conversation-changed', () => {
+    if (estadoEmMemoria.sidechatDetached !== true) return;
+    void gravarEstadoComAviso('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
+  });
+}
+if (!ehLateralSoltado && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let ultimaAparencia = '';
+  const observador = new MutationObserver(() => {
+    if (estadoEmMemoria.sidechatDetached !== true) return;
+    const aparencia = aparenciaDaPagina(document);
+    const chave = JSON.stringify(aparencia);
+    if (chave === ultimaAparencia) return;
+    ultimaAparencia = chave;
+    avisarLateralSolta('aparencia', aparencia);
+  });
+  observador.observe(document.documentElement, {attributes: true});
+  document.addEventListener('DOMContentLoaded', () => observador.observe(document.body, {attributes: true, attributeFilter: ['class']}), {once: true});
+}
+if (ehLateralSoltado) {
+  escutarEventoTauri('casca-sidechat-aviso', (/** @type {any} */ aviso) => {
+    if (aviso?.assunto === 'conversa') {
+      const atual = lateral.escopo();
+      if (aviso.dados.path === atual.path && aviso.dados.courseId === atual.courseId) return;
+      lateral.suspender();
+      /* O rascunho já está no espelho local, por conversa. */
+      setTimeout(() => location.reload(), 0);
+    }
+    if (aviso?.assunto === 'aparencia') {
+      aplicarAparencia(document, aviso.dados, (novo) => {
+        estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
+        void nucleosB7().ajudantes.trocarIdiomaDaPagina(novo);
+      });
+    }
+  });
 }
 
 if (typeof document !== 'undefined') {

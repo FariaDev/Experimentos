@@ -19,6 +19,8 @@ class Mesa {
     this.disco = JSON.stringify(estado);
     /** @type {Record<string, string>} */
     this.estudo = {};
+    /** @type {Record<string, string>} */
+    this.conversas = {};
     /** @type {any[]} */
     this.aCaminho = [];
     /** @type {Janela[]} */
@@ -61,6 +63,8 @@ class Mesa {
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_estudo_ler') return this.estudo[args.nome] ?? null;
       if (comando === 'casca_estudo_gravar') { this.estudo[args.nome] = args.texto; return null; }
+      if (comando === 'casca_conversa_ler') return this.conversas[args.nome] ?? null;
+      if (comando === 'casca_conversa_gravar') { this.conversas[args.nome] = args.texto; return `/tmp/duas-janelas/conversations/${args.nome}`; }
       if (comando === 'casca_livre_diarios_listar') return [];
       if (comando === 'verificar_atualizacao') return {disponivel: false, versao: null, notas: null, versaoAtual: '0.1.0'};
       return undefined;
@@ -180,4 +184,35 @@ test('mandar ao tutor: só a principal atende, e responde se escreveu', async ()
     assert.equal((await pedirAPrincipal(mesa, principal, 'tutor', {texto: 'sem campo'})).ok, false);
     assert.equal(contar(lateral, 'casca_sidechat_responder'), 0);
   } finally { ajudantes.mandarAoTutor = original; }
+});
+
+test('trocar de matéria na principal leva a lateral solta junto, com o estado já no disco', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true});
+  /** @type {Array<() => void>} */
+  const aoTrocar = [];
+  const alvo = /** @type {any} */ (globalThis);
+  alvo.addEventListener = (/** @type {string} */ tipo, /** @type {any} */ fn) => { if (tipo === 'desk-conversation-changed') aoTrocar.push(fn); };
+  try {
+    const principal = await mesa.abrir('principal', 'conversa-principal');
+    const lateral = await mesa.abrir('mesa-sidechat', 'conversa-lateral');
+    let recargas = 0;
+    alvo.location.reload = () => { recargas += 1; };
+    const avisos = () => principal.comandos.filter(([nome]) => nome === 'casca_sidechat_avisar').map(([, args]) => args);
+
+    await principal.usar(() => aoTrocar.forEach((fn) => fn()));
+    await lateral.usar(() => lateral.escutas['casca-sidechat-aviso']?.({payload: avisos().at(-1)}));
+    assert.equal(recargas, 0, 'a mesma conversa não recarrega a lateral');
+
+    await principal.desk.switchCourse('mesa-free');
+    await principal.usar(() => aoTrocar.forEach((fn) => fn()));
+    const aviso = avisos().at(-1);
+    assert.equal(aviso.assunto, 'conversa');
+    assert.equal(aviso.dados.courseId, 'mesa-free');
+    const passos = principal.comandos.map(([nome]) => nome);
+    assert.ok(passos.lastIndexOf('casca_gravar_estado') < passos.lastIndexOf('casca_sidechat_avisar'));
+    assert.equal(mesa.salvo().courseId, 'mesa-free');
+    await lateral.usar(() => lateral.escutas['casca-sidechat-aviso']({payload: aviso}));
+    assert.equal(recargas, 1);
+    assert.equal(contar(lateral, 'casca_sidechat_avisar'), 0);
+  } finally { delete alvo.addEventListener; }
 });

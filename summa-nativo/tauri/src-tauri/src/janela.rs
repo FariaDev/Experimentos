@@ -515,6 +515,37 @@ pub fn casca_sidechat_responder(webview: tauri::Webview, id: String, ok: bool, v
         .map_err(|e| format!("casca_sidechat_responder: a janela lateral não recebeu a resposta: {e}"))
 }
 
+/// O que a principal conta à janela solta: outra conversa aberta ou outra
+/// aparência (atributos do `<html>` e classes do corpo).
+fn aviso_a_lateral(assunto: &str, dados: serde_json::Value) -> Result<serde_json::Value, String> {
+    let curto = |v: &serde_json::Value| v.as_str().is_some_and(|v| v.len() <= 4096);
+    let aceito = match assunto {
+        "conversa" => ["path", "courseId"].iter().all(|campo| dados.get(*campo).is_some_and(curto)),
+        "aparencia" => {
+            dados.get("atributos").and_then(|v| v.as_object()).is_some_and(|atributos| {
+                atributos.len() <= 64
+                    && atributos.iter().all(|(nome, valor)| (nome == "lang" || nome.starts_with("data-")) && curto(valor))
+            }) && dados.get("classes").and_then(|v| v.as_array()).is_some_and(|v| v.len() <= 8 && v.iter().all(curto))
+        }
+        _ => false,
+    };
+    if !aceito {
+        return Err(format!(
+            "casca_sidechat_avisar: recebido {assunto:?}; esperado conversa (path e courseId) ou aparencia (atributos e classes)."
+        ));
+    }
+    Ok(serde_json::json!({"assunto": assunto, "dados": dados}))
+}
+
+#[tauri::command]
+pub fn casca_sidechat_avisar(webview: tauri::Webview, assunto: String, dados: serde_json::Value) -> Result<(), String> {
+    use tauri::Emitter;
+    crate::remetente::garantir_remetente(&webview, "casca_sidechat_avisar")?;
+    let aviso = aviso_a_lateral(&assunto, dados)?;
+    webview.emit_to(ROTULO_LATERAL, "casca-sidechat-aviso", aviso)
+        .map_err(|e| format!("casca_sidechat_avisar: a janela lateral não recebeu {assunto}: {e}"))
+}
+
 /// Rótulo da janela desanexada do chat lateral (o nome fixo fiel).
 pub const ROTULO_LATERAL: &str = "mesa-sidechat";
 
@@ -2370,6 +2401,17 @@ mod testes_janela {
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral("principal", "a1", "tutor", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral(ROTULO_LATERAL, "a 1", "tutor", json!({"texto": "oi"})).is_err());
+    }
+
+    #[test]
+    fn aviso_a_lateral_so_leva_conversa_e_aparencia() {
+        use serde_json::json;
+        assert!(aviso_a_lateral("conversa", json!({"path": "a", "courseId": ""})).is_ok());
+        assert!(aviso_a_lateral("conversa", json!({"path": "a"})).is_err());
+        assert!(aviso_a_lateral("aparencia", json!({"atributos": {"lang": "en", "data-theme": "dark"}, "classes": ["dense"]})).is_ok());
+        assert!(aviso_a_lateral("aparencia", json!({"atributos": {"onclick": "x"}, "classes": []})).is_err());
+        assert!(aviso_a_lateral("aparencia", json!({"atributos": {}, "classes": [1]})).is_err());
+        assert!(aviso_a_lateral("outro", json!({})).is_err());
     }
 
     #[test]

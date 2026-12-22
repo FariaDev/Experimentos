@@ -29,7 +29,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
-import {atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -10696,6 +10696,52 @@ async function devolverLateralAPrincipal() {
   catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
   const painel = document.querySelector('#sidechat');
   if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+}
+
+/** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
+function avisarLateralSolta(assunto, dados) {
+  if (estadoEmMemoria.sidechatDetached !== true) return;
+  void invoke('casca_sidechat_avisar', {assunto, dados})
+    .catch((erro) => registrarChamada('sidechatAviso', `${assunto}: ${erro}`));
+}
+
+if (!ehLateralSoltado && typeof window !== 'undefined') {
+  /* Na 1.5.3 a lateral solta segue a conversa aberta na principal. A outra
+     página lê a conversa do disco, então o estado vai para lá antes do aviso. */
+  window.addEventListener?.('desk-conversation-changed', () => {
+    if (estadoEmMemoria.sidechatDetached !== true) return;
+    void gravarEstadoComAviso('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
+  });
+}
+if (!ehLateralSoltado && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let ultimaAparencia = '';
+  const observador = new MutationObserver(() => {
+    if (estadoEmMemoria.sidechatDetached !== true) return;
+    const aparencia = aparenciaDaPagina(document);
+    const chave = JSON.stringify(aparencia);
+    if (chave === ultimaAparencia) return;
+    ultimaAparencia = chave;
+    avisarLateralSolta('aparencia', aparencia);
+  });
+  observador.observe(document.documentElement, {attributes: true});
+  document.addEventListener('DOMContentLoaded', () => observador.observe(document.body, {attributes: true, attributeFilter: ['class']}), {once: true});
+}
+if (ehLateralSoltado) {
+  escutarEventoTauri('casca-sidechat-aviso', (/** @type {any} */ aviso) => {
+    if (aviso?.assunto === 'conversa') {
+      const atual = lateral.escopo();
+      if (aviso.dados.path === atual.path && aviso.dados.courseId === atual.courseId) return;
+      lateral.suspender();
+      /* O rascunho já está no espelho local, por conversa. */
+      setTimeout(() => location.reload(), 0);
+    }
+    if (aviso?.assunto === 'aparencia') {
+      aplicarAparencia(document, aviso.dados, (novo) => {
+        estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
+        void nucleosB7().ajudantes.trocarIdiomaDaPagina(novo);
+      });
+    }
+  });
 }
 
 if (typeof document !== 'undefined') {

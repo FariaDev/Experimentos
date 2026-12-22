@@ -105,8 +105,15 @@ async function pdfsAbertos() {
     .map((/** @type {any} */ painel) => ({path: painel.path, page: painel.page || 1}));
 }
 
+/** @param {string} idioma */
+async function trocarIdiomaDaPagina(idioma) {
+  const {setUiLanguage} = await import('./src/ui-text.mjs');
+  await setUiLanguage(idioma);
+}
+
 /** @type {any} */
 const ajudantes = {
+  trocarIdiomaDaPagina,
   pdfsAbertos,
   mostrarLateralSalvo,
   mandarAoTutor,

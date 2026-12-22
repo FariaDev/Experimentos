@@ -2760,6 +2760,7 @@ pub fn run() {
             janela::casca_sidechat_estado,
             janela::casca_sidechat_pedir,
             janela::casca_sidechat_responder,
+            janela::casca_sidechat_avisar,
             janela::casca_sidechat_soltar,
             janela::casca_sidechat_focar_webview,
             janela::casca_sidechat_fechar,

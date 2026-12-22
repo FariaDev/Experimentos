@@ -1629,6 +1629,11 @@ export function criarLateral(deps) {
 
   return {
     metodos,
+    /** A conversa principal desta página. @returns {{path: string, courseId: string}} */
+    escopo: () => {
+      const {path, courseId} = deps.sessaoPrincipal();
+      return {path, courseId};
+    },
     /** O que a janela solta copia desta página, já validado aqui. @param {unknown} refs */
     contextoVivo: (refs) => {
       const estudo = deps.estudoAtual();

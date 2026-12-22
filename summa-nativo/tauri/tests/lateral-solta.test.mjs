@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -155,4 +155,38 @@ test('sem resposta da principal, ou com ela em outra conversa, o contexto não �
   const emOutra = async () => ({sessao: 'tutor/ses_2', refs: [], estudo: {title: 'Outra', xopp: ''}});
   await assert.rejects(paginaComLateral(disco, {contextoDaPrincipal: emOutra}).metodos.sidechatContext({id}));
   assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).context.study.title, 'velho');
+});
+
+/** @param {Record<string, string>} atributos @param {string[]} classes */
+function paginaComAparencia(atributos, classes) {
+  const mapa = new Map(Object.entries(atributos));
+  const conjunto = new Set(classes);
+  return /** @type {any} */ ({
+    mapa, conjunto,
+    documentElement: {
+      get attributes() { return [...mapa].map(([name, value]) => ({name, value})); },
+      setAttribute: (/** @type {string} */ nome, /** @type {string} */ valor) => mapa.set(nome, valor),
+      removeAttribute: (/** @type {string} */ nome) => mapa.delete(nome),
+    },
+    body: {classList: {
+      contains: (/** @type {string} */ c) => conjunto.has(c),
+      toggle: (/** @type {string} */ c, /** @type {boolean} */ liga) => { if (liga) conjunto.add(c); else conjunto.delete(c); },
+    }},
+  });
+}
+
+test('tema, acento, densidade e idioma da principal chegam à janela solta', () => {
+  const principal = paginaComAparencia({lang: 'en', 'data-theme': 'dark', style: '--chat:400px'}, ['dense', 'chat-collapsed']);
+  const solta = paginaComAparencia({lang: 'pt-BR', 'data-theme': 'light', 'data-accent': 'blue', style: 'x'}, ['no-goes-line', 'chat-full']);
+  /** @type {string[]} */
+  const idiomas = [];
+  const aplicar = () => aplicarAparencia(solta, JSON.parse(JSON.stringify(aparenciaDaPagina(principal))), (novo) => {
+    idiomas.push(novo);
+    solta.mapa.set('lang', novo);
+  });
+  aplicar();
+  assert.deepEqual(Object.fromEntries(solta.mapa), {lang: 'en', 'data-theme': 'dark', style: 'x'});
+  assert.deepEqual([...solta.conjunto].sort(), ['chat-full', 'dense']);
+  aplicar();
+  assert.deepEqual(idiomas, ['en'], 'o idioma só troca quando muda');
 });

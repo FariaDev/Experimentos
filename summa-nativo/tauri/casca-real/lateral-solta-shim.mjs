@@ -76,3 +76,34 @@ export function tratarCliqueDaLateralSolta(evento, pedir, registrarChamada) {
   /* O aviso de sucesso é da principal, depois de escrever no campo dela. */
   void pedir('tutor', {texto}).catch((erro) => registrarChamada('sidechatPedido', `tutor: ${erro.message}`));
 }
+
+/* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
+   do corpo. Aqui vão os que mudam a aparência do painel; `style` e as outras
+   classes são da disposição das colunas, que a lateral não mostra. */
+const CLASSES_DO_PAINEL_LATERAL = ['dense', 'no-goes-line'];
+
+/** @param {Document} doc @returns {{atributos: Record<string, string>, classes: string[]}} */
+export function aparenciaDaPagina(doc) {
+  const atributos = [...doc.documentElement.attributes]
+    .filter(({name}) => name === 'lang' || name.startsWith('data-'))
+    .map(({name, value}) => [name, value]);
+  return {
+    atributos: Object.fromEntries(atributos),
+    classes: CLASSES_DO_PAINEL_LATERAL.filter((classe) => doc.body.classList.contains(classe)),
+  };
+}
+
+/**
+ * Deixa a janela solta com a aparência da principal.
+ * @param {Document} doc @param {{atributos: Record<string, string>, classes: string[]}} aparencia
+ * @param {(idioma: string) => void} trocarIdioma
+ */
+export function aplicarAparencia(doc, {atributos, classes}, trocarIdioma) {
+  const raiz = doc.documentElement;
+  const atual = aparenciaDaPagina(doc).atributos;
+  const {lang, ...dados} = atributos;
+  for (const [nome, valor] of Object.entries(dados)) if (atual[nome] !== valor) raiz.setAttribute(nome, valor);
+  for (const nome of Object.keys(atual)) if (nome !== 'lang' && !Object.hasOwn(dados, nome)) raiz.removeAttribute(nome);
+  for (const classe of CLASSES_DO_PAINEL_LATERAL) doc.body.classList.toggle(classe, classes.includes(classe));
+  if (lang && lang !== atual.lang) trocarIdioma(lang);
+}
