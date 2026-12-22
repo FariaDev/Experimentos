@@ -33,6 +33,7 @@
     "allow-casca-legado-ler-base64",
     "allow-casca-estudo-ler",
     "allow-casca-estudo-gravar",
+    "allow-casca-cartao-gravar",
     "allow-casca-tutor-subir",
     "allow-casca-tutor-http",
     "allow-casca-tutor-sse-abrir",

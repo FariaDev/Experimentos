@@ -11,6 +11,7 @@ import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
 import {criarMetodosEstudo, sha1Hex} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -26,6 +27,7 @@ function criarMundo() {
   const invoke = async (comando, args = {}) => {
     switch (comando) {
       case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
+      case 'casca_cartao_gravar': return gravarCartaoFake(estudo, args);
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
       /* Fake nomeado da quarentena Rust: renomeia no Map com o carimbo. */
       case 'casca_estudo_quarentenar': {

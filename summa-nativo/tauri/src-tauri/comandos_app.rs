@@ -87,6 +87,7 @@ pub const COMANDOS: &[&str] = &[
     "casca_exportar_chat",
     "casca_estudo_ler",
     "casca_estudo_gravar",
+    "casca_cartao_gravar",
     "casca_estudo_quarentenar",
     "casca_estudo_ocioso",
     "casca_legado_listar",

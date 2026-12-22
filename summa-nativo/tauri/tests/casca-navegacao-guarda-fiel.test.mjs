@@ -15,6 +15,7 @@ import {createHash} from 'node:crypto';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {identidadeBiblioteca} from '../casca-real/biblioteca-shim.mjs';
 import {criarHostRevisao} from '../casca-real/revisao-shim.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
@@ -128,6 +129,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_gravar_estado') { estadoJson = args.estadoJson; return null; }
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
+      if (comando === 'casca_cartao_gravar') return gravarCartaoFake(estudio, args);
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};

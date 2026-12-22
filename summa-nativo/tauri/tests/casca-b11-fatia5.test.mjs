@@ -17,6 +17,7 @@ import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   criarPassividade, diaCivilLocal, limparDispensacoes, limitePassividade, registrarDispensacao,
 } from '../casca-real/passividade-shim.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 /* ---------- espelhos puros ---------- */
 
@@ -173,6 +174,7 @@ function montarLateral(cenario = {}) {
   };
   const invoke = async (comando, args = {}) => {
     if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
+    if (comando === 'casca_cartao_gravar') return gravarCartaoFake(arquivos, args);
     if (comando === 'casca_estudo_gravar') {
       arquivos.set(String(args.nome), String(args.texto));
       return null;

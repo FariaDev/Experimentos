@@ -2791,6 +2791,7 @@ pub fn run() {
             janela::casca_exportar_chat,
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
+            estudo::casca_cartao_gravar,
             estudo::casca_estudo_quarentenar,
             casca_estudo_ocioso,
             legado::casca_legado_listar,

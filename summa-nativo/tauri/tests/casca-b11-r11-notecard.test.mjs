@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 const idZe = (/** @type {number} */ n) => `card-00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -30,6 +31,7 @@ function criarMundo() {
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     switch (comando) {
       case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
+      case 'casca_cartao_gravar': return gravarCartaoFake(estudo, args);
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
       case 'casca_curso_notas_criar': {
         if (notas.has(args.rel)) throw new Error(`NOTA_EXISTE ${args.rel}`);
@@ -175,6 +177,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return estudoBoot.get(args.nome) ?? null;
+    if (comando === 'casca_cartao_gravar') return gravarCartaoFake(estudoBoot, args);
     if (comando === 'casca_estudo_gravar') { estudoBoot.set(args.nome, args.texto); return null; }
     if (comando === 'casca_curso_notas_criar') {
       /* Contrato do Rust (`criar_nota`/`caminho_nota`): rel direto em Notas/,

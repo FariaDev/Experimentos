@@ -1550,10 +1550,6 @@ function criarMetodosCartaoAtividades(deps) {
     return sha256HexTexto(String(sessao || '')).slice(0, 40);
   }
 
-  function storeCartoesVazio() {
-    return {sessions: {}};
-  }
-
   function normalizarEstadoQuiz(bruto) {
     if (!ehObjetoCartao(bruto)) return quizCore.newCard();
     const envio = ehObjetoCartao(bruto.send) ? String(bruto.send.$ || '') : '';
@@ -1604,8 +1600,6 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function lerSessaoCartoes(sessao) {
     const bruto = await lerStoreCartao('cards.json', null);
-    const store = ehObjetoCartao(bruto) && ehObjetoCartao(bruto.sessions) ? bruto : storeCartoesVazio();
-    void store;
     const todos = ehObjetoCartao(bruto) && ehObjetoCartao(bruto.sessions) ? bruto.sessions : {};
     const chave = chaveSessaoCartao(sessao);
     const balde = ehObjetoCartao(todos[chave]) ? todos[chave] : {session: sessao, cards: []};
@@ -1620,15 +1614,15 @@ function criarMetodosCartaoAtividades(deps) {
         });
       }
     }
-    return {todos, chave, cards};
+    return cards;
   }
 
-  async function gravarSessaoCartoes(sessao, todos, cards) {
-    const chave = chaveSessaoCartao(sessao);
-    const cortados = cards.length > MAX_CARTOES ? cards.slice(-MAX_CARTOES) : cards;
-    todos[chave] = {session: sessao, cards: cortados};
-    if (!cortados.length) delete todos[chave];
-    await gravarStoreCartao('cards.json', {sessions: todos});
+  /* As duas janelas têm cartões no mesmo arquivo: quem junta o cartão ao resto
+     é o Rust, para uma não regravar por cima do que a outra acabou de salvar. */
+  async function gravarCartao(sessao, card) {
+    await deps.invoke('casca_cartao_gravar', {
+      chave: chaveSessaoCartao(sessao), sessao, cartao: JSON.stringify(card), maximo: MAX_CARTOES,
+    });
   }
 
   function sessaoCartaoOuErro() {
@@ -1653,12 +1647,6 @@ function criarMetodosCartaoAtividades(deps) {
     return ajudantes.publicCard(card);
   }
 
-  async function substituirCartao(sessao, todos, cards, atualizado) {
-    const lista = cards.map((item) => (item.id === atualizado.id ? atualizado : item));
-    await gravarSessaoCartoes(sessao, todos, lista);
-    return atualizado;
-  }
-
   function exigirCartaoProprio(sessao, cards, id) {
     if (typeof id !== 'string' || !SESSAO_CARTAO_RE.test(id)) {
       throw invalido('id', id, 'card-<uuid>');
@@ -1678,7 +1666,6 @@ function criarMetodosCartaoAtividades(deps) {
     if (bruto.kind === 'quiz') normalizado = ajudantes.normalizeQuiz(bruto.args);
     else if (bruto.kind === 'ask') normalizado = ajudantes.normalizeAsk(bruto.args);
     else throw invalido('kind', bruto.kind, 'quiz|ask');
-    const {todos, cards} = await lerSessaoCartoes(sessao);
     const card = {
       schemaVersion: 1,
       id: `card-${uuid()}`,
@@ -1697,7 +1684,7 @@ function criarMetodosCartaoAtividades(deps) {
         correctValues: normalizado.correctValues,
       } : {questions: normalizado.questions}),
     };
-    await gravarSessaoCartoes(sessao, todos, [...cards, card]);
+    await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
     if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
     return {id: card.id, card: publico};
@@ -1716,12 +1703,11 @@ function criarMetodosCartaoAtividades(deps) {
       throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
     }
     const sessao = sessaoAlvo || sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
     const card = {
       schemaVersion: 1, id: `card-${uuid()}`, kind: 'note', session: sessao, createdAt: agora(),
       state: noteCore.newSuggestion(), title: titulo, content: conteudo,
     };
-    await gravarSessaoCartoes(sessao, todos, [...cards, card]);
+    await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
     if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
     return {id: card.id, card: publico};
@@ -1745,7 +1731,7 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardAnswer(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('resposta', payload, 'object {id, answer}');
     const sessao = sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     const card = exigirCartaoProprio(sessao, cards, payload.id);
     if (card.kind === 'note') return cartaoPublico(card);
     if (card.state.answered || card.state.send?.$ === 'SendState.Sending') return cartaoPublico(card);
@@ -1753,7 +1739,7 @@ function criarMetodosCartaoAtividades(deps) {
     card.answer = answer;
     card.state = quizCore.answerCard(card.state, choice, correct);
     card.draft = {};
-    await substituirCartao(sessao, todos, cards, card);
+    await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
@@ -1762,22 +1748,22 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardDraft(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('rascunho', payload, 'object {id, draft}');
     const sessao = sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     const card = cards.find((item) => item.id === payload.id) || null;
     if (!card) return null;
     if (card.kind === 'note' || card.state.answered || card.state.dismissed) return cartaoPublico(card);
     card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
-    await substituirCartao(sessao, todos, cards, card);
+    await gravarCartao(sessao, card);
     return cartaoPublico(card);
   }
 
   async function cardDismiss(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('cartão', payload, 'object {id}');
     const sessao = sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     const card = exigirCartaoProprio(sessao, cards, payload.id);
     card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
-    await substituirCartao(sessao, todos, cards, card);
+    await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
@@ -1788,7 +1774,7 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardSaveNote(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('nota', payload, 'object {id}');
     const sessao = sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     const card = exigirCartaoProprio(sessao, cards, payload.id);
     if (card.kind !== 'note') throw invalido('id', payload.id, 'card de nota');
     const inicio = noteCore.startSave(card.state);
@@ -1806,7 +1792,7 @@ function criarMetodosCartaoAtividades(deps) {
       card.state = noteCore.confirmSave(card.state);
       card.saved = {title: String(salvo.title || card.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
       delete card.saveError;
-      await substituirCartao(sessao, todos, cards, card);
+      await gravarCartao(sessao, card);
       const publico = cartaoPublico(card);
       emitirCartao({type: 'update', conversationId: sessao, card: publico, saved: true});
       return publico;
@@ -1818,7 +1804,7 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardConclude(payload = {}) {
     const id = typeof payload === 'string' ? payload : payload?.id;
     const sessao = sessaoCartaoOuErro();
-    const {todos, cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     const card = cards.find((item) => item.id === id) || null;
     if (!card) return {ok: false, code: 'missing', card: null};
     const inicio = quizCore.concludeCard(card.state);
@@ -1827,7 +1813,7 @@ function criarMetodosCartaoAtividades(deps) {
     }
     card.state = inicio.card;
     delete card.sendError;
-    await substituirCartao(sessao, todos, cards, card);
+    await gravarCartao(sessao, card);
     emitirCartao({type: 'sending', conversationId: sessao, card: cartaoPublico(card)});
     let resultado;
     try {
@@ -1840,7 +1826,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (resultado?.sent === true) {
       card.state = quizCore.confirmSend(card.state);
       delete card.sendError;
-      await substituirCartao(sessao, todos, cards, card);
+      await gravarCartao(sessao, card);
       const publico = cartaoPublico(card);
       emitirCartao({type: 'update', conversationId: sessao, card: publico, sent: true, streaming: resultado.streaming === true});
       return {ok: true, card: publico, streaming: resultado.streaming === true};
@@ -1849,7 +1835,7 @@ function criarMetodosCartaoAtividades(deps) {
     const erro = resultado?.error || 'Não foi possível enviar o resultado ao tutor.';
     card.state = quizCore.abortSend(card.state, comprovada);
     card.sendError = String(erro);
-    await substituirCartao(sessao, todos, cards, card);
+    await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
     /* card-session.cjs:174: o envio recusado vai ao log fiel em `card`, com o
        erro achatado (nunca o fio cru marcado). */
@@ -1860,7 +1846,7 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function cardList() {
     const sessao = sessaoCartaoOuErro();
-    const {cards} = await lerSessaoCartoes(sessao);
+    const cards = await lerSessaoCartoes(sessao);
     return cards.map(cartaoPublico);
   }
 

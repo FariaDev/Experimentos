@@ -188,6 +188,49 @@ pub fn casca_estudo_gravar(nome: String, texto: String) -> Result<(), String> {
     gravar_estudo(&dir_casca(), &nome, &texto)
 }
 
+/// Troca (pelo `id`) ou acrescenta um cartão na conversa `chave` de `cards.json`,
+/// sem mexer nas outras conversas; passa de `maximo`, saem os mais antigos.
+pub fn gravar_cartao(dir: &Path, chave: &str, sessao: &str, cartao: &str, maximo: usize) -> Result<(), String> {
+    if chave.len() != 40 || !chave.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!(
+            "casca_cartao_gravar: recebido chave {chave:?}; esperado 40 caracteres hexadecimais."
+        ));
+    }
+    let cartao: Value = serde_json::from_str(cartao)
+        .map_err(|e| format!("casca_cartao_gravar: recebido cartão inválido ({e}); esperado objeto JSON."))?;
+    let Some(id) = cartao.get("id").and_then(Value::as_str).map(str::to_string) else {
+        return Err("casca_cartao_gravar: recebido cartão sem id; esperado card-<uuid>.".to_string());
+    };
+    /* Loja ilegível conta como vazia, como na leitura do shim; `gravar_estudo`
+       guarda a cópia dela ou recusa a gravação. */
+    let mut loja = ler_estudo(dir, "cards.json")
+        .ok()
+        .flatten()
+        .and_then(|texto| serde_json::from_str::<Value>(&texto).ok())
+        .filter(|v| v.get("sessions").is_some_and(Value::is_object))
+        .unwrap_or_else(|| serde_json::json!({"sessions": {}}));
+    let conversas = loja["sessions"].as_object_mut().expect("sessions conferido acima");
+    let mut cartoes = match conversas.get_mut(chave).and_then(|c| c.get_mut("cards")).map(Value::take) {
+        Some(Value::Array(lista)) => lista,
+        _ => Vec::new(),
+    };
+    match cartoes.iter_mut().find(|c| c.get("id").and_then(Value::as_str) == Some(&id)) {
+        Some(antigo) => *antigo = cartao,
+        None => cartoes.push(cartao),
+    }
+    let excesso = cartoes.len().saturating_sub(maximo.max(1));
+    cartoes.drain(..excesso);
+    conversas.insert(chave.to_string(), serde_json::json!({"session": sessao, "cards": cartoes}));
+    gravar_estudo(dir, "cards.json", &format!("{loja}\n"))
+}
+
+/// Síncrono de propósito: roda na thread da janela, um por vez, e na ordem em
+/// que o shim pediu (um rascunho antigo não passa na frente da resposta).
+#[tauri::command]
+pub fn casca_cartao_gravar(chave: String, sessao: String, cartao: String, maximo: usize) -> Result<(), String> {
+    gravar_cartao(&dir_casca(), &chave, &sessao, &cartao, maximo)
+}
+
 /// Quarentena de loja corrompida (achado 6/P1 do editor): renomeia
 /// `nome` para `<radical>.corrupt-<carimbo>.json` na mesma pasta, como
 /// o `backupCorrupt` fiel — o conteúdo ilegível fica recuperável à mão
@@ -1947,6 +1990,33 @@ mod testes {
             .expect("cópia do ilegível");
         assert_eq!(std::fs::read_to_string(copia.path()).unwrap(), "{cortado");
         assert_eq!(std::fs::read_to_string(&loja).unwrap(), "{\"sessions\":{}}");
+    }
+
+    #[test]
+    fn cartao_de_uma_janela_nao_apaga_o_da_outra() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        let cartao = |id: &str, r: &str| format!(r#"{{"id":"{id}","answer":"{r}"}}"#);
+        gravar_cartao(tmp.path(), &a, "principal", &cartao("card-1", ""), 200).unwrap();
+        gravar_cartao(tmp.path(), &b, "lateral", &cartao("card-9", "sim"), 200).unwrap();
+        gravar_cartao(tmp.path(), &a, "principal", &cartao("card-2", ""), 200).unwrap();
+        gravar_cartao(tmp.path(), &a, "principal", &cartao("card-1", "x"), 200).unwrap();
+        let ler = || -> Value { serde_json::from_str(&ler_estudo(tmp.path(), "cards.json").unwrap().unwrap()).unwrap() };
+        assert_eq!(
+            ler(),
+            serde_json::json!({"sessions": {
+                a.clone(): {"session": "principal", "cards": [{"id": "card-1", "answer": "x"}, {"id": "card-2", "answer": ""}]},
+                b.clone(): {"session": "lateral", "cards": [{"id": "card-9", "answer": "sim"}]},
+            }})
+        );
+        gravar_cartao(tmp.path(), &a, "principal", &cartao("card-3", ""), 2).unwrap();
+        let ids: Vec<_> = ler()["sessions"][&a]["cards"].as_array().unwrap().iter().map(|c| c["id"].clone()).collect();
+        assert_eq!(ids, ["card-2", "card-3"]);
+        assert!(gravar_cartao(tmp.path(), "../x", "s", &cartao("card-1", ""), 200).is_err());
+        /* Loja fora do formato conta como vazia. */
+        gravar_estudo(tmp.path(), "cards.json", "[]").unwrap();
+        gravar_cartao(tmp.path(), &a, "principal", &cartao("card-4", ""), 200).unwrap();
+        assert_eq!(ler()["sessions"][&a]["cards"][0]["id"], "card-4");
     }
 
     #[test]

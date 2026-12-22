@@ -12,6 +12,7 @@ import zlib from 'node:zlib';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const XML_CADERNO = [
   '<xournal><metadata/><page width="600" height="800">',
@@ -74,6 +75,7 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'casca_caderno_exportar': return {png: 'UE5HLUZPEFRVUkE=', backgroundIgnored: false};
       case 'casca_pdf_resolver': return null;
       case 'casca_estudo_ler': return estudoSrv.get(String(args?.nome || '')) ?? null;
+      case 'casca_cartao_gravar': return gravarCartaoFake(estudoSrv, args);
       case 'casca_estudo_gravar':
         estudoSrv.set(String(args?.nome || ''), String(args?.texto ?? ''));
         return undefined;

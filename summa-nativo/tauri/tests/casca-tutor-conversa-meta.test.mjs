@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
+import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const MODELOS = [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -50,6 +51,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_mesa_mcp_registrar') return {status: 200, connected: true};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
+    if (comando === 'casca_cartao_gravar') return gravarCartaoFake(cena.estudo, args);
     if (comando === 'casca_estudo_gravar') { cena.gravacoes.push(String(args.nome)); cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
     if (comando === 'casca_zen_ao_vivo') return [];

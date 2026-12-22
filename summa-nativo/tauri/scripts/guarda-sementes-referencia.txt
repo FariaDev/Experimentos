@@ -6,7 +6,6 @@
 # arquivo existem nele; no checkout raso do CI a comparação é pulada).
 casca-real/apoio-shim.mjs::gravarLojaSessoes
 casca-real/cartao-atividades-shim.mjs::gravarAtividades
-casca-real/cartao-atividades-shim.mjs::gravarSessaoCartoes
 casca-real/config-shim.mjs::sementeConfig
 casca-real/estudo-shim.mjs::gravarAgendaStore
 casca-real/estudo-shim.mjs::gravarReviewStore
