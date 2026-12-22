@@ -4,7 +4,7 @@ import {tempoMark} from './startup-marks.mjs';
 import {bindPointerDrag} from './pointer-drag.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 import {icon} from '../icons.mjs';
-import {$,S,toast,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,calcHeightPx,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
+import {$,S,toast,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
 import {fillPassivitySetting,passivitySettingDirty,saveSettingsFields} from './settings/passivity-settings.mjs';
@@ -149,12 +149,8 @@ window.desk.onMenuCheck(()=>conferir());
 window.desk.onMenuGeogebra(()=>conferirGeogebra());
 window.desk.onMenuStop(()=>{if(S.busy&&!$('#pi-dialog').open){window.dispatchEvent(new Event('desk-stop'));window.desk.abort(S.sendAttemptId||'').catch(e=>toast(e.message));}});
 window.desk.onMenuChatToggle(()=>toggleChat());
-$('#include-refs').onclick=()=>{S.includeRefs=!S.includeRefs;$('#include-refs').setAttribute('aria-pressed',String(S.includeRefs));updateContextSummary();};
-/* A calculadora é view do Bend (`core/calcview.bend` → `desk/src/calc.mjs`):
-   colapso, ângulo, avaliação, histórico e guia saem de lá; a alça abaixo
-   continua aqui (arrasto/medição são fatos de host). Ela só existe com o painel
-   expandido (o CSS a esconde na linha recolhida): arrastar nunca precisa
-   reabrir a calculadora. */
+/* A calculadora é view do Bend (`core/calcview.bend` → `desk/src/calc.mjs`) e
+   abre por cima da caixa de mensagem. */
 initCalculator();
 initComposerResize({field:composerField(),grip:$('#composer-grip'),column:$('#chat'),save});
 /* Divisor focável anuncia o valor: limites no markup, `now` sincronizado
@@ -162,14 +158,11 @@ initComposerResize({field:composerField(),grip:$('#composer-grip'),column:$('#ch
 const syncDividers=()=>{
  const chat=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));
  if(Number.isFinite(chat))$('#divider')?.setAttribute('aria-valuenow',String(chat));
- $('#calc-divider')?.setAttribute('aria-valuenow',String(Math.round(calcHeightPx())));
 };
 bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,innerWidth-e.clientX))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
-bindPointerDrag($('#calc-divider'),e=>{const side=$('#sidebar').getBoundingClientRect();const height=Math.max(72,Math.min(side.height*0.7,side.bottom-e.clientY));document.documentElement.style.setProperty('--calc',Math.round(height)+'px');syncDividers();},()=>{save();syncDividers();});
-$('#calc-divider').onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){const h=calcHeightPx();document.documentElement.style.setProperty('--calc',Math.max(72,Math.min(700,h+(e.key==='ArrowUp'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
-let chatCollapsed=false,lastChatToggle=0;
+let replying=false,chatCollapsed=false,lastChatToggle=0;
 function setChatCollapsed(value){
  chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
  document.body.classList.toggle('chat-collapsed',chatCollapsed);
@@ -199,8 +192,11 @@ function closePdfSearchLayer(){
  return true;
 }
 $('#chat-restore').onclick=()=>setChatCollapsed(false);
-/* Recolher é item do menu Mais opções do tutor (`#chat-collapse`), no mesmo
-   caminho do atalho ⌘\; o botão de restaurar flutua com o chat recolhido. */
+$('#chat-restore').innerHTML=icon('messageSquare');
+/* Recolhido, a caixa segue sobre a folha; quando a resposta termina, a conversa
+   abre sozinha para a pessoa ler. */
+window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying)setChatCollapsed(false);replying=!!event.detail?.busy;});
+window.addEventListener('desk-ask-pdf',()=>openTutorPdf());
 function typingTarget(el){return el?.closest?.('input,textarea,select')||['INPUT','TEXTAREA','SELECT'].includes(el?.tagName);}
 // Os closers de document (bubble) mudam o DOM antes do handler de window.
 // Congela a decisão em capture para o mesmo Esc nunca fechar e abortar.
@@ -253,7 +249,7 @@ window.addEventListener('keydown',e=>{
   if(/^[1-9]$/.test(e.key)){e.preventDefault();const tab=digitTab(Number(e.key));if(tab)selectTab(tab.dataset.id);return;}
  }
  if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Home'||e.key==='End')&&/** @type {HTMLElement|null} */ (e.target)?.closest?.('#course-tabs')){e.preventDefault();if(e.key==='Home'||e.key==='End')focusEdgeTab(e.key==='End'?'last':'first');else moveTabFocus(e.key==='ArrowDown'?1:-1);return;}
- if(typingTarget(e.target)||e.target===document.getElementById('divider')||e.target===document.getElementById('calc-divider')||(e.target instanceof Element&&(e.target.classList.contains('pdf-divider')||e.target.closest('[role="dialog"],:popover-open'))))return;
+ if(typingTarget(e.target)||e.target===document.getElementById('divider')||(e.target instanceof Element&&(e.target.classList.contains('pdf-divider')||e.target.closest('[role="dialog"],:popover-open'))))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst)return;e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
 });
 initModelPicker({pick:async({provider,id,zenPaid})=>{
@@ -359,7 +355,6 @@ mountFreeModelsBoot({window, toast});mountReviewBoot({desk:window.desk, toast});
 function paintComposerLabels(){
  labelBtn($('#stop'),'square',t('composer.stop'));
  labelBtn($('#send'),'arrowUp');
- labelBtn($('#include-refs'),'book',t('composer.refs'));
  labelBtn($('#attach'),'paperclip',t('composer.attach'));
  labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
 }

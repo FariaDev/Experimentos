@@ -21,13 +21,13 @@ export function pdfGoesList(pdfs = []) {
   const list = Array.isArray(pdfs) ? pdfs : [];
   return list
     .map((pdf) => {
-      const file = String(pdf?.name || '').trim();
+      const file = String(pdf?.name || '').trim().replace(/\.pdf$/i, '');
       if (!file) return '';
       const at = Math.max(0, Math.trunc(Number(pdf?.page) || 0));
-      return at > 0 ? `${file} ${t('session.context.page', {page: at})}` : file;
+      return at > 0 ? `${file}, ${t('session.context.page', {page: at})}` : file;
     })
     .filter(Boolean)
-    .join(', ');
+    .join(' · ');
 }
 
 /**

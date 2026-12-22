@@ -1,6 +1,6 @@
 // @ts-check
 /* Altura do campo do tutor: o fio de cima do composer puxa, as setas andam uma
-   linha e o duplo clique volta às três linhas. As contas (piso, teto e passo)
+   linha e o duplo clique volta às uma linha, que cresce com o texto. As contas (piso, teto e passo)
    são puras, em `composer-height.mjs`; aqui ficam o ponteiro, o teclado e a
    aplicação no campo. A altura lembrada é a mesma do `layoutSnapshot` do
    `state.mjs` (estado de interface, nunca o `config.json`). */
@@ -26,7 +26,7 @@ export function composerHeightFacts(field, column) {
   };
 }
 
-/** Aplica a altura lembrada (ou volta ao padrão de três linhas) no campo.
+/** Aplica a altura lembrada (ou volta ao padrão de uma linha, que cresce com o texto) no campo.
  *  @param {HTMLElement|null} field @param {HTMLElement|null} column @param {number|null|undefined} value
  *  @returns {number} a altura aplicada
  *  @example applyComposerHeight(prompt, chat, 96)
@@ -66,8 +66,7 @@ export function initComposerResize({field, grip, column, save}) {
   };
   const set = (value) => { const applied = applyComposerHeight(field, column, value); syncGrip(); return applied; };
   const reset = () => {
-    const facts = composerHeightFacts(field, column);
-    field.style.height = `${composerHeightForLines(COMPOSER_DEFAULT_LINES, facts.lineHeight)}px`;
+    applyComposerHeight(field, column, null);
     save();
     syncGrip();
   };

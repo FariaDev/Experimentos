@@ -1,0 +1,139 @@
+/* A coluna do tutor (redesenho, fatia 7): cabeçalho, conversa, caixa de
+   mensagem, menus, calculadora e o tutor recolhido. A conversa por dentro
+   (código, tabelas, quiz, passos) continua no tutor-chat.css. */
+
+/* ---------- cabeçalho ---------- */
+#divider{background:transparent}
+:where(#chat) .chat-head{height:46px;border:0;padding:0 10px 0 var(--space-5)}
+#chat .chat-head-actions{margin-right:0}
+#chat .chat-head .icon-btn{width:var(--ctl);height:var(--ctl);border-radius:var(--r-sm);color:var(--muted)}
+#chat .chat-head .icon-btn:hover{color:var(--fg)}
+#chat .chat-head .session-title{height:var(--ctl);margin-left:calc(-1 * var(--space-2));font-size:var(--fs-lg)}
+
+/* ---------- conversa ---------- */
+#messages{padding:14px 22px 20px;scrollbar-width:none}
+#messages::-webkit-scrollbar{display:none}
+.message.user .body{border-radius:var(--r-card);padding:9px 16px;max-width:86%;background:var(--raised)}
+
+/* ---------- estados: desligado, chamando, sem resposta, retomar ---------- */
+#chat .tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]){
+ margin:14px 22px 20px;padding:16px 18px;gap:14px;border-radius:var(--r-card);background:var(--raised);text-align:left;
+}
+/* Conversa vazia: o cartão fica no alto e a caixa, no pé da coluna. */
+#chat:has(>#messages:empty)>.tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]){margin-bottom:auto}
+#chat:has(>.tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]))>#messages:empty{flex:0;min-height:0;padding:0}
+#chat .ts-lead{font-size:var(--fs-xl);font-weight:600;color:var(--fg)}
+#chat .ts-fine{font-size:var(--fs-lg);color:var(--muted)}
+#chat .ts-actions button{height:36px;padding:0 var(--space-5);border-radius:var(--r-sm);font-size:var(--fs-lg)}
+#chat .tutor-state[data-state=off] .ts-primary{background:var(--selected);border-color:transparent;color:var(--fg)}
+#chat .tutor-state[data-state=off] .ts-primary:hover{background:var(--active)}
+
+/* ---------- caixa de mensagem ---------- */
+#composer{padding:0 14px;background:transparent}
+#composer>#composer-box,body:not(.chat-full) #composer>#composer-box{
+ margin:0;padding:var(--space-2);border:1px solid var(--border-strong);border-radius:var(--r-xl);background:var(--raised);box-shadow:none;
+}
+#composer>#composer-box:focus-within{border-color:var(--fg)}
+#composer-box .composer-field{height:auto;min-height:1lh;max-height:none;padding:var(--space-1) 10px 0}
+#composer-box .composer-field:not([style*=height]) .cm-scroller{max-height:8lh}
+#composer-box .composer-actions{gap:2px;padding:var(--space-1) 0 0}
+#composer-box .composer-actions :is(#attach,#calc-open,#chat-restore){width:36px;height:36px;padding:0;justify-content:center;border-radius:var(--r-round)}
+#composer-box .composer-actions #calc-open[aria-expanded=true]{background:var(--selected);color:var(--fg)}
+#composer-box .composer-actions [hidden]{display:none}
+/* O Conferir é a ação da Summa: sempre à vista, na cor da matéria. */
+#composer-box .composer-actions #check{
+ height:36px;margin-left:auto;padding:0 16px 0 13px;gap:var(--space-2);border-radius:var(--r-round);
+ background:var(--subject);color:var(--subject-fg);font-size:var(--fs-lg);font-weight:600;
+}
+#composer-box .composer-actions #check:hover:not(:disabled){background:var(--subject-hover)}
+#composer-box .composer-actions #check:disabled{background:var(--selected);color:var(--muted);opacity:1}
+#composer-box .composer-actions #check .label-full{display:none}
+#composer-box .composer-actions #check .label-short{display:inline}
+#composer-box .composer-actions #check[hidden]~#stop:not([hidden]),
+#composer-box .composer-actions #check[hidden]~#stop[hidden]~#send{margin-left:auto}
+#composer-box .composer-actions :is(#send,#stop){width:36px;height:36px;margin-left:var(--space-1);padding:0;justify-content:center;border-radius:var(--r-round);background:var(--fg);color:var(--bg)}
+#composer-box .composer-actions :is(#send,#stop):hover:not(:disabled){background:var(--fg);opacity:.88}
+
+/* ---------- linha de baixo: Vai junto e modelo ---------- */
+#composer>#composer-foot{height:32px;margin:0;padding:0 12px;gap:12px;justify-content:space-between;position:static}
+#composer-foot>#context-line{flex:0 1 auto;color:var(--muted);font-size:var(--fs-sm)}
+#composer-foot>#context-line:hover,#composer-foot>#context-line[aria-expanded=true]{color:var(--fg)}
+#context-line .goes-line-lead::after{content:":"}
+#composer-foot>.model-indicator{margin-left:auto;padding:0;font-size:var(--fs-sm)}
+#composer-foot>.model-indicator:hover{background:transparent}
+/* O ponto só aparece quando há o que dizer: chamando, com erro ou desligado. */
+#composer-foot #status-dot.online,#composer-foot .mi-caret{display:none}
+
+/* ---------- menus da caixa ---------- */
+.attach-pop,#context-dock,#calculator,#chat .chat-pop{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop)}
+.attach-pop{min-width:262px}
+:is(.attach-pop,.chat-pop) .menu-sep{display:block;height:1px;margin:var(--space-1) var(--space-2);background:var(--border)}
+.attach-pop .menu-group{margin:0;padding:var(--space-1) 10px;font-size:var(--fs-sm);color:var(--muted)}
+.attach-pop button kbd{margin-left:auto;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-size:var(--fs-sm);color:var(--muted)}
+#chat-more-pop button[data-state]::after{content:attr(data-state);margin-left:auto;padding-left:var(--space-5);font-size:var(--fs-sm);color:var(--muted)}
+#chat-more-pop{min-width:268px}
+body:not(.no-goes-line) #chat-more-pop .goes-fallback{display:none}
+#chat #model-pop{width:330px}
+#model-pop :is(#effort-field,.effort-field){background:transparent}
+#context-dock .contract-empty{padding:var(--space-1) 10px}
+
+/* Vai junto: um menu para cima, preso à linha. */
+#context-dock{
+ position:absolute;z-index:12;left:14px;bottom:36px;width:min(312px,calc(100% - 28px));max-height:min(520px,70vh);min-height:0;
+ display:flex;flex-direction:column;overflow:hidden;padding:0;
+}
+#context-dock[hidden]{display:none}
+#context-dock .dock-head,#context-goes{display:none}
+#context-dock:has(.contract-back:not([hidden])) .dock-head{display:flex}
+#context-dock .dock-body{padding:var(--space-2);overflow:auto}
+#context-dock .dock-group{margin:var(--space-2) 10px var(--space-1);font-weight:400;font-size:var(--fs-sm);color:var(--muted)}
+#context-dock .ctx-row{width:100%;padding:var(--space-2) 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;text-align:left}
+#context-dock .ctx-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;height:auto;min-height:44px}
+#context-dock button.ctx-row:hover{background:var(--hover)}
+#context-dock .ctx-name{min-width:0;font-size:var(--fs-lg)}
+#context-dock .ctx-name small{display:block;font-size:var(--fs-sm);color:var(--muted)}
+#context-dock .switch{flex:none;position:relative;box-sizing:border-box;width:var(--toggle-w);height:var(--toggle-h);border:var(--toggle-line) solid var(--muted);border-radius:var(--r-round);transition:background var(--t-fast) var(--ease-out)}
+#context-dock .switch::after{content:"";position:absolute;top:50%;left:var(--toggle-inset);width:var(--toggle-knob);height:var(--toggle-knob);border-radius:var(--r-round);background:var(--muted);transform:translateY(-50%);transition:transform var(--t-fast) var(--ease-out)}
+#context-dock [aria-checked=true] .switch{border-color:var(--fg);background:var(--fg)}
+#context-dock [aria-checked=true] .switch::after{background:var(--bg);transform:translate(var(--toggle-shift),-50%)}
+#context-dock .field-label{margin:var(--space-2) 10px var(--space-1);font-weight:400}
+#context-dock :is(#exercise-title,#pick-xopp){width:calc(100% - 20px);margin:0 10px}
+#context-dock .context-usage{display:block;margin:var(--space-3) 0 0;padding:10px;border:0;border-top:1px solid var(--border);background:transparent}
+#context-dock #context-summarize{height:34px;margin-top:12px;border-color:transparent;background:var(--selected);color:var(--fg)}
+
+/* ---------- calculadora: por cima da caixa ---------- */
+#composer>#calculator{
+ position:absolute;z-index:11;left:14px;bottom:calc(100% + var(--space-2));width:min(320px,calc(100% - 28px));height:auto;min-height:0;max-height:min(520px,60vh);
+ display:flex;flex-direction:column-reverse;overflow:hidden;
+}
+#composer>#calculator:is(.collapsed,[hidden]){display:none}
+#calculator .calc-icon{display:none}
+#calculator #calc-bar{display:flex;align-items:center;gap:var(--space-2);height:auto;padding:var(--space-2) 10px;border:0;border-top:1px solid var(--border);background:transparent}
+#calculator #calc-body{padding:10px}
+#calculator #expression{height:36px;background:var(--hover)}
+
+/* ---------- recolhido: só a caixa, sobre a folha ---------- */
+body.chat-collapsed main{grid-template-columns:minmax(0,1fr) 0 0}
+body.chat-collapsed #divider{visibility:hidden;width:0;overflow:hidden}
+body.chat-collapsed #sidebar{
+ position:fixed;z-index:9;left:calc(50% + var(--side-w) / 2);right:auto;top:auto;bottom:26px;transform:translateX(-50%);
+ width:min(620px,calc(100vw - var(--side-w) - 44px));min-width:0;height:auto;padding:0;border:0;background:transparent;overflow:visible;
+}
+body.chat-collapsed #chat{display:block}
+body.chat-collapsed #chat>:not(#composer){display:none}
+body.chat-collapsed #composer{position:relative;padding:0}
+body.chat-collapsed :is(#composer-grip,#composer-foot){display:none}
+body.chat-collapsed #composer>#composer-box{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
+body.chat-collapsed #composer-box>:is(#attachments,#mention-chips,#piece-ask,.queue-strip){flex:1 0 100%}
+/* A fileira se abre na mesma linha do campo: Mostrar conversa vem antes dele. */
+body.chat-collapsed #composer-box .composer-actions{display:contents}
+body.chat-collapsed #composer-box .composer-actions>*{order:3}
+body.chat-collapsed #composer-box .composer-actions>#chat-restore{order:1}
+body.chat-collapsed #composer-box #composer-field.composer-field{order:2;flex:1;min-width:0;height:auto!important;max-height:120px;padding:0 var(--space-2)}
+body.chat-collapsed #composer-box .composer-actions #check{margin-left:2px}
+body.chat-collapsed .pdf-viewport{padding-bottom:120px}
+
+@media (max-width:1180px){:root{--chat:384px}}
+@media (max-width:900px){
+ body.chat-collapsed #sidebar{width:calc(100vw - var(--side-w) - 20px);bottom:14px}
+}

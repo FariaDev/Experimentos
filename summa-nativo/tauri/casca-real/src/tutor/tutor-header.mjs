@@ -44,8 +44,7 @@ const POPS=[
  {pop:'#model-pop',trigger:'#model-indicator',anchor:true},
  {pop:'#new-session-pop',trigger:'#new-session'},
  {pop:'#chat-more-pop',trigger:'#chat-more'},
- {pop:'#attach-pop',trigger:'#attach'},
- {pop:'#attach-pin-pop',trigger:'#attach'}
+ {pop:'#attach-pop',trigger:'#attach'}
 ];
 const MENUS=['#new-session-pop','#chat-more-pop'];
 
@@ -148,6 +147,7 @@ function orderActions(){
  const ids=[];
  for(let c=boxCore.actionIds();c&&c.$==='Con';c=c.tail)ids.push(String(c.head));
  for(const id of ids){const el=row.querySelector(`#${id}`);if(el)row.append(el);}
+ const restore=row.querySelector('#chat-restore');if(restore)row.prepend(restore);
  /* Botão fora da lista do núcleo entra logo depois do que ele segue (`data-follows`): Foto do celular depois do Anexar (#36). */
  for(const el of row.querySelectorAll('[data-follows]'))row.querySelector(`#${el.dataset.follows}`)?.after(el);
 }
@@ -207,6 +207,27 @@ function newSessionMenu(){
  return sessionMenu;
 }
 
+/* A ordem do redesenho: primeiro o que muda o lugar da conversa, depois o que
+   se faz com a sessão. Os itens do núcleo são os mesmos; Janela pequena e
+   Conversa à parte são do host. Recolher saiu daqui para o cabeçalho, e o
+   Contexto só aparece quando a linha "Vai junto" está escondida. */
+function arrangeMore(pop){
+ const pick=action=>[...pop.children].find(el=>el.id===action||el.dataset.action===action);
+ pop.querySelector('#chat-collapse')?.remove();
+ const items=[...pop.children].filter(el=>el.matches('button'));
+ const full=pick('chat-full'),context=items.find(el=>/context/i.test(el.id));
+ const session=items.filter(el=>el!==full&&el!==context);
+ const mini=miniMenuItem();mini.addEventListener('click',()=>{closeTutorPops();toggleMiniMode();});
+ mini.dataset.state=platformKeyText('⌘⇧M');
+ const apart=document.createElement('button');
+ apart.type='button';apart.id='sidechat-toggle';apart.setAttribute('role','menuitem');
+ apart.innerHTML=`${icon('messageSquare')} <span></span>`;
+ apart.addEventListener('click',()=>toggleSidechat());
+ const line=document.createElement('span');line.className='menu-sep';line.setAttribute('role','separator');
+ if(context)context.classList.add('goes-fallback');
+ pop.replaceChildren(...[full,mini,apart,context,line,...session.reverse()].filter(Boolean));
+ syncSidechatButton();
+}
 function renderMenus(){
  const handlers={
   ExportSession:()=>{closeTutorPops({restoreFocus:true});host.exportSession();},
@@ -220,11 +241,7 @@ function renderMenus(){
  if(morePop){
   renderChildren(morePop,core.moreItems(host.endDayEnabled()),handlers);
   iconize(morePop);
-  /* Modo mini (mini-mode.mjs): o item é da Mesa, fora do núcleo do menu; o
-     clique fecha o menu e liga o modo. Fica logo depois da tela inteira. */
-  const mini=miniMenuItem();mini.addEventListener('click',()=>{closeTutorPops();toggleMiniMode();});
-  const full=morePop.querySelector('#chat-full');
-  if(full)full.after(mini);else morePop.append(mini);
+  arrangeMore(morePop);
  }
  syncMore();
  syncChatFullButton();
@@ -239,6 +256,7 @@ function syncMore(){
   const collapsed=document.body.classList.contains('chat-collapsed');
   collapse.setAttribute('aria-expanded',String(!collapsed));
   collapse.title=platformKeyText(t(collapsed?'more.collapse.show':'more.collapse.hide'));
+  collapse.setAttribute('aria-label',collapse.title);
  }
 }
 
@@ -256,7 +274,9 @@ function syncIndicator(){
  const label=translate(String(link.label||''));
  /* Texto, dica, estado, logo e o aviso sem rede são do `model-chip.mjs`: o
     mesmo ponto de pintura do chip do Livros (#548). */
- paintModelIndicator(button,{online,status:label,model:String(choice.model||''),level:String(choice.level||''),provider:String(choice.provider||''),id:String(choice.id||'')});
+ /* Sem modelo nem esforço escolhidos, o motor decide: o rótulo diz isso inteiro. */
+ const auto=online&&!choice.model&&(!choice.level||choice.level==='default');
+ paintModelIndicator(button,{online,status:label,model:auto?t('indicator.auto'):String(choice.model||''),level:auto?'':String(choice.level||''),provider:String(choice.provider||''),id:String(choice.id||'')});
  fitIndicator();
  /* Sem Modelo nem Esforço (motor sem seletor), o popover explica em vez de
     mostrar lista vazia. */
@@ -290,9 +310,9 @@ function syncChatFullButton(){
 function syncSidechatButton(){
  const button=$('#sidechat-toggle');if(!button)return;
  const open=sidechatOpen();
- button.setAttribute('aria-pressed',String(open));
- button.title=t(open?'sidechat.toggle.close':'sidechat.toggle.open');
- button.setAttribute('aria-label',t(open?'sidechat.toggle.ariaOpen':'sidechat.toggle.aria'));
+ const label=t(open?'sidechat.toggle.close':'sidechat.toggle.open');
+ const text=button.querySelector('span:not(.icon)');if(text)text.textContent=label;
+ button.title=label;
 }
 
 /* ---------- popovers e teclado ---------- */
@@ -364,9 +384,7 @@ function wire(){
    event.preventDefault();if(!isOpen(pop))openPop(pop);focusFirst(pop);
   });
  }
- /* O lateral abre e fecha nos dois modos (#193): na tela inteira ele é o painel
-    da borda direita; ao lado, a área de apoio. */
- $('#sidechat-toggle').addEventListener('click',()=>toggleSidechat());
+ $('#chat-collapse').addEventListener('click',()=>{closeTutorPops();host.toggleTutor();});
  $('#conv-close').addEventListener('click',()=>closeTutorPops({restoreFocus:true}));
  initSessionSwitcher();
  $('#conv-library').addEventListener('click',()=>{closeTutorPops();host.openLibrary();});
@@ -405,7 +423,7 @@ function wire(){
 
 export function initTutorHeader(hostApi){
  host=hostApi;
- labelBtn($('#sidechat-toggle'),'messageSquare');
+ labelBtn($('#chat-collapse'),'panelRightClose');
  labelBtn($('#new-session'),'plus');
  labelBtn($('#chat-more'),'more');
  /* A seta do título é do host (asset do ícone), fora do texto. */
@@ -444,7 +462,7 @@ export function initTutorHeader(hostApi){
  /* A fonte da interface chega depois do primeiro desenho: o degrau medido
     com a fonte de reserva fica velho. */
  document.fonts?.ready.then(()=>fitIndicator());
- for(const id of ['#check','#include-refs','#send','#stop','#phone-photo']){
+ for(const id of ['#check','#send','#stop','#phone-photo']){
   const el=$(id);
   if(el&&typeof MutationObserver==='function')new MutationObserver(()=>fitIndicator()).observe(el,{attributes:true,attributeFilter:['hidden','data-app'],childList:true});
  }

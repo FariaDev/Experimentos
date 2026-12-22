@@ -54,15 +54,13 @@
 .dock-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex:none;height:var(--bar);padding:0 var(--space-3) 0 var(--space-5)}
 
 /* ---------- Divisórias: a linha de 1px basta; a pegada só aparece no hover e no foco ---------- */
-#divider::before,.pdf-divider::before,#calc-divider::before{
+#divider::before,.pdf-divider::before{
  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
  background:transparent;border-radius:var(--r-xs);pointer-events:none;
 }
 #divider::before,.pdf-divider::before{width:3px;height:30px}
-#calc-divider::before{width:30px;height:3px}
 #divider:hover::before,#divider:focus-visible::before,
 .pdf-divider:hover::before,.pdf-divider:focus-visible::before,
-#calc-divider:hover::before,#calc-divider:focus-visible::before{background:var(--muted)}
 
 /* 900x650 e telas apertadas: a área de apoio quebra e os textos longos encolhem. */
 @media(max-width:1000px){
@@ -107,22 +105,7 @@
 body.chat-scroll #chat{overflow-y:auto;overflow-x:hidden}
 body.chat-scroll #messages{flex:1 0 auto;min-height:0;overflow:visible;contain:none}
 
-/* ---------- Contexto encaixado (r2) ----------
-   Encaixe: largura da coluna, no fluxo, abaixo do
-   cabeçalho, sem sombra e sem cantos; só o fio de baixo separa. O conteúdo
-   segue a ordem do mock: o que vai com a mensagem, a questão ativa, o rascunho
-   e o uso do contexto com "Resumir agora" no pé. */
-#context-dock{
- /* Desde #180 o painel divide a coluna com a conversa e encolhe; sem um piso,
-    a conversa longa do 900×650 o esmagava até 1px (ui-smoke). O piso é a
-    cabeça, o "Resumir agora" inteiro e o respiro do corpo: com só uma linha
-    (#39) o botão ficava cortado pelo `dock-body` na janela baixa (#38). */
- position:relative;z-index:auto;display:flex;flex-direction:column;flex:0 1 auto;
- min-height:calc(var(--bar) + var(--ctl) + var(--space-5) + var(--space-hairline));
- width:auto;max-height:70%;overflow:hidden;
- background:var(--bg);border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;padding:0;
-}
-#context-dock[hidden]{display:none}
+/* ---------- Vai junto: o conteúdo do menu (a casca é do tutor.css) ---------- */
 #context-dock .dock-head strong{font-size:var(--fs-lg);line-height:1.3;font-weight:600}
 #context-dock .dock-body{overflow:auto;padding:0 var(--space-5) var(--space-5)}
 #context-dock .dock-group{margin:var(--space-3) 0 var(--space-1);font-size:var(--fs-sm);line-height:1.3;font-weight:600;color:var(--muted)}

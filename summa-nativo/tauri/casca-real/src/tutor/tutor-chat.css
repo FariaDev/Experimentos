@@ -40,7 +40,6 @@
 .session-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .session-title .icon{flex:none;color:var(--faint)}
 .chat-head-actions,.sidechat-head-actions{display:flex;align-items:center;gap:var(--space-1);flex:none;margin-right:calc(var(--bar-end) - var(--pad))}
-#sidechat-toggle[aria-pressed="true"]{background:var(--selected);color:var(--fg-strong)}
 #chat>#ctx-meter,#chat>#auto-compact{display:none}
 /* Menus do cabeçalho (sessão nova e mais opções): mesma forma do `.pdf-more-pop`. */
 .chat-pop{
@@ -117,10 +116,6 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .tutor-state[hidden]{display:none}
 /* Desligado sem retomada: a coluna vazia é do convite. O bloco cresce, o texto
    fica centrado nos dois eixos e o vão entre título, frase e botão é claro. */
-#chat:has(> #tutor-state[data-state=off]:not([hidden])) > #messages:empty{flex:0;min-height:0}
-#chat:has(> #messages:empty) > .tutor-state[data-state=off]:not([hidden]){flex:1;justify-content:center;align-items:center;text-align:center;gap:var(--space-6);padding:var(--space-6)}
-#chat:has(> #messages:empty) > .tutor-state[data-state=off] .ts-text{align-items:center;gap:var(--space-3)}
-#chat:has(> #messages:empty) > .tutor-state[data-state=off] .ts-actions{justify-content:center}
 /* A mensagem do estado não pode ser cortada: sem clamp, quebra dentro da
    coluna, inclusive em largura estreita (ticket de polimento visual). */
 .ts-text{display:flex;flex-direction:column;gap:var(--space-0);min-width:0}

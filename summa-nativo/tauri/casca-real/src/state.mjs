@@ -34,6 +34,7 @@ import {setLegacySession} from './visible-engines-ui.mjs';
 import {loadReleaseNotesSeen,releaseNotesSeen} from './release-notes.mjs';import {loadMaterialFolders,materialFoldersSnapshot} from './material-picker-ui.mjs';import {shortModelName} from './model-picker.mjs';import {renderModelPicker,setModelPickerDisabled,loadModelRecents,modelRecentsSnapshot,loadModelFavorites,modelFavoritesSnapshot,loadModelDefault,modelDefaultSnapshot,loadModelLast,modelLastSnapshot} from './model-picker-ui.mjs';import {renderEffortStrip,setEffortStripDisabled,effortLevelText} from './effort-strip.mjs';import {knownEngine,isNativeEngine,defaultEffort,defaultCapability} from './engine-facts.mjs';
 import {detachConnectFlight,createConnectRunner} from './connect-flight.mjs';
 import {applyDisplayState} from './settings/display-preferences.mjs';import {applyAccessibility,DEFAULT_ACCESSIBILITY} from './settings/accessibility-preferences.mjs';import {paintChoiceStrip} from './settings/choice-strip.mjs';
+import {refGoes,flipRef,clearRefs,chosenChatWidth} from './tutor/tutor-prefs.mjs';
 import {normalizeComposerPins} from './composer/composer-pins.mjs';
 import {loadStudyPlan,studyPlanSnapshot} from './study/study-plan.mjs';
 import {applyComposerHeight} from './composer/composer-resize.mjs';import {composerField,composerText,setComposerText} from './composer/composer-field.mjs';
@@ -255,7 +256,11 @@ export function save(immediate=false){paintComposerSend();layoutSaver.save(immed
    leitor que invalidou o PDF (failReason) também sai: o painel já diz a
    falha e o "Vai junto" não pode continuar prometendo o arquivo quebrado
    (auditoria rodada 4, achado 7). */
-export function refs(){return S.includeRefs?S.panels.filter((p,i)=>p.path&&!p.failReason&&(i===0||formOpen())).map(p=>({path:p.path,page:p.page})):[];}
+export function refs(){return openRefs().filter(ref=>refGoes(ref.path));}
+/** Os PDFs à vista que podem ir com a mensagem, ligados ou não em "Vai junto". @returns {{path: string, page: number}[]} @example openRefs() */
+export function openRefs(){return S.panels.filter((p,i)=>p.path&&!p.failReason&&(i===0||formOpen())).map(p=>({path:p.path,page:p.page}));}
+/** Liga ou desliga um PDF em "Vai junto". @param {string} path @example toggleRef('/a.pdf') */
+export function toggleRef(path){if(S.appConfig.desk?.refsToggle===false)return;flipRef(path);updateContextSummary();}
 /* A linha de baixo do cabeçalho (r2): o PDF e a página que vão com a mensagem,
    mais a questão ativa. O desenho e o painel Contexto moram em
    `context-dock.mjs`; aqui só se pede a repintura nos fatos que mudam. */
@@ -492,7 +497,7 @@ function applyDesk(desk){
     mesmo fato do `desk` normalizado. O `aria-pressed` do toggle continua no
     host: o clique o atualiza sem re-render. */
  const flags={refsToggle:desk?.refsToggle!==false,endDay:desk?.endDay!==false,studyContext:desk?.studyContext!==false,conferir:desk?.conferir!==false};
- if(!flags.refsToggle)S.includeRefs=true;
+ if(!flags.refsToggle)clearRefs();
  /* Os controles vivos do composer/sidebar (botão de referências, contexto de
     estudo, Conferir e o divisor da calculadora) são view do
     `core/deskflags.bend`: a flag vira `hidden` e, sem o botão de referências,
@@ -500,11 +505,9 @@ function applyDesk(desk){
     atributos entram — texto, ícone e handlers são do index.html. O `#end-day`
     saiu daqui: virou item do menu Estudar, decidido pelo `core/tabsview.bend`
     com o fato `endDay` do `menuFactsOf`. */
- const facts={$:'DeskFlags',refsToggle:flags.refsToggle,includeRefs:!!S.includeRefs,studyContext:flags.studyContext,conferir:desk?.conferir!==false,calculator:desk?.calculator!==false};
- applyAttrsOn('#include-refs',deskFlagsCore.includeRefsButton(facts));
+ const facts={$:'DeskFlags',refsToggle:flags.refsToggle,includeRefs:true,studyContext:flags.studyContext,conferir:desk?.conferir!==false,calculator:desk?.calculator!==false};
  applyAttrsOn('#study-context',deskFlagsCore.studyContextRow(facts));
  applyAttrsOn('#check',deskFlagsCore.conferirButton(facts));
- applyAttrsOn('#calc-divider',deskFlagsCore.calcDivider(facts));
  /* Itens do texto da ajuda: a decisão (`hidden`) vem do Bend (dialogsview). */
  applyHelpFlags(flags);
  /* A visibilidade da calculadora é decisão do `core/calcview.bend`; o render
@@ -542,7 +545,7 @@ function applyCourseData(data){
  applyTheme(data.state.theme);
  applyAccent(data.state.accent);applyDisplayState(S,data.state);S.a11y=applyAccessibility(data.state.a11y);
  S.composerPins=normalizeComposerPins(data.state.composerPins);S.composerAlong=data.state.composerAlong!==false;
- window.dispatchEvent(new Event('desk-composer-pins'));
+ window.dispatchEvent(new Event('desk-composer-along'));
  loadModelRecents(data.state.modelRecents);loadModelFavorites(data.state.modelFavorites);loadModelDefault(data.state.modelDefault);loadModelLast(data.state.modelLast);loadReleaseNotesSeen(data.state.releaseNotesSeen);
  // Esconder o recurso não apaga a questão nem o arquivo associado.
  applyStudy(data.state.study);
@@ -616,7 +619,9 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  await Promise.all(loads);tempoMark('summa:loadcourse-pdfs-done',String(data?.courseId||''));
  if(loadGeneration!==courseLoadGeneration)return false;
  updateContextSummary();
- document.documentElement.style.setProperty('--chat',(data.state.chatWidth||390)+'px');
+ const chatWidth=chosenChatWidth(data.state.chatWidth);
+ if(chatWidth===null)document.documentElement.style.removeProperty('--chat');
+ else document.documentElement.style.setProperty('--chat',chatWidth+'px');
  document.documentElement.style.setProperty('--calc',(data.state.calcHeight||220)+'px');
  applyComposerHeight(composerField(),$('#chat'),data.state.composerHeight);
  window.dispatchEvent(new CustomEvent('desk-layout-ready',{detail:{layout:data.state.viewLayout??null}}));

@@ -1,15 +1,17 @@
 // @ts-check
-import {$,S,toast,save,conferirAppName,paintComposerSend} from '../state.mjs';
+import {$,S,toast,save,paintComposerSend} from '../state.mjs';
 import {t,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
-import {closeTutorPops,fitIndicator} from '../tutor/tutor-header.mjs';
+import {closeTutorPops} from '../tutor/tutor-header.mjs';
+import {askTool,canAskTool} from '../composer/mentions.mjs';
+import {openConferirSettings} from '../conferir.mjs';
+import {platformKeyText} from '../platform-key-text.mjs';
 import attachview from '../generated/attachview.core.js';
 import attachCore from '../generated/attachments.core.js';
 import {MAX_CHAT_PDFS} from './chat-pdf.mjs';
 import {isPdfFile} from '../pdf/pdf-drop.mjs';
 import {renderChildren,patchTree} from '../view-host.mjs';
 import {addAttachmentPreviews,bendList} from './chat-assets.mjs';
-import {PIN_IDS,PIN_LIMIT,normalizeComposerPins,toggleComposerPin} from '../composer/composer-pins.mjs';
 import {imageFacts} from '../attach-image-facts.mjs';
 import {editAttachment,editFacts} from './image-edit.mjs';
 import {appendTutorNotebookCards,tutorNotebookCount,onTutorNotebooksChange,onTutorNotebooksPersist,clearTutorNotebooks,restoreTutorNotebooks,tutorNotebooksForSave} from '../tutor/tutor-notebooks.mjs';
@@ -206,9 +208,9 @@ export function restoreAttachments(pending){
    (depois do handler de eventos do composer): o chat chama esta função. */
 /* ---------- menu Anexar (#90) ---------- */
 
-/* Anexar deixou de abrir o seletor nativo direto: abre um menu com imagem/PDF,
-   foto do celular e a captura do Conferir. Só a fileira fica com quatro
-   controles; os três jeitos de anexar continuam a um clique. */
+/* O clipe junta o que entra na mensagem (imagem, PDF, foto do celular), o que
+   se pede ao tutor e a escolha da janela do Conferir. O Conferir em si fica à
+   vista, na fileira. */
 const attachPop=()=>$('#attach-pop');
 function attachMenuOpen(){const pop=attachPop();return !!pop&&!pop.hidden;}
 function attachItems(){return [...(attachPop()?.querySelectorAll('button[role="menuitem"]')||[])].filter(el=>!el.hidden&&!el.disabled);}
@@ -234,136 +236,44 @@ function openAttachMenu(){
  if(!pop)return;
  closeTutorPops();
  closeAttachMenu();
+ $('#ask-graph').hidden=!canAskTool('geogebra');
+ $('#ask-activity').hidden=!canAskTool('atividade');
+ $('#check-window').hidden=!!$('#check')?.hidden;
  pop.hidden=false;
  $('#attach')?.setAttribute('aria-expanded','true');
  placeAttachMenu();
  attachItems()[0]?.focus();
 }
-/* ---------- fixos no composer (#99) ---------- */
-
-/* O clique direito no Anexar abre a escolha de fixos; Shift+F10 e a tecla Menu
-   fazem o mesmo pelo teclado. Até duas ações saem do menu e ficam na fileira,
-   com ícone e nome acessível; o resto continua no menu do clipe. */
-const attachPinPop=()=>$('#attach-pin-pop');
-function attachPinOpen(){const pop=attachPinPop();return !!pop&&!pop.hidden;}
-function attachPinItems(){return [...(attachPinPop()?.querySelectorAll('button[data-pin-action]')||[])].filter(el=>!el.hidden);}
-function pinActionFor(id){return document.getElementById(id);}
-/** Nome da ação fixável, o mesmo do menu Anexar (também nas Configurações). @param {string} id @returns {string} @example composerPinLabel('check') */
-export function composerPinLabel(id){return pinLabel(id);}
-function pinLabel(id){
- if(id==='attach-file')return t('composer.attachFile');
- if(id==='phone-photo')return t('phone.button');
- return t('check.label',{app:conferirAppName()});
-}
-function orderAttachMenu(){
- const pop=attachPop();
- if(!pop)return;
- for(const id of PIN_IDS){
-  const el=pinActionFor(id);
-  if(el&&el.parentElement===pop)pop.append(el);
- }
-}
-function paintAttachPinLabels(){
- for(const item of attachPinPop()?.querySelectorAll('button[data-pin-action]')||[]){
-  const id=item.dataset.pinAction;
-  if(PIN_IDS.some(pin=>pin===id))item.textContent=pinLabel(id);
-  /* Ação desligada (config ou recurso ausente) não ocupa vaga de fixo (#99). */
-  item.hidden=!!pinActionFor(id)?.hidden&&!normalizeComposerPins(S.composerPins).includes(id);
- }
- paintAttachPinState();
-}
-function paintAttachPinState(){
- const pins=normalizeComposerPins(S.composerPins);
- for(const item of attachPinItems()){
-  const id=item.dataset.pinAction;
-  const pinned=pins.includes(id);
-  item.setAttribute('aria-checked',String(pinned));
-  item.setAttribute('aria-label',t(pinned?'composer.pins.unpin':'composer.pins.pin',{name:pinLabel(id)}));
- }
-}
-function applyComposerPins(){
- const row=$('#composer-box .composer-actions');
- if(!row)return;
- const pins=normalizeComposerPins(S.composerPins);
- let anchor=$('#attach');
- for(const id of PIN_IDS){
-  const node=pinActionFor(id);
-  if(!node)continue;
-  if(pins.includes(id)){
-   anchor?.after(node);
-   anchor=node;
-   node.dataset.pinned='true';
-   node.removeAttribute('role');
-  }else{
-   node.removeAttribute('data-pinned');
-   node.setAttribute('role','menuitem');
-   if(node.parentElement!==attachPop())attachPop()?.append(node);
-  }
- }
- orderAttachMenu();
- paintAttachPinState();
- fitIndicator();
-}
-function togglePin(id){
- const result=toggleComposerPin(S.composerPins,id);
- if(result.refused){toast(t('composer.pins.limit',{max:PIN_LIMIT}));return;}
- if(!result.changed)return;
- S.composerPins=result.pins;
- applyComposerPins();
- save(true);
-}
-function placeAttachPinMenu(){
- const pop=attachPinPop(),button=$('#attach');
- if(!pop||pop.hidden||!button)return;
- const host=pop.offsetParent||pop.parentElement;
- if(!host)return;
- const box=host.getBoundingClientRect(),at=button.getBoundingClientRect();
- pop.style.bottom=`${Math.round(box.bottom-at.top+4)}px`;
- pop.style.left=`${Math.max(8,Math.round(at.left-box.left))}px`;
-}
-/** @param {{restoreFocus?: boolean}} [options] */
-function closeAttachPinMenu({restoreFocus=false}={}){
- if(!attachPinOpen())return;
- const hadFocus=attachPinPop().contains(document.activeElement);
- attachPinPop().hidden=true;
- $('#attach')?.setAttribute('aria-expanded','false');
- if(restoreFocus&&hadFocus)$('#attach')?.focus();
-}
-function openAttachPinMenu(){
- const pop=attachPinPop();
- if(!pop)return;
- closeTutorPops();
- closeAttachMenu();
- paintAttachPinLabels();
- pop.hidden=false;
- $('#attach')?.setAttribute('aria-expanded','true');
- placeAttachPinMenu();
- attachPinItems()[0]?.focus();
-}
+/* [id, ícone, chave do texto, atalho] na ordem do menu; a foto do celular é do `phone-photo.mjs`. */
+const ATTACH_ITEMS=[
+ ['attach-file','image','composer.attachFile','⌘V'],
+ ['ask-pdf','filePen','composer.ask.pdf',''],
+ ['ask-graph','graph','composer.ask.graph',''],
+ ['ask-activity','pencil','composer.ask.activity',''],
+ ['check-window','scan','composer.checkWindow','']
+];
 function paintAttachLabels(){
- const file=$('#attach-file');
- if(file){
-  file.innerHTML=`${icon('image')} <span>${t('composer.attachFile')}</span>`;
-  file.setAttribute('aria-label',t('composer.attachFile'));
-  file.title=t('composer.attachFile');
+ for(const [id,glyph,key,kbd] of ATTACH_ITEMS){
+  const item=$(`#${id}`);if(!item)continue;
+  const label=t(key);
+  item.innerHTML=`${icon(glyph)} <span>${label}</span>${kbd?`<kbd>${platformKeyText(kbd)}</kbd>`:''}`;
+  item.setAttribute('aria-label',label);
  }
 }
 function initAttachMenu(){
  $('#attach')?.addEventListener('click',()=>{
-  closeAttachPinMenu();
   if(attachMenuOpen())closeAttachMenu({restoreFocus:true});else openAttachMenu();
  });
- $('#attach')?.addEventListener('contextmenu',event=>{
-  event.preventDefault();
-  if(attachPinOpen())closeAttachPinMenu({restoreFocus:true});else openAttachPinMenu();
- });
  $('#attach')?.addEventListener('keydown',event=>{
-  if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();openAttachPinMenu();return;}
   if(event.key==='ArrowDown'){event.preventDefault();openAttachMenu();}
  });
  $('#attach-file')?.addEventListener('click',()=>{closeAttachMenu();$('#attach-input')?.click();});
  /* A captura do Conferir e a Foto do celular fecham o menu antes de agir. */
  $('#check')?.addEventListener('click',()=>closeAttachMenu());
+ $('#ask-pdf')?.addEventListener('click',()=>{closeAttachMenu();window.dispatchEvent(new Event('desk-ask-pdf'));});
+ $('#ask-graph')?.addEventListener('click',()=>{closeAttachMenu();askTool('geogebra');});
+ $('#ask-activity')?.addEventListener('click',()=>{closeAttachMenu();askTool('atividade');});
+ $('#check-window')?.addEventListener('click',()=>{closeAttachMenu();openConferirSettings();});
  $('#phone-photo')?.addEventListener('click',()=>closeAttachMenu());
  attachPop()?.addEventListener('keydown',event=>{
   const items=attachItems();
@@ -376,38 +286,17 @@ function initAttachMenu(){
   const next=event.key==='Home'?0:event.key==='End'?items.length-1:(at+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
   items[next]?.focus();
  });
- attachPinPop()?.addEventListener('click',event=>{
-  const item=event.target?.closest?.('[data-pin-action]');
-  if(item)togglePin(item.dataset.pinAction);
- });
- attachPinPop()?.addEventListener('keydown',event=>{
-  const items=attachPinItems();
-  if(!items.length)return;
-  const at=items.indexOf(document.activeElement);
-  if(event.key==='Escape'){event.preventDefault();closeAttachPinMenu({restoreFocus:true});return;}
-  if(event.key==='Tab'){closeAttachPinMenu();return;}
-  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
-  event.preventDefault();
-  const next=event.key==='Home'?0:event.key==='End'?items.length-1:(at+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
-  items[next]?.focus();
- });
  document.addEventListener('click',event=>{
   if(!attachMenuOpen())return;
   if(/** @type {HTMLElement} */ (event.target)?.closest?.('#attach-pop, #attach'))return;
   closeAttachMenu();
  });
- document.addEventListener('click',event=>{
-  if(!attachPinOpen())return;
-  if(/** @type {HTMLElement} */ (event.target)?.closest?.('#attach-pin-pop, #attach'))return;
-  closeAttachPinMenu();
- });
- window.addEventListener('resize',()=>{if(attachMenuOpen())placeAttachMenu();if(attachPinOpen())placeAttachPinMenu();});
- window.addEventListener(LANGUAGE_EVENT,()=>{paintAttachLabels();paintAttachPinLabels();relabelAttachments();});
+ window.addEventListener('resize',()=>{if(attachMenuOpen())placeAttachMenu();});
+ window.addEventListener(LANGUAGE_EVENT,()=>{paintAttachLabels();relabelAttachments();});
  paintAttachLabels();
 }
 
 export function installAttachmentListeners(){
- window.addEventListener('desk-composer-pins',applyComposerPins);
  initAttachMenu();
  $('#attach-input').onchange=()=>{addAttachments($('#attach-input').files);$('#attach-input').value='';};
  document.addEventListener('paste',e=>{

@@ -1,5 +1,6 @@
 // @ts-check
-import {$,S,refs,studySnapshot,supportsCapability} from './state.mjs';
+import {$,S,refs,openRefs,toggleRef,studySnapshot,supportsCapability} from './state.mjs';
+import {refGoes} from './tutor/tutor-prefs.mjs';
 import {t} from './ui-text.mjs';
 import {icon} from '../icons.mjs';
 import {sessionContextLine,pdfGoesList} from './session-context.mjs';
@@ -10,14 +11,11 @@ import {createExamContextNotice} from './study/exam-context-notice.mjs';
 import {roundLocked} from './study/no-hints-round.mjs';
 import {openReviewToday} from './header-tabs.mjs';
 
-/* Painel Contexto encaixado (r2, "Cabeçalho e Contexto"): a linha de baixo do
-   cabeçalho abre, no fluxo da coluna e logo abaixo do cabeçalho, um painel
-   encaixado. A sanfona dentro de Mais opções saiu. O conteúdo é o
-   que vai com a mensagem (PDF e página; captura do Conferir), a questão ativa,
-   o rascunho .xopp e o uso do contexto com "Resumir agora". A matéria e a
-   contagem de referências saíram da linha (a aba e o nome do PDF já dizem).
-   Os nós vivos `#exercise-title`, `#pick-xopp`, `#ctx-meter` e `#study-context`
-   vêm do `index.html`; este módulo só os leva para o painel. */
+/* "Vai junto": a linha embaixo da caixa de mensagem diz o que acompanha a
+   próxima mensagem e abre um menu para cima, com um interruptor por PDF, a
+   questão, o rascunho .xopp, o que orienta o tutor e a memória da sessão com
+   Resumir. Os nós vivos `#exercise-title`, `#pick-xopp`, `#ctx-meter` e
+   `#study-context` vêm do `index.html`; este módulo só os leva para o menu. */
 
 const NOTE_PDF='context.pdfNote';
 const NOTE_CAPTURE='context.captureNote';
@@ -25,7 +23,7 @@ const NOTE_CAPTURE='context.captureNote';
 /** @typedef {{icon: string, name: string, note: string}} GoesItem */
 /** @typedef {{name: string, origin: 'course'|'vault'|'default', text: string}} TutorContractFile */
 
-/** @type {null | {line: HTMLButtonElement, summary: HTMLElement, lead: HTMLElement, edit: HTMLElement, dock: HTMLElement, title: HTMLElement, close: HTMLButtonElement, group: HTMLElement, items: HTMLElement, contractGroup: HTMLElement, contractItems: HTMLElement, contractList: HTMLElement, contractRead: HTMLElement, contractOrigin: HTMLElement, contractText: HTMLElement, contractBack: HTMLButtonElement, contractBackLabel: HTMLElement, contractReading: boolean, contractFile: TutorContractFile | null, contractReturn: HTMLElement | null, questionLabel: HTMLLabelElement, draftLabel: HTMLLabelElement, usageText: HTMLElement, summarize: HTMLButtonElement, returnFocus: HTMLElement | null}} */
+/** @type {null | {line: HTMLButtonElement, summary: HTMLElement, lead: HTMLElement, dock: HTMLElement, title: HTMLElement, close: HTMLButtonElement, group: HTMLElement, items: HTMLElement, contractGroup: HTMLElement, contractItems: HTMLElement, contractList: HTMLElement, contractRead: HTMLElement, contractOrigin: HTMLElement, contractText: HTMLElement, contractBack: HTMLButtonElement, contractBackLabel: HTMLElement, contractReading: boolean, contractFile: TutorContractFile | null, contractReturn: HTMLElement | null, questionLabel: HTMLLabelElement, draftLabel: HTMLLabelElement, usageText: HTMLElement, summarize: HTMLButtonElement, returnFocus: HTMLElement | null}} */
 let ui=null;
 /** @type {ReturnType<typeof createContextNotice> | undefined} */
 let notice;
@@ -99,9 +97,9 @@ function paintLine(){
  const text=roundLocked()?t('exam.round.noHints'):sessionContextLine({pdfs:goesPdfs(),exercise:goesExercise()});
  ui.summary.textContent=text;
  ui.lead.textContent=t('context.along');
- ui.edit.textContent=t('context.edit');
- ui.line.hidden=!text;
- ui.line.title=text;
+ if(!text)ui.summary.textContent=t('context.nothing');
+ ui.line.hidden=false;
+ ui.line.title=ui.summary.textContent||'';
 }
 window.addEventListener('desk-round-changed',paintLine);
 
@@ -114,10 +112,30 @@ function goesRow(item){
  return row;
 }
 
+/* Um PDF à vista: o interruptor decide se ele vai; o nome não muda de lugar. */
+function pdfRow(ref){
+ const on=refGoes(ref.path);
+ const row=document.createElement('button');
+ row.type='button';row.className='ctx-row ctx-switch';row.dataset.path=ref.path;
+ row.setAttribute('role','switch');row.setAttribute('aria-checked',String(on));
+ row.disabled=S.appConfig.desk?.refsToggle===false;
+ const copy=document.createElement('span');copy.className='ctx-name';copy.textContent=fileName(ref.path);
+ const page=Math.max(0,Number(ref.page)||0);
+ const note=document.createElement('small');note.textContent=page?t('session.context.page',{page}):t(NOTE_PDF);
+ const knob=document.createElement('span');knob.className='switch';knob.setAttribute('aria-hidden','true');
+ copy.append(note);row.append(copy,knob);
+ row.addEventListener('click',()=>{
+  toggleRef(ref.path);
+  /* A repintura troca os nós: o foco volta ao mesmo PDF. */
+  [...(ui?.items.querySelectorAll('.ctx-switch')||[])].map(el=>/** @type {HTMLElement} */ (el)).find(el=>el.dataset.path===ref.path)?.focus();
+ });
+ return row;
+}
+
 function paintItems(){
  if(!ui)return;
- const items=contextGoesItems({pdfs:goesPdfs(),capture:captureGoes()});
- ui.items.replaceChildren(...items.map(goesRow));
+ const items=[...openRefs().map(pdfRow),...contextGoesItems({capture:captureGoes()}).map(goesRow)];
+ ui.items.replaceChildren(...items);
  ui.items.hidden=!items.length;
  ui.group.hidden=!items.length;
 }
@@ -207,7 +225,6 @@ function paintContract(){
   ui.contractItems.replaceChildren(...(files.length?files.map(contractRow):[contractEmpty()]));
   contractRendered=contract.signature;
   if(ui.contractReading)resetContractRead();
-  keepDockAtTop();
  }
  if(ui.contractReading){
   const current=ui.contractFile&&files.find(file=>file.name===ui.contractFile?.name&&file.origin===ui.contractFile?.origin);
@@ -308,19 +325,7 @@ export function syncContextDock(){
 /** Diz se o painel está aberto. @returns {boolean} */
 export function contextDockOpen(){return !!ui&&!ui.dock.hidden;}
 
-function focusDock(){ui?.close.focus();}
-
-/* O painel nasce colado ao cabeçalho, mas o conteúdo novo pode ligar o modo de
-   rolagem da coluna; se a conversa já estava no fim, o topo do painel ficaria
-   sob o cabeçalho sticky. Depois do layout, devolve a coluna ao topo quando o
-   painel está aberto. */
-function keepDockAtTop(){
- const chat=$('#chat');
- if(!chat)return;
- const reset=()=>{if(contextDockOpen()&&chat.scrollTop)chat.scrollTop=0;};
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(reset));
- else reset();
-}
+function focusDock(){(ui?.items.querySelector('button')||ui?.close)?.focus();}
 
 /** Fecha o painel; com `restoreFocus`, devolve o foco a quem o abriu (a linha
  *  do cabeçalho ou o botão Mais opções, quando veio do menu).
@@ -353,7 +358,6 @@ export function openContextDock({focusReturn=null,focus=false}={}){
   exams.refresh();
  }
  void loadContract({force:true});
- keepDockAtTop();
  if(focus)focusDock();
 }
 
@@ -365,10 +369,7 @@ function toggleContextDock(options={}){
  else openContextDock(options);
 }
 
-/* "Vai junto" (Mesa afinada, carbon-r3): a linha mora logo abaixo da caixa de
-   mensagem, perto do Enviar, como o CONTEXT.md define. "Editar" abre o mesmo
-   painel Contexto, no alto da coluna. No composer Campo o modelo fica na mesma
-   linha, à direita e fora da caixa (`#composer-foot`). */
+/* A linha embaixo da caixa: o "Vai junto" à esquerda e o modelo à direita. */
 function buildLine(){
  const box=$('#composer-box');
  if(!box)return null;
@@ -377,19 +378,18 @@ function buildLine(){
  line.setAttribute('aria-controls','context-dock');line.setAttribute('aria-expanded','false');line.hidden=true;
  const lead=document.createElement('span');lead.className='goes-line-lead';
  const summary=document.createElement('span');summary.id='context-summary';
- const edit=document.createElement('span');edit.className='goes-line-edit';
- line.append(lead,summary,edit);
+ line.append(lead,summary);
  const foot=document.createElement('div');
  foot.id='composer-foot';foot.className='composer-foot';
  foot.append(line);
  const model=$('#model-indicator');
  if(model)foot.append(model);
  box.after(foot);
- return {line,summary,lead,edit};
+ return {line,summary,lead};
 }
 
 function buildDock(){
- const top=$('#chat .chat-top');
+ const top=$('#composer-foot');
  const study=$('#study-context');
  const pick=$('#pick-xopp');
  const exercise=$('#exercise-title');
@@ -434,7 +434,7 @@ function buildDock(){
  list.append(group,items,notice.node,contractGroup,contractItems,study,usage);
  body.append(list,contractRead);
  dock.append(head,body);
- top.after(dock);
+ top.append(dock);
  return {dock,title,contractBack:back,contractBackLabel:backLabel,close,group,items,contractGroup,contractItems,contractList:list,contractRead,contractOrigin,contractText,questionLabel,draftLabel,usageText,summarize};
 }
 
@@ -449,6 +449,15 @@ function wire(){
  for(const event of ['desk-study-plan-changed','desk-review-summary','focus']){
   window.addEventListener(event,()=>{if(contextDockOpen())exams.refresh();});
  }
+ /* Clique fora fecha, como nos outros menus. A falha ao salvar fica à vista até
+    a gravação dar certo ou a pessoa fechar. */
+ document.addEventListener('click',event=>{
+  if(!ui||!contextDockOpen()||deskSaveStuck)return;
+  const path=event.composedPath();
+  if(path.includes(ui.dock)||path.includes(ui.line))return;
+  if(path.some(node=>node instanceof Element&&(node.matches('[role=dialog],dialog,#chat-more-pop'))))return;
+  closeContextDock();
+ });
  document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing||event.key!=='Escape'||!contextDockOpen())return;
   event.preventDefault();event.stopPropagation();closeContextDock({restoreFocus:true});

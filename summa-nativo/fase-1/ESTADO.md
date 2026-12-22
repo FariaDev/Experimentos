@@ -6501,3 +6501,14 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Trecho selecionado:** Citar e, no PDF, Anotar.
 - **PDF escuro (nº 31):** sem escolha, o papel segue o tema. A escolha fica em `pdfPapers` (`{caminho: 'dark' | 'light'}`), por matéria e por sessão Livre; escolher o mesmo que o tema já dá apaga a exceção. `invert: true` da 1.5.3 migra para `dark`. `invert: false` não migra: ela o gravava sempre, então o estado não diz se foi escolha.
 - **Barra de rolagem:** `overlay-scrollbar.mjs` desenha por cima e não reserva largura. Saíram o `--gutter` e os 10 px do Linux no `.pdf-viewport`.
+
+### 22/12 — Redesenho, fatia 7: o tutor (sem merge)
+
+- **Cabeçalho:** título com a lista de sessões, +, ⋯ e recolher. No ⋯: Tela cheia, Janela pequena, Conversa à parte (`#sidechat-toggle`), Exportar e Encerrar. "Contexto" só aparece ali quando a linha "Vai junto" está escondida nas Configurações.
+- **Caixa:** clipe, calculadora, Conferir e Enviar. Começa em uma linha e cresce com o texto; a altura já salva continua valendo. O clipe ganhou "Pedir ao tutor" (PDF, gráfico, atividade) e "Conferir outra janela".
+- **Saíram:** as ações fixas (o `composerPins` já gravado continua no arquivo) e o botão Referências. No lugar dele, "Vai junto" tem um interruptor por PDF, em memória. O rascunho .xopp não tem interruptor: só se escolhe o arquivo.
+- **Calculadora:** abre por cima da caixa, com o mesmo `calculatorCollapsed`. Saíram a barra do pé e a alça; `calcHeight` continua salvo, sem efeito.
+- **Recolhido:** a caixa fica sobre a folha e a conversa abre quando a resposta termina.
+- **Largura:** 432 px, ou 384 até 1180 px. O 390 que a 1.5.3 gravava sozinha não conta como escolha.
+- **Folhas:** o visual novo está em `tutor/tutor.css`.
+- **Rolagem:** `mensagens-rolagem-shim` fica. Em conversa longa com fórmulas, a primeira subida ainda ajusta a posição em até uns 100 px.

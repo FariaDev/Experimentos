@@ -94,6 +94,22 @@
    "overlay-scrollbar.mjs",
    "pdf/pdf-papers.mjs",
    "reader-status-fit.mjs"
+  ],
+  "7 tutor": [
+   "calc-float.mjs",
+   "calc.mjs",
+   "chat/chat-attachments.mjs",
+   "composer/composer-height.mjs",
+   "composer/composer-resize.mjs",
+   "composer/mentions.mjs",
+   "context-dock.mjs",
+   "layout-presets.mjs",
+   "mini-mode.css",
+   "session-context.mjs",
+   "settings/composer-settings.mjs",
+   "tutor/tutor-header.mjs",
+   "tutor/tutor-prefs.mjs",
+   "tutor/tutor.css"
   ]
  }
 }

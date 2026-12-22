@@ -225,7 +225,7 @@ export function captureViewLayout() {
   if (!surface) return null;
   const minimized = surface.readMinimized?.();
   return {
-    chatWidth: clampNat(finite(surface.readChatWidth()) ?? 390, 300, 700),
+    chatWidth: clampNat(finite(surface.readChatWidth()) ?? 432, 300, 700),
     calcHeight: clampNat(finite(surface.readCalcHeight()) ?? 220, 72, 900),
     pdfSplit: clampSplit(finite(surface.readPdfSplit()) ?? 0.5),
     chatCollapsed: surface.readChatCollapsed() === true,

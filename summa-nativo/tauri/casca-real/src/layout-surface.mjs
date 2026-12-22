@@ -28,7 +28,7 @@ export function initLayoutSurface({readChatCollapsed, setChatCollapsed}) {
     panelCount: () => S.panels.length,
     calculatorEnabled: () => S.appConfig.desk?.calculator !== false,
     referenceFacts: () => ({two: true, tabIsForm: supportState.tab === 'form', open: !!supportState.open}),
-    readChatWidth: () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')) || 390,
+    readChatWidth: () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')) || 432,
     readCalcHeight: () => calcHeightPx(),
     readPdfSplit: () => pdfSplitValue(),
     readChatCollapsed,

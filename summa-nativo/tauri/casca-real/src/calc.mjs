@@ -2,11 +2,11 @@
 import calcCore from './generated/calcview.core.js';
 import {calculate} from '../calculator.mjs';
 import {icon} from '../icons.mjs';
-import {$,S,toast,save,calcHeightPx} from './state.mjs';
+import {$,S,toast,save} from './state.mjs';
 import {preserveFocus,renderChildren} from './view-host.mjs';
 import {text,currentLanguage} from './ui-text.mjs';
 import {localizeDecimal} from './i18n.mjs';
-import {initCalcFloat} from './calc-float.mjs';
+import {initCalcFloat,syncCalcButton} from './calc-float.mjs';
 
 /* Calculadora da Mesa (ticket #16): recolhida é UMA linha de `--bar` no pé da
    coluna do tutor (campo, resultado e unidade) e calcula ali mesmo; o controle
@@ -88,7 +88,7 @@ function injectIcons(){
  const lead=section.querySelector('.calc-icon');
  if(lead)lead.innerHTML=icon('calculator');
  const toggle=section.querySelector('#calc-toggle');
- if(toggle)toggle.innerHTML=icon(state.collapsed?'chevronUp':'chevronDown');
+ if(toggle)toggle.innerHTML=icon('close');
 }
 
 function renderResult(){
@@ -120,6 +120,7 @@ function render(){
  applySection(node);
  preserveFocus(section,()=>renderChildren(section,node.kids,handlers));
  injectIcons();
+ syncCalcButton(visible,!state.collapsed);
 }
 
 /* Troca de idioma (#41): o texto da view volta pelo `retranslateTree`; aqui refaz os números (vírgula ou ponto decimal). */
@@ -127,45 +128,15 @@ export function relabelCalculator(){
  if(section)render();
 }
 
-export function fitCalculator(){
- if(!section||state.collapsed||section.hidden)return false;
- const bar=section.querySelector('#calc-bar'),body=section.querySelector('#calc-body'),side=$('#sidebar');
- if(!bar||!body||!side)return false;
- const need=Math.ceil(bar.offsetHeight+body.scrollHeight);
- if(need<=calcHeightPx())return false;
- const cap=Math.floor(side.getBoundingClientRect().height*0.7);
- document.documentElement.style.setProperty('--calc',Math.max(72,Math.min(need,cap))+'px');
- return true;
-}
-/* "Como usar" aberto e fechado (#42): abrir cresce o painel até o conteúdo;
-   fechar devolve a altura de antes — a menos que a pessoa tenha arrastado a
-   alça nesse meio-tempo (aí a altura é a dela). */
-let beforeGuide=null;
-function guideToggled(open){
- if(open){
-  /* Re-render com o guia aberto (ângulo, colapso) dispara `toggle` de novo:
-     sem crescer, a altura de antes já guardada continua valendo. */
-  const before=calcHeightPx();
-  if(!fitCalculator())return false;
-  beforeGuide={before:beforeGuide?.before??before,grown:calcHeightPx()};
-  return true;
- }
- const back=beforeGuide;beforeGuide=null;
- if(!back||calcHeightPx()!==back.grown)return false;
- document.documentElement.style.setProperty('--calc',back.before+'px');
- return true;
-}
+/* O painel cresce com o conteúdo (CSS); não há altura para ajustar. */
+export function fitCalculator(){return false;}
 
 /* Chamado pelo `main.mjs` quando o DOM já está montado. */
 export function initCalculator(){
  section=$('#calculator');
  if(!section)return false;
- initCalcFloat();
+ initCalcFloat({toggle:()=>handlers.ToggleCalc(),isOpen:()=>!state.collapsed});
  render();
- /* `toggle` do <details> não borbulha: escuta na captura. */
- section.addEventListener('toggle',event=>{
-  if(event.target?.id==='calc-guide'&&guideToggled(event.target.open))save();
- },true);
  return true;
 }
 
@@ -179,6 +150,7 @@ const handlers={
   state.collapsed=!state.collapsed;
   render();
   fitCalculator();
+  if(!state.collapsed)$('#expression')?.focus();
   /* Estado de interface lembrado entre aberturas: grava já, sem esperar o
      próximo save do estudo. */
   save(true);

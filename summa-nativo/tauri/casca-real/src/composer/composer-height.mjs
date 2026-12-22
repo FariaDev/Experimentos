@@ -4,8 +4,8 @@
    O campo rola por dentro, então a altura é uma escolha do aluno e não do
    conteúdo (o mesmo molde do #123, agora ajustável). */
 
-export const COMPOSER_DEFAULT_LINES = 3;
-export const COMPOSER_MIN_LINES = 2;
+export const COMPOSER_DEFAULT_LINES = 1;
+export const COMPOSER_MIN_LINES = 1;
 
 /** Altura de `lines` linhas do campo, em px inteiros.
  *  @param {number} lines @param {number} lineHeight

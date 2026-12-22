@@ -66,6 +66,11 @@ function addChip(id){
  renderChips();
 }
 
+/** O motor atual oferece a ferramenta? @param {string} id @example canAskTool('geogebra') */
+export function canAskTool(id){return offeredTools().some(tool=>tool.id===id);}
+/** Pede a ferramenta pelo clipe: o mesmo chip do `@`. @param {string} id @example askTool('atividade') */
+export function askTool(id){if(canAskTool(id))addChip(id);field?.focus();}
+
 const CHIP_HANDLERS={
  remove(event){
   const id=String(event.currentTarget?.dataset?.key||'');

@@ -2,61 +2,53 @@
 import {icon} from '../icons.mjs';
 import {t,LANGUAGE_EVENT} from './ui-text.mjs';
 
-/* Tutor recolhido (pedido do Lucas, 2026-12-04): a coluna inteira sai, os
-   leitores ganham a largura e a calculadora vira um botão no canto, ao lado
-   do "‹ tutor". O botão abre a mesma calculadora num painel flutuante acima
-   dele (o CSS mora em readers.css); reabrir o tutor devolve a calculadora ao
-   pé da coluna. */
+/* O botão da calculadora, na fileira da caixa de mensagem. Aberta, ela fica por
+   cima da caixa até a pessoa fechar (botão, × ou Esc); fechada, some. Aberta ou
+   fechada é o mesmo `calculatorCollapsed` da 1.5.3. */
 
-/** @returns {void} */
-function paint(button) {
-  const label = t(document.body.classList.contains('calc-float') ? 'calc.floatHide' : 'calc.floatShow');
-  button.setAttribute('aria-label', label);
-  button.title = label;
-  button.setAttribute('aria-expanded', String(document.body.classList.contains('calc-float')));
-}
+const button=()=>/** @type {HTMLButtonElement|null} */ (document.getElementById('calc-open'));
+let shown=false;
 
-/** O botão fica à esquerda do "‹ tutor", com o mesmo respiro do canto. */
-function place(button) {
-  const restore = document.getElementById('chat-restore');
-  if (!restore || restore.hidden) return;
-  const gap = 6;
-  button.style.right = `${Math.round(innerWidth - restore.getBoundingClientRect().left + gap)}px`;
+function paint(){
+ const node=button();
+ if(!node)return;
+ const label=t(shown?'calc.floatHide':'calc.floatShow');
+ node.setAttribute('aria-label',label);
+ node.title=label;
+ node.setAttribute('aria-expanded',String(shown));
 }
 
 /**
- * Cria o botão da calculadora flutuante. Idempotente.
- * @returns {void}
- * @example initCalcFloat();
+ * Espelha no botão se a calculadora existe (Configurações) e se está aberta.
+ * @param {boolean} visible @param {boolean} open @returns {void}
+ * @example syncCalcButton(true,false)
  */
-export function initCalcFloat() {
-  if (document.getElementById('calc-float')) return;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'calc-float';
-  button.setAttribute('aria-controls', 'calculator');
-  button.innerHTML = icon('calculator');
-  document.getElementById('chat-restore')?.before(button);
-  const toggle = (open) => {
-    document.body.classList.toggle('calc-float', open);
-    paint(button);
-    if (open) document.getElementById('expression')?.focus();
-  };
-  button.addEventListener('click', () => toggle(!document.body.classList.contains('calc-float')));
-  /* Esc no painel fecha e devolve o foco ao botão. */
-  document.getElementById('calculator')?.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !document.body.classList.contains('chat-collapsed') || !document.body.classList.contains('calc-float')) return;
-    event.preventDefault();
-    event.stopPropagation();
-    toggle(false);
-    button.focus();
-  });
-  /* O tutor voltou: o painel some com a classe (a calculadora volta à coluna). */
-  new MutationObserver(() => {
-    if (!document.body.classList.contains('chat-collapsed') && document.body.classList.contains('calc-float')) toggle(false);
-    requestAnimationFrame(() => place(button));
-  }).observe(document.body, {attributes: true, attributeFilter: ['class']});
-  window.addEventListener('resize', () => place(button));
-  window.addEventListener(LANGUAGE_EVENT, () => {paint(button); requestAnimationFrame(() => place(button));});
-  paint(button);
+export function syncCalcButton(visible,open){
+ shown=visible&&open;
+ const node=button();
+ if(node)node.hidden=!visible;
+ paint();
+}
+
+/**
+ * Liga o botão e o Esc do painel.
+ * @param {{toggle: () => void, isOpen: () => boolean}} deps @returns {void}
+ * @example initCalcFloat({toggle,isOpen})
+ */
+export function initCalcFloat({toggle,isOpen}){
+ const node=button();
+ /* `state.mjs` remonta a calculadora quando a configuração muda: liga uma vez só. */
+ if(!node||node.dataset.ready)return;
+ node.dataset.ready='1';
+ node.innerHTML=icon('calculator');
+ node.addEventListener('click',toggle);
+ document.getElementById('calculator')?.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!isOpen())return;
+  event.preventDefault();
+  event.stopPropagation();
+  toggle();
+  node.focus();
+ });
+ window.addEventListener(LANGUAGE_EVENT,paint);
+ paint();
 }

@@ -113,7 +113,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 /* 240px é o mínimo de um leitor com a barra única (material legível, último
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
-.pdf-panel.pinned{flex:0 0 clamp(240px,calc(var(--pdf-left,50%) - 5px),calc(100% - var(--pdf-other,250px)))}
+.pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - 5px),calc(var(--pdf-left,50%) - 5px),max(50% - 5px,100% - var(--pdf-other,250px)))}
 /* Painel ativo (#42): uma regra só para a coluna do tutor e o chat lateral.
    O painel onde está o foco (alvo das setas, do campo de mensagem) ganha o
    contorno de foco por dentro — nenhum deles tem borda própria para trocar
@@ -226,30 +226,6 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 #divider{cursor:col-resize;background:var(--border);width:1px;position:relative;z-index:5}
 #divider:after{content:"";position:absolute;left:-3px;top:0;bottom:0;width:7px}
 #divider:hover,#divider:focus-visible{background:var(--muted)}
-/* Tutor recolhido (pedido do Lucas, 2026-12-04): a coluna inteira sai e os
-   leitores ficam com a largura. A calculadora vira o botão do canto
-   (calc-float.mjs) e, aberta, um painel acima dele, com a mesma árvore. */
-body.chat-collapsed main{grid-template-columns:minmax(0,1fr) 0 0}
-body.chat-collapsed #divider{visibility:hidden;width:0;overflow:hidden}
-body.chat-collapsed #chat,body.chat-collapsed #calc-divider{display:none}
-/* O #calculator é fixo: o recorte da coluna vazia não o atinge. */
-body.chat-collapsed #sidebar{overflow:hidden;min-width:0;width:0;padding:0;border:0}
-body.chat-collapsed:not(.calc-float) #calculator{display:none}
-body.chat-collapsed #calculator{
- position:fixed;z-index:9;right:var(--pad);bottom:calc(var(--pad) + 34px);width:min(340px,calc(100vw - 2 * var(--pad)));
- height:auto;max-height:min(70vh,520px);overflow:hidden;
- background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);box-shadow:var(--shadow-pop);
-}
-body.chat-collapsed #calculator.collapsed #calc-bar{border-top:0}
-body.chat-collapsed #calculator:not(.collapsed){height:min(70vh,420px)}
-#calc-float{display:none}
-body.chat-collapsed #calc-float{
- position:fixed;z-index:9;bottom:var(--pad);right:calc(var(--pad) + 72px);display:inline-flex;align-items:center;justify-content:center;
- width:28px;height:28px;padding:0;border-radius:var(--r-sm);
- background:var(--surface);color:var(--muted);border:1px solid var(--border-strong);
-}
-body.chat-collapsed #calc-float:hover,body.calc-float #calc-float{background:var(--hover);color:var(--fg)}
-body.chat-collapsed #calc-float .icon{width:15px;height:15px}
 /* Chat na tela inteira (#98, #192): a área de referências sai de vista
    (display:none, sem recriar painéis) e a coluna do tutor fica sozinha. A
    coluna ocupa a janela e o scroller `#messages` vai até a borda direita, como
@@ -272,7 +248,7 @@ body.chat-full #chat{width:100%;max-width:none;margin:0}
    com a barra de rolagem clássica à direita: sem a calha esquerda, o desconto
    da barra empurrava a bolha ~15px para a esquerda (#192). */
 body.chat-full #messages{scrollbar-gutter:stable both-edges}
-body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,#composer,#calc-divider,#calculator){
+body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,#composer){
  width:100%;max-width:calc(var(--reading-column) + 2 * var(--space-5));margin-inline:auto;
 }
 body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
@@ -292,13 +268,6 @@ body.chat-full.sidechat-panel #sidechat{
 body.chat-full.sidechat-panel.sidechat-docked #sidebar{padding-right:17.5rem;box-sizing:border-box}
 /* Com o tutor recolhido sobra a coluna da calculadora: o botão de reabrir
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */
-#chat-restore{
- position:fixed;right:var(--pad);bottom:var(--pad);z-index:9;
- padding:var(--space-1) 9px;border-radius:var(--r-round);font-size:var(--fs-xs);
- background:var(--raised);color:var(--fg);border:0;
- white-space:nowrap;
-}
-#chat-restore:hover{background:var(--hover)}
 /* Mesa afinada (carbon-r3, A): o cabeçalho do leitor lê como "rótulo e
    arquivo" num bloco só. O arquivo pesa mais que o rótulo, e o número da página
    fica numa pastilha, para se ler como o campo que ele vira no clique. */
