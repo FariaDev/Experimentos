@@ -105,6 +105,18 @@ export function repassarAvisosDaLateral(faixa, pedir, registrarChamada) {
   }).observe(faixa, {childList: true});
 }
 
+/**
+ * Deixa só o painel à vista. A prévia de imagem fica: é um diálogo modal, e
+ * escondido ele travaria a janela.
+ * @param {any} painel filho do corpo da página
+ */
+export function esconderForaDoPainel(painel) {
+  for (const irmao of [...painel.parentElement.children]) {
+    if (irmao === painel || irmao.id === 'image-dialog' || !irmao.style) continue;
+    if (irmao.style.display !== 'none') irmao.style.display = 'none';
+  }
+}
+
 /** Cartão de pergunta, a única ferramenta que nasce no lateral. @param {any} pedido */
 const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind !== 'note';
 

@@ -29,7 +29,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
-import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -10851,9 +10851,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     if (!painel) return;
     if (painel.parentElement !== document.body) document.body.appendChild(painel);
     if (painel.hidden) painel.hidden = false;
-    for (const irmao of [...document.body.children]) {
-      if (irmao !== painel && irmao instanceof HTMLElement && irmao.style.display !== 'none') irmao.style.display = 'none';
-    }
+    esconderForaDoPainel(painel);
     /* B.11 fatia 8 (DECISÃO nº 25): nesta janela dedicada o renderer nunca
        marca detached — isDetachedSidechat lê a janela window.open fiel,
        que o WKWebView não cria — então paintDetachButton esconde o pino,

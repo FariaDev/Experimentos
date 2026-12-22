@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -245,4 +245,13 @@ test('o turno de um lateral criado na janela solta não cai na conversa principa
   assert.equal(daPrincipal('ses_1'), true);
   principal.retomar();
   assert.equal(daPrincipal('ses_nova'), true);
+});
+
+test('a janela solta mostra o painel e a prévia de imagem, e esconde o resto', () => {
+  const no = (/** @type {string} */ id) => ({id, style: {display: ''}});
+  const nos = ['main', 'sidechat', 'image-dialog', 'toast'].map(no);
+  const painel = /** @type {any} */ (nos[1]);
+  painel.parentElement = {children: nos};
+  esconderForaDoPainel(painel);
+  assert.deepEqual(nos.filter((n) => n.style.display === 'none').map((n) => n.id), ['main', 'toast']);
 });
