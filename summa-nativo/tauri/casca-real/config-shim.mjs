@@ -205,7 +205,7 @@ export function normalizarDeskConfig(bruto) {
 /**
  * Uma matéria normalizada (o núcleo fiel filtra id/caminho vazios).
  * @param {unknown} bruto
- * @returns {{id: string, name: string, path: string, color?: string} | null}
+ * @returns {{id: string, name: string, path: string, color?: string, figure?: string} | null}
  */
 export function normalizarMateriaConfig(bruto) {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
@@ -219,8 +219,9 @@ export function normalizarMateriaConfig(bruto) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const id = idInformado || slug || 'curso';
   const cor = typeof registro.color === 'string' && registro.color.trim() ? registro.color.trim().slice(0, 40) : '';
-  const materia = {id, name: nome || id, path};
-  return cor ? {...materia, color: cor} : materia;
+  /* `figure` só se lê e se devolve: quem sugere a figura é `src/subject.mjs`. */
+  const figura = typeof registro.figure === 'string' ? registro.figure.trim().slice(0, 40) : '';
+  return {id, name: nome || id, path, ...(cor ? {color: cor} : {}), ...(figura ? {figure: figura} : {})};
 }
 
 /* ---------- ocultas (#516/#665-1/#706-2), espelho de desk/courses.cjs ---------- */
@@ -646,10 +647,11 @@ export function cursosVisiveisConfig(config, platform = plataformaPadraoConfig()
     paraNucleoCursosConfig(cfg),
     paraNucleoOcultasConfig(hidden),
   ));
-  const cores = new Map(fichas.filter((c) => c?.id).map((c) => [c.id, c.color]));
+  const porId = new Map(fichas.filter((c) => c?.id).map((c) => [c.id, c]));
   return mesclados.map((curso) => ({
     kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '',
-    color: cores.get(curso.id) || '#graphite',
+    color: porId.get(curso.id)?.color || '#graphite',
+    ...(porId.get(curso.id)?.figure ? {figure: porId.get(curso.id)?.figure} : {}),
   }));
 }
 

@@ -4,7 +4,7 @@ import {tempoMark} from './startup-marks.mjs';
 import {bindPointerDrag} from './pointer-drag.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 import {icon} from '../icons.mjs';
-import {$,S,toast,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,calcHeightPx,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENTS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
+import {$,S,toast,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,calcHeightPx,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
 import {fillPassivitySetting,passivitySettingDirty,saveSettingsFields} from './settings/passivity-settings.mjs';
@@ -424,10 +424,10 @@ function readSettingsForm(){
   const folder=pathFieldValue(row.querySelector('.cfg-path')).trim();/* o campo pode mostrar o meio cortado: lê o caminho inteiro */
   if(!folder)return null;
   const id=row.dataset.id||name||folder.split(/[/\\]/).filter(Boolean).at(-1);
-  /* A cor não tem campo nas Configurações (#166): ela vem do config.json e
-     precisa voltar no Salvar, senão o config em memória a perde até reabrir. */
-  const color=S.appConfig.courses?.find(course=>course.id===id)?.color;
-  return {id,name:name||id,path:folder,...(color?{color}:{})};
+  /* A cor e a figura não têm campo nas Configurações: vêm do config.json e
+     precisam voltar no Salvar, senão o config em memória a perde até reabrir. */
+  const {color,figure}=S.appConfig.courses?.find(course=>course.id===id)||{};
+  return {id,name:name||id,path:folder,...(color?{color}:{}),...(figure?{figure}:{})};
  }).filter(Boolean);
  let desk={...S.appConfig.desk,title:$('#cfg-title').value.trim()};
  /* O layout lê/edita o `desk` antes das flags: as flags não mexem em `panels` e
@@ -459,7 +459,7 @@ $('#cfg-vault').addEventListener('input',()=>syncPathTitle($('#cfg-vault')));
 const pickExecutableInto=(kind,id)=>async()=>{const file=await window.desk.pickExecutable(kind);if(file){$(id).value=file;syncPathTitle($(id));syncSettingsFooter();}};
 $('#cfg-xournal-browse').onclick=pickExecutableInto('xournal','#cfg-xournal');
 for(const id of ['#cfg-xournal'])$(`${id}-clear`).onclick=()=>{$(id).value='';syncPathTitle($(id));syncSettingsFooter();};
-/* Cor de acento e tema (#9): valem na hora e ficam lembrados,
+/* Cor de destaque e tema (#9): valem na hora e ficam lembrados,
    sem esperar o Salvar (nem somem ao cancelar) — estado de interface. */
 initAppearanceSettings();
 /* Idioma da interface e do tutor (#41): valem na hora e ficam lembrados, como o
@@ -716,7 +716,7 @@ function paletteAvailableActions(){
   const label=t(`palette.theme.${theme}`);
   command(`theme-${theme}`,label,theme==='light'?'sun':theme==='dark'?'moon':'contrast',{search:t('palette.theme.search',{label}),check:S.currentTheme===theme,run:()=>{applyTheme(theme);save(true);toast(`${label}.`);}});
  }
- for(const [accent] of ACCENTS){
+ for(const accent of ACCENT_IDS){
   const label=t('palette.accent',{name:t(`settings.accent.${accent}`)});
   command(`accent-${accent}`,label,'contrast',{search:t('palette.accent.search',{label}),check:S.currentAccent===accent,run:()=>{applyAccent(accent);save(true);toast(`${label}.`);}});
  }

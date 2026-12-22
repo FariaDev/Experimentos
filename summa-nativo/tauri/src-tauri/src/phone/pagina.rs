@@ -282,7 +282,8 @@ const BASE_TOKENS: [(&str, &str); 5] = [
     ("muted", "muted"),
     ("line", "border"),
 ];
-const ACENTOS: [&str; 2] = ["graphite", "violet"];
+/// A página do celular ainda não mostra a cor da matéria: fica em Grafite.
+const ACENTOS: [&str; 1] = ["graphite"];
 const TRIO_PARTS: [&str; 5] = ["corpo", "claro", "membro", "sinal", "tinta"];
 const BAD: (&str, &str) = ("#bd1c67", "#e78eaa"); // (light, dark) do mock P1
 
@@ -364,7 +365,7 @@ fn tone_vars(palette: &HashMap<String, (String, String)>, accent: &str, dark: bo
             format!("--{name}:{valor}")
         })
         .collect();
-    let on_accent = if id == "graphite" && dark { "#161616" } else { "#ffffff" };
+    let on_accent = if dark { "#161616" } else { "#ffffff" };
     let text = palette.get(&format!("acc-{id}-text")).unwrap_or(fill);
     vars.push(format!("--accent:{}", tom(fill)));
     vars.push(format!("--accent-text:{}", tom(text)));

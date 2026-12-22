@@ -70,7 +70,7 @@ const ANCORAS = {
       'density-mode', 'notify-mode', 'notify-sound', 'notify-desktop', 'notify-focused', 'reading-group', 'reading-size',
       'reading-width', 'code-size', 'pdf-dark', 'a11y-mode', 'a11y-label', 'a11y-scale', 'a11y-motion', 'a11y-contrast', 'a11y-underline'],
     textos: {
-      pt: ['Idioma', 'Tema', 'Densidade', 'Cor de acento', 'Avisos de conclusão', 'Leitura', 'Acessibilidade'],
+      pt: ['Idioma', 'Tema', 'Densidade', 'Avisos de conclusão', 'Leitura', 'Acessibilidade'],
       en: ['Language', 'Theme', 'Density', 'Accent color', 'Completion alerts', 'Reading', 'Accessibility'],
     },
   },

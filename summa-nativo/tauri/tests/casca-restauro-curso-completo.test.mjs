@@ -178,7 +178,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
   assert.deepEqual(layoutDe(b.state), {
     draft: 'Rascunho B', theme: 'dark', referenceVisible: false, chatWidth: 520, calcHeight: 300, pdfSplit: .55,
   }, 'layout vem de courseStates[B], com o tema corrente (deskLayout({...saved, theme: live.state.theme}))');
-  assert.equal(b.state.accent, 'violet', 'accent/leitura ficam os do topo, como no applyCourse fiel');
+  assert.equal(b.state.accent, 'subject', 'Violeta do topo vira a cor da matéria; accent/leitura ficam os do topo, como no applyCourse fiel');
   assert.equal(b.state.readingSize, 'larger');
   assert.equal(b.state.readingWidth, 'wide');
   assert.equal(b.state.codeSize, 'large');
@@ -206,7 +206,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
   assert.deepEqual(layoutDe(a.state), {
     draft: 'Rascunho A', theme: 'dark', referenceVisible: true, chatWidth: 480, calcHeight: 320, pdfSplit: .6,
   });
-  assert.equal(a.state.accent, 'violet');
+  assert.equal(a.state.accent, 'subject');
   assert.equal(a.state.readingSize, 'larger');
 });
 

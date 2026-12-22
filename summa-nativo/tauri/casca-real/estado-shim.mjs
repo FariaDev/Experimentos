@@ -10,7 +10,7 @@ import {normalizeModelDefault} from './src/model-default.mjs';
 import {loadedComposerPins, savedComposerPins} from './src/composer/composer-pins.mjs';
 import {normalizeAccessibility} from './src/settings/accessibility-preferences.mjs';
 import {normalizeDisplayChoices} from './src/settings/display-preferences.mjs';
-import {ACCENT_IDS} from './src/accent-picker.mjs';
+import {normalizeAccent} from './src/accent-state.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {sanitizeMemory} from './src/materials/model.mjs';
 import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
@@ -210,11 +210,6 @@ function comoBounds(valor) {
   return {x: /** @type {number} */ (x), y: /** @type {number} */ (y), width: /** @type {number} */ (width), height: /** @type {number} */ (height)};
 }
 
-/** @param {unknown} valor @returns {string | null} */
-function acentoValido(valor) {
-  return ACCENT_IDS.includes(/** @type {any} */ (valor)) ? /** @type {string} */ (valor) : null;
-}
-
 /** O `sanitizeCourseState` fiel (`desk/desk-state-sanitize.cjs:76-89`). @param {unknown} valor @returns {Record<string, any>} */
 export function sanitizarEstadoCurso(valor) {
   const fonte = registroOuVazio(valor);
@@ -373,7 +368,7 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
   const saida = sanitizarEstadoFiel(fonte);
   saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
   Object.assign(saida, normalizarLayoutCarregado(fonte));
-  saida.accent = acentoValido(fonte.accent) ?? 'graphite';
+  saida.accent = normalizeAccent(fonte.accent);
   Object.assign(saida, normalizeDisplayChoices(fonte, fonte));
   delete saida.mascot;
   delete saida.appIcon;
@@ -446,7 +441,7 @@ export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = 
   const atual = registroDeEstado(atualBruto);
   const recebido = registroDeEstado(recebidoBruto);
   const permitidos = allowed instanceof Set ? allowed : new Set();
-  const accent = acentoValido(recebido.accent) ?? acentoValido(atual.accent) ?? 'graphite';
+  const accent = normalizeAccent(recebido.accent, normalizeAccent(atual.accent));
   return {
     ...normalizarLayoutAoGravar(atualBruto, recebidoBruto),
     accent,

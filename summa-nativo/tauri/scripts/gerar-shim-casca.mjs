@@ -170,7 +170,7 @@ const MODULOS_EM_ESCOPO = [
   {relativo: 'src/composer/composer-pins.mjs', nomes: ['savedComposerPins', 'loadedComposerPins']},
   {relativo: 'src/settings/accessibility-preferences.mjs', nomes: ['normalizeAccessibility']},
   {relativo: 'src/settings/display-preferences.mjs', nomes: ['normalizeDisplayChoices']},
-  {relativo: 'src/accent-picker.mjs', nomes: ['ACCENT_IDS']},
+  {relativo: 'src/accent-state.mjs', nomes: ['normalizeAccent'], cores: {core: 'src/generated/accent.core.js'}},
   {relativo: 'src/study/quadro/quadro-state.mjs', nomes: ['sanitizeQuadro', 'restoreQuadro'], cores: {quadro: 'src/generated/quadroview.core.js'}},
   {relativo: 'src/passivity-calibration.mjs', nomes: ['cleanDismissals'], cores: {core: 'src/generated/passivity.core.js'}},
   {

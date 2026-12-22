@@ -411,12 +411,12 @@ export function applyTheme(value){
  /* A faixa de tema das Configurações acompanha a troca pela busca de comandos; a troca pela própria faixa vale na hora (o `pick` aplica e salva). */
  paintChoiceStrip($('#theme-mode'),S.currentTheme);
 }
-/* Cor de acento (ticket #9): estado de interface, como o tema. O nome do
+/* Cor de destaque: estado de interface, como o tema. O nome do
    acento é o que o `desk.json` grava (núcleo `core/accent.bend`), nunca no
    `config.json`. O aplicador mora em `accent-state.mjs`, para este arquivo
    continuar no teto de linhas. */
-import {ACCENTS, applyAccentState} from './accent-state.mjs';
-export {ACCENTS};
+import {ACCENT_IDS, applyAccentState} from './accent-state.mjs';
+export {ACCENT_IDS};
 export const applyAccent=(value)=>applyAccentState(S,value);
 export function labelBtn(el,name,text){if(!el)return;el.innerHTML=`${icon(name)}${text?` <span>${text}</span>`:''}`;}
 /* Cancelar a chamada (ticket #17): o host derruba o processo que está subindo

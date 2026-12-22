@@ -353,7 +353,6 @@ async function aplicarAparenciaDaJanela() {
   if (chamadoraEhLateral) return;
   await invoke('casca_aparencia_janela', {
     theme: estadoEmMemoria.theme,
-    accent: estadoEmMemoria.accent,
   }).catch(() => undefined);
 }
 
@@ -661,7 +660,7 @@ function estadoSintetico() {
   /* composerPins ['check'] espelha `loadedComposerPins(undefined)` do fiel
      (desk-state-sanitize.cjs): quem nunca escolheu tem o Conferir fixado. */
   return {
-    pdfs: [], session: '', study: {}, draft: '', theme: temaEstado, accent: 'graphite',
+    pdfs: [], session: '', study: {}, draft: '', theme: temaEstado, accent: 'subject',
     chatWidth: 390, calcHeight: 220, referenceVisible: true, pdfSplit: 0.5,
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
@@ -2089,7 +2088,7 @@ function ajustarLarguraCorpoBackup(corpo, plataforma) {
   if (!corpo || !plataformaUsaCorrecoesWebKit(plataforma)) return;
   const transborda = corpo.scrollHeight > corpo.clientHeight;
   const respiro = corpo.offsetWidth - corpo.clientWidth;
-  const desejado = transborda && respiro > 11 ? `${Math.max(0, 20 - (respiro - 11))}px` : '';
+  const desejado = transborda && respiro > 11 ? `${Math.max(0, 28 - (respiro - 11))}px` : '';
   if (corpo.style.paddingRight !== desejado) corpo.style.paddingRight = desejado;
 }
 
@@ -5511,11 +5510,7 @@ const deskReal = {
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
     }
-    /* O `window.setBackgroundColor(theme==='dark'?'#191919':'#f7f7f7')` e o
-       `appIcon().apply(window, live.state.accent, live.state.theme)` do
-       save-state fiel (`desk/desk-state-host.cjs:49-50`), antes do
-       `persist()` (`:51`): o Rust escolhe a cor pelo tema e o ícone pelo
-       tema/acento/SO como `app-icon-host.cjs` (`aparencia.rs`). Falha de
+    /* Cor de fundo e ícone da janela antes de gravar (`aparencia.rs`). Falha de
        aparência não impede a gravação do estado. */
     await aplicarAparenciaDaJanela();
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
@@ -7053,7 +7048,7 @@ const metodosPhone = criarMetodosPhone({
   lookAtual: () => ({
     lang: idioma,
     tema: String(estadoEmMemoria.theme ?? 'auto'),
-    acento: String(estadoEmMemoria.accent ?? 'graphite'),
+    acento: String(estadoEmMemoria.accent ?? 'subject'),
   }),
 });
 deskReal.phoneStart = metodosPhone.phoneStart;

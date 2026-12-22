@@ -240,7 +240,7 @@ test('carga: campos inválidos do estado gravado voltam saneados como na fiel', 
   assert.equal(Object.hasOwn(estado, 'mascot'), false);
   assert.equal(Object.hasOwn(estado, 'appIcon'), false);
   assert.equal(estado.theme, 'auto');
-  assert.equal(estado.accent, 'graphite');
+  assert.equal(estado.accent, 'subject');
   assert.equal(estado.readingSize, 'normal');
   assert.equal(estado.readingWidth, 'normal');
   assert.equal(estado.codeSize, 'normal');
@@ -361,7 +361,7 @@ test('carga: estado válido fica como está', async () => {
   assert.deepEqual(estado.miniBounds, gravado.miniBounds);
   assert.deepEqual(estado.pdfPageOffsets, {'/iso/a.pdf': 3});
   assert.equal(estado.theme, 'dark');
-  assert.equal(estado.accent, 'violet');
+  assert.equal(estado.accent, 'subject');
   assert.equal(estado.readingSize, 'larger');
   assert.equal(estado.readingWidth, 'wide');
   assert.equal(estado.codeSize, 'large');
@@ -460,7 +460,7 @@ test('carga: campos ausentes caem nos padrões da fiel', async () => {
   assert.equal('miniBounds' in estado, false);
   assert.deepEqual(estado.pdfPageOffsets, {});
   assert.equal(estado.theme, 'auto');
-  assert.equal(estado.accent, 'graphite');
+  assert.equal(estado.accent, 'subject');
   assert.equal(estado.readingSize, 'normal');
   assert.equal(estado.readingWidth, 'normal');
   assert.equal(estado.codeSize, 'normal');

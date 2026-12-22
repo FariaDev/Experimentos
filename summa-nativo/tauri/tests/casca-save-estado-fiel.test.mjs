@@ -131,7 +131,7 @@ test('layout, tema, acento e preferências de leitura: inválido mantém o corre
   });
   const invalido = estadoPersistido();
   assert.equal(invalido.theme, 'light');
-  assert.equal(invalido.accent, 'violet');
+  assert.equal(invalido.accent, 'subject');
   assert.equal(invalido.readingSize, 'large');
   assert.equal(invalido.readingWidth, 'narrow');
   assert.equal(invalido.codeSize, 'small');

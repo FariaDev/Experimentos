@@ -2433,7 +2433,7 @@
   "session.waitResume": "Wait for the answer to finish before resuming another session.",
   "settings.accent": "Accent color",
   "settings.accent.graphite": "Graphite",
-  "settings.accent.violet": "Violet",
+  "settings.accent.subject": "From the subject",
   "settings.ambitusInk": "Search the handwriting too",
   "settings.ambitusInk.failed": "Could not change the reading now. Try again.",
   "settings.ambitusInk.noModel": "Choose a paid model with vision for the tutor before turning this on.",

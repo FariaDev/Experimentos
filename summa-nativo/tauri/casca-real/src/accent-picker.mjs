@@ -3,17 +3,15 @@
    abertura (#70: no teste manual a cor só aparecia depois do setup). Os dois
    grupos têm a mesma marcação e o mesmo teclado; aplicar e guardar entram por
    parâmetro, porque quem sabe do estado é o `state.mjs`. */
-
-/** Os acentos na ordem das opções; grafite é o padrão (`core/accent.bend`). */
-export const ACCENT_IDS = /** @type {const} */ (['graphite', 'violet']);
+import {ACCENT_IDS} from './accent-state.mjs';
 
 /**
  * As opções do grupo, com `data-i18n` para a tradução estática.
  * @returns {string}
- * @example accentOptionsMarkup().includes('data-accent="violet"') // true
+ * @example accentOptionsMarkup().includes('data-accent="subject"') // true
  */
 export function accentOptionsMarkup() {
-  return ACCENT_IDS.map((id, i) => `<button type="button" role="radio" class="accent-option" data-accent="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="accent-dot" aria-hidden="true"></span><span data-i18n="settings.accent.${id}"></span></button>`).join('');
+  return ACCENT_IDS.map((id, i) => `<button type="button" role="radio" class="accent-option" data-accent="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span data-i18n="settings.accent.${id}"></span></button>`).join('');
 }
 
 /**
@@ -30,7 +28,7 @@ export function mountAccentOptions(doc = document) {
  * O acento vizinho pelas setas, dando a volta; outra tecla devolve ''.
  * @param {string} current @param {string} key
  * @returns {string}
- * @example nextAccent('graphite', 'ArrowRight') // 'violet'
+ * @example nextAccent('subject', 'ArrowRight') // 'graphite'
  */
 export function nextAccent(current, key) {
   const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[key];

@@ -391,6 +391,7 @@ export function criarMetodosConfig(deps) {
       course: ehLivre ? (language.ui === 'en' ? 'Free' : 'Livre') : (cursoAtivo?.name || ''),
       courses: visiveis.map((/** @type {any} */ curso) => ({
         kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
+        ...(curso.figure ? {figure: curso.figure} : {}),
       })),
       visibleCourses: visiveis,
       workspace: ehLivre ? {kind: 'free', id: ID_LIVRE_METODOS} : {kind: 'course', id: cursoAtivo?.id || ''},

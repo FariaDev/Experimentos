@@ -133,7 +133,7 @@ export const ANCORAS_SECAO = Object.freeze({
       'reading-size', 'reading-width', 'code-size', 'pdf-dark', 'a11y-mode', 'a11y-label', 'a11y-scale', 'a11y-motion',
       'a11y-contrast', 'a11y-underline']),
     textos: Object.freeze({
-      pt: Object.freeze(['Idioma', 'Tema', 'Densidade', 'Cor de acento', 'Avisos de conclusão', 'Leitura', 'Acessibilidade']),
+      pt: Object.freeze(['Idioma', 'Tema', 'Densidade', 'Avisos de conclusão', 'Leitura', 'Acessibilidade']),
       en: Object.freeze(['Language', 'Theme', 'Density', 'Accent color', 'Completion alerts', 'Reading', 'Accessibility']),
     }),
   }),
@@ -161,7 +161,7 @@ const PROIBIDOS = Object.freeze({
     'Tutor engines', 'PDF readers', 'One reader', 'Two readers', 'How it works']),
   en: Object.freeze(['Configurações', 'Seções das configurações', 'Matérias', 'Leitores', 'Abas', 'Recursos da mesa',
     'Aparência e avisos', 'Pastas e programas', 'Buscar', 'Salvar', 'Cancelar', 'Idioma', 'Tema', 'Densidade',
-    'Cor de acento', 'Avisos de conclusão', 'Leitura', 'Acessibilidade', 'Adicionar matéria', 'Caminhos',
+    'Avisos de conclusão', 'Leitura', 'Acessibilidade', 'Adicionar matéria', 'Caminhos',
     'Programas do tutor', 'Pasta do vault / dados', 'Leitores de PDF', 'Um leitor', 'Dois leitores', 'Como funciona']),
 });
 
