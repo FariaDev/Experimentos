@@ -355,12 +355,10 @@ pub async fn casca_copia_criar(
     .await
 }
 
-/// Costura do comando IPC: `destino` e `cursos` do renderer são aceitos só
-/// na assinatura de compatibilidade e descartados. O destino vem de
-/// `mesa-backup.json` e as matérias do `config.json` do host. `externos`
-/// segue transitório até Duet-2: a validação reforçada de `montar_fontes`
-/// (ref sem `/`, dedup, existência) permanece, mas a allowlist host-owned de
-/// sessões externas ainda depende do dono do registro de conversas.
+/// Costura do comando IPC: `destino`, `cursos` e `externos` do renderer são
+/// aceitos só na assinatura de compatibilidade e descartados. O destino vem de
+/// `mesa-backup.json`, as matérias do `config.json` do host e a única origem
+/// externa é o `config.json` da pasta de dados (B1).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn casca_copia_criar_host(
     runtime_real: &Path,
@@ -373,7 +371,12 @@ pub(crate) fn casca_copia_criar_host(
     externos: Vec<OrigemExterna>,
     cursos: Option<Vec<CursoMaterial>>,
 ) -> Result<Value, String> {
-    let _ignorados_do_renderer = (destino, cursos);
+    let _ignorados_do_renderer = (destino, cursos, externos);
+    let externos = vec![OrigemExterna {
+        r#ref: "mesa-config.json".to_string(),
+        abs: runtime_real.join("config.json").to_string_lossy().into_owned(),
+        resume: "preferences".to_string(),
+    }];
     criar_backup_host(
         runtime_real,
         versao_id,
@@ -659,6 +662,43 @@ mod testes {
         criar.join().unwrap();
         podar.join().unwrap();
         assert!(cedo.is_err(), "com outra operação em curso nada termina: {cedo:?}");
+    }
+
+    #[test]
+    fn b1_caminho_externo_do_renderer_nao_entra_na_copia() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        fs::write(runtime.caminho().join("config.json"), "{}").unwrap();
+        let fora = tempfile::tempdir().unwrap();
+        fs::write(fora.path().join("segredo.txt"), "de fora").unwrap();
+        let origem = |r: &str, abs: PathBuf| OrigemExterna {
+            r#ref: r.to_string(),
+            abs: abs.to_string_lossy().into_owned(),
+            resume: "preferences".to_string(),
+        };
+        let criado = casca_copia_criar_host(
+            &runtime.caminho(),
+            None,
+            "snap-20260101T000000000Z-abc123".to_string(),
+            "2026-01-01T00:00:00.000Z".to_string(),
+            "manual".to_string(),
+            String::new(),
+            "include".to_string(),
+            vec![
+                origem("segredo.txt", fora.path().join("segredo.txt")),
+                origem("mesa-config.json", fora.path().join("segredo.txt")),
+            ],
+            None,
+        )
+        .unwrap();
+        let entradas = criado["manifest"]["entries"].as_array().unwrap();
+        let externas: Vec<(&str, u64)> = entradas
+            .iter()
+            .filter(|e| e["kind"] == "external")
+            .map(|e| (e["path"].as_str().unwrap(), e["bytes"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(externas, [("external/mesa-config.json", 2)], "só o config.json da pasta de dados");
     }
 
     #[test]
