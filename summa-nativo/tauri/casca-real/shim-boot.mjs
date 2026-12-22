@@ -5269,6 +5269,8 @@ async function verificarAtualizacaoCasca() {
 async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
+  /* O host espera pouco por uma página que não responde; esta respondeu. */
+  void invoke('casca_flush_em_curso').catch(() => {});
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
   invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);

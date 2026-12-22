@@ -153,8 +153,8 @@ test('ggbShot sem a dependência da vista usa o canvas direto', async () => {
 
 test('fechar após o flush persiste os bounds mesmo sem save do renderer', () => {
   const lib = LER('src-tauri/src/lib.rs');
-  const fechar = lib.slice(lib.indexOf('fn casca_fechar_janela('), lib.indexOf('fn info_pdf('));
-  const persistir = fechar.match(/if let Some\(limites\) = limites_atuais_da_janela\(&app\)[\s\S]*?geometria::gravar_bounds_no_estado\(&dir_casca\(\), limites\)/);
+  const fechar = lib.slice(lib.indexOf('fn fechar_principal('), lib.indexOf('fn info_pdf('));
+  const persistir = fechar.match(/if let Some\(limites\) = limites_atuais_da_janela\(app\)[\s\S]*?geometria::gravar_bounds_no_estado\(&dir_casca\(\), limites\)/);
   assert.ok(persistir, 'o fechamento lê e grava os bounds atuais sem depender do save da UI');
   assert.ok(persistir.index < fechar.indexOf('if SAINDO_PELO_MENU.load'), 'vale também ao sair pelo menu');
 });

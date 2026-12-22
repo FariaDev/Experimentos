@@ -130,4 +130,7 @@ test('M6: com a lateral solta, só a principal salva e confirma o fechamento', a
   assert.deepEqual(ordem, ['principal salvou']);
   assert.equal(contar(principal, 'casca_fechar_janela'), 1);
   assert.equal(contar(lateral, 'casca_fechar_janela'), 0);
+  const passos = principal.comandos.map(([nome]) => nome);
+  assert.ok(passos.includes('casca_flush_em_curso'), 'a página avisa o host que começou a salvar');
+  assert.ok(passos.indexOf('casca_flush_em_curso') < passos.indexOf('casca_fechar_janela'));
 });

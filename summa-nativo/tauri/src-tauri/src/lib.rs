@@ -41,6 +41,7 @@ mod anexos_conversa;
 mod conversas;
 mod estudo;
 mod executaveis;
+mod fechamento;
 mod atividade_loja;
 mod lateral;
 mod legado;
@@ -1117,9 +1118,22 @@ fn instalar_ciclo_estudo(app: tauri::AppHandle) {
 #[tauri::command]
 fn casca_fechar_janela(app: tauri::AppHandle, webview: tauri::Webview) -> Result<(), String> {
     crate::remetente::garantir_remetente(&webview, "casca_fechar_janela")?;
+    fechar_principal(&app)
+}
+
+/// A página recebeu o pedido de fechar e começou a salvar.
+#[tauri::command]
+fn casca_flush_em_curso(webview: tauri::Webview) -> Result<(), String> {
+    crate::remetente::garantir_remetente(&webview, "casca_flush_em_curso")?;
+    fechamento::ESPERA.pagina_respondeu();
+    Ok(())
+}
+
+/// O fim do fechamento, com o save concluído ou com o teto vencido.
+fn fechar_principal(app: &tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
-    if let Some(limites) = limites_atuais_da_janela(&app) {
+    if let Some(limites) = limites_atuais_da_janela(app) {
         if let Err(erro) = geometria::gravar_bounds_no_estado(&dir_casca(), limites) {
             diag!("[casca-janela] não gravou os bounds no fechamento: {erro}");
         }
@@ -2485,11 +2499,24 @@ pub fn run() {
                         FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst);
                     if casca_real && !fechando_apos_flush {
                         api.prevent_close();
+                        if !fechamento::ESPERA.pedir() {
+                            return;
+                        }
                         diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
                         /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
                            do ciclo de estudo entra antes do flush/fechar. */
                         emitir_ciclo_estudo(janela, "freeze");
                         let _ = janela.emit_to("principal", "casca-save-flush", ());
+                        use tauri::Manager;
+                        let app = janela.app_handle().clone();
+                        std::thread::spawn(move || {
+                            let concluido = || FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst);
+                            if fechamento::ESPERA.venceu(concluido) {
+                                diag!("[casca-janela] teto do flush estourou; fechando à força");
+                                let alvo = app.clone();
+                                let _ = app.run_on_main_thread(move || { let _ = fechar_principal(&alvo); });
+                            }
+                        });
                     } else if deve_fechar_lateral_no_fechamento(
                         janela.label(),
                         casca_real,
@@ -2624,6 +2651,7 @@ pub fn run() {
             atualizador_resultado,
             atualizador_progresso,
             casca_fechar_janela,
+            casca_flush_em_curso,
             casca_config,
             casca_gravar_estado,
             casca_abrir_pdf,
