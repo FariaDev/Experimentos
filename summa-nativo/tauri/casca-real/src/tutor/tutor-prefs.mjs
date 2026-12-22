@@ -25,3 +25,13 @@ export function chosenChatWidth(saved) {
   const width = Number(saved);
   return width > 0 && !DEFAULT_WIDTHS.includes(width) ? width : null;
 }
+
+/**
+ * Os PDFs à vista: o da segunda folha só conta com ela aberta. Em janela
+ * estreita ela some, e o PDF dela não pode ir sem a pessoa ver.
+ * @param {{path: string, page: number, failReason?: string}[]} panels @param {boolean} beside
+ * @returns {{path: string, page: number}[]} @example visibleRefs(S.panels, false)
+ */
+export function visibleRefs(panels, beside) {
+  return panels.filter((panel, i) => panel.path && !panel.failReason && (i === 0 || beside)).map(({path, page}) => ({path, page}));
+}

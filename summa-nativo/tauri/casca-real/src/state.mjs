@@ -34,7 +34,7 @@ import {setLegacySession} from './visible-engines-ui.mjs';
 import {loadReleaseNotesSeen,releaseNotesSeen} from './release-notes.mjs';import {loadMaterialFolders,materialFoldersSnapshot} from './material-picker-ui.mjs';import {shortModelName} from './model-picker.mjs';import {renderModelPicker,setModelPickerDisabled,loadModelRecents,modelRecentsSnapshot,loadModelFavorites,modelFavoritesSnapshot,loadModelDefault,modelDefaultSnapshot,loadModelLast,modelLastSnapshot} from './model-picker-ui.mjs';import {renderEffortStrip,setEffortStripDisabled,effortLevelText} from './effort-strip.mjs';import {knownEngine,isNativeEngine,defaultEffort,defaultCapability} from './engine-facts.mjs';
 import {detachConnectFlight,createConnectRunner} from './connect-flight.mjs';
 import {applyDisplayState} from './settings/display-preferences.mjs';import {applyAccessibility,DEFAULT_ACCESSIBILITY} from './settings/accessibility-preferences.mjs';import {paintChoiceStrip} from './settings/choice-strip.mjs';
-import {refGoes,flipRef,clearRefs,chosenChatWidth} from './tutor/tutor-prefs.mjs';
+import {visibleRefs,refGoes,flipRef,clearRefs,chosenChatWidth} from './tutor/tutor-prefs.mjs';
 import {normalizeComposerPins} from './composer/composer-pins.mjs';
 import {loadStudyPlan,studyPlanSnapshot} from './study/study-plan.mjs';
 import {applyComposerHeight} from './composer/composer-resize.mjs';import {composerField,composerText,setComposerText} from './composer/composer-field.mjs';
@@ -258,7 +258,7 @@ export function save(immediate=false){paintComposerSend();layoutSaver.save(immed
    (auditoria rodada 4, achado 7). */
 export function refs(){return openRefs().filter(ref=>refGoes(ref.path));}
 /** Os PDFs à vista que podem ir com a mensagem, ligados ou não em "Vai junto". @returns {{path: string, page: number}[]} @example openRefs() */
-export function openRefs(){return S.panels.filter((p,i)=>p.path&&!p.failReason&&(i===0||formOpen())).map(p=>({path:p.path,page:p.page}));}
+export function openRefs(){return visibleRefs(S.panels,S.refVisible);}
 /** Liga ou desliga um PDF em "Vai junto". @param {string} path @example toggleRef('/a.pdf') */
 export function toggleRef(path){if(S.appConfig.desk?.refsToggle===false)return;flipRef(path);updateContextSummary();}
 /* A linha de baixo do cabeçalho (r2): o PDF e a página que vão com a mensagem,

@@ -58,8 +58,8 @@ body.nav-minimal #references{margin:10px 0 10px 10px;padding:0;border-radius:var
 body.nav-minimal #tabs{height:52px;align-items:center;gap:4px;padding:0 10px}
 body.nav-minimal #tabs-list{align-items:center;gap:4px}
 body.nav-minimal .tab{height:34px;border-radius:var(--r-sm)}
-body.nav-minimal .tab.on{background:var(--selected);border-color:transparent}
-body.nav-minimal .tab.on::before{display:none}
+body.nav-minimal .tab:is(.on,.shown){background:var(--selected);border-color:transparent}
+body.nav-minimal .tab:is(.on,.shown)::before{display:none}
 body.nav-minimal #tabs>.icon-btn{margin-bottom:0}
 body.nav-minimal #stage{border:0;border-radius:0}
 body.nav-minimal #sidebar{padding-top:10px}

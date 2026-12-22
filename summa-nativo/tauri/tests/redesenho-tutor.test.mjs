@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {refGoes, flipRef, clearRefs, chosenChatWidth} from '../casca-real/src/tutor/tutor-prefs.mjs';
+import {visibleRefs, refGoes, flipRef, clearRefs, chosenChatWidth} from '../casca-real/src/tutor/tutor-prefs.mjs';
 import {sessionContextLine} from '../casca-real/src/session-context.mjs';
 import {composerHeightLimits, clampComposerHeight} from '../casca-real/src/composer/composer-height.mjs';
 
@@ -50,4 +50,11 @@ test('caixa: Conferir na fileira, um id de cada, e todo item do clipe com ação
   const menu = html.slice(html.indexOf('id="attach-pop"'), html.indexOf('id="model-pop"'));
   const codigo = ler('casca-real/src/chat/chat-attachments.mjs') + ler('casca-real/src/main.mjs');
   for (const [, id] of menu.matchAll(/<button id="([\w-]+)"/g)) assert.match(codigo, new RegExp(`\\('#${id}'\\)\\??\\.(addEventListener|onclick)`), id);
+});
+
+test('a segunda folha fechada não manda o PDF dela', () => {
+  const folhas = [{path: '/a.pdf', page: 1}, {path: '/b.pdf', page: 3}];
+  assert.deepEqual(visibleRefs(folhas, false), [{path: '/a.pdf', page: 1}]);
+  assert.deepEqual(visibleRefs(folhas, true), folhas);
+  assert.deepEqual(visibleRefs([{path: '/a.pdf', page: 1, failReason: 'x'}, folhas[1]], true), [folhas[1]]);
 });
