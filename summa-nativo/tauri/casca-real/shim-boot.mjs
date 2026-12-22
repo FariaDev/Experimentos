@@ -334,6 +334,20 @@ function registrarGravacaoOk() {
   }
 }
 
+/* A janela solta do chat lateral roda este mesmo shim com uma cópia própria
+   do estado. Na 1.5.3 ela é filha da página principal e há um estado só: aqui
+   a principal é a única dona do `estado.json` e do cache do GeoGebra. */
+const chamadoraEhLateral = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
+
+/** O que a pessoa muda na janela solta vai à principal, que aplica e grava. @param {string} campo @param {unknown} valor */
+async function mudarEstadoPelaPrincipal(campo, valor) {
+  await invoke('casca_sidechat_estado', {campo, valor});
+}
+
 /* Cache do GeoGebra por matéria (`<casca>/ggb/<id>.b64`), porte de
    `desk/ggb-cache.cjs` da 1.5.3: o persist fiel grava o desenho da matéria
    viva (`course-state-host.cjs:93`) e lê no boot/troca/restauro
@@ -344,6 +358,7 @@ const ggbCache = criarCacheGgb({
   log: (linha) => registrarChamada('ggbCache', linha),
   logFiel: (linha) => registrarLogFiel('ggb', 'info', linha),
 });
+if (chamadoraEhLateral) ggbCache.persist = async () => {};
 
 /** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
 function idCursoDaMateriaParaCacheGgb() {
@@ -424,6 +439,7 @@ function alvoSnapshotGgb() {
 }
 
 async function gravarEstadoDaMesa(persistirGgb = true) {
+  if (chamadoraEhLateral) return undefined;
   try {
     if (persistirGgb) await persistirGgbDaMateriaAtual();
     const estado = estadoEmMemoria;
@@ -1876,7 +1892,8 @@ const metodosConferir = criarMetodosConferir({
     const anterior = estadoEmMemoria.conferirApp;
     estadoEmMemoria.conferirApp = escolha;
     try {
-      await gravarEstadoDaMesa();
+      if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('conferirApp', escolha);
+      else await gravarEstadoDaMesa();
     } catch (erro) {
       estadoEmMemoria.conferirApp = anterior;
       throw erro;
@@ -6375,7 +6392,8 @@ const deskReal = {
   sidechatAlwaysOnTop: async (/** @type {any} */ ligado) => {
     const valor = ligado === true;
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
-    await gravarEstadoComAviso('sidechatAlwaysOnTop');
+    if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
+    else await gravarEstadoComAviso('sidechatAlwaysOnTop');
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -7155,11 +7173,6 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 void sincronizarMenuNativo();
 /* B.11 N36: o Alt isolado mostra/esconde o menu nativo; no Linux com
    barra própria, o renderer já abre o ≡ pelo mesmo atalho. */
-const chamadoraEhLateral = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
 instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, janelaLateral: chamadoraEhLateral, registrarReal, registrarChamada});
 /* B.10: com a costura de prova de rolagem ligada, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
@@ -10692,6 +10705,12 @@ if (!ehLateralSoltado) {
       void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
+  });
+  escutarEventoTauri('casca-sidechat-estado', (/** @type {any} */ mudanca) => {
+    if (mudanca?.campo !== 'sidechatAlwaysOnTop' && mudanca?.campo !== 'conferirApp') return;
+    estadoEmMemoria = {...estadoEmMemoria, [mudanca.campo]: mudanca.valor ?? null};
+    void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
+    if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
   escutarEventoTauri('casca-sidechat-fechou', () => {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};

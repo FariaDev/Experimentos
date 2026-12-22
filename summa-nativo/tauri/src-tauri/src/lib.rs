@@ -1384,13 +1384,16 @@ fn validar_estado_json(estado_json: &str) -> Result<(), String> {
 /// dos gatilhos de gravação da 1.5.3 — os outros são o fechar a janela
 /// (o flush do fechamento salva estado antes de destruir) e mover/
 /// redimensionar (o espelho `janela-limites.json` da B.9). O resto do
-/// save cru do renderer vai intacto.
+/// save cru do renderer vai intacto. Só a principal grava: a janela solta do
+/// chat lateral tem uma cópia velha do estado.
 #[tauri::command]
 fn casca_gravar_estado(
     app: tauri::AppHandle,
+    webview: tauri::Webview,
     concessoes: State<'_, concessoes::EstadoConcessoes>,
     estado_json: String,
 ) -> Result<(), String> {
+    crate::remetente::garantir_remetente(&webview, "casca_gravar_estado")?;
     validar_estado_json(&estado_json)?;
     let dir = dir_casca();
     let caminho_estado = format!("{dir}/estado.json");
@@ -2677,6 +2680,7 @@ pub fn run() {
             #[cfg(any(feature = "prova-sondas", debug_assertions))]
             janela::casca_storage_prova,
             janela::casca_sidechat_sempre_topo,
+            janela::casca_sidechat_estado,
             janela::casca_sidechat_soltar,
             janela::casca_sidechat_focar_webview,
             janela::casca_sidechat_fechar,

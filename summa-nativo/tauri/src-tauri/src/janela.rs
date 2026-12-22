@@ -449,6 +449,30 @@ pub fn casca_sidechat_sempre_topo(app: AppHandle, ligado: bool) -> Result<bool, 
     }
 }
 
+/// O que a janela solta do chat lateral pode mudar no estado da Mesa: a
+/// principal é a única que grava o `estado.json` e recebe só estes campos.
+fn mudanca_da_lateral(rotulo: &str, campo: &str, valor: serde_json::Value) -> Result<serde_json::Value, String> {
+    let aceito = match campo {
+        "sidechatAlwaysOnTop" => valor.is_boolean(),
+        "conferirApp" => valor.is_null() || valor.is_object(),
+        _ => false,
+    };
+    if rotulo != ROTULO_LATERAL || !aceito {
+        return Err(format!(
+            "casca_sidechat_estado: recebido campo {campo:?} da janela {rotulo:?}; esperado sidechatAlwaysOnTop (booleano) ou conferirApp (objeto ou nulo) da janela {ROTULO_LATERAL:?}."
+        ));
+    }
+    Ok(serde_json::json!({"campo": campo, "valor": valor}))
+}
+
+#[tauri::command]
+pub fn casca_sidechat_estado(webview: tauri::Webview, campo: String, valor: serde_json::Value) -> Result<(), String> {
+    use tauri::Emitter;
+    let mudanca = mudanca_da_lateral(webview.label(), &campo, valor)?;
+    webview.emit_to("principal", "casca-sidechat-estado", mudanca)
+        .map_err(|e| format!("casca_sidechat_estado: a janela principal não recebeu {campo}: {e}"))
+}
+
 /// Rótulo da janela desanexada do chat lateral (o nome fixo fiel).
 pub const ROTULO_LATERAL: &str = "mesa-sidechat";
 
@@ -2272,6 +2296,20 @@ mod testes_janela {
         {
         }
         exige_async(casca_sidechat_soltar);
+    }
+
+    #[test]
+    fn lateral_so_manda_a_principal_os_campos_que_muda() {
+        use serde_json::json;
+        assert_eq!(
+            mudanca_da_lateral(ROTULO_LATERAL, "sidechatAlwaysOnTop", json!(true)),
+            Ok(json!({"campo": "sidechatAlwaysOnTop", "valor": true}))
+        );
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "conferirApp", json!(null)).is_ok());
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "conferirApp", json!({"app": "A", "key": "a"})).is_ok());
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "sidechatAlwaysOnTop", json!("sim")).is_err());
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "free", json!({})).is_err());
+        assert!(mudanca_da_lateral("principal", "sidechatAlwaysOnTop", json!(true)).is_err());
     }
 
     #[test]

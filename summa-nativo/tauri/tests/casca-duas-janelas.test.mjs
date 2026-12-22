@@ -1,0 +1,117 @@
+// @ts-check
+/* A janela solta do chat lateral carrega a casca inteira com uma cópia própria
+   do estado. Aqui as duas janelas sobem do shim real sobre o mesmo disco falso
+   e trocam eventos como no Tauri: ouvinte sem alvo recebe também o que foi
+   endereçado à outra janela. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
+
+const espera = (ms = 30) => new Promise((resolver) => setTimeout(resolver, ms));
+
+/** @typedef {{desk: any, escutas: Record<string, (evento: any) => void>, comandos: Array<[string, any]>,
+ *   usar: (tarefa: () => any) => Promise<any>}} Janela */
+
+const ESCOLHA = {app: 'Blocos', key: 'blocos'};
+
+class Mesa {
+  constructor(estado = {}) {
+    this.disco = JSON.stringify(estado);
+    /** @type {Record<string, string>} */
+    this.estudo = {};
+    /** @type {any[]} */
+    this.aCaminho = [];
+    /** @type {Janela[]} */
+    this.janelas = [];
+  }
+
+  /** O estado que está no disco agora. */
+  salvo() { return JSON.parse(this.disco); }
+
+  /** Entrega a todas as janelas, uma por vez, cada uma com o próprio `invoke`. */
+  async emitir(/** @type {string} */ canal, /** @type {any} */ payload) {
+    for (const janela of this.janelas) await janela.usar(() => janela.escutas[canal]?.({payload}));
+  }
+
+  /** O que a lateral mandou à principal e ainda não chegou. */
+  async entregar() {
+    for (const mudanca of this.aCaminho.splice(0)) await this.emitir('casca-sidechat-estado', mudanca);
+  }
+
+  /** @param {'principal' | 'mesa-sidechat'} rotulo @param {string} nome @returns {Promise<Janela>} */
+  async abrir(rotulo, nome) {
+    /** @type {Janela} */
+    const janela = {desk: null, escutas: {}, comandos: [], usar: async (tarefa) => {
+      const anterior = globalThis.__TAURI_INTERNALS__;
+      globalThis.__TAURI_INTERNALS__ = {metadata: {currentWindow: {label: rotulo}}, invoke};
+      try {
+        const saida = await tarefa();
+        await espera();
+        return saida;
+      } finally { globalThis.__TAURI_INTERNALS__ = anterior; }
+    }};
+    const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      janela.comandos.push([comando, args]);
+      if (comando === 'casca_config') {
+        return {dir: '/tmp/duas-janelas', estadoJson: this.disco, pdf: null, medir: false, tutorFake: false,
+          tutorReal: false, tutorBinario: '', capturarDisponivel: true, atualizadorCheck: true, livre: false};
+      }
+      if (comando === 'casca_gravar_estado') { this.disco = args.estadoJson; return null; }
+      if (comando === 'casca_sidechat_estado') { this.aCaminho.push(args); return null; }
+      if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
+      if (comando === 'casca_estudo_ler') return this.estudo[args.nome] ?? null;
+      if (comando === 'casca_estudo_gravar') { this.estudo[args.nome] = args.texto; return null; }
+      if (comando === 'casca_livre_diarios_listar') return [];
+      if (comando === 'verificar_atualizacao') return {disponivel: false, versao: null, notas: null, versaoAtual: '0.1.0'};
+      return undefined;
+    };
+    Object.assign(globalThis, {
+      __summaB7: {nucleos, ajudantes},
+      window: globalThis,
+      location: {search: '?tema=claro', href: 'tauri://localhost/casca.html'},
+      __TAURI__: {event: {listen: async (/** @type {string} */ canal, /** @type {any} */ tratar) => {
+        janela.escutas[canal] = tratar;
+        return () => {};
+      }}},
+      __TAURI_INTERNALS__: {metadata: {currentWindow: {label: rotulo}}, invoke},
+    });
+    await import(`../casca-real/shim-boot.mjs?duas-${nome}`);
+    const desk = globalThis.window.desk;
+    /* O `invoke` é lido do global a cada chamada: cada janela usa o seu. */
+    janela.desk = new Proxy(desk, {get: (alvo, chave) => (typeof alvo[chave] !== 'function' ? alvo[chave]
+      : (/** @type {any[]} */ ...args) => janela.usar(() => alvo[chave](...args)))});
+    this.janelas.push(janela);
+    await janela.desk.init();
+    return janela;
+  }
+}
+
+const contar = (/** @type {Janela} */ janela, /** @type {string} */ comando) =>
+  janela.comandos.filter(([nome]) => nome === comando).length;
+
+test('G6: a lateral não grava o estado; o que ela muda chega à principal', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1', chatWidth: 390});
+  const principal = await mesa.abrir('principal', 'g6-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'g6-lateral');
+
+  await principal.desk.save({chatWidth: 512, draft: 'escrito depois de soltar'});
+  await lateral.desk.save({chatWidth: 300, draft: ''});
+  assert.equal(mesa.salvo().chatWidth, 512, 'o save da lateral não troca o da principal');
+
+  await lateral.desk.sidechatAlwaysOnTop(true);
+  await mesa.entregar();
+  assert.equal(mesa.salvo().sidechatAlwaysOnTop, true);
+  assert.equal(mesa.salvo().chatWidth, 512);
+  assert.equal(mesa.salvo().draft, 'escrito depois de soltar');
+
+  await mesa.emitir('casca-sidechat-estado', {campo: 'conferirApp', valor: ESCOLHA});
+  assert.deepEqual(mesa.salvo().conferirApp, ESCOLHA);
+  await lateral.desk.captureDefault();
+  await mesa.entregar();
+  assert.equal(mesa.salvo().conferirApp, null);
+  await mesa.emitir('casca-sidechat-estado', {campo: 'draft', valor: 'forjado'});
+  assert.equal(mesa.salvo().draft, 'escrito depois de soltar', 'campo fora da lista não entra');
+
+  assert.equal(contar(lateral, 'casca_gravar_estado'), 0);
+  assert.equal(contar(lateral, 'casca_ggb_cache_gravar'), 0);
+});

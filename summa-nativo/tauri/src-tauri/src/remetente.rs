@@ -1083,6 +1083,16 @@ mod testes {
     }
 
     #[test]
+    fn gravar_o_estado_e_so_da_principal() {
+        let fonte = include_str!("lib.rs");
+        for comando in ["casca_gravar_estado"] {
+            validar_fonte(fonte, comando, &["webview: tauri::Webview"], &[])
+                .unwrap_or_else(|erro| panic!("{erro}"));
+            assert!(remetente_permitido("mesa-sidechat", "tauri://localhost/casca.html", comando).is_err());
+        }
+    }
+
+    #[test]
     fn comandos_curados_das_f4_f5_chamam_guarda_primeiro_e_sem_parametros_livres() {
         let fontes_f4_f5 = ["pacote.rs", "adocao.rs", "copia.rs"];
         let integrados = fontes_f4_f5
