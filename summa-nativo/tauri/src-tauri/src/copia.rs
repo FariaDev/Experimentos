@@ -116,6 +116,24 @@ pub fn assert_runtime_eh_casca(runtime: &Path) -> Result<PathBuf, String> {
     Ok(real_runtime)
 }
 
+/// Uma operação de backup por vez: criar, podar, conferir, preparar, aplicar e
+/// recuperar mexem nas versões guardadas ou no runtime que a cópia percorre. A
+/// thread principal serializava isso enquanto os comandos eram síncronos.
+static TRAVA_BACKUP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn trava_backup() -> std::sync::MutexGuard<'static, ()> {
+    TRAVA_BACKUP.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Roda o trabalho de disco fora da thread principal, que é a da janela.
+pub(crate) async fn fora_da_principal<T: Send + 'static>(
+    trabalho: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(trabalho)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn snapshots_root(raiz: &Path) -> PathBuf {
     raiz.join(SNAPSHOTS_DIR)
 }
@@ -587,7 +605,7 @@ pub fn atividade_recente(runtime: &Path, ignorar: &Path) -> u64 {
 
 // --- comandos Tauri (B.11 R3) ---
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_copia_listar(runtime: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
@@ -596,7 +614,11 @@ pub fn casca_copia_listar(runtime: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub fn casca_copia_conferir(runtime: String, versao_id: String) -> Result<Value, String> {
+pub async fn casca_copia_conferir(runtime: String, versao_id: String) -> Result<Value, String> {
+    fora_da_principal(move || conferir_host(runtime, versao_id)).await
+}
+
+fn conferir_host(runtime: String, versao_id: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
     let destino_caminho = destino_backup_host(&runtime_real)?;
@@ -604,6 +626,7 @@ pub fn casca_copia_conferir(runtime: String, versao_id: String) -> Result<Value,
         return Err(format!("versão inválida: {versao_id}"));
     }
     let dir = dir_versao(&destino_caminho, &versao_id)?;
+    let _trava = trava_backup();
     if !dir.exists() {
         return Err(format!("versão não encontrada: {versao_id}"));
     }
@@ -624,6 +647,7 @@ pub(crate) fn podar_backup_host(
     manter: u64,
     proteger: Vec<String>,
 ) -> Result<Value, String> {
+    let _trava = trava_backup();
     let destino_caminho = destino_backup_host(runtime_real)?;
     let validos: Vec<String> = proteger
         .into_iter()
@@ -634,17 +658,17 @@ pub(crate) fn podar_backup_host(
 }
 
 #[tauri::command]
-pub fn casca_copia_podar(
+pub async fn casca_copia_podar(
     runtime: String,
     manter: u64,
     proteger: Vec<String>,
 ) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    podar_backup_host(&runtime_real, manter, proteger)
+    fora_da_principal(move || podar_backup_host(&runtime_real, manter, proteger)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;

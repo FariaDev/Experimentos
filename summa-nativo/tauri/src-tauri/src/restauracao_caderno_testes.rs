@@ -318,7 +318,7 @@ fn fluxo_real_no_filho() {
     let ver = "snap-20261219T120000000Z-abc123";
     std::env::set_var("SUMMA_NATIVO_CASCA_DIR", &origem);
     crate::copia::fakes_backup::FakeConfigGuardada::gravar(&origem, &destino_backup);
-    crate::copiacria::casca_copia_criar(
+    tauri::async_runtime::block_on(crate::copiacria::casca_copia_criar(
         origem.to_string_lossy().into_owned(),
         Some("/tmp/destino-inventado-pelo-renderer".to_string()),
         ver.to_string(),
@@ -336,7 +336,7 @@ fn fluxo_real_no_filho() {
             name: "Curso inventado".to_string(),
             path: "/tmp/curso-inventado-pelo-renderer".to_string(),
         }]),
-    )
+    ))
     .expect("casca_copia_criar");
     let dir_versao = destino_backup.join("snapshots").join(ver);
     let manifesto = ler_json(&dir_versao.join("manifest.json"));
@@ -362,11 +362,11 @@ fn fluxo_real_no_filho() {
     std::env::set_var("SUMMA_NATIVO_CASCA_DIR", &destino_runtime);
     crate::copia::fakes_backup::FakeConfigGuardada::gravar(&destino_runtime, &destino_backup);
     let plan_id = "plan-1700000000000-abc123";
-    let plano = casca_copia_preparar(
+    let plano = tauri::async_runtime::block_on(casca_copia_preparar(
         destino_runtime.to_string_lossy().into_owned(),
         ver.to_string(),
         plan_id.to_string(),
-    )
+    ))
     .expect("casca_copia_preparar");
     let materiais = plano["materials"].as_array().unwrap();
     assert_eq!(materiais.len(), 1, "prévia lista a matéria da versão: {plano}");

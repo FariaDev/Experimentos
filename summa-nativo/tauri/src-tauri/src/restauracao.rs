@@ -1216,11 +1216,15 @@ fn restaurar_config_externa(
 }
 
 #[tauri::command]
-pub fn casca_copia_preparar(
+pub async fn casca_copia_preparar(
     runtime: String,
     versao_id: String,
     plan_id: String,
 ) -> Result<Value, String> {
+    crate::copia::fora_da_principal(move || preparar_comando(runtime, versao_id, plan_id)).await
+}
+
+fn preparar_comando(runtime: String, versao_id: String, plan_id: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     if !eh_id_versao(&versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
@@ -1249,6 +1253,7 @@ fn preparar_restauracao_host(
         return Err(format!("versão inválida: {versao_id}"));
     }
     let geracao = reservar_plano_host(&plan_id)?;
+    let _trava = crate::copia::trava_backup();
     match preparar_restauracao_apos_reserva(runtime_real, destino_caminho, versao_id, &plan_id) {
         Ok(plano) => {
             let fingerprint = fingerprint_plano(&plano);
@@ -1844,6 +1849,7 @@ fn aplicar_com_consentimento(
     if !consumir_consentimento_restauracao(&plan_id, geracao_atual, &fingerprint_atual) {
         return Err(format!("restauração sem consentimento válido: {plan_id}"));
     }
+    let _trava = crate::copia::trava_backup();
     let materiais = match materials.as_deref() {
         Some("remap") => "remap",
         Some("keep") => "keep",
@@ -1869,7 +1875,10 @@ pub async fn casca_copia_aplicar(
 ) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    aplicar_com_consentimento(&runtime_real, plan_id, materials, restaurar_config)
+    crate::copia::fora_da_principal(move || {
+        aplicar_com_consentimento(&runtime_real, plan_id, materials, restaurar_config)
+    })
+    .await
 }
 
 fn aplicar_internos(
@@ -2165,10 +2174,14 @@ pub fn casca_copia_cancelar(runtime: String, plan_id: String) -> Result<Value, S
 }
 
 #[tauri::command]
-pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
+pub async fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    Ok(json!(recuperar_pendentes(&runtime_real)))
+    crate::copia::fora_da_principal(move || {
+        let _trava = crate::copia::trava_backup();
+        Ok(json!(recuperar_pendentes(&runtime_real)))
+    })
+    .await
 }
 
 /// `recoverRestore` no boot (`boot-host.mts:69-72` da 1.5.3): desfaz a

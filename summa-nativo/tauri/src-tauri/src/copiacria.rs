@@ -326,7 +326,7 @@ fn montar_fontes(
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub fn casca_copia_criar(
+pub async fn casca_copia_criar(
     runtime: String,
     destino: Option<String>,
     versao_id: String,
@@ -339,17 +339,20 @@ pub fn casca_copia_criar(
 ) -> Result<Value, String> {
     let runtime_caminho = crate::copia::caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    casca_copia_criar_host(
-        &runtime_real,
-        destino,
-        versao_id,
-        criado_iso,
-        motivo,
-        rotulo,
-        binarios,
-        externos,
-        cursos,
-    )
+    crate::copia::fora_da_principal(move || {
+        casca_copia_criar_host(
+            &runtime_real,
+            destino,
+            versao_id,
+            criado_iso,
+            motivo,
+            rotulo,
+            binarios,
+            externos,
+            cursos,
+        )
+    })
+    .await
 }
 
 /// Costura do comando IPC: `destino` e `cursos` do renderer são aceitos só
@@ -394,6 +397,7 @@ pub(crate) fn criar_backup_host(
     if !eh_id_versao(&versao_id) {
         return Err(format!("versão inválida: {versao_id}"));
     }
+    let _trava = crate::copia::trava_backup();
     let destino_caminho = crate::copia::destino_backup_host(runtime_real)?;
     assert_destino_fora_runtime(runtime_real, &destino_caminho)?;
     let cursos = cursos_do_host(runtime_real);
@@ -619,6 +623,43 @@ fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), Strin
 mod testes {
     use super::*;
     use crate::copia::fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn m9_criar_e_podar_esperam_a_operacao_em_curso() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        let trava = crate::copia::trava_backup();
+        let (fim, terminou) = mpsc::channel();
+        let dir = runtime.caminho();
+        let fim_criar = fim.clone();
+        let criar = std::thread::spawn(move || {
+            criar_backup_host(
+                &dir,
+                "snap-20260101T000000000Z-abc123".to_string(),
+                "2026-01-01T00:00:00.000Z".to_string(),
+                "manual".to_string(),
+                String::new(),
+                "include".to_string(),
+                Vec::new(),
+            )
+            .expect("criar");
+            fim_criar.send("criar").unwrap();
+        });
+        let dir = runtime.caminho();
+        let podar = std::thread::spawn(move || {
+            crate::copia::podar_backup_host(&dir, 5, Vec::new()).expect("podar");
+            fim.send("podar").unwrap();
+        });
+        let cedo = terminou.recv_timeout(Duration::from_millis(400));
+        drop(trava);
+        criar.join().unwrap();
+        podar.join().unwrap();
+        assert!(cedo.is_err(), "com outra operação em curso nada termina: {cedo:?}");
+    }
 
     #[test]
     fn backup_inclui_materia_achada_so_no_cofre_e_respeita_a_oculta() {
