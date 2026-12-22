@@ -80,6 +80,15 @@ test('cor da matéria: texto escuro a 5:1 sobre ela e 3:1 sobre as superfícies'
   for (const nota of ['again', 'hard', 'good', 'easy']) exigir([`grade-${nota}`], ['bg', 'surface'], 4.5);
 });
 
+test('com o mouse em cima, a cor da matéria clareia no claro: Conferir e botão principal', () => {
+  assert.match(style, /--subject-hover:light-dark\(color-mix\(in oklab,var\(--subject\) 90%,white\),color-mix\(in oklab,var\(--subject\) 84%,var\(--fg\)\)\);/);
+  assert.match(style, /--primary-hover:var\(--subject-hover\);/);
+  for (const folha of ['header.css', 'help-about.css', 'dialogs.css', 'composer/composer.css']) {
+    const css = fs.readFileSync(path.join(CASCA, 'src', folha), 'utf8');
+    assert.doesNotMatch(css, /filter:brightness/, `${folha}: use --primary-hover`);
+  }
+});
+
 test('nenhum texto abaixo de 13px', () => {
   for (const [, nome, px] of style.matchAll(/--(fs-[\w-]+):([\d.]+)px/g)) {
     assert.ok(Number(px) >= 13, `--${nome}: ${px}px`);

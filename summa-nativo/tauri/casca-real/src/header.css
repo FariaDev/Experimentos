@@ -199,8 +199,7 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
  width:auto;justify-content:center;padding:0 var(--space-3);border-radius:var(--r-round);
  background:var(--accent-fill);color:var(--accent-fg);font-weight:500;
 }
-.chat-pop .model-pop-note button:hover{background:var(--accent-fill);filter:brightness(1.08)}
-.chat-pop .model-pop-note button:active{background:var(--accent-fill);filter:brightness(.94)}
+.chat-pop .model-pop-note button:is(:hover,:active){background:var(--primary-hover)}
 /* Contexto de estudo: os dois campos moram no submenu Mais opções → Contexto
    (#123), não mais soltos acima das mensagens. */
 #study-context{display:flex;gap:var(--space-2)}

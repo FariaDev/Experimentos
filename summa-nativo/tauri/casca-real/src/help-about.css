@@ -141,7 +141,7 @@
 .about-update button:not(.icon-btn,.btn-layer){border:0;background:transparent;color:var(--accent-text)}
 .about-update button:not(.icon-btn,.btn-layer):hover{text-decoration:underline}
 .about-update button.primary{background:var(--accent-fill);color:var(--accent-fg);border-radius:var(--r-round)}
-.about-update button.primary:hover{text-decoration:none;filter:brightness(1.06)}
+.about-update button.primary:hover{text-decoration:none;background:var(--primary-hover)}
 .about-update button.primary[disabled]{opacity:.55}
 .about-update .icon-btn{width:30px;height:30px;color:var(--muted)}
 .update-icon[data-state="download"]{background:transparent;border:2px solid var(--border);border-top-color:var(--accent-text);box-sizing:border-box;animation:update-spin var(--t-loop) linear infinite}
