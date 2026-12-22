@@ -27,7 +27,7 @@ struct Conversao<'a> {
     runtime: &'a Path,
     raizes: RaizesReescrita,
     log: Vec<String>,
-    /// Uma gravação falhou: a marca não sai e a próxima abertura repete.
+    /// Uma loja do porte não foi lida ou gravada: a marca não sai e a próxima abertura repete.
     falhou: bool,
 }
 
@@ -125,6 +125,7 @@ impl Conversao<'_> {
         match ler_objeto(&self.destino.join("estudo").join(nome)) {
             Ok(loja) => Some(loja.unwrap_or_default()),
             Err(motivo) => {
+                self.falhou = true;
                 self.pular(&format!("estudo/{nome}"), &motivo);
                 None
             }
@@ -387,7 +388,11 @@ pub(crate) fn converter(destino: &Path, mesa: &Path, runtime: &Path) -> (Vec<Str
                 c.gravar(&caminho_estado, &estado);
             }
         }
-        Err(motivo) => c.pular("rodadas, rascunhos e sessões livres (estado.json)", &motivo),
+        /* Sem a marca, a próxima abertura tenta de novo. */
+        Err(motivo) => {
+            c.falhou = true;
+            c.pular("rodadas, rascunhos e sessões livres (estado.json)", &motivo);
+        }
     }
     (c.log, !c.falhou)
 }

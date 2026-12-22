@@ -6424,7 +6424,7 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Correções no app:** D1 + parte do D3 em `t3/dados-boot` (`0aa5304a`), CI builds `50928132156` verde.
 - **Auditoria (`orq7/auditoria-fase-1.md`):** 5 achados graves e 5 médios, conferidos no código; as 10 lacunas de IPC fecharam. Passam na frente da fila:
   - D1 (`t3/dados-boot`): restauração interrompida desfeita no boot (G1), estado sem teto de 1 MB (G2), backup automático no boot (G4), favoritos (M1) e impressão com a janela encoberta.
-  - D2 (executor, `orq7/briefing-exec-dados-1.md`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
+  - D2 (`t3/dados-2`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
   - D3: instância única (G5) e backup de matérias achadas no cofre (M4) já vão com D1; falta a restauração de backup da 1.5.3 (M5), que usa o conversor do D2.
 - **Segunda auditoria:** aprovada pelo Lucas; lançar com `orq7/briefing-auditoria-2.md` depois do D2.
 - **Faltam além disso:** geometria e configurações dependem do teste do Lucas (`DEVIN.md` §8, passos 16, 24 e 25).

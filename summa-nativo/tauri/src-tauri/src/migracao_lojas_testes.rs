@@ -113,6 +113,12 @@ fn loja_do_porte_ilegivel_nao_e_sobrescrita_e_pasta_ausente_nao_nasce() {
     converter_uma_vez(&c.destino, &c.mesa);
     assert_eq!(fs::read_to_string(c.destino.join("estudo/cards.json")).unwrap(), "{x");
     assert_eq!(fs::read_to_string(c.destino.join("estado.json")).unwrap(), "{y");
+    /* Legível de novo, a conversão adiada acontece. */
+    fs::remove_file(c.destino.join("estudo/cards.json")).unwrap();
+    gravar(&c.destino, "estado.json", "{}");
+    converter_uma_vez(&c.destino, &c.mesa);
+    assert_eq!(json(&c.destino, "estado.json")["free"]["workspaces"]["f1"]["title"], "Livre");
+    assert!(c.destino.join("estudo/cards.json").exists());
     let ausente = c.destino.with_file_name("nada");
     converter_uma_vez(&ausente, &c.mesa);
     assert!(!ausente.exists());

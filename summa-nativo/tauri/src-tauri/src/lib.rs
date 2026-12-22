@@ -263,10 +263,23 @@ fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
             std::process::exit(1);
         }
     }
-    /* Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
-       tinha migrado antes. */
+}
+
+/// Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
+/// tinha migrado antes. Roda depois da restauração interrompida: desfazê-la
+/// devolveria o estado de antes da conversão, já marcada como feita.
+fn converter_lojas_da_153() {
+    if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
+        return;
+    }
+    let origem = dir_legado_de(
+        std::env::var("HOME").ok(),
+        std::env::var("APPDATA").ok(),
+        std::env::var("XDG_CONFIG_HOME").ok(),
+        std::env::consts::OS,
+    );
     migracao_lojas::converter_uma_vez(
-        std::path::Path::new(&destino), std::path::Path::new(&origem));
+        std::path::Path::new(&dir_casca_sem_criar()), std::path::Path::new(&origem));
 }
 
 /// Diálogo nativo da falha de migração: o que houve e o que fazer,
@@ -2518,6 +2531,7 @@ pub fn run() {
                 }
             }
             recuperar_restauracao_ou_sair(app.handle(), &dir_boot);
+            converter_lojas_da_153();
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
