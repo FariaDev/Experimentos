@@ -10821,8 +10821,7 @@ if (!ehLateralSoltado) {
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
       guia: ({secao}) => {
         /* O ouvinte de "Como funciona" é do documento: o clique passa por ele. */
-        const atalho = document.createElement('button');
-        atalho.hidden = true;
+        const atalho = document.createElement('span');
         atalho.dataset.openGuide = secao;
         document.body.append(atalho);
         atalho.click();
