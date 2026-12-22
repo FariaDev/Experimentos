@@ -234,3 +234,15 @@ test('com a janela solta, cada ferramenta do tutor é executada uma vez, na jane
   assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p2', kind: 'card', cardKind: 'note'}), ['principal']);
   assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p3', kind: 'geogebra-run'}), ['principal']);
 });
+
+test('o turno de um lateral criado na janela solta não cai na conversa principal', async () => {
+  const principal = paginaComLateral(new Map());
+  await principal.metodos.sidechatOpen({refs: []});
+  const daPrincipal = (/** @type {string} */ sessionID) => !principal.rotaSseQuadro({type: 'session.next.text.delta', data: {sessionID}});
+  assert.equal(daPrincipal('ses_nova'), true);
+  principal.ceder();
+  assert.equal(daPrincipal('ses_nova'), false);
+  assert.equal(daPrincipal('ses_1'), true);
+  principal.retomar();
+  assert.equal(daPrincipal('ses_nova'), true);
+});

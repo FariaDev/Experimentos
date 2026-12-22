@@ -1657,7 +1657,12 @@ export function criarLateral(deps) {
         const nativo = nativoDeCache(descritor);
         return (nativo?.nativeSessionId || descritor.nativeSessionId) === sessionId;
       });
-      if (!dono) return false;
+      if (!dono) {
+        /* "Novo" na janela solta cria um lateral que esta página não leu: sem
+           isto, o turno dele cairia na conversa principal. */
+        const principal = deps.sessaoPrincipal().id;
+        return cedido && principal.startsWith('ses_') && sessionId !== principal;
+      }
       if (cedido && !tradutorLateral.ocupado()) return true;
       const corrente = entradas.get(idCorrente)?.descriptor;
       if (corrente && sessionId === (nativoDeCache(corrente)?.nativeSessionId || corrente.nativeSessionId)) {
