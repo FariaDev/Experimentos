@@ -56,7 +56,7 @@ test('win32 e calha <= 11px não mexem no paddingRight; darwin/linux compensam r
   let escritasWin = 0;
   const estiloWin = {};
   Object.defineProperty(estiloWin, 'paddingRight', {
-    get() { return '20px'; },
+    get() { return '28px'; },
     set() { escritasWin++; },
   });
   ajustar({scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: estiloWin}, 'win32');
@@ -69,17 +69,17 @@ test('win32 e calha <= 11px não mexem no paddingRight; darwin/linux compensam r
   // darwin com calha clássica 13px e transbordo +20px (482 > 462): 20 - (13 - 11) = 18px.
   const corpoDarwin13 = {scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: {paddingRight: ''}};
   ajustar(corpoDarwin13, 'darwin');
-  assert.equal(corpoDarwin13.style.paddingRight, '18px', 'darwin respiro 13px: paddingRight 20px→18px restaura 503px');
+  assert.equal(corpoDarwin13.style.paddingRight, '26px', 'darwin respiro 13px: paddingRight 28px→26px');
 
   // linux (WebKitGTK) segue o mesmo gate WebKit.
   const corpoLinux13 = {scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: {paddingRight: ''}};
   ajustar(corpoLinux13, 'linux');
-  assert.equal(corpoLinux13.style.paddingRight, '18px', 'linux respiro 13px: paddingRight 20px→18px');
+  assert.equal(corpoLinux13.style.paddingRight, '26px', 'linux respiro 13px: paddingRight 28px→26px');
 
   // darwin com respiro 12px: compensa só 1px (20 - 1 = 19px).
   const corpoDarwin12 = {scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 502, style: {paddingRight: ''}};
   ajustar(corpoDarwin12, 'darwin');
-  assert.equal(corpoDarwin12.style.paddingRight, '19px', 'darwin respiro 12px: compensa 1px');
+  assert.equal(corpoDarwin12.style.paddingRight, '27px', 'darwin respiro 12px: compensa 1px');
 
   // darwin com respiro <= 11px (igual ao Chromium ou overlay 0): não aplica compensação.
   let escritas11 = 0;
@@ -91,12 +91,12 @@ test('win32 e calha <= 11px não mexem no paddingRight; darwin/linux compensam r
   ajustar({scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 503, style: estilo11}, 'darwin');
   assert.equal(escritas11, 0, 'darwin respiro 11px: não escreve inline paddingRight (mantém 20px do CSS)');
 
-  const corpoOverlay = {scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 514, style: {paddingRight: '18px'}};
+  const corpoOverlay = {scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 514, style: {paddingRight: '26px'}};
   ajustar(corpoOverlay, 'darwin');
   assert.equal(corpoOverlay.style.paddingRight, '', 'darwin overlay (respiro 0): limpa inline paddingRight');
 
   // Sem overflow (scrollHeight <= clientHeight): restaura/remove inline paddingRight.
-  const corpoSemOverflow = {scrollHeight: 462, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: {paddingRight: '18px'}};
+  const corpoSemOverflow = {scrollHeight: 462, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: {paddingRight: '26px'}};
   ajustar(corpoSemOverflow, 'darwin');
   assert.equal(corpoSemOverflow.style.paddingRight, '', 'sem overflow: remove inline paddingRight (restaura 20px do CSS)');
 
@@ -104,7 +104,7 @@ test('win32 e calha <= 11px não mexem no paddingRight; darwin/linux compensam r
   let escritasIgual = 0;
   const estiloIgual = {};
   Object.defineProperty(estiloIgual, 'paddingRight', {
-    get() { return '18px'; },
+    get() { return '26px'; },
     set() { escritasIgual++; },
   });
   ajustar({scrollHeight: 482, clientHeight: 462, offsetWidth: 514, clientWidth: 501, style: estiloIgual}, 'darwin');
@@ -186,7 +186,7 @@ test('observadores reagem a abertura do painel, mutação do corpo e resize sem 
   // Abertura do painel com overflow → 18px.
   corpo.scrollHeight = 482;
   obsPainel.cb();
-  assert.equal(corpo.style.paddingRight, '18px', 'abertura com overflow aplica 18px');
+  assert.equal(corpo.style.paddingRight, '26px', 'abertura com overflow aplica 18px');
 
   // Mutação de conteúdo reduzindo altura (sem overflow) → limpa inline.
   corpo.scrollHeight = 440;
@@ -196,7 +196,7 @@ test('observadores reagem a abertura do painel, mutação do corpo e resize sem 
   // Resize trazendo overflow de volta → 18px.
   corpo.scrollHeight = 482;
   resizes[0].cb();
-  assert.equal(corpo.style.paddingRight, '18px', 'ResizeObserver com overflow aplica 18px');
+  assert.equal(corpo.style.paddingRight, '26px', 'ResizeObserver com overflow aplica 18px');
 
   // window resize sem overflow → limpa inline.
   corpo.scrollHeight = 462;
@@ -209,8 +209,8 @@ test('casca.html regenerado carrega o ajuste do corpo do Backup', () => {
   assert.ok(casca.includes('aplicarAjusteLarguraCorpoBackup'), 'a ligação dos observadores do Backup está no bloco gerado');
 });
 
-test('CSS vendorizado do painel de Backup segue intocado', () => {
+test('CSS do painel de Backup não leva o respiro da barra do porte', () => {
   assert.ok(!backupCss.includes('scrollbar-gutter'), 'backup-panel-style.mjs sem scrollbar-gutter');
   assert.ok(!backupCss.includes('::-webkit-scrollbar'), 'backup-panel-style.mjs sem ::-webkit-scrollbar');
-  assert.ok(backupCss.includes('.mesa-bkp .mesa-bkp-body{display:flex;gap:var(--space-6,16px);min-height:0;padding:var(--space-6,16px) 20px;overflow:auto}'), 'regra vendorizada do corpo localizada (intocada)');
+  assert.ok(backupCss.includes('.mesa-bkp .mesa-bkp-body{display:flex;gap:var(--space-6,16px);min-height:0;padding:20px 28px 24px;overflow:auto}'), 'regra do corpo localizada');
 });
