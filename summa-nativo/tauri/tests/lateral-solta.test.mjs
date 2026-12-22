@@ -23,6 +23,9 @@ Object.assign(campo, {
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
 const {atenderPedidosDaLateral, criarPedidosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
+const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
+const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
+
 const espera = (ms = 20) => new Promise((resolver) => setTimeout(resolver, ms));
 
 /** Liga as duas pontas como o Rust faz. @param {Record<string, any> | null} acoes `null`: principal sem ouvinte */
@@ -70,4 +73,50 @@ test('sem a principal, ou com ela recusando, o pedido falha', async () => {
   await assert.rejects(ligar({tutor: () => { throw Error('x'); }}).pedir('tutor', {texto: 'oi'}), /recusou/);
   await assert.rejects(ligar({}).pedir('toString', null), /recusou/);
   assert.equal(await ligar({tutor: () => 'feito'}).pedir('tutor', {texto: 'oi'}), 'feito');
+});
+
+/** Uma página (principal ou solta) com o lateral real sobre o disco dado.
+ * @param {Map<string, string>} mapa @param {Record<string, any>} [extras] */
+function paginaComLateral(mapa, extras = {}) {
+  const base = '/tmp/lateral-solta';
+  return criarLateral({
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa, base});
+      if (comando === 'casca_conversa_ler') return mapa.get(`conversations/${args.nome}`) ?? null;
+      if (comando === 'casca_conversa_gravar') { mapa.set(`conversations/${args.nome}`, args.texto); return `${base}/conversations/${args.nome}`; }
+      return null;
+    },
+    tutorHttp: async () => ({status: 200, payload: {data: []}}),
+    garantirTutor: async () => {}, tutorLigado: () => false,
+    registrarReal() {}, registrarChamada() {}, stubNomeado: () => async () => ({}),
+    dirCasca: () => base,
+    sessaoPrincipal: () => ({id: 'ses_1', path: 'tutor/ses_1', courseId: 'curso-b1'}),
+    historicoPrincipal: async () => [], estudoAtual: () => ({title: 'velho', xopp: ''}), estudoDesligado: () => false,
+    nomeCurso: () => 'Cálculo', caminhosAutorizados: () => [], xoppPermitido: () => false,
+    idioma: () => 'pt-BR', modeloPrincipal: () => null, tradutorPrincipalOcupado: () => false,
+    cartao: () => ({metodos: {cardList: async () => []}}), definirSessaoCartaoForcada() {},
+    lerLateralLegado: async () => ({mapping: {}, descriptors: {}}),
+    ...extras,
+  });
+}
+
+test('com a lateral solta, a principal não regrava a cópia velha e relê tudo na volta', async () => {
+  /** @type {Map<string, string>} */
+  const disco = new Map();
+  const principal = paginaComLateral(disco);
+  const {id} = await principal.metodos.sidechatOpen({refs: []});
+  await principal.metodos.sidechatSave({id, draft: 'antes de soltar'});
+  principal.ceder?.();
+
+  const solta = paginaComLateral(disco);
+  assert.equal((await solta.metodos.sidechatOpen({refs: []})).draft, 'antes de soltar');
+  await solta.metodos.sidechatSave({id, draft: 'digitado na janela solta'});
+  /* O reset do painel escondido, ao trocar de conversa na principal, salva o rascunho que ele tinha. */
+  await principal.metodos.sidechatSave({id, draft: 'antes de soltar'}).catch(() => {});
+  assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).draft, 'digitado na janela solta');
+
+  principal.retomar?.();
+  assert.equal((await principal.metodos.sidechatOpen({refs: []})).draft, 'digitado na janela solta');
+  await principal.metodos.sidechatSave({id, draft: 'de volta'});
+  assert.equal((await paginaComLateral(disco).metodos.sidechatOpen({refs: []})).draft, 'de volta');
 });

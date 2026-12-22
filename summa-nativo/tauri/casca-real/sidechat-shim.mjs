@@ -301,6 +301,8 @@ export function criarLateral(deps) {
   /** Laterais cujo último registro/conferência do MCP `mesa` não conectou. */
   const mcpIndisponivelPorLateral = new Set();
   let idCorrente = '';
+  /** A conversa está na janela solta; veja `ceder`. */
+  let cedido = false;
 
   /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
    *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
@@ -1479,6 +1481,8 @@ export function criarLateral(deps) {
       }
     },
     sidechatSave: async (input = {}) => {
+      /* O rascunho segue no espelho local até a janela solta (ou a volta) salvar. */
+      if (cedido) throw Error('O chat lateral está na janela solta.');
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
@@ -1632,6 +1636,7 @@ export function criarLateral(deps) {
         return (nativo?.nativeSessionId || descritor.nativeSessionId) === sessionId;
       });
       if (!dono) return false;
+      if (cedido && !tradutorLateral.ocupado()) return true;
       const corrente = entradas.get(idCorrente)?.descriptor;
       if (corrente && sessionId === (nativoDeCache(corrente)?.nativeSessionId || corrente.nativeSessionId)) {
         tradutorLateral.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
@@ -1662,6 +1667,22 @@ export function criarLateral(deps) {
       }
       if (!entradas.size) idCorrente = '';
       return {closed: fechados};
+    },
+    /* A conversa foi para a janela solta: esta página guarda uma cópia que vai
+       envelhecer, e gravá-la apagaria o que a outra escrever. */
+    ceder: () => { cedido = true; },
+    /** A janela solta fechou: larga a cópia velha e relê tudo do disco. */
+    retomar: () => {
+      for (const entrada of entradas.values()) {
+        entrada.generation += 1;
+        entrada.channelReady = false;
+      }
+      entradas.clear();
+      nativos.clear();
+      lateraisAdiados.clear();
+      loja = null;
+      idCorrente = '';
+      cedido = false;
     },
     /* O cartão que o tutor mostra durante um turno vivo do lateral. */
     turnoLateralVivo: () => {
@@ -1696,6 +1717,7 @@ export function criarLateral(deps) {
        servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
        lateral (`sidechat-manager.cjs:499-503`) segue sem tocar no motor. */
     sincronizarHistoricoNoConnect: async () => {
+      if (cedido) return;
       for (const entrada of [...entradas.values()]) {
         await sincronizarHistoricoDoLateral(entrada);
       }

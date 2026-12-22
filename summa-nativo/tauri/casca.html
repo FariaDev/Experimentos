@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk=' 'wasm-unsafe-eval' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk=' 'sha256-gipfTCxYyO1bDPF9S6dfGbuAEoP70lFMfD8IsNtQHPk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag=' 'wasm-unsafe-eval' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag=' 'sha256-vVN9EUf6tvU8VJE+3AhLCOJ9qR5ou8xIIbdYssRx3ag='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -27197,6 +27197,8 @@ function criarLateral(deps) {
   /** Laterais cujo último registro/conferência do MCP `mesa` não conectou. */
   const mcpIndisponivelPorLateral = new Set();
   let idCorrente = '';
+  /** A conversa está na janela solta; veja `ceder`. */
+  let cedido = false;
 
   /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
    *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
@@ -28375,6 +28377,8 @@ function criarLateral(deps) {
       }
     },
     sidechatSave: async (input = {}) => {
+      /* O rascunho segue no espelho local até a janela solta (ou a volta) salvar. */
+      if (cedido) throw Error('O chat lateral está na janela solta.');
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
@@ -28528,6 +28532,7 @@ function criarLateral(deps) {
         return (nativo?.nativeSessionId || descritor.nativeSessionId) === sessionId;
       });
       if (!dono) return false;
+      if (cedido && !tradutorLateral.ocupado()) return true;
       const corrente = entradas.get(idCorrente)?.descriptor;
       if (corrente && sessionId === (nativoDeCache(corrente)?.nativeSessionId || corrente.nativeSessionId)) {
         tradutorLateral.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
@@ -28558,6 +28563,22 @@ function criarLateral(deps) {
       }
       if (!entradas.size) idCorrente = '';
       return {closed: fechados};
+    },
+    /* A conversa foi para a janela solta: esta página guarda uma cópia que vai
+       envelhecer, e gravá-la apagaria o que a outra escrever. */
+    ceder: () => { cedido = true; },
+    /** A janela solta fechou: larga a cópia velha e relê tudo do disco. */
+    retomar: () => {
+      for (const entrada of entradas.values()) {
+        entrada.generation += 1;
+        entrada.channelReady = false;
+      }
+      entradas.clear();
+      nativos.clear();
+      lateraisAdiados.clear();
+      loja = null;
+      idCorrente = '';
+      cedido = false;
     },
     /* O cartão que o tutor mostra durante um turno vivo do lateral. */
     turnoLateralVivo: () => {
@@ -28592,6 +28613,7 @@ function criarLateral(deps) {
        servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
        lateral (`sidechat-manager.cjs:499-503`) segue sem tocar no motor. */
     sincronizarHistoricoNoConnect: async () => {
+      if (cedido) return;
       for (const entrada of [...entradas.values()]) {
         await sincronizarHistoricoDoLateral(entrada);
       }
@@ -51115,6 +51137,17 @@ async function soltarLateralPorte() {
   /* O painel da principal fecha (a conversa segue na janela solta); o
      clique de fechar salva o rascunho como na fiel ao recolher. */
   document.querySelector('#sidechat-close')?.click();
+  /* Depois do salvamento que o clique põe na fila. */
+  setTimeout(() => { if (estadoEmMemoria.sidechatDetached === true) lateral.ceder(); }, 0);
+}
+
+/** A janela solta fechou: o painel daqui mostra o que ela deixou. */
+async function devolverLateralAPrincipal() {
+  lateral.retomar();
+  try { await nucleosB7().ajudantes.mostrarLateralSalvo(await deskReal.sidechatOpen({})); }
+  catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
+  const painel = document.querySelector('#sidechat');
+  if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
 }
 
 if (typeof document !== 'undefined') {
@@ -51163,8 +51196,7 @@ if (!ehLateralSoltado) {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
-    const painel = document.querySelector('#sidechat');
-    if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+    void devolverLateralAPrincipal();
   });
 }
 

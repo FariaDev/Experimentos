@@ -90,8 +90,16 @@ async function mandarAoTutor(texto) {
   return true;
 }
 
+/** Mostra no painel da principal o lateral lido do disco, com o rascunho
+ *  local mais novo. @param {any} carga */
+async function mostrarLateralSalvo(carga) {
+  const {openSavedSidechat} = await import('./src/sidechat/sidechat-loader.mjs');
+  await openSavedSidechat(carga);
+}
+
 /** @type {any} */
 const ajudantes = {
+  mostrarLateralSalvo,
   mandarAoTutor,
   ajustarBlocos,
   indiceCorrigido,

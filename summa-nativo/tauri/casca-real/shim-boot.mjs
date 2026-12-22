@@ -10684,6 +10684,17 @@ async function soltarLateralPorte() {
   /* O painel da principal fecha (a conversa segue na janela solta); o
      clique de fechar salva o rascunho como na fiel ao recolher. */
   document.querySelector('#sidechat-close')?.click();
+  /* Depois do salvamento que o clique põe na fila. */
+  setTimeout(() => { if (estadoEmMemoria.sidechatDetached === true) lateral.ceder(); }, 0);
+}
+
+/** A janela solta fechou: o painel daqui mostra o que ela deixou. */
+async function devolverLateralAPrincipal() {
+  lateral.retomar();
+  try { await nucleosB7().ajudantes.mostrarLateralSalvo(await deskReal.sidechatOpen({})); }
+  catch (erro) { registrarChamada('sidechatSoltar', `lateral não relido na volta: ${erro}`); }
+  const painel = document.querySelector('#sidechat');
+  if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
 }
 
 if (typeof document !== 'undefined') {
@@ -10732,8 +10743,7 @@ if (!ehLateralSoltado) {
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
-    const painel = document.querySelector('#sidechat');
-    if (painel && painel.hidden) document.querySelector('#sidechat-toggle')?.click();
+    void devolverLateralAPrincipal();
   });
 }
 
