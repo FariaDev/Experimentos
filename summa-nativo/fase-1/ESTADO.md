@@ -6420,16 +6420,16 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 
 ### 21/12 (noite) — Orquestradora 7: auditoria, correções de dados e lotes A/B/C
 
-- **Mesclado:** `fase-1` em `fcf0d195`. Nada novo entrou; merge depende do Lucas.
-- **Pilha de lotes, cada um `ff-only` sobre o anterior:** B (`t3/reabertos-lote-b`, docs), A (`t3/reabertos-lote-a`, testes e harness), C (`t3/reabertos-lote-c`, este), D1 (`t3/dados-boot`, correções no app).
+- **Mesclados com CI verde:** B `43a7a947`, A `c9688f39`, C `e961c20c`.
+- **Correções no app:** D1 + parte do D3 em `t3/dados-boot` (`0aa5304a`), CI builds `50928132156` verde.
 - **Auditoria (`orq7/auditoria-fase-1.md`):** 5 achados graves e 5 médios, conferidos no código; as 10 lacunas de IPC fecharam. Passam na frente da fila:
   - D1 (`t3/dados-boot`): restauração interrompida desfeita no boot (G1), estado sem teto de 1 MB (G2), backup automático no boot (G4), favoritos (M1) e impressão com a janela encoberta.
   - D2 (executor, `orq7/briefing-exec-dados-1.md`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
-  - D3 (a fazer): instância única (G5), backup de matérias achadas no cofre (M4), restauração de backup da 1.5.3 (M5).
-- **Atividades (L1011) seguem `[~]`:** as capturas foram aceitas, mas a imagem da peça (`pecainspect`) trava no app. Só vira `[x]` com ela provada.
-- **Faltam além disso:** geometria, Xournal++ e configurações dependem do Lucas (`DEVIN.md` §8, passos 16, 24 e 25, e a decisão sobre o Xournal++ no Windows).
+  - D3: instância única (G5) e backup de matérias achadas no cofre (M4) já vão com D1; falta a restauração de backup da 1.5.3 (M5), que usa o conversor do D2.
+- **Segunda auditoria:** aprovada pelo Lucas; lançar com `orq7/briefing-auditoria-2.md` depois do D2.
+- **Faltam além disso:** geometria e configurações dependem do teste do Lucas (`DEVIN.md` §8, passos 16, 24 e 25).
 - **Decisões do Lucas (21/12, noite):**
   - Merge de B, A e C autorizado, um por vez, com o CI verde no commit exato. Ele pediu para seguir as recomendações da orquestradora sem esperar por ele; os lotes de correção entram pelas mesmas condições, mais a suíte do Mac quando mexem no app.
   - Xournal++ fechado sem o envio real no Windows.
   - F8 (ACL do app, que limita os comandos por janela) vai para a fase 2.
-- **Placar:** `56 [x] / 3 [~] / 0 [ ]` (geometria, atividades e configurações).
+- **Placar:** `57 [x] / 2 [~] / 0 [ ]` (geometria e configurações).

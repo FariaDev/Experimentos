@@ -1025,7 +1025,7 @@ resto 58).
   cantos curtos; o shim fixa 2px para desenhar igual no WebKit. Nos pixels, mesma posição e forma; só o suavizado dos cantos muda.
   **Mantém `[x]` (Duet 19/12 15:2x):** o raio de 2px é proposital; posição e forma iguais, só suavização em 28 de 400 px, dentro da regra de até 2 px.
 
-- [~] Atividades e peças (activity-*), cards de estudo (B.7;
+- [x] Atividades e peças (activity-*), cards de estudo (B.7;
   - **reaberto 20/12 (auditoria):** falta pares nos 2 temas (mesma janela) de atividade no chat/cartão e de card (responder/dispensar/concluir/guardar nota) + recapturar peça com runtime limpo e tamanho igual + fechar/aceitar `piece-inspect` e o iframe em tela.
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
@@ -1034,6 +1034,13 @@ resto 58).
   fechou na B.11 fatia 12 (`tauri/RESULTADO-B11-FATIA12.md`).
   Captura da página da prova para gerar itens (B.7 nº 4): DECISÃO
   B.8 nº 10, dono parte chat/prova.
+  **Fechado em 21/12:** `atividade-chat` e `peca` com 0 falhas nos 2 temas
+  (`orq5/onda2-capturas-l1011.md`, binário `5cf92d0e`). A imagem da peça
+  (`piece-inspect`) travava com a janela encoberta: a impressão esperava
+  `requestAnimationFrame` sem teto. Corrigido em `3f5cc587` e provado no app
+  (`0aa5304a`, md5 `7ca02b84…`) nos 2 temas, em `orq7/pecainspect/depois/`:
+  mesmo texto, cores e disposição. A folha tem 159 px de altura contra 156 na
+  1.5.3; a diferença fica em `orq5/fase-2-diferencas.md`.
 - [x] Caderno e anotações de curso (B.7; inclui a tinta do leitor,
   `studyNotesRead`/`Save`, com reabertura provada após matar o
   processo).
