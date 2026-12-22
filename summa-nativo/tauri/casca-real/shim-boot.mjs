@@ -5619,7 +5619,9 @@ const deskReal = {
          recuperados antes dos dados (o `recover` fiel) — restaurar ou
          concluir conforme a fase; falha fica logada e o boot segue. */
       try {
-        const recuperados = await livreMateriais.recuperarPromocoes();
+        /* A lateral abre com a principal viva: o diário aberto pode ser da
+           promoção que ela está fazendo agora. */
+        const recuperados = chamadoraEhLateral ? 0 : await livreMateriais.recuperarPromocoes();
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
@@ -10870,6 +10872,8 @@ function drenarFilaCicloB7() {
 }
 
 const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  /* O cronômetro segue a janela principal; na 1.5.3 a lateral não o toca. */
+  if (chamadoraEhLateral) return Promise.resolve();
   if (drenandoCicloB7 || !nucleosB7Prontos()) {
     filaCicloB7.push(acao);
     return Promise.resolve();

@@ -142,3 +142,17 @@ test('B5: só a principal procura versão nova ao abrir', async () => {
   assert.equal(contar(principal, 'verificar_atualizacao'), 1);
   assert.equal(contar(lateral, 'verificar_atualizacao'), 0);
 });
+
+test('B6 e B7: a lateral não grava o ciclo de estudo nem recupera promoções', async () => {
+  const mesa = new Mesa({courseId: 'curso-b1'});
+  const principal = await mesa.abrir('principal', 'b67-principal');
+  const lateral = await mesa.abrir('mesa-sidechat', 'b67-lateral');
+  await mesa.emitir('casca-estudo-ciclo', {kind: 'minimize'});
+  await mesa.emitir('casca-estudo-ciclo', {kind: 'restore'});
+  const ciclos = (/** @type {Janela} */ janela) => janela.comandos
+    .filter(([nome, args]) => nome === 'casca_estudo_gravar' && args.nome === 'study-stats.json').length;
+  assert.ok(ciclos(principal) > 0);
+  assert.equal(ciclos(lateral), 0);
+  assert.ok(contar(principal, 'casca_livre_diarios_listar') > 0);
+  assert.equal(contar(lateral, 'casca_livre_diarios_listar'), 0);
+});
