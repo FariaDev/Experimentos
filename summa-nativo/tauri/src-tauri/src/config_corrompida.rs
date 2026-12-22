@@ -65,11 +65,15 @@ pub(crate) fn cru_para_gravar(dir: &str) -> Result<Option<Value>, String> {
         LeituraConfig::Ausente => Ok(None),
         LeituraConfig::Objeto(valor) => Ok(Some(valor)),
         LeituraConfig::Ilegivel => quarentenar(&caminho).map(|_| None),
-        LeituraConfig::Falha(erro) => Err(format!(
-            "config.json: recebido erro de leitura em {} ({erro}); esperado ler antes de gravar — nada foi sobrescrito",
-            caminho.display()
-        )),
+        LeituraConfig::Falha(erro) => Err(falha_de_leitura(&caminho, &erro)),
     }
+}
+
+fn falha_de_leitura(caminho: &Path, erro: &std::io::Error) -> String {
+    format!(
+        "config.json: recebido erro de leitura em {} ({erro}); esperado ler antes de gravar — nada foi sobrescrito",
+        caminho.display()
+    )
 }
 
 fn hoje_utc() -> String {
@@ -330,28 +334,24 @@ fn restaurar_da_copia(dir: &str, copia: &str) -> bool {
 
 /// O trecho de config do boot fiel: quarentena, recuperação, aviso e log. O
 /// aviso deriva do disco (sem config e com cópia), então volta a cada boot até
-/// uma config ser salva.
-pub(crate) fn preparar_no_boot(dir: &str) -> Option<AvisoConfig> {
+/// uma config ser salva. `Err` quando ela existe e não pôde ser lida nem
+/// guardada na cópia: o app não abre, como na 1.5.3 (`quarantineCorruptConfig`
+/// lança e o boot para), em vez de abrir como se estivesse vazia.
+pub(crate) fn preparar_no_boot(dir: &str) -> Result<Option<AvisoConfig>, String> {
     let caminho = Path::new(dir).join("config.json");
     match ler(&caminho) {
-        LeituraConfig::Objeto(_) => return None,
-        LeituraConfig::Falha(erro) => {
-            eprintln!("[config] leitura de {} falhou: {erro}", caminho.display());
-            return None;
-        }
-        LeituraConfig::Ilegivel => {
-            if let Err(erro) = quarentenar(&caminho) {
-                eprintln!("[config] {erro}");
-                return None;
-            }
-        }
+        LeituraConfig::Objeto(_) => return Ok(None),
+        LeituraConfig::Falha(erro) => return Err(falha_de_leitura(&caminho, &erro)),
+        LeituraConfig::Ilegivel => quarentenar(&caminho)?,
         LeituraConfig::Ausente => {}
     }
-    let file = copia_mais_nova(Path::new(dir))?;
+    let Some(file) = copia_mais_nova(Path::new(dir)) else {
+        return Ok(None);
+    };
     let recovered = restaurar_da_copia(dir, &file);
     let aviso = AvisoConfig { file, recovered };
     crate::desklog::anexar(dir, "config", &linha_de_log(&aviso));
-    Some(aviso)
+    Ok(Some(aviso))
 }
 
 /// Aviso guardado do boot, entregue uma vez (o `takeCorruptNotice` fiel).

@@ -20,7 +20,7 @@ const TRUNCADO: &str =
 #[test]
 fn truncado_vai_para_a_copia_e_o_prefixo_semeia() {
     let (_tmp, dir) = pasta(Some(TRUNCADO.as_bytes()));
-    let aviso = preparar_no_boot(&dir).expect("aviso");
+    let aviso = preparar_no_boot(&dir).unwrap().expect("aviso");
     assert!(aviso.recovered);
     assert_eq!(aviso.file, format!("config.json.corrompido-{}", hoje_utc()));
     assert_eq!(fs::read_to_string(Path::new(&dir).join(&aviso.file)).unwrap(), TRUNCADO);
@@ -30,16 +30,16 @@ fn truncado_vai_para_a_copia_e_o_prefixo_semeia() {
     );
     let log = fs::read_to_string(Path::new(&dir).join("desk.log")).unwrap();
     assert!(log.contains(&format!("Cópia em {}. Parte legível restaurada.", aviso.file)), "{log}");
-    assert_eq!(preparar_no_boot(&dir), None, "config salva: o aviso para");
+    assert_eq!(preparar_no_boot(&dir), Ok(None), "config salva: o aviso para");
 }
 
 #[test]
 fn nada_legivel_avisa_a_cada_boot_ate_salvar() {
     let (_tmp, dir) = pasta(Some(b"lixo"));
-    let primeiro = preparar_no_boot(&dir).expect("aviso");
+    let primeiro = preparar_no_boot(&dir).unwrap().expect("aviso");
     assert!(!primeiro.recovered);
     assert!(!Path::new(&dir).join("config.json").exists());
-    assert_eq!(preparar_no_boot(&dir), Some(primeiro.clone()));
+    assert_eq!(preparar_no_boot(&dir), Ok(Some(primeiro.clone())));
     let log = fs::read_to_string(Path::new(&dir).join("desk.log")).unwrap();
     let linha = format!("Cópia do config em {}. Pastas e sessões intactas.", primeiro.file);
     assert!(log.contains(&linha), "{log}");
@@ -48,9 +48,9 @@ fn nada_legivel_avisa_a_cada_boot_ate_salvar() {
 #[test]
 fn com_bom_e_valida_e_ausente_nao_avisa() {
     let (_tmp, dir) = pasta(Some(b"\xef\xbb\xbf{\"vaultPath\":\"/cofre\"}"));
-    assert_eq!(preparar_no_boot(&dir), None);
+    assert_eq!(preparar_no_boot(&dir), Ok(None));
     assert_eq!(cru_para_gravar(&dir).unwrap(), Some(serde_json::json!({"vaultPath": "/cofre"})));
-    assert_eq!(preparar_no_boot(&pasta(None).1), None);
+    assert_eq!(preparar_no_boot(&pasta(None).1), Ok(None));
 }
 
 #[test]
@@ -76,10 +76,11 @@ fn a_copia_mais_nova_compara_o_sufixo_como_numero() {
 /* Um diretório no lugar do arquivo é o erro de leitura portátil que não é
    "não existe". */
 #[test]
-fn falha_de_leitura_nao_quarentena_nem_sobrescreve() {
+fn falha_de_leitura_recusa_o_boot_sem_quarentena_nem_sobrescrita() {
     let (tmp, dir) = pasta(None);
     fs::create_dir(tmp.path().join("config.json")).unwrap();
-    assert_eq!(preparar_no_boot(&dir), None);
+    let erro = preparar_no_boot(&dir).unwrap_err();
+    assert!(erro.contains("nada foi sobrescrito"), "{erro}");
     assert!(cru_para_gravar(&dir).is_err());
     assert!(tmp.path().join("config.json").is_dir());
     assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);

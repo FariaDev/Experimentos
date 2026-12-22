@@ -2554,9 +2554,17 @@ pub fn run() {
             let dir_boot = dir_casca();
             /* #664/#684: o config ilegível sai para a cópia antes de qualquer
                gravação; o aviso espera o `init` da webview. */
-            if let Some(aviso) = config_corrompida::preparar_no_boot(&dir_boot) {
-                if let Ok(mut guardado) = app.state::<config_corrompida::EstadoAvisoConfig>().0.lock() {
-                    *guardado = Some(aviso);
+            match config_corrompida::preparar_no_boot(&dir_boot) {
+                Ok(Some(aviso)) => {
+                    if let Ok(mut guardado) = app.state::<config_corrompida::EstadoAvisoConfig>().0.lock() {
+                        *guardado = Some(aviso);
+                    }
+                }
+                Ok(None) => {}
+                Err(mensagem) => {
+                    eprintln!("[config] {mensagem}");
+                    boot_recusado::recusar(app.handle(), boot_recusado::Recusa {titulo: "Summa", mensagem});
+                    return Ok(());
                 }
             }
             if let Err(recusa) = recuperar_restauracao_no_boot(&dir_boot) {
