@@ -6421,12 +6421,13 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 ### 21/12 (noite) — Orquestradora 7: auditoria, correções de dados e lotes A/B/C
 
 - **Mesclados com CI verde:** B `43a7a947`, A `c9688f39`, C `e961c20c`.
-- **Correções no app:** D1 + parte do D3 em `t3/dados-boot` (`0aa5304a`), CI builds `50928132156` verde.
+- **Correções no app, mescladas:** D1 + parte do D3 (`0aa5304a`), CI builds `50928132156` verde e suíte do Mac ok (janela 17/17 na repetição com o Mac reservado; as duas anteriores falharam em `boot-eventos`).
+- **Prontas em `t3/dados-2`:** D2 + M5. Entram com o CI verde e a suíte do Mac no topo exato.
 - **Auditoria (`orq7/auditoria-fase-1.md`):** 5 achados graves e 5 médios, conferidos no código; as 10 lacunas de IPC fecharam. Passam na frente da fila:
   - D1 (`t3/dados-boot`): restauração interrompida desfeita no boot (G1), estado sem teto de 1 MB (G2), backup automático no boot (G4), favoritos (M1) e impressão com a janela encoberta.
   - D2 (`t3/dados-2`): `config.json` ilegível (M2) e migração da aba Livre, cartões, rascunhos e rodadas (G3).
-  - D3: instância única (G5) e backup de matérias achadas no cofre (M4) já vão com D1; falta a restauração de backup da 1.5.3 (M5), que usa o conversor do D2.
-- **Segunda auditoria:** aprovada pelo Lucas; lançar com `orq7/briefing-auditoria-2.md` depois do D2.
+  - D3: instância única (G5) e backup de matérias achadas no cofre (M4) foram com D1; a restauração de backup da 1.5.3 (M5, `802ad661`) vai com o D2.
+- **Próximo passo:** mesclar `t3/dados-2` e lançar a segunda auditoria, já aprovada pelo Lucas (`orq7/briefing-auditoria-2.md`).
 - **Faltam além disso:** geometria e configurações dependem do teste do Lucas (`DEVIN.md` §8, passos 16, 24 e 25).
 - **Decisões do Lucas (21/12, noite):**
   - Merge de B, A e C autorizado, um por vez, com o CI verde no commit exato. Ele pediu para seguir as recomendações da orquestradora sem esperar por ele; os lotes de correção entram pelas mesmas condições, mais a suíte do Mac quando mexem no app.
