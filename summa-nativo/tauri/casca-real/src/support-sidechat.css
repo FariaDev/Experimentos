@@ -30,7 +30,7 @@
  font-size:var(--fs-lg);font-weight:600;color:var(--fg-strong);white-space:nowrap;
 }
 .sidechat-head-title>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.sidechat-engine{flex:none;padding:0 var(--space-1);border:0;border-radius:var(--r-sm);background:var(--stage);font-family:var(--font-mono);font-size:var(--fs-sm);line-height:1.4;color:var(--muted);white-space:nowrap}
+.sidechat-engine{flex:none;padding:0 var(--space-1);border:0;border-radius:var(--r-xs);background:var(--stage);font-family:var(--font-mono);font-size:var(--fs-sm);line-height:1.4;color:var(--muted);white-space:nowrap}
 /* O alfinete de "sempre por cima" é status, não botão (achado 7): ícone sem
    chip, com classe própria para não sumir junto do selo do motor na coluna
    estreita. */

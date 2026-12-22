@@ -40,7 +40,7 @@
 .conv-row.active{border-left:2px solid var(--accent-paper);padding-left:calc(var(--space-3) - 2px)}
 .conv-line{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
 .conv-title{font-size:var(--fs-md);font-weight:600;color:var(--fg-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conv-tag{flex:none;padding:0 6px;border-radius:var(--r-sm);background:var(--selected);font-size:var(--fs-2xs);font-weight:600;line-height:16px;color:var(--muted)}
+.conv-tag{flex:none;padding:0 6px;border-radius:var(--r-xs);background:var(--selected);font-size:var(--fs-2xs);font-weight:600;line-height:16px;color:var(--muted)}
 .conv-meta{grid-column:2;grid-row:1;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .conv-meta[hidden]{display:none}
 .conv-preview{grid-column:1 / -1;font-size:var(--fs-sm);color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
@@ -57,7 +57,7 @@
 #course-tabs #review-tab{display:inline-flex;gap:var(--space-1);align-items:center}
 #review-tab #review-count{
  font-size:var(--fs-2xs);font-variant-numeric:tabular-nums;color:var(--muted);
- background:var(--hover);border-radius:var(--r-sm);padding:0 6px;line-height:14px;
+ background:var(--hover);border-radius:var(--r-xs);padding:0 6px;line-height:14px;
 }
 #review-tab.has-items{color:var(--fg-strong)}
 #review-tab.has-items #review-count{background:var(--selected);color:var(--fg-strong);font-weight:600}
@@ -67,7 +67,7 @@
 /* ---------- Divisórias: a linha de 1px basta; a pegada só aparece no hover e no foco ---------- */
 #divider::before,.pdf-divider::before,#calc-divider::before{
  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
- background:transparent;border-radius:var(--r-sm);pointer-events:none;
+ background:transparent;border-radius:var(--r-xs);pointer-events:none;
 }
 #divider::before,.pdf-divider::before{width:3px;height:30px}
 #calc-divider::before{width:30px;height:3px}
@@ -179,7 +179,7 @@ body.chat-scroll #messages{flex:1 0 auto;min-height:0;overflow:visible;contain:n
 #context-dock #context-usage-text{display:block}
 #context-dock #ctx-meter{display:flex;flex-direction:column;gap:var(--space-0);width:100%;margin-top:var(--space-1);color:var(--muted);font-size:var(--fs-sm)}
 #context-dock #ctx-meter[hidden]{display:none}
-#context-dock #ctx-meter .bar{width:100%;height:var(--space-1);border-radius:var(--r-sm);background:var(--border);overflow:hidden}
+#context-dock #ctx-meter .bar{width:100%;height:var(--space-1);border-radius:var(--r-xs);background:var(--border);overflow:hidden}
 #context-dock #ctx-meter .bar i{display:block;height:100%;width:100%;transform:scaleX(var(--meter,0));transform-origin:left}
 #context-dock #ctx-meter em{display:none}
 #context-dock #context-summarize{flex:none;height:var(--ctl);padding:0 var(--space-5);font-size:var(--fs-lg)}

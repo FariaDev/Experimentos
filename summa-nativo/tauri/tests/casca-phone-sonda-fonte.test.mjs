@@ -43,14 +43,14 @@ function criarAmbientePopover() {
   };
   const pop = {querySelector: (/** @type {string} */ seletor) => (seletor === '.phone-address' ? pai : null)};
   const faces = [
-    {family: '"IBM Plex Sans"', weight: '400', style: 'normal', status: 'loaded'},
-    {family: '"IBM Plex Sans"', weight: '500', style: 'normal', status: 'unloaded'},
+    {family: '"Wix Madefor Text"', weight: '400', style: 'normal', status: 'loaded'},
+    {family: '"Wix Madefor Text"', weight: '500', style: 'normal', status: 'unloaded'},
     {family: '"IBM Plex Mono"', weight: '400', style: 'normal', status: 'loaded'},
   ];
   const faceCssom = {
     style: {
       getPropertyValue: (/** @type {string} */ nome) => ({
-        'font-family': '"IBM Plex Sans"',
+        'font-family': '"Wix Madefor Text"',
         'font-weight': '400',
         'font-style': 'normal',
         'src': 'url("fonts/IBMPlexSans-Regular.woff2") format("woff2")',
@@ -60,12 +60,12 @@ function criarAmbientePopover() {
   };
   const faceFallbackCssText = {
     style: {getPropertyValue: () => ''},
-    cssText: '@font-face { font-family: "IBM Plex Sans"; src: url("fonts/IBMPlexSans-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; }',
+    cssText: '@font-face { font-family: "Wix Madefor Text"; src: url("fonts/IBMPlexSans-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; }',
   };
   const regraImportada = {styleSheet: {cssRules: [faceCssom, faceFallbackCssText]}};
   const computados = {
     span: {
-      'font-family': '"IBM Plex Sans", system-ui, -apple-system, sans-serif',
+      'font-family': '"Wix Madefor Text", system-ui, -apple-system, sans-serif',
       'font-size': '11px',
       'font-weight': '400',
       'line-height': '15.95px',
@@ -77,7 +77,7 @@ function criarAmbientePopover() {
       'font-style': 'normal',
     },
     pai: {
-      'font-family': '"IBM Plex Sans", system-ui, -apple-system, sans-serif',
+      'font-family': '"Wix Madefor Text", system-ui, -apple-system, sans-serif',
       'font-size': '11px',
       'font-weight': '400',
       'line-height': '15.95px',
@@ -99,7 +99,7 @@ function criarAmbientePopover() {
     fonts: {
       status: 'loaded',
       ready: Promise.resolve(),
-      check: (/** @type {string} */ consulta) => consulta === '400 11px "IBM Plex Sans"',
+      check: (/** @type {string} */ consulta) => consulta === '400 13px "Wix Madefor Text"',
       forEach: (/** @type {(f: any) => void} */ cb) => faces.forEach(cb),
     },
   };
@@ -184,22 +184,22 @@ test('medição ao vivo: check, FontFace carregado com src, computados do span e
   assert.equal(medicao.texto, 'Ou digite no navegador do celular:');
   assert.equal(medicao.locale, 'pt-BR');
   assert.equal(medicao.fontes.status, 'loaded');
-  assert.equal(medicao.fontes.consulta, '400 11px "IBM Plex Sans"');
-  assert.equal(medicao.fontes.check, true, 'document.fonts.check(400 11px IBM Plex Sans)');
+  assert.equal(medicao.fontes.consulta, '400 13px "Wix Madefor Text"');
+  assert.equal(medicao.fontes.check, true, 'document.fonts.check(400 13px Wix Madefor Text)');
   assert.deepEqual(medicao.fontes.efetiva, {
-    family: '"IBM Plex Sans"',
+    family: '"Wix Madefor Text"',
     weight: '400',
     style: 'normal',
     status: 'loaded',
     src: 'url("fonts/IBMPlexSans-Regular.woff2") format("woff2")',
   });
-  assert.equal(medicao.fontes.facesPlexSans.length, 2, 'as duas faces Plex Sans declaradas');
-  assert.equal(medicao.fontes.facesPlexSans[1].src, 'url("fonts/IBMPlexSans-Medium.woff2") format("woff2")', 'src lida do cssText quando o CSSOM não expõe');
+  assert.equal(medicao.fontes.facesInterface.length, 2, 'as duas faces da interface declaradas');
+  assert.equal(medicao.fontes.facesInterface[1].src, 'url("fonts/IBMPlexSans-Medium.woff2") format("woff2")', 'src lida do cssText quando o CSSOM não expõe');
   for (const nome of PROPRIEDADES_ESPERADAS) {
     assert.ok(nome in medicao.span.computados, `computado do span presente: ${nome}`);
     assert.ok(nome in medicao.pai.computados, `computado do pai presente: ${nome}`);
   }
-  assert.equal(medicao.span.computados['font-family'], '"IBM Plex Sans", system-ui, -apple-system, sans-serif');
+  assert.equal(medicao.span.computados['font-family'], '"Wix Madefor Text", system-ui, -apple-system, sans-serif');
   assert.equal(medicao.span.computados['font-size'], '11px');
   assert.equal(medicao.span.computados['font-weight'], '400');
   assert.equal(medicao.span.computados['line-height'], '15.95px');

@@ -14,8 +14,7 @@ const TRIO_CSS: &str = include_str!("../../../casca-real/src/mascote/trio.css");
 const PAGE_CSS: &str = include_str!("../../../casca-real/src/phone/phone-page.css");
 const LOCALE_PT: &str = include_str!("../../../casca-real/src/locales/pt-BR.json");
 const LOCALE_EN: &str = include_str!("../../../casca-real/src/locales/en.json");
-const FONTE_REGULAR: &[u8] = include_bytes!("../../../casca-real/src/fonts/phone/IBMPlexSans-Regular.woff2");
-const FONTE_SEMIBOLD: &[u8] = include_bytes!("../../../casca-real/src/fonts/phone/IBMPlexSans-SemiBold.woff2");
+const FONTE_INTERFACE: &[u8] = include_bytes!("../../../casca-real/src/fonts/WixMadeforText.woff2");
 const FONTE_STIX: &[u8] = include_bytes!("../../../casca-real/src/fonts/phone/STIXTwoText.woff2");
 /// `AMBAR` de `src/mascote/trio-art.mjs:19` (o mesmo valor que o `phone-cast.cjs` lê).
 const AMBAR: &str = "#e8862a";
@@ -187,17 +186,16 @@ const LIMITS_JSON: &str = "{\"base\":20000,\"perMb\":1000,\"cap\":60000}";
 fn font_css() -> &'static str {
     static CSS: OnceLock<String> = OnceLock::new();
     CSS.get_or_init(|| {
-        let face = |family: &str, weight: u32, bytes: &[u8]| {
+        let face = |family: &str, weight: &str, bytes: &[u8]| {
             format!(
                 "@font-face{{font-family:\"{family}\";font-style:normal;font-weight:{weight};src:url(data:font/woff2;base64,{}) format(\"woff2\");font-display:swap}}",
                 crate::base64_codificar(bytes)
             )
         };
         format!(
-            "{}{}{}",
-            face("IBM Plex Sans", 400, FONTE_REGULAR),
-            face("IBM Plex Sans", 600, FONTE_SEMIBOLD),
-            face("STIX Two Text", 400, FONTE_STIX)
+            "{}{}",
+            face("Wix Madefor Text", "400 700", FONTE_INTERFACE),
+            face("STIX Two Text", "400", FONTE_STIX)
         )
     })
 }

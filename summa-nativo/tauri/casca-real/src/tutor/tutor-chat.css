@@ -90,7 +90,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 #status-dot.connecting{background:var(--warn);animation:pulse var(--t-loop) var(--ease-move) infinite}
 #status-dot.error{background:var(--danger)}
 #ctx-meter{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-xs);color:var(--muted);vertical-align:middle}
-#ctx-meter .bar{width:52px;height:4px;border-radius:var(--r-sm);background:color-mix(in oklab,var(--muted) 24%,transparent);overflow:hidden}
+#ctx-meter .bar{width:52px;height:4px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--muted) 24%,transparent);overflow:hidden}
 #ctx-meter .bar i{display:block;height:100%;width:100%;background:var(--success);transform:scaleX(var(--meter,0));transform-origin:left;transition:transform var(--t-slow) var(--ease-move)}
 #ctx-meter.warn .bar i{background:var(--warn)}
 #ctx-meter.hot .bar i{background:var(--danger)}

@@ -20,7 +20,7 @@
 .study-plan-head{display:flex;justify-content:space-between;align-items:center;padding:var(--space-5) var(--space-6);font-size:var(--fs-lg);font-weight:600;color:var(--fg-strong)}
 .study-plan-head:has(#study-plan-task-limit){position:sticky;top:0;z-index:1;flex-wrap:wrap;gap:var(--space-2);background:var(--raised);border-bottom:1px solid var(--border)}
 #study-plan-task-limit{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-sm);font-weight:400}
-.study-plan-count{padding:var(--space-0) var(--space-2);border-radius:var(--r-sm);background:var(--code);font-size:var(--fs-xs);font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.study-plan-count{padding:var(--space-0) var(--space-2);border-radius:var(--r-xs);background:var(--code);font-size:var(--fs-xs);font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
 /* Convite sem tarefas (rodada 3, achado 5): a frase de direção no tom do
    vazio do Caderno/Livre, no tamanho do popover, acima de "Nova tarefa". */
 .study-plan-empty{margin:0;padding:var(--space-2) var(--space-6) 0;font-size:var(--fs-md);line-height:1.45;color:var(--muted)}
@@ -28,7 +28,7 @@
 .study-plan-row{position:relative;display:flex;align-items:flex-start;gap:var(--space-2);padding:var(--space-3);border-radius:var(--r-sm)}
 .study-plan-row:hover,.study-plan-row:focus-within{background:var(--hover-row)}
 .study-plan-row.now{background:var(--code)}
-.study-plan-row.now::before{content:"";position:absolute;left:0;top:var(--space-3);bottom:var(--space-3);width:2px;border-radius:var(--r-sm);background:var(--accent-fill)}
+.study-plan-row.now::before{content:"";position:absolute;left:0;top:var(--space-3);bottom:var(--space-3);width:2px;border-radius:var(--r-xs);background:var(--accent-fill)}
 .study-plan-row>input[type="checkbox"]{flex:none;width:14px;height:14px;margin:5px 0 0;accent-color:var(--accent-fill);cursor:pointer}
 .study-plan-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
 .study-plan-text{display:block;field-sizing:content;resize:none;width:100%;min-width:0;min-height:24px;box-sizing:border-box;overflow:hidden;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;padding:var(--space-0) var(--space-1);font:inherit;font-size:var(--fs-md);line-height:1.5;color:var(--fg);box-shadow:none}

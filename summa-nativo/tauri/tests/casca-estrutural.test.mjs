@@ -17,7 +17,6 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {compararEstruturas, extrairFonteDespejo, filtrarEscopo, normalizarColecao} from '../scripts/estrutural.mjs';
-import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -325,15 +324,6 @@ test('checkbox do Plano: override escopado repõe caixa 14px e raios medidos da 
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
 });
 
-test('plano inteiro: line-height da seção Provas repõe os 15px/16px medidos na fiel (ícones dy=2)', () => {
-  const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /document\.getElementById\('shim-plano-line-height'\)/, 'guarda de idempotência presente');
-  assert.match(shim, /\.study-plan-exams h3\{line-height:15px\}/, 'título Provas (11px) com os 15px medidos na fiel (porte pintava 14px)');
-  assert.match(shim, /\.study-plan-exam-name\{line-height:16px\}/, 'nome da prova (12px) com os 16px medidos na fiel (porte pintava 15px)');
-  assert.match(shim, /\.study-plan-exam time\{line-height:16px\}/, 'data da prova (12px) com os mesmos 16px medidos');
-  assert.match(shim, /aplicarEstiloPlanoLineHeight\(\);/, 'o boot aplica o override de line-height do Plano');
-});
-
 test('alça de redimensionar: dois traços curtos recuados do canto, como na fiel', () => {
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /textarea::-webkit-resizer\{background-color:transparent;'\s*\+ 'background-image:linear-gradient\(135deg/, 'cada traço é uma faixa diagonal própria, sem listra repetida');
@@ -344,16 +334,10 @@ test('alça de redimensionar: dois traços curtos recuados do canto, como na fie
   assert.match(shim, /aplicarEstiloAlcaTextarea\(\);/, 'o boot aplica o override da alça');
 });
 
-test('backup: geometria escopada à seção (coluna 303px da fiel) e line-height coberto pelo gerador', () => {
+test('backup: geometria escopada à seção (coluna 303px da fiel)', () => {
   const shim = ler('casca-real/shim-boot.mjs');
   assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\]\{max-width:303px\}/, 'teto da coluna = largura 303px medida na fiel (porte media 315px; flex-basis no input não bastou)');
   assert.match(shim, /aplicarEstiloBackupGeometria\(\);/, 'o boot aplica o override de geometria do Backup');
-  assert.doesNotMatch(shim, /\.mesa-bkp-field>span\{line-height/, 'line-height manual do rótulo removido do shim');
-  assert.doesNotMatch(shim, /\.mesa-bkp-status strong\{line-height/, 'line-height manual do strong do status removido do shim');
-  assert.ok(CSS_LINE_HEIGHT_NORMAL.includes('.mesa-bkp .mesa-bkp-field{line-height:16px}'),
-    'gerador cobre o rótulo de 12px com a linha de 16px medida na fiel (backup-panel-style.mjs)');
-  assert.ok(CSS_LINE_HEIGHT_NORMAL.includes('.mesa-bkp .mesa-bkp-status strong{line-height:16px}'),
-    'gerador cobre o strong de 12px do status com os mesmos 16px medidos');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

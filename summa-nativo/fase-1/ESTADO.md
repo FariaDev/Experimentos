@@ -6467,3 +6467,7 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Leis:** `npm run leis:gerar` recompila `provas-bend/` com a toolchain fixada e `leis:conferir` acusa diferença. As 75 saíram iguais às da 1.5.3.
 - **Plano, medidas de imitação e contraste:** `summa-redesenho/redesign/PLANO.md`. Nenhuma tela mudou.
 - **Próximo passo:** OK do Lucas ao plano; depois, a base (tokens, fonte, peças, ícone).
+
+### 22/12 — Redesenho, fatias 1 a 3: a base (`claude/redesign-integracao-b1ceeb`, sem merge)
+
+- **Tokens e fonte:** `style.css` leva os valores de `redesign/tokens.css`; `--r-xs` (6px) é o canto de marca, tecla e código dentro do texto. A interface usa Wix Madefor Text variável, com a OFL na pasta das fontes, também na página do celular. A tabela de altura de linha que imitava a Plex no Chromium saiu com o gerador e os testes dela. `tests/redesenho-tokens.test.mjs` confere contraste, tamanho mínimo e valor literal.

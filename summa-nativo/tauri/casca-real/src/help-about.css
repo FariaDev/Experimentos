@@ -71,9 +71,9 @@
 .guide-topic p{margin:0;max-width:none;font-size:var(--fs-lg);line-height:1.6;color:var(--fg)}
 .guide-topic strong,.guide-topic code{color:var(--fg-strong,var(--fg))}
 .guide-topic strong{font-weight:600}
-.guide-topic code{padding:1px 5px;border-radius:var(--r-sm);background:var(--code);font-size:var(--fs-sm);white-space:nowrap}
+.guide-topic code{padding:1px 5px;border-radius:var(--r-xs);background:var(--code);font-size:var(--fs-sm);white-space:nowrap}
 .guide-topic kbd,.guide-card kbd{white-space:nowrap}
-.guide-hit-section{align-self:flex-start;height:20px;padding:0 var(--space-3);border:0;border-radius:var(--r-sm);background:var(--code);box-shadow:none;color:var(--muted);font-size:var(--fs-xs)}
+.guide-hit-section{align-self:flex-start;height:20px;padding:0 var(--space-3);border:0;border-radius:var(--r-xs);background:var(--code);box-shadow:none;color:var(--muted);font-size:var(--fs-xs)}
 .guide-hit-section:hover{color:var(--fg)}
 /* Atalhos: tabela zebrada (ação à esquerda, teclas à direita). */
 .guide-keygroups{display:flex;flex-direction:column;gap:26px}
@@ -84,7 +84,7 @@
 .guide-key:nth-child(odd){background:var(--code)}
 .guide-key>span:last-child{grid-column:1;grid-row:1;min-width:0}
 .guide-key .guide-combo{grid-column:2;grid-row:1;justify-content:flex-end}
-.guide-key kbd{font-family:var(--font-mono);font-size:var(--fs-xs);font-weight:500;padding:2px 6px;border-width:1px;border-radius:var(--r-sm);background:var(--surface)}
+.guide-key kbd{font-family:var(--font-mono);font-size:var(--fs-xs);font-weight:500;padding:2px 6px;border-width:1px;border-radius:var(--r-xs);background:var(--surface)}
 .guide-combo{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}
 .guide-link{align-self:flex-start;height:30px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--accent-text)}
 .guide-link:hover{text-decoration:underline}
@@ -231,7 +231,7 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 /* Confirmação e saída do "Atualizar": ocupa a largura da linha, embaixo. */
 .component-run{flex-basis:100%;min-width:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--code)}
 .run-line{margin:0;font-size:var(--fs-sm);color:var(--fg)}
-.run-command{font-family:var(--font-mono);font-size:var(--fs-xs);padding:2px 6px;border-radius:var(--r-sm);background:var(--selected);overflow-wrap:anywhere}
+.run-command{font-family:var(--font-mono);font-size:var(--fs-xs);padding:2px 6px;border-radius:var(--r-xs);background:var(--selected);overflow-wrap:anywhere}
 .run-warn{margin:0;font-size:var(--fs-xs);line-height:1.45;color:var(--warn-text)}
 .run-result{font-weight:600;color:var(--fg-strong)}
 .component-run[data-phase="failed"] .run-result{color:var(--warn-text)}

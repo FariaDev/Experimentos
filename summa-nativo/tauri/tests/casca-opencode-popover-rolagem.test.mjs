@@ -4,9 +4,6 @@
      Chromium) nenhum <style> entra e `.model-row[data-row]` segue com
      content-visibility:auto como na fiel; em darwin/linux o estilo entra
      uma vez (idempotente);
-   - sem 14.6px mágico: o line-height do título de grupo deriva das
-     métricas hhea da IBM Plex Sans (1025/-275/0, upm 1000) com o
-     arredondamento de meio px do Chromium (11px → 14.5px);
    - materialização por proximidade (150% do viewport, como o Chromium)
      em lote sobre o layout pré-lote, com correção se o WebKit já tiver
      desbloqueado linha visível sozinho;
@@ -67,8 +64,6 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
     assert.ok(estilo, `${plataforma}: style com id próprio`);
     assert.ok(estilo.textContent.includes('.model-row[data-row].shim-modelo-materializado{content-visibility:visible;contain-intrinsic-size:none}'),
       `${plataforma}: só a linha materializada vira visible; a regra base auto da fiel fica intacta`);
-    assert.ok(estilo.textContent.includes('.model-pop .model-group-title{line-height:14.5px}'),
-      `${plataforma}: o line-height derivado continua nos dois WebKit`);
     if (plataforma === 'darwin') {
       assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
         'darwin: compensa os 2px a mais da barra thin do WebKit (13px × 11px do Chromium) para a linha medir 293px como na fiel');
@@ -90,40 +85,6 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
   }
   assert.throws(() => modelos.aplicarCorrecoesModelosRolagem(criarDocumentoFalso().doc, ''), /plataforma=.*esperado/,
     'gate recusa plataforma vazia nomeado');
-});
-
-test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, sem 14.6 mágico)', () => {
-  const m = modelos.METRICAS_FONTE_IBM_PLEX_SANS;
-  assert.deepEqual([m.unidadesPorEm, m.ascendente, m.descendente, m.lineGap], [1000, 1025, 275, 0],
-    'métricas hhea/OS2 lidas dos woff2 da fiel');
-  const esperado = {11: 14.5, 11.5: 15, 12: 16, 14: 18.5, 16: 21, 100: 130};
-  for (const [tamanho, linha] of Object.entries(esperado)) {
-    assert.equal(modelos.alturaLinhaTituloGrupoModelos(Number(tamanho)), linha,
-      `line-height normal do Chromium a ${tamanho}px confere com a conta das métricas`);
-  }
-  assert.throws(() => modelos.alturaLinhaTituloGrupoModelos(0), /tamanhoFontePx=0; esperado número > 0 em px/,
-    'tamanho inválido recusa nomeado');
-  const alvo = criarDocumentoFalso('11px');
-  modelos.aplicarCorrecoesModelosRolagem(alvo.doc, 'darwin');
-  const estilo = alvo.doc.getElementById('shim-modelos-rolagem');
-  assert.ok(estilo.textContent.includes('.model-pop .model-group-title{line-height:14.5px}'),
-    'style usa o line-height derivado em px (14.5px)');
-  assert.ok(!estilo.textContent.includes('14.6px'), 'sem o 14.6px fixo da rodada 1');
-  const shim = ler('../casca-real/shim-boot.mjs');
-  const modulo = ler('../casca-real/modelos-rolagem-shim.mjs');
-  const casca = ler('../casca.html');
-  assert.ok(!modulo.includes('14.6') && !shim.includes('.model-group-title{line-height:14.6px}')
-    && !casca.includes('.model-group-title{line-height:14.6px}'),
-    'nenhum 14.6px do título de grupo em shim, módulo ou casca gerada');
-  assert.ok(shim.includes('aplicarCorrecoesModelosRolagem(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'),
-    'gate fiado em plataformaAtual() no boot');
-  assert.ok(shim.includes("from './modelos-rolagem-shim.mjs'") && shim.includes('aplicarCorrecoesModelosRolagem') && shim.includes('medirTextoLinhasModelos'),
-    'shim usa o módulo novo (correções e medição de texto)');
-  assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
-  assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
-    'casca.html gerado embute o módulo e o style');
-  assert.ok(casca.includes('.model-pop .model-list{padding-right:16px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'),
-    'casca.html gerado embute as regras Linux da barra do popover (16px, fiel medida 294px) e do viewport (10px)');
 });
 
 test('medirTextoLinhasModelos lê o padding horizontal computado do .model-list', () => {

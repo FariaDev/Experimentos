@@ -1,4 +1,42 @@
 {
  "_leia": "Arquivos de casca-real/src que o redesenho mudou, criou ou apagou, por fatia. Cada fatia acrescenta só os seus: {\"1 Tokens e fonte\": [\"fonts.css\"]}. Conferido por npm run verify:fidelidade.",
- "fatias": {}
+ "fatias": {
+  "1 Tokens e fonte": [
+   "calculator.css",
+   "composer/composer.css",
+   "conversations-dividers.css",
+   "dialogs.css",
+   "fonts.css",
+   "fonts/IBMPlexSans-Medium.woff2",
+   "fonts/IBMPlexSans-Regular.woff2",
+   "fonts/IBMPlexSans-SemiBold.woff2",
+   "fonts/OFL-WixMadefor.txt",
+   "fonts/WixMadeforText.woff2",
+   "fonts/phone/IBMPlexSans-Regular.woff2",
+   "fonts/phone/IBMPlexSans-SemiBold.woff2",
+   "header.css",
+   "help-about.css",
+   "livros/leitor.css",
+   "locales/en.json",
+   "locales/pt-BR.json",
+   "model-picker.css",
+   "notebook-notes.css",
+   "pdf/pdf-reader-qol.css",
+   "phone/phone-page.css",
+   "readers.css",
+   "release-notes.css",
+   "review-notebook.css",
+   "settings/settings.css",
+   "setup/first-run.css",
+   "study/free-study.css",
+   "study/study-plan.css",
+   "study/study-search.mjs",
+   "study/study-stats-review.mjs",
+   "study/study-stats.mjs",
+   "study/study-tools.css",
+   "summa-qol.css",
+   "support-sidechat.css",
+   "tutor/tutor-chat.css"
+  ]
+ }
 }

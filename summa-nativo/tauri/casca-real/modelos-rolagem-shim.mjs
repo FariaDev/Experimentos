@@ -6,15 +6,6 @@
    na fiel. O gate é o mesmo de `pre-mono-shim.mjs`. */
 import {plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
 
-/** Métricas hhea/OS/2 da IBM Plex Sans (Regular/Medium/SemiBold, os três
- *  woff2 da fiel): unitsPerEm 1000, ascent 1025, descent -275, lineGap 0. */
-export const METRICAS_FONTE_IBM_PLEX_SANS = Object.freeze({
-  unidadesPorEm: 1000,
-  ascendente: 1025,
-  descendente: 275,
-  lineGap: 0,
-});
-
 /** Mistura de proximidade do `content-visibility:auto` do Chromium
  *  (`DisplayLockDocumentState::kViewportMarginPercentage = 150`): a margem
  *  é 150% do viewport raiz aplicada ao retângulo da linha antes do recorte
@@ -26,49 +17,6 @@ export const FATOR_PROXIMIDADE_MODELOS = 1.5;
 export const ALTURA_RESERVA_LINHA_MODELOS = 48;
 
 export const CLASSE_LINHA_MATERIALIZADA = 'shim-modelo-materializado';
-
-/** Chromium/Skia arredonda ascent e descent da fonte para o meio px mais
- *  próximo antes de somar o `line-height:normal` (medido na fiel a 11px:
- *  asc 11.2749→11.5, desc 3.0249→3.0, total 14.5; a 12/14/16/100px dá
- *  16/18.5/21/130, batendo com o arredondamento de cada métrica). */
-export function alturaLinhaTituloGrupoModelos(
-  tamanhoFontePx,
-  metricas = METRICAS_FONTE_IBM_PLEX_SANS,
-) {
-  if (!(Number(tamanhoFontePx) > 0)) {
-    throw new Error(`tamanhoFontePx=${JSON.stringify(tamanhoFontePx)}; esperado número > 0 em px`);
-  }
-  const arredondarMeioPx = (valor) => Math.round(valor * 2) / 2;
-  const escala = Number(tamanhoFontePx) / metricas.unidadesPorEm;
-  const subida = arredondarMeioPx(metricas.ascendente * escala);
-  const descida = arredondarMeioPx(Math.abs(metricas.descendente) * escala);
-  const entrelinha = arredondarMeioPx(Math.abs(metricas.lineGap) * escala);
-  return subida + descida + entrelinha;
-}
-
-/** Lê o tamanho resolvido do título de grupo (token `--fs-xs`) no próprio
- *  motor; sem o token, mede um elemento real com a classe da fiel. */
-export function tamanhoFonteTituloGrupoModelos(documento) {
-  const janela = documento?.defaultView || globalThis;
-  const lerComputed = janela.getComputedStyle.bind(janela);
-  const raiz = documento?.documentElement;
-  if (raiz) {
-    const bruto = String(lerComputed(raiz).getPropertyValue('--fs-xs') || '').trim();
-    const px = Number.parseFloat(bruto);
-    if (px > 0) return px;
-  }
-  if (documento?.createElement && documento.body) {
-    const sonda = documento.createElement('div');
-    sonda.className = 'model-group-title';
-    sonda.style.visibility = 'hidden';
-    sonda.textContent = 'x';
-    documento.body.appendChild(sonda);
-    const px = Number.parseFloat(lerComputed(sonda).fontSize);
-    sonda.remove();
-    if (px > 0) return px;
-  }
-  throw new Error(`--fs-xs=${JSON.stringify(raiz ? lerComputed(raiz).getPropertyValue('--fs-xs') : null)}; esperado tamanho de fonte em px`);
-}
 
 /** Calcula, em lote sobre o layout ATUAL (antes de materializar), quais
  *  linhas o Chromium materializaria nesta posição. Corrige o deslocamento
@@ -311,7 +259,6 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
   if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
   if (!documento || !documento.head) return false;
   if (!documento.getElementById('shim-modelos-rolagem')) {
-    const alturaLinha = alturaLinhaTituloGrupoModelos(tamanhoFonteTituloGrupoModelos(documento));
     const estilo = documento.createElement('style');
     estilo.id = 'shim-modelos-rolagem';
     /* A barra thin do `.model-list` ocupa 13px no WebKit do macOS contra 11px
@@ -337,11 +284,10 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
         ? '.model-pop .model-list{padding-right:16px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
-      + regraBarra
-      + `.model-pop .model-group-title{line-height:${alturaLinha}px}`;
+      + regraBarra;
     documento.head.appendChild(estilo);
     registrarReal('modelosRolagemEstilo',
-      `materialização por proximidade (150% do viewport) e line-height ${alturaLinha}px do título derivado das métricas da IBM Plex Sans`);
+      `materialização por proximidade (150% do viewport)`);
   }
   instalarCicloMaterializacaoModelos(documento);
   return true;

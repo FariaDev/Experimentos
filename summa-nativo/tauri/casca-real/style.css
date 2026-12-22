@@ -7,26 +7,25 @@
 :root{
  color-scheme:light dark;
  /* Cor */
- /* Papéis: --bg é o fundo do app, --surface os leitores e barras, --side a
-    coluna do tutor, --stage o palco atrás das páginas do PDF e --raised o que
-    flutua sobre elas (caixa de mensagem, diálogos e popovers).
+ /* Papéis: --bg é o fundo do app e da conversa, --nav a lateral, --surface a
+    folha e os diálogos, --raised o que flutua ou se destaca (menu, campo, bloco).
     Cinzas sempre neutros (r=g=b): o branco da página não pode destoar. */
  --bg:light-dark(#ffffff,#161616);
- --surface:light-dark(#ffffff,#161616);
- --side:light-dark(#ffffff,#161616);
- --stage:light-dark(#f4f4f4,#262626);
+ --surface:light-dark(#ffffff,#212121);
+ --side:var(--bg);
+ --nav:light-dark(#f5f5f5,#1d1d1d);
+ --stage:var(--raised);
  --fg:light-dark(#161616,#f4f4f4);
  --fg-strong:light-dark(#0e0e0e,#ffffff);
- --muted:light-dark(#525252,#c6c6c6);
+ --muted:light-dark(#565656,#b0b0b0);
  /* #819 (A9): no claro, --faint e --success-text ficavam a 4,1:1 sobre
     --hover; os degraus abaixo passam AA também no hover (4,83 e 5,18),
     medido em tests/contrast.test.mjs. */
  --faint:light-dark(#646464,#a8a8a8);
- --border:light-dark(#e0e0e0,#393939);
- /* #819 (A9): no escuro a borda forte ficava a 2,3:1 sobre --raised e 2,5:1
-    sobre --hover; #8a8a8a passa 3:1 nos dois (3,35 e 3,66). */
- --border-strong:light-dark(#8d8d8d,#8a8a8a);
- --raised:light-dark(#ffffff,#393939);
+ --border:light-dark(#dcdcdc,#343434);
+ /* Borda de controle: 3:1 sobre --raised e --hover nos dois temas. */
+ --border-strong:light-dark(#808080,#7f7f7f);
+ --raised:light-dark(#f1f1f1,#2a2a2a);
  /* Acento (ticket #9): duas opções, cada uma com tom próprio no claro e no
     escuro. `--accent-fill` pinta a ação principal e o alternador; `--accent-text`
     é o tom de link e de glifo (no escuro é mais claro que o preenchimento, para
@@ -73,8 +72,8 @@
  --danger-text:light-dark(#bd1c67,#e78eaa);
  --success-text:light-dark(#166e31,#42be65);
  --warn-text:light-dark(#9a5508,#fbbf24);
- --user:light-dark(#f4f4f4,#262626);
- --code:light-dark(#f4f4f4,#262626);
+ --user:var(--raised);
+ --code:var(--raised);
  --code-str:light-dark(#0f766e,#5eead4);
  --code-num:light-dark(#a16207,#fbbf24);
  --code-kw:light-dark(#a626a4,#c678dd);
@@ -87,17 +86,12 @@
  /* Estados: --hover < --active; --selected é a escolha atual, em cinza neutro;
     --tint é o alternador ligado (o acento fica na ação principal, em links e
     em alternadores ligados); foco é sempre --ring. */
- --hover:light-dark(#e8e8e8,#333333);
+ --hover:light-dark(#ebebeb,#292929);
  --active:light-dark(#d4d4d4,#454545);
- --selected:light-dark(#dedede,#393939);
- /* Linha sob o mouse fica MAIS CLARA que a selecionada nos dois temas
-    (seletor de modelos, ticket de polimento visual). No escuro, mais branco é
-    mais claro: o --hover comum (.06) ficaria abaixo da seleção (.09). E a
-    selecionada do popover de modelo é o --active no escuro (achado 9 da
-    rodada 3: o --selected #393939 é o mesmo tom do --raised dele), então o
-    degrau do mouse sobe para #4d4d4d e a escada no escuro fica
-    raised #393939 < seleção (#454545) < mouse (#4d4d4d). */
- --hover-row:light-dark(#f4f4f4,#4d4d4d);
+ --selected:light-dark(#dfdfdf,#3a3a3a);
+ /* Linha sob o mouse nos menus: um degrau acima do --raised, abaixo da escolhida
+    (--active). */
+ --hover-row:var(--selected);
  --tint:color-mix(in oklab,var(--primary) 11%,transparent);
  --mark:color-mix(in oklab,var(--fg) 16%,transparent);
  --selection:color-mix(in oklab,var(--ring) 26%,transparent);
@@ -121,19 +115,15 @@
  --trio-spark:#e8862a;
  /* Profundidade: sombra só no que flutua (menus, diálogos, avisos), discreta.
     (light-dark só em posição de cor: a sombra inteira não pode ser envolvida) */
- --shadow-pop:0 8px 24px -10px light-dark(rgb(0 0 0/.18),rgb(0 0 0/.8));
- --shadow-dialog:0 16px 48px -16px light-dark(rgb(0 0 0/.22),rgb(0 0 0/.85));
+ --shadow-pop:0 10px 32px rgb(0 0 0/.22);
+ --shadow-dialog:0 18px 60px rgb(0 0 0/.36);
  --ring-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 16%,transparent);
  --ring-shadow-inset:inset 0 0 0 2px color-mix(in oklab,var(--ring) 30%,transparent);
- /* Raios: dois cantos de uso (controle/cartão pequeno e superfície flutuante)
-    e o círculo por natureza. O redondo é 999px, não 50%: num
-    quadrado dá o mesmo círculo, e numa caixa mais larga que alta (o
-    interruptor de 40×20) dá a pílula — 50% ali virava elipse. O portão tests/radius-tokens.test.mjs recusa
-    qualquer outro token ou px literal nas folhas. */
- --r-sm:4px;--r-md:8px;--r-round:999px;
- /* Tipografia (piso de legibilidade em 11px: auditoria de UI/UX, rodada 1, D2;
-    escala única sem meios pixels: 11, 12, 13, 14, 15, 18 e 22) */
- --fs-2xs:11px;--fs-xs:11px;--fs-sm:12px;--fs-md:13px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:18px;--fs-3xl:22px;--fs-display:30px;
+ /* Raios: marca dentro do texto, controle, folha, menu, cartão, diálogo e caixa
+    de mensagem; --r-round é círculo ou pílula. As folhas não escrevem px. */
+ --r-xs:6px;--r-sm:10px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-round:999px;
+ /* Tipografia: nenhum texto abaixo de 13px. */
+ --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-display:30px;
  /* Espaçamento (ritmo de 2px; a escala de 4 a 24 cobre o dia a dia) */
  --space-hairline:1px;--space-0:2px;--space-1:4px;--space-2:6px;--space-3:8px;--space-4:10px;--space-5:12px;--space-6:16px;--space-7:24px;
  /* Interruptor do Carbon r2: 40×20, botão de 14px com 2px de folga. O deslocamento
@@ -144,8 +134,8 @@
  /* Movimento (docs/design/movimento.md, #63): 3 durações, 2 curvas, o ritmo
     dos laços e o ponto de partida de cada entrada. O portão
     tests/motion-tokens.test.mjs recusa valor escrito fora daqui. */
- --t-fast:120ms;--t-base:180ms;--t-slow:320ms;--t-loop:1.2s;
- --ease-out:cubic-bezier(.22,.61,.36,1);--ease-move:cubic-bezier(.4,0,.2,1);
+ --t-fast:90ms;--t-base:200ms;--t-slow:600ms;--t-loop:1.2s;
+ --ease-out:cubic-bezier(.2,0,.1,1);--ease-move:cubic-bezier(.4,0,.2,1);
  --from-drop:translateY(-3px) scale(.995);--from-rise:translateY(4px);--from-zoom:scale(.985);
  /* Layout: painéis colados, separados só por linhas de 1px. --header é a
     barra superior; --bar é a altura de cada linha de barra de painel (leitor,
@@ -165,7 +155,7 @@
  --reading-h2-size:calc(var(--reading-size) + 1px);
  --reading-code-size:var(--reading-size);
  --reading-math-size:1.21em;
- --reading-table-size:calc(var(--reading-size) - 3px);
+ --reading-table-size:calc(var(--reading-size) - 2px);
  /* Página escura do PDF (#107): o padrão é o inverter da #42, pixel a pixel.
     O tom Suave levanta o papel para cinza escuro e baixa o brilho do texto. */
  --pdf-dark-filter:invert(1) hue-rotate(180deg);
@@ -182,7 +172,7 @@
    2026-11-12). Só o `#setup` herda a escala; a Mesa atrás continua na padrão.
    A fala da cena tem degrau próprio: o pedido é 16px, entre --fs-lg e --fs-xl. */
 body[data-first-run] #setup{
- --fs-2xs:12px;--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:15px;--fs-xl:16px;--fs-2xl:18px;--fs-3xl:22px;--fs-display:30px;
+ --fs-lg:15px;--fs-xl:16px;
  --fs-speech:16px;
 }
 /* Degraus de leitura: pequenos e nomeados, sem slider. Quem não escolheu não
@@ -217,7 +207,7 @@ html.i18n-pending svg text{fill:transparent}
 :root[data-accent=violet]{--accent-fill:var(--acc-violet);--accent-text:var(--acc-violet-text);--accent-fg:#ffffff;--accent-paper:#8044ca;--trio-corpo:var(--trio-violet-corpo);--trio-claro:var(--trio-violet-claro);--trio-membro:var(--trio-violet-membro);--trio-sinal:var(--trio-violet-sinal);--trio-tinta:var(--trio-violet-tinta)}
 :root[data-accent=graphite]{--accent-fill:var(--acc-graphite);--accent-text:var(--acc-graphite-text);--accent-fg:light-dark(#ffffff,#161616);--accent-paper:#303030;--trio-corpo:var(--trio-graphite-corpo);--trio-claro:var(--trio-graphite-claro);--trio-membro:var(--trio-graphite-membro);--trio-sinal:var(--trio-graphite-sinal);--trio-tinta:var(--trio-graphite-tinta)}
 
-*{box-sizing:border-box;corner-shape:squircle}
+*{box-sizing:border-box}
 /* Barras de rolagem finas e neutras em toda a Summa (pedido do Lucas,
    2026-12-04): a clássica do Chromium, com setas e trilho, destoava no campo
    do tutor e nos painéis. `:where` deixa as regras próprias (ex.: listas que
@@ -232,11 +222,6 @@ html.i18n-pending svg text{fill:transparent}
 :where(details)>:where(summary)::-webkit-details-marker{display:none}
 :where(details)>:where(summary)::before{content:"";display:inline-block;flex:none;width:6px;height:6px;margin:0 8px 2px 2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform var(--t-fast) var(--ease-out);vertical-align:middle}
 :where(details[open])>:where(summary)::before{transform:rotate(45deg) translate(-2px,-1px)}
-/* Círculos e pílulas continuam redondos: o squircle é para os cantos comuns.
-   Pílula nova (raio 999px ou 50%) entra nesta lista, mesmo morando noutra folha. */
-#status-dot,.step-spin,.pulse,.attachment .attachment-remove,#chat-restore,#quote-btn,
-.msg-copy,.code-copy,.img-wrap .img-copy,.sidechat-engine,
-.activity-badge,.accent-dot{corner-shape:round}
 body{margin:0;height:100vh;overflow:hidden;background:var(--bg)}
 ::selection{background:var(--selection)}
 button,input,textarea,select{font:inherit;color:inherit}

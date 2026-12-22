@@ -22,7 +22,7 @@
  min-width:0;
  padding:1px var(--space-1);
  border:1px solid var(--border);
- border-radius:var(--r-sm);
+ border-radius:var(--r-xs);
  background:var(--surface);
  color:var(--fg);
  font-size:var(--fs-xs);
@@ -32,7 +32,7 @@
 .pdf-panel .pdf-printed input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pdf-panel .pdf-printed button{
  padding:1px var(--space-2);
- border-radius:var(--r-sm);
+ border-radius:var(--r-xs);
  background:var(--surface);
  box-shadow:none;
  font-size:var(--fs-xs);

@@ -55,9 +55,9 @@ for (const tema of TEMAS) {
     const b = porte.fontes?.efetiva?.[campo];
     linhas.push(`fontes.efetiva.${campo}: fiel=${texto(a)} porte=${texto(b)} -> ${veredito(a, b)}`);
   }
-  const facesFiel = (fiel.fontes?.facesPlexSans || []).map((/** @type {any} */ f) => `${f.family}|${f.weight}|${f.style}|${f.status}|${f.src}`);
-  const facesPorte = (porte.fontes?.facesPlexSans || []).map((/** @type {any} */ f) => `${f.family}|${f.weight}|${f.style}|${f.status}|${f.src}`);
-  linhas.push(`fontes.facesPlexSans: fiel=${JSON.stringify(facesFiel)} porte=${JSON.stringify(facesPorte)} -> ${veredito(facesFiel, facesPorte)}`);
+  const facesFiel = (fiel.fontes?.facesInterface || []).map((/** @type {any} */ f) => `${f.family}|${f.weight}|${f.style}|${f.status}|${f.src}`);
+  const facesPorte = (porte.fontes?.facesInterface || []).map((/** @type {any} */ f) => `${f.family}|${f.weight}|${f.style}|${f.status}|${f.src}`);
+  linhas.push(`fontes.facesInterface: fiel=${JSON.stringify(facesFiel)} porte=${JSON.stringify(facesPorte)} -> ${veredito(facesFiel, facesPorte)}`);
   for (const alvo of ['span', 'pai']) {
     for (const propriedade of PROPRIEDADES) {
       const a = fiel[alvo]?.computados?.[propriedade];

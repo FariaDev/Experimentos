@@ -83,10 +83,10 @@ function formatSessionLabelFiel(started, preview) {
   return label.startsWith('Conversa') ? `Sessão${label.slice('Conversa'.length)}` : label;
 }
 
-/* Lê larguras de glifo reais de `IBMPlexSans-Regular.woff2` (sem dependência externa). */
-function carregarMetricasIbmPlexSans() {
-  const buf = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'src', 'fonts', 'IBMPlexSans-Regular.woff2'));
-  assert.equal(buf.toString('ascii', 0, 4), 'wOF2', 'IBMPlexSans-Regular.woff2 válido');
+/* Lê larguras de glifo reais de `WixMadeforText.woff2` (sem dependência externa). */
+function carregarMetricasInterface() {
+  const buf = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'src', 'fonts', 'WixMadeforText.woff2'));
+  assert.equal(buf.toString('ascii', 0, 4), 'wOF2', 'WixMadeforText.woff2 válido');
   const numTables = buf.readUInt16BE(12);
   const knownTags = [
     'cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca',
@@ -408,20 +408,20 @@ test('DOM real: startsWith(lead) é false com rotuloDaSessao, sessionNameParts e
 });
 
 test('largura real: após slice(0, 200), preview ultrapassa com folga 1.060 px e quebra em 3+ linhas em 530 px', () => {
-  const {larguraPx, quebrarLinhas} = carregarMetricasIbmPlexSans();
+  const {larguraPx, quebrarLinhas} = carregarMetricasInterface();
   const preview = DEF.opcoesEstado.historico.anterior.preview;
   const aposCorte = displayUserText(preview.slice(0, 200));
   const visivel = aposCorte.replace(/\s+/g, ' ').trim();
-  const largura = larguraPx(visivel, 12);
-  const linhas = quebrarLinhas(visivel, LARGURA_PREVIEW_PX, 12);
+  const largura = larguraPx(visivel, 13);
+  const linhas = quebrarLinhas(visivel, LARGURA_PREVIEW_PX, 13);
 
   assert.equal(aposCorte.length, 200, 'corte de apoio-shim.mjs:1615 preserva exatamente 200 chars');
   assert.ok(largura >= LARGURA_MINIMA_3_LINHAS_PX,
-    `largura em IBM Plex Sans 12px = ${largura.toFixed(1)}px; esperado >= ${LARGURA_MINIMA_3_LINHAS_PX}px (2 linhas = 1060px)`);
+    `largura em Wix Madefor Text 13px = ${largura.toFixed(1)}px; esperado >= ${LARGURA_MINIMA_3_LINHAS_PX}px (2 linhas = 1060px)`);
   assert.ok(linhas.length >= 3,
     `quebra em ${LARGURA_PREVIEW_PX}px gerou ${linhas.length} linha(s); esperado >= 3`);
-  assert.ok(larguraPx(linhas[2], 12) >= 250,
-    `3ª linha com ${larguraPx(linhas[2], 12).toFixed(1)}px; esperado >= 250px para reticências visíveis`);
+  assert.ok(larguraPx(linhas[2], 13) >= 250,
+    `3ª linha com ${larguraPx(linhas[2], 13).toFixed(1)}px; esperado >= 250px para reticências visíveis`);
   // Garante que não há padding por espaços excessivos nem quebra manual.
   assert.equal((preview.match(/  /g) || []).length, 1, 'exatamente um espaço duplo (mecanismo anti-startsWith(lead))');
   assert.equal(preview.includes('   '), false, 'sem sequência de 3+ espaços');

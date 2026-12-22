@@ -11,12 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gerarLibRoteiro} from './gerar-lib-roteiro.mjs';
-import {gerarLineHeightNormalDaArvore} from './gerar-line-height-normal.mjs';
 
 /* Textos vendorizados do kit de roteiro (núcleo, folha, rótulos). */
 gerarLibRoteiro();
-/* CSS de line-height normal medido (folhas fiéis × tabela da sonda). */
-gerarLineHeightNormalDaArvore();
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
@@ -61,7 +58,6 @@ const MODULOS_EMBUTIDOS = [
   'src/quadro/kit-roteiro/inspecionar.mjs',
   'src/quadro/kit-roteiro/transporte.mjs',
   'peca-lib-gerada.mjs',
-  'line-height-normal-gerado.mjs',
   'livros-shim.mjs',
   'abrir-promovida-estudo.mjs',
   'busca-texto-caminhos.mjs',
@@ -238,7 +234,7 @@ const prefixos = [
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|lateral-solta-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|lateral-solta-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|tutor-mcp-shim|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

@@ -116,6 +116,7 @@
   "about.credit.lucide": "interface icons, except the sparkle (ISC, © Lucide Contributors; parts from Feather, MIT, © Cole Bemis)",
   "about.credit.stix": "serif of Lista 0, the review notebook and the PDF models (STIX Two Text), bundled (SIL OFL 1.1, © The STIX Fonts Project Authors)",
   "about.credit.t3": "design of the visualization board, the preview and the theme tokens, adapted (MIT, © 2026 T3 Tools Inc.)",
+  "about.credit.wix": "interface typeface, bundled (SIL OFL 1.1, © The Wix Madefor Project Authors)",
   "about.credit.xournal": "handwriting, outside Summa",
   "about.credits": "Credits and licenses",
   "about.lead": "Version {version} · GPL-3.0 license",

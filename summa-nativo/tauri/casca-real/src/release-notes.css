@@ -31,7 +31,7 @@
 .release-login-mark svg{width:100%;height:100%}
 .release-login-body{flex:1;min-width:0}
 .release-login-head{display:flex;align-items:center;gap:var(--space-3);min-height:22px}
-.release-badge{flex:none;padding:0 var(--space-1);border-radius:var(--r-sm);background:var(--tint);color:var(--accent-text);font-size:var(--fs-xs);font-weight:600}
+.release-badge{flex:none;padding:0 var(--space-1);border-radius:var(--r-xs);background:var(--tint);color:var(--accent-text);font-size:var(--fs-xs);font-weight:600}
 .release-signup{margin-left:auto;height:24px;padding:0 var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-sm);background:transparent;color:var(--fg-strong);font-size:var(--fs-sm);cursor:pointer}
 .release-signup:hover{background:var(--hover)}
 .release-signup:focus-visible{outline:2px solid var(--ring);outline-offset:1px}

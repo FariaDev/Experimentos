@@ -11,7 +11,6 @@ const Date = globalThis.Date;
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem da costura de prova de PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
@@ -2125,24 +2124,6 @@ function aplicarEstiloCheckboxPlano(plataforma) {
   return true;
 }
 
-/** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
- *  `line-height` declarado na fiel, o normal de 11px mede 15px no
- *  Chromium contra 14px no WebKit e o de 12px mede 16px contra 15px
- *  (mesma família da altura-linha) — título, nome e data encurtam e
- *  os ícones das ferramentas da prova sobem 2px no porte (5 CAIXA
- *  por tema nos despejos travados). Fixados só os três valores
- *  medidos na fiel, só nas classes da seção. */
-function aplicarEstiloPlanoLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-plano-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-plano-line-height';
-  estilo.textContent = '.study-plan-exams h3{line-height:15px}'
-    + '.study-plan-exam-name{line-height:16px}'
-    + '.study-plan-exam time{line-height:16px}';
-  document.head.appendChild(estilo);
-  registrarReal('planoLineHeight', 'override de line-height da seção Provas aplicado (15px/16px)');
-}
 
 /** Geometria do diálogo de Backup (comparador-caixa, 15/12; despejos
  *  fiel×porte de `capturas-recaptura-isolada/backup-*-estrutura.json`):
@@ -2243,65 +2224,8 @@ function aplicarEstiloCampoPastaBackup() {
 }
 
 
-/** Linhas da seção Matérias (varredura de paridade, 14/12): a fiel
- *  não fixa altura de linha no título da seção (18px) nem nos
- *  rótulos Nome/Pasta (12px), e o normal mede 23,5/16px na fiel
- *  (Chromium) contra 23/15px no WebKit — dois line-boxes 1px mais
- *  baixos empurram as linhas 2px para cima no porte (7 CAIXA nos
- *  dois temas, resto igual). O 24px do título era a medida do rect
- *  arredondada (24×23); o gerador 17/12 (`line-height-normal-gerado.mjs`)
- *  emite `.set-head h3{line-height:23.5px}` a partir da tabela
- *  `fiel.json` (Plex Sans 18px), e esta regra escopada com id
- *  perdia para o valor antigo — por isso o título saiu daqui. Fica
- *  só o rótulo de 12px (16px, igual à tabela), escopado às Matérias;
- *  sem tocar raio nem appearance (iguais nas configurações).
- *  Absorvido de `3b0a7a6` (`t3/fix-materias-2px`) sobre a base
- *  `5ce4d9a` na fatia altura-linha. */
-function aplicarEstiloMateriasLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-materias-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-materias-line-height';
-  estilo.textContent = '#settings-sec-materias .cfg-course-head{line-height:16px}';
-  document.head.appendChild(estilo);
-  registrarReal('materiasLineHeight', 'override de line-height das Matérias aplicado (16px; título 18px vem do gerador)');
-}
 
-/** Linhas "Próximos" da Mesa/Caderno (varredura G1, 14/12): os
- *  títulos de grupo (`.review-group-title`, 12px) e o vencimento
- *  (`.review-row-meta`, 12px) não declaram altura de linha na
- *  fiel, e o normal mede 16px no Chromium contra 15px no WebKit —
- *  1px por título e por botão, 4px no grupo (12 CAIXA por tema).
- *  O span do título da revisão (13px) mede 17px dos dois lados e
- *  fica fora. Fixado o valor medido na fiel, só nas duas classes. */
-function aplicarEstiloProximosLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-proximos-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-proximos-line-height';
-  estilo.textContent = '.review-group-title{line-height:16px}.review-row-meta{line-height:16px}';
-  document.head.appendChild(estilo);
-  registrarReal('proximosLineHeight', 'override de line-height dos Próximos aplicado (16px)');
-}
 
-/** Cartão da estante do Leitor (varredura G2, 14/12): sem
- *  `line-height` declarado, o normal do WebKit mede ~1px menos por
- *  linha que o Chromium — título do cartão (14px, 2 linhas:
- *  37×36), meta e rodapé (12px: 16×15), linhas do `dl` (11px:
- *  15×14) e rótulo do arXiv (12px: 16×15) — 4px de altura e dy de
- *  2–3 no cartão (15 CAIXA por tema). Fixados os valores medidos
- *  na fiel (18,5px vem do total de 37px em 2 linhas), só nas
- *  classes do cartão; as cores do campo arXiv são do UA de cada
- *  motor e ficam no override irmão abaixo. */
-function aplicarEstiloLeitorLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-leitor-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-leitor-line-height';
-  estilo.textContent = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
-  document.head.appendChild(estilo);
-  registrarReal('leitorLineHeight', 'override de line-height do Leitor aplicado (18.5px/16px/14.6px)');
-}
 
 /** Cores do campo arXiv (varredura G2, recaptura aba-livros): a fiel não
  *  tem regra de autor para borda/fundo do campo (`livros-estante.css`
@@ -2322,56 +2246,7 @@ function aplicarEstiloArxivCores() {
   registrarReal('arxivCores', 'override de cores do campo arXiv aplicado (valores da fiel por tema)');
 }
 
-/** Diálogo de Estatísticas (varredura G1, 14/12): sem
- *  `line-height` declarado, o normal do WebKit mede 1px menos por
- *  linha — título (15px: 20×19), apoio, timer, cabeçalho da
- *  tabela (1ª coluna, 12px) e resumo do uso do tutor (12px:
- *  16×15) — somando 3px de altura no diálogo e dy=2 na seção e no
- *  chevron (7 CAIXA por tema). Fixados os valores medidos na
- *  fiel, só nas classes `study-stats-*` do diálogo. A forma do
- *  marcador "Contando agora" entra junto (fatia
- *  estatisticas-restantes): `border-radius:var(--r-round)` (999px)
- *  renderiza círculo no WebKit e quadrado com cantos de 2px no
- *  Chromium da fiel (medido nos PNGs do par congelado — fileiras
- *  8,12,14,16×16 na fiel × 6,10,12,14… no porte, ponto de 8×8px;
- *  sondado na fiel via CDP: o computado lá é 999px mesmo — quem
- *  difere é o render do Chromium). O raio de 2px medido na fiel
- *  fica fixado aqui, com especificidade de dois níveis
- *  (`.study-stats-dialog .study-stats-dot`): a folha do módulo é
- *  anexada depois desta e venceria uma regra de um nível só na
- *  cascata. O tooltip do × era estado de hover/foco da captura,
- *  resolvido no harness. */
-function aplicarEstiloEstatisticasLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-estatisticas-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-estatisticas-line-height';
-  /* Os line-height das Estatísticas saem do gerador (study-stats.mjs e
-     study-stats-review/attempts.mjs); aqui fica só o raio medido do marcador. */
-  estilo.textContent = '.study-stats-dialog .study-stats-dot{border-radius:2px}';
-  document.head.appendChild(estilo);
-  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (raio do marcador 2px)');
-}
 
-/** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
- *  declarado, o `normal` de 11px mede 15px no Chromium e 14px no
- *  WebKit — seção da lista 27px (8+15+4) × 26px, `.palette-when`
- *  15×14, kbd 17×16 (borda 1px + linha) e hint 34×33 — e o de
- *  14px mede 19×18 (input 39×38: padding 9px + borda 1px em cada
- *  lado). Cada seção 1px mais baixa empilha dy −1/−2 nas linhas
- *  seguintes da lista (109 CAIXA por tema nos despejos travados,
- *  texto idêntico). Fixados os valores medidos na fiel, só nas
- *  classes `.palette-*`; o span do rótulo (13px) mede 17px dos
- *  dois lados e fica fora. */
-function aplicarEstiloPaletaLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-paleta-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-paleta-line-height';
-  estilo.textContent = '.palette-section{line-height:15px}.palette-item kbd{line-height:15px}.palette-when{line-height:15px}.palette-hint{line-height:15px}.palette-input{line-height:19px}';
-  document.head.appendChild(estilo);
-  registrarReal('paletaLineHeight', 'override de line-height da paleta aplicado (15px/19px)');
-}
 
 /** Largura das linhas da paleta (recaptura isolada, 15/12): com
  *  viewport igual nos dois lados (1191×731) e diálogo igual
@@ -2415,77 +2290,7 @@ function aplicarAjusteLarguraPaleta() {
   registrarReal('paletaLargura', 'ajuste de largura da lista da paleta ligado (respiro 11px WebKit × 9px Chromium)');
 }
 
-/** Diálogo de Configurações, seções Abas/Mesa/Avisos/Pastas/Leitores
- *  (varredura G4 + recaptura isolada, 14–15/12): sem `line-height`
- *  declarado, o normal do WebKit mede 1px menos por linha que o
- *  Chromium da fiel — h3 das seções (18px: 23,5 na tabela × 23 no
- *  WebKit), títulos de linha (14px: 18,5×18), rótulos de grupo,
- *  `.fine` e textos de 12px dos Leitores (16×15) e o conteúdo do
- *  chip de prévia (11px: 14,5×14) — somando dy de −11 em Leitores e
- *  a deriva residual das demais seções. O `legend` dos Leitores,
- *  além disso, ocupa a largura toda do fieldset no WebKit (720px)
- *  contra o rect ao texto da fiel. Fixados os valores medidos na
- *  fiel, escopados por seção do diálogo (Matérias segue com a regra
- *  própria); a deriva de ~8px por linha dessa varredura era a
- *  densidade herdada pelo porte (causa histórica: store compacto
- *  herdado antes do fix-isolamento), não esta regra. Segunda rodada
- *  medida na recaptura desta fatia: o rótulo do acento (14px com
- *  classe de grupo na Aparência) e as linhas de provedores de Pastas
- *  (nome 13px: 17×15 medido; sub/status 11px: 14,5×14; resumo do
- *  "Outro serviço" 12px: 16×15 na linha) seguem o mesmo delta, e o
- *  `.fine` que virou `.set-desc` (lh 1.4 da fiel: 17×16) fica fora
- *  da regra de 16px (`:not(.set-desc)`).
- *
- *  O que o gerador 17/12 já cobre não fica mais aqui: o escopo com
- *  id (`#settings-sec-*`) vencia por especificidade o
- *  `.set-head h3{line-height:23.5px}` e o `.op-sub`/`.op-status`
- *  `{line-height:14.5px}` de `line-height-normal-gerado.mjs`, e o
- *  arredondamento antigo (24px/14.6px) deslocava 1px as divisórias
- *  (7 no `opencode-provedores-conectado`). O `.provider-mono` não
- *  tem override: a folha fiel declara `line-height:1`
- *  (`model-picker.css:58`) e o 14.6 antigo a contrariava.
- *
- *  Com a seção rolando, o corpo reserva 11px de barra no Chromium e
- *  13px no WebKit (medido: seção em x=374×373 no corpo de 902px) —
- *  1px de deriva, dentro da tolerância de 1px do comparador; quando
- *  a janela da fiel abre 1px mais larga (1191×1190), os controles
- *  ancorados à direita somam os dois e fecham em dx=2. A causa e a
- *  compensação condicional moram em `ajustarLarguraCorpoConfig`
- *  (fatia config-scroll-dx). */
-function aplicarEstiloConfigLineHeight() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-config-line-height')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-config-line-height';
-  estilo.textContent = '#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#settings-dialog .settings-hint{line-height:16px}';
-  document.head.appendChild(estilo);
-  registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (18.5px/16px/17px; h3 e op-sub/op-status vêm do gerador, legend fit-content)');
-}
 
-/** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
- *  gerador 17/12): medido por fonte × tamanho nos dois motores (sonda da
- *  fatia no branch `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
- *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um para o meio
- *  px mais próximo e soma, o WebKit para o inteiro — Plex Sans/Mono 12px
- *  resolve `normal` em 16px na fiel × 15px no porte, 11px em 14,5px × 14px,
- *  14px em 18,5px × 18px, 15px em 19,5px × 19px, e 13px em 17px nos dois
- *  (sem regra). O CSS vem de `scripts/gerar-line-height-normal.mjs`:
- *  lê `casca-real/src/**\/*.css` (cópia fiel 1.5.3), resolve font-size
- *  literal/`--fs-*` e emite `line-height` só nas regras cuja cascata fiel
- *  fica em `normal` (sem `line-height` próprio nem herdado de ancestral) e
- *  só nos tamanhos em que fiel ≠ WebKit — o bloco do Sobre agora sai do
- *  gerador junto com as demais telas; KaTeX e regras com `line-height`
- *  explícito ficam fora. Heurística e lacunas na seção "Gerador 17/12" do
- *  RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md. */
-function aplicarEstiloLineHeightNormal() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-line-height-normal')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-line-height-normal';
-  estilo.textContent = CSS_LINE_HEIGHT_NORMAL;
-  document.head.appendChild(estilo);
-  registrarReal('lineHeightNormal', 'override de line-height normal por fonte × tamanho aplicado (CSS gerado das folhas fiéis e da tabela medida)');
-}
 
 /** Largura do corpo rolável das Configurações (fatia
  *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
@@ -5689,20 +5494,12 @@ const deskReal = {
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
       aplicarEstiloCheckboxPlano(plataformaAtual());
-      aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup(plataformaAtual());
       aplicarEstiloCampoPastaBackup();
       instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
-      aplicarEstiloMateriasLineHeight();
-      aplicarEstiloProximosLineHeight();
-      aplicarEstiloLeitorLineHeight();
       aplicarEstiloArxivCores();
-      aplicarEstiloEstatisticasLineHeight();
-      aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
-      aplicarEstiloConfigLineHeight();
-      aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarAjusteLarguraCorpoBackup(plataformaAtual());
       aplicarAjusteLarguraPlanoPop(plataformaAtual());
@@ -7753,13 +7550,13 @@ async function medirPreMono() {
     total: listaFontes.length,
     carregadas: listaFontes.filter((f) => f.status === 'loaded').map((f) => `${f.family}|${f.weight}|${f.style}`),
     plexMono: faces(/plex mono/i),
-    plexSans: faces(/plex sans/i),
+    interface: faces(/wix madefor/i),
     katex: faces(/katex/i),
     check: {
       plexMono400: checar('400 15px "IBM Plex Mono"'),
       plexMono500: checar('500 15px "IBM Plex Mono"'),
       plexMono600: checar('600 15px "IBM Plex Mono"'),
-      plexSans400: checar('400 15px "IBM Plex Sans"'),
+      interface400: checar('400 15px "Wix Madefor Text"'),
       katexMain: checar('18.15px "KaTeX_Main"'),
       katexMath: checar('italic 18.15px "KaTeX_Math"'),
     },
@@ -7922,7 +7719,7 @@ async function medirPreMono() {
 /* INICIO-SONDA-FONTE-POPOVER */
 /**
  * Sonda de fonte do popover do QR (fatia phone-sonda-fonte): no estado
- * travado do popover mede `document.fonts.check('400 11px "IBM Plex Sans"')`,
+ * travado do popover mede `document.fonts.check('400 13px "Wix Madefor Text"')`,
  * o FontFace carregado da fonte efetiva (família, peso, status e src da
  * regra @font-face), os computados do span do rótulo e do pai
  * `.phone-address` e os retângulos (`getClientRects` do span e caixa do
@@ -8028,8 +7825,8 @@ async function medirFontePopover() {
       || regrasFonte.find((r) => limparFamilia(r.family) === familia);
     return regra ? regra.src : null;
   };
-  const facesPlexSans = fontesDeclaradas
-    .filter((fonte) => limparFamilia(fonte.family).includes('ibm plex sans'))
+  const facesInterface = fontesDeclaradas
+    .filter((fonte) => limparFamilia(fonte.family).includes('wix madefor text'))
     .map((fonte) => ({
       family: fonte.family,
       weight: fonte.weight,
@@ -8041,11 +7838,11 @@ async function medirFontePopover() {
   const familiaEfetiva = limparFamilia(String(csSpan.getPropertyValue('font-family') || '').split(',')[0]);
   const pesoEfetivo = normalizarPeso(csSpan.getPropertyValue('font-weight'));
   const estiloEfetivo = String(csSpan.getPropertyValue('font-style') || 'normal').trim().toLowerCase();
-  const faceEfetiva = facesPlexSans.find((face) => limparFamilia(face.family) === familiaEfetiva
+  const faceEfetiva = facesInterface.find((face) => limparFamilia(face.family) === familiaEfetiva
     && normalizarPeso(face.weight) === pesoEfetivo && String(face.style).trim().toLowerCase() === estiloEfetivo)
-    || facesPlexSans.find((face) => limparFamilia(face.family) === familiaEfetiva)
+    || facesInterface.find((face) => limparFamilia(face.family) === familiaEfetiva)
     || null;
-  const consulta = '400 11px "IBM Plex Sans"';
+  const consulta = '400 13px "Wix Madefor Text"';
   let check = null;
   try { check = document.fonts ? document.fonts.check(consulta) : null; } catch { check = null; }
   return {
@@ -8056,7 +7853,7 @@ async function medirFontePopover() {
       consulta,
       check,
       efetiva: faceEfetiva,
-      facesPlexSans,
+      facesInterface,
       regrasFonte,
       totalDeclaradas: fontesDeclaradas.length,
     },

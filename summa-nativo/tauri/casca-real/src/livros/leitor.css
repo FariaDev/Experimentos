@@ -77,12 +77,12 @@
 .livros-blocos-selecao,.livros-blocos-erro{font-size:var(--fs-sm);color:var(--muted)}
 .livros-blocos-primario{background:var(--accent-fill);color:var(--accent-fg)}
 .livros-blocos-primario:hover{background:var(--primary-hover)}
-.livros-bloco-caixa{position:absolute;padding:0;border:1.5px solid var(--bloco-cor);border-radius:var(--r-sm);background:transparent}
+.livros-bloco-caixa{position:absolute;padding:0;border:1.5px solid var(--bloco-cor);border-radius:var(--r-xs);background:transparent}
 .livros-bloco-caixa:hover{background:color-mix(in oklch,var(--bloco-cor) 8%,transparent)}
 .livros-bloco-caixa[aria-pressed=true]{outline:1px solid var(--bloco-cor);background:color-mix(in oklch,var(--bloco-cor) 14%,transparent)}
 .livros-bloco-caixa:focus-visible{z-index:1;outline:2px solid var(--ring)}
 .livros-bloco-caixa span{position:absolute;top:-1.5px;left:-1.5px;transform:translateX(-100%);min-width:16px;
- padding:0 3px;border-radius:var(--r-sm);background:var(--bloco-cor);color:var(--bg);font:600 var(--fs-xs)/16px monospace;pointer-events:none}
+ padding:0 3px;border-radius:var(--r-xs);background:var(--bloco-cor);color:var(--bg);font:600 var(--fs-xs)/16px monospace;pointer-events:none}
 .livros-toc-linha{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:32px;text-align:start}
 .livros-toc-linha[aria-current]{border-inline-start-color:var(--accent-fill);background:var(--stage)}
 .livros-toc-marca{color:var(--accent-text);font-size:var(--fs-sm)}
@@ -108,7 +108,7 @@
 .livros-texto figure{display:flex;justify-content:center}
 .livros-texto figure img{max-width:100%;height:auto}
 .livros-texto-formula img{width:auto;max-height:calc(5em * var(--livros-zoom,1))}
-.livros-texto-figura img{border-radius:var(--r-sm);outline:1px solid var(--border)}
+.livros-texto-figura img{border-radius:var(--r-xs);outline:1px solid var(--border)}
 .livros-texto .livros-oculto{opacity:0.35;filter:blur(5px);cursor:pointer;user-select:none}
 /* Blocos seguidos do mesmo passo formam uma barra só. */
 .livros-texto-atual::before{content:"";position:absolute;inset:0 auto 0 -14px;width:3px;border-radius:var(--r-round);background:var(--accent-text)}
@@ -166,7 +166,7 @@
 .livros-tutor-erro{font-size:var(--fs-sm);color:var(--danger-text)}
 .livros-tutor-aviso{font-size:var(--fs-sm);color:var(--muted)}
 .livros-resolver{position:absolute;z-index:1;right:24px;translate:0 -50%;
- width:72px;height:28px;padding:0;border:1px solid var(--border);border-radius:var(--r-round);corner-shape:round;
+ width:72px;height:28px;padding:0;border:1px solid var(--border);border-radius:var(--r-round);
  background:var(--surface);color:var(--fg);font-size:var(--fs-sm)}
 .inspecionando-blocos .livros-resolver,.livros-quiz-aberto .livros-resolver,.livros-resolver[hidden]{display:none}
 .livros-exercicio{padding:16px;border:1px solid var(--border);border-radius:var(--r-md);font-size:var(--fs-md);line-height:1.5}

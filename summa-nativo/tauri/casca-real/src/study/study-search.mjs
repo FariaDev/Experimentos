@@ -114,7 +114,7 @@ const CSS = `
 .study-search-result .study-search-meta{color:var(--muted);font-size:var(--fs-sm);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .study-search-result .study-search-title{font-weight:600;margin:2px 0 4px;overflow-wrap:anywhere}
 .study-search-result .study-search-snippet{margin:0;line-height:1.45;overflow-wrap:anywhere}
-.study-search-result mark{background:var(--search-mark);color:inherit;border-radius:var(--r-sm);padding:0 2px}
+.study-search-result mark{background:var(--search-mark);color:inherit;border-radius:var(--r-xs);padding:0 2px}
 .study-search-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .study-search-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .study-search-dialog .study-search-filter-label{margin:0;font-size:var(--fs-sm);color:var(--muted);min-width:0}

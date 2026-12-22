@@ -7,7 +7,7 @@ header{
  height:var(--header);padding:0 var(--pad);border-bottom:1px solid var(--border);gap:var(--space-4);
  display:flex;align-items:center;justify-content:space-between;background:var(--bg);flex:none;
 }
-.brand-icon{width:22px;height:22px;border-radius:var(--r-sm)}
+.brand-icon{width:22px;height:22px;border-radius:var(--r-xs)}
 /* Barra superior (ticket #10; a marca saiu na v1.0.2, o nome fica no título da janela): abas de matéria, Caderno e GeoGebra |
    Estudar, busca de comandos e Ajustes. As abas ocupam o que sobra; quando
    as matérias não cabem, o `header.tabs-compact` (src/main.mjs, `fitTabs`)
@@ -168,7 +168,7 @@ header.tabs-compact.free-current #course-tabs [data-id="mesa-free"]{display:none
 .model-indicator[data-logo] .mi-dot{display:none}
 .model-indicator[data-offline] .mi-dot{background:var(--warn)}
 .model-indicator .mi-logo .icon{width:14px;height:14px}
-.model-indicator .mi-logo .provider-mono{width:16px;height:16px;border-radius:var(--r-sm);font-size:8px}
+.model-indicator .mi-logo .provider-mono{width:16px;height:16px;border-radius:var(--r-xs);font-size:8px}
 .model-indicator .mi-caret .icon{width:12px;height:12px;color:var(--faint)}
 :is(.composer-actions,.composer-foot,.livros-tutor-escolha,.sidechat-free-limit-escolha) .model-indicator[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
 /* O texto é uma linha de duas partes (#27): o nome do modelo e o "· esforço". */

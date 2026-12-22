@@ -30,14 +30,14 @@ const CSS = `
 .study-stats-review-count{margin:0;font:500 var(--fs-xl)/1.25 var(--serif);font-variant-numeric:lining-nums tabular-nums}
 .study-stats-review-count.empty{font:400 var(--fs-sm)/1.4 var(--font-sans);color:var(--muted)}
 .study-stats-review-bar{display:flex;gap:2px;height:6px}
-.study-stats-review-bar span{min-width:2px;border-radius:var(--r-sm);background:var(--grade)}
+.study-stats-review-bar span{min-width:2px;border-radius:var(--r-xs);background:var(--grade)}
 .study-stats-review [data-result="errei"]{--grade:var(--danger)}
 .study-stats-review [data-result="dificil"]{--grade:var(--warn)}
 .study-stats-review [data-result="bom"]{--grade:var(--success)}
 .study-stats-review [data-result="facil"]{--grade:var(--info,var(--accent-text))}
 .study-stats-review-legend{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0;padding:0;list-style:none;font-size:var(--fs-sm);color:var(--muted)}
 .study-stats-review-legend li{display:inline-flex;align-items:baseline;gap:6px}
-.study-stats-review-legend li::before{content:"";align-self:center;width:8px;height:8px;border-radius:var(--r-sm);background:var(--grade)}
+.study-stats-review-legend li::before{content:"";align-self:center;width:8px;height:8px;border-radius:var(--r-xs);background:var(--grade)}
 .study-stats-review-legend b{font:500 var(--fs-md)/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;color:var(--fg)}
 .study-stats-review-bar[hidden],.study-stats-review-legend[hidden]{display:none}
 `;
