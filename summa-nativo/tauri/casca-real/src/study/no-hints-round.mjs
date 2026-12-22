@@ -1,13 +1,24 @@
 // @ts-check
 import {$, S, toast} from '../state.mjs';
+import {icon} from '../../icons.mjs';
 import {t} from '../ui-text.mjs';
 import {newSession} from '../course-conversations.mjs';
 
-/** @typedef {{phase:string, questions:string[], pdf?:{path:string,name:string}, captures?:string[], grade?:{correct:boolean, feedback:string, errorKind:string}[]}} Round */
+/* A rodada sem dicas ocupa a coluna do tutor: enquanto a pessoa tenta, só o
+   relógio, as páginas enviadas e as duas saídas. A correção chega inteira
+   depois da entrega (`rodadasemdicas`), e daí a conversa volta. */
+
+/** @typedef {{phase:string, questions:string[], startedAt?:number, deliveredAt?:number, pdf?:{path:string,name:string}, captures?:string[], grade?:{correct:boolean, feedback:string, errorKind:string}[]}} Round */
 /** @type {Round|null} */
 let round = null;
 let scope = '', revision = 0;
+/** Depois da entrega: a conversa no lugar da correção. */
+let talking = false;
+/** @type {ReturnType<typeof setInterval>|undefined} */
+let ticking;
 const busy = new Set();
+const PAGE_LIMIT = 4;
+/** @param {string} key @param {Record<string, string|number>} [args] */
 const msg = (key, args) => t(`exam.round.${key}`, args);
 const identity = () => JSON.stringify([S.currentCourseId, S.currentSession]);
 
@@ -28,12 +39,12 @@ export async function roundAction(action) {
  if (busy.has(key) && (changesRound || key === scope)) return;
  if (changesRound) busy.add(key);
  const request = ++revision;
- if (key !== scope) {round = null; scope = key; paint();}
+ if (key !== scope) {round = null; talking = false; scope = key;}
+ paint();
  try {
   const next = await window.desk.examRound(action);
   if (key !== identity() || request !== revision) return;
   round = next;
-  paint();
  } catch (error) {
   if (request === revision && key === identity()) toast(error.message);
   return;
@@ -42,6 +53,7 @@ export async function roundAction(action) {
    busy.delete(key);
    if (key === identity() && request !== revision) void roundAction('view');
   }
+  if (key === identity() && request === revision) paint();
  }
  if (action === 'submit' && round?.phase === 'Entregue' && !round.grade) await roundAction('grade');
 }
@@ -54,57 +66,138 @@ export async function startExamRound(id) {
  if (await newSession({roundExamId:id})) await roundAction('generate');
 }
 
-function button(label, run) {
- const node = document.createElement('button');
- node.type = 'button'; node.textContent = label; node.onclick = run;
- return node;
+/**
+ * O tempo da rodada; com `spoken`, por extenso ("47 min 50 s").
+ * @param {number} ms @param {boolean} [spoken]
+ * @returns {string}
+ * @example roundClock(2530000) // '42:10'
+ */
+export function roundClock(ms, spoken = false) {
+ const total = Math.max(0, Math.floor(ms / 1000));
+ const hours = Math.floor(total / 3600), minutes = Math.floor(total / 60) % 60, seconds = total % 60;
+ if (spoken) return [hours && `${hours} h`, minutes && `${minutes} min`, !hours && `${seconds} s`].filter(Boolean).join(' ');
+ const two = (/** @type {number} */ value) => String(value).padStart(2, '0');
+ return hours ? `${hours}:${two(minutes)}:${two(seconds)}` : `${two(minutes)}:${two(seconds)}`;
 }
+
+/** @param {string} tag @param {string} [className] @param {Array<Node|string>} [kids] */
+function node(tag, className = '', kids = []) {
+ const el = document.createElement(tag);
+ if (className) el.className = className;
+ el.append(...kids);
+ return el;
+}
+
+/** @param {string} label @param {() => void} run @param {string} [className] */
+function button(label, run, className = 'plan-pill') {
+ const el = /** @type {HTMLButtonElement} */ (node('button', className, [label]));
+ el.type = 'button';
+ el.disabled = busy.has(scope);
+ el.onclick = run;
+ return el;
+}
+/** @param {string} label @param {Parameters<typeof roundAction>[0]} action @param {string} [className] */
+const act = (label, action, className) => button(msg(label), () => void roundAction(action), className);
 
 function paint() {
  const panel = $('#exam-round');
  if (!panel) return;
+ clearInterval(ticking);
  const active = round;
- panel.replaceChildren();
  panel.hidden = !active || active.phase === 'Abandonada';
+ panel.dataset.phase = panel.hidden || !active ? '' : roundLocked() ? 'trying' : talking ? 'talking' : 'graded';
  window.dispatchEvent(new Event('desk-round-changed'));
- if (panel.hidden || !active) return;
- const add = (label, action) => panel.append(button(msg(label), () => void roundAction(action)));
- const status = document.createElement('p');
- status.textContent = msg(roundLocked() ? 'noHints' : 'delivered');
- panel.append(status);
- if (active.pdf) add('openPdf', 'open');
- if (roundLocked()) {
-  if (!active.pdf) add('generate', 'generate');
-  else {
-   add('capture', 'capture');
-   for (const capture of active.captures || []) {
-    const image = document.createElement('img');
-    image.src = capture;
-    image.alt = msg('capture');
-    image.width = 100;
-    panel.append(image);
-   }
-   const submit = button(msg('submit'), () => void roundAction('submit'));
-   submit.disabled = !active.captures?.length;
-   panel.append(submit);
-  }
-  add('abandon', 'abandon');
- } else if (!active.grade) add('grade', 'grade');
- else active.grade.forEach((result, i) => {
-  const row = document.createElement('p');
-  row.textContent = `${i + 1}. ${result.feedback}`;
-  if (!result.correct && active.pdf) {
-   const item = {question:active.questions[i], difficulty:result.feedback, errorKind:result.errorKind};
-   const ref = {name:active.pdf.name, path:active.pdf.path, page:1};
-   row.append(' ', button(msg('review'), () => {
-    const key = identity();
-    import('../review.mjs').then(({openReviewDialog}) => {
-     if (key === identity()) openReviewDialog({item, ref});
-    }).catch(error => toast(error.message));
-   }));
-  }
-  panel.append(row);
- });
+ if (panel.hidden || !active) {panel.replaceChildren(); return;}
+ panel.replaceChildren(...(roundLocked() ? trying(active) : talking ? [
+  button(msg('seeGrade'), () => {talking = false; paint();}, 'plan-quiet'),
+ ] : delivered(active)));
+}
+
+/** O relógio conta desde que o simulado ficou pronto. Rodada antiga não guardou a hora: fica sem ele. @param {number|undefined} startedAt */
+function clock(startedAt) {
+ if (!startedAt) return [];
+ const time = node('time', 'round-clock', [roundClock(Date.now() - startedAt)]);
+ time.setAttribute('role', 'timer');
+ time.setAttribute('aria-live', 'off');
+ ticking = setInterval(() => {time.textContent = roundClock(Date.now() - startedAt);}, 1000);
+ return [time];
+}
+
+/** @param {Round} active @returns {Node[]} */
+function trying(active) {
+ const captures = active.captures || [];
+ if (!active.pdf) {
+  const working = busy.has(scope);
+  return [
+   node('p', '', [msg(working ? 'generating' : 'rule')]),
+   node('div', 'round-actions', [...(working ? [] : [act('generate', 'generate', 'plan-pill primary')]), act('abandon', 'abandon')]),
+  ];
+ }
+ const pages = node('div', 'round-pages', captures.map((source, index) => {
+  const image = /** @type {HTMLImageElement} */ (node('img'));
+  image.src = source;
+  image.alt = '';
+  return node('figure', '', [image, node('figcaption', '', [msg('page', {n: index + 1})])]);
+ }));
+ if (captures.length < PAGE_LIMIT) {
+  const add = act('add', 'capture', 'round-add');
+  add.insertAdjacentHTML('afterbegin', icon('scan'));
+  add.title = msg('capture');
+  pages.append(add);
+ }
+ const submit = act('submit', 'submit', 'plan-pill primary');
+ submit.disabled ||= !captures.length;
+ return [
+  ...clock(active.startedAt),
+  node('p', '', [msg('rule')]),
+  act('openPdf', 'open', 'round-link'),
+  node('h3', '', [msg('pages')]),
+  pages,
+  node('div', 'round-actions', [submit, act('abandon', 'abandon')]),
+ ];
+}
+
+/** @param {Round} active @returns {Node[]} */
+function delivered(active) {
+ const {grade} = active;
+ const talk = button(msg('talk'), () => {talking = true; paint();});
+ const took = active.startedAt && active.deliveredAt ? [node('p', '', [msg('took', {time: roundClock(active.deliveredAt - active.startedAt, true)})])] : [];
+ if (!grade) {
+  const working = busy.has(scope);
+  return [
+   node('p', '', [msg(working ? 'grading' : 'delivered')]), ...took,
+   node('div', 'round-actions', [...(working ? [] : [act('grade', 'grade', 'plan-pill primary')]), talk]),
+  ];
+ }
+ const right = grade.filter((one) => one.correct).length;
+ const list = node('ol', 'round-grade', grade.map((result, index) => {
+  const item = node('li', '', [
+   node('p', 'round-question', [active.questions?.[index] || '']),
+   node('p', '', [result.feedback]),
+  ]);
+  item.dataset.right = String(result.correct);
+  item.prepend(node('strong', '', [msg(result.correct ? 'right' : 'wrong')]));
+  if (!result.correct && active.pdf) item.append(button(msg('review'), () => keep(active, index), 'round-link'));
+  return item;
+ }));
+ return [
+  node('strong', 'round-score', [msg('score', {right, total: grade.length})]), ...took,
+  act('openPdf', 'open', 'round-link'),
+  list,
+  node('div', 'round-actions', [talk]),
+ ];
+}
+
+/** @param {Round} active @param {number} index */
+function keep(active, index) {
+ const result = active.grade?.[index];
+ if (!result || !active.pdf) return;
+ const item = {question:active.questions[index], difficulty:result.feedback, errorKind:result.errorKind};
+ const ref = {name:active.pdf.name, path:active.pdf.path, page:1};
+ const key = identity();
+ import('../review.mjs').then(({openReviewDialog}) => {
+  if (key === identity()) openReviewDialog({item, ref});
+ }).catch(error => toast(error.message));
 }
 
 window.addEventListener('desk-conversation-changed', () => void roundAction('view'));

@@ -114,14 +114,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
 .pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
-/* Painel ativo (#42): uma regra só para a coluna do tutor e o chat lateral.
-   O painel onde está o foco (alvo das setas, do campo de mensagem) ganha o
-   contorno de foco por dentro — nenhum deles tem borda própria para trocar
-   de cor. O contorno não pega clique e fica abaixo dos menus que abrem do
-   painel. */
 #sidebar{position:relative}
-#sidebar:focus-within::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--border-strong);pointer-events:none}
-#sidebar:has(#conversations-pop:not([hidden]))::after{display:none}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
    painel é `tabindex="0"` e estava sem indicador (WCAG 2.4.7). O contorno
    discreto de 1px só aparece no `:focus-visible` — Tab até o painel mostra,
@@ -263,7 +256,6 @@ body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,
 }
 body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
 /* Só há uma coluna: o contorno de "painel ativo" desenharia a janela inteira. */
-body.chat-full #sidebar:focus-within::after{display:none}
 /* Com o tutor recolhido sobra a coluna da calculadora: o botão de reabrir
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */
 /* Mesa afinada (carbon-r3, A): o cabeçalho do leitor lê como "rótulo e

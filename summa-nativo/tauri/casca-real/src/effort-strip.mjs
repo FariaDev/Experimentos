@@ -13,7 +13,12 @@
    Travada, a faixa usa `aria-disabled` e não `disabled`: o foco fica nela no
    meio de uma troca (o host trava enquanto o motor confirma o nível). */
 
+import {icon} from '../icons.mjs';
+
 const STRIP = '#effort-strip';
+
+/** Até aqui os níveis cabem lado a lado; com mais, uma linha abre a lista. */
+const SIDE_BY_SIDE = 4;
 
 const EFFORT_LEVELS = ['default', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 /* O nível `default` deixa o MOTOR escolher; no OpenCode ele é "Automático" (#58: no
@@ -49,7 +54,10 @@ export function createEffortStrip(box, {pick}) {
   if (!box) return {render() {}, setDisabled() {}};
   box.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest('[role="radio"][data-level]') : null;
-    if (button) choose(box, strip, /** @type {HTMLElement} */ (button).dataset.level || '');
+    if (!button) return;
+    choose(box, strip, /** @type {HTMLElement} */ (button).dataset.level || '');
+    const field = /** @type {HTMLElement | null} */ (box.closest('.effort-field.open'));
+    if (field) { openLevels(field, false); /** @type {HTMLElement | null} */ (field.querySelector('.effort-line'))?.focus(); }
   });
   box.addEventListener('keydown', (event) => onKeydown(box, strip, event));
   return {
@@ -105,6 +113,7 @@ function renderStrip(box, strip, {levels, value, label, title = '', lone = ''}) 
   strip.value = value;
   box.title = title;
   paintLone(box, levels.length <= 1 ? lone : '');
+  paintLine(box, levels.length > SIDE_BY_SIDE ? label(value) : '');
   const fresh = strip.levels.map((level) => radioOf(level, label(level)));
   /* Repintar a cada confirmação do host tirava o foco de quem anda com ←→:
      com os mesmos botões, só as marcas mudam; reconstruída, o foco volta. */
@@ -132,6 +141,42 @@ function paintLone(box, text) {
     box.after(note);
   }
   if (note) { note.hidden = !text; note.textContent = text; }
+}
+
+/* Muitos níveis (o OpenCode chega a sete): "Esforço  Automático ⌄" abre os
+   níveis no lugar da lista de modelos, um por linha. Só no seletor de modelo
+   (`.effort-field`); as faixas das Configurações seguem lado a lado. */
+/** @param {HTMLElement} box @param {string} text o nível em uso; vazio quando os níveis cabem na faixa */
+function paintLine(box, text) {
+  const field = /** @type {HTMLElement | null} */ (typeof box.closest === 'function' ? box.closest('.effort-field') : null);
+  if (!field) return;
+  let line = /** @type {HTMLButtonElement | null} */ (field.querySelector('.effort-line'));
+  if (!line && text) {
+    line = document.createElement('button');
+    line.type = 'button';
+    line.className = 'effort-line';
+    line.setAttribute('aria-controls', box.id);
+    line.innerHTML = `<span></span><b></b>${icon('chevronDown')}`;
+    line.addEventListener('click', () => {
+      openLevels(field, line?.getAttribute('aria-expanded') !== 'true');
+      /** @type {HTMLElement | null} */ (box.querySelector('[tabindex="0"]'))?.focus();
+    });
+    box.before(line);
+  }
+  field.classList.toggle('many', !!text);
+  if (!line) return;
+  line.hidden = !text;
+  if (!text) { openLevels(field, false); return; }
+  const [label, level] = /** @type {NodeListOf<HTMLElement>} */ (line.querySelectorAll('span,b'));
+  label.textContent = field.querySelector('.effort-label')?.textContent || '';
+  level.textContent = text;
+  if (!line.hasAttribute('aria-expanded')) line.setAttribute('aria-expanded', 'false');
+}
+
+/** @param {HTMLElement} field @param {boolean} open */
+export function openLevels(field, open) {
+  field.classList.toggle('open', open);
+  field.querySelector('.effort-line')?.setAttribute('aria-expanded', String(open));
 }
 
 /** Os botões já na faixa são os mesmos (nível e texto) que os novos? @param {HTMLElement} box @param {HTMLElement[]} fresh */

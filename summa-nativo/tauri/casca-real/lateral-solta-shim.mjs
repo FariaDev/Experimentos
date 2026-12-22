@@ -106,15 +106,26 @@ export function repassarAvisosDaLateral(faixa, pedir, registrarChamada) {
 }
 
 /**
- * Deixa só o painel à vista. A prévia de imagem fica: é um diálogo modal, e
- * escondido ele travaria a janela.
+ * Deixa só o painel à vista. A prévia de imagem e o aviso de modelo pago ficam:
+ * são diálogos modais, e escondidos travariam a janela.
  * @param {any} painel filho do corpo da página
  */
 export function esconderForaDoPainel(painel) {
   for (const irmao of [...painel.parentElement.children]) {
-    if (irmao === painel || irmao.id === 'image-dialog' || !irmao.style) continue;
+    if (irmao === painel || irmao.id === 'image-dialog' || irmao.id === 'free-models-dialog' || !irmao.style) continue;
     if (irmao.style.display !== 'none') irmao.style.display = 'none';
   }
+}
+
+/**
+ * Marca as faixas que arrastam a janela. Regravar o mesmo valor também é mudança
+ * para quem observa: a janela solta repinta a cada uma e ficaria presa num laço.
+ */
+export function marcarArrastoBarra() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head, .sidechat-window .sidechat-head, .sidechat-window .sidechat-head-title').forEach((el) => {
+    if (!el.hasAttribute('data-tauri-drag-region')) el.setAttribute('data-tauri-drag-region', '');
+  });
 }
 
 /** Cartão de pergunta, a única ferramenta que nasce no lateral. @param {any} pedido */

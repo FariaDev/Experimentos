@@ -59,6 +59,13 @@
 #sidechat-box>#sidechat-attach:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--fg)}
 #sidechat-box>#sidechat-attach span,#sidechat-send>span{display:none}
 #sidechat-box>:is(#sidechat-send,#sidechat-stop){background:var(--fg);color:var(--bg);opacity:1}
+/* O modelo desta conversa, no mesmo lugar do tutor: embaixo da caixa, à direita. */
+.sidechat-model{position:relative;display:flex;align-items:center;justify-content:flex-end;height:32px;padding:0 12px}
+.sidechat-model[hidden]{display:none}
+.sidechat-model :is(.mi-caret,.model-indicator:not([data-offline]) .mi-dot){display:none}
+.sidechat-model>.model-indicator{height:24px;padding:0;border-color:transparent;background:transparent;box-shadow:none;font-size:var(--fs-sm)}
+.sidechat-model>.model-indicator:is(:hover,[aria-expanded="true"]){background:transparent;color:var(--fg)}
+#sidechat-composer:has(.sidechat-model:not([hidden])){padding-bottom:var(--space-1)}
 #sidechat-composer .attach-pop{left:32px;bottom:calc(100% - var(--space-2))}
 #sidechat-composer[hidden],#sidechat-new[hidden]{display:none}
 #sidechat[data-state="unavailable"] #sidechat-composer{opacity:.5;pointer-events:none}
@@ -75,6 +82,7 @@ body.sidechat-window #sidechat-always-on-top[aria-pressed=true] .icon{fill:curre
 body.sidechat-window #sidechat-detach{display:none}
 body.sidechat-window #sidechat-messages{padding:14px 22px 20px}
 body.sidechat-window #sidechat-composer{padding:0 10px 10px}
+body.sidechat-window #sidechat-composer:has(.sidechat-model:not([hidden])){padding-bottom:var(--space-1)}
 body.sidechat-window #sidechat-composer .attach-pop{left:10px}
 @media (max-width:720px){#sidechat-stage #sidechat-messages{padding-inline:22px}#sidechat-stage #sidechat-composer{padding-inline:14px}}
 /* Pedidos/permissões do lateral: cartão no próprio canal, nunca no #pi-dialog. */
@@ -94,9 +102,3 @@ body.sidechat-window #sidechat-composer .attach-pop{left:10px}
  width:100%;padding:var(--space-1) var(--space-2);border:1px solid var(--border);
  border-radius:var(--r-sm);background:var(--surface);color:var(--fg);font-size:var(--fs-sm);
 }
-/* Aberto, o popover do seletor do aviso do limite mora no corpo da página,
-   fixo na janela (#623 item 1): os mesmos 360px do chat principal, sem o
-   teto da coluna do lateral nem o corte do `overflow:hidden` do `#sidechat`
-   acima. A posição (acima do chip, alinhado à direita dele) é inline,
-   medida na abertura pelo `sidechat-free-limit.mjs`. */
-#sidechat-model-pop.sidechat-model-pop{position:fixed;width:min(360px,calc(100vw - var(--space-5)));max-width:none;z-index:30}

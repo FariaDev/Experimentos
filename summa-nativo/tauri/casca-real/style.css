@@ -127,11 +127,11 @@
  --shadow-dialog:0 18px 60px rgb(0 0 0/.36);
  --ring-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 16%,transparent);
  --ring-shadow-inset:inset 0 0 0 2px color-mix(in oklab,var(--ring) 30%,transparent);
- /* Raios: marca dentro do texto, controle, folha, menu, cartão, diálogo e caixa
+ /* Raios: quadradinho de cor, marca dentro do texto, controle, folha, menu, cartão, diálogo e caixa
     de mensagem; --r-round é círculo ou pílula. As folhas não escrevem px. */
- --r-xs:6px;--r-inner:8px;--r-sm:10px;--r-seg:11px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-toast:24px;--r-round:999px;
+ --r-mark:3px;--r-xs:6px;--r-inner:8px;--r-sm:10px;--r-seg:11px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-toast:24px;--r-round:999px;
  /* Tipografia: nenhum texto abaixo de 13px. */
- --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-title:26px;--fs-display:30px;--fs-hero:32px;
+ --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-title:26px;--fs-display:30px;--fs-hero:32px;--fs-clock:40px;
  /* Espaçamento (ritmo de 2px; a escala de 4 a 24 cobre o dia a dia) */
  --space-hairline:1px;--space-0:2px;--space-1:4px;--space-2:6px;--space-3:8px;--space-4:10px;--space-5:12px;--space-6:16px;--space-7:24px;
  /* Interruptor: 34×20 com contorno de 1,5px e bolinha de 11px a 3px da borda. */

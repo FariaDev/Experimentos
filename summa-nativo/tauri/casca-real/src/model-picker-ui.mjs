@@ -1,5 +1,6 @@
 // @ts-check
 import {createModelPicker} from './model-picker-view.mjs';
+import {applyModelListChange, modelListChange} from './model-picker.mjs';
 
 /* O seletor do composer (#59): a instância única do chat sobre o `#model-pop`
    do `index.html`. A view é `model-picker-view.mjs`; o estado, o desenho e o
@@ -7,7 +8,7 @@ import {createModelPicker} from './model-picker-view.mjs';
    (#548). Este arquivo só prende a instância do chat aos nomes que o
    `state.mjs`, o `main.mjs` e o cabeçalho do tutor já chamam. */
 
-export {createModelPicker};
+export {createModelPicker, modelListChange};
 
 /** @type {import('./model-picker-view.mjs').ModelPickerApi | null} */
 let chat = null;
@@ -53,6 +54,12 @@ export function modelDefaultSnapshot() { return chatPicker().defaultSnapshot(); 
 /** @param {unknown} raw */
 export function loadModelLast(raw) { chatPicker().loadLast(raw); }
 export function modelLastSnapshot() { return chatPicker().lastSnapshot(); }
+
+/** Um favorito ou recente mudado em outro seletor (a conversa à parte). @param {import('./model-picker.mjs').ModelListChange} change */
+export function changeModelList(change) {
+  if (change.list === 'recents') loadModelRecents(applyModelListChange(modelRecentsSnapshot(), change));
+  else loadModelFavorites(applyModelListChange(modelFavoritesSnapshot(), change));
+}
 
 /** @param {{provider?: unknown, id?: unknown, effort?: unknown}} choice */
 export function noteModelUsed(choice) { return chatPicker().noteModelUsed(choice); }

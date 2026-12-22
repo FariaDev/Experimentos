@@ -1270,21 +1270,37 @@ function criarMetodosEstudo(deps) {
     });
   }
 
+  /** `AAAA-MM-DD` → dia desde 1970, ou `null` (`study-range.mts`). @param {unknown} valor */
+  function diaDaData(valor) {
+    const texto = typeof valor === 'string' ? valor.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+    const instante = Date.parse(`${texto}T00:00:00Z`);
+    if (!Number.isFinite(instante) || new Date(instante).toISOString().slice(0, 10) !== texto) return null;
+    return instante >= 0 ? instante / 86400000 : null;
+  }
+
   async function studyStatsSummary(payload = {}) {
     const store = await enfileirarStats(lerStoreStats);
     const at = agora();
     const hoje = diaLocalDe(at);
     const brutoPeriodo = payload.period;
-    const nomePeriodo = brutoPeriodo === 'all' || brutoPeriodo === 'tudo' || brutoPeriodo === 'todo' || brutoPeriodo === 0
+    const intervalo = brutoPeriodo === 'custom' || brutoPeriodo === 'personalizado';
+    const nomePeriodo = intervalo ? 'custom' : brutoPeriodo === 'all' || brutoPeriodo === 'tudo' || brutoPeriodo === 'todo' || brutoPeriodo === 0
       ? 'all' : (brutoPeriodo === '30' || brutoPeriodo === 30 ? '30' : '7');
-    const periodoCore = nomePeriodo === 'all' ? {$: 'PeriodAll'} : (nomePeriodo === '30' ? {$: 'PeriodMonth'} : {$: 'PeriodWeek'});
+    const [primeiroDia, ultimoDia] = [diaDaData(payload.start), diaDaData(payload.end)];
+    /* Data ilegível não vira meia janela: nada entra e a tela mostra o recado. */
+    const datasBoas = primeiroDia !== null && ultimoDia !== null;
+    const periodoCore = intervalo ? {$: 'PeriodCustom', start: datasBoas ? primeiroDia : 0, end: datasBoas ? ultimoDia : 0}
+      : nomePeriodo === 'all' ? {$: 'PeriodAll'} : (nomePeriodo === '30' ? {$: 'PeriodMonth'} : {$: 'PeriodWeek'});
+    const erroDoIntervalo = !intervalo ? '' : !datasBoas ? 'invalid' : !statsCore.customOrdered(periodoCore) ? 'order'
+      : statsCore.customFuture(wholeNat(hoje), periodoCore) ? 'future' : '';
     const inicioJanela = Number(statsCore.windowStart(wholeNat(hoje), periodoCore));
     const fimJanela = Number(statsCore.windowEnd(wholeNat(hoje), periodoCore));
-    const curso = deps.cursoAtual?.() || {};
-    const filtro = typeof payload.courseId === 'string' && payload.courseId ? payload.courseId : (curso.id || '');
+    /* Sem matéria no pedido, o resumo é de todas, como em `statistics.cjs`. */
+    const filtro = typeof payload.courseId === 'string' ? payload.courseId : '';
     const naJanela = (dia) => Boolean(statsCore.inPeriod(wholeNat(dia), wholeNat(hoje), periodoCore));
     const baldes = new Map();
-    const tocar = (dia) => { if (!baldes.has(dia)) baldes.set(dia, {seconds: 0, sessions: 0}); };
+    const tocar = (dia) => { if (!baldes.has(dia)) baldes.set(dia, {seconds: 0, sessions: 0, courses: []}); };
     for (const [diaBruto, cursos] of Object.entries(store.activity)) {
       const dia = Number(diaBruto);
       if (!naJanela(dia)) continue;
@@ -1294,6 +1310,7 @@ function criarMetodosEstudo(deps) {
         const entrada = baldes.get(dia);
         entrada.seconds += balde.seconds;
         entrada.sessions += balde.sessions;
+        if (balde.seconds > 0) entrada.courses.push({courseId: cid, seconds: balde.seconds});
       }
     }
     const promptsPorDia = new Map();
@@ -1346,7 +1363,7 @@ function criarMetodosEstudo(deps) {
       const dias = [...baldes.keys()].sort((a, b) => a - b).slice(-Number(statsCore.maxHistoryDays()));
       for (const dia of dias) {
         const entrada = baldes.get(dia);
-        series.push({day: dia, weekday: rotuloDiaSemana(dia), seconds: entrada.seconds, sessions: entrada.sessions, prompts: promptsPorDia.get(dia) || 0});
+        series.push({day: dia, weekday: rotuloDiaSemana(dia), seconds: entrada.seconds, sessions: entrada.sessions, prompts: promptsPorDia.get(dia) || 0, courses: entrada.courses});
       }
     } else {
       for (let dia = inicioJanela; dia <= fimJanela; dia++) {
@@ -1354,7 +1371,7 @@ function criarMetodosEstudo(deps) {
         series.push({
           day: dia, weekday: rotuloDiaSemana(dia),
           seconds: entrada ? entrada.seconds : 0, sessions: entrada ? entrada.sessions : 0,
-          prompts: promptsPorDia.get(dia) || 0,
+          prompts: promptsPorDia.get(dia) || 0, courses: entrada ? entrada.courses : [],
         });
       }
     }
@@ -1384,35 +1401,41 @@ function criarMetodosEstudo(deps) {
         segundosPorCurso.set(cid, entrada);
       }
     }
+    /* As respostas dadas no período (`review-grades.cjs`): cada revisão do
+       histórico conta, mesmo a de um item que já saiu do Caderno. */
+    const revisaoResumo = {errei: 0, dificil: 0, bom: 0, facil: 0, total: 0};
+    const revisoesPorCurso = new Map();
+    try {
+      const agenda = await lerAgendaStore();
+      for (const chave of filtro ? [filtro] : Object.keys(agenda.courses)) {
+        for (const item of agenda.courses[chave]?.items || []) {
+          for (const log of item.history || []) {
+            if (nomePeriodo !== 'all' && !naJanela(log.day)) continue;
+            if (!['errei', 'dificil', 'bom', 'facil'].includes(log.result)) continue;
+            revisaoResumo[/** @type {'errei'} */ (log.result)] += 1;
+            revisaoResumo.total += 1;
+            revisoesPorCurso.set(chave, (revisoesPorCurso.get(chave) || 0) + 1);
+          }
+        }
+      }
+    } catch { /* agenda ausente: bloco zerado, como no host sem Caderno */ }
     const cursos = [];
     for (const [cid, entrada] of segundosPorCurso) {
       cursos.push({
         courseId: cid, seconds: entrada.seconds,
         secondsLabel: textoBend(statsCore.durationLabel(wholeNat(entrada.seconds))),
         sessions: entrada.sessions, prompts: promptsPorCurso.get(cid) || 0,
-        attempts: porCursoTent.get(cid) || 0,
+        attempts: porCursoTent.get(cid) || 0, reviews: revisoesPorCurso.get(cid) || 0,
       });
     }
-    for (const [cid, prompts] of promptsPorCurso) {
-      if (!segundosPorCurso.has(cid)) {
-        cursos.push({courseId: cid, seconds: 0, secondsLabel: textoBend(statsCore.durationLabel(0)), sessions: 0, prompts, attempts: porCursoTent.get(cid) || 0});
-      }
+    for (const cid of new Set([...promptsPorCurso.keys(), ...revisoesPorCurso.keys()])) {
+      if (segundosPorCurso.has(cid)) continue;
+      cursos.push({
+        courseId: cid, seconds: 0, secondsLabel: textoBend(statsCore.durationLabel(0)), sessions: 0,
+        prompts: promptsPorCurso.get(cid) || 0, attempts: porCursoTent.get(cid) || 0, reviews: revisoesPorCurso.get(cid) || 0,
+      });
     }
     cursos.sort((a, b) => (b.seconds - a.seconds) || a.courseId.localeCompare(b.courseId));
-    let revisaoResumo = {errei: 0, dificil: 0, bom: 0, facil: 0, total: 0};
-    try {
-      const agenda = await lerAgendaStore();
-      const chaves = filtro ? [filtro] : Object.keys(agenda.courses);
-      for (const chave of chaves) {
-        for (const item of agenda.courses[chave]?.items || []) {
-          if (item.lastResult === 'errei') revisaoResumo.errei++;
-          else if (item.lastResult === 'dificil') revisaoResumo.dificil++;
-          else if (item.lastResult === 'bom') revisaoResumo.bom++;
-          else if (item.lastResult === 'facil') revisaoResumo.facil++;
-          if (item.lastResult) revisaoResumo.total++;
-        }
-      }
-    } catch { /* agenda ausente: bloco zerado, como no host sem Caderno */ }
     /* `timerOf` fiel: o rótulo é a duração dos segundos já contados. */
     const timerBruto = store.meta.timer;
     const timerSegundos = inteiroStats(timerBruto.seconds);
@@ -1432,7 +1455,10 @@ function criarMetodosEstudo(deps) {
       today: hoje,
       windowStart: inicioJanela,
       windowEnd: fimJanela,
-      range: null,
+      range: intervalo ? {
+        startDate: textoStats(payload.start, 40), endDate: textoStats(payload.end, 40),
+        firstDay: inicioJanela, lastDay: fimJanela, error: erroDoIntervalo,
+      } : null,
       series,
       totals: totais,
       labels: {
@@ -1728,6 +1754,7 @@ function criarMetodosEstudo(deps) {
     return {
       phase: registro.phase, exam: registro.exam, pdf: registro.pdf,
       captures: registro.captures, questions: registro.questions,
+      startedAt: registro.startedAt, deliveredAt: registro.deliveredAt,
       grade: noHintsCore.gabaritoPermitido(tentativa) ? registro.grade : undefined,
     };
   }
@@ -1761,7 +1788,7 @@ function criarMetodosEstudo(deps) {
         : [...QUESTOES_SINTESE];
       const pdf = deps.pdfPartida?.() || '';
       registro = {
-        ...registro, questions,
+        ...registro, questions, startedAt: agora(),
         pdf: {path: pdf, name: pdf.split('/').pop() || 'simulado.pdf'},
       };
       await gravarRodada(registro);
@@ -1784,7 +1811,7 @@ function criarMetodosEstudo(deps) {
       void tentativa;
       const next = noHintsCore.entregar({$: 'Rodada.Tentando'}, !!(registro.pdf && (registro.captures || []).length));
       if (!noHintsCore.gabaritoPermitido(next)) throw new Error(MSG.examCaptureMissing);
-      registro = {...registro, phase: 'Entregue'};
+      registro = {...registro, phase: 'Entregue', deliveredAt: agora()};
       await gravarRodada(registro);
     } else if (action === 'grade' && noHintsCore.gabaritoPermitido({$: `Rodada.${registro.phase}`}) && !registro.grade) {
       const cursoNome = curso.name || '';

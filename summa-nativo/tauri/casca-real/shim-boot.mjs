@@ -28,7 +28,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
-import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -10201,6 +10201,7 @@ if (!ehLateralSoltado) {
     gravarLimitesTimer.unref?.();
   });
   escutarEventoTauri('casca-sidechat-estado', (/** @type {any} */ mudanca) => {
+    if (mudanca?.campo === 'modeloNaLista') { window.dispatchEvent(new CustomEvent('desk-model-list', {detail: mudanca.valor})); return; }
     if (mudanca?.campo !== 'sidechatAlwaysOnTop' && mudanca?.campo !== 'conferirApp') return;
     estadoEmMemoria = {...estadoEmMemoria, [mudanca.campo]: mudanca.valor ?? null};
     void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
@@ -10269,6 +10270,10 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     publicarTituloLateralSoltado();
   };
   document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
+  /* A estrela e o recente marcados aqui entram na lista da principal, que grava. */
+  window.addEventListener('desk-model-list', (evento) => {
+    void mudarEstadoPelaPrincipal('modeloNaLista', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('modeloNaLista', String(erro?.message || erro)));
+  });
   /* Registrado antes do renderer: o quadro desta página está escondido. */
   window.addEventListener('quadro-goto-piece', (evento) => {
     evento.stopImmediatePropagation();
@@ -10620,13 +10625,6 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
   caixa.style.height = `${overlayCaptionAtual.height}px`;
   caixa.querySelectorAll('button').forEach((/** @type {any} */ botao) => {
     botao.style.color = overlayCaptionAtual.symbolColor;
-  });
-}
-
-function marcarArrastoBarra() {
-  if (typeof document === 'undefined') return;
-  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head, .sidechat-window .sidechat-head, .sidechat-window .sidechat-head-title').forEach((el) => {
-    el.setAttribute('data-tauri-drag-region', '');
   });
 }
 

@@ -54,6 +54,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 28 | Aviso de atualização é um balão | É uma linha na lateral, acima de Configurações, que abre o diálogo | `desk/src/about-update.mjs` | autonomia |
 | 29 | O Guia é uma tela cheia | É uma aba | `desk/src/guide.mjs` | autonomia |
 | 30 | O mascote ∫ Σ ∇ aparece na busca vazia do Guia e na página do celular | Sai do Guia; a busca vazia fica só com a frase. Na página do celular ele continua | `desk/src/guide.mjs` | aprovado em 2026-12-22 (tira um desenho) |
+| 32 | A conversa à parte usa o modelo com que nasceu; só dá para trocar no aviso do limite grátis | O nome do modelo aparece abaixo da caixa dela e abre o mesmo seletor. A troca vale só para aquela conversa, que nasce com o modelo da principal. Vale também na janela solta. Não mostra esforço: o motor não o troca ali | `desk/src/sidechat/` | autonomia |
 
 ## Existe hoje e não tem quadro próprio
 

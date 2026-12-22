@@ -26,7 +26,7 @@ import {initConferir,closeConferirNote,paintConferirField,openConferirSettings} 
 import {initFreeLimitNote} from './study/free-limit-notice.mjs';
 import {mountFreeModelsBoot,paintFreeSettings,confirmPaidModel} from './study/free-models-loader.mjs';import {initOpenCodeProviders} from './opencode-providers-loader.mjs';import {mountReviewBoot} from './review-loader.mjs';import {limparLivroAberto} from './livros/aberto.mjs';
 import {mountTriageBoot,openTriage} from './triage-loader.mjs';
-import {initModelPicker,noteModelPicked,noteModelUsed} from './model-picker-ui.mjs';import {initEffortStrip} from './effort-strip.mjs';
+import {initModelPicker,noteModelPicked,noteModelUsed,changeModelList} from './model-picker-ui.mjs';import {initEffortStrip} from './effort-strip.mjs';
 import conferirCore from './generated/conferir.core.js';
 import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountSetupMarkup} from './setup/setup-markup.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {mountReadingSettings} from './settings/settings-reading.mjs';import {mountInkSettings,initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
 import resumeCore from './generated/resume.core.js';
@@ -47,6 +47,7 @@ import {relabelPdfReader} from './pdf/pdf-reader-labels.mjs';
 import {localizeFreeCourse} from './study/free-names.mjs';
 import {initTutorHeader,closeTutorPops,syncTutorMenus} from './tutor/tutor-header.mjs';
 import {initPhonePhoto,closePhonePop} from './phone/phone-photo.mjs';
+import {preparePlanStats} from './study/study-plan-view.mjs';
 import {initChatFull,setChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
 import {relabelCourseRows,clearEndDay,renderAboutLead,renderCourseRows,renderEndDay,renderHelpVersion} from './dialogs.mjs';
 import * as slash from './composer/slash.mjs';
@@ -223,7 +224,7 @@ window.addEventListener('keydown',e=>{
   if(action==='popover'){
    e.preventDefault();
    $('#update-panel:popover-open')?.hidePopover();
-   closeConferirNote({restoreFocus:true});closeTutorPops({restoreFocus:true});closePhonePop({restoreFocus:true});
+   closeConferirNote({restoreFocus:true});closeTutorPops({restoreFocus:true});closePhonePop();
    return;
   }
   if(action==='citation'){e.preventDefault();hideQuoteButton();window.getSelection()?.removeAllRanges();return;}
@@ -260,7 +261,8 @@ initModelPicker({pick:async({provider,id,zenPaid})=>{
  const remembered=S.choice.provider===provider&&S.choice.id===id&&noteModelUsed({provider,id,effort:S.choice.level});
  if(picked||remembered)save(true);
 },favoritesChanged:()=>save(true)/* favoritos (estrela): estado de interface, como os recentes */,defaultChanged:()=>save(true)/* modelo padrão da sessão nova: estado de interface, nunca no config.json */
-});initEffortStrip({pick:async level=>{
+});window.addEventListener('desk-model-list',event=>{changeModelList(/** @type {CustomEvent} */ (event).detail);save(true);});
+initEffortStrip({pick:async level=>{
  await settings({level});
  if(S.choice.level===level&&noteModelUsed({provider:S.choice.provider,id:S.choice.id,effort:level}))save(true);
 }});
@@ -340,7 +342,8 @@ const studyBackup=mountBackupPanelBoot(document,{
  abrirPasta:directory=>window.desk.backupOpenFolder(directory),enviarGit:()=>window.desk.backupGitPush()
 });
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&['f','n'].includes(event.key.toLowerCase())&&document.querySelector('dialog[open]'))event.preventDefault();},true);
-async function openStudyStatsPanel(){const module=await studyStatsModule.load();module.openStudyStats();}
+function openStudyStatsPanel(){preparePlanStats();showStagePanel('plan');}
+window.addEventListener('desk-plan-stats',event=>{studyStatsModule.load().then(module=>module.showStudyStats(/** @type {CustomEvent} */ (event).detail.host)).catch(error=>toast(error.message));});
 Object.assign(menuHandlers,studyToolHandlers({search:()=>openStudySearch(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),backup:()=>studyBackup.abrirBackup(),share:()=>studyBackup.abrirCompartilhar(),tutorPdf:()=>openTutorPdf()}));
 /* Conferir tem duas redações no mesmo botão: a inteira e a curta. A caixa
    estreita (container query de `#composer-box`) troca uma pela outra; a oculta

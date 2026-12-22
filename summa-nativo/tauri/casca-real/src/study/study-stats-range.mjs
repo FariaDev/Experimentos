@@ -101,8 +101,9 @@ export function rangeNotice(summary, translate) {
   return empty ? translate('stats.range.empty') : '';
 }
 
-/** @typedef {{day?: number, weekday?: string, seconds?: number, minutes?: number}} SeriesDay */
-/** @typedef {{first: number, last: number, weekday: string, seconds: number, minutes: number, days: number}} ChartBucket */
+/** @typedef {{courseId: string, seconds: number}} CourseTime */
+/** @typedef {{day?: number, weekday?: string, seconds?: number, minutes?: number, courses?: CourseTime[]}} SeriesDay */
+/** @typedef {{first: number, last: number, weekday: string, seconds: number, minutes: number, days: number, courses: CourseTime[]}} ChartBucket */
 
 const numberOrZero = (value) => {
   const number = Number(value);
@@ -121,7 +122,16 @@ function bucketOfDay(day) {
     seconds,
     minutes: Math.round(seconds / 60),
     days: 1,
+    courses: Array.isArray(day.courses) ? day.courses : [],
   };
+}
+
+/** @param {CourseTime[]} left @param {CourseTime[]} right @returns {CourseTime[]} */
+function mergeCourses(left, right) {
+  /** @type {Map<string, number>} */
+  const seconds = new Map();
+  for (const one of [...left, ...right]) seconds.set(one.courseId, (seconds.get(one.courseId) || 0) + one.seconds);
+  return [...seconds].map(([courseId, time]) => ({courseId, seconds: time}));
 }
 
 /** @param {ChartBucket} bucket @param {SeriesDay} day @returns {ChartBucket} */
@@ -135,6 +145,7 @@ function addDay(bucket, day) {
     seconds,
     minutes: Math.round(seconds / 60),
     days: bucket.days + 1,
+    courses: mergeCourses(bucket.courses, one.courses),
   };
 }
 

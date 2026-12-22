@@ -202,7 +202,8 @@ export function byName(left, right) {
 }
 
 /**
- * Cada termo da busca tem de aparecer no nome, no id ou no provedor.
+ * Cada termo da busca tem de aparecer no nome, no id ou no provedor; "grátis"
+ * (e "free") acha os que não cobram.
  * `matchesQuery(item, 'grok xai')` → `true` para o Grok do xAI
  * @param {PickerItem} item
  * @param {string} query
@@ -211,7 +212,7 @@ export function byName(left, right) {
 export function matchesQuery(item, query) {
   const terms = foldSearch(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
-  const haystack = foldSearch(`${item.name} ${item.id} ${item.providerName} ${item.provider}`);
+  const haystack = foldSearch(`${item.name} ${item.id} ${item.providerName} ${item.provider}${item.free ? ' grátis gratuito free' : ''}`);
   return terms.every((term) => haystack.includes(term));
 }
 
@@ -305,20 +306,6 @@ export function sectionsOf(rows) {
 }
 
 /**
- * As entradas do trilho de provedores ao lado da lista (como o seletor do T3
- * Code): uma por grupo, para pular até ele. Um grupo só não precisa de trilho.
- * O desenho escolhe o ícone: o logo do `provider`, ou a
- * estrela e o relógio de Favoritos e Recentes.
- * `railEntries(groupModels(catalog, {engine: 'pi'}))` → `[{group: 0, kind: 'provider', title: 'xAI', provider: 'xai'}]`
- * @param {PickerGroup[]} groups
- * @returns {Array<{group: number, kind: PickerGroup['kind'], title: string, provider: string}>}
- */
-export function railEntries(groups) {
-  if (groups.length < 2) return [];
-  return groups.map((group, at) => ({group: at, kind: group.kind, title: group.title, provider: group.provider}));
-}
-
-/**
  * As linhas na ordem em que aparecem na tela, que é a ordem do teclado.
  * @param {PickerGroup[]} groups
  * @returns {PickerItem[]}
@@ -374,16 +361,14 @@ export function activeAfterFlip(items, key, previous) {
 
 /**
  * A linha ativa ao abrir ou refiltrar: a do modelo em uso, se estiver à vista;
- * senão a primeira.
+ * senão nenhuma, e a seta para baixo começa na primeira.
  * `initialActive([{key: 'a'}, {key: 'b'}], 'b')` → `1`
  * @param {Array<{key: string}>} items
  * @param {string} selectedKey
  * @returns {number}
  */
 export function initialActive(items, selectedKey) {
-  const at = items.findIndex((item) => item.key === selectedKey);
-  if (at >= 0) return at;
-  return items.length ? 0 : -1;
+  return items.findIndex((item) => item.key === selectedKey);
 }
 
 /**
@@ -485,4 +470,37 @@ export function alignedScrollTop(scrollTop, edges, inset = 0) {
   const cut = edges.find((edge) => edge.top < line - 0.5 && edge.bottom > line + 0.5);
   if (!cut) return scrollTop;
   return Math.max(0, Math.round(cut.top - inset));
+}
+
+/** @typedef {{list: 'recents' | 'favorites', engine: string, provider: string, id: string, on: boolean}} ModelListChange */
+
+/**
+ * O que mudou numa lista entre dois retratos: um modelo que entrou ou saiu.
+ * Vai só a mudança, e não a lista inteira, porque a janela solta tem uma cópia
+ * que pode estar atrás da principal.
+ * `modelListChange('favorites', 'pi', {}, {pi: [['xai', 'grok']]})` → `{…, provider: 'xai', id: 'grok', on: true}`
+ * @param {ModelListChange['list']} list @param {string} engine
+ * @param {ModelFavorites} before @param {ModelFavorites} after
+ * @returns {ModelListChange | null}
+ */
+export function modelListChange(list, engine, before, after) {
+  const old = before[engine] || [], fresh = after[engine] || [];
+  const has = (/** @type {Array<[string, string]>} */ pairs, /** @type {[string, string]} */ pair) => pairs.some(([p, i]) => p === pair[0] && i === pair[1]);
+  /* Nos recentes, reusar um modelo só o traz para o começo. */
+  const added = list === 'recents' ? fresh.slice(0, 1).find((pair) => !has(old.slice(0, 1), pair)) : fresh.find((pair) => !has(old, pair));
+  if (added) return {list, engine, provider: added[0], id: added[1], on: true};
+  const removed = list === 'favorites' ? old.find((pair) => !has(fresh, pair)) : undefined;
+  return removed ? {list, engine, provider: removed[0], id: removed[1], on: false} : null;
+}
+
+/**
+ * Aplica a mudança a um retrato; repetir a mesma mudança não faz nada.
+ * `applyModelListChange({}, {list: 'favorites', engine: 'pi', provider: 'xai', id: 'grok', on: true})` → `{pi: [['xai', 'grok']]}`
+ * @param {ModelFavorites} current @param {ModelListChange} change
+ * @returns {ModelFavorites}
+ */
+export function applyModelListChange(current, {list, engine, provider, id, on}) {
+  if (list === 'recents') return pushRecent(current, engine, provider, id);
+  const is = (current[engine] || []).some(([p, i]) => p === provider && i === id);
+  return is === on ? current : toggleFavorite(current, engine, provider, id);
 }

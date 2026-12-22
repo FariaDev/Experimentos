@@ -2,17 +2,18 @@
 
 Tudo o que abre, aparece ou avisa no app, para nada ficar com a cara antiga. O inventário saiu do `casca.html`, das folhas CSS e do protótipo em 2026-12-22.
 
-**Como marcar.** Uma linha só fecha com captura do app, em claro e escuro, ao lado do quadro do protótipo ou da regra do design system. "Só trocou a cor" não fecha. Os três estados são: *falta*, *ver* (existe, mas ninguém olhou a tela) e *ok*, com o nome da captura.
+**Como marcar.** Uma linha só fecha com captura do app, em claro e escuro, ao lado do quadro do protótipo ou da regra do design system. "Só trocou a cor" não fecha. Os três estados são: *falta*, *ver* (existe, mas ninguém olhou a tela) e *ok*, com o nome da captura (cada uma em `-claro` e `-escuro`, salvo quando o nome já diz).
 
 As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tabela "Existe hoje e não tem quadro próprio" fecham do mesmo jeito, uma por uma.
 
-## Falhas já confirmadas, das fatias 1 a 7
+## Falhas das fatias 1 a 7, já corrigidas
 
-| Onde | O que falta | Quadro |
+| Onde | Quadro | Estado |
 | --- | --- | --- |
-| Seletor de modelo (tutor e Livros) | O menu é o antigo com cor nova | `Mesa10`, `menu=mo` |
-| "Pensando" (`thinking-mark.mjs`) | Ainda é a integral a pincel; o aprovado é a marca nova em movimento | `Movimento12` |
-| Foto pelo celular (`#phone-pop`) | Continua menu; devia ser diálogo | `Mesa10`, `dlg=foto` |
+| Seletor de modelo (tutor) | `Mesa10`, `menu=mo` | ok: `modelo-lista`, `modelo-busca`, `modelo-busca-vazia`, `modelo-esforco-lista`, `modelo-esforco-segmentos` |
+| Seletor de modelo (Livros) | `Mesa10`, `menu=mo` | ver, com a fatia 11: é o mesmo componente |
+| "Pensando" | `Movimento12` | ok: `pensando` |
+| Foto pelo celular | `Mesa10`, `dlg=foto` | ok: `foto-celular` |
 
 ## Mesa, tutor e caixa de mensagem (fatias 4 a 7)
 
@@ -40,13 +41,26 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Remover matéria, encerrar por hoje, marcar com nome, abrir link | `dlg=enc`, regra do diálogo | ver |
 | Toast, Desfazer e avisos do sistema | regra do aviso | ver |
 
+## Fatia 10
+
+| Superfície | Quadro | Estado |
+| --- | --- | --- |
+| Plano: próxima prova, ofertas, tarefas, observações | `ver=pla` | ok: `plano`, `plano-1024-en` |
+| Menu do PDF da tarefa | regra dos menus | ok: `plano-tarefa-menu` |
+| Editar e adicionar prova | regra dos campos | ok: `plano-editar-prova` |
+| Estatísticas: gráfico, dica, tabela, tentativas | `plano=e` | ok: `estatisticas`, `estatisticas-1024-en` |
+| Estatísticas: 30 dias, revisões, uso do tutor, cronômetro | `plano=e` | ok: `estatisticas-30dias-fim` |
+| Estatísticas: outros períodos, matéria e apagar | regra dos menus | ok: `estatisticas-menu` |
+| Estatísticas na Livre, sem o Plano | sem quadro | ok no claro: `estatisticas-na-livre-1024-en` |
+| Prova: gerar, tentando e corrigida | `tutor=prova` | ok: `prova-gerar`, `prova-tentando`, `prova-corrigida` |
+
 ## Fatias seguintes
 
 | Fatia | Superfícies | Quadro |
 | --- | --- | --- |
 | 8 | Conversa à parte em aba e em janela solta, com modelo; tela cheia; janela pequena | `ver=apa`, `cheia=true`, `Mini10` |
 | 9 | Caderno vazio, questão, tentativa, nota, anotações, escolha de material, proposta de revisão | `ver=cad` |
-| 10 | Plano, menu da tarefa, Estatísticas, prova, nota da prova, prova de treino na Livre | `ver=pla`, `plano=e`, `ver=sim`, `tutor=prova`, `nota` |
+| 10 | Prova de treino na Livre | `ver=sim` |
 | 11 | Estante, livro, exercício, pergunta no livro, página sem texto, importar do arXiv, estante vazia | `ver=liv`, `livro=true` |
 | 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
 | 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" | `dlg=pal` |

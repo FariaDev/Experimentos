@@ -45,35 +45,35 @@ export function usageLine(usage, deps) {
   return parts.length ? parts.join(NUMBER_JOINER) : deps.t('stats.usage.none');
 }
 
-/** A frase do período: o tempo e, se houve sessão fechada, quantas. Sem tempo
- * e com o cronômetro pausado pelo aluno, diz que a pausa é o motivo (#70).
- * @param {number} seconds @param {number} sessions @param {StatsTextDeps} deps @param {boolean} [held]
- * @example headline(0, 0, deps, true) // 'Nada contado: o cronômetro está pausado'
+/** @param {number} seconds @param {StatsTextDeps} deps @example duration(5400, deps) // '1 h 30 min' */
+export function duration(seconds, deps) {
+  return deps.text(statsCore.durationLabel(wholeNat(seconds)));
+}
+
+/** O título: o tempo do período. Sem tempo e com o cronômetro pausado pelo
+ * aluno, diz que a pausa é o motivo (#70).
+ * @param {number} seconds @param {StatsTextDeps} deps @param {boolean} [held]
+ * @example headline(0, deps, true) // 'Nada contado: o cronômetro está pausado'
  */
-export function headline(seconds, sessions, deps, held = false) {
+export function headline(seconds, deps, held = false) {
   if (!(seconds > 0)) return deps.t(held ? 'stats.headline.held' : 'stats.headline.none');
-  const duration = deps.text(statsCore.durationLabel(wholeNat(seconds)));
-  if (!(sessions > 0)) return deps.t('stats.headline.time', {duration});
-  return deps.t('stats.headline.timeSessions', {duration, count: sessions});
+  return deps.t('stats.headline.time', {duration: duration(seconds, deps)});
 }
 
-/** @param {number} prompts @param {StatsTextDeps} deps */
-function promptsPhrase(prompts, deps) {
-  return prompts > 0 ? deps.t('stats.prompts', {count: prompts}) : deps.t('stats.prompts.none');
+/** As partes que existem, em uma linha só. @param {string[]} parts @example scopeLine(['Física I', '']) // 'Física I' */
+export function scopeLine(parts) {
+  return parts.filter(Boolean).join(NUMBER_JOINER);
 }
 
-/** Perguntas ao tutor e, se há um dia mais cheio, qual foi.
- * @param {number} prompts @param {string} dayName @param {number} minutes @param {StatsTextDeps} deps */
-export function supportLine(prompts, dayName, minutes, deps) {
-  const phrase = promptsPhrase(prompts, deps);
-  if (!(minutes > 0)) return phrase;
-  return deps.t('stats.support.best', {prompts: phrase, day: dayName, minutes});
+/** Blocos de estudo e perguntas ao tutor do período.
+ * @param {{sessions?: number, prompts?: number}} totals @param {StatsTextDeps} deps */
+export function blocksLine({sessions = 0, prompts = 0}, deps) {
+  return scopeLine([deps.t('stats.blocks', {count: sessions}), prompts > 0 ? deps.t('stats.prompts', {count: prompts}) : deps.t('stats.prompts.none')]);
 }
 
-/** @param {boolean} running @param {string} durationLabel rótulo do host (mensagem marcada ou texto) @param {StatsTextDeps} deps */
-export function timerLine(running, durationLabel, deps) {
-  if (!running) return deps.t('stats.timer.paused');
-  return deps.t('stats.timer.running', {duration: deps.text(durationLabel)});
+/** @param {boolean} running @param {number} seconds @param {StatsTextDeps} deps */
+export function timerLine(running, seconds, deps) {
+  return running ? deps.t('stats.timer.running', {duration: duration(seconds, deps)}) : deps.t('stats.timer.paused');
 }
 
 /** Nome do dia por extenso; `index` 0 = domingo.

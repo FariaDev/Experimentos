@@ -3,12 +3,13 @@ import {icon} from '../icons.mjs';
 import {t, text} from './ui-text.mjs';
 import {toggleModelDefault, normalizeModelDefault} from './model-default.mjs';
 import {normalizeModelLast} from './model-last.mjs';
-import {groupModels, flattenGroups, railEntries, stepActive, initialActive, modelKey, pushRecent, normalizeRecents, normalizeFavorites, toggleFavorite, alignedScrollTop, isFavoriteShortcut, activeAfterFlip} from './model-picker.mjs';
-import {railButton, groupNode, itemRow, defaultRow, waitingRow, chartTokens} from './model-picker-rows.mjs';
+import {groupModels, flattenGroups, stepActive, initialActive, modelKey, pushRecent, normalizeRecents, normalizeFavorites, toggleFavorite, alignedScrollTop, isFavoriteShortcut, activeAfterFlip} from './model-picker.mjs';
+import {groupNode, itemRow, defaultRow, waitingRow} from './model-picker-rows.mjs';
+import {openLevels} from './effort-strip.mjs';
 import {format as formatCombo} from './keys.mjs';
 
-/* O seletor de modelo e esforço (#59) como instância: a lista, a busca, o
-   trilho e o rodapé de esforço de uma superfície. O chat monta uma instância
+/* O seletor de modelo e esforço (#59) como instância: a busca, a
+   lista e o rodapé de esforço de uma superfície. O chat monta uma instância
    sobre o `#model-pop` do `index.html`; o tutor do livro monta outra dentro do
    próprio rodapé, com ids prefixados (#548). O que é do chat fica no
    `model-picker-ui.mjs`; o desenho das linhas, no `model-picker-rows.mjs`; as
@@ -42,8 +43,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
   const empty = root?.querySelector('.model-empty') ?? null;
   const box = root?.querySelector('.model-picker') ?? null;
   const effortField = root?.querySelector('.effort-field') ?? null;
-  /** @type {HTMLElement | null} */
-  let rail = null;
   /** @type {HTMLElement | null} */
   let status = null;
 
@@ -89,7 +88,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     search.addEventListener('keydown', onKeydown);
     list.addEventListener('mousedown', (event) => event.preventDefault());
     list.addEventListener('click', onListClick);
-    rail?.addEventListener('click', onRailClick);
     list.addEventListener('mousemove', (event) => { const at = rowIndexOf(event.target); if (at >= 0 && at !== picker.active) setActive(at, {scroll: false}); });
     paint({resetActive: true});
   }
@@ -157,6 +155,7 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
   /** Ao abrir o popover: busca limpa e a linha em uso à vista. */
   function resetSearch() {
     picker.query = '';
+    if (effortField instanceof HTMLElement) openLevels(effortField, false);
     if (search) search.value = '';
     if (providerHint && !hint && empty) import('./model-provider-hint.mjs').then((module) => {
       hint = module.mountProviderHint(/** @type {HTMLElement} */ (empty)); paint({resetActive: false});
@@ -164,16 +163,9 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     paint({resetActive: true});
   }
 
-  /* O trilho de provedores e a lupa nascem aqui; os dois são só visuais: o foco
-     fica na busca e os grupos já têm título. */
+  /* A lupa e o anúncio da estrela nascem aqui. */
   function mountChrome() {
-    if (!box || rail) return;
-    rail = document.createElement('div');
-    rail.id = `${idPrefix}model-rail`;
-    rail.className = 'model-rail';
-    rail.setAttribute('aria-hidden', 'true');
-    rail.hidden = true;
-    rail.addEventListener('mousedown', (event) => event.preventDefault());
+    if (!box || status) return;
     const lens = document.createElement('span');
     lens.className = 'model-search-icon';
     lens.setAttribute('aria-hidden', 'true');
@@ -183,7 +175,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     status.className = 'model-picker-status';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    box.prepend(rail);
     search?.after(lens);
     box.append(status);
     if (defaultField) mountDefaultField();
@@ -229,16 +220,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     const words = field.querySelector('span');
     if (words) words.textContent = t('modelPicker.default.use');
     field.title = t(input.checked ? 'modelPicker.default.remove' : 'modelPicker.default.add', {shortcut: formatCombo('Mod+Shift+D')});
-  }
-
-  /** @param {MouseEvent} event */
-  function onRailClick(event) {
-    const entry = event.target instanceof Element ? event.target.closest('[data-group]') : null;
-    const group = entry && list ? list.querySelector(`.model-group[data-group="${/** @type {HTMLElement} */ (entry).dataset.group}"]`) : null;
-    if (!group || !list) return;
-    list.scrollTop += group.getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
-    const first = group.querySelector('[data-row]');
-    if (first) setActive(Number(/** @type {HTMLElement} */ (first).dataset.row), {scroll: false});
   }
 
   /* A estrela não escolhe a linha: só liga ou desliga o favorito. */
@@ -330,15 +311,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     if (active) search?.setAttribute('aria-activedescendant', active.id);
     else search?.removeAttribute('aria-activedescendant');
     if (active && scroll) reveal(list, /** @type {HTMLElement} */ (active), center);
-    markRail(active?.closest('.model-group')?.getAttribute('data-group') ?? null);
-  }
-
-  /** O provedor da linha ativa fica marcado no trilho. @param {string | null} group */
-  function markRail(group) {
-    for (const entry of rail?.querySelectorAll('[data-group]') ?? []) {
-      const on = /** @type {HTMLElement} */ (entry).dataset.group === group;
-      entry.classList.toggle('active', on);
-    }
   }
 
   /* A primeira linha de um grupo rola até o topo da lista; ao abrir, a linha em
@@ -378,17 +350,10 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
       fragment.append(groupNode(group, groupAt, rowOf, picker.selectedKey, {engine: picker.engine, defaultKey, idPrefix}));
     });
     list.replaceChildren(fragment);
-    paintPalette();
     paintChrome(groups.length === 0 && !waiting);
-    paintRail(groups);
     paintDefaultField();
     const keep = resetActive ? (picker.query.trim() ? 0 : initialActive(picker.rows, picker.selectedKey)) : Math.min(picker.active, picker.rows.length - 1);
     setActive(keep, {scroll: resetActive && !picker.query.trim(), center: true});
-  }
-
-  function paintPalette() {
-    if (!box) return;
-    for (const [name, value] of chartTokens(document)) box.style.setProperty(name, value);
   }
 
   /** @param {boolean} noMatch */
@@ -398,14 +363,6 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     empty.hidden = !noMatch && !hint;
     if (noMatch) empty.textContent = t('modelPicker.noMatch', {query: picker.query.trim()});
     else if (hint) hint.update(picker.catalog, picker.query);
-  }
-
-  /** @param {import('./model-picker.mjs').PickerGroup[]} groups */
-  function paintRail(groups) {
-    if (!rail) return;
-    const entries = railEntries(groups);
-    rail.hidden = entries.length === 0;
-    rail.replaceChildren(...entries.map((entry) => railButton(entry)));
   }
 
   const api = {

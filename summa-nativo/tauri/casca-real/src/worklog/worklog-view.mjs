@@ -302,18 +302,6 @@ function decorateWorkTree(tree,log){
  return tree;
 }
 
-/* A opção K do "pensando" (docs/design/marca/movimento.html, 2026-11-11): a
-   integral e o texto formam uma peça só, para o brilho do CSS atravessar os
-   dois. O host agrupa porque a árvore do `core/worklogview.bend` é gerada. */
-function groupThinkingMark(mark){
- const title=mark.parentElement?.querySelector(':scope > .work-title');
- if(!title)return;
- const shine=document.createElement('span');
- shine.className='work-shine';
- mark.before(shine);
- shine.append(mark,title);
-}
-
 function fillIcons(root,log,live){
  const stepIcons=new Map();
  for(const step of log?.steps||[])stepIcons.set(String(step?.id??''),stepIcon(step));
@@ -321,14 +309,12 @@ function fillIcons(root,log,live){
  if(mark){
   if(live){
    const current=runningStep(log);
-   /* Pensando (ou ainda sem passo): a integral parada ao lado do texto, e o
-      brilho do CSS atravessa as duas (opção K, 2026-11-11). Busca, leitura e
+   /* Pensando (ou ainda sem passo): a marca em movimento. Busca, leitura e
       ferramenta seguem com o ícone do passo. */
    const thinking=!current||current.kind===STEP.THINKING;
    mark.dataset.lamp=thinking?'thinking':'';
    const name=thinking?'thinking-integral':stepIcon(current)||'wrench';
    fillSlot(mark,name,thinking?thinkingMarkMarkup():icon(name));
-   if(thinking)groupThinkingMark(mark);
   }else{
    const failed=!!log?.reason||(log?.steps||[]).some(step=>step.status==='error');
    const warned=!failed&&(log?.steps||[]).some(hasPieceViewWarning);
@@ -352,7 +338,7 @@ function fillIcons(root,log,live){
   /* Na linha de ferramenta o ✓ (ou o alerta) fica à esquerda, como no
      protótipo; correndo, o ícone é o do tipo e o spinner fica à direita. */
   const rowIcon=row&&(node.dataset.status==='error'||warned)?statusIcon:kindIcon;
-  /* O passo de pensar usa a mesma integral do "pensando" (rodada 3: sem faísca). */
+  /* O passo de pensar usa a mesma marca do "pensando" (rodada 3: sem faísca). */
   if(iconEl)fillSlot(iconEl,rowIcon,rowIcon==='thinking-integral'?thinkingMarkMarkup():icon(rowIcon));
   if(node.dataset.status==='running')continue;
   if(row)continue;

@@ -112,7 +112,7 @@ test('as folhas não escrevem tamanho de letra, cor, canto nem sombra por conta 
       if (!/^#(?:add|bed|fade|face|dead|beef|cafe|decade|facade)$/i.test(achado)) fora.push(`${rel}: ${achado}`);
     }
     for (const [achado, valor] of css.matchAll(/border-radius\s*:\s*([^;}]+)/g)) {
-      if (valor.replace(/var\(--r-(?:xs|inner|sm|seg|md|lg|card|dialog|xl|toast|round)\)|\b(?:0|inherit)\b|[\s/]|!important/g, '')) fora.push(`${rel}: ${achado}`);
+      if (valor.replace(/var\(--r-(?:mark|xs|inner|sm|seg|md|lg|card|dialog|xl|toast|round)\)|\b(?:0|inherit)\b|[\s/]|!important/g, '')) fora.push(`${rel}: ${achado}`);
     }
     for (const [achado, valor] of css.matchAll(/box-shadow\s*:\s*([^;}]+)/g)) {
       if (!/^(?:none|var\(--[\w-]+\)|(?:inset )?0 0 0 [\d.]+px var\(--[\w-]+\))$/.test(valor.trim())) fora.push(`${rel}: ${achado}`);

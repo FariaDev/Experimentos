@@ -177,3 +177,8 @@ Nada pendente. Em 2026-12-22 o Lucas liberou a base (fatias 1 a 3) e, depois de 
 2. Baixar a Wix Madefor Text do `google/fonts` e pôr no app: **aprovado**.
 
 Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (fatia 14), a saída dos botões fixados da caixa de mensagem (nº 15, fatia 7) e a do mascote no Guia (nº 30, fatia 12). O mascote continua na página do celular.
+
+## Dado salvo, fatia 10
+
+- **Rodada de prova** (registro da rodada): ganha `startedAt`, quando o simulado fica pronto, e `deliveredAt`, na entrega. São campos novos; nada é reescrito. Rodada antiga não tem as horas e aparece sem relógio. Teste: `tests/redesenho-estatisticas.test.mjs`.
+- **Estatísticas:** o arquivo não muda. Só o resumo devolvido à tela traz mais: o tempo de cada matéria por dia e as revisões por matéria.

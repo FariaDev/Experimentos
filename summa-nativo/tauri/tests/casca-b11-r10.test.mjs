@@ -21,6 +21,7 @@ const escutas = {};
 let gravarEstadoFalha = false;
 
 globalThis.window = globalThis;
+/** @type {any} */ (globalThis).dispatchEvent = () => true;
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 globalThis.__TAURI__ = {
   event: {

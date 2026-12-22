@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -260,4 +260,18 @@ test('a janela solta mostra o painel e a prévia de imagem, e esconde o resto', 
   painel.parentElement = {children: nos};
   esconderForaDoPainel(painel);
   assert.deepEqual(nos.filter((n) => n.style.display === 'none').map((n) => n.id), ['main', 'toast']);
+});
+
+test('pintar a barra de novo não conta como mudança: a janela solta observa e ficaria presa', () => {
+  const atributos = new Map();
+  let gravacoes = 0;
+  const barra = {hasAttribute: (/** @type {string} */ nome) => atributos.has(nome), setAttribute: (/** @type {string} */ nome, /** @type {string} */ valor) => { gravacoes += 1; atributos.set(nome, valor); }};
+  const todos = documento.querySelectorAll;
+  documento.querySelectorAll = () => [barra];
+  try {
+    marcarArrastoBarra();
+    marcarArrastoBarra();
+  } finally { documento.querySelectorAll = todos; }
+  assert.equal(atributos.get('data-tauri-drag-region'), '');
+  assert.equal(gravacoes, 1);
 });

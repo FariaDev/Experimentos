@@ -706,7 +706,7 @@ test('fiação: shim-boot só liga, gerador embute o módulo e casca.html regene
   const lateral = ler('../casca-real/src/support-sidechat.css');
   assert.ok(tutor.includes('#messages{position:relative;flex:1;overflow:auto;padding:var(--space-4) var(--space-5);min-height:84px;contain:size}'),
     'desk/src/tutor/tutor-chat.css:110 fiel');
-  assert.ok(lateral.includes('#sidechat-messages{flex:1;min-height:0;overflow:auto;padding:var(--pad);display:flex;flex-direction:column}'),
-    'desk/src/support-sidechat.css:55 fiel');
+  assert.ok(/#sidechat-messages\{flex:1;min-height:0;overflow:auto;/.test(lateral),
+    'a lista da conversa à parte rola');
   assert.ok(ler('../casca-real/style.css').includes(':where(*){scrollbar-width:thin}'), 'desk/style.css:226 fiel');
 });

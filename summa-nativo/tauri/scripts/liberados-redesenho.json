@@ -115,17 +115,37 @@
   ],
   "8 conversa à parte": [
    "composer/composer-align.mjs",
+   "effort-strip.mjs",
+   "model-picker-rows.mjs",
+   "model-picker-surface.mjs",
+   "model-picker-ui.mjs",
+   "model-picker-view.mjs",
+   "model-picker.mjs",
+   "phone/phone-photo.mjs",
    "sidechat/sidechat-context.mjs",
    "sidechat/sidechat-detach.mjs",
+   "sidechat/sidechat-free-limit.mjs",
    "sidechat/sidechat-message-view.mjs",
+   "sidechat/sidechat-model.mjs",
    "sidechat/sidechat-tab.mjs",
    "sidechat/sidechat.mjs",
-   "study/study-result-destination.mjs"
+   "study/study-result-destination.mjs",
+   "thinking-mark.mjs",
+   "worklog/worklog-view.mjs"
   ],
   "9 Caderno": [
    "generated/review.core.js",
    "notebook-notes.mjs",
    "review-grading.mjs"
+  ],
+  "10 Plano, Estatísticas, prova e modelo": [
+   "study/no-hints-round.mjs",
+   "study/row-menu.mjs",
+   "study/study-stats-attempts.mjs",
+   "study/study-stats-chart.mjs",
+   "study/study-stats-incomplete.mjs",
+   "study/study-stats-range.mjs",
+   "study/study-stats-text.mjs"
   ]
  }
 }

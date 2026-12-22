@@ -10,7 +10,7 @@ import {onOfflineChange} from './offline-state.mjs';
 
 /* A superfície única do seletor de modelo (#718): chip + popover com a fiação
    de abrir/fechar por clique, seta para baixo, Esc, clique fora e saída do
-   foco. O Livros e o aviso do chat lateral montam por aqui (só ids, estado e
+   foco. O Livros e a conversa à parte montam por aqui (só ids, estado e
    callbacks mudam); o chat principal mantém o singleton do composer sobre o
    `#model-pop` estático e consome `wireModelChipToggle` para o clique e o
    teclado do indicador, porque o popover dele é orquestrado junto com os
@@ -35,7 +35,7 @@ import {onOfflineChange} from './offline-state.mjs';
  * mesmo estado não repinta a lista. `esconder` some com o chip e o popover.
  * `getState` (quando dado) é relido a cada `abrir(true)`, para quem lê estado
  * vivo; sem ele, o `abrir` repinta do último `mostrar`.
- * @param {{signal: AbortSignal, ids: IdsDaSuperficie, variant?: string, effort?: boolean, engine?: string, onPick: (pick: {provider: string, id: string}) => (void | Promise<void>), onPickEffort?: (level: string) => void, getState?: () => EstadoDaSuperficie | null, recentsSync?: SincroniaDeRetratos, offlineRepaint?: boolean, hooks?: {onOpen?: () => void, onClose?: () => void}}} options
+ * @param {{signal: AbortSignal, ids: IdsDaSuperficie, variant?: string, effort?: boolean, engine?: string, onPick: (pick: {provider: string, id: string, zenPaid?: boolean}) => (void | Promise<void>), onPickEffort?: (level: string) => void, getState?: () => EstadoDaSuperficie | null, recentsSync?: SincroniaDeRetratos, offlineRepaint?: boolean, hooks?: {onOpen?: () => void, onClose?: () => void}}} options
  * @returns {SuperficieDoSeletor}
  * @example
  * const superficie = mountModelPickerSurface({signal, ids: {chipId: 'livros-model-indicator', idPrefix: 'livros-', containerClassName: 'livros-tutor-escolha'}, onPick: ({provider, id}) => trocar({model: {provider, id}})});
@@ -51,8 +51,8 @@ export function mountModelPickerSurface({signal, ids, variant = 'footer', effort
   picker.init({
     /* O host confirma repintando a seleção; só então o pick entra nos
        recentes compartilhados, como no chat (#654). */
-    pick: async ({provider, id}) => {
-      await onPick({provider, id});
+    pick: async ({provider, id, zenPaid}) => {
+      await onPick({provider, id, zenPaid});
       if (recentsSync && picker.noteModelPicked(provider, id)) recentsSync.saveRecents(picker);
     },
     favoritesChanged: recentsSync ? () => recentsSync.saveFavorites(picker) : undefined,
@@ -68,11 +68,9 @@ export function mountModelPickerSurface({signal, ids, variant = 'footer', effort
     const pair = modelPair(state.model);
     const catalog = Array.isArray(state.catalog) ? state.catalog : [];
     const escolhido = pair ? catalog.find((item) => item.provider === pair[0] && item.id === pair[1]) : null;
-    /* Sem modelo escolhido, o núcleo imprime "automático" como parte do
-       modelo, curto e sem truncar (#616) — o mesmo fato do chat no
-       automático. */
-    const nome = escolhido ? shortModelName(text(escolhido.name || escolhido.id)) : (pair ? pair[1] : '');
-    paintModelIndicator(chip, {online: !!state.online, status: state.status || '', model: nome, level: pair ? (state.effort || 'default') : 'default', provider: pair?.[0] || '', id: pair?.[1] || ''});
+    /* Sem modelo escolhido, a mesma frase da caixa do tutor. */
+    const nome = escolhido ? shortModelName(text(escolhido.name || escolhido.id)) : (pair ? pair[1] : t('indicator.auto'));
+    paintModelIndicator(chip, {online: !!state.online, status: state.status || '', model: nome, level: pair ? (state.effort || 'default') : '', provider: pair?.[0] || '', id: pair?.[1] || ''});
   }
 
   function abrir(aberto, {foco = false} = {}) {

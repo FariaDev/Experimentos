@@ -6542,3 +6542,14 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Errei:** no lugar das notas aparece "Que tipo de erro foi?". Sem nada vencido, a tela mostra a figura da matéria, quando volta o próximo e o caminho para Todos.
 - **Notas:** lista e nota lado a lado; empilham quando a folha tem menos de 640 px. As ações vêm depois do texto.
 - **Dado salvo:** itens, notas e datas não mudaram.
+
+## Redesenho, pedidos novos e fatia 10: Plano, Estatísticas e prova (22/12)
+
+- **Seletor de modelo:** uma coluna, sem trilho de ícones: busca, lista, esforço. Ordem: Automático, Favoritos, Recentes e um grupo por provedor. A busca acha o provedor e "grátis". Com mais de quatro níveis, o esforço vira uma linha que abre a lista.
+- **Conversa à parte:** o modelo fica abaixo da caixa (`sidechat/sidechat-model.mjs`), só dela, também na janela solta. Estrela e recente marcados ali vão à principal, que grava (`desk-model-list`, `modeloNaLista`).
+- **"Pensando":** a marca nova, com as somas se refinando; parada com movimento reduzido. **Foto pelo celular:** diálogo; fechar desliga o servidor local.
+- **Janela solta travada:** desde a fatia 8, `marcarArrastoBarra` regravava um atributo a cada pintura e o observador da própria janela pintava de novo, sem parar (100% de CPU). Só apareceu ao comandar a janela solta. Corrigido em `lateral-solta-shim.mjs`, com teste.
+- **Plano e Estatísticas:** duas partes na mesma aba. As Estatísticas deixaram de ser janela e continuam alcançáveis na Livre. O que se usa pouco está no ⋯.
+- **Resumo das Estatísticas:** três diferenças da 1.5.3 corrigidas no host do porte: "Personalizado" caía em 7 dias, "Todas as matérias" trazia só a atual e as revisões não respeitavam o período.
+- **Prova:** ocupa a coluna do tutor. Não há "Pausar" nem nota: o motor não os tem. As leis da rodada não mudaram.
+- **Contorno da coluna do tutor com foco:** saiu; o protótipo mostra o foco na caixa.

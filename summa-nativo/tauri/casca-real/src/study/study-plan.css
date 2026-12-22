@@ -1,75 +1,168 @@
-/* Plano de estudo na barra de cima (#110): o gatilho ao lado de Caderno e
-   GeoGebra e a lista suspensa da matéria. Usa só os tokens do app (style.css),
-   então vale no claro e no escuro e segue o acento. */
-#study-plan-pop{flex:1;min-height:0;overflow-y:auto;padding:var(--space-6) max(0px,(100% - 660px) / 2) 48px}
-#study-plan-pop[hidden]{display:none}
-.study-plan-head{display:flex;justify-content:space-between;align-items:center;padding:var(--space-5) var(--space-6);font-size:var(--fs-lg);font-weight:600;color:var(--fg-strong)}
-.study-plan-head:has(#study-plan-task-limit){position:sticky;top:0;z-index:1;flex-wrap:wrap;gap:var(--space-2);background:var(--surface);border-bottom:1px solid var(--border)}
-#study-plan-task-limit{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-sm);font-weight:400}
-.study-plan-head>span:first-child{margin-right:auto}
-#study-plan-pop .study-plan-stats{height:var(--ctl);margin-right:var(--space-3);padding:0 var(--space-5);font-size:var(--fs-sm)}
-.study-plan-count{padding:var(--space-0) var(--space-2);border-radius:var(--r-xs);background:var(--code);font-size:var(--fs-xs);font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
-/* Convite sem tarefas (rodada 3, achado 5): a frase de direção no tom do
-   vazio do Caderno/Livre, no tamanho do popover, acima de "Nova tarefa". */
-.study-plan-empty{margin:0;padding:var(--space-2) var(--space-6) 0;font-size:var(--fs-md);line-height:1.45;color:var(--muted)}
-.study-plan-list{display:flex;flex-direction:column;gap:var(--space-1);padding:0 var(--space-3)}
-.study-plan-row{position:relative;display:flex;align-items:flex-start;gap:var(--space-2);padding:var(--space-3);border-radius:var(--r-sm)}
-.study-plan-row:hover,.study-plan-row:focus-within{background:var(--hover-row)}
-.study-plan-row.now{background:var(--code)}
-.study-plan-row.now::before{content:"";position:absolute;left:0;top:var(--space-3);bottom:var(--space-3);width:2px;border-radius:var(--r-xs);background:var(--accent-fill)}
-.study-plan-row>input[type="checkbox"]{margin:0}
-.study-plan-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
-.study-plan-text{display:block;field-sizing:content;resize:none;width:100%;min-width:0;min-height:24px;box-sizing:border-box;overflow:hidden;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;padding:var(--space-0) var(--space-1);font:inherit;font-size:var(--fs-md);line-height:1.5;color:var(--fg);box-shadow:none}
-.study-plan-text:hover{background:var(--surface)}
-.study-plan-text:focus{outline:none;background:var(--raised);border-color:var(--ring)}
-.study-plan-row.done .study-plan-text{color:var(--faint);text-decoration:line-through}
-.study-plan-meta{display:flex;min-width:0;padding-inline-start:var(--space-1)}
-.study-plan-meta:empty{display:none}
-#study-plan-pop button{width:auto;height:auto}
-#study-plan-pop .study-plan-ref{display:flex;gap:var(--space-1);min-width:0;max-width:100%;padding:var(--space-0) 0;font-size:var(--fs-xs);line-height:1.5;color:var(--muted);text-align:left}
-.study-plan-ref>span:not(.study-plan-icon){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.study-plan-ref .icon,.study-plan-actions .icon{width:12px;height:12px}
-#study-plan-pop .study-plan-ref:hover{background:transparent;color:var(--accent-text)}
-.study-plan-ref:hover>span:not(.study-plan-icon){text-decoration:underline}
-.study-plan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);padding-inline-start:var(--space-1);min-height:22px}
-#study-plan-pop .study-plan-actions>button{padding:var(--space-0) 0;font-size:var(--fs-xs);color:var(--faint);gap:var(--space-1)}
-#study-plan-pop .study-plan-actions>button:hover{background:transparent;color:var(--accent-text);text-decoration:underline}
-.study-plan-tools{display:flex;gap:2px;flex:none;margin-left:auto;opacity:0;pointer-events:none;transition:opacity var(--t-fast) var(--ease-out)}
-.study-plan-row:hover .study-plan-tools,.study-plan-row:focus-within .study-plan-tools{opacity:1;pointer-events:auto}
-#study-plan-pop .study-plan-tool{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:transparent;color:var(--muted);border-radius:var(--r-sm)}
-#study-plan-pop .study-plan-tool:hover:not(:disabled){background:var(--active);color:var(--fg)}
-#study-plan-pop .study-plan-tool .icon{width:14px;height:14px}
-#study-plan-pop .study-plan-tool.down .icon{transform:rotate(180deg)}
-#study-plan-pop .study-plan-add{align-self:stretch;justify-content:flex-start;gap:var(--space-3);border:0;background:transparent;margin:var(--space-1) var(--space-3) var(--space-3);padding:var(--space-3);font:inherit;font-size:var(--fs-sm);color:var(--muted);border-radius:var(--r-sm)}
-#study-plan-pop .study-plan-add .icon{width:14px;height:14px}
-#study-plan-pop .study-plan-add:hover:not(:disabled){background:var(--hover);color:var(--fg)}
-/* #786: "Nova tarefa" e "Adicionar prova" com o tratamento do "+ Adicionar…"
-   das Configurações (.cfg-layout-prefer-add em settings.css): acento e peso
-   daquela classe; a caixa (margem/compactação) continua a do Plano. */
-#study-plan-pop .study-plan-add.cfg-layout-prefer-add{color:var(--accent-text);font-size:var(--fs-md);font-weight:500}
-.study-plan-notes{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-5) var(--space-6) var(--space-6);border-top:1px solid var(--border)}
-.study-plan-notes .study-plan-label{font-size:var(--fs-xs);font-weight:500;color:var(--muted)}
-/* #619: campo comum do app (o dos diálogos): fundo --surface com borda, não o cinza de bloco de código.
-   A borda é a forte dos campos das Configurações (--border-strong): no escuro a
-   --border é a cor do fundo do popover e o campo lia como bloco preto sem borda. */
-.study-plan-notes textarea{width:100%;box-sizing:border-box;min-height:60px;resize:vertical;border:0;border-radius:var(--r-md);background:var(--field-fill);padding:var(--space-3);font:inherit;font-size:var(--fs-sm);line-height:1.5;color:var(--fg)}
-.study-plan-notes textarea:focus{outline:none;border-color:var(--ring);background:var(--raised)}
-.study-plan-exams{display:grid;gap:var(--space-2);padding:var(--space-5) var(--space-6);border-top:1px solid var(--border)}
-.study-plan-exams h3{margin:0;font-size:var(--fs-xs);font-weight:500;color:var(--muted)}
-.study-plan-exam-list{list-style:none;margin:0;padding:0}
-.study-plan-exam{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--space-2);padding:var(--space-2) 0;font-size:var(--fs-sm)}
-.study-plan-exam-name{overflow-wrap:anywhere}
-.study-plan-exam time{color:var(--muted);font-variant-numeric:tabular-nums}
-.study-plan-exam-offers{grid-column:1/-1;padding-inline-start:0;column-gap:var(--space-4)}
-#study-plan-pop .study-plan-exam-offers>button{color:var(--muted);text-align:left}
-/* #815: a borda esquerda do "Adicionar prova" é a mesma do "Nova tarefa" —
-   a seção de provas tem padding lateral próprio (--space-6) e a margem do
-   botão é a mesma nos dois (--space-3), então o botão compensa o padding. */
-#study-plan-pop .study-plan-exams>.study-plan-add{margin-left:calc(var(--space-3) - var(--space-6))}
-.study-plan-exam-form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--space-3);padding:var(--space-3);background:var(--code);border-radius:var(--r-sm)}
-.study-plan-exam-form label{display:grid;gap:var(--space-1);font-size:var(--fs-xs);color:var(--muted)}
-.study-plan-exam-form input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--raised);padding:var(--space-2);font:inherit;color:var(--fg)}
-.study-plan-exam-form input:focus{outline:none;border-color:var(--ring)}
-.study-plan-exam-form p,.study-plan-exam-buttons{grid-column:1/-1}
-.study-plan-exam-form p{margin:0;font-size:var(--fs-xs);overflow-wrap:anywhere}
-.study-plan-exam-buttons{display:flex;gap:var(--space-2)}
+/* O Plano na folha, com as Estatísticas, e a rodada sem dicas na coluna do
+   tutor. A coluna de leitura é a do Caderno (review-notebook.css), e os rótulos
+   de cima são os dele (`.notebook-segment`). */
+#study-plan-pop{container-type:inline-size;container-name:plan;flex:1;min-height:0;overflow-y:auto}
+#study-plan-pop[hidden],.plan-page [hidden]{display:none}
+.plan-page{box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 48px;font-size:var(--fs-xl);line-height:1.5;color:var(--fg)}
+.plan-page h2{margin:0;font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
+.plan-page h3{margin:30px 0 10px;font-size:var(--fs-xl);font-weight:600}
+.plan-page p{margin:0}
+.plan-page button{white-space:nowrap}
+.plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:34px}
+.plan-head p{margin-top:4px;color:var(--muted)}
+.plan-head>:first-child{min-width:0}
+.plan-pill{flex:none;height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-xl);font-weight:400}
+.plan-pill:hover{background:var(--selected)}
+.plan-pill.primary{background:var(--subject);color:var(--subject-fg);font-weight:600}
+.plan-pill.primary:hover{background:var(--subject-hover)}
+.plan-pill:disabled{opacity:.5}
+.plan-quiet{height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg)}
+.plan-quiet:hover{background:var(--hover);color:var(--fg)}
+.plan-offers{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:20px}
+
+/* ---------- tarefas ---------- */
+.plan-title{display:flex;align-items:baseline;gap:12px;margin-top:30px}
+.plan-title h3{margin:14px 0 10px}
+.study-plan-count,.study-plan-empty,#study-plan-task-limit{color:var(--muted)}
+.study-plan-count{font-variant-numeric:tabular-nums}
+.study-plan-row{display:flex;align-items:center;gap:14px;min-height:50px;margin:0 -12px;padding:0 12px;border-radius:var(--r-md)}
+.study-plan-row.now{background:var(--raised)}
+.study-plan-row>input[type=checkbox]{appearance:none;flex:none;display:grid;place-items:center;box-sizing:border-box;width:24px;height:24px;margin:0;border:2px solid var(--border-strong);border-radius:var(--r-round);background:none;cursor:pointer}
+.study-plan-row>input[type=checkbox]:hover{border-color:var(--fg)}
+.study-plan-row.now>input[type=checkbox]{border-color:var(--subject)}
+.study-plan-row>input[type=checkbox]:checked{border-color:var(--subject);background-color:var(--subject)}
+.study-plan-text{flex:1;min-width:0;box-sizing:border-box;min-height:0;height:auto;margin:0;padding:6px 0;border:0;background:none;box-shadow:none;color:var(--fg);font:inherit;resize:none;overflow:hidden;field-sizing:content}
+.study-plan-text:focus{outline:none}
+.study-plan-row:has(.study-plan-text:focus-visible){outline:2px solid var(--fg);outline-offset:-2px}
+.study-plan-row.now .study-plan-text{font-weight:600}
+.study-plan-row.done .study-plan-text{color:var(--muted);text-decoration:line-through}
+/* Sai do caminho sem sair do teclado: o foco dentro da linha as mostra. */
+.study-plan-tools{display:flex;flex:none;width:0;overflow:hidden;opacity:0}
+.study-plan-row:is(:hover,:focus-within,:has([aria-expanded=true])) .study-plan-tools{width:auto;overflow:visible;opacity:1}
+.study-plan-tool,.plan-more{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted)}
+:is(.study-plan-tool,.plan-more):is(:hover,[aria-expanded=true]):not(:disabled){background:var(--hover);color:var(--fg)}
+.study-plan-row.now .study-plan-tool:hover:not(:disabled){background:var(--selected)}
+.study-plan-tool:disabled{opacity:.35}
+:is(.study-plan-tool,.plan-more) .icon{width:18px;height:18px}
+.study-plan-icon{display:inline-flex}
+:is(.study-plan-ref,.round-link){flex:none;height:auto;max-width:45%;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px}
+.study-plan-add{display:flex;align-items:center;gap:14px;height:50px;margin-left:-12px;padding:0 14px 0 12px;border:0;border-radius:var(--r-md);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-xl)}
+.study-plan-add:hover:not(:disabled){background:var(--hover);color:var(--fg)}
+.study-plan-add .study-plan-icon{justify-content:center;width:24px}
+.study-plan-add .icon{width:18px;height:18px}
+.study-plan-add[data-action=exam-add]{margin-top:14px}
+#study-plan-notes{display:block;box-sizing:border-box;width:100%;min-height:92px;padding:12px 16px;border:0;border-radius:var(--r-lg);background:var(--raised);box-shadow:none;color:var(--fg);font:inherit;resize:vertical}
+#study-plan-notes:focus{outline:2px solid var(--fg);outline-offset:0}
+
+/* ---------- provas ---------- */
+.study-plan-exam-list{margin:0;padding:0;list-style:none}
+.study-plan-exam{display:flex;align-items:center;gap:6px;min-height:46px}
+.study-plan-exam>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.study-plan-exam time{margin-right:8px;color:var(--muted)}
+.study-plan-exam-form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;margin-top:20px;padding:20px 24px;border-radius:var(--r-card);background:var(--raised)}
+.study-plan-exam-form label{display:grid;gap:6px;color:var(--muted);font-size:var(--fs-lg)}
+.study-plan-exam-form input{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--bg);color:var(--fg);font:inherit;font-size:var(--fs-xl)}
+.study-plan-exam-form :is(p,.study-plan-exam-buttons){grid-column:1/-1}
+.study-plan-exam-form p{color:var(--danger-text)}
+.study-plan-exam-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.study-plan-exam-buttons .plan-pill:not(.primary){background:var(--selected)}
+.study-plan-exam-buttons .plan-quiet{margin-left:auto}
+
+/* ---------- estatísticas ---------- */
+.stats-controls{display:flex;flex:none;align-items:center;gap:4px}
+.plan-segment{display:flex;gap:2px;padding:3px;border-radius:var(--r-seg);background:var(--raised)}
+.plan-segment button{height:32px;padding:0 13px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-xl)}
+.plan-segment button:hover{color:var(--fg)}
+.plan-segment button[aria-checked=true]{background:var(--selected);color:var(--fg);font-weight:600}
+.stats-range{display:flex;flex-wrap:wrap;gap:14px;margin-top:20px}
+.stats-range label{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.stats-range input{height:36px;padding:0 12px;border:0;border-radius:var(--r-md);background:var(--raised);color:var(--fg);font:inherit}
+.plan-page .stats-warn{margin-top:20px}
+.plan-page .stats-empty{margin-top:34px;color:var(--muted)}
+.stats-chart{position:relative;height:210px;margin:34px 0 58px 52px}
+.stats-line{position:absolute;left:-52px;right:0;height:0;border-top:1px solid var(--border);line-height:0;font-size:var(--fs-sm);color:var(--muted)}
+.stats-line b{position:relative;padding-right:8px;background:var(--surface);font-weight:400;line-height:1}
+.stats-cols{position:absolute;inset:0;display:flex}
+.stats-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.stats-col:hover{background:linear-gradient(var(--hover),var(--hover)) center/84% 100% no-repeat}
+.stats-col i{flex:none;width:min(26px,70%);min-height:2px;background:var(--subject)}
+.stats-cols[data-dense="1"] .stats-col i{width:min(9px,70%)}
+.stats-col i:first-child{border-radius:var(--r-mark) var(--r-mark) 0 0}
+.stats-col>span{position:absolute;top:calc(100% + 8px);font-size:var(--fs-sm);line-height:1.4;color:var(--muted);white-space:nowrap}
+.stats-tip{position:absolute;top:0;z-index:3;min-width:190px;padding:10px 14px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--raised);font-size:var(--fs-lg);white-space:nowrap;pointer-events:none}
+.stats-tip strong{font-weight:600}
+.stats-tip span{display:flex;align-items:center;gap:8px}
+.stats-tip em{margin-left:auto;padding-left:16px;font-style:normal;color:var(--muted)}
+:is(.stats-tip,.stats-courses) i{display:inline-block;flex:none;width:10px;height:10px;border-radius:var(--r-mark);background:var(--subject)}
+.stats-courses{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.stats-courses :is(th,td){height:46px;padding:0 0 0 20px;text-align:right;white-space:nowrap}
+.stats-courses th{height:30px;font-weight:400;color:var(--muted)}
+.stats-courses :is(th,td):first-child{width:100%;padding-left:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.stats-courses td{border-top:1px solid var(--border)}
+.stats-courses td:first-child{position:relative;padding-left:22px}
+.stats-courses i{position:absolute;left:0;top:calc(50% - 5px)}
+.stats-attempts ul{margin:0;padding:0;list-style:none}
+.stats-attempts li{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:46px}
+.stats-attempts li span:first-child{min-width:0;overflow-wrap:anywhere}
+.stats-attempts li span:last-child{flex:none;color:var(--muted);font-size:var(--fs-lg)}
+.stats-more{margin-top:30px}
+.stats-more summary{width:fit-content;border-radius:var(--r-sm);color:var(--muted);cursor:pointer}
+.stats-more summary:hover,.stats-more[open] summary{color:var(--fg)}
+.plan-page .stats-more p{margin-top:10px;color:var(--muted)}
+.stats-review-bar{display:flex;gap:2px;height:6px;margin-top:10px}
+.stats-review-bar span{min-width:2px;border-radius:var(--r-mark);background:var(--grade)}
+.stats-review ul{display:flex;flex-wrap:wrap;gap:4px 20px;margin:10px 0 0;padding:0;list-style:none;color:var(--muted)}
+.stats-review li::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:var(--r-mark);background:var(--grade)}
+.stats-review b{font-weight:600;color:var(--fg)}
+.stats-review [data-result=errei]{--grade:var(--grade-missed)}
+.stats-review [data-result=dificil]{--grade:var(--grade-hard)}
+.stats-review [data-result=bom]{--grade:var(--grade-good)}
+.stats-review [data-result=facil]{--grade:var(--grade-easy)}
+.stats-timer{display:flex;align-items:center;gap:8px;margin-top:26px;padding-top:16px;border-top:1px solid var(--border)}
+.stats-timer p{flex:1;min-width:0}
+.stats-timer small{display:block;font-size:var(--fs-lg);color:var(--muted)}
+
+/* ---------- menu de um ⋯ ---------- */
+.row-menu{position:fixed;inset:auto;margin:0;min-width:210px;max-width:320px;max-height:min(420px,calc(100vh - 16px));overflow:auto;padding:6px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);color:var(--fg)}
+.row-menu button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;text-align:left}
+.row-menu button:hover{background:var(--selected)}
+.row-menu .icon{width:16px;height:16px;margin-left:auto}
+.row-menu .danger{color:var(--danger-text)}
+.row-menu hr{height:1px;margin:6px 10px;border:0;background:var(--border)}
+
+/* ---------- rodada sem dicas ---------- */
+/* Tentando ou vendo a correção, a rodada é a coluna; a caixa e a conversa
+   voltam quando a pessoa pede para conversar sobre a prova. */
+#chat:has(#exam-round:is([data-phase=trying],[data-phase=graded])) #messages,
+#composer:has(>#exam-round:is([data-phase=trying],[data-phase=graded]))>:not(#exam-round){display:none}
+#chat #composer:has(>#exam-round:is([data-phase=trying],[data-phase=graded])){flex:1;min-height:0;height:auto;overflow-y:auto;border:0;background:none}
+#exam-round{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:6px 8px 20px;font-size:var(--fs-xl);line-height:1.5}
+#exam-round[hidden]{display:none}
+#exam-round[data-phase=talking]{padding:0 0 6px}
+#exam-round p{margin:0;color:var(--muted)}
+#exam-round h3{margin:22px 0 6px;font-size:var(--fs-xl);font-weight:600}
+.round-clock{font-family:var(--serif);font-weight:600;font-size:var(--fs-clock);line-height:1.1;font-variant-numeric:lining-nums tabular-nums;color:var(--fg)}
+.round-score{font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.2}
+.round-pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.round-pages figure{position:relative;box-sizing:border-box;height:104px;margin:0;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--hover);overflow:hidden}
+.round-pages img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.round-pages figcaption{position:absolute;inset:auto 0 0;padding:4px 12px;background:var(--raised);font-size:var(--fs-sm);color:var(--muted)}
+.round-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:104px;border:1px solid var(--border-strong);border-radius:var(--r-lg);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-sm);font-weight:400}
+.round-add:hover{background:var(--hover)}
+.round-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:20px}
+.round-grade{width:100%;margin:12px 0 0;padding:0;list-style:none}
+.round-grade li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:13px 0;border-top:1px solid var(--border)}
+.round-grade li[data-right=true] strong{color:var(--grade-good)}
+.round-grade li[data-right=false] strong{color:var(--grade-missed)}
+#exam-round .round-question{color:var(--fg);font-family:var(--serif)}
+
+@container plan (max-width:620px){
+ .plan-page h2{font-size:var(--fs-title)}
+ .plan-head{gap:12px}
+}
+@container plan (max-width:480px){
+ .plan-page{padding-inline:20px}
+ .plan-head{flex-wrap:wrap}
+ .plan-head>:first-child{flex:1 1 180px}
+ .study-plan-exam-form{grid-template-columns:minmax(0,1fr)}
+}

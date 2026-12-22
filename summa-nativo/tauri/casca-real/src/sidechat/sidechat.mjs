@@ -7,6 +7,7 @@ import {message as uiMessage} from '../i18n.mjs';
 import {deskErrorIsFatal} from '../error-detail.mjs';
 import {freeLimitKey} from '../study/free-limit-notice.mjs';
 import {createSidechatFreeLimit} from './sidechat-free-limit.mjs';
+import {createSidechatModel} from './sidechat-model.mjs';
 import {h,sidechatMessageCard,sidechatLiveCard,paintSidechatBody,copySidechatMessage,sendSidechatMessageToMain,normalizeSidechatMessage,indexedSidechatMessages} from './sidechat-message-view.mjs';
 import {createSidechatRequests} from './sidechat-requests.mjs';
 import {createSidechatContext} from './sidechat-context.mjs';
@@ -54,7 +55,8 @@ let root=null,promptEl=null,msgsEl=null,activityEl=null,sendEl=null,stopEl=null,
 let paintTimer=0,liveText='',liveEl=null,sideScroll=null,attach=null;
 /* O aviso do limite do grátis no LATERAL (#144), com a troca de modelo da
    própria sessão lateral: o componente é o mesmo do tutor. */
-const freeLimit=createSidechatFreeLimit({state,api:()=>api(),root:()=>root});
+/** @type {ReturnType<typeof createSidechatModel>|null} */ let model=null;
+const freeLimit=createSidechatFreeLimit({state,root:()=>root,openModel:()=>!!model?.open()});
 
 /* Uma notícia de falha por turno: `message_end` com errorMessage e `finishTurn`
    com isError descrevem a MESMA falha (achado 1 da rodada 2). */
@@ -106,6 +108,8 @@ export function mountSidechat(container){
     h('button',{type:'button',id:'sidechat-stop',hidden:''}),
     h('button',{type:'button',id:'sidechat-send',class:'primary'})),
    attachParts.pop,attachParts.input));
+ model=createSidechatModel({state,api:()=>api(),changed:()=>freeLimit.hide()});
+ root.querySelector('#sidechat-composer').append(model.el);
  container.append(root);
  window.addEventListener('desk-tutor-link',syncLegacyLateral);
  syncLegacyLateral();
@@ -266,7 +270,7 @@ export function setSidechatVisible(visible){
  state.visible=!!visible;
  if(root)root.hidden=!visible;
  if(visible)openSidechat();
- else{freeLimit.hide();saveDraftNow();}
+ else{model?.close();freeLimit.hide();saveDraftNow();}
 }
 
 /** @param {{fresh?: boolean}} [options] */ export function openSidechat({fresh=false}={}){
@@ -323,6 +327,7 @@ async function newSidechat(){
 function syncLegacyLateral(){
  root.querySelector('#sidechat-composer').hidden=!!S.legacySession;
  root.querySelector('#sidechat-new').hidden=!!S.legacySession;
+ model?.paint();
 }
 function pendingPlaceholder(){
  return {id:'',engine:state.engine||S.engine||'pi',model:state.model||'',messages:[],draft:'',busy:false,uncertain:false,context:null};
@@ -701,6 +706,7 @@ function paintHeader(){
  const busy=state.busy||state.stopping;
  if(stopEl)stopEl.hidden=!busy;
  paintSend();
+ model?.paint();
  /* O incerto já tem UM aviso na lista (`.sidechat-warn`), logo acima do
     composer; a linha de atividade não repete a mesma frase (achado 8). */
  if(activityEl)activityEl.textContent=state.busy?uiT(state.stopping?'sidechat.stopping':'sidechat.answering'):'';

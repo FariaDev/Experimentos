@@ -7,14 +7,13 @@ import {closeTutorPops} from '../tutor/tutor-header.mjs';
 import {orientationSize,orientationMatrix} from './phone-orientation.mjs';
 import {createPhoneQueue} from './phone-queue.mjs';
 
-/* Foto do celular (#36), no renderer: o botão ao lado do Anexar, o popover com
-   o QR code e a entrada das fotos na bandeja de anexos.
+/* Foto do celular (#36), no renderer: o item do menu Anexar, o diálogo com o QR
+   code e a entrada das fotos na bandeja de anexos.
 
-   O servidor só existe enquanto o popover está aberto: abrir chama
-   `phoneStart`; fechar (Esc, o próprio botão, Parar, recolher a coluna, trocar
-   de conversa) chama `phoneStop`. Clicar fora NÃO fecha: a pessoa precisa
-   escrever a mensagem enquanto o celular manda as fotos. Parar desliga e deixa
-   o popover aberto com "Ligar de novo".
+   O servidor só existe enquanto o diálogo está aberto: abrir chama `phoneStart`;
+   fechar (Esc, Fechar, recolher a coluna, trocar de conversa) chama `phoneStop`.
+   As fotos que chegam vão para a bandeja, várias por vez, e o diálogo diz
+   quantas.
 
    Cada foto chega sem EXIF e com a rotação à parte (`phone-host.cjs`); aqui ela
    é desenhada já em pé, reduzida ao lado máximo da bandeja e entregue a
@@ -29,7 +28,9 @@ const QR_QUIET=4;
 /** @type {{status: any, isolation: ReturnType<typeof setTimeout>|null, starting: boolean}} */
 const phone={status:null,isolation:null,starting:false};
 
-const isOpen=()=>!$('#phone-pop').hidden;
+/** @returns {HTMLDialogElement} */
+const dialog=()=>/** @type {HTMLDialogElement} */ (/** @type {unknown} */ ($('#phone-pop')));
+const isOpen=()=>dialog().open;
 
 /* ---------- QR ---------- */
 
@@ -85,7 +86,6 @@ function paint(){
  $('#phone-address-row').hidden=!live;
  $('#phone-address').textContent=live?status.url:'';
  paintNetworks(status);
- $('#phone-stop').hidden=!live&&!phone.starting;
  $('#phone-restart').hidden=live||phone.starting;
  $('#phone-hint').hidden=!(live&&!status.seen&&status.isolated);
 }
@@ -110,38 +110,18 @@ function stop(){
  window.desk.phoneStop().then(status=>{phone.status=status;paint();}).catch(error=>toast(error.message));
 }
 
-/* ---------- popover ---------- */
-
-/* Abre para cima do Anexar (o item do menu fecha ao abrir), como o de modelo
-   e esforço, sem sair da coluna. */
-function place(){
- const pop=$('#phone-pop'),button=$('#attach'),host=pop.offsetParent||pop.parentElement;
- if(!host||!button)return;
- const box=host.getBoundingClientRect(),at=button.getBoundingClientRect(),gutter=8;
- pop.style.bottom=`${Math.round(box.bottom-at.top+4)}px`;
- const left=Math.min(at.left-box.left,box.width-pop.offsetWidth-gutter);
- pop.style.left=`${Math.max(gutter,Math.round(left))}px`;
- const room=at.top-($('#chat')?.getBoundingClientRect().top??0)-8;
- pop.style.maxHeight=room>0?`${Math.max(160,Math.floor(room))}px`:'';
-}
+/* ---------- diálogo ---------- */
 
 export function openPhonePop(){
  if(isOpen())return;
  closeTutorPops();
- $('#phone-pop').hidden=false;
- $('#phone-photo').setAttribute('aria-expanded','true');
- place();
+ dialog().showModal();
  start('');
 }
 
-/** Fecha o popover e desliga o servidor. Sem popover aberto, não faz nada. */
-export function closePhonePop({restoreFocus=false}={}){
- if(!isOpen())return;
- const hadFocus=$('#phone-pop').contains(document.activeElement);
- $('#phone-pop').hidden=true;
- $('#phone-photo').setAttribute('aria-expanded','false');
- stop();
- if(restoreFocus&&hadFocus)$('#attach')?.focus();
+/** Fecha o diálogo; o servidor desliga no `close`. */
+export function closePhonePop(){
+ if(isOpen())dialog().close();
 }
 
 /* ---------- foto → bandeja ---------- */
@@ -171,7 +151,7 @@ async function uprightFile(photo){
 async function attachPhoto(photo){
  let file;
  try{file=await uprightFile(photo);}catch{toast(t('phone.unreadable'));return;}
- /* Com o popover aberto o toast cairia em cima dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
+ /* Com o diálogo aberto o toast ficaria atrás dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
  if(await addAttachments([file])&&!isOpen())toast(t('phone.attached'));
 }
 
@@ -195,7 +175,6 @@ function paintLabels(){
  button.innerHTML=`${icon('phone')} <span>${t('phone.button')}</span>`;
  button.setAttribute('aria-label',t('phone.button'));
  button.title=t('phone.buttonTitle');
- $('#phone-pop').setAttribute('aria-label',t('phone.button'));
  paint();
 }
 
@@ -204,12 +183,12 @@ export function initPhonePhoto(languageEvent){
  $('#phone-photo').hidden=false;
  paintLabels();
  window.addEventListener(languageEvent,paintLabels);
- $('#phone-photo').onclick=()=>{if(isOpen())closePhonePop({restoreFocus:true});else openPhonePop();};
- $('#phone-stop').onclick=()=>stop();
+ $('#phone-photo').onclick=openPhonePop;
+ $('#phone-close').onclick=closePhonePop;
+ dialog().addEventListener('close',()=>{stop();$('#prompt')?.focus();});
  $('#phone-restart').onclick=()=>start($('#phone-network').value);
  $('#phone-network').onchange=()=>start($('#phone-network').value);
  window.desk.onPhoneEvent(onPhoneEvent);
  window.addEventListener('desk-busy',()=>held.release());
  window.addEventListener('desk-conversation-changed',()=>closePhonePop());
- window.addEventListener('resize',()=>{if(isOpen())place();});
 }

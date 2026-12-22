@@ -111,13 +111,13 @@ test('estados: os seis do renderer têm texto igual ao catálogo pt-BR e ao stat
     expired: ptBR['phone.state.expired'],
     error: ptBR['phone.state.error'],
   });
-  assert.equal(TEXTO_PARAR, ptBR['phone.stop']);
+  assert.equal(TEXTO_PARAR, 'Parar', 'o botão da 1.5.3; no redesenho, fechar o diálogo desliga');
   assert.equal(TEXTO_LIGAR_DE_NOVO, ptBR['phone.restart']);
   for (const chave of ['phone.state.received', 'phone.state.waiting', 'phone.state.seen',
     'phone.state.expired', 'phone.state.error', 'phone.state.stopped']) {
     assert.ok(FONTE_RENDERER.includes(chave), `renderer byte-fiel sem a chave ${chave} usada pelo validador`);
   }
-  for (const chave of ['phone.stop', 'phone.restart']) {
+  for (const chave of ['phone.close', 'phone.restart']) {
     assert.ok(CASCA_HTML.includes(`data-i18n="${chave}"`), `casca.html sem ${chave} usada pelo validador`);
   }
   for (const definicao of ESTADOS_PHONE) {

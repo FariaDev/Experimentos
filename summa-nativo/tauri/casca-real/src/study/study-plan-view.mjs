@@ -1,7 +1,9 @@
 // @ts-check
-/* Plano de estudo na barra de cima (#110): o gatilho "Plano · agora: …" ao lado de Caderno e GeoGebra e a lista suspensa da matéria
-   aberta (tarefas editáveis no lugar e o bloco de Anotações). As regras estão em `study-plan.mjs`; aqui só o DOM e os eventos. O
-   gatilho e a lista são o `#study-plan-menu` do index.html: o clique fora e o fechamento com os outros menus são do `nav-menus.mjs`. */
+/* O Plano na folha (#110, redesenho): duas partes, Plano e Estatísticas. No
+   Plano, a próxima prova em cima, as tarefas da matéria, as Observações e as
+   outras provas. As regras estão em `study-plan.mjs`; aqui só o DOM e os eventos.
+   A linha da lateral é o `#study-plan-menu` do index; as Estatísticas chegam pelo
+   evento `desk-plan-stats`, que o `main.mjs` atende sob demanda. */
 import {$, S, save, visiblePageRef, toast} from '../state.mjs';
 import {openRef} from '../nav-loader.mjs';
 import {FREE_COURSE_ID} from './free-study-base.mjs';
@@ -9,6 +11,7 @@ import {planShown} from '../tab-choice.mjs';
 import {icon} from '../../icons.mjs';
 import {t, formatDate} from '../ui-text.mjs';
 import {draftExamPrompt} from './exam-composer.mjs';
+import {openRowMenu} from './row-menu.mjs';
 import {startExamRound} from './no-hints-round.mjs';
 import {isoOfDay, localDayOf} from './study-stats-range.mjs';
 import * as plan from './study-plan.mjs';
@@ -20,6 +23,8 @@ import * as plan from './study-plan.mjs';
 let menu = null;
 /** @type {HTMLElement | null} */
 let pop = null;
+/** @type {'plan' | 'stats'} a parte à vista */
+let part = 'plan';
 /** @type {ExamDraft | null} o formulário de prova sai daqui, não do plano salvo: fechar o Plano (Tab depois de Cancelar, clique fora) e reabrir não apaga o digitado (como o Backup na #449) */
 let examDraft = null;
 
@@ -103,104 +108,159 @@ function toolButton(action, key, iconName, id, disabled = false) {
 }
 
 /**
- * Uma linha de tarefa: caixa, texto editável no lugar, PDF e página quando ligados, e as tools.
+ * Uma linha de tarefa: a caixa, o texto editável no lugar, o PDF ligado e, com o
+ * mouse ou o foco na linha, subir, descer, apagar e o menu do PDF.
  * @param {plan.PlanTask} task
  * @param {string} nowId
  * @param {number} index
  * @param {number} total
- * @param {boolean} canLink
  * @returns {HTMLElement}
  */
-function taskRow(task, nowId, index, total, canLink) {
+function taskRow(task, nowId, index, total) {
   const classes = ['study-plan-row', task.done ? 'done' : '', task.id === nowId ? 'now' : ''].filter(Boolean).join(' ');
-  const meta = [];
-  const actions = [];
-  if (task.pdf) {
-    const reference = t('plan.linked', {name: baseName(task.pdf), page: task.page});
-    meta.push(make('button', {type: 'button', class: 'study-plan-ref', 'data-action': 'open', 'data-id': task.id, title: reference, 'aria-label': `${t('plan.open')}: ${reference}`}, [iconNode('file'), make('span', {}, [reference]), iconNode('external')]));
-  }
-  if (canLink) actions.push(make('button', {type: 'button', 'data-action': 'link', 'data-id': task.id}, [iconNode('paperclip'), t(task.pdf ? 'plan.relink' : 'plan.link')]));
-  if (task.pdf) actions.push(make('button', {type: 'button', 'data-action': 'unlink', 'data-id': task.id}, [t('plan.unlink')]));
+  const reference = task.pdf ? t('plan.linked', {name: baseName(task.pdf).replace(/\.pdf$/i, ''), page: task.page}) : '';
   return make('div', {class: classes}, [
-    make('input', {type: 'checkbox', checked: task.done, 'data-action': 'done', 'data-id': task.id, 'aria-label': t('plan.done')}),
-    make('div', {class: 'study-plan-main'}, [
-      make('textarea', {class: 'study-plan-text', rows: '1', value: task.text, maxlength: String(plan.PLAN_LIMITS.text), 'data-action': 'text', 'data-id': task.id, 'aria-label': t('plan.task')}),
-      make('div', {class: 'study-plan-meta'}, meta),
-      make('div', {class: 'study-plan-actions'}, [
-        ...actions,
-        make('div', {class: 'study-plan-tools'}, [
-          toolButton('up', 'plan.up', 'arrowUp', task.id, index === 0),
-          toolButton('down', 'plan.down', 'arrowUp', task.id, index === total - 1),
-          toolButton('remove', 'plan.remove', 'close', task.id),
-        ]),
-      ]),
+    make('input', {type: 'checkbox', checked: task.done, 'data-action': 'done', 'data-id': task.id, 'aria-label': task.text || t('plan.done')}),
+    make('textarea', {class: 'study-plan-text', rows: '1', value: task.text, maxlength: String(plan.PLAN_LIMITS.text), 'data-action': 'text', 'data-id': task.id, 'aria-label': t('plan.task')}),
+    make('div', {class: 'study-plan-tools'}, [
+      toolButton('up', 'plan.up', 'chevronUp', task.id, index === 0),
+      toolButton('down', 'plan.down', 'chevronDown', task.id, index === total - 1),
+      toolButton('remove', 'plan.remove', 'close', task.id),
+      toolButton('pdf', 'plan.pdfMenu', 'more', task.id),
     ]),
+    reference ? make('button', {type: 'button', class: 'study-plan-ref', 'data-action': 'open', 'data-id': task.id, title: baseName(task.pdf), 'aria-label': `${t('plan.open')}: ${reference}`}, [reference]) : null,
   ]);
 }
 
+/* O PDF ligado à tarefa: ligar, trocar e desligar. */
+/** @param {HTMLElement} anchor @param {string} id */
+function openPdfMenu(anchor, id) {
+  const task = taskOf(id);
+  if (!task) return;
+  const ref = visiblePageRef();
+  /** @type {import('./row-menu.mjs').RowMenuItem[]} */
+  const items = [];
+  if (ref) items.push({label: t(task.pdf ? 'plan.relink' : 'plan.link'), run: () => linkToOpenPdf(id)});
+  if (task.pdf) items.push({label: t('plan.unlink'), run: () => unlinkFromPdf(id)});
+  if (items.length) openRowMenu(anchor, items);
+  else toast(t('plan.pdfNone'));
+}
+
+/** Os dois rótulos de cima; sem matéria aberta só há Estatísticas, e eles saem. @returns {HTMLElement} */
+function partTabs() {
+  const box = make('div', {class: 'notebook-segment', role: 'tablist', 'aria-label': t('plan.trigger')}, ['plan', 'stats'].map((id) => make('button', {
+    type: 'button', role: 'tab', id: `plan-tab-${id}`, 'data-part': id, 'aria-controls': `plan-${id}`, 'aria-selected': String(part === id), tabindex: part === id ? '0' : '-1',
+  }, [t(id === 'plan' ? 'plan.trigger' : 'plan.stats')])));
+  box.hidden = !planAvailable(S.workspace);
+  return box;
+}
+
+/** @param {'plan' | 'stats'} id @param {{focus?: boolean}} [options] */
+function showPart(id, {focus = false} = {}) {
+  part = planAvailable(S.workspace) ? id : 'stats';
+  renderPop();
+  if (focus) /** @type {HTMLElement | null} */ (pop?.querySelector(`#plan-tab-${part}`) ?? null)?.focus();
+}
+
 /**
- * Repinta a lista suspensa inteira (tarefas, contagem, Anotações).
+ * A próxima abertura do Plano mostra as Estatísticas.
+ * @example preparePlanStats(); showStagePanel('plan');
+ */
+export function preparePlanStats() {
+  showPart('stats');
+}
+
+/**
+ * Repinta a parte à vista. A das Estatísticas mantém o próprio desenho.
  * @returns {void}
  * @example renderPop()
  */
 function renderPop() {
   if (!pop) return;
-  const cur = plan.studyPlanSnapshot(), atTaskLimit = cur.tasks.length >= plan.PLAN_LIMITS.tasks;
-  const done = cur.tasks.filter((task) => task.done).length;
-  const nowId = plan.currentTaskId(cur);
-  const canLink = !!visiblePageRef();
-  const notes = make('textarea', {id: 'study-plan-notes', 'data-action': 'notes', rows: '2', maxlength: String(plan.PLAN_LIMITS.notes), 'aria-label': t('plan.notes'), value: cur.notes});
-  const emptyInvite = cur.tasks.length ? null : make('p', {class: 'study-plan-empty'}, [t('plan.empty')]); // sem tarefas, o convite do vazio diz o que escrever (rodada 3, achado 5)
-  pop.replaceChildren(
-    make('div', {class: 'study-plan-head'}, [
-      make('span', {}, [t('plan.title')]),
-      make('button', {type: 'button', class: 'study-plan-stats', 'data-menu': 'OpenStudyStats'}, [t('study.stats')]),
-      cur.tasks.length ? make('span', {class: 'study-plan-count'}, [t('plan.count', {done, total: cur.tasks.length})]) : null,
-      atTaskLimit ? make('p', {id: 'study-plan-task-limit'}, [t('plan.taskLimit', {max: plan.PLAN_LIMITS.tasks})]) : null,
-    ]),
-    make('div', {class: 'study-plan-list'}, cur.tasks.map((task, index) => taskRow(task, nowId, index, cur.tasks.length, canLink))),
-    ...(emptyInvite ? [emptyInvite] : []),
-    make('button', {type: 'button', class: 'study-plan-add cfg-layout-prefer-add', 'data-action': 'add', ...(atTaskLimit ? {disabled: '', 'aria-describedby': 'study-plan-task-limit'} : {})}, [t('plan.add')]),
-    make('div', {class: 'study-plan-notes'}, [make('label', {class: 'study-plan-label', for: 'study-plan-notes'}, [t('plan.notes')]), notes]),
-    examSection(cur.exams ?? []),
-  );
+  if (!planAvailable(S.workspace)) part = 'stats';
+  let page = /** @type {HTMLElement | null} */ (pop.querySelector('.plan-page'));
+  if (!page) {
+    page = make('div', {class: 'plan-page'}, [
+      make('div', {class: 'plan-tabs'}),
+      make('div', {id: 'plan-plan', role: 'tabpanel', 'aria-labelledby': 'plan-tab-plan'}),
+      make('div', {id: 'plan-stats', role: 'tabpanel', 'aria-labelledby': 'plan-tab-stats'}),
+    ]);
+    pop.replaceChildren(page);
+  }
+  const [tabs, body, stats] = /** @type {HTMLElement[]} */ ([...page.children]);
+  tabs.replaceChildren(partTabs());
+  body.hidden = part !== 'plan';
+  stats.hidden = part !== 'stats';
+  if (part === 'plan') renderPlan(body);
+  else if (S.stagePanel === 'plan') window.dispatchEvent(new CustomEvent('desk-plan-stats', {detail: {host: stats}}));
 }
 
-/** @param {plan.PlanExam[]} exams */
-function examSection(exams) {
+/** @param {HTMLElement} body */
+function renderPlan(body) {
+  const cur = plan.studyPlanSnapshot(), atTaskLimit = cur.tasks.length >= plan.PLAN_LIMITS.tasks;
+  const exams = cur.exams ?? [];
   const today = isoOfDay(localDayOf(new Date()));
-  const rows = exams.map(exam => examRow(exam, today));
-  const add = make('button', {type: 'button', class: 'study-plan-add cfg-layout-prefer-add', 'data-action': 'exam-add'}, [t('plan.exam.add')]);
-  if (exams.length >= plan.PLAN_LIMITS.exams) add.setAttribute('disabled', '');
-  return make('section', {class: 'study-plan-exams', 'aria-labelledby': 'study-plan-exams-title'}, [
-    make('h3', {id: 'study-plan-exams-title', class: 'study-plan-label'}, [t('plan.exam.title')]),
-    rows.length ? make('ul', {class: 'study-plan-exam-list'}, rows) : null,
-    add,
-    examDraftForm(exams),
+  const next = plan.nextExam(cur, today);
+  const done = cur.tasks.filter((task) => task.done).length;
+  const nowId = plan.currentTaskId(cur);
+  const draft = currentDraft(exams);
+  const others = exams.filter((exam) => exam.id !== next?.id);
+  const addExam = make('button', {type: 'button', class: 'study-plan-add', 'data-action': 'exam-add'}, [iconNode('plus'), t('plan.exam.add')]);
+  if (exams.length >= plan.PLAN_LIMITS.exams) addExam.setAttribute('disabled', '');
+  body.replaceChildren(...[
+    next && (draft?.id === next.id ? examForm(draft) : examHead(next, today)),
+    make('div', {class: 'plan-title'}, [
+      make('h3', {}, [t('plan.tasks')]),
+      cur.tasks.length ? make('span', {class: 'study-plan-count'}, [t('plan.count', {done, total: cur.tasks.length})]) : null,
+    ]),
+    cur.tasks.length ? null : make('p', {class: 'study-plan-empty'}, [t('plan.empty')]),
+    make('div', {class: 'study-plan-list'}, cur.tasks.map((task, index) => taskRow(task, nowId, index, cur.tasks.length))),
+    make('button', {type: 'button', class: 'study-plan-add', 'data-action': 'add', ...(atTaskLimit ? {disabled: '', 'aria-describedby': 'study-plan-task-limit'} : {})}, [iconNode('plus'), t('plan.add')]),
+    atTaskLimit ? make('p', {id: 'study-plan-task-limit'}, [t('plan.taskLimit', {max: plan.PLAN_LIMITS.tasks})]) : null,
+    make('h3', {}, [make('label', {for: 'study-plan-notes'}, [t('plan.notes')])]),
+    make('textarea', {id: 'study-plan-notes', 'data-action': 'notes', rows: '3', maxlength: String(plan.PLAN_LIMITS.notes), value: cur.notes}),
+    others.length ? make('h3', {id: 'study-plan-exams-title'}, [t(next ? 'plan.exam.others' : 'plan.exam.title')]) : null,
+    others.length ? make('ul', {class: 'study-plan-exam-list', 'aria-labelledby': 'study-plan-exams-title'}, others.map((exam) => make('li', {}, [draft?.id === exam.id ? examForm(draft) : examRow(exam)]))) : null,
+    draft && !draft.id ? examForm(draft) : addExam,
+  ].filter((node) => node instanceof HTMLElement));
+}
+
+/** @param {plan.PlanExam[]} exams @returns {ExamDraft | null} o rascunho, se ainda é desta matéria e da prova que existe */
+function currentDraft(exams) {
+  const draft = examDraft;
+  if (draft && (draft.courseId !== S.currentCourseId || (draft.id && !exams.some(exam => exam.id === draft.id)))) examDraft = null;
+  return examDraft;
+}
+
+/** @param {plan.PlanExam} exam */
+const examDate = (exam) => formatDate(new Date(exam.date), {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
+
+/** A próxima prova, em título, com o que dá para fazer por ela. @param {plan.PlanExam} exam @param {string} today */
+function examHead(exam, today) {
+  const days = plan.examOfferDays(exam, today);
+  const left = Math.round((Date.parse(exam.date) - Date.parse(today)) / 86400000);
+  const title = left > 1 ? t('plan.exam.in', {name: exam.name, days: left}) : t(left === 1 ? 'plan.exam.tomorrow' : 'plan.exam.today', {name: exam.name});
+  const offer = (/** @type {string} */ action, /** @type {string} */ key, /** @type {string} */ look) => make('button', {type: 'button', class: look, 'data-action': action, 'data-id': exam.id}, [t(key)]);
+  return make('div', {class: 'plan-exam'}, [
+    make('div', {class: 'plan-head'}, [
+      make('div', {}, [make('h2', {}, [title]), make('p', {}, [make('time', {datetime: exam.date}, [examDate(exam)])])]),
+      make('button', {type: 'button', class: 'plan-pill', 'data-action': 'exam-edit', 'data-id': exam.id, 'aria-label': t('plan.exam.edit')}, [t('plan.exam.editShort')]),
+    ]),
+    days === null ? null : make('div', {class: 'plan-offers'}, [
+      offer('exam-plan', 'exam.offer.plan', 'plan-pill primary'),
+      offer('exam-mock', 'exam.offer.mock', 'plan-pill'),
+      days <= 7 ? offer('exam-round', 'exam.round.offer', 'plan-pill') : null,
+    ]),
   ]);
 }
 
-/** @param {plan.PlanExam[]} exams @returns {HTMLElement | null} o formulário do rascunho, se ainda é desta matéria e da prova que existe */
-function examDraftForm(exams) {
-  const draft = examDraft;
-  if (draft && (draft.courseId !== S.currentCourseId || (draft.id && !exams.some(exam => exam.id === draft.id)))) examDraft = null;
-  return examDraft && examForm(examDraft);
-}
-
-/** @param {plan.PlanExam} exam @param {string} today */
-function examRow(exam, today) {
-  const days = plan.examOfferDays(exam, today);
-  const date = formatDate(new Date(exam.date), {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
-  return make('li', {class: 'study-plan-exam'}, [
-    make('span', {class: 'study-plan-exam-name'}, [exam.name]),
-    make('time', {datetime: exam.date}, [date]),
+/** @param {plan.PlanExam} exam */
+function examRow(exam) {
+  return make('div', {class: 'study-plan-exam'}, [
+    make('span', {}, [exam.name]),
+    make('time', {datetime: exam.date}, [examDate(exam)]),
     toolButton('exam-edit', 'plan.exam.edit', 'pencil', exam.id),
     toolButton('exam-delete', 'plan.exam.delete', 'close', exam.id),
-    days === null ? null : make('div', {class: 'study-plan-actions study-plan-exam-offers'}, [
-      make('button', {type: 'button', 'data-action': 'exam-plan', 'data-id': exam.id}, [t('exam.offer.plan')]),
-      make('button', {type: 'button', 'data-action': 'exam-mock', 'data-id': exam.id}, [t('exam.offer.mock')]),
-      days <= 7 ? make('button', {type: 'button', 'data-action': 'exam-round', 'data-id': exam.id}, [t('exam.round.offer')]) : null,
-    ]),
   ]);
 }
 
@@ -225,13 +285,14 @@ function editExam(id) {
 /** @param {ExamDraft} draft @returns {HTMLElement} */
 function examForm(draft) {
   const name = /** @type {HTMLInputElement} */ (make('input', {id: 'plan-exam-name', type: 'text', value: draft.name, maxlength: plan.PLAN_LIMITS.examName, 'data-action': 'exam-name'}));
-  const date = /** @type {HTMLInputElement} */ (make('input', {id: 'plan-exam-date', type: 'text', value: draft.date, placeholder: 'YYYY-MM-DD', 'aria-describedby': 'plan-exam-error'}));
+  const date = /** @type {HTMLInputElement} */ (make('input', {id: 'plan-exam-date', type: 'date', value: draft.date, 'aria-describedby': 'plan-exam-error'}));
   name.addEventListener('input', () => { draft.name = name.value; });
   date.addEventListener('input', () => { draft.date = date.value; });
   const error = make('p', {id: 'plan-exam-error', role: 'alert', hidden: ''});
   const actions = make('div', {class: 'study-plan-exam-buttons'}, [
-    make('button', {type: 'submit', class: 'btn-layer'}, [t('plan.exam.save')]),
-    make('button', {type: 'button', class: 'btn-layer', 'data-action': 'exam-cancel', 'data-id': draft.id}, [t('plan.exam.cancel')]),
+    make('button', {type: 'submit', class: 'plan-pill primary'}, [t('plan.exam.save')]),
+    make('button', {type: 'button', class: 'plan-pill', 'data-action': 'exam-cancel', 'data-id': draft.id}, [t('plan.exam.cancel')]),
+    draft.id ? make('button', {type: 'button', class: 'plan-quiet', 'data-action': 'exam-delete', 'data-id': draft.id}, [t('plan.exam.delete')]) : null,
   ]);
   const form = make('form', {class: 'study-plan-exam-form'}, [
     make('label', {for: name.id}, [t('plan.exam.name'), name]),
@@ -259,7 +320,7 @@ function saveExam(id, name, date, error) {
     commitExam(next, {id, action: 'exam-edit'});
   } catch (cause) {
     if (!(cause instanceof RangeError)) throw cause;
-    error.textContent = t('plan.exam.invalidDate', {date: JSON.stringify(date.value)});
+    error.textContent = t('plan.exam.invalidDate');
     error.hidden = false;
     date.setAttribute('aria-invalid', 'true');
     date.focus();
@@ -337,19 +398,17 @@ function taskOf(id) {
 function linkToOpenPdf(id) {
   const ref = visiblePageRef();
   if (!ref) return;
-  commitPlan(plan.linkTask(plan.studyPlanSnapshot(), id, {pdf: ref.path, page: ref.page}), {id, action: 'link'});
+  commitPlan(plan.linkTask(plan.studyPlanSnapshot(), id, {pdf: ref.path, page: ref.page}), {id, action: 'pdf'});
 }
 
 /**
- * Desliga a tarefa do PDF. O foco vai para "ligar ao PDF aberto" se há PDF
- * visível (o "desligar" some); senão, para o texto da tarefa.
+ * Desliga a tarefa do PDF; o foco volta ao menu dela.
  * @param {string} id
  * @returns {void}
  * @example unlinkFromPdf('a')
  */
 function unlinkFromPdf(id) {
-  const focus = visiblePageRef() ? {id, action: 'link'} : {id, action: 'text'};
-  commitPlan(plan.unlinkTask(plan.studyPlanSnapshot(), id), focus);
+  commitPlan(plan.unlinkTask(plan.studyPlanSnapshot(), id), {id, action: 'pdf'});
 }
 
 /**
@@ -387,6 +446,8 @@ function moveOrRemove(action, id) {
  * @returns {void}
  */
 function onPopClick(event) {
+  const tab = /** @type {HTMLElement} */ (event.target)?.closest?.('button[data-part]');
+  if (tab instanceof HTMLElement) { showPart(tab.dataset.part === 'stats' ? 'stats' : 'plan', {focus: true}); return; }
   const button = /** @type {HTMLElement} */ (event.target)?.closest?.('button[data-action]');
   if (!(button instanceof HTMLElement)) return;
   const action = button.dataset.action || '';
@@ -403,9 +464,8 @@ function onPopClick(event) {
   else if (action === 'exam-round') {
     void startExamRound(id);
   }
-  else if (action === 'link') linkToOpenPdf(id);
   else if (action === 'open') openTaskPage(id);
-  else if (action === 'unlink') unlinkFromPdf(id);
+  else if (action === 'pdf') openPdfMenu(button, id);
   else if (action === 'up' || action === 'down' || action === 'remove') moveOrRemove(action, id);
 }
 
@@ -449,6 +509,11 @@ function onPopInput(event) {
 function onPopKey(event) {
   if (event.isComposing) return;
   const field = /** @type {HTMLElement} */ (event.target);
+  if (field?.dataset.part && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    showPart(part === 'plan' ? 'stats' : 'plan', {focus: true});
+    return;
+  }
   if (field?.dataset.action !== 'text') return;
   const id = field.dataset.id || '';
   if (event.key === 'Enter') {
@@ -480,7 +545,7 @@ export function initStudyPlanView(openPlan = () => {}) {
   pop.addEventListener('change', onPopChange);
   pop.addEventListener('input', onPopInput);
   pop.addEventListener('keydown', onPopKey);
-  menu.querySelector('.study-plan-trigger')?.addEventListener('click', () => openPlan());
+  menu.querySelector('.study-plan-trigger')?.addEventListener('click', () => { part = 'plan'; openPlan(); });
   window.addEventListener('desk-stage-panel', (event) => {
     if (/** @type {CustomEvent<{id: string}>} */ (event).detail?.id === 'plan') renderPop();
   });

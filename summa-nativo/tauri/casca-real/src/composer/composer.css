@@ -235,27 +235,17 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .message-file .notebook-text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
 .message-file .notebook-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .message-file .notebook-page{font-size:var(--fs-xs);color:var(--muted)}
-.phone-pop{
- position:absolute;z-index:12;display:flex;flex-direction:column;gap:var(--space-2);overflow:auto;
- width:min(320px,calc(100% - var(--space-5)));padding:var(--space-3);
- border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);
- font-size:var(--fs-sm);color:var(--fg);
-}
-.phone-pop[hidden]{display:none}
-.phone-pop p{margin:0;line-height:1.45}
-.phone-pop .fine{font-size:var(--fs-xs);color:var(--muted)}
-.phone-lead{color:var(--fg)}
-.phone-qr{align-self:center;width:176px;height:176px;border-radius:var(--r-sm);overflow:hidden}
-.phone-qr[hidden],.phone-address[hidden],.phone-hint[hidden],.phone-network[hidden]{display:none}
+/* Foto do celular: o QR fica preto no branco nos dois temas, para a câmera ler. */
+#phone-pop{width:min(400px,calc(100vw - 40px))}
+#phone-pop [hidden]{display:none}
+.phone-qr{width:224px;height:224px;margin:var(--space-5) auto;border-radius:var(--r-sm);overflow:hidden}
 .phone-qr svg{display:block;width:100%;height:100%}
-.phone-address{font-size:var(--fs-xs);color:var(--muted)}
-.phone-address code{display:block;margin-top:var(--space-1);font-size:var(--fs-xs);color:var(--fg-strong);overflow-wrap:anywhere;user-select:all}
-.phone-network{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-xs);color:var(--muted)}
-.phone-network select{flex:1;min-width:0;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--r-md);background:var(--field-fill);font-size:var(--fs-xs);color:var(--fg)}
-.phone-state{font-weight:600;color:var(--fg-strong)}
-.phone-hint{padding:var(--space-2);border-radius:var(--r-sm);background:var(--tint)}
-.phone-actions{display:flex;justify-content:flex-end;gap:var(--space-2)}
-.phone-actions button[hidden]{display:none}
+#phone-state{text-align:center}
+#phone-address-row{text-align:center}
+#phone-address{display:block;font-size:var(--fs-sm);color:var(--fg);overflow-wrap:anywhere;user-select:all}
+#phone-network-field{display:flex;align-items:center;gap:var(--space-3);margin:var(--space-3) 0 0}
+#phone-network-field select{flex:1;min-width:0}
+#phone-hint p{margin:var(--space-3) 0 0}
 .composer-actions .label-short{display:none}
 /* Enviar (ou Parar, no mesmo lugar) fecha a fileira à direita. */
 .composer-actions #send,.composer-actions #stop:not([hidden]){margin-left:auto}
@@ -303,12 +293,6 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .free-limit-note .free-limit-text{margin:0;font-size:var(--fs-xs);line-height:1.5;color:var(--muted)}
 .free-limit-note .free-limit-action{height:var(--ctl);padding:0 var(--space-2);margin-left:calc((var(--space-2) + 1px) * -1);border-color:transparent;background:transparent;box-shadow:none;font-size:var(--fs-xs);color:var(--accent-text)}
 .free-limit-note .free-limit-action:hover{background:var(--hover)}
-/* O seletor de modelo do chat lateral (#144/#615) abre no próprio aviso: o
-   lateral não tem indicador no composer, então o aviso monta o mesmo chip e
-   popover do `model-picker` do tutor dos Livros (variação `footer`). */
-#sidechat-free-limit-note .sidechat-free-limit-escolha{position:relative;flex-basis:100%;min-width:0;margin-top:var(--space-1)}
-#sidechat-free-limit-note .sidechat-free-limit-escolha>.model-indicator{margin-left:0}
-#sidechat-free-limit-note .sidechat-free-limit-escolha[hidden]{display:none}
 /* Campo "Programa de escrita" e a lista de janelas, no ritmo das Configurações. */
 #settings-form .cfg-conferir-wrap{margin:0 0 var(--space-6)}
 #settings-form .cfg-conferir{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2)}

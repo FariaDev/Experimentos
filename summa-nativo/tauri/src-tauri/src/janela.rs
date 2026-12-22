@@ -455,11 +455,17 @@ fn mudanca_da_lateral(rotulo: &str, campo: &str, valor: serde_json::Value) -> Re
     let aceito = match campo {
         "sidechatAlwaysOnTop" => valor.is_boolean(),
         "conferirApp" => valor.is_null() || valor.is_object(),
+        "modeloNaLista" => {
+            ["engine", "provider", "id"].iter().all(|nome| {
+                valor.get(nome).and_then(|v| v.as_str()).is_some_and(|v| !v.is_empty() && v.len() <= 400)
+            }) && valor.get("list").and_then(|v| v.as_str()).is_some_and(|v| v == "recents" || v == "favorites")
+                && valor.get("on").is_some_and(|v| v.is_boolean())
+        }
         _ => false,
     };
     if rotulo != ROTULO_LATERAL || !aceito {
         return Err(format!(
-            "casca_sidechat_estado: recebido campo {campo:?} da janela {rotulo:?}; esperado sidechatAlwaysOnTop (booleano) ou conferirApp (objeto ou nulo) da janela {ROTULO_LATERAL:?}."
+            "casca_sidechat_estado: recebido campo {campo:?} da janela {rotulo:?}; esperado sidechatAlwaysOnTop (booleano), conferirApp (objeto ou nulo) ou modeloNaLista (lista, motor, provedor, id e on) da janela {ROTULO_LATERAL:?}."
         ));
     }
     Ok(serde_json::json!({"campo": campo, "valor": valor}))
@@ -2436,6 +2442,9 @@ mod testes_janela {
         assert!(mudanca_da_lateral(ROTULO_LATERAL, "conferirApp", json!({"app": "A", "key": "a"})).is_ok());
         assert!(mudanca_da_lateral(ROTULO_LATERAL, "sidechatAlwaysOnTop", json!("sim")).is_err());
         assert!(mudanca_da_lateral(ROTULO_LATERAL, "free", json!({})).is_err());
+        let estrela = json!({"list": "favorites", "engine": "opencode", "provider": "a", "id": "b", "on": true});
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "modeloNaLista", estrela).is_ok());
+        assert!(mudanca_da_lateral(ROTULO_LATERAL, "modeloNaLista", json!({"list": "favorites"})).is_err());
         assert!(mudanca_da_lateral("principal", "sidechatAlwaysOnTop", json!(true)).is_err());
     }
 

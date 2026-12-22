@@ -383,22 +383,27 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .work[data-failed=true] .work-head:hover{background:var(--surface)}
 .work-mark{display:inline-flex;color:var(--faint)}
 .work-mark .icon{width:14px;height:14px}
-/* A integral no "pensando" (opção K de docs/design/marca/movimento.html,
-   2026-11-11): parada ao lado do texto, e um brilho só atravessa as duas como
-   uma peça. O host agrupa marca e título em `.work-shine`; a máscara percorre
-   a linha inteira em 1,8 s, com piso de 75% (a 30% lia 1,96:1 — achado 6). */
+/* A marca do "Pensando…" (`thinking-mark.mjs`): quatro somas, da mais larga à
+   mais fina, trocam por baixo da integral. */
+.thinking-mark{display:block;flex:none;width:auto;height:24px;overflow:visible}
+.thinking-mark g{fill:var(--subject)}
+.thinking-mark g:not(:nth-of-type(4)){opacity:0}
+.thinking-mark-integral{fill:var(--fg);stroke:var(--mark-ground,var(--bg));paint-order:stroke}
+.work-mark[data-lamp="thinking"] .thinking-mark g{animation:thinking-sums 2.4s steps(1) infinite}
+.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(2){animation-delay:-1.8s}
+.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(3){animation-delay:-1.2s}
+.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(4){animation-delay:-.6s}
+@keyframes thinking-sums{0%{opacity:1}25.1%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.work-mark[data-lamp="thinking"] .thinking-mark g{animation:none}}
+:root[data-motion=reduce] .work-mark[data-lamp="thinking"] .thinking-mark g{animation:none}
 .work[data-live=true] .work-head{min-height:28px}
 .work[data-live=true] .work-mark{color:var(--fg)}
-.work-mark[data-lamp="thinking"]{color:var(--fg)}
-.work-mark[data-lamp="thinking"] .thinking-mark,.work-mark[data-lamp="thinking"] .thinking-mark svg{display:block;width:18px;height:18px}
-.work-mark .thinking-mark-base{fill:currentColor}
-.work-shine{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;-webkit-mask-image:linear-gradient(90deg,color-mix(in srgb,var(--mix-black) 75%,transparent) 0 40%,var(--mix-black) 50%,color-mix(in srgb,var(--mix-black) 75%,transparent) 60% 100%);mask-image:linear-gradient(90deg,color-mix(in srgb,var(--mix-black) 75%,transparent) 0 40%,var(--mix-black) 50%,color-mix(in srgb,var(--mix-black) 75%,transparent) 60% 100%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:work-shine calc(var(--t-loop) * 1.5) linear infinite}
-@keyframes work-shine{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
-@media (prefers-reduced-motion:reduce){.work-shine{animation:work-breathe calc(var(--t-loop) * 5 / 3) var(--ease-move) infinite;-webkit-mask-image:none;mask-image:none}}
-:root[data-motion=reduce] .work-shine{animation:work-breathe calc(var(--t-loop) * 5 / 3) var(--ease-move) infinite;-webkit-mask-image:none;mask-image:none}
-@keyframes work-breathe{50%{opacity:.4}}
+.work-mark[data-lamp="thinking"]{margin-right:var(--space-1)}
+.work-mark[data-lamp="thinking"]~.work-title{color:var(--muted)}
 .work-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .work[data-live=true] .work-title{color:var(--fg)}
+.work[data-live=true] .work-mark[data-lamp="thinking"]~.work-title{color:var(--muted)}
+.work-mark[data-lamp="thinking"]~.work-dots{display:none}
 /* #135 F12: a cabeça de falha também muda a cor da marca e do título; o
    ícone de alerta sozinho ficava cinza e parecia um turno bem-sucedido. */
 .work[data-failed=true] .work-mark{color:var(--danger-text)}
@@ -435,8 +440,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .work-step[data-detail=true] .step-toggle:hover{background:var(--hover)}
 .step-icon{display:inline-flex;color:var(--faint);padding-top:1px}
 .step-icon .icon{width:13px;height:13px}
-.step-icon .thinking-mark,.step-icon .thinking-mark svg{display:block;width:13px;height:13px}
-.step-icon .thinking-mark-base{fill:currentColor}
+.step-icon .thinking-mark{height:13px}
 .work-step[data-kind=error] .step-icon{color:var(--danger-text)}
 .step-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
 .step-line{display:flex;align-items:baseline;gap:var(--space-3);min-width:0}

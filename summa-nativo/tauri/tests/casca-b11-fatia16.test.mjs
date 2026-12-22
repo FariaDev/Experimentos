@@ -90,8 +90,9 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
 
   test('todo <dialog> nomeia por aria-labelledby que resolve no documento', () => {
     const dialogos = tags.filter((t) => t.tag === 'dialog');
-    /* As Configurações viraram uma aba da folha (redesenho, fatia 4). */
-    assert.equal(dialogos.length, 13);
+    /* As Configurações viraram uma aba da folha (redesenho, fatia 4) e a foto
+       pelo celular, um diálogo. */
+    assert.equal(dialogos.length, 14);
     /* Um alvo (#review-dialog-title) é montado pelo renderer fiel em
        tempo de execução (view gerada): conta como resolvido se ele
        nasce em casca-real/src via attrId, igual nos dois lados. */
