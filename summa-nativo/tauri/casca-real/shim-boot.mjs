@@ -10835,8 +10835,15 @@ if (!ehLateralSoltado) {
       },
     },
   });
+  /* Quem fecha a Mesa com o lateral solto o reencontra solto (`reopenDetachedSidechat`,
+     que aqui não consegue criar a janela com `window.open`). */
+  window.addEventListener?.('desk-layout-ready', () => {
+    if (estadoEmMemoria.sidechatDetached === true && !lateralSoltaViva) void soltarLateralPorte();
+  }, {once: true});
   escutarEventoTauri('casca-sidechat-fechou', () => {
     lateralSoltaViva = false;
+    /* Fechada junto com a Mesa: a preferência fica (`mainGone` do host fiel). */
+    if (fechamentoEmCurso) return;
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
     void gravarEstadoComAviso('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');

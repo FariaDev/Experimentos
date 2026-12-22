@@ -263,3 +263,26 @@ test('aviso, peça, guia e × da lateral solta agem na principal', async () => {
     delete alvo.dispatchEvent;
   }
 });
+
+test('fechar a Mesa com a lateral solta a traz solta na próxima abertura', async () => {
+  const alvo = /** @type {any} */ (globalThis);
+  /** @type {Array<() => void>} */
+  let prontos = [];
+  alvo.addEventListener = (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { if (tipo === 'desk-layout-ready') prontos.push(fn); };
+  alvo.document = {addEventListener() {}, querySelector: () => null, querySelectorAll: () => []};
+  try {
+    const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true});
+    const principal = await mesa.abrir('principal', 'reabrir-1');
+    await principal.usar(() => prontos.forEach((fn) => fn()));
+    assert.equal(contar(principal, 'casca_sidechat_soltar'), 1);
+    await mesa.emitir('casca-save-flush', undefined);
+    await mesa.emitir('casca-sidechat-fechou', undefined);
+    assert.equal(mesa.salvo().sidechatDetached, true, 'fechar a Mesa não é trazer de volta');
+
+    prontos = [];
+    const outra = new Mesa({courseId: 'curso-b1', sidechatDetached: false});
+    const semLateral = await outra.abrir('principal', 'reabrir-2');
+    await semLateral.usar(() => prontos.forEach((fn) => fn()));
+    assert.equal(contar(semLateral, 'casca_sidechat_soltar'), 0);
+  } finally { delete alvo.addEventListener; delete alvo.document; }
+});
