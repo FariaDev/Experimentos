@@ -139,7 +139,7 @@ mod testes {
     fn pasta(nome: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("primeira-{nome}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        dir.canonicalize().unwrap()
+        crate::caminho::canonico(&dir).unwrap()
     }
 
     #[test]

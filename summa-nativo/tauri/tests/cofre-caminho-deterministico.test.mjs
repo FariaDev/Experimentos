@@ -4,9 +4,7 @@
    `<base isolada>/runtime/<PASTA_COFRE>` nos dois lados, e a
    base continua única e isolada por lado (`criarBaseIsolada`,
    `scripts/isolamento-captura.mjs:183`). O nome final é longo de propósito:
-   o campo de caminho da 1.5.3 encurta o meio (`casca-real/src/settings/path-fields.mjs:53-96`,
-   `fitPathDisplay`) e o `shortenPath` corta em 36+18 chars
-   (`casca-real/src/link-confirm.mjs:19-22`), então o sufixo aleatório do
+   o `shortenPath` corta em 36+18 chars (`casca-real/src/link-confirm.mjs:19-22`), então o sufixo aleatório do
    `mkdtemp` (que difere entre fiel e porte por desenho) fica dentro do trecho
    escondido e o texto exibido é igual nos dois lados. Um caminho realmente
    diferente — outra pasta final ou fora da base conhecida — continua
@@ -18,14 +16,12 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {shortenPath} from '../casca-real/src/link-confirm.mjs';
-import {fitPathDisplay} from '../casca-real/src/settings/path-fields.mjs';
 import * as nucleo from '../scripts/estado-travado/nucleo.mjs';
 import {compararEstruturas, normalizarColecao} from '../scripts/estrutural.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from '../scripts/semente-estado-travado.mjs';
 
 const PASTA_COFRE = 'cofre-sintetico-do-par';
 const CAMPO_VAULT = 'body>dialog:nth-of-type(8)>input:nth-of-type(1)';
-const MEDIDA = (texto) => texto.length;
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'cofre-caminho-'));
@@ -49,7 +45,7 @@ function linhaDoCampo(vault) {
       id: 'cfg-vault',
       'aria-label': vault,
       title: vault,
-      value: fitPathDisplay(vault, MEDIDA, 42),
+      value: shortenPath(vault),
     },
     rect: [621, 121, 336, 40], estilo: {},
   };
@@ -77,10 +73,6 @@ test('semente cofre: vaultPath na pasta final determinística, longa, nos dois e
       assert.notEqual(lados.fiel.vault, lados.porte.vault, `${estado}: bases isoladas continuam distintas por lado`);
       assert.equal(shortenPath(lados.fiel.vault), shortenPath(lados.porte.vault),
         `${estado}: shortenPath 1.5.3 igual no fiel e no porte`);
-      for (const largura of [28, 36, 42, 48]) {
-        assert.equal(fitPathDisplay(lados.fiel.vault, MEDIDA, largura), fitPathDisplay(lados.porte.vault, MEDIDA, largura),
-          `${estado}: fitPathDisplay (${largura} chars) igual no fiel e no porte`);
-      }
       const fiel = normalizarColecao([linhaDoCampo(lados.fiel.vault)], [lados.fiel.raiz]);
       const porte = normalizarColecao([linhaDoCampo(lados.porte.vault)], [lados.porte.raiz]);
       assert.deepEqual(compararEstruturas(fiel, porte).falhas, [],
@@ -94,7 +86,7 @@ test('negativo: pasta final diferente no cofre continua reprovando no comparador
   const raizPorte = '/Users/would/Library/Caches/summa-nativo/iso-cofre-porte-D4e5F6/runtime';
   const vaultFiel = path.join(raizFiel, PASTA_COFRE);
   const vaultPorte = path.join(raizPorte, 'outro-cofre-sintetico');
-  assert.notEqual(fitPathDisplay(vaultFiel, MEDIDA, 42), fitPathDisplay(vaultPorte, MEDIDA, 42),
+  assert.notEqual(shortenPath(vaultFiel), shortenPath(vaultPorte),
     'caminho realmente diferente continua com texto diferente');
   const fiel = normalizarColecao([linhaDoCampo(vaultFiel)], [raizFiel]);
   const porte = normalizarColecao([linhaDoCampo(vaultPorte)], [raizPorte]);

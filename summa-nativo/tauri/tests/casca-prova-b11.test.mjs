@@ -32,7 +32,7 @@ function criarMundoIntegracao() {
     {id: 'prova-1', name: 'Prova 1 — Cálculo', date: isoMaisDias(3)},
     {id: 'prova-longe', name: 'Final — Cálculo', date: isoMaisDias(20)},
   ], tasks: [], notes: '', examDismissedOn: ''};
-  const coletarTutor = async (/** @type {string} */ pedido = '') => {
+  const coletarTutor = async (/** @type {unknown} */ _contexto, {instrucoes: pedido = ''} = {}) => {
     if (pedido.includes('Generate 3 distinct exam questions')) {
       estagios.push('questions');
       return '{"questions":["Calcule a derivada de x^2.","Enuncie o teorema do valor intermediário."]}';

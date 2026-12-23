@@ -80,7 +80,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Fatia | Superfícies | Quadro |
 | --- | --- | --- |
 | 8 | Conversa à parte em aba, com modelo (ok: `aparte`, `aparte-modelo`, `solta-modelo`); Livre (ok: `livre`); janela pequena e tela cheia (ok nos dois temas: `mini`, `cheia`) | `ver=apa`, `cheia=true`, `Mini10` |
-| 9 | Caderno: revisão, todos, notas, tentativa e fim (ok: `caderno-aberto`, `caderno-fim`, `caderno-notas`, `caderno-todos`); anotações ok: `r-anot`; proposta de revisão ok: `r-prop`; escolha de material ok: `r-todos` | `ver=cad` |
+| 9 | Caderno: revisão, todos, notas, tentativa e fim (ok: `caderno-aberto`, `caderno-fim`, `caderno-notas`, `caderno-todos`); anotações ok: `r-anot`; proposta de revisão ok: `r-prop`; escolha de material vista pela mesma lista em `r-todos`, não dentro do Caderno | `ver=cad` |
 | 10 | Prova de treino na Livre: ver | `ver=sim` |
 | 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria (ok: as nove seções, Efeitos, provedores e modelos grátis sem conta, Guia, atalhos, Sobre, editar e remover matéria, atualização; claro, escuro, inglês, 1024, 720 e Minimal). Ver: backup com pasta escolhida e restauração, conta ligada | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
 | 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado). achado do Caderno ok: `r-pal`; de conversa à parte: ver | `dlg=pal` |

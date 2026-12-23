@@ -6611,3 +6611,9 @@ O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa
 - **As telas são dados** (`setup-screens.mjs`), pintadas por um arquivo só; o fluxo e a conta se testam sem janela.
 - **Saíram** o passeio, a cena ilustrada, tema, acento, avisos e tamanho do texto: tudo continua nas Configurações e no Guia.
 - **Defeito achado:** trocar de matéria deixava o leitor da anterior no segundo lugar da folha. Corrigido em `support.mjs`, com teste.
+
+## Pedido isolado ao tutor (23/12/2026)
+
+Paridade com a 1.5.3, fora do desenho. Exercício, quiz, prova do capítulo, rascunho de revisão e simulado mandavam o pedido sem instruções (o exercício, vazio) a uma sessão fixa, com 8 s de espera. Agora passam por `casca-real/pedido-isolado.mjs`: uma sessão por pedido, com as instruções da 1.5.3, 30 s (simulado, 60 s), cancelamento e apagamento no fim. O trecho do quiz exclui as páginas de respostas, a correção do simulado leva as fotos e o Caderno do livro é gravado em `livro:<id>`.
+
+Itens antigos de livro gravados em `curso-b1` não foram apagados nem migrados. Provado só com o tutor falso (`tests/pedido-isolado.test.mjs`).

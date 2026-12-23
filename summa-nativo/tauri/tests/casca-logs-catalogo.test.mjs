@@ -59,7 +59,7 @@ test('catálogo do log: chaves fora da lista antiga traduzem com argumentos e an
   );
   assert.equal(
     textoLogTutorPtBr(mensagemTutor('opencode.event.providerAuth', {provider: mensagemTutor('opencodeProviders.grok')})),
-    'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.',
+    'Reconecte o Grok em Configurações → Tutor e envie de novo.',
   );
   assert.equal(
     textoLogTutorPtBr(mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.timeout')})),

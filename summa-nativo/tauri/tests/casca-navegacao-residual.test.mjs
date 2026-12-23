@@ -100,6 +100,8 @@ async function subirCasca({sufixo, estadoInicial, livros = [], livrosRegulares =
   /** @type {Array<[string, any]>} */
   const comandos = [];
   const loja = criarLojaAtividadesFake();
+  /** @type {Map<string, string>} */
+  const estudoGravado = new Map();
   /** @type {Map<string, {gate: Promise<void>, liberar: () => void, chegou: () => void}>} */
   const travas = new Map();
   /** @type {Map<string, (evento: any) => void>} */
@@ -132,8 +134,8 @@ async function subirCasca({sufixo, estadoInicial, livros = [], livrosRegulares =
       if (comando === 'casca_config_gravar') { configAtual = JSON.parse(args.configJson); return {ok: true}; }
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_gravar_estado') { estadoJson = args.estadoJson; return null; }
-      if (comando === 'casca_estudo_ler') return null;
-      if (comando === 'casca_estudo_gravar') return null;
+      if (comando === 'casca_estudo_ler') return estudoGravado.get(args.nome) ?? null;
+      if (comando === 'casca_estudo_gravar') { estudoGravado.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
       if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};

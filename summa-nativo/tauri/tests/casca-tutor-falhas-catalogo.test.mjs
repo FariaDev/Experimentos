@@ -41,9 +41,9 @@ test('falhas: frases antigas são marcadas do catálogo fiel e traduzem em pt-BR
   const casos = [
     [MSG_PROVEDOR_FALHOU, 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.', 'OpenCode did not answer on this turn. Send again; if it fails again, pick another model.'],
     [MSG_TURNO_FALHOU, 'O OpenCode falhou neste turno.', 'OpenCode failed on this turn.'],
-    [MSG_CONTA_SEM_PROVEDOR, 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.', 'Reconnect the account in Settings → Folders and programs, then send again.'],
-    [mensagemRecusaConta('xai/grok-4.7'), 'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.', 'Reconnect Grok in Settings → Folders and programs, then send again.'],
-    [mensagemRecusaConta('openai/gpt-6.2-astra'), 'Reconecte o ChatGPT em Configurações → Pastas e programas e envie de novo.', 'Reconnect ChatGPT in Settings → Folders and programs, then send again.'],
+    [MSG_CONTA_SEM_PROVEDOR, 'Reconecte a conta em Configurações → Tutor e envie de novo.', 'Reconnect the account in Settings → Tutor, then send again.'],
+    [mensagemRecusaConta('xai/grok-4.7'), 'Reconecte o Grok em Configurações → Tutor e envie de novo.', 'Reconnect Grok in Settings → Tutor, then send again.'],
+    [mensagemRecusaConta('openai/gpt-6.2-astra'), 'Reconecte o ChatGPT em Configurações → Tutor e envie de novo.', 'Reconnect ChatGPT in Settings → Tutor, then send again.'],
     [MSG_MODELO_INDISPONIVEL, 'Modelo indisponível.', 'Model unavailable.'],
     [MSG_MODELO_TROCADO, 'Modelo indisponível; troquei para o padrão. Envie de novo.', 'Model unavailable; I switched to the default. Send again.'],
     [MSG_MODELO_ESCOLHA, 'Modelo indisponível; escolha outro.', 'Model unavailable; choose another.'],

@@ -221,8 +221,8 @@ test('falhas: mensagens antigas e aviso de permissão recusada saem marcadas e t
   tradutorConta.receberSse('session.execution.failed', {sessionID: 'ses_1', error: INVALID_GRANT_400});
   const marcaConta = eventosConta.find((e) => e.type === 'turn_mark');
   assert.equal(marcaConta?.message, mensagemRecusaConta('xai/grok-4.7'));
-  assert.equal(texto('pt-BR', marcaConta.message), 'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.');
-  assert.equal(texto('en', marcaConta.message), 'Reconnect Grok in Settings → Folders and programs, then send again.');
+  assert.equal(texto('pt-BR', marcaConta.message), 'Reconecte o Grok em Configurações → Tutor e envie de novo.');
+  assert.equal(texto('en', marcaConta.message), 'Reconnect Grok in Settings → Tutor, then send again.');
 
   const modelos = [
     [MSG_MODELO_INDISPONIVEL, 'Modelo indisponível.', 'Model unavailable.'],

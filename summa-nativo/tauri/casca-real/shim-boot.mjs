@@ -11,7 +11,9 @@ const Date = globalThis.Date;
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem da costura de prova de PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {TEXTO_OPENCODE_AUSENTE, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
+import {TEXTOS_PEDIDO, criarPedidoIsolado} from './pedido-isolado.mjs';
+import {markTutorPrompt} from './src/agents/tutor-prompt-text.mjs';
+import {TEXTO_OPENCODE_AUSENTE, publicarInstrucoesTutor, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
@@ -1091,7 +1093,7 @@ const transporteTutor = criarTransporteTutor({
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
-  rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
   aoSseFim: () => { lateral?.fecharSse(); },
 });
 
@@ -3094,6 +3096,30 @@ async function coletarTextoTutor(pergunta) {
   throw new Error('coletarTutor: o tutor fake não respondeu em 8 s; esperado texto da resposta.');
 }
 
+/* O pedido isolado da 1.5.3 (exercício, quiz, prova, rascunho e simulado):
+   sessão descartável, sem o MCP da Summa, na pasta neutra que a tinta já usa. */
+const pedidoIsolado = criarPedidoIsolado({
+  tutorHttp,
+  garantirTutor: async () => {
+    if (!tutorLigado()) throw new Error(TEXTO_OPENCODE_AUSENTE);
+    await garantirTutor();
+  },
+  pasta: () => invoke('casca_tutor_pasta_tinta'),
+  admitirSessao: (resposta) => admitirSessaoDaResposta(resposta, {sessaoAtual: '', registrarChamada}),
+  publicarInstrucoes: (serverId, texto) => publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal}),
+  marcarInstrucoes: markTutorPrompt,
+  idMensagem: () => idDoFioDeMensagem(globalThis.crypto.randomUUID()),
+  titulo: tituloSessaoServidorTutor,
+  modelo: async () => {
+    const modelos = await lerCatalogoTutor();
+    const selecao = await selecaoCorrenteTutor(modelos);
+    if (!selecao?.provider || !selecao?.id) return null;
+    return compilarSelecao({model: `${selecao.provider}/${selecao.id}`, effort: null}, modelos)?.ref || null;
+  },
+  textosDoAssistente,
+  texto: (chave) => TEXTOS_PEDIDO[idiomaUiNavegacao()][chave],
+});
+
 function sessaoB7() {
   return tutorLigado() ? sessaoAtualVar.path : (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session ? estadoEmMemoria.session : 'sessao-b7');
 }
@@ -3255,7 +3281,8 @@ function obterEstudoB7() {
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
-    coletarTutor: async (pedido) => coletarTextoTutor(typeof pedido === 'string' ? pedido : JSON.stringify(pedido)),
+    coletarTutor: (contexto, opcoes) => pedidoIsolado.pedir({contexto, ...opcoes}),
+    idiomaTutor: idiomaTutorAtual,
     /* B.11 fatia seleção/tinta: a fiel valida as refs contra `allowed()`
        (todo PDF da biblioteca da matéria, services.cjs:118) — a factory do
        estudo recebe a MESMA lista do dep de config (pdfs abertos + livros +
@@ -3340,7 +3367,8 @@ function obterLivrosB7() {
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
-    coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
+    coletarTutor: (contexto, opcoes) => pedidoIsolado.pedir({contexto, ...opcoes}),
+    idiomaUi: idiomaUiNavegacao,
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
     emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
@@ -3350,22 +3378,10 @@ function obterLivrosB7() {
     escolherPdf: async () => {
       try { return await invoke('casca_abrir_pdf'); } catch { return null; }
     },
-    lerItensLivro: async (id) => (await obterEstudoB7().lerItensReview('curso-b1')).filter((item) => item.ref?.path === `livro:${id}`),
-    registrarNoCadernoLivro: async (id, exercicio, _estado, errada) => {
-      await obterEstudoB7().salvarItemReview('curso-b1', {
-        question: exercicio?.enunciado || exercicio?.question || '',
-        attempt: errada?.text || '',
-        solution: exercicio?.resposta || exercicio?.respostaCorreta || '',
-        difficulty: '',
-        ref: {name: 'Livro sintético B.7', page: exercicio?.pagina || 1, path: `livro:${id}`},
-      });
-      return true;
-    },
-    reviewSaveLivro: async (_id, item) => obterEstudoB7().salvarItemReview('curso-b1', item),
-    revisaoAtual: async () => {
-      const itens = await obterEstudoB7().lerItensReview('curso-b1');
-      return {count: itens.length, total: itens.length};
-    },
+    /* O Caderno do livro mora em `livro:<id>`, como na 1.5.3. */
+    lerItensLivro: (id) => obterEstudoB7().lerItensReview(`livro:${id}`),
+    salvarReview: (pedido) => obterEstudoB7().salvarReview(pedido),
+    revisaoAtual: () => obterEstudoB7().payloadReview(),
   });
   livrosB7.registrar(registrarReal, registrarChamada, stubNomeado);
   livrosB7Pronto = pronto;
@@ -4582,9 +4598,7 @@ async function enriquecerB7(dados) {
     /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
        devolve só livros nela); sem a guarda, um balde semeado antigo
        vazava para a mesa livre. */
-    dados.review = dados.courseId === ID_LIVRE
-      ? []
-      : await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
+    dados.review = await obterEstudoB7().payloadReview(dados.courseId || 'curso-b1');
   } catch (erro) {
     registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
   }

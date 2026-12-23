@@ -10,12 +10,15 @@
    quiz) é a do renderer real via `ajudantes`; a decisão do núcleo vem de
    `livrosCore`. Aqui mora o I/O: arquivo do livro na pasta isolada, via
    comandos Rust da lista fechada (`casca_livro_*`), e o texto do tutor via
-   `coletarTutor` (o transporte fake da B.3 — DECISÃO B.7 nº 1).
+   `coletarTutor` (o pedido isolado de `pedido-isolado.mjs`).
 
    O índice de um PDF arbitrário (o `indexar` da 1.5.3) é real: importar
    indexa os bytes via `deps.indexar` (no boot, o `ajudantes.indexarLivro`
    do renderer) e só devolve o erro nomeado quando o indexador não está
    ligado. A estante nasce vazia, como a fiel. */
+
+import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
+import {redigirDetalheDoErro} from './tutor-falhas.mjs';
 
 /** Decodifica base64 em bytes (WKWebView e Node). */
 function bytesDeB64(b64) {
@@ -461,6 +464,8 @@ function criarMetodosLivros(deps) {
 
   /* ---- exercício do livro (porta de exercicio-host.cjs) ---- */
 
+  const idiomaUi = () => (deps.idiomaUi?.() === 'en' ? 'en' : 'pt-BR');
+
   const vazioExercicio = () => ({hints: [], attempts: [], seen: false, noted: false});
 
   function definirExercicio(indice, exercicioId) {
@@ -503,16 +508,11 @@ function criarMetodosLivros(deps) {
       : (texto) => texto.normalize('NFC').replace(/\s+/gu, '');
     const resposta = comparar(contexto.answer);
     for (let pedido = 0; pedido < (conferir ? 1 : 3); pedido++) {
-      let retorno;
-      try {
-        const raw = await deps.coletarTutor({
-          action: conferir ? 'check' : 'hint', ...contexto,
-          ...(pedido ? {rejected: 'Previous hint contained the answer. Give a different clue without it.'} : {}),
-        });
-        retorno = lerRetornoExercicio(raw, conferir);
-      } catch {
-        continue;
-      }
+      const raw = await deps.coletarTutor({
+        action: conferir ? 'check' : 'hint', ...contexto,
+        ...(pedido ? {rejected: 'Previous hint contained the answer. Give a different clue without it.'} : {}),
+      }, {instrucoes: instrucoesExercicio(idiomaUi())});
+      const retorno = lerRetornoExercicio(raw, conferir);
       const aceita = /^[\p{L}\p{N}]$/u.test(resposta)
         ? (conferir || contexto.hints.length < 3)
         : livrosCore.aceitaDica(conferir ? 0 : contexto.hints.length, comparar(retorno.text), resposta);
@@ -520,6 +520,21 @@ function criarMetodosLivros(deps) {
       if (aceita) return retorno;
     }
     return null;
+  }
+
+  /** O exercício no Caderno do livro (`registrarNoCaderno` de `exercicio-host.cjs:36-49`). */
+  async function registrarNoCaderno(id, exercicio, estado, errada) {
+    const {id: exercise, question, answer, book, page} = exercicio, courseId = `livro:${id}`;
+    const tentativa = errada || estado.attempts.findLast((t) => !t.correct) || estado.attempts.at(-1);
+    const solution = livrosCore.respostaVisivel(estado.attempts.length) ? answer : '';
+    const item = {question, attempt: tentativa?.text || '', solution, ref: {name: book, page, path: courseId, exercise}};
+    if (!estado.noted) { await deps.salvarReview({courseId, mode: 'add', item}); return true; }
+    const anterior = (await deps.lerItensLivro(id)).find((one) => one.ref.exercise === exercise);
+    if (!anterior || (anterior.attempt || !errada) && (anterior.solution || !solution)) return false;
+    await deps.salvarReview({courseId, mode: 'edit', key: anterior, item: {
+      ...anterior, attempt: anterior.attempt || errada?.text || '', solution: anterior.solution || solution,
+    }});
+    return true;
   }
 
   const exerciciosPendentes = new Set();
@@ -563,13 +578,13 @@ function criarMetodosLivros(deps) {
         }
       } else return retornar('invalid');
       let atualizacao = {};
-      if (livrosCore.revisaExercicio(!!errada, acao === 'ver', hints.length) && deps.registrarNoCadernoLivro) {
+      if (livrosCore.revisaExercicio(!!errada, acao === 'ver', hints.length) && deps.salvarReview) {
         try {
-          if (await deps.registrarNoCadernoLivro(id, exercicio, estado, errada)) atualizacao = {review: deps.revisaoAtual?.() ?? null};
+          if (await registrarNoCaderno(id, exercicio, estado, errada)) atualizacao = {review: await deps.revisaoAtual?.() ?? null};
           estado.noted = true;
-        } catch {
+        } catch (erro) {
           /* caderno cheio/falha: o status volta como na 1.5.3 */
-          atualizacao = {status: 'notebookFull'};
+          atualizacao = {status: erro?.code === 'REVIEW_FULL' ? 'notebookFull' : 'notebookFailed'};
         }
       }
       /* Relê na gravação, como a fiel (`readJson(file)` no atomicWrite):
@@ -584,30 +599,70 @@ function criarMetodosLivros(deps) {
 
   /* ---- quiz da seção e prova do capítulo (secao-quiz.cjs / prova-capitulo.cjs) ---- */
 
+  const erroDoQuiz = (mensagem, code) => new ajudantes.QuizDoModeloError(mensagem, code);
+  const contarPontos = (texto) => [...texto].length;
+  const MAX_OPCAO = 400;
+
+  /** Leitura e recusa da pergunta (`parseQuiz` de `secao-quiz.cjs:58-79`). */
   function parseQuizDoModelo(raw) {
-    return ajudantes.normalizeQuiz(ajudantes.normalizarRespostaDoQuiz(raw));
+    try {
+      const card = ajudantes.normalizeQuiz(ajudantes.normalizarRespostaDoQuiz(raw));
+      if (card.multiSelect) throw erroDoQuiz('quiz: single answer required', 'multiSelect');
+      const maxPergunta = Number(nucleos.review.maxQuestion()), pontos = contarPontos(card.question);
+      if (pontos > maxPergunta) throw erroDoQuiz(`quiz: question has ${pontos} characters; expected at most ${maxPergunta}`, 'grande');
+      for (const {label} of card.options) {
+        if (contarPontos(label) > MAX_OPCAO) throw erroDoQuiz(`quiz: option has ${contarPontos(label)} characters; expected at most ${MAX_OPCAO}`, 'grande');
+      }
+      return card;
+    } catch (erro) {
+      if (erro instanceof ajudantes.QuizDoModeloError) throw erro;
+      const mensagem = erro?.message || String(erro);
+      throw erroDoQuiz(mensagem, /expected at most|characters/.test(mensagem) ? 'grande' : 'formato');
+    }
   }
 
-  function trechoSecao(indice, pagina) {
-    const fim = indice.secoes.filter((s) => s.pagina <= pagina).at(-1)?.pagina ?? 1;
-    const proxima = indice.secoes.find((s) => s.pagina > pagina)?.pagina ?? (indice.paginas + 1);
-    const texto = indice.blocos
-      .filter((b) => b.pagina >= fim && b.pagina < proxima && b.tipo === 'texto' && b.texto)
-      .map((b) => b.texto).join('\n\n').slice(0, 12000);
-    const titulo = indice.secoes.find((s) => s.pagina === fim)?.titulo || indice.titulo;
-    return texto.trim() ? {titulo, texto, fim: proxima - 1} : null;
+  /** Primeira linha do erro, sem caminho nem segredo (`motivoCurto` fiel). */
+  function motivoCurto(mensagem) {
+    return redigirDetalheDoErro(String(mensagem || '').replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer ***'))
+      .replace(/(['"])(?:[A-Za-z]:[\\/]|\\\\|\/|~[^\\/\s'"]*[\\/])[^'"]*\1/g, '[caminho]')
+      .replace(/(?:[A-Za-z]:[\\/]|\\\\|\/|~[^\\/\s'"]*[\\/])[^\s'",;:]+(?:[\\/][^\s'",;:]*)*/g, '[caminho]')
+      .replace(/\bsk-[A-Za-z0-9_-]{6,}\b/g, '[segredo]')
+      .split('\n')[0].trim().slice(0, 160);
+  }
+
+  /** O trecho da seção, sem as páginas de respostas (`trechoSecao` fiel). */
+  function trechoSecao(indice, inicio) {
+    const secoes = indice.secoes.filter((s) => s.pagina === inicio);
+    if (!secoes.length && inicio !== 1) return null;
+    const fim = Math.min(indice.paginas, ...indice.secoes.filter((s) => s.pagina > inicio).map((s) => s.pagina - 1));
+    const respostas = new Set(indice.paginasRespostas);
+    const textos = [];
+    let tamanho = 0;
+    for (const bloco of indice.blocos) {
+      if (bloco.pagina < inicio || bloco.pagina > fim || respostas.has(bloco.pagina) || !bloco.texto?.trim()) continue;
+      const texto = bloco.texto.trim().slice(0, 14000 - tamanho);
+      textos.push(texto);
+      tamanho += texto.length + 1;
+      if (tamanho >= 14000) break;
+    }
+    return textos.length ? {titulo: secoes.at(-1)?.titulo || indice.titulo, texto: textos.join('\n'), fim} : null;
   }
 
   const perguntasQuiz = new Map();
   const provasAbertas = new Map();
 
-  async function gerarQuiz(contexto) {
-    const raw = await deps.coletarTutor({section: contexto.titulo, text: contexto.texto});
-    return parseQuizDoModelo(raw);
+  /** Uma pergunta por sessão isolada; falha vira `{erro, tipo}`, nunca pergunta. */
+  async function gerarQuiz(contexto, tipo = 'secao') {
+    try {
+      const raw = await deps.coletarTutor({section: contexto.titulo, text: contexto.texto}, {instrucoes: instrucoesQuiz(idiomaUi(), tipo)});
+      return {card: parseQuizDoModelo(raw)};
+    } catch (erro) {
+      return {erro: motivoCurto(erro?.message || erro), tipo: erro instanceof ajudantes.QuizDoModeloError ? erro.code : 'motor'};
+    }
   }
 
   function chaveQuiz(id, pagina) {
-    return `${id}:${pagina}:pt-BR`;
+    return `${id}:${pagina}:${idiomaUi()}`;
   }
 
   /* Adendo B7b (#519 fiel, secao-quiz.cjs): loja ilegível/corrompida é
@@ -645,14 +700,14 @@ function criarMetodosLivros(deps) {
     if (perguntasQuiz.get(key)?.assinatura !== assinatura) {
       perguntasQuiz.set(key, {
         assinatura,
-        pedido: gerarQuiz(contexto).then((card) => ({card})).catch((e) => ({erro: e?.message || String(e)})),
+        pedido: gerarQuiz(contexto),
       });
     }
     const entrada = perguntasQuiz.get(key);
     const resultado = await entrada.pedido;
     if (!resultado.card) {
       if (perguntasQuiz.get(key) === entrada) perguntasQuiz.delete(key);
-      return {falha: {tipo: 'motor', detalhe: String(resultado.erro || 'motor').slice(0, 200)}, ...extras};
+      return {falha: resultado.tipo !== 'motor' ? {tipo: resultado.tipo} : {tipo: 'motor', detalhe: resultado.erro}, ...extras};
     }
     return {question: resultado.card.question, options: resultado.card.options.map((o) => o.label), ...extras};
   }
@@ -666,21 +721,22 @@ function criarMetodosLivros(deps) {
     const correta = !pula && escolha?.value === certa.value;
     const respondido = pula ? nucleos.quizcard.newCard() : nucleos.quizcard.answerCard(nucleos.quizcard.newCard(), escolha.value, correta);
     let notebookFull = false;
-    if (livrosCore.revisaSecao({$: pula ? 'Secao.Pulo' : correta ? 'Secao.Acerto' : 'Secao.Erro'}) && deps.reviewSaveLivro) {
+    if (livrosCore.revisaSecao({$: pula ? 'Secao.Pulo' : correta ? 'Secao.Acerto' : 'Secao.Erro'}) && deps.salvarReview) {
       try {
-        await deps.reviewSaveLivro(id, {
+        await deps.salvarReview({courseId: `livro:${id}`, mode: 'add', item: {
           question: card.question, attempt: pula ? '' : escolha.label,
           solution: certa.label, difficulty: '',
           ref: {name: indice.titulo, page: pedidoFim, path: `livro:${id}`},
-        });
-      } catch {
+        }});
+      } catch (erro) {
+        if (erro?.code !== 'REVIEW_FULL') throw erro;
         notebookFull = true;
       }
     }
     return {
       correct: correta,
       answer: nucleos.quizcard.revealAllowed(respondido) ? certa.label : '',
-      review: deps.revisaoAtual?.() ?? null,
+      review: await deps.revisaoAtual?.() ?? null,
       notebookFull,
     };
   }
@@ -724,43 +780,44 @@ function criarMetodosLivros(deps) {
     return lista;
   }
 
+  /** Seções do capítulo com trecho (`secoesDoCapitulo` de `prova-capitulo.cjs`). */
   function secoesDoCapitulo(indice, capitulo) {
     const secoes = [...indice.secoes].sort((a, b) => a.pagina - b.pagina);
-    const aberturas = secoes.map((s, i) => ({s, i})).filter(({s}) => ajudantes.abreCapitulo(s));
-    const abertura = aberturas[capitulo - 1];
-    if (!abertura) return [];
-    const fimPagina = aberturas[capitulo] ? aberturas[capitulo].s.pagina - 1 : indice.paginas;
-    const dentro = secoes.filter((s) => s.pagina >= abertura.s.pagina && s.pagina <= fimPagina);
-    return dentro.map((s) => {
-      const proxima = secoes.find((x) => x.pagina > s.pagina)?.pagina ?? (indice.paginas + 1);
-      const texto = indice.blocos
-        .filter((b) => b.pagina >= s.pagina && b.pagina < proxima && b.tipo === 'texto' && b.texto)
-        .map((b) => b.texto).join('\n\n').slice(0, 12000);
-      return {titulo: s.titulo, pagina: s.pagina, texto, fim: Math.min(proxima - 1, fimPagina)};
-    }).filter((s) => s.texto.trim());
+    if (secoes[0]?.pagina !== 1) secoes.unshift({titulo: '', pagina: 1, nivel: 1});
+    let atual = 0, aberto = false;
+    const saida = [];
+    for (const secao of secoes) {
+      if (secao.nivel === 1 && secao.titulo) {
+        aberto = ajudantes.abreCapitulo(secao);
+        if (aberto) atual++;
+      }
+      if (!aberto || atual !== capitulo || saida.some((o) => o.pagina === secao.pagina)) continue;
+      const trecho = trechoSecao(indice, secao.pagina);
+      if (trecho) saida.push({titulo: trecho.titulo, pagina: secao.pagina, texto: trecho.texto, fim: trecho.fim});
+    }
+    return saida;
+  }
+
+  /** O motivo da maioria das perguntas que falharam (`falhaDaMaioria` fiel). */
+  function falhaDaMaioria(geradas) {
+    const contagem = new Map();
+    for (const {tipo} of geradas) contagem.set(tipo, (contagem.get(tipo) || 0) + 1);
+    let melhor = 'motor', quantidade = 0;
+    for (const [tipo, n] of contagem) if (n > quantidade) { melhor = tipo; quantidade = n; }
+    return melhor === 'motor' ? {tipo: 'motor', detalhe: geradas.find((g) => g.tipo === 'motor')?.erro || ''} : {tipo: melhor};
   }
 
   async function livrosProvaAbrir(id, capitulo) {
     if (!Number.isSafeInteger(capitulo) || capitulo < 1) throw new Error('livros: capítulo inválido');
     const livro = await prepararLivro(id);
-    const key = `${id}:${capitulo}:pt-BR`;
+    const key = chaveQuiz(id, capitulo);
     if (!provasAbertas.has(key)) {
       provasAbertas.set(key, (async () => {
         const lista = pedidosProva(secoesDoCapitulo(livro.indice, capitulo));
         if (!lista.length) return {falha: {tipo: 'curto'}};
-        const geradas = await Promise.all(lista.map(async (pedido) => {
-          try {
-            const raw = await deps.coletarTutor({section: pedido.titulo, text: pedido.texto});
-            return {card: parseQuizDoModelo(raw), pedido};
-          } catch (e) {
-            return {erro: String(e?.message || e).slice(0, 200), tipo: 'motor', pedido};
-          }
-        }));
+        const geradas = await Promise.all(lista.map(async (pedido) => ({...await gerarQuiz(pedido, pedido.kind), pedido})));
         const cartas = geradas.filter((g) => g.card);
-        if (!cartas.length) {
-          const erro = geradas.find((g) => g.tipo === 'motor')?.erro;
-          return {falha: {tipo: 'motor', detalhe: erro || ''}};
-        }
+        if (!cartas.length) return {falha: falhaDaMaioria(geradas)};
         const faltando = lista.length - cartas.length;
         return {
           indice: livro.indice, cartas, respondidas: new Set(), certas: 0,
@@ -768,7 +825,7 @@ function criarMetodosLivros(deps) {
         };
       })());
     }
-    const prova = await provasAbertas.get(key).catch((e) => ({falha: {tipo: 'motor', detalhe: String(e?.message || e)}}));
+    const prova = await provasAbertas.get(key).catch((e) => ({falha: {tipo: 'motor', detalhe: motivoCurto(e?.message || e)}}));
     if (prova.falha) {
       provasAbertas.delete(key);
       return {falha: prova.falha};
@@ -785,7 +842,7 @@ function criarMetodosLivros(deps) {
     if (!Number.isSafeInteger(capitulo) || capitulo < 1 || !Number.isSafeInteger(indiceDaPergunta)) {
       throw new Error('livros: capítulo inválido');
     }
-    const key = `${id}:${capitulo}:pt-BR`;
+    const key = chaveQuiz(id, capitulo);
     const prova = provasAbertas.get(key) ? await provasAbertas.get(key) : null;
     const item = prova?.cartas?.[indiceDaPergunta];
     if (!prova || !item || prova.respondidas.has(indiceDaPergunta)) return null;
