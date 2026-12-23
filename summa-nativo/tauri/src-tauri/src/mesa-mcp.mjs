@@ -249,7 +249,7 @@ export function mesaTools(env) {
     if (grant) tools.push(
       {name: 'ler_livro', description: LIVRO_DESCRIPTION, inputSchema: jsonSchemaOf(LIVRO_FIELDS), async call(/** @type {any} */ args) {
         try {
-          const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/book-page'), grant.token, {pagina: args?.pagina});
+          const {resposta, dados} = await chamarPonte(substituirFim(grant.url, '/book-page'), grant.token, {pagina: args?.pagina, livro: env.SUMMA_BOOK_ID});
           return dados && resposta.ok && !dados.error ? text(livroText(dados)) : text(String(dados?.error || resposta.status), {isError: true});
         } catch (error) { return erroTexto(error); }
       }},

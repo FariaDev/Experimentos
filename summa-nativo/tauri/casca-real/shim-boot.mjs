@@ -30,6 +30,7 @@ import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
+import {criarConversasLivro} from './livro-conversa.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -1077,6 +1078,8 @@ const tradutorTutor = criarTradutorTutor({
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
 let lateral = null;
+/** @type {ReturnType<typeof criarConversasLivro> | null} */
+let conversasLivro = null;
 let sessaoCartaoForcada = null;
 
 /* Transporte SSE (B.3) em apoio-shim.mjs: sobe o fake e escuta os quadros.
@@ -1093,8 +1096,8 @@ const transporteTutor = criarTransporteTutor({
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
-  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
-  aoSseFim: () => { lateral?.fecharSse(); },
+  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  aoSseFim: () => { lateral?.fecharSse(); conversasLivro?.fecharSse(); },
 });
 
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
@@ -1401,7 +1404,8 @@ async function historicoDoDescritorPrincipal() {
   return registro && Array.isArray(registro.messages) ? registro.messages : [];
 }
 
-lateral = criarLateral({
+/** @type {Parameters<typeof criarLateral>[0]} */
+const depsLateral = {
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado, registrarLogFiel,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
@@ -1448,6 +1452,23 @@ lateral = criarLateral({
   /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
      (`roundRefusal` de `boot-host.mts`, lido de `roundsLocked`). */
   recusaRodada: async () => obterEstudoB7().recusaRodada(),
+};
+lateral = criarLateral(depsLateral);
+
+/* O tutor de cada livro, pelo caminho do lateral. A rodada sem dicas não trava
+   o livro na 1.5.3. */
+conversasLivro = criarConversasLivro({
+  lateral: {...depsLateral, recusaRodada: undefined, lerLateralLegado: undefined, registrarReal: () => {}},
+  invoke,
+  lerTutor: (id) => obterLivrosB7().lerJsonLivro(id, 'tutor.json', null),
+  gravarTutor: (id, valor) => obterLivrosB7().gravarJsonLivro(id, 'tutor.json', valor),
+  emitir: (id, state) => dispararOuvintes('onLivrosTutor', {id, state}),
+  falaDoLivro: (texto) => nucleosB7().ajudantes.falaDoLivro(texto),
+  selecaoPadrao: async () => {
+    const selecao = await selecaoCorrenteTutor(Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []);
+    return selecao?.provider ? {model: `${selecao.provider}/${selecao.id}`, effort: selecao.effort} : null;
+  },
+  registrarFalha: (detalhe) => registrarLogFiel('opencode', 'warn', detalhe),
 });
 
 /**
@@ -3068,35 +3089,6 @@ const metodosProvedoresB6 = criarMetodosProvedores({
 
 /* ---- Livros/estudo/cartões/atividades (B.7): fiação ---- */
 
-/** Texto novo do tutor fake: posta a pergunta e lê a última resposta. */
-async function coletarTextoTutor(pergunta) {
-  if (!tutorLigado()) {
-    throw new Error(TEXTO_OPENCODE_AUSENTE);
-  }
-  await garantirTutor();
-  await tutorHttp('POST', '/api/session', {id: SESSAO_TUTOR}).catch(() => null);
-  /* B.11 fatia 6: a leitura dos textos mora em `textosDoAssistente`
-     (tutor-fake.mjs) — ela aceita o formato do serve real e o do fake —
-     e a lista vem na ordem ascendente padrão, para o último texto ser
-     sempre o mais novo (com `order=desc` o último era o mais antigo e a
-     coleta do segundo estágio nunca via a resposta nova). */
-  const textoDe = (carga) => {
-    const achados = textosDoAssistente(carga);
-    return achados.length ? achados[achados.length - 1] : '';
-  };
-  const antes = textoDe((await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null))?.payload);
-  await tutorHttp('POST', `/api/session/${SESSAO_TUTOR}/message`, {
-    parts: [{type: 'text', text: String(pergunta || '')}],
-  });
-  for (let tentativa = 0; tentativa < 40; tentativa++) {
-    const resposta = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50`).catch(() => null);
-    const texto = textoDe(resposta?.payload);
-    if (texto && texto !== antes) return texto;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error('coletarTutor: o tutor fake não respondeu em 8 s; esperado texto da resposta.');
-}
-
 /* O pedido isolado da 1.5.3 (exercício, quiz, prova, rascunho e simulado):
    sessão descartável, sem o MCP da Summa, na pasta neutra que a tinta já usa. */
 /** O detalhe técnico de um pedido isolado fica só no desk.log, sem segredo nem caminho. @param {string} detalhe */
@@ -3373,10 +3365,8 @@ function obterLivrosB7() {
     coletarTutor: (contexto, opcoes) => pedidoIsolado.pedir({contexto, ...opcoes}),
     registrarFalhaTutor,
     idiomaUi: idiomaUiNavegacao,
-    enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
-    pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
-    emitirTutorLivro: (id, estado) => dispararOuvintes('onLivrosTutor', {id, estado}),
-    registrarSessaoLivroBookOnly: (id) => { sessaoLivroBookOnly12 = String(id || ''); },
+    conversasLivro,
+    idiomaTutor: () => idiomaTutorAtual(),
     indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
     emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
@@ -3971,17 +3961,16 @@ async function executarPedidoMesa(pedido) {
     return {read: true, ...lido};
   }
   if (pedido.kind === 'book-page') {
-    /* DECISÃO B.11 nº 10 (fatia 12): a sessão BOOK_ONLY registrada pelo
-       `livrosTutorAbrir` é o escopo; sem ela, a recusa fiel da ponte. Com
-       ela, o portão de leitura completo do módulo de livros. */
-    if (!sessaoLivroBookOnly12) {
+    /* O livro vem do MCP daquela conversa (`SUMMA_BOOK_ID`); sem ele, a
+       recusa fiel da ponte. Com ele, o portão de leitura completo do módulo. */
+    if (typeof pedido.livro !== 'string' || !pedido.livro) {
       return {
         error: String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
           ? 'This session is not allowed to publish activities.'
           : 'Esta sessão não está autorizada a publicar atividades.',
       };
     }
-    const lido = await obterLivrosB7().livroLeituraTutor(sessaoLivroBookOnly12, plano.pagina);
+    const lido = await obterLivrosB7().livroLeituraTutor(pedido.livro, plano.pagina);
     return {read: true, ...lido};
   }
   if (pedido.kind === 'pdf-create') {
@@ -4238,9 +4227,6 @@ function obterLeitorPdf12() {
   return leitorPdf12;
 }
 
-/** Sessão BOOK_ONLY registrada (`livrosTutorAbrir`): o livro do escopo do executor. */
-let sessaoLivroBookOnly12 = '';
-
 /** Caminho canônico pelo Rust (a lista conhecida do caderno compara assim). */
 async function caminhoRealExecutor(caminho) {
   try {
@@ -4491,8 +4477,8 @@ function obterCartaoB7() {
         return {sent: false, retryable: true, error: causaArg(erro)};
       }
       if (sessao && lateral?.temSessao(sessao)) return lateral.enviarTextoCartao(sessao, texto);
-      await coletarTextoTutor(texto);
-      return {sent: true, streaming: false};
+      if (sessao !== sessaoB7()) return {sent: false, retryable: true, error: '\u{E000}quiz.wrongConversation'};
+      return deskReal.enviarResultadoCartao(texto, sessao);
     },
     /* Funil de gravação da nota do cartão (#139), espelho de
        `services.noteSave` + `course-notes.saveNote` da fiel: conteúdo e

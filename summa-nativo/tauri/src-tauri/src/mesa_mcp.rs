@@ -56,6 +56,7 @@ pub(crate) fn montar_config_mcp_host(
     ponte: String,
     token: &str,
     porta: u16,
+    livro: Option<&str>,
 ) -> ConfigMcpHost {
     let concessao = |sufixo: &str| {
         serde_json::json!({"url": format!("http://127.0.0.1:{porta}{sufixo}"), "token": token}).to_string()
@@ -67,6 +68,12 @@ pub(crate) fn montar_config_mcp_host(
     environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
+    /* A conversa do livro só lê aquele livro: o id vai no ambiente e volta em
+       cada pedido, para dois livros abertos não trocarem de página. */
+    if let Some(id) = livro {
+        environment.insert("SUMMA_BOOK_ONLY".to_string(), "1".to_string());
+        environment.insert("SUMMA_BOOK_ID".to_string(), id.to_string());
+    }
     ConfigMcpHost { command: vec![node, script], environment }
 }
 
@@ -102,7 +109,11 @@ pub(crate) fn preparar_registro_mesa_host(
     app: &AppHandle,
     estado: &EstadoMesa,
     pasta: &str,
+    livro: Option<&str>,
 ) -> Result<RegistroMesaHost, String> {
+    if let Some(id) = livro.filter(|id| id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
+        return Err(format!("casca_mesa_registro: recebido livro {id:?}; esperado sha256 em 64 hex minúsculos."));
+    }
     let (dir, runtime) = runtime_da_casca();
     validar_pasta_mcp_no_runtime(&runtime, pasta)?;
     let node = crate::mesa::encontrar_node().ok_or_else(|| {
@@ -115,7 +126,7 @@ pub(crate) fn preparar_registro_mesa_host(
     gravar_arquivos_mcp(&script, &guias)?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
-        config: montar_config_mcp_host(node, script, ponte, &token, porta),
+        config: montar_config_mcp_host(node, script, ponte, &token, porta, livro),
         pasta: pasta.to_string(),
     })
 }
@@ -129,7 +140,7 @@ pub fn casca_mesa_registro(
     estado: State<'_, EstadoMesa>,
     pasta: String,
 ) -> Result<(), String> {
-    preparar_registro_mesa_host(&app, &estado, &pasta).map(|_| ())
+    preparar_registro_mesa_host(&app, &estado, &pasta, None).map(|_| ())
 }
 
 pub(crate) fn rota_mcp_da_pasta(pasta: &str) -> String {
@@ -176,8 +187,9 @@ pub async fn casca_mesa_mcp_registrar(
     estado: State<'_, EstadoMesa>,
     pasta: String,
     replace: Option<bool>,
+    livro: Option<String>,
 ) -> Result<ResultadoRegistroMcp, String> {
-    let registro = preparar_registro_mesa_host(&app, &estado, &pasta)?;
+    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, livro.as_deref())?;
     let substituir = replace.unwrap_or(false);
     let app_http = app.clone();
     tauri::async_runtime::spawn_blocking(move || {

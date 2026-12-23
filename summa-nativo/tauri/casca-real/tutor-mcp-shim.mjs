@@ -157,16 +157,17 @@ export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs
 }
 
 /**
- * Registra o MCP `mesa` na pasta da conversa e espera o handshake; nunca
+ * Registra o MCP `mesa` na pasta da conversa (com `livro`, só as ferramentas
+ * daquele livro, o `SUMMA_BOOK_ONLY` da 1.5.3) e espera o handshake; nunca
  * lança (falha de MCP não derruba o estudo, como na fiel).
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
- *   replace?: boolean, registrarReal?: (n: string, d: unknown) => void,
+ *   replace?: boolean, livro?: string, registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
 export async function registrarMcpMesaNaPasta({
-  invoke, tutorHttp, pasta, replace = false,
+  invoke, tutorHttp, pasta, replace = false, livro = '',
   registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
 }) {
   try {
@@ -174,7 +175,7 @@ export async function registrarMcpMesaNaPasta({
        host; este renderer entrega exclusivamente pasta+replace ao comando de
        alto nível. O polling de leitura continua no transporte porque não
        executa nem muta nada além da consulta já permitida. */
-    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace});
+    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace, ...(livro ? {livro} : {})});
     if (!registro || typeof registro.status !== 'number' || typeof registro.connected !== 'boolean') {
       const recebido = registro && typeof registro === 'object'
         ? {status: typeof registro.status, connected: typeof registro.connected}

@@ -3,7 +3,7 @@ import {icon} from '../../icons.mjs';
 import {t,text,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {S, save} from '../state.mjs';
 import {montarEscolhaDoLivro} from './tutor-escolha.mjs';
-import {markup,hydrateMathIn} from '../markdown.mjs';
+import {markup,markupLive,hydrateMathIn} from '../markdown.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
 import {platformKeyText} from '../platform-key-text.mjs';
 import {montarExercicio} from './exercicio-view.mjs';
@@ -91,7 +91,10 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  const parar=botao(t('livros.tutor.parar'),'square','livros-tutor-parar'),mensagemErro=()=>mostrarErro(t('livros.tutor.erro'));
  /** @type {Contexto|null} */
  let ponto=null;
- let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,leuAte=1,dados;
+ let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,leuAte=1,dados,versao=0,historicoVisto=null;
+ /** O que saiu do campo no último envio: se a resposta falhar, volta para ele. */
+ let ultimoEnvio=null;
+ const viva=no('div','livros-tutor-fala livros-tutor-assistant');
  tutor.setAttribute('aria-label',t('livros.tutor.nome'));mensagens.setAttribute('role','log');
  erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;chip.type='button';enviar.type='submit';
  aviso.setAttribute('role','status');novo.type='button';
@@ -148,10 +151,27 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   }
   pintarEscolha();
  }
+ /* A resposta chegando: só a bolha viva muda, e a rolagem só acompanha quem já está no fim. */
+ function mostrarParcial(texto){
+  if(!texto){viva.remove();return;}
+  const noFim=chat.scrollHeight-chat.scrollTop-chat.clientHeight<40;
+  viva.innerHTML=markupLive(texto,false);
+  if(!viva.isConnected)mensagens.append(viva);
+  hydrateMathIn(viva);
+  if(noFim)chat.scrollTop=chat.scrollHeight;
+ }
  function mostrar(state){
-  if(signal.aborted)return;
+  if(signal.aborted||(state.versao||0)<versao)return;
+  versao=state.versao||0;
+  if(state.mensagens===historicoVisto&&state.parcial){dados=state;ocupado=true;mostrarParcial(state.parcial);atualizar();return;}
+  historicoVisto=state.mensagens;
   dados=state;ocupado=state.ocupado;incerto=state.incerto;motor.textContent=state.engine==='claude'?'Claude':state.engine==='opencode'?'OpenCode':'';
-  historico(mensagens,state.mensagens);chat.scrollTop=chat.scrollHeight;mostrarErro(state.erro||'');atualizar();
+  historico(mensagens,state.mensagens);mostrarParcial(state.parcial);chat.scrollTop=chat.scrollHeight;mostrarErro(state.erro||'');
+  if(!ocupado&&!incerto&&ultimoEnvio){
+   if(state.erro&&!campo.value.trim()){campo.value=ultimoEnvio.pergunta;ponto??=ultimoEnvio.anexo;}
+   ultimoEnvio=null;
+  }
+  atualizar();
  }
  /* A troca vai ao host, que a aplica SÓ a esta conversa e grava no descritor.
     Recusada (modelo fora do catálogo, turno em voo), o estado antigo volta ao
@@ -196,9 +216,10 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   try{
    const state=await window.desk.livrosTutorEnviar(id,{text:pergunta,ponto:anexo&&{pagina:anexo.pagina,passo:anexo.passo,recorte:anexo.recorte}});
    if(!state||signal.aborted)return;
-   mostrar(state);
    if(campo.value.trim()===pergunta)campo.value='';
    if(ponto===anexo)ponto=null;
+   ultimoEnvio={pergunta,anexo};
+   mostrar(dados&&dados.versao>state.versao?dados:state);
   }catch(error){if(!signal.aborted&&!parando)mostrarErro(error?.message||t('livros.tutor.erro'));}
   finally{enviando=false;if(!signal.aborted)atualizar();}
  };

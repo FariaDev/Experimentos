@@ -1818,7 +1818,7 @@ function criarMetodosCartaoAtividades(deps) {
     let resultado;
     try {
       if (typeof deps.enviarTextoTutor !== 'function') throw new Error('Não foi possível enviar o resultado ao tutor.');
-      resultado = await deps.enviarTextoTutor(inicio.text, sessao);
+      resultado = await deps.enviarTextoTutor(ajudantes.resultText(card), sessao);
     } catch (error) {
       const incerto = error?.uncertain === true;
       resultado = {sent: false, retryable: !incerto, uncertain: incerto, error: String(error?.message || error)};

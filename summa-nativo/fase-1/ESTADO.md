@@ -6636,3 +6636,16 @@ Dois defeitos do porte, anteriores ao redesenho, corrigidos em commit próprio:
 
 - **Página do celular:** barras dobradas na string crua do Rust quebravam o script inteiro, e nenhuma foto saía (`tests/celular-script-roda.test.mjs`).
 - **Texto do tutor dobrado:** cada pedaço era enviado uma vez por janela, e a escuta da página é global. O fim da resposta escondia o defeito; parar no meio o deixava na conversa. Agora é um envio só (`tutor.rs`, com teste).
+
+## Consertos do tutor (23/12/2026)
+
+Paridade com a 1.5.3, fora do desenho e com o sim do Lucas. Um commit para cada.
+
+- **Gerar simulado** só devolvia o texto. Agora cria o PDF em `Materiais da Mesa`, abre na folha, em aba (a 1.5.3 abria no app do sistema), e a rodada usa a captura do Conferir. Falhou no meio, não sobra arquivo nem rodada. O PDF saía sem escala nos quadros e com questão partida entre folhas (`material_pdf.rs`).
+- **Conversa do livro:** a pergunta ia vazia a uma sessão fixa, com 8 s de espera, e Parar não fazia nada. Agora cada livro tem a sua sessão, retomada ao reabrir, com o trecho, a imagem e as instruções da 1.5.3. `casca-real/livro-conversa.mjs` usa o `criarLateral`, uma instância por conversa, com a loja nativa como única cópia (`lojaPropria`). `coletarTextoTutor` saiu.
+- **Ferramentas do livro:** o MCP dele só tem `ler_livro` e `ver_figura` (`SUMMA_BOOK_ONLY`), e o id do livro volta em cada pedido (`SUMMA_BOOK_ID`). Antes valia o último livro aberto.
+- **Resultado do cartão:** ia vazio e para a sessão fixa. Agora leva o texto da 1.5.3 e sai pelo envio do chat, na conversa dona do cartão; com o tutor respondendo, entra no turno.
+- **Falha na resposta:** a pergunta e o trecho voltam ao campo.
+- **Gravado antes:** o `tutor.json` com mensagens dentro fica como está, e elas aparecem antes das novas. Conversa nova guarda as antigas em `anterior`. Nada foi migrado nem apagado.
+
+Provado só com o tutor falso (`tests/simulado-pdf.test.mjs`, `tests/livro-conversa.test.mjs`).

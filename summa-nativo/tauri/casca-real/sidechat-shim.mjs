@@ -192,6 +192,8 @@ function dispararCargaLateral(carga) {
  *   dirCasca?: () => string,
  *   criarTradutorLateral?: (opcoes: any) => any,
  *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   lojaPropria?: {ler: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>},
+ *   livro?: string, emitirCarga?: (carga: Record<string, any>) => void, registrarFalha?: (detalhe: string) => void,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -199,6 +201,12 @@ export function criarLateral(deps) {
   const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
   const uuid = () => (typeof deps.uuid === 'function' ? deps.uuid() : crypto.randomUUID());
   const idioma = () => (deps.idioma() === 'en' ? 'en' : 'pt-BR');
+  /* A conversa do livro usa este mesmo caminho (na 1.5.3 os dois passam pelo
+     `connectSide`), com loja, ouvinte e ferramentas próprios: o registro nativo
+     é a única cópia dela e nada entra em `sidechats/`. */
+  const propria = deps.lojaPropria || null;
+  const disparar = typeof deps.emitirCarga === 'function' ? deps.emitirCarga : dispararCargaLateral;
+  const doLivro = deps.livro ? {livro: deps.livro} : {};
   /* O `appendLog(src, line)` do host fiel (`sidechat-host.cjs:49,100`;
      `sidechat-manager.cjs` `report`): o log do lateral vai ao desk.log em
      português, área `sidechat`. */
@@ -308,7 +316,7 @@ export function criarLateral(deps) {
    *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
    *  (`sidechat.mjs:584-587`), o toast é do chat principal. */
   function avisarMcpFalhoLateral(/** @type {any} */ descritor, /** @type {any} */ desfecho) {
-    dispararCargaLateral({id: descritor.id, engine: 'opencode', event: {
+    disparar({id: descritor.id, engine: 'opencode', event: {
       type: 'desk_warn', code: 'OPENCODE_MCP_FAILED', message: mensagemFalhaMcp(desfecho?.status),
     }});
   }
@@ -348,7 +356,7 @@ export function criarLateral(deps) {
 
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
@@ -362,7 +370,7 @@ export function criarLateral(deps) {
   async function garantirMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const eraIndisponivel = mcpIndisponivelPorLateral.has(descritor.id);
     const desfecho = await garantirMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     const disponivel = desfecho?.connected === true;
@@ -402,6 +410,10 @@ export function criarLateral(deps) {
 
   async function carregarLoja() {
     if (loja) return loja;
+    if (propria) {
+      loja = {...await propria.ler(), counter: 0};
+      return loja;
+    }
     const nova = await lerLojaLateral(deps.invoke, {dirCasca: typeof deps.dirCasca === 'function' ? deps.dirCasca() : ''});
     /** @type {Record<string, any>} */
     let descriptors = nova.descriptors;
@@ -558,7 +570,7 @@ export function criarLateral(deps) {
   }
 
   /** @param {any} descritor @param {Record<string, any>} nativo
-   *  @param {{model?: string, nativeSessionId?: string}} mudancas campos alterados
+   *  @param {{model?: string, effort?: string | null, nativeSessionId?: string}} mudancas campos alterados
    *  (o `updateNativeConversation` fiel grava só o patch, lendo o descritor atual na vez) */
   async function gravarNativo(descritor, nativo, mudancas) {
     nativos.set(descritor.id, nativo);
@@ -588,6 +600,7 @@ export function criarLateral(deps) {
     if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
+    if (propria) return;
     let gravado = true;
     try { await gravarDescritorLateral(deps.invoke, descritor); }
     catch (erro) {
@@ -759,6 +772,7 @@ export function criarLateral(deps) {
       if (entrada) rotaEvento(entrada, pi);
     },
     conversationId: () => idCorrente,
+    ...(typeof deps.registrarFalha === 'function' ? {aoRegistrarLog: deps.registrarFalha} : {}),
     aoRecusarPermissao: (idDialogo) => {
       const entrada = entradas.get(idCorrente);
       const serverId = nativoDeCache(entrada?.descriptor)?.nativeSessionId || entrada?.descriptor?.nativeSessionId;
@@ -805,7 +819,7 @@ export function criarLateral(deps) {
         entrada.settledTurn = {id: descritor.delivery.id, uncertain: pi.uncertain === true};
       }
     }
-    dispararCargaLateral({id: descritor.id, engine: 'opencode', event: pi});
+    disparar({id: descritor.id, engine: 'opencode', event: pi});
   }
 
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
@@ -953,7 +967,8 @@ export function criarLateral(deps) {
       const modeloLateral = typeof nativo.model === 'string' ? nativo.model : '';
       const corteModelo = modeloLateral.indexOf('/');
       const refModelo = corteModelo > 0 && corteModelo < modeloLateral.length - 1
-        ? {providerID: modeloLateral.slice(0, corteModelo), id: modeloLateral.slice(corteModelo + 1)} : null;
+        ? {providerID: modeloLateral.slice(0, corteModelo), id: modeloLateral.slice(corteModelo + 1),
+          ...(typeof nativo.effort === 'string' && nativo.effort ? {variant: nativo.effort} : {})} : null;
       const {idSessao} = await abrirConversaNoServe({
         invoke: deps.invoke, tutorHttp: deps.tutorHttp, idConversa: nativo.id,
         sessaoAtual: serverId,
@@ -1123,6 +1138,7 @@ export function criarLateral(deps) {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: modelo,
+      ...(propria ? {effort: typeof nativo?.effort === 'string' ? nativo.effort : ''} : {}),
       messages: mensagensVisiveis({...descritor, messages: mensagensResolvidas}, String(entrada.promptLateral || ''), Array.isArray(nativo?.turnMarks) ? nativo.turnMarks : []),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
@@ -1233,6 +1249,8 @@ export function criarLateral(deps) {
     if (!podeEnviarLateral(tradutorLateral.ocupado(), descritor.delivery?.status === 'transmitting' || entrada.configurando === true)) {
       return {sent: false, retryable: true, error: mensagemTutor('err.sidechat.waitTurn')};
     }
+    /* O Parar clicado enquanto o canal subia: nada saiu ainda. */
+    if (typeof input.cancelado === 'function' && input.cancelado()) return {sent: false, retryable: true, cancelado: true};
     const contexto = descritor.context;
     const incluirContexto = opcoes.cartao !== true && !!contexto?.digest
       && contextoMudou(descritor.contextDeliveredKey || '', contexto.key || '');
@@ -1252,8 +1270,11 @@ export function criarLateral(deps) {
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
       .filter((item) => item.nome);
+    const imagensDaFala = propria
+      ? imagens.map((imagem) => ({type: 'image', data: imagem.uri.slice(imagem.uri.indexOf(',') + 1), mimeType: imagem.mime})) : [];
     const falaUsuario = {
-      role: 'user', content: [{type: 'text', text: falada}],
+      role: 'user', content: [{type: 'text', text: falada}, ...imagensDaFala],
+      ...(propria ? {timestamp: agora()} : {}),
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
     };
     anexarMensagem(descritor, falaUsuario);
@@ -1261,6 +1282,7 @@ export function criarLateral(deps) {
     entrada.settledTurn = null;
     descritor.delivery = {id: promptId, status: 'transmitting', at: agora()};
     await salvarDescritor(descritor);
+    if (propria) await registrarEntregaNativa(descritor, promptId, 'transmitting');
     const aindaVivo = () => vivo() && descritor.delivery?.id === promptId;
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
@@ -1335,7 +1357,10 @@ export function criarLateral(deps) {
         try {
           await turno.aceitar({
             nomeConversa: nomeNativo, id: promptId,
-            fala: {role: 'user', content: [{type: 'text', text: mensagem}], uuid: promptId, serverId: messageIdMotor},
+            fala: {
+              role: 'user', content: [{type: 'text', text: mensagem}, ...imagensDaFala], uuid: promptId, serverId: messageIdMotor,
+              ...(propria ? {timestamp: falaUsuario.timestamp} : {}),
+            },
             turnos, base,
             importedPrefixLength: Number.isInteger(registroNativo?.importedPrefixLength) ? registroNativo.importedPrefixLength : 0,
             preview: typeof registroNativo?.preview === 'string' ? registroNativo.preview : '',
@@ -1355,7 +1380,7 @@ export function criarLateral(deps) {
   /** @param {any} entrada @param {string} tipoCartao @param {any} card @param {string} [erro] */
   function notificarCartao(entrada, tipoCartao, card, erro = '') {
     if (!card || typeof card.id !== 'string') return;
-    dispararCargaLateral({
+    disparar({
       id: entrada.descriptor.id, engine: 'opencode',
       event: {type: 'card', cardType: tipoCartao, card, ...(erro ? {error: erro} : {})},
     });
@@ -1505,7 +1530,8 @@ export function criarLateral(deps) {
       /* `sidechat-manager.cjs:675-685` fiel: resolve → modelo objeto →
          incerta → sobe o canal → ocupado → `channel.setModel` (o
          `set_controls` de `sidechat-engine.cjs:98-104`/`service.cjs:329-343`). */
-      if (!ehObjetoLateral(input.model)) throw Error(mensagemTutor('err.model.notInTutor'));
+      const comNivel = propria !== null && typeof input.level === 'string';
+      if (!ehObjetoLateral(input.model) && !comNivel) throw Error(mensagemTutor('err.model.notInTutor'));
       if (entregaIncerta(entrada, descritor)) throw Error(mensagemTutor('err.sidechat.uncertain'));
       await garantirCanal(entrada);
       if (tradutorLateral.ocupado() || descritor.delivery?.status === 'transmitting' || entrada.configurando === true) {
@@ -1516,8 +1542,10 @@ export function criarLateral(deps) {
       const modeloAtual = typeof nativo?.model === 'string' && nativo.model
         ? nativo.model
         : (typeof descritor.model === 'string' && descritor.model ? descritor.model : null);
-      const atual = {model: modeloAtual, effort: null};
-      const proxima = selecaoDeMudanca(atual, {model: input.model});
+      const atual = {model: modeloAtual, effort: propria ? nativo?.effort || null : null};
+      const proxima = selecaoDeMudanca(atual, {
+        ...(ehObjetoLateral(input.model) ? {model: input.model} : {}), ...(comNivel ? {level: input.level} : {}),
+      });
       if (!proxima.ok) throw Object.assign(Error(mensagemTutor('err.model.notInTutor')), {notSent: true});
       entrada.configurando = true;
       try {
@@ -1551,7 +1579,10 @@ export function criarLateral(deps) {
         }
         if (nativo) {
           nativo.model = compilada.model;
-          await gravarNativo(descritor, nativo, {model: compilada.model});
+          if (propria) {
+            if (compilada.effort) nativo.effort = compilada.effort; else delete nativo.effort;
+          }
+          await gravarNativo(descritor, nativo, {model: compilada.model, ...(propria ? {effort: compilada.effort} : {})});
         } else {
           descritor.model = compilada.model;
         }
@@ -1685,7 +1716,7 @@ export function criarLateral(deps) {
         marcarInterrompida(entrada);
         /* O settled guardado sai direto, sem transicionar a entrega: um aceite
            órfão continua incerto na retomada, como no host fiel. */
-        dispararCargaLateral({
+        disparar({
           id: entrada.descriptor.id, engine: 'opencode',
           event: {
             type: 'agent_settled', cancelled: false, isError: false,

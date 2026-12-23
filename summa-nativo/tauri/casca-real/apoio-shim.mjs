@@ -882,6 +882,8 @@ export function criarMetodosTutor(deps) {
     estadoEnvios.emCurso += 1;
     try { return await trabalho(); } finally { estadoEnvios.emCurso -= 1; }
   }
+  /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
+  const resultadosDeCartao = new WeakMap();
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
   /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
@@ -1376,7 +1378,9 @@ export function criarMetodosTutor(deps) {
         registrarChamada('prompt', 'tutor desligado');
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       }
+      const donaDoCartao = payload && typeof payload === 'object' ? resultadosDeCartao.get(payload) : undefined;
       const incerta = typeof deps.estaEntregaIncerta === 'function' ? await deps.estaEntregaIncerta() === true : false;
+      if (incerta && donaDoCartao !== undefined) return {sent: false, retryable: false, uncertain: true, error: mensagemTutor('tutor.uncertainDelivery')};
       if (incerta) return {sent: false, retryable: false, uncertain: true, error: 'O envio anterior ficou incerto. Abra outra sessão para continuar sem repetir a mensagem.'};
       const outrosEnvios = estadoEnvios.emCurso > 0;
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
@@ -1393,6 +1397,7 @@ export function criarMetodosTutor(deps) {
          (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
+      if (recusaRodada && donaDoCartao !== undefined) return {sent: false, retryable: true, error: recusaRodada};
       if (recusaRodada) throw new Error(recusaRodada);
       /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
       if (!steering && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
@@ -1435,6 +1440,10 @@ export function criarMetodosTutor(deps) {
          fiel — o aceite guarda a fala crua nesta conversa, não na que
          estiver aberta quando a resposta voltar. */
       const conversaDoTurno = String(descricao.path || '');
+      /* O connect demora: a conversa pode ter mudado no meio (`wrongConversation` fiel). */
+      if (donaDoCartao !== undefined && donaDoCartao !== conversaDoTurno) {
+        return {sent: false, retryable: true, error: mensagemTutor('quiz.wrongConversation')};
+      }
       const turnoRevisavel = typeof deps.turnoRevisavel === 'function' ? deps.turnoRevisavel() !== false : true;
       const courseId = deps.cursoDoPrompt?.() || '';
       /* MCP `mesa` conferido antes do envio na pasta da conversa (o
@@ -1444,7 +1453,10 @@ export function criarMetodosTutor(deps) {
          (a reserva do adaptador). */
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId);
-      const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
+      /* O resultado do cartão não é fala do aluno: vai sem contexto de estudo e
+         não conta como turno dele (`sendText` fiel, `tutor-prompt-host.cjs:138`). */
+      const contextoAnterior = contextosEnviados.get(serverId) || '';
+      const contexto = donaDoCartao !== undefined ? {bloco: '', chave: contextoAnterior} : blocoDeContexto(payload, contextoAnterior);
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
          erro sobe), concedido sumido fica no log e sai do bloco. Sem a
@@ -1535,7 +1547,7 @@ export function criarMetodosTutor(deps) {
       /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
-      deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
+      if (donaDoCartao === undefined) deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
       const messageIdServidor = typeof item.id === 'string' ? item.id : '';
       ultimoTurno = {
         serverId, text: texto, files: imagens, modelo: String(modelo || ''),
@@ -1565,7 +1577,7 @@ export function criarMetodosTutor(deps) {
       /* Aceite comprovado: `delivery('accepted')` fiel grava o `ses_` pendente
          no descritor (`opencode-adapter.cjs:318`). */
       await tentarGravarSessaoPendenteDoAceite(descricao);
-      if (deps.registrarPromptAceito) {
+      if (deps.registrarPromptAceito && donaDoCartao === undefined) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
         const exercise = capturas.map((/** @type {any} */ imagem) => imagem.exercise)
@@ -1582,6 +1594,17 @@ export function criarMetodosTutor(deps) {
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
+    },
+    /**
+     * O resultado do cartão na conversa dona dele, pelo mesmo envio do chat;
+     * com o tutor respondendo, entra no turno em vez de esperar a fila.
+     * @param {string} texto @param {string} conversa @returns {Promise<Record<string, any>>}
+     */
+    async enviarResultadoCartao(texto, conversa) {
+      const payload = {text: texto, steer: tradutorTutor.ocupado(), attemptId: globalThis.crypto.randomUUID()};
+      resultadosDeCartao.set(payload, conversa);
+      const entregue = await this.prompt(payload);
+      return entregue?.sent === false ? entregue : {sent: true, ...entregue};
     },
     health: async () => {
       if (!tutorLigado()) return stubNomeado('health')();

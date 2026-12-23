@@ -79,6 +79,8 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 54 | Matérias, pasta dos dados, Xournal++ e backup mostram o caminho inteiro, cortado no fim | A pasta da pessoa aparece como `~` e o corte é no meio. O caminho gravado e a dica não mudam; no Windows fica igual | `settings/display-path.mjs` | pedido de 23/12 |
 | 55 | "Restaurar uma versão" traz Cancelar e Salvar configurações | Só Fechar: os ajustes do backup gravam na hora nas Configurações | `backup-panel.mjs` | nº 44 |
 | 56 | O Guia descreve pílulas, botão Referências, faixa do leitor e menus que saíram | Descreve as telas novas, com a redação do protótipo onde ela existe | `locales/`, `casca.html` | sobra do desenho antigo |
+| 57 | "Gerar simulado" abre o PDF no app do sistema | Abre na folha, em aba, com a prova na coluna do tutor | `study/no-hints-round.mjs` | protótipo; consertos do tutor |
+| 58 | No livro, a resposta do tutor aparece pronta; se falha, a pergunta fica só na conversa | O texto aparece enquanto chega, como no chat; se falha, a pergunta e o trecho voltam ao campo | `livros/tutor-view.mjs`, `livro-conversa.mjs` | consertos do tutor |
 
 ## Existe hoje e não tem quadro próprio
 

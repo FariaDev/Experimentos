@@ -698,6 +698,8 @@ export async function createFakeOpencodeServe(options = {}) {
       emit('session.text.delta', {sessionID: session.id, assistantMessageID: assistantID, delta: full.slice(at, at + step)});
       at += step;
     }, delay);
+    /* O Parar também cala a resposta que está chegando. */
+    session.timers = [...(session.timers || []), timer];
   }
 
   function runTurn(session, text) {

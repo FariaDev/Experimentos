@@ -383,22 +383,17 @@ function criarMundoLivro() {
   livros.set(`${id}/indice.json`, b64(JSON.stringify(indice)));
   livros.set(`${id}/leitura.json`, b64(JSON.stringify({pagina: 1, leuAte: {pagina: 1, passo: 1}})));
   livros.set(`${id}/tutor.json`, b64(JSON.stringify({id: 'tutor-1', engine: 'opencode', mensagens: [], modelo: '', esforco: ''})));
-  let bookOnly = '';
   const livrosMetodos = criarMetodosLivros({
     invoke, nucleos, ajudantes,
     coletarTutor: async () => '',
-    enviarTextoTutor: async () => '',
-    pararTutor: async () => {},
-    emitirTutorLivro: () => {},
     indexar: async () => { throw new Error('não indexa neste teste'); },
     emitirProgressoLivros: () => {},
     escolherPdf: async () => null,
     lerItensLivro: async () => [],
     registrarNoCadernoLivro: async () => false,
     revisaoAtual: () => null,
-    registrarSessaoLivroBookOnly: (livroId) => { bookOnly = livroId; },
   });
-  return {livrosMetodos, id, bookOnly: () => bookOnly, livros};
+  return {livrosMetodos, id, livros};
 }
 
 test('fatia12 nº 10 (livro): portão completo (pagina, adiantada, texto, resposta)', async () => {
@@ -427,22 +422,6 @@ test('fatia12 nº 10 (livro): página de respostas abre com tentativa registrada
   const aberta = await livrosMetodos.livroLeituraTutor(id, 3);
   assert.equal(aberta.motivo, undefined);
   assert.ok(aberta.texto.includes('Resposta secreta'));
-});
-
-test('fatia12 nº 10 (livro): abrir o tutor registra a sessão BOOK_ONLY', async () => {
-  const mundo = criarMundoLivro();
-  assert.equal(mundo.bookOnly(), '');
-  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id, {});
-  assert.equal(mundo.bookOnly(), mundo.id);
-});
-
-test('TASK-253: livrosTutorAbrir(id, {fresh: true}) do renderer fiel recomeça a conversa', async () => {
-  const mundo = criarMundoLivro();
-  const tutorId = () => JSON.parse(Buffer.from(mundo.livros.get(`${mundo.id}/tutor.json`), 'base64').toString('utf8')).id;
-  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id);
-  assert.equal(tutorId(), 'tutor-1', 'abrir sem opções retoma a conversa salva');
-  await mundo.livrosMetodos.metodos.livrosTutorAbrir(mundo.id, {fresh: true});
-  assert.notEqual(tutorId(), 'tutor-1', 'antes: o {fresh: true} caía em _leitura e era ignorado');
 });
 
 test('fatia12 nº 7: documento de análise embute lib, roteiro literal e postMessage', () => {

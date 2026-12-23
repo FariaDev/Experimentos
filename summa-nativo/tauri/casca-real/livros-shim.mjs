@@ -17,6 +17,7 @@
    do renderer) e só devolve o erro nomeado quando o indexador não está
    ligado. A estante nasce vazia, como a fiel. */
 
+import {textoLivro} from './livro-conversa.mjs';
 import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
 import {redigirDetalheDoErro} from './tutor-falhas.mjs';
 
@@ -865,43 +866,11 @@ function criarMetodosLivros(deps) {
     return {...retorno, final: fim ? {certas: prova.certas, total} : null};
   }
 
-  /* ---- tutor do livro (sobre o transporte fake da B.3) ---- */
+  /* ---- tutor do livro: a conversa mora em `livro-conversa.mjs` ---- */
 
-  async function lerTutorLivro(id) {
-    const salvo = await lerJsonLivro(id, 'tutor.json', null);
-    if (salvo && typeof salvo === 'object') return salvo;
-    return {id: uuid(), engine: 'opencode', mensagens: [], modelo: '', esforco: ''};
-  }
-
-  function estadoTutorLivro(salvo, ocupado = false, erro = '') {
-    return {
-      engine: salvo.engine,
-      mensagens: Array.isArray(salvo.mensagens) ? salvo.mensagens : [],
-      ocupado, incerto: false,
-      modelo: typeof salvo.modelo === 'string' ? salvo.modelo : '',
-      esforco: typeof salvo.esforco === 'string' ? salvo.esforco : '',
-      erro,
-    };
-  }
-
-  function emitirTutorLivro(id, estado) {
-    deps.emitirTutorLivro?.(id, estado);
-  }
-
-  async function livrosTutorAbrir(id, _leitura, opcoes) {
-    const livro = await prepararLivro(id);
-    let salvo = await lerTutorLivro(id);
-    if (opcoes?.fresh) {
-      salvo = {id: uuid(), engine: 'opencode', mensagens: [], modelo: salvo.modelo || '', esforco: salvo.esforco || ''};
-      await gravarJsonLivro(id, 'tutor.json', salvo);
-    } else if (!(await lerJsonLivro(id, 'tutor.json', null))) {
-      await gravarJsonLivro(id, 'tutor.json', salvo);
-    }
-    void livro;
-    /* BOOK_ONLY (fatia 12, nº 10): abrir o tutor do livro registra a sessão
-       só-livro no escopo do executor, como o grant `scope.bookId` da fiel. */
-    deps.registrarSessaoLivroBookOnly?.(id);
-    return estadoTutorLivro(salvo);
+  async function livrosTutorAbrir(id, opcoes) {
+    await prepararLivro(id);
+    return deps.conversasLivro.abrir(id, opcoes);
   }
 
   /**
@@ -934,62 +903,35 @@ function criarMetodosLivros(deps) {
     return temSinaisDeFormula(texto) ? {...base, texto, formulas: true} : {...base, texto};
   }
 
-  async function livrosTutorEnviar(id, payload) {
-    const livro = await prepararLivro(id);
-    const texto = typeof payload?.text === 'string' ? payload.text : '';
-    const ponto = payload?.ponto && Number.isSafeInteger(payload.ponto.pagina)
-      ? {pagina: payload.ponto.pagina, passo: Number.isSafeInteger(payload.ponto.passo) ? payload.ponto.passo : 1, recorte: payload.ponto.recorte}
-      : null;
-    const salvo = await lerTutorLivro(id);
-    const local = ajudantes.localDoLivro(livro.indice.secoes, ponto?.pagina || 1);
-    const trecho = trechoSecao(livro.indice, ponto?.pagina || 1);
-    const contexto = [
-      `Livro: ${livro.indice.titulo}`,
-      local.secao ? `Seção: ${local.secao}` : '',
-      trecho?.texto ? `Trecho:\n${trecho.texto.slice(0, 4000)}` : '',
-      `Ponto de leitura: página ${ponto?.pagina || 1}, passo ${ponto?.passo || 1}.`,
-    ].filter(Boolean).join('\n');
-    const turno = ajudantes.turnoDoLivro(texto, local.capitulo, contexto, ponto ? {pagina: ponto.pagina, passo: ponto.passo} : undefined);
-    const mensagens = [...(salvo.mensagens || [])];
-    mensagens.push({
-      role: 'user', text: texto, capitulo: local.capitulo,
-      timestamp: Date.now(),
-      ...(ponto ? {anexo: {pagina: ponto.pagina, passo: ponto.passo, recorte: ponto.recorte}} : {}),
-    });
-    const ocupado = estadoTutorLivro({...salvo, mensagens}, true);
-    emitirTutorLivro(id, ocupado);
-    try {
-      const bruto = await deps.enviarTextoTutor(turno);
-      const fala = ajudantes.falaDoLivro(String(bruto || ''));
-      mensagens.push({role: 'assistant', text: fala.text, timestamp: Date.now()});
-      const novo = {...salvo, mensagens};
-      await gravarJsonLivro(id, 'tutor.json', novo);
-      const estado = estadoTutorLivro(novo);
-      emitirTutorLivro(id, estado);
-      return estado;
-    } catch (e) {
-      const estado = estadoTutorLivro({...salvo, mensagens}, false, String(e?.message || e));
-      emitirTutorLivro(id, estado);
-      return estado;
+  /** O turno da 1.5.3 (`tutor-host.cjs` `enviar`): pergunta, ponto lido e, com trecho, o texto e o recorte dele. */
+  async function turnoTutor(id, payload) {
+    const recusar = () => { throw new Error('\u{E000}livros.tutor.erro'); };
+    const pergunta = typeof payload?.text === 'string' ? payload.text.trim() : '';
+    if (!pergunta || pergunta.length > deps.conversasLivro.limitePergunta) recusar();
+    const {indice, total, passos} = await prepararLivro(id);
+    const {leuAte} = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), total, passos);
+    const ponto = payload.ponto;
+    const pagina = Number.isSafeInteger(ponto?.pagina) ? ponto.pagina : 0;
+    const local = ajudantes.localDoLivro(indice.secoes, pagina || leuAte.pagina);
+    const idioma = deps.idiomaTutor?.() || 'pt-BR';
+    let contexto = textoLivro(idioma, 'contexto', {livro: indice.titulo, limite: leuAte.pagina, passo: leuAte.passo});
+    const images = [];
+    if (ponto) {
+      const blocos = indice.blocos.filter((b) => b.pagina === pagina && b.passo === ponto.passo);
+      if ((indice.paginasRespostas || []).includes(pagina) || (await livroLeituraTutor(id, pagina)).motivo || !blocos.length
+        || (pagina === leuAte.pagina && ponto.passo > leuAte.passo)
+        || typeof ponto.recorte !== 'string' || !/^data:image\/[^;,]+;base64,./.test(ponto.recorte)) recusar();
+      images.push({dataUrl: ponto.recorte});
+      contexto += `\n${textoLivro(idioma, 'trecho', {pagina, passo: ponto.passo, trecho: blocos.map((b) => b.texto).join('\n')})}`;
     }
+    return {text: ajudantes.turnoDoLivro(pergunta, local.capitulo, contexto, ponto || undefined), images};
   }
 
-  async function livrosTutorParar(id) {
-    await deps.pararTutor?.(id);
-    const salvo = await lerTutorLivro(id);
-    return estadoTutorLivro(salvo);
-  }
-
+  const livrosTutorEnviar = (id, payload) => deps.conversasLivro.enviar(id, () => turnoTutor(id, payload));
+  const livrosTutorParar = (id) => deps.conversasLivro.parar(id);
   async function livrosTutorSelecao(id, payload) {
     await prepararLivro(id);
-    const salvo = await lerTutorLivro(id);
-    const novo = {
-      ...salvo,
-      modelo: typeof payload?.modelo === 'string' ? payload.modelo : (typeof payload?.model === 'string' ? payload.model : salvo.modelo),
-      esforco: typeof payload?.esforco === 'string' ? payload.esforco : (typeof payload?.effort === 'string' ? payload.effort : salvo.esforco),
-    };
-    await gravarJsonLivro(id, 'tutor.json', novo);
-    return estadoTutorLivro(novo);
+    return deps.conversasLivro.selecionar(id, payload);
   }
 
   /* ---- importar (porta de livros-host.cjs `importarDe`/`confirmar`):
@@ -1111,9 +1053,7 @@ function criarMetodosLivros(deps) {
     livrosQuizDispensar,
     livrosProvaAbrir,
     livrosProvaConcluir,
-    /* O preload fiel chama `livrosTutorAbrir(id, options)`: sem este
-       ajuste, o `{fresh: true}` caía em `_leitura` e era ignorado. */
-    livrosTutorAbrir: (id, opcoes) => livrosTutorAbrir(id, null, opcoes),
+    livrosTutorAbrir,
     livrosTutorEnviar,
     livrosTutorParar,
     livrosTutorSelecao,
@@ -1143,7 +1083,7 @@ function criarMetodosLivros(deps) {
     void registrarChamada;
   }
 
-  return {metodos, registrar, lerIndiceBruto, prepararLivro, livroLeituraTutor};
+  return {metodos, registrar, lerIndiceBruto, prepararLivro, livroLeituraTutor, lerJsonLivro, gravarJsonLivro};
 }
 
 export {criarMetodosLivros, idDoArxiv};

@@ -23,3 +23,8 @@ Decidi estas sozinho na rodada 10. Estão em ordem do que mais aparece. Ao lado,
 - No escuro, a diferença entre o fundo e a folha é pequena. Fiz de propósito, para o PDF não gritar.
 - O desfoque do livro é bonito e caro. No modo Leves ele vira um véu liso.
 - O protótipo foi conferido no Chromium. No WebKit do porte em Tauri, ninguém viu ainda.
+
+## Consertos do tutor
+- **Simulado** abre na folha, em aba, como no protótipo; a 1.5.3 abria no app de PDF do sistema.
+- **Conversa do livro:** o texto aparece enquanto chega, como no chat; a 1.5.3 só mostrava a resposta pronta. Quando a resposta falha, a pergunta volta ao campo.
+- **Frases novas** (pt e en): a pergunta não chegou, o tutor não respondeu, modelo fora do ar e parar não funcionou.
