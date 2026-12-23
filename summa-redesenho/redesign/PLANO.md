@@ -196,29 +196,45 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 
 **Como repetir.** As duas versões são compiladas do mesmo jeito: `tauri build --no-bundle --features prova-medicao`, binário dentro de um `.app`. Depois, `summa-nativo/comum/pesado.sh node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral`. O roteiro roda dentro da página, igual nas três versões, sempre pelo `isolamento-captura.mjs` e com material inventado (80 mensagens, dois PDFs). A linha "condições" diz a carga e se o Mac foi usado no meio; essa rodada sai com erro e é descartada.
 
-**Condições.** Mac na tomada, tela de 1280 × 832, mesma janela (1192 × 763) para todas, versões alternadas. Mediana [mínimo–máximo].
+**Condições.** Mac na tomada, tela de 1280 × 832, mesma janela (1192 × 763) para todas, versões alternadas. Mediana [mínimo–máximo]. Conversa de 80 mensagens, salvo onde diz 300 (`MEDIR_TROCAS=150`).
 
-| O quê | Fase 2 (`5bdb46b0`) | Redesenho antes (`b1bc025b`) | Redesenho depois | Rodadas |
+| O quê | Fase 2 (`5bdb46b0`) | Redesenho antes (`b1bc025b`) | Redesenho depois (`06f8b79e`) | Rodadas |
 | --- | --- | --- | --- | --- |
-| Abertura até a conversa montada, ms | 1.451 [1.424–1.517] | 1.453 [1.438–1.471] | **1.207 [1.177–1.295]** | 10 |
-| Trocar de matéria e ver a conversa, ms | 563 [561–568] | 527 [524–537] | **253 [248–253]** | 4 |
-| Primeira subida, maior pulo, px | 300 | 280 | **4** | 4 |
-| Primeira subida, soma dos pulos, px | 9.370 | 8.818 | **140** | 4 |
-| Segunda subida, maior pulo, px | 17 | 4 | 4 | 4 |
-| Quadro da subida, p95, ms | 18 | 18 | 18 | 4 |
-| Digitar uma letra com a conversa longa, mediana / p95, ms | 1 / 3 | 1 / 3 | 1 / 3 | 4 |
-| CPU parada, 60 s, % de um núcleo | 0,57 [0,42–0,60] | 0,65 [0,58–0,72] | 0,57 [0,57–0,60] | 3 |
-| CPU parada, chat lateral solto, % | 5,1 [5,0–5,3] | 5,5 [5,3–5,7] | 5,3 [5,2–5,3] | 3 |
-| Memória, MB | 287 [282–374] | 271 [270–277] | 275 [271–278] | 3 |
-| Memória, chat lateral solto, MB | 442 [441–539] | 533 [447–537] | 544 [458–546] | 3 |
-| Abrir o Caderno / voltar, até tudo assentar, ms | 26 / 15 | não medido | 181 / 182 | 4 |
-| Abrir Livros / voltar, até tudo assentar, ms | 33 / 287 | não medido | 22 / 19 | 4 |
+| Abertura até a conversa montada, ms | 1.477 [1.460–1.559] | 1.457 [1.430–1.502] | **1.195 [1.165–1.240]** | 10 |
+| Abertura, 300 mensagens, ms | 1.597 [1.556–1.659] | 1.583 [1.503–1.617] | **1.318 [1.238–1.366]** | 4 |
+| Trocar de matéria e ver a conversa, ms | 562 [555–570] | 525 [474–533] | **251 [245–259]** | 4 |
+| Trocar de matéria, 300 mensagens, ms | 644 [641–647] | 622 [618–622] | **361 [355–364]** | 4 |
+| Primeira subida, maior pulo, px | 300 | 280 | **0** | 4 |
+| Primeira subida, 300 mensagens, maior pulo, px | 313 | 280 | **0,9** | 4 |
+| Primeira subida, 300 mensagens, soma dos pulos, px | 22.839 | 22.349 | **60** | 4 |
+| Segunda subida, maior pulo, px | 17 | 4 | **0** | 4 |
+| Quadros acima de 25 ms na primeira subida, 80 / 300 mensagens | 1,5 / 7,5 | 0,5 / 1 | 0 / 1 | 4 |
+| Digitar uma letra, mediana / p95, ms | 1 / 3 | 1 / 3 | 1 / 3 | 4 |
+| PDF à vista em branco, por ida ou volta do Caderno, ms | 0 | 35 | **0** | 4 |
+| PDF à vista em branco, por ida ou volta do Plano, ms | 0 | 35 | **0** | 4 |
+| Caderno, ir / voltar, até tudo assentar, ms | 26 / 17 | 180 / 179 | 180 / 178 | 4 |
+| Plano, ir / voltar, até tudo assentar, ms | 136 / 9 | 177 / 177 | 177 / 179 | 4 |
+| Livros, ir / voltar, até tudo assentar, ms | 38 / 270 | 22 / 20 | 22 / 19 | 4 |
+| CPU parada, 60 s, % de um núcleo | 0,67 [0,58–0,70] | 0,60 [0,52–0,77] | 0,60 [0,43–0,95] | 3 |
+| CPU parada, chat lateral solto, % | 4,7 [3,9–5,1] | 5,3 [4,7–5,4] | 5,4 [5,3–5,4] | 3 |
+| CPU parada, janela coberta, % | 0,17 [0,13–0,18] | 0,22 [0,22–0,23] | 0,32 [0,18–0,35] | 3 |
+| CPU parada, livro aberto, % | 0,47 [0,35–0,47] | 0,28 [0,28–0,30] | 0,28 [0,25–0,30] | 3 |
+| Memória, conversa e dois PDFs, MB | 287 [287–385] | 270 [268–272] | 276 [275–277] | 3 |
+| Memória, chat lateral solto, MB | 529 [444–531] | 447 [443–533] | 542 [449–547] | 3 |
+| Memória, livro aberto, MB | 215 [215–216] | 226 [226–230] | 230 [230–231] | 3 |
 
-A primeira linha de base usou a janela da semente (1440 px): a fase 2 abria maior que a tela e o redesenho a encolhia para caber. A comparação foi refeita com a mesma janela; a tabela é a refeita. O `strobe run` mediu a abertura uma vez (fase 2 contra redesenho antes, 8 pares) e deu diferença de 2%, no limite do ruído; as outras cenas usam o revezamento próprio, com menos aberturas do app. O alvo nativo do Strobe não foi usado: ele cria a própria pasta de usuário e pede Acessibilidade.
+- **Memória com o chat solto** cai ora perto de 445, ora de 535 MB, nas três versões: a mediana de três rodadas não diz qual é maior.
+- **Memória parada:** o depois gasta uns 5 MB a mais que o antes na conversa. As alturas conhecidas custam isso, e continua abaixo da fase 2.
+- **Janela coberta:** as faixas do antes e do depois se cruzam; a diferença é de 0,1% de um núcleo.
+- **Plano** é um quadro sobre a tela na fase 2 e uma aba no redesenho: os tempos não medem a mesma coisa.
+- **Primeira ida a Livros** (fora da tabela) deu 25 ms antes e 130 ms depois na contagem. A tela aparece em ~20 ms nos dois; o que cai em 130 ms é o ponto de estado do tutor, que se atualiza sozinho.
+- A fase 2 abria a janela maior que a tela; por isso a janela é fixa. O `strobe run` mediu a abertura uma vez (8 pares, 2% entre fase 2 e redesenho antes); o resto usa o revezamento próprio, com menos aberturas. O alvo nativo do Strobe não foi usado: cria a própria pasta de usuário e pede Acessibilidade.
 
 **O que entrou**
 
 - `9f259d32`, pulo na primeira subida: o WebKit trocava os 160 px reservados pela altura real no meio da rolagem. As alturas agora são conhecidas antes, com a conversa parada.
+- `5270da94`, a parte antiga da conversa longa: a altura que muda perto da tela volta ao `scrollTop` antes da pintura. A primeira versão atrasava a abertura em ~70 ms e foi restrita.
+- `06f8b79e`, PDF ao lado do Caderno e do Plano: a folha antiga fica no lugar até a nova ficar pronta.
 - `c0ea1630`, abertura e troca de matéria: os 250 ms de folga das ferramentas do tutor saíram da abertura da conversa e ficaram só antes do envio da pergunta.
 
 **Olhado e descartado**
@@ -227,9 +243,5 @@ A primeira linha de base usou a janela da semente (1440 px): a fase 2 abria maio
 - **Montagem da conversa (~150 ms):** o cache da 1.5.3 já pula Markdown e KaTeX a partir da segunda volta. Nada a consertar.
 - **Antes de a página existir (~420 ms):** quase tudo é o macOS criando a janela e o WebKit.
 
-**Visto e não mexido**
-
-- **Caderno:** ele aparece em ~15 ms. O resto é o PDF ao lado, que passa de 251 para 261 px e se redesenha, na ida e na volta. Igualar as larguras muda o desenho.
-
-**Não medido:** janela coberta, livro aberto e troca para o Plano. Rolagem com o trackpad de verdade: o roteiro move a conversa por código.
+**Não medido:** rolagem com o trackpad de verdade; o roteiro move a conversa por código.
 
