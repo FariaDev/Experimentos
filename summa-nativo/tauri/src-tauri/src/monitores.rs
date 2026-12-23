@@ -7,7 +7,7 @@
 //! `display-metrics-changed`) e o adaptador para as janelas do Tauri.
 
 use crate::geometria::{self, AreaUtil, Limites};
-use crate::janela::{EstadoMini, ROTULO_LATERAL, ROTULO_PRINCIPAL};
+use crate::janela::{EstadoEncaixe, EstadoMini, ROTULO_LATERAL, ROTULO_PRINCIPAL};
 use tauri::{AppHandle, Manager};
 
 /// O que o reconciliador precisa do sistema (telas e janelas): o mesmo
@@ -22,6 +22,10 @@ pub trait SuperficieMonitor {
     fn mini_ligado(&self, rotulo: &str) -> bool;
     /// O tamanho do mini antes da mudança de telas; `None` = desconhecido.
     fn tamanho_do_mini(&self, rotulo: &str) -> Option<(f64, f64)>;
+    /// Os limites da Mesa antes da mudança e o encaixe em vigor.
+    fn encaixe(&self) -> (Option<Limites>, Option<(Limites, Limites)>);
+    /// Guarda o que a pessoa tinha, para quando a tela maior voltar.
+    fn lembrar_encaixe(&mut self, aplicado: Limites, guardado: Option<Limites>);
     /// Os limites lógicos atuais da janela (o `getBounds()`; `None` = ilegível).
     fn limites(&self, rotulo: &str) -> Option<Limites>;
     /// Aplica os limites (o `setBounds` fiel).
@@ -42,7 +46,11 @@ pub fn reconciliar_evento<S: SuperficieMonitor + ?Sized>(superficie: &mut S) -> 
         let novos = if mini {
             geometria::resgatar_mini_com_tamanho(atuais, superficie.tamanho_do_mini(ROTULO_PRINCIPAL), &areas, primaria)
         } else {
-            geometria::resgatar_normal_runtime(false, atuais, &areas, primaria)
+            let (antes, ajuste) = superficie.encaixe();
+            geometria::encaixar_mesa(atuais, antes, ajuste, &areas, primaria).map(|(alvo, guardado)| {
+                superficie.lembrar_encaixe(alvo, guardado);
+                alvo
+            })
         };
         if let Some(limites) = novos {
             superficie.aplicar(ROTULO_PRINCIPAL, limites);
@@ -180,6 +188,18 @@ impl SuperficieMonitor for SuperficieTauri<'_> {
         self.app.try_state::<std::sync::Arc<EstadoMini>>()?.tamanho_valendo(rotulo)
     }
 
+    fn encaixe(&self) -> (Option<Limites>, Option<(Limites, Limites)>) {
+        self.app
+            .try_state::<EstadoEncaixe>()
+            .map_or((None, None), |estado| (estado.antes(), estado.ajuste()))
+    }
+
+    fn lembrar_encaixe(&mut self, aplicado: Limites, guardado: Option<Limites>) {
+        if let Some(estado) = self.app.try_state::<EstadoEncaixe>() {
+            estado.lembrar(aplicado, guardado);
+        }
+    }
+
     fn limites(&self, rotulo: &str) -> Option<Limites> {
         let janela = self.app.get_webview_window(rotulo)?;
         if rotulo == ROTULO_LATERAL {
@@ -218,19 +238,14 @@ pub(crate) fn reconciliar_no_evento(app: &AppHandle) {
 fn agendar_reconciliacao(app: &AppHandle) {
     let app_evento = app.clone();
     let _ = app.run_on_main_thread(move || reconciliar_no_evento(&app_evento));
-    /* O macOS pode devolver a janela ao quadro antigo depois do aviso: com o
-       mini ligado, confere outra vez quando as telas assentam. */
-    let mini = app
-        .try_state::<std::sync::Arc<EstadoMini>>()
-        .is_some_and(|estado| estado.ligado(ROTULO_PRINCIPAL));
-    if mini {
-        let app = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(700));
-            let app_depois = app.clone();
-            let _ = app.run_on_main_thread(move || reconciliar_no_evento(&app_depois));
-        });
-    }
+    /* O macOS pode mexer na janela depois do aviso: confere outra vez quando
+       as telas assentam. */
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        let app_depois = app.clone();
+        let _ = app.run_on_main_thread(move || reconciliar_no_evento(&app_depois));
+    });
 }
 
 /// Liga a escuta de eventos de tela do SO (equivalente aos eventos `screen`
@@ -394,6 +409,8 @@ mod testes {
         janelas: HashMap<String, Option<Limites>>,
         mini: HashSet<String>,
         tamanho: Option<(f64, f64)>,
+        antes: Option<Limites>,
+        ajuste: Option<(Limites, Limites)>,
         aplicadas: Vec<(String, Limites)>,
         resgates_normais: Vec<Limites>,
     }
@@ -406,6 +423,8 @@ mod testes {
                 janelas: HashMap::new(),
                 mini: HashSet::new(),
                 tamanho: None,
+                antes: None,
+                ajuste: None,
                 aplicadas: Vec::new(),
                 resgates_normais: Vec::new(),
             }
@@ -436,6 +455,12 @@ mod testes {
         }
         fn tamanho_do_mini(&self, _rotulo: &str) -> Option<(f64, f64)> {
             self.tamanho
+        }
+        fn encaixe(&self) -> (Option<Limites>, Option<(Limites, Limites)>) {
+            (self.antes, self.ajuste)
+        }
+        fn lembrar_encaixe(&mut self, aplicado: Limites, guardado: Option<Limites>) {
+            self.ajuste = guardado.map(|g| (aplicado, g));
         }
         fn limites(&self, rotulo: &str) -> Option<Limites> {
             self.janelas.get(rotulo).copied().flatten()
@@ -517,6 +542,38 @@ mod testes {
             vec![(ROTULO_PRINCIPAL.to_string(), lim(1544.0, 544.0, 360.0, 480.0))]
         );
         assert!(sup.resgates_normais.is_empty(), "o resgate da Mesa não roda com o mini ligado");
+    }
+
+    #[test]
+    fn mesa_maior_que_a_tela_que_sobrou_cabe_nela_e_volta_com_a_tela_grande() {
+        let interna = area(0.0, 25.0, 1280.0, 775.0);
+        let tv = area(1280.0, 0.0, 1920.0, 1080.0);
+        let na_tv = lim(1400.0, 60.0, 1440.0, 900.0);
+        let mut sup = SuperficieFake::nova(vec![interna], Some(interna))
+            /* O macOS já empurrou a janela para a tela que ficou. */
+            .com(ROTULO_PRINCIPAL, Some(lim(-160.0, 29.0, 1440.0, 900.0)));
+        sup.antes = Some(na_tv);
+        assert!(reconciliar_evento(&mut sup));
+        let encaixada = lim(20.0, 45.0, 1240.0, 735.0);
+        assert_eq!(sup.limites(ROTULO_PRINCIPAL), Some(encaixada));
+        assert_eq!(sup.ajuste, Some((encaixada, na_tv)));
+        sup.antes = Some(encaixada);
+        assert!(!reconciliar_evento(&mut sup), "a segunda conferência não mexe");
+        sup.mudar_displays(vec![interna, tv], Some(interna));
+        assert!(reconciliar_evento(&mut sup));
+        assert_eq!(sup.limites(ROTULO_PRINCIPAL), Some(na_tv));
+        assert_eq!(sup.ajuste, None);
+    }
+
+    #[test]
+    fn mesa_que_a_pessoa_redimensionou_depois_do_encaixe_nao_salta() {
+        let interna = area(0.0, 25.0, 1280.0, 775.0);
+        let tv = area(1280.0, 0.0, 1920.0, 1080.0);
+        let dela = lim(100.0, 60.0, 900.0, 700.0);
+        let mut sup = SuperficieFake::nova(vec![interna, tv], Some(interna)).com(ROTULO_PRINCIPAL, Some(dela));
+        sup.antes = Some(dela);
+        sup.ajuste = Some((lim(20.0, 45.0, 1240.0, 735.0), lim(1400.0, 60.0, 1440.0, 900.0)));
+        assert!(!reconciliar_evento(&mut sup));
     }
 
     #[test]

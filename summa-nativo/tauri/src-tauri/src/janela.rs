@@ -803,36 +803,84 @@ pub(crate) struct AntesMini {
     sempre_topo: bool,
 }
 
-/// Tempo para um tamanho novo do mini valer: o que muda junto com as telas
+/// Tempo para uma medida nova da janela valer: o que muda junto com as telas
 /// chega um instante antes do aviso e não pode passar por escolha da pessoa.
 const ASSENTA: Duration = Duration::from_secs(2);
 
-/// O tamanho do mini que está valendo e o que acabou de aparecer.
-#[derive(Default)]
-struct TamanhoMini {
-    firme: Option<(f64, f64)>,
-    novo: Option<((f64, f64), Instant)>,
+/// A medida que está valendo e a que acabou de aparecer.
+struct Assentada<T> {
+    firme: Option<T>,
+    nova: Option<(T, Instant)>,
 }
 
-impl TamanhoMini {
+impl<T> Default for Assentada<T> {
+    fn default() -> Self {
+        Self { firme: None, nova: None }
+    }
+}
+
+impl<T: Copy + PartialEq> Assentada<T> {
     fn firmar(&mut self, agora: Instant) {
-        if let Some((tamanho, desde)) = self.novo {
+        if let Some((medida, desde)) = self.nova {
             if self.firme.is_none() || agora.duration_since(desde) >= ASSENTA {
-                self.firme = Some(tamanho);
-                self.novo = None;
+                self.firme = Some(medida);
+                self.nova = None;
             }
         }
     }
 
-    fn notar(&mut self, tamanho: (f64, f64), agora: Instant) {
+    fn notar(&mut self, medida: T, agora: Instant) {
         self.firmar(agora);
-        self.novo = (self.firme != Some(tamanho)).then_some((tamanho, agora));
+        self.nova = (self.firme != Some(medida)).then_some((medida, agora));
         self.firmar(agora);
     }
 
-    fn valendo(&mut self, agora: Instant) -> Option<(f64, f64)> {
+    fn valendo(&mut self, agora: Instant) -> Option<T> {
         self.firmar(agora);
         self.firme
+    }
+}
+
+/// O encaixe da Mesa numa tela menor que ela: os limites que a pessoa tinha
+/// ficam guardados, inclusive em disco, até a tela maior voltar ou ela mexer
+/// na janela.
+#[derive(Default)]
+pub struct EstadoEncaixe(Mutex<Encaixe>);
+
+#[derive(Default)]
+struct Encaixe {
+    limites: Assentada<geometria::Limites>,
+    /// (o que foi aplicado, o que a pessoa tinha).
+    ajuste: Option<(geometria::Limites, geometria::Limites)>,
+}
+
+impl EstadoEncaixe {
+    fn dados(&self) -> std::sync::MutexGuard<'_, Encaixe> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn notar(&self, limites: geometria::Limites) {
+        self.dados().limites.notar(limites, Instant::now());
+    }
+
+    pub fn antes(&self) -> Option<geometria::Limites> {
+        self.dados().limites.valendo(Instant::now())
+    }
+
+    pub fn ajuste(&self) -> Option<(geometria::Limites, geometria::Limites)> {
+        self.dados().ajuste
+    }
+
+    pub fn lembrar(&self, aplicado: geometria::Limites, guardado: Option<geometria::Limites>) {
+        self.dados().ajuste = guardado.map(|g| (aplicado, g));
+    }
+
+    /// O que salvar em disco: com o encaixe intacto, os limites da pessoa.
+    pub fn para_salvar(&self, atuais: geometria::Limites) -> geometria::Limites {
+        match self.dados().ajuste {
+            Some((aplicado, guardado)) if geometria::quase_iguais(aplicado, atuais) => guardado,
+            _ => atuais,
+        }
     }
 }
 
@@ -843,7 +891,7 @@ pub struct EstadoMini {
     ultimo_lembrete: Mutex<HashMap<String, Instant>>,
     /// Altura de antes de recolher a conversa, por janela.
     aberta: Mutex<HashMap<String, f64>>,
-    tamanho: Mutex<HashMap<String, TamanhoMini>>,
+    tamanho: Mutex<HashMap<String, Assentada<(f64, f64)>>>,
 }
 
 impl EstadoMini {
@@ -870,7 +918,7 @@ impl EstadoMini {
         self.tamanho
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(rotulo.to_string(), TamanhoMini { firme: Some(tamanho), novo: None });
+            .insert(rotulo.to_string(), Assentada { firme: Some(tamanho), nova: None });
     }
 
     /// Os bounds normais fotografados, quando o mini está ligado: é o
@@ -1112,7 +1160,9 @@ fn entrar_no_mini(
             format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} em tela cheia; esperado sair da tela cheia: {e}")
         })?;
     }
-    if maximizada {
+    /* No macOS sair do ampliado é uma animação que termina depois e desfaz o
+       tamanho do mini; mudar o tamanho já basta para deixar de ser ampliada. */
+    if maximizada && !cfg!(target_os = "macos") {
         alvo.unmaximize().map_err(|e| {
             format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} maximizada; esperado desmaximizar: {e}")
         })?;
@@ -1156,6 +1206,15 @@ fn entrar_no_mini(
     alvo.set_always_on_top(topo).map_err(|e| {
         format!("casca_mini_modo: recebido pedido de ligar na janela {rotulo} com sempre-no-topo={topo}; esperado topo aceito: {e}")
     })?;
+    /* A foto é a da pessoa: ampliada, vale o último tamanho normal; encaixada
+       numa tela menor, o que ela tinha antes. */
+    let bounds = if maximizada && cfg!(target_os = "macos") {
+        geometria::ler_guardados(&crate::dir_casca()).unwrap_or(bounds)
+    } else if rotulo == ROTULO_PRINCIPAL {
+        app.try_state::<EstadoEncaixe>().map_or(bounds, |encaixe| encaixe.para_salvar(bounds))
+    } else {
+        bounds
+    };
     estado
         .antes
         .lock()
@@ -1191,7 +1250,11 @@ fn sair_do_mini(
     let _ = estado.lembrar_bounds(alvo, dir);
     estado.aberta.lock().unwrap_or_else(|e| e.into_inner()).remove(rotulo);
     let (areas, primaria) = areas_e_primaria(app);
-    let restaurados = geometria::resgatar_normais(antes.bounds, &areas, primaria);
+    let restaurados = geometria::caber_na_tela(geometria::resgatar_normais(antes.bounds, &areas, primaria), &areas);
+    if let Some(encaixe) = app.try_state::<EstadoEncaixe>().filter(|_| rotulo == ROTULO_PRINCIPAL) {
+        let mudou = !geometria::quase_iguais(restaurados, antes.bounds);
+        encaixe.lembrar(restaurados, mudou.then_some(antes.bounds));
+    }
     let escala = alvo.scale_factor().unwrap_or(1.0);
     alvo.set_always_on_top(antes.sempre_topo).map_err(|e| {
         format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo}; esperado restaurar sempre-no-topo={}: {e}", antes.sempre_topo)
@@ -3192,7 +3255,7 @@ mod testes_tamanho_mini {
     #[test]
     fn tamanho_que_chega_com_a_mudanca_de_telas_nao_passa_por_escolha() {
         let inicio = Instant::now();
-        let mut mini = TamanhoMini { firme: Some((360.0, 480.0)), novo: None };
+        let mut mini = Assentada { firme: Some((360.0, 480.0)), nova: None };
         mini.notar((1100.0, 700.0), inicio);
         assert_eq!(mini.valendo(inicio + Duration::from_millis(600)), Some((360.0, 480.0)));
         /* Reaplicado o certo, o errado não fica esperando a vez. */
@@ -3203,7 +3266,7 @@ mod testes_tamanho_mini {
     #[test]
     fn tamanho_que_a_pessoa_deu_passa_a_valer() {
         let inicio = Instant::now();
-        let mut mini = TamanhoMini { firme: Some((360.0, 480.0)), novo: None };
+        let mut mini = Assentada { firme: Some((360.0, 480.0)), nova: None };
         mini.notar((420.0, 560.0), inicio);
         assert_eq!(mini.valendo(inicio + ASSENTA), Some((420.0, 560.0)));
     }

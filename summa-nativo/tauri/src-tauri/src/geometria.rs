@@ -559,25 +559,67 @@ pub fn titulo_lateral_visivel(bounds: Limites, area: AreaUtil) -> bool {
     bounds.y >= area.y && bounds.y < area.y + area.height && horizontal >= visivel_largura
 }
 
-/// Reação da janela principal ao evento de monitor (o `keepWindowOnDisplays`
-/// fiel, `desk/window-display-host.cjs:45-66`, com o `skip` de
-/// `desk/main.cjs:182`): com o mini ligado não mexe; bounds fora de toda tela
-/// voltam à primária pelo `colocar`; visível em alguma tela fica.
-pub fn resgatar_normal_runtime(
-    mini_ligado: bool,
-    bounds: Option<Limites>,
+/// Os mesmos limites a menos de um pixel, para comparar com o que o SO aplicou.
+pub fn quase_iguais(a: Limites, b: Limites) -> bool {
+    (a.x - b.x).abs() <= 1.0
+        && (a.y - b.y).abs() <= 1.0
+        && (a.width - b.width).abs() <= 1.0
+        && (a.height - b.height).abs() <= 1.0
+}
+
+/// Um eixo da janela dentro do da tela. O que não cabe fica com a folga de 20 px
+/// do `colocar`: preenchendo a tela toda, o macOS a trataria como ampliada.
+fn encaixar_eixo(inicio: f64, tamanho: f64, tela: f64, espaco: f64, minimo: f64) -> (f64, f64) {
+    if tamanho > espaco {
+        return (tela + 20.0, (espaco - 40.0).max(minimo));
+    }
+    (inicio.min(tela + espaco - tamanho).max(tela), tamanho)
+}
+
+/// Encolhe e puxa para dentro a janela maior que a tela em que está; a que
+/// cabe não muda, mesmo que a pessoa a tenha deixado com uma parte para fora.
+pub fn caber_na_tela(limites: Limites, areas: &[AreaUtil]) -> Limites {
+    let Some(area) = maior_interseccao(limites, areas) else { return limites };
+    let cabe = |l: Limites| l.width <= area.width + 1.0 && l.height <= area.height + 1.0;
+    if cabe(limites) {
+        return limites;
+    }
+    let (x, width) = encaixar_eixo(limites.x, limites.width, area.x, area.width, 720.0);
+    let (y, height) = encaixar_eixo(limites.y, limites.height, area.y, area.height, 650.0);
+    Limites { x, y, width, height }
+}
+
+/// A Mesa quando as telas mudam. `antes` são os limites de antes da mudança
+/// (o SO já pode ter empurrado a janela) e `ajuste`, o encaixe em vigor:
+/// (o que foi aplicado, o que a pessoa tinha). Devolve o que aplicar e os
+/// limites a guardar para quando a tela maior voltar.
+pub fn encaixar_mesa(
+    atuais: Option<Limites>,
+    antes: Option<Limites>,
+    ajuste: Option<(Limites, Limites)>,
     areas: &[AreaUtil],
     primaria: Option<AreaUtil>,
-) -> Option<Limites> {
-    if mini_ligado {
+) -> Option<(Limites, Option<Limites>)> {
+    let atuais = atuais?;
+    primaria?;
+    let visivel = |l: Limites| areas.iter().any(|a| titulo_visivel(l, *a));
+    /* A tela que a pessoa usava voltou: a janela volta a ser a dela. */
+    if let Some((aplicado, guardado)) = ajuste {
+        let intacta = quase_iguais(atuais, aplicado) || antes.is_some_and(|a| quase_iguais(a, aplicado));
+        if intacta && visivel(guardado) && quase_iguais(caber_na_tela(guardado, areas), guardado) {
+            return (!quase_iguais(atuais, guardado)).then_some((guardado, None));
+        }
+    }
+    let alvo = caber_na_tela(resgatar_normais(atuais, areas, primaria), areas);
+    if quase_iguais(alvo, atuais) {
         return None;
     }
-    let bounds = bounds?;
-    let area = primaria?;
-    if areas.iter().any(|a| titulo_visivel(bounds, *a)) {
-        return None;
-    }
-    Some(colocar(&[area], Some(bounds)))
+    let guardado = match ajuste {
+        Some((aplicado, guardado)) if antes.is_some_and(|a| quase_iguais(a, aplicado)) => guardado,
+        _ => antes.unwrap_or(atuais),
+    };
+    let encolheu = alvo.width < guardado.width - 1.0 || alvo.height < guardado.height - 1.0;
+    Some((alvo, encolheu.then_some(guardado)))
 }
 
 /// Reação do modo mini ao evento de monitor (`desk/mini-mode-host.cjs:210-216`):

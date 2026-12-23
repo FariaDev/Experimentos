@@ -1342,7 +1342,7 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
     let atuais = if transiente {
         None
     } else {
-        limites_logicos_da_janela(&janela)
+        limites_logicos_da_janela(&janela).map(|atuais| limites_da_pessoa(app, atuais))
     };
     let espelho = if transiente {
         geometria::ler_guardados(&dir_casca())
@@ -1350,6 +1350,13 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
         None
     };
     geometria::bounds_para_salvar(transiente, mini_normais, atuais, espelho)
+}
+
+/// Os limites a guardar: com a Mesa encolhida para caber numa tela menor, os
+/// que ela tinha antes (`janela::EstadoEncaixe`).
+fn limites_da_pessoa(app: &tauri::AppHandle, atuais: geometria::Limites) -> geometria::Limites {
+    use tauri::Manager;
+    app.try_state::<janela::EstadoEncaixe>().map_or(atuais, |encaixe| encaixe.para_salvar(atuais))
 }
 
 /// A altura física que a moldura soma ao conteúdo nesta janela:
@@ -1883,7 +1890,12 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
         },
     };
     let indice = geometria::indice_alvo(&fichas);
-    let posto = geometria::colocar_com_fichas(&fichas, guardados);
+    let pedido = geometria::colocar_com_fichas(&fichas, guardados);
+    let areas: Vec<_> = fichas.iter().map(|f| f.area).collect();
+    let posto = geometria::caber_na_tela(pedido, &areas);
+    if let Some(encaixe) = tauri::Manager::try_state::<janela::EstadoEncaixe>(&janela) {
+        encaixe.lembrar(posto, (!geometria::quase_iguais(posto, pedido)).then_some(pedido));
+    }
     /* O físico sai pela escala do monitor alvo, não pela da janela
        (que nasce na primária): com escalas diferentes entre telas, a
        da janela dobraria posição e tamanho no alvo. */
@@ -1937,6 +1949,11 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
         return;
     }
     let Some(atuais) = limites_logicos_da_janela(janela) else { return };
+    let app = tauri::Manager::app_handle(janela);
+    if let Some(encaixe) = tauri::Manager::try_state::<janela::EstadoEncaixe>(app).filter(|_| janela.label() == "principal") {
+        encaixe.notar(atuais);
+    }
+    let atuais = limites_da_pessoa(app, atuais);
     let dir = dir_casca();
     if geometria::ler_guardados(&dir).is_none_or(|g| {
         (g.x - atuais.x).abs() > 0.5
@@ -2433,6 +2450,7 @@ pub fn run() {
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
         .manage(std::sync::Arc::new(janela::EstadoMini::novo()))
+        .manage(janela::EstadoEncaixe::default())
         .manage(EstadoAtualizador(std::sync::Arc::new(Mutex::new(
             InternoAtualizador::default(),
         ))))

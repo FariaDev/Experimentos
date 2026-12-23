@@ -193,6 +193,10 @@ fn resgate_em_runtime_so_age_quando_a_barra_some_de_toda_tela() {
 }
 
 
+fn mesa_no_evento(atuais: Option<Limites>, areas: &[AreaUtil], primaria: Option<AreaUtil>) -> Option<Limites> {
+    encaixar_mesa(atuais, None, None, areas, primaria).map(|(alvo, _)| alvo)
+}
+
 #[test]
 fn resgate_normal_em_runtime_volta_a_primaria_so_quando_a_barra_some() {
     let interna = interna(true).area;
@@ -200,36 +204,32 @@ fn resgate_normal_em_runtime_volta_a_primaria_so_quando_a_barra_some() {
     let no_externo = lim(-1900.0, -272.0, 1500.0, 900.0);
     // Visível no externo: display-metrics-changed não arrasta a janela.
     assert_eq!(
-        resgatar_normal_runtime(false, Some(no_externo), &[interna, externa], Some(interna)),
+        mesa_no_evento(Some(no_externo), &[interna, externa], Some(interna)),
         None
     );
     // display-removed com a janela no externo: cai no fallback da primária.
     assert_eq!(
-        resgatar_normal_runtime(false, Some(no_externo), &[interna], Some(interna)),
+        mesa_no_evento(Some(no_externo), &[interna], Some(interna)),
         Some(lim(20.0, 20.0, 1500.0, 900.0))
     );
     // Área útil encolhida: o tamanho adapta à área nova (teste fiel de metrics-changed).
     let encolhida = AreaUtil { x: 0.0, y: 0.0, width: 1600.0, height: 900.0 };
     assert_eq!(
-        resgatar_normal_runtime(false, Some(lim(1500.0, 0.0, 1000.0, 900.0)), &[encolhida], Some(encolhida)),
+        mesa_no_evento(Some(lim(1500.0, 0.0, 1000.0, 900.0)), &[encolhida], Some(encolhida)),
         Some(lim(20.0, 20.0, 1000.0, 860.0))
     );
     // Mudança de escala/DPI: a mesma tela física vira 1280×832 lógicos e a janela fica sem metade da barra.
     let dpi_reduzido = AreaUtil { x: 0.0, y: 0.0, width: 1280.0, height: 832.0 };
     assert_eq!(
-        resgatar_normal_runtime(false, Some(lim(900.0, 100.0, 900.0, 650.0)), &[dpi_reduzido], Some(dpi_reduzido)),
+        mesa_no_evento(Some(lim(900.0, 100.0, 900.0, 650.0)), &[dpi_reduzido], Some(dpi_reduzido)),
         Some(lim(20.0, 20.0, 900.0, 650.0))
     );
-    // Visível: não mexe; com o mini ligado o resgate normal pula (quem cuida é o mini).
+    // Visível: não mexe.
     let visivel = lim(120.0, 80.0, 1600.0, 1020.0);
-    assert_eq!(resgatar_normal_runtime(false, Some(visivel), &[interna], Some(interna)), None);
-    assert_eq!(
-        resgatar_normal_runtime(true, Some(lim(9000.0, 9000.0, 360.0, 480.0)), &[interna], Some(interna)),
-        None
-    );
+    assert_eq!(mesa_no_evento(Some(visivel), &[interna], Some(interna)), None);
     // Sem bounds ou sem primária: nada a fazer.
-    assert_eq!(resgatar_normal_runtime(false, None, &[interna], Some(interna)), None);
-    assert_eq!(resgatar_normal_runtime(false, Some(no_externo), &[interna], None), None);
+    assert_eq!(mesa_no_evento(None, &[interna], Some(interna)), None);
+    assert_eq!(mesa_no_evento(Some(no_externo), &[interna], None), None);
 }
 
 #[test]
