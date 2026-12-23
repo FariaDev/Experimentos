@@ -194,7 +194,7 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 
 ## Medição de desempenho (23/12/2026)
 
-**Como repetir.** As duas versões são compiladas do mesmo jeito: `tauri build --no-bundle --features prova-medicao`, binário dentro de um `.app`. Depois, `summa-nativo/comum/pesado.sh node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral`. O roteiro roda dentro da página, igual nas três versões, sempre pelo `isolamento-captura.mjs` e com material inventado (80 mensagens, dois PDFs). A linha "condições" diz a carga e se o Mac foi usado no meio; essa rodada sai com erro e é descartada.
+**Como repetir.** As duas versões são compiladas do mesmo jeito: `tauri build --no-bundle --features prova-medicao`, binário dentro de um `.app`. Depois, `summa-nativo/comum/pesado.sh node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral|parada-coberta|parada-livro`. O roteiro roda dentro da página, igual nas três versões, sempre pelo `isolamento-captura.mjs` e com material inventado (80 mensagens, dois PDFs). A linha "condições" diz a carga e se o Mac foi usado no meio; essa rodada sai com erro e é descartada.
 
 **Condições.** Mac na tomada, tela de 1280 × 832, mesma janela (1192 × 763) para todas, versões alternadas. Mediana [mínimo–máximo]. Conversa de 80 mensagens, salvo onde diz 300 (`MEDIR_TROCAS=150`).
 
@@ -210,10 +210,9 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 | Segunda subida, maior pulo, px | 17 | 4 | **0** | 4 |
 | Quadros acima de 25 ms na primeira subida, 80 / 300 mensagens | 1,5 / 7,5 | 0,5 / 1 | 0 / 1 | 4 |
 | Digitar uma letra, mediana / p95, ms | 1 / 3 | 1 / 3 | 1 / 3 | 4 |
-| PDF à vista em branco, por ida ou volta do Caderno, ms | 0 | 35 | **0** | 4 |
-| PDF à vista em branco, por ida ou volta do Plano, ms | 0 | 35 | **0** | 4 |
-| Caderno, ir / voltar, até tudo assentar, ms | 26 / 17 | 180 / 179 | 180 / 178 | 4 |
-| Plano, ir / voltar, até tudo assentar, ms | 136 / 9 | 177 / 177 | 177 / 179 | 4 |
+| Caderno, ir / voltar, até tudo assentar, ms | 26 / 17 | 179 / 180 | **27 / 20** * | 4 |
+| Plano, ir / voltar, até tudo assentar, ms | 136 / 9 | 178 / 178 | **19 / 19** * | 4 |
+| PDF em branco por passo do divisor / do zoom, ms | não medido | 34 / 37 ** | **0 / 0** * | 2 |
 | Livros, ir / voltar, até tudo assentar, ms | 38 / 270 | 22 / 20 | 22 / 19 | 4 |
 | CPU parada, 60 s, % de um núcleo | 0,67 [0,58–0,70] | 0,60 [0,52–0,77] | 0,60 [0,43–0,95] | 3 |
 | CPU parada, chat lateral solto, % | 4,7 [3,9–5,1] | 5,3 [4,7–5,4] | 5,4 [5,3–5,4] | 3 |
@@ -223,8 +222,10 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 | Memória, chat lateral solto, MB | 529 [444–531] | 447 [443–533] | 542 [449–547] | 3 |
 | Memória, livro aberto, MB | 215 [215–216] | 226 [226–230] | 230 [230–231] | 3 |
 
+\* Medido depois, no commit do divisor (a troca de aba foi repetida com as três versões; abertura e Livros ficaram iguais). As outras cenas são de `06f8b79e` e não passam por essa regra de CSS. \*\* Medido em `5270da94`, que tem o mesmo leitor de PDF do redesenho antes.
+
 - **Memória com o chat solto** cai ora perto de 445, ora de 535 MB, nas três versões: a mediana de três rodadas não diz qual é maior.
-- **Memória parada:** o depois gasta uns 5 MB a mais que o antes na conversa. As alturas conhecidas custam isso, e continua abaixo da fase 2.
+- **Memória parada:** o depois gasta uns 5 MB a mais que o antes na conversa. A causa não foi isolada (provável: as mensagens que o preparo das alturas monta). Continua abaixo da fase 2.
 - **Janela coberta:** as faixas do antes e do depois se cruzam; a diferença é de 0,1% de um núcleo.
 - **Plano** é um quadro sobre a tela na fase 2 e uma aba no redesenho: os tempos não medem a mesma coisa.
 - **Primeira ida a Livros** (fora da tabela) deu 25 ms antes e 130 ms depois na contagem. A tela aparece em ~20 ms nos dois; o que cai em 130 ms é o ponto de estado do tutor, que se atualiza sozinho.
@@ -234,7 +235,8 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 
 - `9f259d32`, pulo na primeira subida: o WebKit trocava os 160 px reservados pela altura real no meio da rolagem. As alturas agora são conhecidas antes, com a conversa parada.
 - `5270da94`, a parte antiga da conversa longa: a altura que muda perto da tela volta ao `scrollTop` antes da pintura. A primeira versão atrasava a abertura em ~70 ms e foi restrita.
-- `06f8b79e`, PDF ao lado do Caderno e do Plano: a folha antiga fica no lugar até a nova ficar pronta.
+- `06f8b79e`, divisor, zoom e tamanho da janela: a folha antiga do PDF fica no lugar até a nova ficar pronta.
+- Divisor entre os PDFs (`tabs.css`): saía do cálculo com o Caderno ou o Plano abertos, e o PDF escondido se redesenhava na ida e na volta. A primeira leitura, de que o PDF ficava ao lado do Caderno, estava errada: ele fica atrás.
 - `c0ea1630`, abertura e troca de matéria: os 250 ms de folga das ferramentas do tutor saíram da abertura da conversa e ficaram só antes do envio da pergunta.
 
 **Olhado e descartado**
