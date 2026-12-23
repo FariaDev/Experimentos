@@ -260,6 +260,9 @@ html.i18n-pending svg text{fill:transparent}
 :where(details[open])>:where(summary)::before{transform:rotate(45deg) translate(-2px,-1px)}
 body{margin:0;height:100vh;overflow:hidden;background:var(--bg)}
 ::selection{background:var(--selection)}
+/* Escondido é escondido, mesmo em quem tem `display` próprio. A saída animada
+   continua: transição de `display` vence `!important` (motion.css). */
+[hidden]{display:none!important}
 button,input,textarea,select{font:inherit;color:inherit}
 :where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),textarea,select){border:0;border-radius:var(--r-md);background:var(--field-fill);padding:10px 14px}
 /* Peças. Botão é pílula sem contorno, um degrau acima do fundo; quem mora em
