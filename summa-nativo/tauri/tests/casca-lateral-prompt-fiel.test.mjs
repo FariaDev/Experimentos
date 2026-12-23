@@ -44,10 +44,10 @@ test('instruções do lateral: mesmo montador openCodePrompt com sidechat:true (
   /** @type {Array<[string, any]>} */
   const chamadas = [];
   const montado = await montarInstrucoesTutor({
-    sidechat: true, tutorLanguage: 'follow', writingApp: '', courseId: 'curso-b1', courseDir: '', vaultPath: '',
+    sidechat: true, tutorLanguage: 'follow', writingApp: '', courseId: 'curso-b1',
     invoke: async (comando, args) => { chamadas.push([comando, args]); return PERFIL_FIEL; },
   });
-  assert.deepEqual(chamadas[0], ['casca_tutor_perfil', {courseId: 'curso-b1', courseDir: '', vaultPath: ''}]);
+  assert.deepEqual(chamadas[0], ['casca_tutor_perfil', {courseId: 'curso-b1'}]);
   assert.ok(montado.includes(`\n\n${PROMPT_LATERAL_FIEL}\n\nTUTOR.md\n${PERFIL_FIEL[0].text}`));
   assert.equal(montado.includes('Além do texto, você pode oferecer:'), false);
 });

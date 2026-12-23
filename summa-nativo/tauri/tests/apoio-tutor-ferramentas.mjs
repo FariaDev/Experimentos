@@ -250,6 +250,16 @@ export function getDocument({data}) {
   /** @type {any} */ (globalThis).document = {baseURI: `${pathToFileURL(TMP).href}/`, querySelector: () => null, querySelectorAll: () => []};
 }
 
+let turnosFeitos = 0;
+/** Envia pela conversa principal e espera o fim do turno; devolve o texto que foi ao servidor. */
+export async function perguntar(/** @type {any} */ desk, /** @type {any} */ carga) {
+  const antes = turnosFeitos;
+  const aceito = await desk.prompt({attemptId: `t${Date.now()}${Math.random()}`, ...carga});
+  await ate(() => turnosFeitos > antes, 'o fim do turno');
+  void aceito;
+  return String(envios().at(-1)?.body?.text || '');
+}
+
 /** Uma janela nova sobre o mesmo disco, como o app reaberto. O `desk` vem embrulhado: ele é um Proxy com `then`.
  * @returns {Promise<{desk: any}>} */
 export async function abrirApp(/** @type {string} */ vez = 'um') {
@@ -257,6 +267,7 @@ export async function abrirApp(/** @type {string} */ vez = 'um') {
   await import(`../casca-real/shim-boot.mjs?${vez}`);
   const {desk} = /** @type {any} */ (globalThis).window;
   await desk.init();
+  desk.onEvent((/** @type {any} */ evento) => { if (evento?.type === 'agent_settled') turnosFeitos += 1; });
   await desk.connect();
   instalarPdfjsFalso();
   return {desk};

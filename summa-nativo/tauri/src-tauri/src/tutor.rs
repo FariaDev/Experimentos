@@ -748,7 +748,17 @@ const TEMPLATE_LEARNER: &str = include_str!("../templates/LEARNER.md");
 #[derive(serde::Serialize)]
 pub struct ArquivoPerfil {
     pub name: String,
+    /// `course`, `vault` ou `default`: o painel Contexto mostra de onde veio.
+    pub origin: &'static str,
     pub text: String,
+}
+
+/// O contrato da matéria: só o id vem da página; a pasta dela e a do cofre saem
+/// da config do host, para a janela nunca escolher um arquivo.
+pub(crate) fn perfil_da_materia(dir: &Path, course_id: &str) -> Vec<ArquivoPerfil> {
+    let curso = crate::livre::pasta_do_curso_pelo_id(dir, course_id).unwrap_or_default();
+    let vault = crate::config::vault_path_do_dir(&dir.to_string_lossy()).unwrap_or_default();
+    resolver_perfil_tutor(course_id, &curso, &vault)
 }
 
 /// Resolve o perfil: `curso_dir` e `vault` vazios são ignorados, como no fiel.
@@ -760,18 +770,21 @@ pub fn resolver_perfil_tutor(course_id: &str, curso_dir: &str, vault: &str) -> V
     for nome in ARQUIVOS_DO_CONTRATO {
         let template = if nome == "TUTOR.md" { TEMPLATE_TUTOR } else { TEMPLATE_LEARNER };
         let mut escolhido: Option<Option<String>> = None;
-        for dir in [curso_dir, vault] {
+        let mut origin = "default";
+        for (origem, dir) in [("course", curso_dir), ("vault", vault)] {
             if dir.is_empty() {
                 continue;
             }
             let caminho = std::path::Path::new(dir).join(nome);
-            if caminho.is_file() {
-                let tamanho = std::fs::metadata(&caminho).map(|m| m.len()).unwrap_or(u64::MAX);
-                escolhido = Some(if tamanho > MAX_BYTES_CONTRATO {
+            if let Ok(meta) = std::fs::metadata(&caminho) {
+                /* Texto fora do UTF-8 entra com o sinal de troca, como no
+                   `readFileSync(…, 'utf8')`; sumir com ele calaria o contrato. */
+                escolhido = Some(if !meta.is_file() || meta.len() > MAX_BYTES_CONTRATO {
                     None
                 } else {
-                    std::fs::read_to_string(&caminho).ok()
+                    std::fs::read(&caminho).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
                 });
+                origin = origem;
                 break;
             }
         }
@@ -780,7 +793,7 @@ pub fn resolver_perfil_tutor(course_id: &str, curso_dir: &str, vault: &str) -> V
             None => Some(template.to_string()),
         };
         if let Some(texto) = texto {
-            perfil.push(ArquivoPerfil { name: nome.to_string(), text: texto });
+            perfil.push(ArquivoPerfil { name: nome.to_string(), origin, text: texto });
         }
     }
     perfil
@@ -827,10 +840,14 @@ pub fn casca_tutor_pasta_tinta() -> Result<String, String> {
 }
 
 /// Perfil de estudo (TUTOR.md/LEARNER.md) para as instruções da sessão:
-/// o shim recebe só `{name, text}`, como o `studyProfile()` fiel.
+/// a página manda só o id da matéria. A lateral solta também pergunta.
 #[tauri::command(async)]
-pub fn casca_tutor_perfil(course_id: String, course_dir: String, vault_path: String) -> Vec<ArquivoPerfil> {
-    resolver_perfil_tutor(&course_id, &course_dir, &vault_path)
+pub fn casca_tutor_perfil<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    course_id: String,
+) -> Result<Vec<ArquivoPerfil>, String> {
+    crate::remetente::garantir_janela_do_tutor(&webview, "casca_tutor_perfil")?;
+    Ok(perfil_da_materia(Path::new(&crate::dir_casca()), &course_id))
 }
 
 #[cfg(test)]
@@ -1029,6 +1046,42 @@ mod test_tutor {
         assert!(perfil[0].text.starts_with("# Contrato"));
         assert_eq!(perfil[1].name, "LEARNER.md");
         assert!(resolver_perfil_tutor("mesa-free", "", "").is_empty());
+    }
+
+    #[test]
+    fn contrato_da_materia_vem_antes_do_cofre_e_o_cofre_antes_do_modelo() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (casca, cofre) = (raiz.path().join("casca"), raiz.path().join("cofre"));
+        let materias = [("calculo", "calculo"), ("álgebra \"2ª\" a/b", "algebra")];
+        std::fs::create_dir_all(&casca).unwrap();
+        std::fs::create_dir_all(&cofre).unwrap();
+        for (_, pasta) in materias {
+            std::fs::create_dir_all(raiz.path().join(pasta)).unwrap();
+        }
+        let cursos: Vec<_> = materias.iter().map(|(id, pasta)| serde_json::json!({
+            "id": id, "name": id, "path": raiz.path().join(pasta).to_string_lossy()
+        })).collect();
+        std::fs::write(casca.join("config.json"), serde_json::json!({
+            "vaultPath": cofre.to_string_lossy(), "courses": cursos
+        }).to_string()).unwrap();
+        let ver = |id: &str| perfil_da_materia(&casca, id).into_iter()
+            .map(|a| (a.name, a.origin, a.text)).collect::<Vec<_>>();
+        let par = |nome: &str, origem: &'static str, texto: &str| (nome.to_string(), origem, texto.to_string());
+
+        assert_eq!(ver("calculo")[0].1, "default");
+        std::fs::write(cofre.join("TUTOR.md"), "do cofre").unwrap();
+        std::fs::write(cofre.join("LEARNER.md"), "perfil do cofre").unwrap();
+        std::fs::write(raiz.path().join("algebra/TUTOR.md"), "da álgebra").unwrap();
+        assert_eq!(ver("calculo"), [par("TUTOR.md", "vault", "do cofre"), par("LEARNER.md", "vault", "perfil do cofre")]);
+        assert_eq!(ver(materias[1].0)[0], par("TUTOR.md", "course", "da álgebra"));
+        /* Id que não é matéria não vira caminho. */
+        for id in ["../algebra", "algebra", ""] {
+            assert_eq!(ver(id)[0].1, "vault", "{id:?}");
+        }
+        /* Grande demais sai, sem cair para o próximo. */
+        std::fs::write(raiz.path().join("calculo/TUTOR.md"), "x".repeat(65537)).unwrap();
+        assert_eq!(ver("calculo"), [par("LEARNER.md", "vault", "perfil do cofre")]);
+        assert!(ver("mesa-free").is_empty());
     }
 
     #[test]

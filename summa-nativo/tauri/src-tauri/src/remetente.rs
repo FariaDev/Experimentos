@@ -75,9 +75,35 @@ pub(crate) fn garantir_remetente(
     remetente_permitido(rotulo, url.as_str(), comando)
 }
 
+/// A guarda do que a conversa pede também da lateral solta: os mesmos dois
+/// webviews que ouvem o tutor (`ROTULOS_SSE`), na origem local do app.
+pub(crate) fn garantir_janela_do_tutor<R: tauri::Runtime>(
+    webview: &tauri::Webview<R>,
+    comando: &str,
+) -> Result<(), String> {
+    let url = webview.url().map_err(|erro| format!(
+        "{comando}: remetente recusado: URL atual indisponível ({erro}); esperado a origem local do app."
+    ))?;
+    janela_do_tutor_permitida(webview.label(), url.as_str(), comando)
+}
+
+fn janela_do_tutor_permitida(rotulo: &str, url_atual: &str, comando: &str) -> Result<(), String> {
+    let rotulo = if rotulo == crate::janela::ROTULO_LATERAL { crate::janela::ROTULO_PRINCIPAL } else { rotulo };
+    remetente_permitido(rotulo, url_atual, comando)
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn a_janela_do_tutor_e_a_principal_ou_a_lateral_na_origem_do_app() {
+        for rotulo in ["principal", "mesa-sidechat"] {
+            assert!(janela_do_tutor_permitida(rotulo, "tauri://localhost/casca.html", "x").is_ok());
+            assert!(janela_do_tutor_permitida(rotulo, "https://exemplo.com", "x").is_err());
+        }
+        assert!(janela_do_tutor_permitida("summa-mesa-impressao", "tauri://localhost/", "x").is_err());
+    }
 
     const COMANDO: &str = "casca_curso_material_gravar";
 

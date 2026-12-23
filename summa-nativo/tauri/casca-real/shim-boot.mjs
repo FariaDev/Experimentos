@@ -1361,16 +1361,14 @@ let connectNormalTutor = null;
 let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
- *  Conferir, busca e matéria; o perfil é resolvido no Rust por
- *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+ *  Conferir, busca e matéria; o Rust acha o contrato pelo id da matéria
+ *  (`casca_tutor_perfil`, o `studyProfile()` de `tutor-engine-host.cjs:221`). */
 function fatosDasInstrucoesTutor() {
   return {
     tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
     writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
     webSearch: estadoEmMemoria?.webSearch === true,
-    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-    courseDir: '',
-    vaultPath: '',
+    courseId: String(cursoAtualB7().id || 'curso-b1'),
   };
 }
 
@@ -5484,7 +5482,9 @@ const deskReal = {
     registrarReal('readNotebookPage', `${caminho} p.${pagina}`);
     return {image: typeof lido.image === 'string' ? lido.image : ''};
   },
-  tutorContract: async () => [],
+  /* O painel Contexto mostra o que o tutor recebe, com a origem de cada arquivo
+     (`boot-ipc-host.mts:87`). */
+  tutorContract: () => invoke('casca_tutor_perfil', {courseId: String(cursoAtualB7().id || '')}),
   /* B.11 (B9#3): palpite síncrono do modo da barra própria; o Rust
      confirma com `casca_barra_modo` e o shim corrige se errou. */
   titleBarMode: palpiteModoBarra(globalThis.navigator?.platform || ''),
