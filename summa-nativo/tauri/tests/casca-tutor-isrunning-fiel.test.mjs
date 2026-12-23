@@ -80,6 +80,8 @@ async function carregarApp(sufixo) {
   const desk = globalThis.window.desk;
   await desk.init();
   await desk.connect();
+  /* A folga das ferramentas (250 ms) é cobrada no primeiro envio: aqui ela já passou. */
+  await new Promise((resolver) => setTimeout(resolver, 260));
   return {desk};
 }
 
