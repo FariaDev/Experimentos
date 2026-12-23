@@ -640,11 +640,14 @@ pub async fn casca_sidechat_soltar(
     /* O NVDA pode anunciar a janela antes de o shim publicar o título
        do painel. Antecipar o fallback do documento no mesmo idioma. */
     let idioma = crate::idioma_resolvido_do_processo();
-    let mut construtor = tauri::webview::WebviewWindowBuilder::new(
+    use tauri::webview::WebviewWindowBuilder;
+    /* Mesmo perfil da principal na base isolada (fix-isolamento):
+       a lateral vê o mesmo localStorage; sem a base, intacta. */
+    let mut construtor = crate::isolamento_webview::aplicar(WebviewWindowBuilder::new(
         &app,
         ROTULO_LATERAL,
         tauri::WebviewUrl::App(url_da_lateral(idioma).into()),
-    )
+    ))
     .title(titulo_inicial_da_lateral(idioma))
     .inner_size(largura, altura)
     .min_inner_size(240.0, 240.0);
@@ -662,9 +665,6 @@ pub async fn casca_sidechat_soltar(
     if sempre_topo_inicial_da_lateral(sempre_topo) {
         construtor = construtor.always_on_top(true);
     }
-    /* Mesmo perfil da principal na base isolada (fix-isolamento):
-       a lateral vê o mesmo localStorage; sem a base, intacta. */
-    let construtor = crate::isolamento_webview::aplicar(construtor);
     let janela_solta = construtor.build().map_err(|e| {
         format!(
             "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"

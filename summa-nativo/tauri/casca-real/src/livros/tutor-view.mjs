@@ -5,6 +5,7 @@ import {S, save} from '../state.mjs';
 import {montarEscolhaDoLivro} from './tutor-escolha.mjs';
 import {markup,hydrateMathIn} from '../markdown.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
+import {platformKeyText} from '../platform-key-text.mjs';
 import {montarExercicio} from './exercicio-view.mjs';
 
 /** @typedef {{pagina:number,passo:number,total:number,capitulo:number,secao:string,trecho:string,recorte:string,leuAte:{pagina:number,passo:number}}} Contexto */
@@ -71,32 +72,47 @@ function historico(chat,mensagens){
 }
 
 /**
- * Monta a coluna do tutor ao lado do leitor, com um chip explícito de contexto.
- * @param {HTMLElement} layout @param {string} id @param {string} titulo @param {AbortSignal} signal
- * @example const tutor=montarTutorLivro(layout,id,indice.titulo,signal);
+ * Monta a conversa do livro no lugar da coluna do tutor, com um chip explícito
+ * de contexto. A conversa da sessão fica guardada atrás dela, intacta.
+ * @param {HTMLElement} coluna @param {string} id @param {string} titulo @param {AbortSignal} signal
+ * @example const tutor=montarTutorLivro(coluna,id,indice.titulo,signal);
  */
-export function montarTutorLivro(layout,id,titulo,signal){
- const tutor=no('aside','livros-tutor'),head=no('header','livros-tutor-head');
- const subtitulo=no('div','livros-tutor-local'),chat=no('div','livros-tutor-chat'),form=no('form','livros-tutor-form'),mensagens=no('div');
+export function montarTutorLivro(coluna,id,titulo,signal){
+ const tutor=no('section','livros-tutor'),head=no('header','livros-tutor-head');
+ const recolher=botao(t('more.collapse.hide'),'panelRightClose'),expandir=botao(t('more.collapse.show'),'panelRightClose','icon-btn livros-tutor-mostrar');
+ const caixa=no('div','livros-tutor-caixa'),pe=no('div','livros-tutor-pe'),junto=no('span','livros-tutor-junto');
+ const chat=no('div','livros-tutor-chat'),form=no('form','livros-tutor-form'),mensagens=no('div');
  const pop=no('div','livros-pop livros-tutor-pop'),linha=no('div','livros-tutor-chips');
  const chip=no('button','livros-tutor-chip'),remover=botao(t('livros.tutor.remover'),'close');
  const campo=no('textarea'),rodape=no('div','livros-tutor-rodape'),motor=no('span','livros-tutor-motor');
  const erro=no('p','livros-tutor-erro'),enviar=botao(t('livros.tutor.enviar'),'arrowUp','livros-tutor-enviar primary');
  const aviso=no('p','livros-tutor-aviso'),novo=no('button');
  const escolha=montarEscolhaDoLivro({signal,guardar:()=>save(true),pick:({provider,id})=>aplicarSelecao({model:{provider,id}}),pickEffort:level=>void aplicarSelecao({level})});
- const parar=botao(t('livros.tutor.parar'),'square'),mensagemErro=()=>mostrarErro(t('livros.tutor.erro'));
+ const parar=botao(t('livros.tutor.parar'),'square','livros-tutor-parar'),mensagemErro=()=>mostrarErro(t('livros.tutor.erro'));
  /** @type {Contexto|null} */
  let ponto=null;
- let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,localAtual={capitulo:0,secao:''},paginaAtual=1,dados;
+ let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,leuAte=1,dados;
  tutor.setAttribute('aria-label',t('livros.tutor.nome'));mensagens.setAttribute('role','log');
- erro.setAttribute('role','status');campo.rows=2;campo.maxLength=16000;chip.type='button';enviar.type='submit';
+ erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;chip.type='button';enviar.type='submit';
  aviso.setAttribute('role','status');novo.type='button';
  pop.hidden=true;linha.hidden=true;parar.hidden=true;chip.setAttribute('aria-expanded','false');
  /* A escolha mora no rodapé do campo, na linha do antigo selo do motor: sem
     rótulo visível, o nome do modelo e o nível já dizem o que são (#521), no
     mesmo chip do composer (#548). */
- head.append(no('h2','',titulo),subtitulo);linha.append(chip,remover);rodape.append(escolha.box,motor,parar,enviar);
- form.append(pop,linha,campo,aviso,novo,erro,rodape);tutor.append(head,chat,form);layout.append(tutor);
+ head.append(no('h2','',titulo),recolher);linha.append(chip,remover);rodape.append(expandir,parar,enviar);
+ caixa.append(linha,campo,rodape);pe.append(junto,escolha.box,motor);
+ form.append(pop,aviso,novo,erro,caixa,pe);tutor.append(head,chat,form);coluna.append(tutor);
+ function mostrarConversa(sim){
+  tutor.hidden=!sim;
+  if(tutor.isConnected)coluna.classList.toggle('livros-conversa',sim);
+ }
+ /* Recolher e mostrar são os da coluna: um estado só para as duas conversas. */
+ const recolhida=()=>document.body.classList.contains('chat-collapsed');
+ const alternarColuna=()=>{(/** @type {HTMLElement|null} */ (document.querySelector(recolhida()?'#chat-restore':'#chat-collapse')))?.click();};
+ recolher.onclick=()=>{alternarColuna();campo.focus();};
+ expandir.onclick=()=>{alternarColuna();campo.focus();};
+ mostrarConversa(true);
+ signal.addEventListener('abort',()=>{tutor.remove();coluna.classList.remove('livros-conversa');},{once:true});
  chat.append(mensagens);
  const exercicio=montarExercicio({id,titulo,painel:chat,signal,review:items=>{
   void import('../review.mjs').then(({applyReviewItems})=>applyReviewItems(items));
@@ -126,9 +142,10 @@ export function montarTutorLivro(layout,id,titulo,signal){
   enviar.disabled=ocupado||enviando||incerto||renovando||!campo.value.trim();parar.hidden=!(ocupado||enviando);parar.disabled=parando;
   aviso.hidden=novo.hidden=!incerto;aviso.textContent=t('tutor.uncertainDelivery');novo.textContent=t('header.newSession');
   novo.disabled=ocupado||enviando||renovando;
-  const {capitulo,secao}=localAtual,pg='p. '+formatNumber(paginaAtual);
-  const lugar=[secao,pg].filter(Boolean).join(' · ');
-  subtitulo.textContent=capitulo?t('livros.tutor.local',{capitulo:formatNumber(capitulo),pagina:lugar}):lugar;
+  junto.replaceChildren(document.createTextNode(t('context.along')+': '),no('strong','',t('livros.vaiJunto',{n:formatNumber(leuAte)})));
+  for(const [b,chave] of /** @type {[HTMLElement,string][]} */ ([[recolher,'more.collapse.hide'],[expandir,'more.collapse.show']])){
+   b.title=platformKeyText(t(chave));b.setAttribute('aria-label',b.title);
+  }
   pintarEscolha();
  }
  function mostrar(state){
@@ -174,6 +191,7 @@ export function montarTutorLivro(layout,id,titulo,signal){
   e.preventDefault();
   const pergunta=campo.value.trim(),anexo=ponto;
   if(!pergunta||ocupado||enviando||incerto||renovando)return;
+  if(recolhida())alternarColuna();
   enviando=true;mostrarErro('');atualizar();
   try{
    const state=await window.desk.livrosTutorEnviar(id,{text:pergunta,ponto:anexo&&{pagina:anexo.pagina,passo:anexo.passo,recorte:anexo.recorte}});
@@ -202,10 +220,14 @@ export function montarTutorLivro(layout,id,titulo,signal){
  };
  atualizar();
  return {
-  exercicio:exercicio.abrir,
-  local(local,pagina){localAtual=local;paginaAtual=pagina;atualizar();},
+  exercicio(alvo){mostrarConversa(true);if(recolhida())alternarColuna();exercicio.abrir(alvo);},
+  /** Até onde o livro vai junto com a pergunta. @param {number} pagina */
+  local(pagina){leuAte=pagina;atualizar();},
+  visivel:()=>!tutor.hidden,
+  /** Troca entre a conversa do livro e a da sessão. @param {boolean} sim */
+  mostrar(sim){mostrarConversa(sim);if(recolhida())alternarColuna();},
   limparAnexo(pagina){if(ponto?.pagina===pagina){ponto=null;atualizar();}},
   /** @param {Contexto} contexto */
-  anexar(contexto){ponto=contexto;popAberto(false);atualizar();campo.focus();}
+  anexar(contexto){mostrarConversa(true);ponto=contexto;popAberto(false);atualizar();campo.focus();}
  };
 }

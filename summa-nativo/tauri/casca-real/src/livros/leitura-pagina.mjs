@@ -85,7 +85,42 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   if(rolar)atual.scrollIntoView({block:'nearest',behavior:reducedMotion()?'instant':'smooth'});
  }
  pintar(passo,false);
- const render=pdf.render({canvas,viewport,background:'#ffffff'});
+ /* O desfoque é um desenho só: o trecho reduzido num canvas minúsculo e
+    ampliado pelo CSS. `backdrop-filter` seria refeito a cada rolagem. */
+ function borrar(){
+  for(const {caixa,passo:p} of caixas){
+   if(p<=passo)continue;
+   const s=viewport.scale,[x,y,w,h]=[parseFloat(caixa.style.left)*base.width/100,parseFloat(caixa.style.top)*base.height/100,
+    parseFloat(caixa.style.width)*base.width/100,parseFloat(caixa.style.height)*base.height/100];
+   const borrado=document.createElement('canvas');
+   borrado.width=Math.max(2,Math.round(w/5));borrado.height=Math.max(2,Math.round(h/5));
+   const c=borrado.getContext('2d');
+   if(!c)return;
+   c.imageSmoothingQuality='high';
+   c.drawImage(canvas,x*s,y*s,w*s,h*s,0,0,borrado.width,borrado.height);
+   caixa.replaceChildren(borrado);
+  }
+ }
+ const tarefa=pdf.render({canvas,viewport,background:'#ffffff'});
+ const render={cancel:()=>tarefa.cancel(),promise:tarefa.promise.then(borrar)};
+ /** Põe os botões do trecho na página. Sem próximo, `revelar` é null.
+  * @param {HTMLElement} aqui @param {HTMLElement|null} revelar @param {number} p */
+ function ancorar(aqui,revelar,p){
+  folha.append(aqui,...(revelar?[revelar]:[]));
+  const deste=caixas.filter(e=>e.passo===p).at(-1)?.caixa,proximo=caixas.find(e=>e.passo===p+1)?.caixa;
+  if(deste){
+   aqui.style.left=deste.style.left;
+   aqui.style.top=(parseFloat(deste.style.top)+parseFloat(deste.style.height))+'%';
+  }
+  if(!revelar||!proximo)return;
+  revelar.style.left=(parseFloat(proximo.style.left)+parseFloat(proximo.style.width)/2)+'%';
+  revelar.style.top=(parseFloat(proximo.style.top)+parseFloat(proximo.style.height)/2)+'%';
+  if(aqui.hidden||revelar.hidden)return;
+  /* Trecho curto: o Revelar sai de cima dos botões do atual. */
+  const a=aqui.getBoundingClientRect(),r=revelar.getBoundingClientRect(),altura=folha.clientHeight;
+  if(altura&&r.left<a.right+8&&r.right>a.left-8&&r.top<a.bottom+4&&r.bottom>a.top-4)
+   revelar.style.top=100*(a.bottom+8+r.height/2-folha.getBoundingClientRect().top)/altura+'%';
+ }
  function topos(){
   const pos=[];
   for(const {caixa,passo} of caixas)pos[passo-1]=Math.min(pos[passo-1]??Infinity,caixa.getBoundingClientRect().top);
@@ -110,7 +145,7 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   redesenho=tarefa;
   return tarefa.promise.then(()=>{canvas.replaceWith(novo);canvas=novo;viewport=vp;redesenho=null;},()=>{});
  }
- return {folha,render,pintar,alinharResolvedores,nitidez,
+ return {folha,render,pintar,ancorar,alinharResolvedores,nitidez,
   posicionar:(el,caixa)=>retangulo(el,caixa,base.width,base.height),
   alturaPdf:y=>{const r=canvas.getBoundingClientRect();return (y-r.top)*base.height/r.height;},
   recorte:passo=>recorteDoPasso(canvas,blocos.filter(b=>b.passo===passo).map(b=>b.caixa),viewport.scale),

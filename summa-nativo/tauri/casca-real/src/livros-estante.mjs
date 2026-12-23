@@ -2,6 +2,7 @@
 import {icon} from '../icons.mjs';
 import {t,formatNumber,LANGUAGE_EVENT} from './ui-text.mjs';
 import {abrirLeitor} from './livros/leitor.mjs';
+import {livroAtual} from './livros/atual.mjs';
 
 let livros=[],ocupado=false,falha='',falhaLivro='',link='';
 /** @type {{titulo:string,pagina:number,total:number}|null} */
@@ -60,15 +61,6 @@ function barra(chave,atual,total) {
  return el;
 }
 
-function achados(livro) {
- const lista=elemento('dl','livros-achados');
- for(const [chave,n] of [['livros.paginas',livro.paginas],['livros.capitulos',livro.capitulos],
-  ...(livro.semTexto?[['livros.semTexto',livro.semTexto]]:[])]){
-  lista.append(elemento('dt','',t(chave)),elemento('dd','',formatNumber(n)));
- }
- return lista;
-}
-
 /* Aviso reutilizável da estante (a faixa das Configurações): nasce no cartão
    do livro que falhou ao abrir; nas demais falhas, na célula da grade. */
 function alertaEstante() {
@@ -78,54 +70,73 @@ function alertaEstante() {
  return alerta;
 }
 
-function cartao(livro) {
- const card=elemento('article','livros-card'),capa=elemento('img','livros-capa');
+function capaDe(livro) {
+ const capa=elemento('img','livros-capa');
  capa.src=livro.capa;
  capa.alt='';
- const corpo=elemento('div','livros-card-corpo');
- const progresso=elemento('div','livros-meta');
- const local=livro.secao?(livro.capitulo?t('livros.secao',{capitulo:formatNumber(livro.capitulo),secao:livro.secao}):livro.secao):t('livros.inicio');
- progresso.append(elemento('span','',local),
-  elemento('span','',formatNumber(livro.progresso,{style:'percent'})));
- /* Rodada 4 (estante): a falha ao abrir mora no cartão do livro, logo abaixo
-    do progresso — perto do Continuar e à vista a 900 px, não solta sob a grade. */
- const erroLeitor=falha==='livros.erroLeitor'&&falhaLivro===livro.id?alertaEstante():null;
- corpo.append(elemento('h2','',livro.titulo),progresso,barra('livros.leitura',livro.progresso,1),...(erroLeitor?[erroLeitor]:[]),achados(livro));
- /* #629: "Páginas sem texto" sozinho é jargão — a dica diz o que fazer nelas. */
- if(livro.semTexto)corpo.append(elemento('p','livros-semtexto-dica',t('livros.semTextoHint')));
- const rodape=elemento('div','livros-card-rodape');
- const continuar=botao(t(livro.progresso>0?'livros.continuar':'livros.comecar'),()=>ler(livro.id),'primary');
- continuar.dataset.livroId=livro.id;
- rodape.append(continuar,elemento('span','',t('livros.caderno',{count:formatNumber(livro.noCaderno??0)})));
- card.append(capa,corpo,rodape);
- return card;
+ return capa;
 }
 
-function cartaoMontagem(montagem) {
- const card=elemento('article','livros-card livros-montagem'),corpo=elemento('div','livros-card-corpo');
- corpo.append(elemento('h2','',montagem.titulo));
+function localDe(livro) {
+ return livro.secao?(livro.capitulo?t('livros.secao',{capitulo:formatNumber(livro.capitulo),secao:livro.secao}):livro.secao):t('livros.inicio');
+}
+
+/* A linha toda abre o livro; o aviso de que ele não abriu fica logo abaixo dela. */
+function comAviso(livro,...linhas) {
+ const item=elemento('article','livros-item');
+ item.append(...linhas);
+ const alerta=falha==='livros.erroLeitor'&&falhaLivro===livro.id?alertaEstante():null;
+ if(alerta)item.append(alerta);
+ return item;
+}
+
+function destaque(livro) {
+ const linha=botao('',()=>ler(livro.id),'livros-destaque'),corpo=elemento('span','livros-item-corpo');
+ linha.dataset.livroId=livro.id;
+ const pe=elemento('span','livros-destaque-pe');
+ const acao=livro.progresso>0?t('livros.continuarPagina',{pagina:formatNumber(livro.pagina||1)}):t('livros.comecar');
+ pe.append(elemento('span','plan-pill primary',acao));
+ if(livro.noCaderno)pe.append(elemento('span','',t('livros.caderno',{count:formatNumber(livro.noCaderno)})));
+ if(livro.semTexto)pe.append(elemento('span','',t('livros.semTextoConta',{count:livro.semTexto})));
+ corpo.append(elemento('strong','',livro.titulo),elemento('span','livros-local',localDe(livro)),barra('livros.leitura',livro.progresso,1),pe);
+ linha.append(capaDe(livro),corpo);
+ return comAviso(livro,linha);
+}
+
+function linhaLivro(livro) {
+ const linha=botao('',()=>ler(livro.id),'livros-linha'),corpo=elemento('span','livros-item-corpo');
+ linha.dataset.livroId=livro.id;
+ corpo.append(elemento('strong','',livro.titulo),elemento('span','livros-local',localDe(livro)));
+ linha.append(capaDe(livro),corpo,elemento('span','livros-local',livro.progresso>0?formatNumber(livro.progresso,{style:'percent'}):t('livros.comecar')));
+ return comAviso(livro,linha);
+}
+
+function linhaMontagem(montagem) {
+ const linha=elemento('article','livros-montagem'),corpo=elemento('div','livros-item-corpo');
+ corpo.append(elemento('strong','',montagem.titulo));
  if(confirmacao){
-  const chave=confirmacao.marcadoresRecusados?'livros.confirmarTextoMarcadores':'livros.confirmarTexto';
-  corpo.append(elemento('p','',t(chave)));
+  linha.classList.add('livros-confirmar');
+  corpo.append(elemento('p','',t(confirmacao.marcadoresRecusados?'livros.confirmarTextoMarcadores':'livros.confirmarTexto')));
   const lista=elemento('ul','livros-secoes');
+  lista.tabIndex=0;
+  lista.setAttribute('aria-label',t('livros.sumario'));
   for(const secao of confirmacao.secoes){
-   lista.append(elemento('li',secao.nivel>1?'livros-subsecao':'',t('livros.secaoPagina',{titulo:secao.titulo,pagina:secao.pagina})));
+   const item=elemento('li',secao.nivel>1?'livros-subsecao':'');
+   item.append(elemento('span','',secao.titulo),elemento('span','livros-numero',t('livros.paginaCurta',{n:formatNumber(secao.pagina)})));
+   lista.append(item);
   }
-  corpo.append(lista);
-  const rodape=elemento('div','livros-card-rodape');
-  rodape.append(botao(t('livros.confirmar'),()=>confirmar(true),'primary'),botao(t('livros.cancelar'),()=>confirmar(false)));
-  card.append(corpo,rodape);
+  const acoes=elemento('div','livros-acoes');
+  acoes.append(botao(t('livros.confirmar'),()=>confirmar(true),'plan-pill primary'),botao(t('livros.cancelar'),()=>confirmar(false),'plan-pill'));
+  corpo.append(lista,acoes);
+  linha.append(corpo);
  }else{
   const texto=montagem.total?t('livros.progresso',{pagina:montagem.pagina,total:montagem.total}):t('livros.preparando');
-  corpo.append(elemento('p','livros-progresso',texto),barra('livros.montando',montagem.pagina,montagem.total));
-  card.append(corpo);
+  corpo.append(elemento('span','livros-local livros-progresso',texto),barra('livros.montando',montagem.pagina,montagem.total));
+  linha.append(elemento('span','livros-capa livros-capa-vazia'),corpo);
  }
- return card;
+ return linha;
 }
 
-/* Estante vazia (rodada 3, achado 4): o título serifado e a frase do vazio do
-   Caderno abrem a página; o cartão de adicionar e o campo do arXiv seguem
-   como as ações logo abaixo. */
 function vazioEstante() {
  const bloco=elemento('div','review-empty-block livros-vazio');
  bloco.append(elemento('h2','review-empty-title',t('livros.vazio.titulo')),elemento('p','review-empty',t('livros.vazio.corpo')));
@@ -135,39 +146,36 @@ function vazioEstante() {
 function pintar() {
  const box=grid();
  if(!box)return;
- box.replaceChildren(...(!livros.length&&!montagem&&!confirmacao?[vazioEstante()]:[]),...livros.map(cartao));
- if(montagem)box.append(cartaoMontagem(montagem));
- /* A falha ao abrir já mora no cartão (acima); só as demais nascem na grade,
-    e só quando o livro da falha não está mais na listagem. */
- const erroNoCartao=falha==='livros.erroLeitor'&&livros.some((livro)=>livro.id===falhaLivro);
- const alerta=erroNoCartao?null:alertaEstante();
- if(alerta)box.append(alerta);
- /* Com a estante vazia, o bloco `1/-1` ocupa as colunas todas e o auto-fit não
-    fecha as vazias: o cartão ganha a classe que o centra na fileira dele. */
- const novo=elemento('div',!livros.length&&!montagem&&!confirmacao?'livros-novo livros-novo-vazio':'livros-novo');
- const add=botao(t('livros.adicionar'),importar,'livros-adicionar');
+ const vazia=!livros.length&&!montagem&&!confirmacao,atual=livroAtual(livros);
+ box.classList.toggle('livros-estante-vazia',vazia);
+ box.replaceChildren(...(vazia?[vazioEstante()]:[]),...(atual?[destaque(atual)]:[]),...livros.filter(livro=>livro!==atual).map(linhaLivro));
+ if(montagem)box.append(linhaMontagem(montagem));
+ /* A falha ao abrir já mora embaixo do livro; só as demais ficam no fim da
+    estante, ou a do livro que saiu da listagem. */
+ const erroNoLivro=falha==='livros.erroLeitor'&&livros.some((livro)=>livro.id===falhaLivro);
+ const alerta=erroNoLivro?null:alertaEstante();
+ const novo=elemento('div','livros-novo');
+ const add=botao(t('livros.adicionarPdf'),importar,'plan-pill livros-adicionar');
  add.insertAdjacentHTML('afterbegin',icon('plus'));
  add.disabled=ocupado||!!confirmacao;
  novo.append(add,formularioArxiv());
  box.append(novo);
+ if(alerta)box.append(alerta);
 }
 
 /* Paper do arXiv: colar o link (ou o número) e baixar. O texto fica guardado
    entre repinturas para a importação não apagar o que se colou. */
 function formularioArxiv() {
- const form=elemento('form','livros-arxiv'),rotulo=elemento('label','','');
+ const form=elemento('form','livros-arxiv');
  const campo=/** @type {HTMLInputElement} */ (elemento('input'));
  campo.type='text';campo.id='livros-arxiv-link';campo.value=link;campo.spellcheck=false;campo.autocomplete='off';
- campo.placeholder=t('livros.arxiv.exemplo');
- campo.addEventListener('input',()=>{link=campo.value;});
- rotulo.htmlFor=campo.id;rotulo.textContent=t('livros.arxiv.rotulo');
+ campo.placeholder=t('livros.arxiv.campo');campo.setAttribute('aria-label',t('livros.arxiv.campo'));
  const baixar=elemento('button','',t('livros.arxiv.baixar'));
- baixar.type='submit';
+ baixar.type='submit';baixar.hidden=!link.trim();
+ campo.addEventListener('input',()=>{link=campo.value;baixar.hidden=!link.trim();});
  campo.disabled=baixar.disabled=ocupado||!!confirmacao;
  form.addEventListener('submit',e=>{e.preventDefault();if(link.trim())void importarArxiv(link);});
- const linha=elemento('div','livros-arxiv-linha');
- linha.append(campo,baixar);
- form.append(rotulo,linha);
+ form.append(campo,baixar);
  return form;
 }
 

@@ -182,3 +182,7 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 
 - **Rodada de prova** (registro da rodada): ganha `startedAt`, quando o simulado fica pronto, e `deliveredAt`, na entrega. São campos novos; nada é reescrito. Rodada antiga não tem as horas e aparece sem relógio. Teste: `tests/redesenho-estatisticas.test.mjs`.
 - **Estatísticas:** o arquivo não muda. Só o resumo devolvido à tela traz mais: o tempo de cada matéria por dia e as revisões por matéria.
+
+## Dado salvo, fatia 11
+
+- **`leitura.json` de cada livro** ganha `lidoEm`, a hora da última leitura, para a estante pôr em destaque o livro certo. Campo novo; nada é reescrito, e a 1.5.3 o ignora. Sem ele, o destaque é o livro mais adiantado. Teste: `tests/redesenho-livros.test.mjs`.

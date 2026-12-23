@@ -45,7 +45,7 @@ export function montarQuizSecao({id,leitor,signal,atualizar,avancar,review}){
    status.setAttribute('role','status');
    const rodape=no('div','livros-quiz-foot'),podeTentar=podeTentarDeNovo(falha);
    if(podeTentar)rodape.append(botao(t('livros.geracao.tentarDeNovo'),()=>void tentar(),'primary'));
-   rodape.append(botao(t('livros.quiz.proxima'),avancar,podeTentar?'':'primary'));
+   rodape.append(botao(t('livros.quiz.seguir'),avancar,podeTentar?'':'primary'));
    painel.replaceChildren(head,status,rodape);
    return;
   }
@@ -61,7 +61,7 @@ export function montarQuizSecao({id,leitor,signal,atualizar,avancar,review}){
    opcoes.append(el);
   });
   const rodape=no('div','livros-quiz-foot');
-  const acao=resultado?botao(t('livros.quiz.proxima'),avancar,'primary'):botao(t('livros.quiz.pular'),()=>void concluir(null));
+  const acao=resultado?botao(t('livros.quiz.seguir'),avancar,'primary'):botao(t('livros.quiz.pular'),()=>void concluir(null));
   acao.disabled=gravando;rodape.append(acao,no('span','',t('livros.quiz.caderno')));
   painel.replaceChildren(head,no('p','livros-quiz-pergunta',card.question),opcoes,rodape);
   if(resultado||erro){

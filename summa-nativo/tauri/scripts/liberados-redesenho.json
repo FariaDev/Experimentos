@@ -146,6 +146,15 @@
    "study/study-stats-incomplete.mjs",
    "study/study-stats-range.mjs",
    "study/study-stats-text.mjs"
+  ],
+  "11 Livros": [
+   "livros-estante.mjs",
+   "livros/atual.mjs",
+   "livros/leitor.mjs",
+   "livros/leitura-pagina.mjs",
+   "livros/leitura-texto.mjs",
+   "livros/secao-quiz-view.mjs",
+   "livros/tutor-view.mjs"
   ]
  }
 }

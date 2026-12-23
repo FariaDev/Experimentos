@@ -89,7 +89,11 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver){
 
  function pintar(/** @type {number} */ proximo,/** @type {boolean} */ rolar){
   for(const {el,passo:p} of itens){
-   el.classList.toggle('livros-oculto',p>proximo);
+   const oculto=p>proximo;
+   el.classList.toggle('livros-oculto',oculto);
+   /* Leitor de tela e Tab não entram no que ainda está escondido. */
+   if(oculto)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');
+   for(const b of el.querySelectorAll('.livros-resolver'))/** @type {HTMLElement} */ (b).hidden=oculto;
    el.classList.toggle('livros-texto-atual',p===proximo);
   }
   const atual=itens.find(i=>i.passo===proximo)?.el;
@@ -106,7 +110,15 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver){
   for(const {el,passo:p} of itens)pos[p-1]=Math.min(pos[p-1]??Infinity,el.getBoundingClientRect().top);
   return pos;
  }
- return {folha,render,pintar,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
+ /** Os botões entram no texto corrido: um depois do trecho, o outro antes do próximo.
+  * @param {HTMLElement} aqui @param {HTMLElement|null} revelar @param {number} p */
+ function ancorar(aqui,revelar,p){
+  for(const el of [aqui,revelar])if(el){el.style.left='';el.style.top='';}
+  const deste=itens.filter(i=>i.passo===p).at(-1)?.el,proximo=itens.find(i=>i.passo===p+1)?.el;
+  if(deste)deste.after(aqui);else aqui.remove();
+  if(revelar){if(proximo)proximo.before(revelar);else folha.append(revelar);}
+ }
+ return {folha,render,pintar,ancorar,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
   recorte:(/** @type {number} */ p)=>recorteDoPasso(canvas,blocos.filter(b=>b.passo===p).map(b=>b.caixa),escala),
   paginaAbaixo:(/** @type {number} */ atual,/** @type {number} */ limite)=>ateFimDaTela(topos(),atual,limite),
   visivelAte:(/** @type {number} */ limite)=>topos().reduce((max,y,i)=>y<limite?i+1:max,0)};

@@ -6553,3 +6553,12 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Resumo das Estatísticas:** três diferenças da 1.5.3 corrigidas no host do porte: "Personalizado" caía em 7 dias, "Todas as matérias" trazia só a atual e as revisões não respeitavam o período.
 - **Prova:** ocupa a coluna do tutor. Não há "Pausar" nem nota: o motor não os tem. As leis da rodada não mudaram.
 - **Contorno da coluna do tutor com foco:** saiu; o protótipo mostra o foco na caixa.
+
+## Redesenho, fatia 11: Livros (22/12)
+
+- **Estante:** o último livro lido em destaque, com "Continuar na p. N"; os outros em linhas; Adicionar PDF e o link do arXiv embaixo. A contagem de páginas e de capítulos saiu da estante; "páginas sem texto" continua no destaque.
+- **Leitor (nº 20 e 21):** Revelar sobre o próximo trecho, Perguntar aqui e Guardar trecho embaixo do atual (`ancorar` das duas folhas). A trilha tem um traço por trecho da página. Leitura ativa e zoom foram para o ⋯. Atalhos, prova do capítulo, blocos e marcas continuam.
+- **Desfoque:** o trecho escondido é desenhado uma vez, pequeno, e ampliado; saiu o `backdrop-filter`. No modo texto, o escondido sai do leitor de tela e o Resolver dele não recebe Tab.
+- **Conversa do livro (nº 33):** ocupa a coluna do tutor; a da sessão espera atrás. "Vai junto" diz até que página o livro vai.
+- **Pergunta da seção e prova do capítulo:** cartão no fim da página, não mais por cima dela. As leis de `livros.bend` não mudaram.
+- **Janela solta:** o isolamento passou a ser aplicado na criação; a barra nova tinha empurrado a chamada para longe e o guarda do CI acusava.

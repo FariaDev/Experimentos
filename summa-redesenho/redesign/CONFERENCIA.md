@@ -11,7 +11,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Onde | Quadro | Estado |
 | --- | --- | --- |
 | Seletor de modelo (tutor) | `Mesa10`, `menu=mo` | ok: `modelo-lista`, `modelo-busca`, `modelo-busca-vazia`, `modelo-esforco-lista`, `modelo-esforco-segmentos` |
-| Seletor de modelo (Livros) | `Mesa10`, `menu=mo` | ver, com a fatia 11: é o mesmo componente |
+| Seletor de modelo (Livros) | `Mesa10`, `menu=mo` | ver |
 | "Pensando" | `Movimento12` | ok: `pensando` |
 | Foto pelo celular | `Mesa10`, `dlg=foto` | ok: `foto-celular` |
 
@@ -54,6 +54,22 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Estatísticas na Livre, sem o Plano | sem quadro | ok no claro: `estatisticas-na-livre-1024-en` |
 | Prova: gerar, tentando e corrigida | `tutor=prova` | ok: `prova-gerar`, `prova-tentando`, `prova-corrigida` |
 
+## Fatia 11
+
+| Superfície | Quadro | Estado |
+| --- | --- | --- |
+| Estante: destaque, linhas, importar | `ver=liv` | ok: `livros-estante`, `livros-importando`, `livros-estante-1024-en` |
+| Estante vazia e link do arXiv errado | regra dos vazios | ok: `livros-vazia`, `livros-invalido` |
+| Confirmar as seções | folha do livro | ok no claro; escuro não visto |
+| Livro: página, trilha, Revelar, Perguntar aqui, Guardar trecho | `livro=true` | ok: `livros-livro`, `livros-livro-1024-en`, `livros-720` |
+| Ler como texto | `livro=true` | ok: `livros-texto` |
+| Sumário e Mais opções do livro | `menu=liv` | ok: `livros-sumario`, `livros-menu` |
+| Pergunta da seção, com resposta e com erro | `livro=true` | ok: `livros-quiz`, `livros-quiz2`; erro só no claro |
+| Exercício: dica, tentativa, resposta | `pagina=98` | ok: `livros-exercicio`, `livros-exercicio2` |
+| Página só de imagem; ajustes dos blocos | folha do livro | ok: `livros-imagem`, `livros-blocos` |
+| Conversa do livro, trecho anexado, coluna recolhida | uma coluna só | ok: `livros-conversa`, `livros-perguntar`, `livros-recolhido` |
+| Marcas do livro (lista e nota); prova do capítulo | regra dos menus | ver |
+
 ## Fatias seguintes
 
 | Fatia | Superfícies | Quadro |
@@ -61,7 +77,6 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | 8 | Conversa à parte em aba e em janela solta, com modelo; tela cheia; janela pequena | `ver=apa`, `cheia=true`, `Mini10` |
 | 9 | Caderno vazio, questão, tentativa, nota, anotações, escolha de material, proposta de revisão | `ver=cad` |
 | 10 | Prova de treino na Livre | `ver=sim` |
-| 11 | Estante, livro, exercício, pergunta no livro, página sem texto, importar do arXiv, estante vazia | `ver=liv`, `livro=true` |
 | 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
 | 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" | `dlg=pal` |
 | 14 | Os 30 quadros, com os nove erros de `falha` | `Abertura12` |

@@ -166,8 +166,8 @@
     e deixa o texto branco; Suave baixa também o brilho do texto e das cores. */
  --pdf-dark-filter:invert(1) hue-rotate(180deg);
  --pdf-dark-paper:#212121;--pdf-line:0 -4px 0 -3px #dcdcdc;--pdf-dark-line:0 -4px 0 -3px #343434;
- --livros-velo:rgb(255 255 255 / .45);
- --livros-velo-invertido:rgb(0 0 0 / .45);
+ --livros-papel:#fff;
+ --livros-papel-invertido:#000;
  --side-w:232px;--chat:432px;--calc:220px;--header:44px;--bar:40px;--ctl:32px;--field:42px;--control-md:40px;--pad:12px;
  --strip:34px;
  --bar-y:calc((var(--bar) - var(--ctl)) / 2);--bar-end:calc(var(--pad) - (var(--ctl) - 16px) / 2);

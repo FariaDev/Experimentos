@@ -57,52 +57,55 @@ function pintarMotivo(botao,dica,motivo){
 
 function controles(){
  const leitor=no('section','livros-leitor'),cab=no('div','livros-leitor-cab');
- const voltar=botao('icon-btn','livros.voltar','arrowLeft'),titulo=botao('livros-titulo-livro','livros.sumario');
+ const voltar=botao('icon-btn livros-voltar','livros.voltar','chevronLeft'),titulo=botao('livros-titulo-livro','livros.sumario');
  const anterior=botao('icon-btn','livros.paginaAnterior','chevronLeft');
  const seguinte=botao('icon-btn','livros.paginaSeguinte','chevronRight');
- const numero=no('span','livros-numero'),rotulo=no('label','set-check livros-interruptor');
- const ativa=no('input');
- ativa.type='checkbox';ativa.setAttribute('role','switch');
- rotulo.append(ativa,texto('span','','livros.ativa'));
+ const numero=no('span','livros-numero');
+ const faixa=no('div','livros-trilha'),contagem=no('span','sr-only livros-contagem');
  const marcas=botao('icon-btn livros-marcas-btn','livros.marcas','bookmark');
- const mais=botao('icon-btn livros-mais','livros.opcoes','menu');
+ const mais=botao('icon-btn livros-mais','livros.opcoes','more');
+ cab.append(voltar,titulo,faixa,contagem,anterior,numero,seguinte,marcas,mais);
+ const sumario=no('div','livros-pop livros-sumario'),menu=no('div','livros-pop livros-menu'),marcasPop=no('div','livros-pop livros-marcas');
+ const rotulo=no('label','set-check livros-interruptor'),ativa=no('input');
+ ativa.type='checkbox';ativa.setAttribute('role','switch');
+ rotulo.append(texto('span','','livros.ativa'),ativa);
  /* Zoom da página: − e + em passos, o número volta a 100%. Também por + − 0 e pela pinça. */
  const zoom=no('div','livros-zoom');
  zoom.setAttribute('role','group');rotular(zoom,'livros.zoom.grupo');
  const menos=botao('icon-btn','livros.zoom.menos','minus'),mais_=botao('icon-btn','livros.zoom.mais','plus');
  const zoomValor=no('button','livros-zoom-valor');zoomValor.type='button';
- zoom.append(menos,zoomValor,mais_);
- cab.append(voltar,titulo,anterior,numero,seguinte,zoom,rotulo,marcas,mais);
- const sumario=no('div','livros-pop livros-sumario'),menu=no('div','livros-pop livros-menu'),marcasPop=no('div','livros-pop livros-marcas');
+ zoom.append(texto('span','','livros.zoom.nome'),menos,zoomValor,mais_);
  const inverter=texto('button','','livros.inverter');inverter.type='button';
  const largura=texto('button','livros-largura','livros.largura');largura.type='button';
  const comoTexto=texto('button','livros-como-texto','livros.texto.modo');comoTexto.type='button';
- const blocos=texto('button','livros-ver-blocos','livros.blocos.abrir');
+ const blocos=texto('button','livros-ver-blocos','livros.blocos.abrir');blocos.type='button';
  const prova=texto('button','livros-prova-abrir','livros.prova.menu');prova.type='button';
+ const conversa=no('button','livros-trocar-conversa');conversa.type='button';
  /* O item desabilitado continua focável: `aria-disabled` em vez de `disabled`
     (o mesmo padrão da faixa de esforço) e o motivo em `aria-describedby`. */
  const provaDica=texto('span','sr-only','livros.prova.menuDica');provaDica.id='livros-prova-dica';
  const provaSecao=texto('span','sr-only','livros.prova.menuSecao');provaSecao.id='livros-prova-secao';
- menu.append(prova,provaDica,provaSecao,blocos,comoTexto,largura,inverter);
+ menu.append(rotulo,zoom,comoTexto,largura,inverter,blocos,prova,provaDica,provaSecao,conversa);
  for(const [gatilho,pop,nome] of [[titulo,sumario,'livros.sumario'],[mais,menu,'livros.opcoes'],[marcas,marcasPop,'livros.marcas']]){
   pop.hidden=true;pop.setAttribute('role','region');rotular(pop,nome);
   gatilho.setAttribute('aria-expanded','false');
  }
- const vista=no('div','livros-vista'),barra=no('div','livros-leitor-barra');
+ const vista=no('div','livros-vista'),pe=no('div','livros-pe');
  vista.tabIndex=0;
- const revelar=botao('livros-revelar','livros.revelar','chevronDown');
- revelar.append(texto('span','','livros.revelar'));
- const faixa=no('div','livros-trilha'),contagem=no('span','livros-contagem');
- rotular(faixa,'livros.trilha');
- const perguntar=texto('button','livros-perguntar','livros.perguntar');
- const guardar=texto('button','livros-guardar','livros.marcas.guardarTrecho');
+ /* Os três botões moram na página: Revelar sobre o próximo trecho, os outros
+    dois embaixo do atual (`ancorar` da folha). */
+ const revelar=texto('button','livros-revelar','livros.revelar');revelar.type='button';
+ const aqui=no('div','livros-aqui');
+ const perguntar=texto('button','livros-perguntar','livros.perguntar');perguntar.type='button';
+ const guardar=texto('button','livros-guardar','livros.marcas.guardarTrecho');guardar.type='button';
  const perguntarDica=no('span','sr-only');perguntarDica.id='livros-perguntar-dica';
  const guardarDica=no('span','sr-only');guardarDica.id='livros-guardar-dica';
  pintarMotivo(perguntar,perguntarDica,t('livros.barra.passo'));
  pintarMotivo(guardar,guardarDica,t('livros.barra.passo'));
- barra.append(revelar,faixa,contagem,guardar,guardarDica,perguntar,perguntarDica);
- leitor.append(cab,vista,barra,sumario,menu,marcasPop);
- return {leitor,cab,voltar,titulo,anterior,seguinte,numero,ativa,marcas,mais,menos,zoomMais:mais_,zoomValor,sumario,menu,marcasPop,prova,provaDica,provaSecao,blocos,comoTexto,largura,inverter,vista,barra,revelar,faixa,contagem,guardar,guardarDica,perguntar,perguntarDica};
+ aqui.append(perguntar,perguntarDica,guardar,guardarDica);
+ vista.append(pe);
+ leitor.append(cab,vista,sumario,menu,marcasPop);
+ return {leitor,cab,voltar,titulo,anterior,seguinte,numero,ativa,marcas,mais,menos,zoomMais:mais_,zoomValor,sumario,menu,marcasPop,prova,provaDica,provaSecao,blocos,comoTexto,largura,inverter,conversa,vista,pe,aqui,revelar,faixa,contagem,guardar,guardarDica,perguntar,perguntarDica};
 }
 
 /**
@@ -148,13 +151,13 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   }
   contar();
   const textoDoPasso=(n,p)=>paginas.get(n)?.filter(b=>b.passo===p).map(b=>b.texto).filter(Boolean).join('\n')||'';
-  const tutor=montarTutorLivro(layout,id,indice.titulo,signal);
+  const tutor=montarTutorLivro(document.querySelector('#sidebar')||layout,id,indice.titulo,signal);
   let pagina=leitura.pagina,passo=0,leuAte=leitura.leuAte,ativa=leitura.ativa,invertida=leitura.inverter,larga=leitura.largura,zoom=leitura.zoom||1,emTexto=leitura.texto===true;
   registrarLivroAberto({id,titulo:indice.titulo,pagina});
-  const quiz=montarQuizSecao({id,leitor:c.leitor,signal,atualizar:barra,
+  const quiz=montarQuizSecao({id,leitor:c.pe,signal,atualizar:barra,
    avancar:()=>{quiz.fechar();c.vista.focus();revelar();},
    review:items=>{void import('../review.mjs').then(({applyReviewItems})=>applyReviewItems(items));}});
-  const prova=montarProvaCapitulo({id,leitor:c.leitor,signal,atualizar:barra,
+  const prova=montarProvaCapitulo({id,leitor:c.pe,signal,atualizar:barra,
    review:items=>{void import('../review.mjs').then(({applyReviewItems})=>applyReviewItems(items));}});
   const escala=()=>(larga?1.75:1)*zoom;
   function pintarZoom(){
@@ -181,7 +184,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    zoom=novo;pintarZoom();
    const g=folha.folha.getBoundingClientRect();
    v.scrollLeft+=g.left+fx*g.width-x;v.scrollTop+=g.top+fy*g.height-y;
-   folha.alinharResolvedores();
+   folha.alinharResolvedores();ancorar();
    clearTimeout(nitidez);
    const atual=folha;
    nitidez=setTimeout(()=>{if(folha===atual)void atual.nitidez(escala());},180);
@@ -192,6 +195,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   function salvar(){
    const ponto=pontoExibido(pagina,passo);
    if(passo>0)leuAte=core.avancar({$:'Ponto',...leuAte},{$:'Ponto',...ponto});
+   tutor.local(leuAte.pagina);
    void window.desk.livrosSalvarLeitura(id,{...ponto,ativa,inverter:invertida,largura:larga,zoom,texto:emTexto}).catch(()=>{if(!signal.aborted)erro();});
   }
   const atual=()=>secoes.findLastIndex(secao=>secao.pagina<=pagina);
@@ -206,14 +210,17 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    const i=atual(),secao=secoes[i],vistos=cumulativo[pagina-1]+passo;
    const visto=Math.min(secao.total,vistos-secao.inicio);
    c.contagem.textContent=fracao(visto,secao.total);
-   c.contagem.title=t('livros.passoTitulo',{n:formatNumber(visto),total:formatNumber(secao.total)});
-   c.faixa.replaceChildren(...secoes.filter(s=>s.capitulo===secao.capitulo&&s.total>0).map(s=>{
-    const segmento=no('span',s===secao?'is-current':''),preenchimento=no('i');
-    segmento.title=nome(s);segmento.style.flexGrow=String(s.total);
-    preenchimento.style.width=100*Math.max(0,Math.min(1,(vistos-s.inicio)/s.total))+'%';
-    segmento.append(preenchimento);return segmento;
-   }));
-   c.revelar.disabled=quiz.aberto()||prova.aberto()||(pagina===indice.paginas&&passo>=totais[pagina]&&!quiz.pendente());
+   /* Um traço por trecho da página; os já revelados na cor da matéria. */
+   const trechos=totais[pagina];
+   c.faixa.hidden=!ativa||!trechos;
+   c.faixa.replaceChildren(...Array.from({length:trechos},(_,n)=>no('i',n<passo?'is-seen':'')));
+   c.faixa.title=t('livros.trechos',{n:formatNumber(passo),total:formatNumber(trechos)})+'. '+t('livros.passoTitulo',{n:formatNumber(visto),total:formatNumber(secao.total)});
+   c.faixa.setAttribute('role','img');c.faixa.setAttribute('aria-label',c.faixa.title);
+   const fim=pagina===indice.paginas&&passo>=trechos&&!quiz.pendente();
+   c.revelar.hidden=!ativa||!!inspetor||quiz.aberto()||prova.aberto()||fim;
+   c.revelar.title=t('livros.revelarDica');
+   c.aqui.hidden=!ativa||!!inspetor||!passo;
+   c.conversa.textContent=t(tutor.visivel()?'livros.conversa.sessao':'livros.conversa.livro');
    /* Os dois dizem por que estão desabilitados (#628): sem passo revelado é
       o mesmo motivo; a página de respostas trava só o Perguntar, e o passo
       sem texto trava só o Guardar. */
@@ -223,14 +230,12 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
     textoDoPasso(pagina,passo)?null:t('livros.barra.semTexto'));
   }
   function pintar(){
-   const secao=secoes[atual()];
-   const capitulo=secao?.capitulo?secoes.find(s=>s.capitulo===secao.capitulo):null;
-   c.titulo.textContent=capitulo?.titulo?(numerada(capitulo.titulo)?capitulo.titulo:capitulo.capitulo+' · '+capitulo.titulo):secao?.titulo||indice.titulo;
+   c.titulo.textContent=secoes[atual()]?.titulo||indice.titulo;
    c.titulo.title=c.titulo.textContent;
-   c.numero.textContent=t('livros.paginaTotal',{n:formatNumber(pagina),total:formatNumber(indice.paginas)});
+   c.numero.textContent=t('livros.paginaCurta',{n:formatNumber(pagina)});
    c.numero.title=t('livros.paginaTitulo',{n:formatNumber(pagina),total:formatNumber(indice.paginas)});
    c.anterior.disabled=pagina<=1;c.seguinte.disabled=pagina>=indice.paginas;
-   c.ativa.checked=ativa;c.barra.hidden=!ativa;
+   c.ativa.checked=ativa;
    c.leitor.classList.toggle('leitura-livre',!ativa);
    c.leitor.classList.toggle('pagina-invertida',invertida);
    c.inverter.setAttribute('aria-pressed',String(invertida));
@@ -242,7 +247,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    pintarZoom();
    c.largura.setAttribute('aria-pressed',String(larga));
    barra();marcas.sinalizar();
-   tutor.local(localDoLivro(indice.secoes,pagina),pagina);
+   tutor.local(leuAte.pagina);
    registrarLivroAberto({id,titulo:indice.titulo,pagina});
   }
   async function navegar(destino,guardar=true){
@@ -260,11 +265,13 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
     await nova.render.promise;
     if(signal.aborted||vez!==geracao)return;
     pagina=destino;passo=inicial;folha=nova;
-    c.vista.replaceChildren(nova.folha);c.vista.scrollTop=0;
+    const focava=document.activeElement===c.revelar;
+    c.vista.replaceChildren(nova.folha,c.pe);c.vista.scrollTop=0;
+    pintarImagem();
     nova.alinharResolvedores();
     const secao=secoes[atual()];
     quiz.entrar(paginaDoQuiz(secao,secoes),nome(secao));
-    pintar();nova.pintar(passo,passo>0&&ativa);
+    pintar();ancorar(focava);nova.pintar(passo,passo>0&&ativa);
     if(guardar)salvar();
    }catch{if(!signal.aborted&&vez===geracao)erro();}
    finally{
@@ -286,13 +293,28 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
     void navegar(permitido.pagina);return;
    }
    passo=permitido.passo;
-   folha.pintar(passo,true);barra();salvar();
+   barra();ancorar(document.activeElement===c.revelar);folha.pintar(passo,true);salvar();
+  }
+  /* Põe os botões no lugar do trecho; sem próximo trecho na página, o Revelar
+     desce para depois dela. Mover o botão tira o foco: `focar` devolve. */
+  function ancorar(focar=false){
+   if(!folha)return;
+   if(passo<totais[pagina])folha.ancorar(c.aqui,c.revelar,passo);
+   else{folha.ancorar(c.aqui,null,passo);c.pe.prepend(c.revelar);}
+   if(focar&&!c.revelar.hidden)c.revelar.focus({preventScroll:true});
+  }
+  /* Página sem texto no índice: a folha diz por que não há trecho a revelar. */
+  function pintarImagem(){
+   if(!(indice.semTexto||[]).includes(pagina))return;
+   const aviso=no('div','livros-pagina-imagem');
+   aviso.append(texto('strong','','livros.paginaImagem.titulo'),texto('span','','livros.paginaImagem.corpo'));
+   c.vista.prepend(aviso);
   }
   function marcarVisivel(){
    if(inspetor||ativa||!folha||c.vista.getAttribute('aria-busy')==='true')return;
    const visto=folha.visivelAte(c.vista.getBoundingClientRect().bottom);
    if(visto<=passo)return;
-   passo=visto;folha.pintar(passo,false);salvar();
+   passo=visto;folha.pintar(passo,false);barra();ancorar();salvar();
   }
   /* A prova é opcional: só fica ao alcance quando o aluno já leu o capítulo até
      o fim. No gabarito e no fim de livro o item continua no menu, desabilitado,
@@ -315,7 +337,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    else if(!lido)c.prova.setAttribute('aria-describedby',c.provaDica.id);
   }
   function pop(aberto){
-   if(aberto===c.menu)pintarProva();
+   if(aberto===c.menu){pintarProva();barra();}
    c.sumario.hidden=aberto!==c.sumario;c.menu.hidden=aberto!==c.menu;c.marcasPop.hidden=aberto!==c.marcasPop;
    c.titulo.setAttribute('aria-expanded',String(!c.sumario.hidden));
    c.mais.setAttribute('aria-expanded',String(!c.menu.hidden));
@@ -338,6 +360,14 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   }
   c.titulo.onclick=()=>{if(!c.sumario.hidden){pop(null);return;}pintarSumario();pop(c.sumario);};
   c.mais.onclick=()=>pop(c.menu.hidden?c.menu:null);
+  c.menu.addEventListener('keydown',e=>{
+   const itens=/** @type {HTMLElement[]} */ ([...c.menu.querySelectorAll('button,input')].filter(el=>!(/** @type {HTMLButtonElement} */ (el)).disabled&&!(/** @type {HTMLElement} */ (el)).hidden));
+   const i=itens.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+   const alvo=e.key==='ArrowDown'?i+1:e.key==='ArrowUp'?i-1:e.key==='Home'?0:e.key==='End'?-1:null;
+   if(alvo===null)return;
+   e.preventDefault();itens.at(alvo%itens.length)?.focus();
+  });
+  c.conversa.onclick=()=>{pop(null);c.mais.focus();tutor.mostrar(!tutor.visivel());};
   c.prova.onclick=()=>{
    const atualSecao=secoes[atual()];
    if(c.prova.getAttribute('aria-disabled')==='true'||!atualSecao?.capitulo||inspetor||c.vista.getAttribute('aria-busy')==='true')return;
@@ -385,7 +415,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   c.ativa.onchange=()=>{
    if(c.ativa.checked)marcarVisivel();
    else{quiz.fechar();prova.fechar();}
-   ativa=c.ativa.checked;pintar();marcarVisivel();salvar();
+   ativa=c.ativa.checked;pintar();ancorar();marcarVisivel();salvar();
   };
   c.inverter.onclick=()=>{pop(null);c.mais.focus();invertida=!invertida;pintar();salvar();};
   // A página é redesenhada na nova escala: o texto miúdo de um artigo em duas colunas fica nítido.
@@ -425,7 +455,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   }
   c.vista.addEventListener('scroll',marcarVisivel,{signal});
   const dimensoes=new ResizeObserver(()=>{
-   folha?.alinharResolvedores();
+   folha?.alinharResolvedores();ancorar(document.activeElement===c.revelar);
    marcarVisivel();
   });
   dimensoes.observe(c.vista);

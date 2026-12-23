@@ -193,7 +193,7 @@ function criarMetodosLivros(deps) {
       else if (s.nivel === 1 && s.titulo) capitulo = 0;
       secao = s.titulo;
     }
-    return {progresso: total ? lidos / total : 0, capitulo, secao};
+    return {progresso: total ? lidos / total : 0, capitulo, secao, pagina, lidoEm: Number(leitura?.lidoEm) || 0};
   }
 
   async function resumoLivro(id) {
@@ -323,7 +323,8 @@ function criarMetodosLivros(deps) {
       inverter: novo.inverter, largura: novo.largura, zoom: novo.zoom,
       texto: novo.texto, ativa: novo.ativa,
     };
-    await gravarJsonLivro(id, 'leitura.json', {...item, revisao: livro.base.leituraBase?.revisao});
+    /* `lidoEm` só escolhe o livro em destaque na estante; quem não o conhece o ignora. */
+    await gravarJsonLivro(id, 'leitura.json', {...item, revisao: livro.base.leituraBase?.revisao, lidoEm: Date.now()});
     return item;
   }
 
