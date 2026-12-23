@@ -191,3 +191,25 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 ## Dado salvo, fatia 14
 
 - **`primeira-abertura.json`** (novo, na pasta do app): a tela e as escolhas da primeira abertura, para voltar ao mesmo ponto depois de fechar. Guarda nome, figura, pasta dos PDFs, conta pelo nome, onde a pessoa escreve e a pasta das notas. Chave, código e endereço de entrada nunca entram; o host descarta campo que não conhece. Some quando existe matéria. Nada de antes é reescrito, e sem ele a abertura começa do início. A pasta das notas só volta autorizada se já estava autorizada quando foi guardada. Testes: `tests/redesenho-primeira-abertura.test.mjs` e `src-tauri/src/primeira_abertura.rs`.
+
+## Medição de desempenho (roteiro; nada medido ainda)
+
+Ferramenta: `@hona/strobe` 0.44.1, só de desenvolvimento, instalada sem scripts. Usar só `npx --no-install strobe run` e `strobe bench` dentro de `summa-nativo/tauri/`; nunca `up`, `init` nem o daemon. Ela não foi executada ainda.
+
+**Condições.** Release contra release: a de comparação é `summa-slices/orq7/app/Summa-fase2-5bdb46b0.app`; a nova sai do commit a medir. Mac na tomada, sem compilação, suíte ou outra sessão pesada. Mesmo material inventado, mesma janela (1440 × 900, tema claro), aquecimento descartado e rodadas alternadas. Toda abertura passa por `isolamento-captura.mjs`.
+
+| O quê | Como | Resultado |
+| --- | --- | --- |
+| Abertura | `strobe run --base … --head …` com um roteiro que abre o app isolado, espera a janela pronta e fecha. Preparar os dados fica fora do tempo | até a conversa aparecer |
+| Memória | processo do app e os do WebKit dele, 30 s depois de aberto e depois de abrir dois PDFs e um livro | MB |
+| CPU parada | 60 s sem uso: janela normal; com chat lateral solto (hoje perto de 4%, pelo cursor); coberta | % |
+| Troca de aba | de PDF para Caderno, Plano e Livros, ida e volta | tempo até pintar |
+| Digitação | 200 letras no campo, com conversa curta e longa | tempo por letra, pior caso |
+| Rolagem | conversa longa do começo ao fim; primeira subida (hoje pula até 100 px) | quadros perdidos e pulo em px |
+
+**A resolver antes de medir**
+- O Strobe comanda app nativo pela Acessibilidade do macOS, que estas sessões não têm. Sem ela, aba, digitação e rolagem se medem por dentro da página, com o mesmo código nas duas versões; o Strobe fica com abertura, memória e CPU.
+- O alvo nativo do Strobe cria uma pasta de usuário própria. Ele só serve se abrir pelo nosso isolamento; se não der, vale o `strobe run` com o roteiro.
+- Uma build release não aceita o canal de teste da de desenvolvimento: falta decidir como ler o tempo por dentro da página nela.
+
+Só entra mudança com ganho medido e fora do ruído. Não se mexe em fonte, KaTeX, nitidez do PDF, cores, animações nem acessibilidade. Se uma otimização pedir migração de dados, ela é escrita aqui antes, com teste; se algo puder se perder, parar e perguntar.
