@@ -202,13 +202,7 @@ law review_remove_keeps_head:
 law review_remove_absent:
   {List.length(&2, N.ReviewItem, N.removeSame(itemsTwo(), itemThin())) == 2n : Nat}
 
-# ---------- contagem e referência ----------
-
-law review_count_singular:
-  {N.countText(1n) == M.msg1("review.count", "count", "1") : String}
-
-law review_count_plural:
-  {N.countText(3n) == M.msg1("review.count", "count", "3") : String}
+# ---------- referência ----------
 
 law review_ref_line:
   {N.refLine("Limites.pdf", 3n) == M.msg2("review.ref.named", "name", "Limites.pdf", "page", "3") : String}

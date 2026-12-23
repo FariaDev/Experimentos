@@ -40,7 +40,6 @@
    ação que a acompanha. No tutor, o resumo do que vai junto saiu do composer
    na #123 e mora em Mais opções → Contexto; aqui fica só a forma compartilhada
    que o lateral ainda usa. */
-.goes-along{display:flex;align-items:center;gap:var(--space-2);min-height:var(--ctl);margin:0 0 var(--space-1);padding:0 var(--space-1) 0 0;font-size:var(--fs-xs);color:var(--muted)}
 /* Resumo do contexto no submenu (#123): as pílulas da matéria, da questão, do
    rascunho e de cada material aberto, com a página. A matéria vem primeiro;
    quando falta espaço ela cede antes da lista/questão e da página. */
@@ -69,13 +68,6 @@
 #composer-box>.queue-strip .queue-label{padding-left:0}
 #composer-box>#attachments{padding:var(--space-3) 0 0}
 #composer-box>.mention-chips{padding:var(--space-3) 0 0}
-.goes-along button{
- /* 24px: o menor alvo aceitável (WCAG 2.2 · 2.5.8); a linha tem 28px. */
- flex:none;height:24px;padding:0 var(--space-3);border-color:transparent;background:transparent;box-shadow:none;
- font-size:var(--fs-xs);color:var(--accent-text);
-}
-.goes-along button[aria-expanded="true"]{background:var(--selected);color:var(--fg-strong)}
-.goes-along button[hidden]{display:none}
 .composer-box{container-type:inline-size}
 /* Região ao vivo do aviso de sem internet (#142): fora da vista, mas lida pelo
    leitor de tela; o texto só troca quando o estado vira. */

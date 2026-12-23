@@ -262,5 +262,3 @@ body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
    arquivo" num bloco só. O arquivo pesa mais que o rótulo, e o número da página
    fica numa pastilha, para se ler como o campo que ele vira no clique. */
 .pdf-panel>.pdf-title .pdf-select{font-weight:500}
-.pdf-title .pager-current{min-width:2ch;padding:2px var(--space-1);border-radius:var(--r-xs);background:var(--stage);text-align:right}
-.pdf-title .pager:hover .pager-current{background:transparent}

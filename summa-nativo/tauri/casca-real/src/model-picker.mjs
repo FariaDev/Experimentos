@@ -60,24 +60,6 @@ export function providerName(id) {
   return Object.hasOwn(PROVIDER_NAMES, id) ? PROVIDER_NAMES[/** @type {keyof typeof PROVIDER_NAMES} */ (id)] : id;
 }
 
-/* O nome que separa as duas assinaturas do OpenCode sem repetir o mesmo logo
-   sem explicação: a dica do trilho e o nome acessível usam esta forma longa; o
-   subtítulo da linha usa `providerName` + a nota ("· assinatura"/"· por uso"). */
-const PROVIDER_ACCESSIBLE = Object.freeze({
-  'opencode-go': 'OpenCode Go (assinatura)',
-  opencode: 'OpenCode Zen (por uso)',
-});
-
-/**
- * O nome acessível do provedor, com a assinatura do OpenCode quando houver.
- * `providerAccessibleName('opencode-go')` → `'OpenCode Go (assinatura)'`
- * @param {string} id
- * @returns {string}
- */
-export function providerAccessibleName(id) {
-  return Object.hasOwn(PROVIDER_ACCESSIBLE, id) ? PROVIDER_ACCESSIBLE[/** @type {keyof typeof PROVIDER_ACCESSIBLE} */ (id)] : providerName(id);
-}
-
 /* "Fabricante: Modelo" é o formato dos nomes do OpenRouter. O prefixo tem de
    ser curto e sem dois-pontos, para um nome que só tem ":" no meio (raro, mas
    possível) não perder pedaço. */

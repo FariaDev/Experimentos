@@ -1883,17 +1883,11 @@ function $replaceSame(_items_0, _key_0, _item_0) {
 function $removeSame(_items_0, _key_0) {
   return $dropSame_go(_items_0, _key_0);
 }
-function $reviewTitle() {
-  return $msg_msg("review.title");
-}
 function $emptyTitle() {
   return $msg_msg("review.empty.title");
 }
 function $emptyBody() {
   return $msg_msg("review.empty.body");
-}
-function $countText(_n_0) {
-  return $msg_msg1("review.count", "count", $$Nat_show(_n_0));
 }
 function $pageLabel(_page_0) {
   return $msg_msg1("review.ref.page", "page", $$Nat_show(_page_0));
@@ -3280,10 +3274,8 @@ var review_default = {
   "replaceSame.go": run_lib((a0, a1, a2) => run_loop($replaceSame_go(a0, a1, a2)), 3),
   replaceSame: run_lib((a0, a1, a2) => run_loop($replaceSame(a0, a1, a2)), 3),
   removeSame: run_lib((a0, a1) => run_loop($removeSame(a0, a1)), 2),
-  reviewTitle: run_lib(() => str_out(run_loop($reviewTitle())), 0),
   emptyTitle: run_lib(() => str_out(run_loop($emptyTitle())), 0),
   emptyBody: run_lib(() => str_out(run_loop($emptyBody())), 0),
-  countText: run_lib((a0) => str_out(run_loop($countText(nat_in(a0)))), 1),
   pageLabel: run_lib((a0) => str_out(run_loop($pageLabel(nat_in(a0)))), 1),
   "refLine.if": run_lib((a0, a1, a2) => str_out(run_loop($refLine_if(str_in(a0), nat_in(a1), a2))), 3),
   refLine: run_lib((a0, a1) => str_out(run_loop($refLine(str_in(a0), nat_in(a1)))), 2),

@@ -250,6 +250,15 @@
   "fatia 16 (ajustes e superfícies)": [
    "focus-ring.mjs",
    "settings/display-path.mjs"
+  ],
+  "fatia 16 (limpeza)": [
+   "activity-view.mjs",
+   "composer/composer-pins.mjs",
+   "mascote/mascote-humor.mjs",
+   "mascote/mascote.mjs",
+   "mascote/trio-art.mjs",
+   "provider-icons.mjs",
+   "sidechat/sidechat-loader.mjs"
   ]
  }
 }

@@ -71,4 +71,3 @@
 .calc-groups dt{font-size:var(--fs-xs);color:var(--faint);line-height:22px}
 .calc-groups dd{margin:0;display:flex;flex-wrap:wrap;gap:var(--space-1)}
 .calc-groups code{line-height:20px;padding:0 var(--space-2);border:1px solid var(--border);background:var(--surface)}
-.calc-tips{margin:0;padding-left:var(--space-5);display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-xs)}

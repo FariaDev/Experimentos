@@ -47,10 +47,6 @@ export const setSidechatVisible = (visible) => sidechat.setVisible(visible);
  * @returns {void} @example rebindSidechatDocument();
  */
 export const rebindSidechatDocument = () => sidechat.rebindDocument();
-/** Importa o chat lateral (a área de apoio chama antes de montar).
- * @returns {Promise<typeof import('./sidechat.mjs')>} @example await loadSidechat();
- */
-export const loadSidechat = () => sidechat.load();
 /** Abre uma sessão lateral salva, importando o módulo se preciso.
  * @param {any} payload @returns {Promise<void>} @example await openSavedSidechat(saved);
  */

@@ -50,7 +50,6 @@ export function initialHeight(pairs, width) {
   return Number(core.initialHeight(bend, roundNat(width)));
 }
 
-export const ACCENTS = list(core.accentIds());
 export const accentOf = (raw) => core.accentOf(String(raw ?? ''));
 
 /* Tokens do quadro para um tema resolvido (`light`/`dark`) e o acento. */

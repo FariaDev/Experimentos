@@ -224,17 +224,11 @@ def removeSame(items: List<&2, ReviewItem>, +key: ReviewItem) -> List<&2, Review
 
 # ---------- rótulos ----------
 
-def reviewTitle() -> String:
-  M.msg("review.title")
-
 def emptyTitle() -> String:
   M.msg("review.empty.title")
 
 def emptyBody() -> String:
   M.msg("review.empty.body")
-
-def countText(+n: Nat) -> String:
-  M.msg1("review.count", "count", Nat.show(n))
 
 def pageLabel(+page: Nat) -> String:
   M.msg1("review.ref.page", "page", Nat.show(page))

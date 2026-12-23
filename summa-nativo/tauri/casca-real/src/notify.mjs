@@ -48,12 +48,6 @@ function onNotify(event){
  writeSettings({...readSettings(),[FIELDS[input.id.replace('notify-','')]]:input.checked});
 }
 
-/** Lê e grava os avisos de fora das Configurações (a primeira abertura).
- *  @returns {{sound: boolean, notify: boolean, focused: boolean}} */
-export function notifyPrefs(){return readSettings();}
-/** @param {{sound?: boolean, notify?: boolean}} next */
-export function setNotifyPrefs(next){writeSettings({...readSettings(),...next});syncControls();}
-
 /* As três chaves moram no HTML das Configurações (Tutor, "Quando ele terminar"). */
 function syncControls(){
  const prefs=readSettings();

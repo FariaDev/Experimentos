@@ -8,7 +8,7 @@
 @keyframes mesa-fade{from{opacity:0}to{opacity:1}}
 
 /* ---------- de onde cada um vem ---------- */
-:is(.nav-pop,.pdf-find,.chat-pop,.palette){--motion-from:var(--from-drop)}
+:is(.pdf-find,.chat-pop,.palette){--motion-from:var(--from-drop)}
 :is(#toast .toast-item,.queue-strip,#ggb-bar,#undo-notice,#update-notice,
  .chat-pop.model-pop,.slash-pop,.message,.sidechat-msg){--motion-from:var(--from-rise)}
 dialog{--motion-from:var(--from-zoom)}
@@ -35,7 +35,7 @@ dialog{--motion-from:var(--from-zoom)}
 /* ---------- entra uma vez ao aparecer ----------
    O que nasce no DOM ou volta de display:none. O corpo da mensagem que chega
    aos pedaços não reanima: o nó da bolha é criado uma vez. */
-:is(.nav-pop,.pdf-find:not([hidden]),#toast .toast-item,.queue-strip,.slash-pop,.message,.sidechat-msg){animation:mesa-in var(--t-base) var(--ease-out)}
+:is(.pdf-find:not([hidden]),#toast .toast-item,.queue-strip,.slash-pop,.message,.sidechat-msg){animation:mesa-in var(--t-base) var(--ease-out)}
 /* Recolher e trocar: o layout muda seco (animar coluna força layout) e só o
    conteúdo que volta faz fade. */
 :is(#chat,#chat-restore:not([hidden]),#support-body>.pdf-panel,#sidechat:not([hidden]),#calc-body:not([hidden]),#review-view:not([hidden]),.attachment,.mention-chips:not([hidden])){animation:mesa-fade var(--t-fast) var(--ease-out)}
@@ -44,7 +44,7 @@ dialog{--motion-from:var(--from-zoom)}
 /* ---------- sai por .closing ----------
    O que o JS tira do DOM (aviso, fila, menus da barra, busca do PDF): ele põe
    .closing, espera o transitionend (com relógio de reserva) e remove. */
-:is(.toast-item,.queue-strip,.pdf-find).closing,.nav-menu.closing .nav-pop{
+:is(.toast-item,.queue-strip,.pdf-find).closing{
  opacity:0;transform:var(--motion-from,none);pointer-events:none;
  transition:opacity var(--t-fast) var(--ease-out),transform var(--t-fast) var(--ease-out);
 }

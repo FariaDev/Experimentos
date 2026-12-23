@@ -121,7 +121,3 @@ export function openGuide(section = '') {
 export function relabelGuide() {
   if (root()) paintGuide();
 }
-
-export function guideSection() {
-  return state.section;
-}

@@ -90,7 +90,6 @@
 #chat-more-pop button[data-state]::after{content:attr(data-state);margin-left:auto;padding-left:var(--space-5);font-size:var(--fs-sm);color:var(--muted)}
 #chat-more-pop{min-width:268px}
 body:not(.no-goes-line) #chat-more-pop .goes-fallback{display:none}
-#context-dock .contract-empty{padding:var(--space-1) 10px}
 
 /* Vai junto: um menu para cima, preso à linha. */
 #context-dock{

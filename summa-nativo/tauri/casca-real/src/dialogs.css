@@ -91,7 +91,6 @@ dialog select,dialog input:is([type=text],[type=search],[type=number],[type=url]
 /* Fechar de diálogo: × sem borda nem fundo, no canto do cabeçalho. */
 .dialog-close{flex:none;font-size:var(--fs-2xl);color:var(--muted)}
 .help-lead{margin:0 0 var(--space-6);font-size:var(--fs-md);line-height:1.5;color:var(--muted)}
-.help-version{margin:16px 0 var(--space-0);font-size:var(--fs-xs);color:var(--faint);font-variant-numeric:tabular-nums}
 kbd{
  display:inline-block;min-width:1.4em;padding:1px var(--space-2);margin:0 1px;border:1px solid var(--border);
  border-bottom-width:2px;border-radius:var(--r-xs);background:var(--surface);font:500 var(--fs-xs) -apple-system,BlinkMacSystemFont,sans-serif;

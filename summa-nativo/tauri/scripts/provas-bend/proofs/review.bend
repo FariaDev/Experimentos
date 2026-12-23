@@ -99,12 +99,6 @@ def Laws.review_remove_keeps_head():
 def Laws.review_remove_absent():
   {==}
 
-def Laws.review_count_singular():
-  {==}
-
-def Laws.review_count_plural():
-  {==}
-
 def Laws.review_ref_line():
   {==}
 

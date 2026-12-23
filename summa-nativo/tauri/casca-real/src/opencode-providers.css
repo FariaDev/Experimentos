@@ -6,7 +6,6 @@
 .op-title{margin:0;font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong)}
 .setup-providers{margin-top:var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--border)}
 .op-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
-.op-providers .fine,.op-providers .op-login-text{margin:0 0 var(--space-2);font-size:var(--fs-sm);color:var(--muted)}
 .op-list{display:flex;flex-direction:column}
 .op-provider{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 0;border-top:1px solid var(--border)}
 .op-list .op-provider:first-child{border-top:0}

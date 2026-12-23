@@ -2,7 +2,6 @@
    módulo próprio (src/motion.css); a ordem na cascata é a mesma.
    "dense" aperta o fio da Mesa sem mexer no tamanho da fonte. As barras
    (44/40px) e o recuo de 12px dos painéis são os mesmos nas duas densidades. */
-body.dense .goes-along{min-height:24px}
 body.dense #messages{padding:var(--space-3) var(--pad)}
 body.dense .work{margin-bottom:var(--space-2)}
 body.dense .work-steps{padding-left:var(--space-2)}

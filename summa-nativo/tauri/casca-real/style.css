@@ -277,7 +277,7 @@ button:active{background:var(--active)}
    sobre a superfície e sumia; a .65 o --fg composto passa AA nos dois temas
    (5,57 claro, 7,43 escuro) e o botão segue visivelmente apagado. */
 button:disabled{cursor:default;opacity:.65;box-shadow:none}
-:is(.nav-pop,.chat-pop,.attach-pop,.phone-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
+:is(.chat-pop,.attach-pop,.phone-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 /* Caixa de marcar: círculo de 24px que enche com a cor principal. O interruptor
    (`.set-check`, em settings.css) é outra peça. */
@@ -301,8 +301,8 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}
 .skip-link:focus{top:var(--space-3)}
 /* Travado durante a resposta (#42): as abas de matéria e o Conferir não apagam —
    o rótulo fica em --muted, sem opacidade, e a dica (do núcleo) diz por quê. */
-#course-tabs button[role="tab"]:disabled,#course-pop button:disabled,.composer-actions #check.waiting:disabled{opacity:1}
-#course-tabs button[role="tab"]:disabled:not(.active),#course-pop button:disabled,.composer-actions #check.waiting:disabled{color:var(--muted)}
+#course-tabs button[role="tab"]:disabled,.composer-actions #check.waiting:disabled{opacity:1}
+#course-tabs button[role="tab"]:disabled:not(.active),.composer-actions #check.waiting:disabled{color:var(--muted)}
 #course-tabs button[role="tab"]:disabled:not(.active):hover{background:transparent}
 :focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
 .icon{width:17px;height:17px;flex-shrink:0;stroke-width:1.75}

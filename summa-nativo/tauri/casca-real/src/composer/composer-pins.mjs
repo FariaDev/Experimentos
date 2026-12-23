@@ -54,21 +54,6 @@ export function normalizeComposerPins(value) {
 }
 
 /**
- * Fixa ou desafixa uma ação. O terceiro fixo é recusado sem mudar a lista.
- * @param {unknown} pins lista corrente (a que veio do estado)
- * @param {unknown} id ação escolhida
- * @returns {{pins: Array<'attach-file' | 'phone-photo' | 'check'>, changed: boolean, refused: boolean}}
- * @example toggleComposerPin(['check'], 'attach-file') // {pins: ['check', 'attach-file'], changed: true, refused: false}
- */
-export function toggleComposerPin(pins, id) {
-  const current = normalizeComposerPins(pins);
-  if (!isPinId(id)) return {pins: current, changed: false, refused: false};
-  if (current.includes(id)) return {pins: current.filter((pin) => pin !== id), changed: true, refused: false};
-  if (current.length >= PIN_LIMIT) return {pins: current, changed: false, refused: true};
-  return {pins: [...current, id], changed: true, refused: false};
-}
-
-/**
  * O que o `save-state` grava: campo ausente mantém a corrente; o resto passa
  * pelo mesmo saneamento da carga.
  * @param {unknown} current

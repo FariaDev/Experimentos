@@ -270,18 +270,6 @@ function openCodeMark(letter, name) {
 }
 
 /**
- * O logo do fabricante de um subgrupo, pelo prefixo do id de um modelo dele;
- * sem logo, o monograma do nome do fabricante.
- * `vendorIcon('x-ai/grok-5', 'xAI')` → `'<svg … data-brand="grok" …'`; `vendorIcon('sao10k/euryale', 'Sao10K')` → monograma "SK"
- * @param {string} modelId id de um modelo do subgrupo
- * @param {string} vendor nome do fabricante
- * @returns {string}
- */
-export function vendorIcon(modelId, vendor) {
-  return brandIcon(vendorIconSlug(modelId)) || monogram(vendor, vendor);
-}
-
-/**
  * O logo do modelo em uso, para o indicador do composer: o do fabricante pelo
  * prefixo do id (o OpenRouter serve vários) e, sem ele, o do provedor; `''`
  * sem provedor.
