@@ -265,9 +265,6 @@ law dlg_help_versao_vazia:
 law dlg_help_versao:
   {D.helpVersion("0.4.0") == "Summa 0.4.0" : String}
 
-law dlg_help_versao_node:
-  {D.helpVersionNode("0.4.0") == V.viewText("Summa 0.4.0") : V.ViewNode}
-
 law dlg_help_fatos_ligados:
   {D.helpChrome("0.4.0", D.helpFlags(True{}, True{}, True{}, True{}))
     == D.HelpChrome{"Summa 0.4.0", False{}, False{}, False{}, False{}} : D.HelpChrome}
@@ -334,109 +331,6 @@ law dlg_about_origem_dev_node:
   } : List<&2, V.ViewNode>}
 
 # ---------- settings-dialog ----------
-
-law dlg_cfg_linha:
-  {D.courseRow(D.SettingsCourse{"m1", "Matéria", "/x"}) == V.viewEl("div", [
-    V.attrClass("cfg-course"),
-    V.attrData("id", "m1")
-  ], Con{
-    V.viewEl("input", [
-      V.attrClass("cfg-name"),
-      V.ViewAttr{"placeholder", M.msg("settings.course.nameColumn")},
-      V.attrAria("label", M.msg("settings.course.nameLabel")),
-      V.ViewAttr{"value", "Matéria"}
-    ], Nil{}),
-    Con{
-      V.viewEl("input", [
-        V.attrClass("cfg-path"),
-        V.ViewAttr{"placeholder", M.msg("settings.course.folderColumn")},
-        V.ViewAttr{"spellcheck", "false"},
-        V.attrAria("label", M.msg("settings.course.folderLabel")),
-        V.ViewAttr{"value", "/x"}
-      ], Nil{}),
-      Con{
-        V.viewEl("button", [
-          V.attrType("button"),
-          V.attrClass("cfg-browse"),
-          V.ViewAttr{"on:click", "BrowseCourse"}
-        ], Con{V.viewText(M.msg("settings.course.choose")), Nil{}}),
-        Con{
-          V.viewEl("button", [
-            V.attrType("button"),
-            V.attrClass("cfg-remove icon-btn"),
-            V.attrAria("label", M.msg("settings.course.remove")),
-            V.attrTitle(M.msg("settings.courses.removeNote")),
-            V.ViewAttr{"on:click", "RemoveCourse"}
-          ], Con{V.viewText("×"), Nil{}}),
-          Nil{}
-        }
-      }
-    }
-  }) : V.ViewNode}
-
-law dlg_cfg_linha_vazia:
-  {D.courseRow(D.emptyCourse()) == V.viewEl("div", [
-    V.attrClass("cfg-course"),
-    V.attrData("id", "")
-  ], Con{
-    V.viewEl("input", [
-      V.attrClass("cfg-name"),
-      V.ViewAttr{"placeholder", M.msg("settings.course.nameColumn")},
-      V.attrAria("label", M.msg("settings.course.nameLabel"))
-    ], Nil{}),
-    Con{
-      V.viewEl("input", [
-        V.attrClass("cfg-path"),
-        V.ViewAttr{"placeholder", M.msg("settings.course.folderColumn")},
-        V.ViewAttr{"spellcheck", "false"},
-        V.attrAria("label", M.msg("settings.course.folderLabel"))
-      ], Nil{}),
-      Con{
-        V.viewEl("button", [
-          V.attrType("button"),
-          V.attrClass("cfg-browse"),
-          V.ViewAttr{"on:click", "BrowseCourse"}
-        ], Con{V.viewText(M.msg("settings.course.choose")), Nil{}}),
-        Con{
-          V.viewEl("button", [
-            V.attrType("button"),
-            V.attrClass("cfg-remove icon-btn"),
-            V.attrAria("label", M.msg("settings.course.remove")),
-            V.attrTitle(M.msg("settings.courses.removeNote")),
-            V.ViewAttr{"on:click", "RemoveCourse"}
-          ], Con{V.viewText("×"), Nil{}}),
-          Nil{}
-        }
-      }
-    }
-  }) : V.ViewNode}
-
-law dlg_cfg_linhas_vazio:
-  {D.courseRows(Nil{}) == Con{D.courseRow(D.emptyCourse()), Nil{}} : List<&2, V.ViewNode>}
-
-law dlg_cfg_linhas:
-  {D.courseRows(Con{D.SettingsCourse{"a", "A", "/a"}, Con{D.SettingsCourse{"b", "B", "/b"}, Nil{}}})
-    == Con{D.courseRow(D.SettingsCourse{"a", "A", "/a"}), Con{D.courseRow(D.SettingsCourse{"b", "B", "/b"}), Nil{}}}
-    : List<&2, V.ViewNode>}
-
-# #27 B9: o cabeçalho das colunas é só rótulo visual e vem antes das linhas.
-law dlg_cfg_cabecalho:
-  {D.courseHead() == V.viewEl("div", [
-    V.attrClass("cfg-course-head"),
-    V.attrAria("hidden", "true")
-  ], [
-    V.viewEl("span", Nil{}, [V.viewText(M.msg("settings.course.nameColumn"))]),
-    V.viewEl("span", Nil{}, [V.viewText(M.msg("settings.course.folderColumn"))])
-  ]) : V.ViewNode}
-
-law dlg_cfg_lista_com_cabecalho:
-  {D.courseList(Nil{}) == Con{D.courseHead(), D.courseRows(Nil{})} : List<&2, V.ViewNode>}
-
-# ---------- about: linha de atualização (updater por clique) ----------
-#
-# Estrutura provada: textos dos estados, o ícone de estado, os botões (ids +
-# handlers) e a ordem dos filhos do `#about-update`. O corpo da Release é dado
-# (`notes`) e "Conferido hoje às 9:40." é fato do host (`checked`).
 
 law dlg_upd_textos:
   {D.checkUpdateLabel() ++ "|" ++ D.updateIdleText() ++ "|" ++ D.updateCheckingText() ++ "|"

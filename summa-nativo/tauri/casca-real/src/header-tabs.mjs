@@ -78,7 +78,7 @@ window.addEventListener('desk-review-summary',event=>{
 function activeTabId(){return estanteAberta()?LIVROS_TAB_ID:S.reviewActive?'review':(S.currentCourseId||'');}
 /* O Plano e as Configurações ocupam a folha como o Caderno (redesenho, fatia 4).
    `S.stagePanel` diz qual dos dois está à vista; os nós são do index. */
-const STAGE_PANELS={plan:'#study-plan-pop',settings:'#settings-dialog',sidechat:'#sidechat-stage'};
+const STAGE_PANELS={plan:'#study-plan-pop',settings:'#settings-dialog',guide:'#help-dialog',sidechat:'#sidechat-stage'};
 function paintStagePanel(id){
  if(id===(S.stagePanel||''))return;
  S.stagePanel=id;
@@ -87,7 +87,7 @@ function paintStagePanel(id){
  window.dispatchEvent(new CustomEvent('desk-stage-panel',{detail:{id}}));
 }
 /** Põe o Plano ou as Configurações na folha.
- * @param {'plan'|'settings'|'sidechat'} id @returns {void} @example showStagePanel('plan') */
+ * @param {'plan'|'settings'|'guide'|'sidechat'} id @returns {void} @example showStagePanel('plan') */
 export function showStagePanel(id){
  if(S.stagePanel===id)return;
  leaveTools();
@@ -183,6 +183,7 @@ function tabVisible(id){return tabShown(S.appConfig.desk,id,courseTabsOnly(tabsC
 function selectTab(id,target=''){
  if(!id||!tabVisible(id))return;tempoMark('summa:tab-request',String(id));
  if(id==='settings'){headerActions.openSettings();return;}
+ if(id==='guide'){headerActions.openGuide();return;}
  if(id==='plan'||id==='sidechat'){showStagePanel(id);return;}
  if(id===LIVROS_TAB_ID){
   if(!estanteAberta()){leaveTools();abrirEstante();markCourseTab(id);}

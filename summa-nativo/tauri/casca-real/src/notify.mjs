@@ -1,15 +1,11 @@
 // @ts-check
-import {build,preserveFocus,renderChildren} from './view-host.mjs';
-import aux from './generated/auxview.core.js';
-import {LANGUAGE_EVENT,t} from './ui-text.mjs';
+import {t} from './ui-text.mjs';
 
 // Avisos quando o turno do Pi termina na Mesa: som (WebAudio, sem assets), notificação nativa e selo no Dock.
 // Som e notificação são independentes; "Avisar mesmo com a janela em foco" derruba o silêncio de quem está olhando.
 // Portado da Conversa (chat/src/features/notify.mjs, aposentada na #50). Sem import de state.mjs: os controles são achados por id.
 //
-// A seção "Avisos de conclusão" (#notify-mode) é a árvore do `core/auxview.bend`
-// (`notifyRows`/`notifyGroup`): o núcleo decide as linhas, os rótulos e o
-// `checked`; o `change` é a convenção `on:change` → tabela de handlers. WebAudio,
+// As chaves moram em Configurações, Tutor ("Quando ele terminar"). WebAudio,
 // Notification, badge e localStorage continuam aqui.
 const KEY='mesa.notify';
 const TITLE='Summa';
@@ -25,8 +21,6 @@ const FIELDS={sound:'sound',desktop:'notify',focused:'focused'};
 
 let started=false,audio=null,voices=[],errored=false;
 const wired=new WeakSet();
-
-const HANDLERS={SetNotify:onNotify};
 
 function $(selector){return document.querySelector(selector);}
 
@@ -48,20 +42,10 @@ function writeSettings(next){
  return safe;
 }
 
-/* As três preferências como o núcleo as recebe (fatos Bool do host). */
-function prefsOf(settings){
- return {$:'NotifyPrefs',sound:!!settings.sound,desktop:!!settings.notify,focused:!!settings.focused};
-}
-
-/* O `change` de uma linha desenhada pelo Bend: a chave sai do id do checkbox. */
+/** @param {Event} event */
 function onNotify(event){
- const input=event.currentTarget;
- const field=FIELDS[String(input?.id||'').replace('notify-','')];
- if(!field)return;
- const current=readSettings();
- current[field]=!!input.checked;
- writeSettings(current);
- syncControls();
+ const input=/** @type {HTMLInputElement} */ (event.currentTarget);
+ writeSettings({...readSettings(),[FIELDS[input.id.replace('notify-','')]]:input.checked});
 }
 
 /** Lê e grava os avisos de fora das Configurações (a primeira abertura).
@@ -70,13 +54,13 @@ export function notifyPrefs(){return readSettings();}
 /** @param {{sound?: boolean, notify?: boolean}} next */
 export function setNotifyPrefs(next){writeSettings({...readSettings(),...next});syncControls();}
 
+/* As três chaves moram no HTML das Configurações (Tutor, "Quando ele terminar"). */
 function syncControls(){
- const group=$('#notify-mode');
- if(!group)return;
- // `notifyControls` = legenda + linhas: o grupo tem um `.set-group-label` no
- // markup estático e ele precisa sobreviver ao render (senão o título visível
- // "Avisos de conclusão" some do diálogo).
- preserveFocus(group,()=>renderChildren(group,aux.notifyControls(prefsOf(readSettings())),HANDLERS));
+ const prefs=readSettings();
+ for(const [id,field] of Object.entries(FIELDS)){
+  const input=/** @type {HTMLInputElement|null} */ ($(`#notify-${id}`));
+  if(input)input.checked=prefs[field];
+ }
 }
 
 function audioContext(){
@@ -194,27 +178,9 @@ function onEvent(e){
  }
 }
 
-/* Controles separados: Som, Notificação e "avisar mesmo com a janela em foco".
-   O id do grupo (#notify-mode) também serve para quem procurava o controle antigo.
-   Se o markup não existir, o grupo é montado dentro de .set-sec[data-sec="avisos"] (fallback: antes de menu/.dialog-actions). */
-function ensureGroup(form){
- let group=$('#notify-mode');
- if(group)return group;
- group=build(aux.notifyGroup(prefsOf(readSettings())),HANDLERS);
- const box=form.querySelector('.set-sec[data-sec="avisos"]');
- if(box)box.append(group);
- else{
-  const menu=form.querySelector('menu')||form.querySelector('.dialog-actions');
-  if(menu)menu.before(group);
-  else form.append(group);
- }
- return group;
-}
-
 function buildSettings(){
- const form=$('#settings-form');
- if(form&&!$('#notify-sound'))ensureGroup(form);
  syncControls();
+ for(const id of Object.keys(FIELDS))$(`#notify-${id}`)?.addEventListener('change',onNotify);
  const dialog=$('#settings-dialog');
  if(dialog&&!wired.has(dialog)){
   wired.add(dialog);
@@ -224,7 +190,6 @@ function buildSettings(){
 }
 
 export async function init(){
- window.addEventListener(LANGUAGE_EVENT,syncControls);
  buildSettings(); // controles sincronizam mesmo em modo de teste (o diálogo abre normalmente)
  // Sem a API de teste, assume modo de teste (não registra listeners nem toca som).
  const test=typeof window.desk.testMode==='function'?await window.desk.testMode().catch(()=>true):true;

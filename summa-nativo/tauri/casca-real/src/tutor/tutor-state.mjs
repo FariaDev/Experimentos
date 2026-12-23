@@ -43,7 +43,7 @@ const handlers=()=>({
  /* OpenCode ausente: a instalação mora na janela de novidades (o mesmo caminho
     da primeira abertura), não num botão que repete a falha. */
  OpenReleaseNotes:()=>host.openReleaseNotes(),
- OpenTutorSettings:()=>window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'pastas'}})),
+ OpenTutorSettings:()=>window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'tutor'}})),
  /* Começar sem plano pago (#44): evento, não import, para o tutor-state não depender do diálogo. */
  UseFreeModels:()=>window.dispatchEvent(new Event('desk-open-free-models')),
  OpenAbout:()=>host.openAbout()

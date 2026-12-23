@@ -76,9 +76,6 @@ def densityStrip(+mode: String) -> V.ViewNode:
 def densityFields(+mode: String) -> List<&2, V.ViewNode>:
   [V.viewEl("span", [V.attrClass("set-text"), V.attrId("density-mode-label")], [V.viewText(M.msg("settings.density"))]), densityStrip(mode)]
 
-def densityControl(mode: String) -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("set-row")], densityFields(mode))
-
 # ---------- balão de dica ----------
 
 def tooltipClasses(+below: Bool) -> List<&2, V.ViewClass>:
@@ -89,39 +86,3 @@ def tooltipView(open: Bool, text: String, below: Bool) -> V.ViewNode:
     [V.classes(tooltipClasses(below))],
     V.attrWhen(Bool.not(open), V.attr("hidden", ""))
   ), [V.viewText(text)])
-
-# ---------- avisos de conclusão ----------
-
-# As três preferências como o host lê do localStorage.
-type NotifyPrefs is Data:
-  NotifyPrefs{sound: Bool, desktop: Bool, focused: Bool}
-
-def checkRow(id: String, label: String, checked: Bool) -> V.ViewNode:
-  V.viewEl("label", [V.attrClass("set-check")], [
-    V.viewEl("input", V.attrConcat(
-      [V.attrType("checkbox"), V.attrId(id), V.attrOn("change", "SetNotify")],
-      V.attrWhen(checked, V.attr("checked", ""))
-    ), Nil{}),
-    V.viewEl("span", Nil{}, [V.viewText(label)])
-  ])
-
-def notifyLegend() -> V.ViewNode:
-  V.viewEl("span", [V.attrClass("set-group-label")], [V.viewText(M.msg("settings.notify"))])
-
-def notifyRows(prefs: NotifyPrefs) -> List<&2, V.ViewNode>:
-  match prefs:
-    case NotifyPrefs{sound, desktop, focused}:
-      [
-        checkRow("notify-sound", M.msg("settings.notify.sound"), sound),
-        checkRow("notify-desktop", M.msg("settings.notify.desktop"), desktop),
-        checkRow("notify-focused", M.msg("settings.notify.focused"), focused)
-      ]
-
-def notifyControls(prefs: NotifyPrefs) -> List<&2, V.ViewNode>:
-  List.append(&2, V.ViewNode, [notifyLegend()], notifyRows(prefs))
-
-def notifyGroup(prefs: NotifyPrefs) -> V.ViewNode:
-  V.viewEl("div", [
-    V.attrId("notify-mode"), V.attrClass("set-group"),
-    V.attr("role", "group"), V.attrAria("label", M.msg("settings.notify"))
-  ], notifyControls(prefs))

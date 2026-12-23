@@ -66,6 +66,10 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 41 | O padrão de erro diz "Nos últimos 14 dias, 4 dos 6 Errei em Cálculo I foram de conceito." | "Dos seus 6 erros em Cálculo I nos últimos 14 dias, 4 foram de conceito." O texto difere da 1.5.3 de propósito; a conta é a mesma | `locales/*.json` | pedido de 23/12 |
 | 42 | O exercício do livro perde expoente e índice: x² vira x2 no cartão, no tutor e no Caderno | O texto guarda x², a₁, 2^(k+1). Fração em pé, raiz e fórmula solta aparecem como imagem da página no cartão. O índice do livro passa à versão 8 e se refaz ao abrir | `livros/indice-linhas.mjs`, `livros/exercicio-recorte.mjs` | pedido de 23/12 |
 | 43 | "Resolver" fica sobre a folha e cobre o fim do enunciado | Fica na margem, depois do texto; sem lugar para a palavra, vira um lápis com o mesmo nome | `livros/leitura-pagina.mjs` | pedido de 23/12 |
+| 44 | Configurações, Atalhos, Sobre e Guia são diálogos; Configurações pede Salvar | Configurações e Guia são abas; Atalhos e Sobre são seções das Configurações. Cada opção grava na hora; pasta e matéria esperam o tutor acabar. O erro aparece embaixo da linha | `settings/settings-save.mjs`, `config-metodos.mjs`, `guide.mjs` | fatia 12, [lista](configuracoes-antes-e-depois.md) |
+| 45 | Matérias se editam numa lista com campos | Uma por vez, em "Editar matéria"; Remover pede confirmação e não apaga PDF nem sessão | `nova-materia.mjs`, `settings/settings-courses.mjs` | fatia 12 |
+| 46 | A atualização aparece num painel preso ao aviso | Diálogo com as novidades e os passos. Depois de baixar, reabrir ainda pede um clique, como na 1.5.3 | `update-progress-ui.mjs`, `update-notes.mjs` | fatia 12 |
+| 47 | Sem opção de efeitos | **Efeitos: Leves** tira sombras, desfoques de fundo e animações. O desfoque que esconde a resposta no livro fica | `settings/effects.mjs`, `style.css` | fatia 12 |
 
 ## Existe hoje e não tem quadro próprio
 

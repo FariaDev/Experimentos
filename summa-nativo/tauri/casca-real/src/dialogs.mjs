@@ -1,8 +1,7 @@
 // @ts-check
 import dialogsCore from './generated/dialogsview.core.js';
 import {icon} from '../icons.mjs';
-import {applyIcons, build, htmlNode, renderChildren, renderInto} from './view-host.mjs';
-import {paintPathField, paintPathFields, pathFieldValue, setPathFieldValue} from './settings/path-fields.mjs';
+import {applyIcons, htmlNode, renderChildren, renderInto} from './view-host.mjs';
 
 /* Aplicadores dos diálogos da Mesa (o núcleo é `core/dialogsview.bend`).
    O casco estático (`<dialog>`/`<form method=dialog>`, inputs de caminho,
@@ -17,29 +16,7 @@ import {paintPathField, paintPathFields, pathFieldValue, setPathFieldValue} from
 const $ = (selector) => document.querySelector(selector);
 const Nil = {$: 'Nil'};
 const bendList = (xs) => xs.reduceRight((tail, head) => ({$: 'Con', head, tail}), Nil);
-const courseFacts = (course = {}) => ({
-  $: 'SettingsCourse',
-  id: String(course.id ?? ''),
-  name: String(course.name ?? ''),
-  path: String(course.path ?? ''),
-});
-
-/* Handlers das linhas de matéria: a pasta sai do diálogo do sistema e a
-   remoção tira a linha do DOM (o `readSettingsForm` do main lê o resto). */
-export const dialogsHandlers = {
-  BrowseCourse: async (event) => {
-    const row = event.currentTarget?.closest?.('.cfg-course');
-    if (!row) return;
-    const folder = await window.desk.pickFolder();
-    if (folder) {
-      const input = /** @type {HTMLInputElement|null} */ (row.querySelector('.cfg-path'));
-      if (input) setPathFieldValue(input, folder);
-    }
-  },
-  RemoveCourse: (event) => {
-    event.currentTarget?.closest?.('.cfg-course')?.remove();
-  },
-};
+export const dialogsHandlers = {};
 
 /* ---------- end-day-dialog (main.mjs) ---------- */
 
@@ -72,58 +49,12 @@ export function renderBookmark(name = '', hint = '') {
    só o caderno o usa, e ele agora carrega sob demanda, levando junto o
    `review.core.js` (85 KiB) que estava preso à partida por este módulo. */
 
-/* ---------- settings-dialog (main.mjs) ---------- */
-
-/* Linhas de matéria: lista vazia vira uma linha em branco (decisão do núcleo). */
-export function renderCourseRows(courses) {
-  const box = $('#cfg-courses');
-  if (!box) return;
-  const list = bendList((Array.isArray(courses) ? courses : []).map(courseFacts));
-  renderChildren(box, dialogsCore.courseList(list), dialogsHandlers);
-  /* Caminho longo no campo (#753, rodada 3): sem foco, o meio cortado na
-     largura do campo; o completo no title e no nome acessível, e inteiro
-     de volta quando o campo ganha o foco (`settings/path-fields.mjs`). */
-  paintPathFields(box);
-}
-
-/* Trocar o idioma com as Configurações abertas refaz as linhas (rótulos e
-   botões vêm do núcleo) com o que já foi digitado: nada se perde. */
-export function relabelCourseRows() {
-  const rows = [...document.querySelectorAll('#cfg-courses .cfg-course')];
-  if (!rows.length) return;
-  renderCourseRows(rows.map((row) => ({
-    id: row.dataset.id,
-    name: /** @type {HTMLInputElement|null} */ (row.querySelector('.cfg-name'))?.value,
-    /* O campo pode estar mostrando o meio cortado: a linha nova nasce do
-       caminho inteiro, senão o Save grava as reticências como pasta. */
-    path: pathFieldValue(/** @type {HTMLInputElement|null} */ (row.querySelector('.cfg-path'))),
-  })));
-}
-
-/* O "+" de Adicionar matéria acrescenta uma linha em branco. */
-export function appendCourseRow() {
-  const box = $('#cfg-courses');
-  if (!box) return;
-  const row = build(dialogsCore.courseRow(dialogsCore.emptyCourse()), dialogsHandlers);
-  box.append(row);
-  const input = /** @type {HTMLInputElement|null} */ (row.querySelector('.cfg-path'));
-  if (input) paintPathField(input);
-  return row;
-}
-
-/* ---------- help-dialog / about-dialog (main.mjs) ---------- */
+/* ---------- Guia e Sobre ---------- */
 
 /* A versão que o aluno vê é só o número da Summa: o rótulo completo traz o
    sufixo de build (`git describe`), que fica no uso interno (backup, estado),
    nunca na tela. */
 const summaVersionOf = (version) => String(version ?? '').trim().split(/\s+/)[0] || '';
-
-/* `#help-version`: "Mesa de Estudos X.Y.Z" ou vazio. */
-export function renderHelpVersion(version) {
-  const el = $('#help-version');
-  if (!el) return;
-  renderInto(el, dialogsCore.helpVersionNode(summaVersionOf(version)));
-}
 
 /* Fatos de flag (do `desk` normalizado): esconde os itens do texto da ajuda.
    A decisão vem do núcleo (`helpChrome`); aqui só se aplica `hidden`. */

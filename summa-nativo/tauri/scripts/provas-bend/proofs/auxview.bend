@@ -46,30 +46,3 @@ def Laws.aux_tip_abaixo():
 
 def Laws.aux_tip_texto():
   {==}
-
-def Laws.aux_notify_linha_marcada():
-  {==}
-
-def Laws.aux_notify_linha_vazia():
-  {==}
-
-def Laws.aux_notify_linhas_len():
-  {==}
-
-def Laws.aux_notify_linhas():
-  {==}
-
-def Laws.aux_notify_grupo_id():
-  {==}
-
-def Laws.aux_notify_grupo_papel():
-  {==}
-
-def Laws.aux_notify_grupo_rotulo():
-  {==}
-
-def Laws.aux_notify_controles_len():
-  {==}
-
-def Laws.aux_notify_legenda():
-  {==}

@@ -5,7 +5,7 @@
    função o que lê e grava. A lista `pdfs` manda; `tabs` só diz a ordem. */
 
 /** Abas que não são PDF e que existem uma vez por matéria. */
-export const TOOL_TAB_IDS = ['review', 'geogebra', '/livros', 'plan', 'settings', 'sidechat'];
+export const TOOL_TAB_IDS = ['review', 'geogebra', '/livros', 'plan', 'settings', 'guide', 'sidechat'];
 export const MAX_PDF_TABS = 40;
 const PDF_TAB = 'pdf:';
 const MAX_TAB_ID = 4096;

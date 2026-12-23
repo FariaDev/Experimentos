@@ -130,9 +130,6 @@ def Laws.dlg_help_versao_vazia():
 def Laws.dlg_help_versao():
   {==}
 
-def Laws.dlg_help_versao_node():
-  {==}
-
 def Laws.dlg_help_fatos_ligados():
   {==}
 
@@ -176,18 +173,6 @@ def Laws.dlg_about_origem_normal_node():
   {==}
 
 def Laws.dlg_about_origem_dev_node():
-  {==}
-
-def Laws.dlg_cfg_linha():
-  {==}
-
-def Laws.dlg_cfg_linha_vazia():
-  {==}
-
-def Laws.dlg_cfg_linhas_vazio():
-  {==}
-
-def Laws.dlg_cfg_linhas():
   {==}
 
 def Laws.dlg_upd_textos():
@@ -296,12 +281,6 @@ def Laws.dlg_comp_linha_minima():
   {==}
 
 def Laws.dlg_comp_linhas():
-  {==}
-
-def Laws.dlg_cfg_cabecalho():
-  {==}
-
-def Laws.dlg_cfg_lista_com_cabecalho():
   {==}
 
 def Laws.dlg_upd_conferido():

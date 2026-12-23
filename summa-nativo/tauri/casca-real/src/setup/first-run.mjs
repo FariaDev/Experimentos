@@ -65,7 +65,7 @@ export const isFirstRun=()=>active;
 
 const actions={
  Connect:()=>{connect().catch(()=>{});},
- OpenTutorSettings:()=>window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'pastas'}})),
+ OpenTutorSettings:()=>window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'tutor'}})),
  /* Começar sem plano pago (#44): evento, para não depender do diálogo. */
  UseFreeModels:()=>window.dispatchEvent(new Event('desk-open-free-models')),
  ChangeDataFolder:(folder)=>{changeDataFolder(folder);},

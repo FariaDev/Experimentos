@@ -384,19 +384,6 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
   let store = normalizeStore(null);
   let ready = false;
 
-  /* Entrada nas Configurações: o módulo cria o botão se o host não tiver
-     ligado um no HTML (mesmo lugar do editor de leitores). */
-  const shell = doc.querySelector('#cfg-layout');
-  if (shell && !doc.querySelector('#layout-presets-open')) {
-    const openButton = el(doc, 'button', {type: 'button', id: 'layout-presets-open', class: 'layout-presets-open', text: t('settings.layout.presetsOpen')});
-    openButton.addEventListener('click', () => api_refs.open());
-    shell.append(openButton);
-  }
-  const trigger = doc.querySelector('#layout-presets-open');
-  if (trigger) trigger.setAttribute('aria-haspopup', 'dialog');
-  /* O botão é do Configurações (#41); o diálogo que ele abre e os nomes dos layouts seguem em português até a fase dos leitores. */
-  globalThis.window?.addEventListener?.(LANGUAGE_EVENT, () => { if (trigger) trigger.textContent = t('settings.layout.presetsOpen'); });
-
   function allPresets() {
     return [...builtinPresets(), ...store.presets];
   }
@@ -461,12 +448,17 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
     }
   }
 
-  async function open() {
+  /** `naming` leva o foco ao nome: é o "Guardar esta" das Configurações.
+   * @param {{naming?: boolean}} [options] */
+  async function open({naming = false} = {}) {
     if (refs.dialog.open) return;
     setStatus('');
     refs.dialog.showModal();
     await reload();
-    refs.select.focus();
+    if (naming) {
+      refs.name.value = '';
+      refs.name.focus();
+    } else refs.select.focus();
   }
 
   function close() {

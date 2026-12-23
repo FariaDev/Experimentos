@@ -1,5 +1,5 @@
 // @ts-check
-import {$,S,toast} from './state.mjs';
+import {$,S} from './state.mjs';
 import {t,applyStaticText} from './ui-text.mjs';
 
 /* "Relatar um problema" (#62), na janela: pede o relatório limpo ao main
@@ -108,12 +108,6 @@ export function initTriage(){
  applyStaticText(dialog);
  $('#triage-copy-agent').addEventListener('click',()=>{if(current)copy(current.agentPrompt);});
  $('#triage-copy-opencode').addEventListener('click',()=>{if(current?.opencode.command)copy(current.opencode.command);});
- /* O relatório saiu do Mais opções do tutor (#90) para o rodapé do Guia. */
- $('#help-triage')?.addEventListener('click',()=>{
-  const help=$('#help-dialog');
-  if(help?.open)help.close('ok');
-  openTriage().catch(error=>toast(error.message));
- });
  $('#triage-open-issue').addEventListener('click',async()=>{
   if(!current)return;
   const answer=await window.desk.triageOpenIssue(current.issue.url);

@@ -14,6 +14,7 @@
    A parte pura (`normalizeAccessibility`) também roda no processo principal
    (desk-state-sanitize.cjs), para o desk.json nunca guardar valor estranho. */
 
+import {lightEffects} from './effects.mjs';
 import {paintChoiceStrip} from './choice-strip.mjs';
 
 export const UI_SCALES = /** @type {const} */ ([0.9, 1, 1.1, 1.25, 1.5]);
@@ -55,7 +56,7 @@ export function normalizeAccessibility(value, current = DEFAULT_ACCESSIBILITY) {
 export function applyAccessibility(value, doc = document) {
   const next = normalizeAccessibility(value);
   const root = doc.documentElement;
-  toggle(root, 'motion', next.reduceMotion ? 'reduce' : '');
+  toggle(root, 'motion', next.reduceMotion || lightEffects() ? 'reduce' : '');
   toggle(root, 'contrast', next.moreContrast ? 'more' : '');
   toggle(root, 'underlineLinks', next.underlineLinks ? 'true' : '');
   globalThis.window?.desk?.setUiScale?.(next.uiScale);

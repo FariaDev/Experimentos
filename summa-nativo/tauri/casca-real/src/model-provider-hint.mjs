@@ -62,7 +62,7 @@ export function mountProviderHint(empty) {
     /* Fecha o seletor pelo mesmo gatilho e abre a entrada por provedor, onde
        a conta entra no OpenCode (#43). */
     (/** @type {HTMLElement | null} */ (document.querySelector('#model-indicator')))?.click();
-    window.dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'pastas'}}));
+    window.dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'tutor'}}));
   });
   return {
     update(catalog, query = '') {

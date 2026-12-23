@@ -103,5 +103,4 @@
 #layout-preset-save:disabled,
 #layout-preset-rename:disabled,
 #layout-preset-delete:disabled{opacity:.5}
-#cfg-layout .layout-presets-open{align-self:flex-start;margin-top:var(--space-2)}
 

@@ -12,5 +12,4 @@ body.dense .message p{margin:var(--space-0) 0 var(--space-2)}
 body.dense .message.user .body{padding:var(--space-2) var(--space-5)}
 body.dense #composer{padding:var(--space-2) var(--pad) var(--space-3)}
 body.dense .composer-actions{padding-bottom:var(--space-2)}
-body.dense #settings-form .set-sec label{margin-bottom:var(--space-3)}
-body.dense .settings-body label{margin-bottom:var(--space-3)}
+body.dense .settings-body .set-row{min-height:44px;padding-block:var(--space-2)}

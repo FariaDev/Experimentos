@@ -1,26 +1,24 @@
 // @ts-check
 import {$} from '../state.mjs';
-import {build,preserveFocus,renderChildren} from '../view-host.mjs';
+import {preserveFocus,renderChildren} from '../view-host.mjs';
 import {effortKeyTarget} from '../effort-strip.mjs';
 import aux from '../generated/auxview.core.js';
 import {LANGUAGE_EVENT} from '../ui-text.mjs';
 
 /* Densidade: aperta o espaçamento do chat e da lateral (CSS em body.dense).
-   Não mexe no tamanho da fonte. O controle entra na seção "Aparência e
-   avisos" das Configurações (fallback: antes do rodapé do diálogo).
+   Não mexe no tamanho da fonte. O controle mora em Configurações, Aparência.
 
    A árvore do controle vem do `core/auxview.bend` (`auxview.core.js`) e é
    aplicada pelo `view-host.mjs`: o núcleo decide o modo canonizado, a faixa
    `radiogroup` com o modo corrente marcado e a linha inteira. O clique vem
    da tabela de handlers (`on:click` → `SetDensity`); as setas são as do
    `effort-strip` (#625), delegadas na linha, que sobrevive às repinturas.
-   Aqui ficam os fatos do host: localStorage, a classe do `body`, o observer. */
+   Aqui ficam os fatos do host: localStorage, a classe do `body`. */
 
 const KEY='mesa.density';
 const MODES=['padrao','compacta'];
 
 let built=false;
-let observer=null;
 
 const HANDLERS={SetDensity:onDensity};
 
@@ -76,35 +74,12 @@ function sync(){
  wireKeys(row);
 }
 
-/* Caminho sem markup (como no build antigo): a linha inteira vem do núcleo
-   e entra na seção de avisos; sem seção, antes das ações do diálogo. */
-function buildControl(){
- const form=$('#settings-form');
- if(!form)return;
- const row=build(aux.densityControl(read()),HANDLERS);
- const box=form.querySelector('.set-sec[data-sec="avisos"]')||form.querySelector('.set-sec');
- if(box)box.append(row);
- else{
-  const menu=form.querySelector('menu, .dialog-actions');
-  if(menu)menu.before(row);
-  else form.append(row);
- }
- sync();
- if(!$('#density-mode')&&!observer){
-  observer=new MutationObserver(()=>{
-   if($('#density-mode')&&observer){observer.disconnect();observer=null;}
-  });
-  observer.observe(form,{childList:true,subtree:true});
- }
-}
-
 export function init(){
  if(built)return;
  built=true;
  window.addEventListener(LANGUAGE_EVENT,sync);
  apply(read());
- if(!$('#density-mode'))buildControl();
- else sync();
+ sync();
  const dialog=$('#settings-dialog');
  if(dialog){
   dialog.addEventListener('close',sync);

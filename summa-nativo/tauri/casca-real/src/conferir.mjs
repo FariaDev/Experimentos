@@ -148,7 +148,7 @@ export async function openConferirWindows(){
 
 /* Leva ao campo: Configurações → Pastas e programas, com o foco no Escolher…. */
 export function openConferirSettings(){
- window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'pastas',focus:'#cfg-conferir-choose'}}));
+ window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'escrita',focus:'#cfg-conferir-choose'}}));
 }
 
 /* ---------- o aviso de app ausente ---------- */

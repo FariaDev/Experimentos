@@ -363,32 +363,11 @@ function $densityStrip(_mode_0) {
 function $densityFields(_mode_0) {
   return { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("set-text"), tail: { $: "Con", head: $$view_attrId("density-mode-label"), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$msg_msg("settings.density")), tail: { $: "Nil" } }), tail: { $: "Con", head: $$densityStrip(_mode_0), tail: { $: "Nil" } } };
 }
-function $densityControl(_mode_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("set-row"), tail: { $: "Nil" } }, $$densityFields(_mode_0));
-}
 function $tooltipClasses(_below_0) {
   return { $: "Con", head: $$view_classOn("tip", true), tail: { $: "Con", head: $$view_classOn("below", _below_0), tail: { $: "Nil" } } };
 }
 function $tooltipView(_open_0, _text_0, _below_0) {
   return $view_viewEl("div", $$view_attrConcat({ $: "Con", head: $$view_classes($$tooltipClasses(_below_0)), tail: { $: "Nil" } }, $$view_attrWhen($$Bool_not(_open_0), $$view_attr("hidden", ""))), { $: "Con", head: $$view_viewText(_text_0), tail: { $: "Nil" } });
-}
-function $checkRow(_id_0, _label_0, _checked_0) {
-  return $view_viewEl("label", { $: "Con", head: $$view_attrClass("set-check"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("input", $$view_attrConcat({ $: "Con", head: $$view_attrType("checkbox"), tail: { $: "Con", head: $$view_attrId(_id_0), tail: { $: "Con", head: $$view_attrOn("change", "SetNotify"), tail: { $: "Nil" } } } }, $$view_attrWhen(_checked_0, $$view_attr("checked", ""))), { $: "Nil" }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Nil" }, { $: "Con", head: $$view_viewText(_label_0), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
-}
-function $notifyLegend() {
-  return $view_viewEl("span", { $: "Con", head: $$view_attrClass("set-group-label"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("settings.notify")), tail: { $: "Nil" } });
-}
-function $notifyRows(_prefs_0) {
-  const _sound_0 = _prefs_0["sound"];
-  const _desktop_0 = _prefs_0["desktop"];
-  const _focused_0 = _prefs_0["focused"];
-  return { $: "Con", head: $$checkRow("notify-sound", $$msg_msg("settings.notify.sound"), _sound_0), tail: { $: "Con", head: $$checkRow("notify-desktop", $$msg_msg("settings.notify.desktop"), _desktop_0), tail: { $: "Con", head: $$checkRow("notify-focused", $$msg_msg("settings.notify.focused"), _focused_0), tail: { $: "Nil" } } } };
-}
-function $notifyControls(_prefs_0) {
-  return $List_append({ $: "Con", head: $$notifyLegend(), tail: { $: "Nil" } }, $$notifyRows(_prefs_0));
-}
-function $notifyGroup(_prefs_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrId("notify-mode"), tail: { $: "Con", head: $$view_attrClass("set-group"), tail: { $: "Con", head: $$view_attr("role", "group"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("settings.notify")), tail: { $: "Nil" } } } } }, $$notifyControls(_prefs_0));
 }
 function $Char_to_u32(_c_0) {
   const _x_0 = char_code(_c_0);
@@ -612,19 +591,12 @@ var $$msg_msg = $msg_msg;
 var $$densityOption = $densityOption;
 var $$view_viewEl = $view_viewEl;
 var $$densityStrip = $densityStrip;
-var $$densityFields = $densityFields;
 var $$view_classOn = $view_classOn;
 var $$tooltipClasses = $tooltipClasses;
 var $$view_classes = $view_classes;
 var $$Bool_not = $Bool_not;
 var $$view_attrWhen = $view_attrWhen;
 var $$view_attrConcat = $view_attrConcat;
-var $$view_attrType = $view_attrType;
-var $$checkRow = $checkRow;
-var $$notifyLegend = $notifyLegend;
-var $$notifyRows = $notifyRows;
-var $$view_attrAria = $view_attrAria;
-var $$notifyControls = $notifyControls;
 var $$String_order = $String_order;
 var $$List_append = $List_append;
 var $$List_concat = $List_concat;
@@ -699,14 +671,8 @@ var auxview_default = {
   densityOption: run_lib((a0, a1, a2) => run_loop($densityOption(str_in(a0), str_in(a1), a2)), 3),
   densityStrip: run_lib((a0) => run_loop($densityStrip(str_in(a0))), 1),
   densityFields: run_lib((a0) => run_loop($densityFields(str_in(a0))), 1),
-  densityControl: run_lib((a0) => run_loop($densityControl(str_in(a0))), 1),
   tooltipClasses: run_lib((a0) => run_loop($tooltipClasses(a0)), 1),
-  tooltipView: run_lib((a0, a1, a2) => run_loop($tooltipView(a0, str_in(a1), a2)), 3),
-  checkRow: run_lib((a0, a1, a2) => run_loop($checkRow(str_in(a0), str_in(a1), a2)), 3),
-  notifyLegend: run_lib(() => run_loop($notifyLegend()), 0),
-  notifyRows: run_lib((a0) => run_loop($notifyRows(a0)), 1),
-  notifyControls: run_lib((a0) => run_loop($notifyControls(a0)), 1),
-  notifyGroup: run_lib((a0) => run_loop($notifyGroup(a0)), 1)
+  tooltipView: run_lib((a0, a1, a2) => run_loop($tooltipView(a0, str_in(a1), a2)), 3)
 };
 export {
   auxview_default as default

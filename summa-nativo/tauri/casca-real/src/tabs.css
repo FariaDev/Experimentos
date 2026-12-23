@@ -42,4 +42,4 @@
 /* Os leitores continuam montados, na largura certa, atrás de qualquer ferramenta. */
 #references:is(.ggb,.review) #pdf-grid,#stage.panel>#pdf-grid,#stage:has(>#livros-shelf:not([hidden]))>#pdf-grid{visibility:hidden;position:absolute;inset:0}
 #references:is(.ggb,.review) .pdf-divider,#stage.panel .pdf-divider{display:none}
-#stage.panel>:not(#study-plan-pop,#settings-dialog,#sidechat-stage,#pdf-grid),#stage:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf,#pdf-grid){display:none!important}
+#stage.panel>:not(#study-plan-pop,#settings-dialog,#help-dialog,#sidechat-stage,#pdf-grid),#stage:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf,#pdf-grid){display:none!important}

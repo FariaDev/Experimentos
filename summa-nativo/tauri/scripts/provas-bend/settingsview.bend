@@ -4,23 +4,23 @@ import view.bend as V
 import dialogsview.bend as D
 
 # ---------------------------------------------------------------------------
-# Configurações com seções na lateral (ticket #20 da spec de redesenho).
+# Configurações com seções na lateral (ticket #20; nove seções no redesenho).
 # Módulo só da Mesa: a Conversa não importa daqui e este artefato não é gerado
 # para ela.
 #
-# O diálogo vira uma navegação lateral de seis seções e um rodapé fixo. O
-# casco (o `<dialog>`, o `<form>` e os campos de cada seção) continua no
-# `desk/index.html`; este núcleo decide o que NÃO pode quebrar:
+# A aba tem uma navegação de nove seções e nenhum rodapé: cada opção vale na
+# hora. O casco e os campos moram no `casca.html`; este núcleo decide o que NÃO
+# pode quebrar:
 #
-#   - quais são as seções, a ordem delas e qual abre primeiro (Matérias);
+#   - quais são as seções, a ordem delas e qual abre primeiro (Aparência);
 #   - a árvore da navegação, com a seção corrente marcada (`aria-current`);
-#   - a validação das linhas de matéria: o que impede o Salvar, em que seção
-#     e em que campo o erro aparece, e a seção para onde o diálogo leva;
-#   - a árvore do aviso de erro que fica ao lado do campo.
+#   - a espera: pasta e matéria não mudam no meio de uma resposta do tutor;
+#   - a validação das matérias: o que impede guardar e em que campo aparece;
+#   - a árvore do aviso de erro que fica embaixo do campo.
 #
-# Fronteira de host: o aplicador (`desk/src/settings.mjs`) lê o DOM, entrega as
-# linhas como fatos, mostra/esconde as seções, foca o campo e fala IPC. Nada
-# aqui lê formulário, foca ou grava `config.json`.
+# Fronteira de host: os aplicadores (`settings/*.mjs`) leem o DOM, entregam as
+# matérias como fatos, mostram/escondem as seções, focam o campo e falam IPC.
+# Nada aqui lê formulário, foca ou grava `config.json`.
 #
 # O que a validação NÃO inventa: não há campo novo nem regra nova no schema do
 # `config.json`. Linha em branco (sem nome e sem pasta) segue ignorada — é o
@@ -31,13 +31,11 @@ import dialogsview.bend as D
 # ---------- seções ----------
 
 def firstSection() -> String:
-  "materias"
+  "aparencia"
 
-# A ordem é a da lateral e a da spec (#4): Matérias, Leitores, Abas (#326,
-# saiu de Recursos da mesa, onde ficava perdida entre os interruptores),
-# Recursos da mesa, Aparência e avisos, Pastas e programas.
+# As nove do redesenho, na ordem da lateral (redesign-comportamento.md nº 23).
 def sectionIds() -> List<&2, String>:
-  ["materias", "leitores", "abas", "mesa", "avisos", "pastas"]
+  ["aparencia", "materias", "tutor", "pdfs", "escrita", "leitura", "atalhos", "dados", "sobre"]
 
 def pickText(hit: Bool, found: String, rest: String) -> String:
   match hit:
@@ -48,71 +46,47 @@ def pickText(hit: Bool, found: String, rest: String) -> String:
 
 def sectionLabel(+id: String) -> String:
   pickText(
-    String.eq(id, "materias"), M.msg("settings.sec.courses"),
+    String.eq(id, "aparencia"), M.msg("settings.sec.look"),
     pickText(
-      String.eq(id, "leitores"), M.msg("settings.sec.readers"),
+      String.eq(id, "materias"), M.msg("settings.sec.courses"),
       pickText(
-        String.eq(id, "abas"), M.msg("settings.sec.tabs"),
+        String.eq(id, "tutor"), M.msg("settings.sec.tutor"),
         pickText(
-          String.eq(id, "mesa"), M.msg("settings.sec.features"),
+          String.eq(id, "pdfs"), M.msg("settings.sec.pdfs"),
           pickText(
-            String.eq(id, "avisos"), M.msg("settings.sec.appearance"),
-            pickText(String.eq(id, "pastas"), M.msg("settings.sec.folders"), "")
+            String.eq(id, "escrita"), M.msg("settings.sec.ink"),
+            pickText(
+              String.eq(id, "leitura"), M.msg("settings.sec.reading"),
+              pickText(
+                String.eq(id, "atalhos"), M.msg("settings.sec.keys"),
+                pickText(
+                  String.eq(id, "dados"), M.msg("settings.sec.data"),
+                  pickText(
+                    String.eq(id, "sobre"), M.msg("settings.sec.about"),
+                    ""
+                  )
+                )
+              )
+            )
           )
         )
       )
     )
   )
 
-def isSection(+id: String) -> Bool:
-  Bool.or(
-    String.eq(id, "materias"),
-    Bool.or(
-      String.eq(id, "leitores"),
-      Bool.or(
-        String.eq(id, "abas"),
-        Bool.or(
-          String.eq(id, "mesa"),
-          Bool.or(String.eq(id, "avisos"), String.eq(id, "pastas"))
-        )
-      )
-    )
-  )
+def hasString(+x: String, xs: List<&2, String>) -> Bool:
+  match xs:
+    case Nil{}:
+      False{}
+    case Con{h, t}:
+      Bool.or(String.eq(h, x), hasString(x, t))
 
-# Seção desconhecida ou vazia vale a primeira: o diálogo nunca abre sem painel.
+def isSection(+id: String) -> Bool:
+  hasString(id, sectionIds())
+
+# Seção desconhecida ou vazia vale a primeira: a aba nunca abre sem painel.
 def activeSection(+id: String) -> String:
   pickText(isSection(id), id, firstSection())
-
-# Vizinhas para as setas do teclado na lateral (cíclico).
-def nextSection(+id: String) -> String:
-  pickText(
-    String.eq(id, "materias"), "leitores",
-    pickText(
-      String.eq(id, "leitores"), "abas",
-      pickText(
-        String.eq(id, "abas"), "mesa",
-        pickText(
-          String.eq(id, "mesa"), "avisos",
-          pickText(String.eq(id, "avisos"), "pastas", "materias")
-        )
-      )
-    )
-  )
-
-def prevSection(+id: String) -> String:
-  pickText(
-    String.eq(id, "materias"), "pastas",
-    pickText(
-      String.eq(id, "leitores"), "materias",
-      pickText(
-        String.eq(id, "abas"), "leitores",
-        pickText(
-          String.eq(id, "mesa"), "abas",
-          pickText(String.eq(id, "avisos"), "mesa", "avisos")
-        )
-      )
-    )
-  )
 
 # ---------- navegação lateral ----------
 
@@ -147,50 +121,20 @@ def navButtons.go(+active: String, ids: List<&2, String>) -> List<&2, V.ViewNode
 def navChildren(active: String) -> List<&2, V.ViewNode>:
   navButtons.go(activeSection(active), sectionIds())
 
-# O aviso do rodapé depende da seção: Aparência e avisos (tema, idioma,
-# acento, densidade, leitura e avisos de conclusão) aplica na hora e não
-# passa pelo Salvar — sem frase e sem o par Salvar/Cancelar (ver
-# `showsSaveActions`). Em Pastas e programas só o programa de escrita do
-# Conferir vale na hora (é estado de interface, como o tema); os caminhos
-# esperam o Salvar. Nas seções de formulário o botão Salvar já diz o que
-# faz: o rodapé fica vazio.
-def footerHint(+id: String) -> String:
-  pickText(
-    String.eq(activeSection(id), "pastas"),
-    M.msg("settings.hint.paths"),
-    ""
-  )
+# ---------- cada opção vale na hora ----------
 
-def footerHintNode(+id: String) -> V.ViewNode:
-  V.viewText(footerHint(id))
-
-# Salvar com o tutor respondendo (#42). O main recusa mudar a configuração no
-# meio de uma resposta; em vez de deixar a pessoa apertar Salvar e ver um aviso
-# escondido atrás do diálogo, o rodapé diz que dá para salvar quando ele
-# terminar e o Salvar fica desligado. Só com mudança pendente: sem nada
-# pendente, Salvar só fecha (não há o que recusar).
+# Guardar com o tutor respondendo (#42). O main recusa trocar pasta ou matéria
+# no meio de uma resposta: a mudança espera a resposta acabar e a linha diz
+# isso. Sem mudança pendente não há o que esperar.
 def busyHint() -> String:
   M.msg("settings.hint.busy")
 
 def saveBlocked(busy: Bool, dirty: Bool) -> Bool:
   Bool.and(busy, dirty)
 
-# Aparência e avisos é a seção ao vivo: os campos dela são estado de
-# interface e aplicam na hora (#624). Sem mudança pendente de outra seção,
-# o rodapé não mostra Salvar/Cancelar — o par sumiria com o sentido (Salvar
-# não salva nada dela; Cancelar não desfaz o que já valeu). Com mudança
-# pendente, o par volta: é ele que salva o resto do diálogo.
-def liveSection(+id: String) -> Bool:
-  String.eq(activeSection(id), "avisos")
-
-def showsSaveActions(+id: String, dirty: Bool) -> Bool:
-  Bool.not(Bool.and(liveSection(id), Bool.not(dirty)))
-
-def footerHintFor(+id: String, busy: Bool, dirty: Bool) -> String:
-  pickText(saveBlocked(busy, dirty), busyHint(), footerHint(id))
-
-def footerHintForNode(+id: String, busy: Bool, dirty: Bool) -> V.ViewNode:
-  V.viewText(footerHintFor(id, busy, dirty))
+# O que a linha de estado diz: a espera ou nada.
+def waitingHint(busy: Bool, dirty: Bool) -> String:
+  pickText(saveBlocked(busy, dirty), busyHint(), "")
 
 # ---------- validação das matérias ----------
 
@@ -223,13 +167,6 @@ def rowId(+id: String, +name: String, +path: String) -> String:
     String.trim(id),
     D.textOr(String.trim(name), D.fileBase(String.trim(path)))
   )
-
-def hasString(+x: String, xs: List<&2, String>) -> Bool:
-  match xs:
-    case Nil{}:
-      False{}
-    case Con{h, t}:
-      Bool.or(String.eq(h, x), hasString(x, t))
 
 def issue(row: Nat, field: String, message: String) -> SettingsIssue:
   SettingsIssue{"materias", row, field, message}
@@ -283,11 +220,11 @@ def settingsIssues.go(rows: List<&2, SettingsRow>, +i: Nat, +seen: List<&2, Stri
             rowIssues.touched(touched, i, eff, noFolder, seen),
             settingsIssues.go(t, Nat.add(i, 1n), seenAfter(touched, noFolder, eff, seen)))
 
-# Os erros que impedem o Salvar, na ordem das linhas. Lista vazia = pode salvar.
+# Os erros que impedem guardar, na ordem das linhas. Lista vazia = pode guardar.
 def settingsIssues(rows: List<&2, SettingsRow>) -> List<&2, SettingsIssue>:
   settingsIssues.go(rows, 0n, Nil{})
 
-# A seção para onde o diálogo leva ao falhar: a do primeiro erro; sem erro, "".
+# A seção do primeiro erro; sem erro, "".
 def issueSection(xs: List<&2, SettingsIssue>) -> String:
   match xs:
     case Nil{}:

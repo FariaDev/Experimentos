@@ -337,8 +337,8 @@ function $skRow(_id_0, _label_0, _effective_0, _fixed_0, _note_0, _overridden_0)
 function $skSection(_id_0, _title_0, _rows_0) {
   return { $: "ShortcutSectionFact", id: _id_0, title: _title_0, rows: _rows_0 };
 }
-function $skDialog(_open_0, _capturing_0, _conflict_0, _status_0, _statusKind_0, _hasOverrides_0, _sections_0) {
-  return { $: "ShortcutDialogFact", open: _open_0, capturing: _capturing_0, conflict: _conflict_0, status: _status_0, statusKind: _statusKind_0, hasOverrides: _hasOverrides_0, sections: _sections_0 };
+function $skPanel(_capturing_0, _conflict_0, _status_0, _statusKind_0, _hasOverrides_0, _sections_0) {
+  return { $: "ShortcutPanelFact", capturing: _capturing_0, conflict: _conflict_0, status: _status_0, statusKind: _statusKind_0, hasOverrides: _hasOverrides_0, sections: _sections_0 };
 }
 function $skTextOr_if(_raw_0, _fallback_0, _empty_0) {
   if (_empty_0) {
@@ -381,37 +381,37 @@ function $skKbdAria(_label_0, _effective_0, _recording_0) {
 function $skLabelNode(_id_0, _label_0) {
   return $view_viewEl("span", { $: "Con", head: $$view_attrClass("keys-label"), tail: { $: "Con", head: $$view_attrId("keys-label-" + _id_0), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText(_label_0), tail: { $: "Nil" } });
 }
-function $skKbdNode(_label_0, _effective_0, _recording_0) {
-  return $view_viewEl("kbd", { $: "Con", head: $$view_classes({ $: "Con", head: $$view_classOn("keys-kbd", true), tail: { $: "Con", head: $$view_classOn("empty", $$skKbdEmpty(_effective_0, _recording_0)), tail: { $: "Nil" } } }), tail: { $: "Con", head: $$view_attrAria("label", $$skKbdAria(_label_0, _effective_0, _recording_0)), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$skKbdText(_effective_0, _recording_0)), tail: { $: "Nil" } });
+function $skKbdNode(_label_0, _effective_0) {
+  return $view_viewEl("kbd", { $: "Con", head: $$view_classes({ $: "Con", head: $$view_classOn("keys-kbd", true), tail: { $: "Con", head: $$view_classOn("empty", $$skKbdEmpty(_effective_0, false)), tail: { $: "Nil" } } }), tail: { $: "Con", head: $$view_attrAria("label", $$skKbdAria(_label_0, _effective_0, false)), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$skKbdText(_effective_0, false)), tail: { $: "Nil" } });
 }
 function $skNoteNode(_note_0) {
   return $view_viewEl("span", { $: "Con", head: $$view_attrClass("keys-note"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$skTextOr(_note_0, $$msg_msg("keys.fixed"))), tail: { $: "Nil" } });
 }
-function $skRecordLabel(_recording_0) {
-  if (_recording_0) {
-    return $msg_msg("common.cancel");
+function $skRecordAria_idle(_label_0, _effective_0, _empty_0) {
+  if (_empty_0) {
+    return $msg_msg1("keys.recordAria", "action", _label_0);
   } else {
-    return $msg_msg("keys.record");
+    return $msg_msg2("keys.changeAria", "action", _label_0, "shortcut", _effective_0);
   }
 }
-function $skRecordAria(_label_0, _recording_0) {
+function $skRecordAria(_label_0, _effective_0, _recording_0) {
   if (_recording_0) {
     return $msg_msg1("keys.cancelAria", "action", _label_0);
   } else {
-    return $msg_msg1("keys.recordAria", "action", _label_0);
+    return $skRecordAria_idle(_label_0, _effective_0, $$String_is_empty(_effective_0));
   }
 }
-function $skRecordNode(_id_0, _label_0, _recording_0) {
-  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("keys-rec"), tail: { $: "Con", head: $$view_attrData("role", "rec"), tail: { $: "Con", head: $$view_attrKey("keys-rec-" + _id_0), tail: { $: "Con", head: $$view_attrAria("pressed", $$view_boolStr(_recording_0)), tail: { $: "Con", head: $$view_attrAria("label", $$skRecordAria(_label_0, _recording_0)), tail: { $: "Con", head: $$view_attrOn("click", "Record"), tail: { $: "Nil" } } } } } } } }, { $: "Con", head: $$view_viewText($$skRecordLabel(_recording_0)), tail: { $: "Nil" } });
+function $skRecordNode(_id_0, _label_0, _effective_0, _recording_0) {
+  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_classes({ $: "Con", head: $$view_classOn("keys-kbd", true), tail: { $: "Con", head: $$view_classOn("keys-rec", true), tail: { $: "Con", head: $$view_classOn("empty", $$skKbdEmpty(_effective_0, _recording_0)), tail: { $: "Nil" } } } }), tail: { $: "Con", head: $$view_attrData("role", "rec"), tail: { $: "Con", head: $$view_attrKey("keys-rec-" + _id_0), tail: { $: "Con", head: $$view_attrAria("pressed", $$view_boolStr(_recording_0)), tail: { $: "Con", head: $$view_attrAria("label", $$skRecordAria(_label_0, _effective_0, _recording_0)), tail: { $: "Con", head: $$view_attrOn("click", "Record"), tail: { $: "Nil" } } } } } } } }, { $: "Con", head: $$view_viewText($$skKbdText(_effective_0, _recording_0)), tail: { $: "Nil" } });
 }
 function $skResetNode(_id_0, _overridden_0) {
   return $view_viewEl("button", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("keys-reset"), tail: { $: "Con", head: $$view_attrData("role", "reset"), tail: { $: "Con", head: $$view_attrKey("keys-reset-" + _id_0), tail: { $: "Con", head: $$view_attrOn("click", "Reset"), tail: { $: "Nil" } } } } } }, tail: { $: "Con", head: $$view_attrWhen($$Bool_not(_overridden_0), $$view_attr("hidden", "")), tail: { $: "Nil" } } }), { $: "Con", head: $$view_viewText($$msg_msg("keys.reset")), tail: { $: "Nil" } });
 }
 function $skRowKids_editable(_id_0, _label_0, _effective_0, _note_0, _overridden_0, _recording_0, _fixed_0) {
   if (_fixed_0) {
-    return { $: "Con", head: $$skLabelNode(_id_0, _label_0), tail: { $: "Con", head: $$skKbdNode(_label_0, _effective_0, _recording_0), tail: { $: "Con", head: $$skNoteNode(_note_0), tail: { $: "Nil" } } } };
+    return { $: "Con", head: $$skLabelNode(_id_0, _label_0), tail: { $: "Con", head: $$skNoteNode(_note_0), tail: { $: "Con", head: $$skKbdNode(_label_0, _effective_0), tail: { $: "Nil" } } } };
   } else {
-    return { $: "Con", head: $$skLabelNode(_id_0, _label_0), tail: { $: "Con", head: $$skKbdNode(_label_0, _effective_0, _recording_0), tail: { $: "Con", head: $$skRecordNode(_id_0, _label_0, _recording_0), tail: { $: "Con", head: $$skResetNode(_id_0, _overridden_0), tail: { $: "Nil" } } } } };
+    return { $: "Con", head: $$skLabelNode(_id_0, _label_0), tail: { $: "Con", head: $$skResetNode(_id_0, _overridden_0), tail: { $: "Con", head: $$skRecordNode(_id_0, _label_0, _effective_0, _recording_0), tail: { $: "Nil" } } } };
   }
 }
 function $skRowNode_record(_row_0, _recording_0) {
@@ -448,7 +448,7 @@ function $skSectionNode(_section_0, _capturing_0) {
   const _id_0 = _section_0["id"];
   const _title_0 = _section_0["title"];
   const _rows_0 = _section_0["rows"];
-  return $view_viewEl("section", { $: "Con", head: $$view_attrClass("keys-group"), tail: { $: "Con", head: $$view_attrAria("labelledby", _id_0), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrId(_id_0), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_title_0), tail: { $: "Nil" } }), tail: $$skRowNodes(_rows_0, _capturing_0) });
+  return $view_viewEl("section", { $: "Con", head: $$view_attrClass("keys-group"), tail: { $: "Con", head: $$view_attrAria("labelledby", _id_0), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewEl("h4", { $: "Con", head: $$view_attrId(_id_0), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_title_0), tail: { $: "Nil" } }), tail: $$skRowNodes(_rows_0, _capturing_0) });
 }
 function $skSectionNodes_go(_xs_0, _capturing_0) {
   if (_xs_0.$ === "Nil") {
@@ -461,12 +461,6 @@ function $skSectionNodes_go(_xs_0, _capturing_0) {
 }
 function $skSectionNodes(_xs_0, _capturing_0) {
   return $skSectionNodes_go(_xs_0, _capturing_0);
-}
-function $skCloseNode() {
-  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrId("keys-done"), tail: { $: "Con", head: $$view_attrKey("keys-done"), tail: { $: "Con", head: $$view_attrClass("icon-btn dialog-close"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("keys.closeAria")), tail: { $: "Con", head: $$view_attrTitle($$msg_msg("common.close")), tail: { $: "Con", head: $$view_attrOn("click", "Done"), tail: { $: "Nil" } } } } } } } }, { $: "Con", head: $$view_viewText("×"), tail: { $: "Nil" } });
-}
-function $skHeadNode() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("keys-head"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("h2", { $: "Con", head: $$view_attrId("keys-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("keys.title")), tail: { $: "Nil" } }), tail: { $: "Con", head: $$skCloseNode(), tail: { $: "Con", head: $$view_viewEl("p", { $: "Con", head: $$view_attrClass("keys-sub"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("keys.lead")), tail: { $: "Nil" } }), tail: { $: "Nil" } } } });
 }
 function $skGroupsNode(_sections_0, _capturing_0) {
   return $view_viewEl("div", { $: "Con", head: $$view_attrClass("keys-groups"), tail: { $: "Nil" } }, $$skSectionNodes(_sections_0, _capturing_0));
@@ -482,26 +476,16 @@ function $skStatusNode(_status_0, _kind_0, _conflict_0) {
   return $view_viewEl("p", { $: "Con", head: $$view_attrClass("keys-status"), tail: { $: "Con", head: $$view_attrId("keys-status"), tail: { $: "Con", head: $$view_attr("role", "status"), tail: { $: "Con", head: $$view_attrAria("live", "polite"), tail: { $: "Con", head: $$view_attrData("kind", $$skStatusKind(_kind_0, _conflict_0)), tail: { $: "Nil" } } } } } }, $$view_viewWhen($$Bool_not($$String_is_empty(_status_0)), $$view_viewText(_status_0)));
 }
 function $skFooterNode(_hasOverrides_0) {
-  return $view_viewEl("menu", { $: "Nil" }, { $: "Con", head: $$view_viewEl("button", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrId("keys-reset-all"), tail: { $: "Con", head: $$view_attrKey("keys-reset-all"), tail: { $: "Con", head: $$view_attrOn("click", "ResetAll"), tail: { $: "Nil" } } } } }, tail: { $: "Con", head: $$view_attrWhen($$Bool_not(_hasOverrides_0), $$view_attr("disabled", "")), tail: { $: "Nil" } } }), { $: "Con", head: $$view_viewText($$msg_msg("keys.resetAll")), tail: { $: "Nil" } }), tail: { $: "Nil" } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("keys-foot"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("button", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrId("keys-reset-all"), tail: { $: "Con", head: $$view_attrKey("keys-reset-all"), tail: { $: "Con", head: $$view_attrClass("set-add"), tail: { $: "Con", head: $$view_attrOn("click", "ResetAll"), tail: { $: "Nil" } } } } } }, tail: { $: "Con", head: $$view_attrWhen($$Bool_not(_hasOverrides_0), $$view_attr("disabled", "")), tail: { $: "Nil" } } }), { $: "Con", head: $$view_viewText($$msg_msg("keys.resetAll")), tail: { $: "Nil" } }), tail: { $: "Nil" } });
 }
-function $skDialogChildren(_fact_0) {
+function $skPanelChildren(_fact_0) {
   const _capturing_0 = _fact_0["capturing"];
   const _conflict_0 = _fact_0["conflict"];
   const _status_0 = _fact_0["status"];
   const _statusKind_0 = _fact_0["statusKind"];
   const _hasOverrides_0 = _fact_0["hasOverrides"];
   const _sections_0 = _fact_0["sections"];
-  return { $: "Con", head: $$skHeadNode(), tail: { $: "Con", head: $$skGroupsNode(_sections_0, _capturing_0), tail: { $: "Con", head: $$skStatusNode(_status_0, _statusKind_0, _conflict_0), tail: { $: "Con", head: $$skFooterNode(_hasOverrides_0), tail: { $: "Nil" } } } } };
-}
-function $shortcutDialog(_fact_0) {
-  const _open_0 = _fact_0["open"];
-  const _capturing_0 = _fact_0["capturing"];
-  const _conflict_0 = _fact_0["conflict"];
-  const _status_0 = _fact_0["status"];
-  const _statusKind_0 = _fact_0["statusKind"];
-  const _hasOverrides_0 = _fact_0["hasOverrides"];
-  const _sections_0 = _fact_0["sections"];
-  return $view_viewEl("dialog", $$view_attrConcat({ $: "Con", head: $$view_attrId("keys-dialog"), tail: { $: "Con", head: $$view_attrAria("labelledby", "keys-title"), tail: { $: "Nil" } } }, $$view_attrWhen(_open_0, $$view_attr("open", ""))), $$skDialogChildren({ $: "ShortcutDialogFact", open: _open_0, capturing: _capturing_0, conflict: _conflict_0, status: _status_0, statusKind: _statusKind_0, hasOverrides: _hasOverrides_0, sections: _sections_0 }));
+  return { $: "Con", head: $$skGroupsNode(_sections_0, _capturing_0), tail: { $: "Con", head: $$skStatusNode(_status_0, _statusKind_0, _conflict_0), tail: { $: "Con", head: $$skFooterNode(_hasOverrides_0), tail: { $: "Nil" } } } };
 }
 function $Char_to_u32(_c_0) {
   const _x_0 = char_code(_c_0);
@@ -732,16 +716,15 @@ var $$view_attrData = $view_attrData;
 var $$view_attrKey = $view_attrKey;
 var $$skRecordAria = $skRecordAria;
 var $$view_attrOn = $view_attrOn;
-var $$skRecordLabel = $skRecordLabel;
 var $$Bool_not = $Bool_not;
 var $$view_attr = $view_attr;
 var $$view_attrWhen = $view_attrWhen;
 var $$view_attrJoin = $view_attrJoin;
 var $$skLabelNode = $skLabelNode;
-var $$skKbdNode = $skKbdNode;
 var $$skNoteNode = $skNoteNode;
-var $$skRecordNode = $skRecordNode;
+var $$skKbdNode = $skKbdNode;
 var $$skResetNode = $skResetNode;
+var $$skRecordNode = $skRecordNode;
 var $$view_attrConcat = $view_attrConcat;
 var $$skRowKids_editable = $skRowKids_editable;
 var $$skRowNode = $skRowNode;
@@ -750,16 +733,12 @@ var $$view_viewEl = $view_viewEl;
 var $$skRowNodes = $skRowNodes;
 var $$skSectionNode = $skSectionNode;
 var $$skSectionNodes_go = $skSectionNodes_go;
-var $$view_attrTitle = $view_attrTitle;
-var $$skCloseNode = $skCloseNode;
 var $$skSectionNodes = $skSectionNodes;
 var $$skStatusKind = $skStatusKind;
 var $$view_viewWhen = $view_viewWhen;
-var $$skHeadNode = $skHeadNode;
 var $$skGroupsNode = $skGroupsNode;
 var $$skStatusNode = $skStatusNode;
 var $$skFooterNode = $skFooterNode;
-var $$skDialogChildren = $skDialogChildren;
 var $$String_order = $String_order;
 var $$List_append = $List_append;
 var $$List_concat = $List_concat;
@@ -828,7 +807,7 @@ var shortcutview_default = {
   "view:viewMapTextI": run_lib((a0) => run_loop($view_viewMapTextI(a0)), 1),
   skRow: run_lib((a0, a1, a2, a3, a4, a5) => run_loop($skRow(str_in(a0), str_in(a1), str_in(a2), a3, str_in(a4), a5)), 6),
   skSection: run_lib((a0, a1, a2) => run_loop($skSection(str_in(a0), str_in(a1), a2)), 3),
-  skDialog: run_lib((a0, a1, a2, a3, a4, a5, a6) => run_loop($skDialog(a0, str_in(a1), a2, str_in(a3), str_in(a4), a5, a6)), 7),
+  skPanel: run_lib((a0, a1, a2, a3, a4, a5) => run_loop($skPanel(str_in(a0), a1, str_in(a2), str_in(a3), a4, a5)), 6),
   "skTextOr.if": run_lib((a0, a1, a2) => str_out(run_loop($skTextOr_if(str_in(a0), str_in(a1), a2))), 3),
   skTextOr: run_lib((a0, a1) => str_out(run_loop($skTextOr(str_in(a0), str_in(a1)))), 2),
   skKbdText: run_lib((a0, a1) => str_out(run_loop($skKbdText(str_in(a0), a1))), 2),
@@ -836,11 +815,11 @@ var shortcutview_default = {
   "skKbdAria.if": run_lib((a0, a1) => str_out(run_loop($skKbdAria_if(str_in(a0), a1))), 2),
   skKbdAria: run_lib((a0, a1, a2) => str_out(run_loop($skKbdAria(str_in(a0), str_in(a1), a2))), 3),
   skLabelNode: run_lib((a0, a1) => run_loop($skLabelNode(str_in(a0), str_in(a1))), 2),
-  skKbdNode: run_lib((a0, a1, a2) => run_loop($skKbdNode(str_in(a0), str_in(a1), a2)), 3),
+  skKbdNode: run_lib((a0, a1) => run_loop($skKbdNode(str_in(a0), str_in(a1))), 2),
   skNoteNode: run_lib((a0) => run_loop($skNoteNode(str_in(a0))), 1),
-  skRecordLabel: run_lib((a0) => str_out(run_loop($skRecordLabel(a0))), 1),
-  skRecordAria: run_lib((a0, a1) => str_out(run_loop($skRecordAria(str_in(a0), a1))), 2),
-  skRecordNode: run_lib((a0, a1, a2) => run_loop($skRecordNode(str_in(a0), str_in(a1), a2)), 3),
+  "skRecordAria.idle": run_lib((a0, a1, a2) => str_out(run_loop($skRecordAria_idle(str_in(a0), str_in(a1), a2))), 3),
+  skRecordAria: run_lib((a0, a1, a2) => str_out(run_loop($skRecordAria(str_in(a0), str_in(a1), a2))), 3),
+  skRecordNode: run_lib((a0, a1, a2, a3) => run_loop($skRecordNode(str_in(a0), str_in(a1), str_in(a2), a3)), 4),
   skResetNode: run_lib((a0, a1) => run_loop($skResetNode(str_in(a0), a1)), 2),
   "skRowKids.editable": run_lib((a0, a1, a2, a3, a4, a5, a6) => run_loop($skRowKids_editable(str_in(a0), str_in(a1), str_in(a2), str_in(a3), a4, a5, a6)), 7),
   "skRowNode.record": run_lib((a0, a1) => run_loop($skRowNode_record(a0, a1)), 2),
@@ -850,14 +829,11 @@ var shortcutview_default = {
   skSectionNode: run_lib((a0, a1) => run_loop($skSectionNode(a0, str_in(a1))), 2),
   "skSectionNodes.go": run_lib((a0, a1) => run_loop($skSectionNodes_go(a0, str_in(a1))), 2),
   skSectionNodes: run_lib((a0, a1) => run_loop($skSectionNodes(a0, str_in(a1))), 2),
-  skCloseNode: run_lib(() => run_loop($skCloseNode()), 0),
-  skHeadNode: run_lib(() => run_loop($skHeadNode()), 0),
   skGroupsNode: run_lib((a0, a1) => run_loop($skGroupsNode(a0, str_in(a1))), 2),
   skStatusKind: run_lib((a0, a1) => str_out(run_loop($skStatusKind(str_in(a0), a1))), 2),
   skStatusNode: run_lib((a0, a1, a2) => run_loop($skStatusNode(str_in(a0), str_in(a1), a2)), 3),
   skFooterNode: run_lib((a0) => run_loop($skFooterNode(a0)), 1),
-  skDialogChildren: run_lib((a0) => run_loop($skDialogChildren(a0)), 1),
-  shortcutDialog: run_lib((a0) => run_loop($shortcutDialog(a0)), 1)
+  skPanelChildren: run_lib((a0) => run_loop($skPanelChildren(a0)), 1)
 };
 export {
   shortcutview_default as default

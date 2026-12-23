@@ -3,25 +3,31 @@
    o `createCourse` que o main entrega (o mesmo `save-config` das Configurações
    e da primeira abertura); aqui só se lê o formulário e se diz o que falta. */
 import {S} from './state.mjs';
-import {applyStaticText, t} from './ui-text.mjs';
-import {newCourseFacts} from './nova-materia-fatos.mjs';
+import {applyStaticText, t, text} from './ui-text.mjs';
+import {editCourseFacts, newCourseFacts} from './nova-materia-fatos.mjs';
 import {FIGURE_IDS, subjectFigure, suggestFigure} from './subject.mjs';
 
 const MARKUP = `<dialog id="new-course-dialog" aria-labelledby="new-course-title"><form method="dialog">
-<h2 id="new-course-title" data-i18n="nav.newCourse"></h2>
+<h2 id="new-course-title"></h2>
 <label><span data-i18n="settings.course.nameColumn"></span><input id="new-course-name" type="text" maxlength="160" autocomplete="off" data-i18n-attr="placeholder=newCourse.placeholder"></label>
 <div class="field"><span id="new-course-folder-label" data-i18n="settings.course.folderColumn"></span><button type="button" id="new-course-folder" class="field-button" aria-describedby="new-course-folder-label"></button></div>
 <div class="field"><span id="new-course-figure-label" data-i18n="newCourse.figure"></span><div id="new-course-figures" class="figure-choices" role="radiogroup" aria-labelledby="new-course-figure-label"></div></div>
 <p id="new-course-error" class="free-error" role="alert" hidden></p>
-<div class="dialog-actions"><button type="submit" value="ok" class="primary" data-i18n="free.promote"></button><button type="button" id="new-course-cancel" data-i18n="common.cancel"></button></div>
+<div class="dialog-actions"><button type="submit" value="ok" id="new-course-save" class="primary"></button><button type="button" id="new-course-cancel" data-i18n="common.cancel"></button><span id="new-course-more" class="dialog-more" hidden><button type="button" id="new-course-share" class="set-link" data-i18n="newCourse.share"></button><button type="button" id="new-course-remove" class="set-link" data-i18n="settings.course.remove"></button></span></div>
 </form></dialog>`;
 
 const FOLDER = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5H9.5L11.5 8H19A1.5 1.5 0 0 1 20.5 9.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17Z"/></svg>';
 
+/** @type {(course: any) => Promise<unknown>} */
+let create = async () => {};
 let folder = '';
 /** A figura escolhida à mão; vazia, vale a sugerida pelo nome. */
 let chosen = '';
 let saving = false;
+/** @typedef {{id: string, name: string, path: string, figure?: string}} Course */
+/** @typedef {{courses: Course[], open: boolean, share: () => void, save: (next: {name: string, path: string, figure: string}) => Promise<unknown>, remove: () => Promise<unknown>}} CourseActions */
+/** A matéria em edição; sem ela, o diálogo cria. @type {(CourseActions & {course: Course})|null} */
+let editing = null;
 
 /** @template {HTMLElement} T @param {string} id @returns {T} */
 const node = (id) => /** @type {T} */ (document.getElementById(id));
@@ -63,8 +69,7 @@ function buildFigures() {
   }));
 }
 
-/** @param {(course: {id: string, name: string, folder: string, figure: string}) => Promise<unknown>} createCourse */
-function mount(createCourse) {
+function mount() {
   document.body.insertAdjacentHTML('beforeend', MARKUP);
   const dialog = /** @type {HTMLDialogElement} */ (node('new-course-dialog'));
   const input = /** @type {HTMLInputElement} */ (node('new-course-name'));
@@ -94,10 +99,14 @@ function mount(createCourse) {
     /** @type {HTMLElement|null} */ (figures.querySelector('[aria-checked=true]'))?.focus();
   });
   node('new-course-cancel').addEventListener('click', () => dialog.close('cancel'));
+  node('new-course-share').addEventListener('click', () => { dialog.close('cancel'); editing?.share(); });
+  node('new-course-remove').addEventListener('click', () => askRemove(dialog));
   dialog.querySelector('form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saving) return;
-    const facts = newCourseFacts({name: input.value, folder, courses: S.appConfig?.courses || []});
+    const facts = editing
+      ? editCourseFacts({id: editing.course.id, name: input.value, folder, courses: editing.courses})
+      : newCourseFacts({name: input.value, folder, courses: S.appConfig?.courses || []});
     if ('error' in facts) {
       fail(t(facts.error));
       (facts.error === 'newCourse.needFolder' ? node('new-course-folder') : input).focus();
@@ -105,12 +114,60 @@ function mount(createCourse) {
     }
     saving = true;
     try {
-      await createCourse({...facts, folder, figure: chosen});
+      if (editing) await editing.save({name: facts.name, path: folder, figure: chosen});
+      else await create({...facts, folder, figure: chosen});
       dialog.close('ok');
     } catch (error) {
       fail(String(/** @type {Error} */ (error)?.message || error));
     } finally { saving = false; }
   });
+}
+
+/* Remover pergunta antes, com o nome, e só tira a matéria da Summa. */
+/** @param {HTMLDialogElement} dialog */
+function askRemove(dialog) {
+  const target = editing;
+  if (!target) return;
+  const ask = document.createElement('dialog');
+  ask.setAttribute('aria-labelledby', 'remove-course-title');
+  ask.innerHTML = `<form method="dialog"><h2 id="remove-course-title"></h2><p>${t('removeCourse.body')}</p><p class="free-error" role="alert" hidden></p><div class="dialog-actions"><button type="submit" value="ok" class="primary">${t('settings.course.remove')}</button><button type="submit" value="cancel">${t('common.cancel')}</button></div></form>`;
+  /** @type {HTMLElement} */ (ask.querySelector('h2')).textContent = t('removeCourse.title', {name: target.course.name});
+  ask.addEventListener('close', () => ask.remove());
+  ask.addEventListener('submit', async (event) => {
+    if (/** @type {SubmitEvent} */ (event).submitter?.getAttribute('value') !== 'ok') return;
+    event.preventDefault();
+    try {
+      await target.remove();
+      ask.close('ok');
+      dialog.close('ok');
+    } catch (error) {
+      const box = /** @type {HTMLElement} */ (ask.querySelector('[role=alert]'));
+      box.textContent = text(String(/** @type {Error} */ (error)?.message || error));
+      box.hidden = false;
+    }
+  });
+  document.body.append(ask);
+  ask.showModal();
+  /** @type {HTMLElement|null} */ (ask.querySelector('[value=cancel]'))?.focus();
+}
+
+function show() {
+  if (!document.getElementById('new-course-dialog')) mount();
+  const dialog = /** @type {HTMLDialogElement} */ (node('new-course-dialog'));
+  applyStaticText(dialog);
+  node('new-course-title').textContent = t(editing ? 'editCourse.title' : 'nav.newCourse');
+  node('new-course-save').textContent = t(editing ? 'editCourse.save' : 'free.promote');
+  node('new-course-more').hidden = !editing;
+  const share = /** @type {HTMLButtonElement} */ (node('new-course-share'));
+  share.disabled = !editing?.open;
+  share.title = editing?.open ? '' : t('newCourse.shareClosed');
+  folder = editing?.course.path || '';
+  chosen = editing?.course.figure || '';
+  /** @type {HTMLInputElement} */ (node('new-course-name')).value = editing?.course.name || '';
+  buildFigures();
+  fail('');
+  paint();
+  dialog.showModal();
 }
 
 /**
@@ -120,14 +177,18 @@ function mount(createCourse) {
  * @example openNewCourse(createFirstCourse);
  */
 export function openNewCourse(createCourse) {
-  if (!document.getElementById('new-course-dialog')) mount(createCourse);
-  const dialog = /** @type {HTMLDialogElement} */ (node('new-course-dialog'));
-  applyStaticText(dialog);
-  folder = '';
-  chosen = '';
-  /** @type {HTMLInputElement} */ (node('new-course-name')).value = '';
-  buildFigures();
-  fail('');
-  paint();
-  dialog.showModal();
+  editing = null;
+  create = createCourse;
+  show();
+}
+
+/**
+ * Abre a matéria para editar, compartilhar ou remover.
+ * @param {Course} course @param {CourseActions} actions
+ * @returns {void}
+ * @example openEditCourse(course, {courses, open: true, share, save, remove});
+ */
+export function openEditCourse(course, actions) {
+  editing = {...actions, course};
+  show();
 }

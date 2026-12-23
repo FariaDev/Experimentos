@@ -29,7 +29,7 @@ export function createSidechatContext({state,api,currentRefs,normalizeMessage,ro
   const study=context.study||{};
   if(study.title||study.xopp)rows.push(h('p',{class:'fine'},h('strong',{text:uiT('sidechat.ctx.study')}),document.createTextNode(` ${[study.title,study.xopp&&String(study.xopp).split(/[/\\]/).pop()].filter(Boolean).join(' · ')}.`)));
   if(context.at)rows.push(h('p',{class:'fine'},h('strong',{text:uiT('sidechat.ctx.copiedAt')}),document.createTextNode(` ${formatWhen(context.at)}.`)));
-  rows.push(h('button',{type:'button',class:'guide-link','data-open-guide':'lateral',text:uiT('guide.howItWorks')}));
+  rows.push(h('button',{type:'button',class:'guide-link','data-open-guide':'tutor',text:uiT('guide.howItWorks')}));
   return rows;
  }
 

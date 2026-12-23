@@ -14,10 +14,8 @@ export const BACKUP_PANEL_CSS = `
 .mesa-bkp .mesa-bkp-head{display:flex;align-items:center;gap:var(--space-4,10px);padding:18px 28px;border-bottom:1px solid var(--border,#dadada);flex-shrink:0}
 .mesa-bkp .mesa-bkp-head h2{margin:0;font-size:var(--fs-2xl,20px);font-weight:600;color:var(--fg-strong,#181818);flex:1}
 .mesa-bkp .mesa-bkp-body{display:flex;gap:var(--space-6,16px);min-height:0;padding:20px 28px 24px;overflow:auto}
-.mesa-bkp .mesa-bkp-nav{display:flex;flex-direction:column;gap:var(--space-0,2px);min-width:148px;flex-shrink:0}
-.mesa-bkp .mesa-bkp-nav button{justify-content:flex-start;text-align:left;min-height:30px;padding:0 var(--space-4,10px);border-radius:var(--r-sm);border-color:transparent;background:transparent;box-shadow:none;color:var(--muted,#525252)}
-.mesa-bkp .mesa-bkp-nav button:hover{background:var(--hover,#eee);color:var(--fg,#272727)}
-.mesa-bkp .mesa-bkp-nav button[aria-current="true"]{background:var(--selected,#e8e8e8);color:var(--fg-strong,#181818);font-weight:600}
+/* Cada porta das Configurações abre a sua parte: o painel não troca de seção. */
+.mesa-bkp .mesa-bkp-nav{display:none}
 .mesa-bkp .mesa-bkp-sec{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-5,12px)}
 .mesa-bkp h3{margin:0;font-size:var(--fs-md,13px);font-weight:600;color:var(--fg-strong,#181818)}
 .mesa-bkp p{margin:0;font-size:var(--fs-sm,12px);line-height:1.5;color:var(--muted,#525252)}
@@ -76,7 +74,7 @@ export const BACKUP_PANEL_CSS = `
 .mesa-bkp button.primary:hover{background:var(--primary-hover,#5b21b6);border-color:var(--primary-hover,#5b21b6)}
 .mesa-bkp button.mesa-bkp-danger{border-color:color-mix(in oklab,var(--danger,#dc2626) 45%,var(--border,#dadada));color:var(--danger-text,#dc2626)}
 .mesa-bkp .mesa-bkp-hidden{display:none !important}
-@media (max-width:640px){.mesa-bkp .mesa-bkp-body{flex-direction:column}.mesa-bkp .mesa-bkp-nav{flex-direction:row;overflow:auto}}`;
+@media (max-width:640px){.mesa-bkp .mesa-bkp-body{flex-direction:column}}`;
 
 /**
  * Injeta o CSS do painel uma vez no documento.

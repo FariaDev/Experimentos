@@ -4,12 +4,9 @@ import {tempoMark} from './startup-marks.mjs';
 import {bindPointerDrag} from './pointer-drag.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 import {icon} from '../icons.mjs';
-import {$,S,toast,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
+import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {fillPassivitySetting,passivitySettingDirty,saveSettingsFields} from './settings/passivity-settings.mjs';
-import {pathFieldValue,syncPathTitle} from './settings/path-fields.mjs';
-import {fillWebSearchSetting,webSearchSettingDirty,saveWebSearchSetting} from './settings/web-search-settings.mjs';
 import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab} from './tabs.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
@@ -22,13 +19,13 @@ import {mountConversationLibraryBoot} from './conversation-library-loader.mjs';
 import {setResumeRecord} from './resume.mjs';
 import {confirmOpenLink} from './link-confirm.mjs';
 import {initTutorState,showTutorState} from './tutor/tutor-state.mjs';import {engineReady} from './engine-facts.mjs';
-import {initConferir,closeConferirNote,paintConferirField,openConferirSettings} from './conferir.mjs';import {initConferirGlobal} from './conferir-global.mjs';
+import {initConferir,closeConferirNote,openConferirSettings} from './conferir.mjs';import {initConferirGlobal} from './conferir-global.mjs';
 import {initFreeLimitNote} from './study/free-limit-notice.mjs';
-import {mountFreeModelsBoot,paintFreeSettings,confirmPaidModel} from './study/free-models-loader.mjs';import {initOpenCodeProviders} from './opencode-providers-loader.mjs';import {mountReviewBoot} from './review-loader.mjs';import {limparLivroAberto} from './livros/aberto.mjs';
-import {mountTriageBoot,openTriage} from './triage-loader.mjs';
+import {mountFreeModelsBoot,confirmPaidModel} from './study/free-models-loader.mjs';import {initOpenCodeProviders} from './opencode-providers-loader.mjs';import {mountReviewBoot} from './review-loader.mjs';import {limparLivroAberto} from './livros/aberto.mjs';
+import {openTriage} from './triage-loader.mjs';
 import {initModelPicker,noteModelPicked,noteModelUsed,changeModelList} from './model-picker-ui.mjs';import {initEffortStrip} from './effort-strip.mjs';
 import conferirCore from './generated/conferir.core.js';
-import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountSetupMarkup} from './setup/setup-markup.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {mountReadingSettings} from './settings/settings-reading.mjs';import {mountInkSettings,initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
+import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountSetupMarkup} from './setup/setup-markup.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
 import resumeCore from './generated/resume.core.js';
 
 import {sendGgbRect,freezeGgbView,thawGgbView} from './ggb.mjs';
@@ -49,14 +46,14 @@ import {initTutorHeader,closeTutorPops,syncTutorMenus} from './tutor/tutor-heade
 import {initPhonePhoto,closePhonePop} from './phone/phone-photo.mjs';
 import {preparePlanStats} from './study/study-plan-view.mjs';
 import {initChatFull,setChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
-import {relabelCourseRows,clearEndDay,renderAboutLead,renderCourseRows,renderEndDay,renderHelpVersion} from './dialogs.mjs';
+import {clearEndDay,renderAboutLead,renderEndDay} from './dialogs.mjs';
 import * as slash from './composer/slash.mjs';
 import * as mentions from './composer/mentions.mjs';
 import * as queue from './queue/queue.mjs';
-import {toggleDensity} from './settings/density.mjs';import {mountTabsSettings,paintTabsPreview} from './settings/tabs-settings.mjs';
+import {toggleDensity} from './settings/density.mjs';import './settings/composer-settings.mjs';
 import {openEditor as openShortcuts} from './keys.mjs';
 import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
-import {aboutHandlers,initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
+import {initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
 import {initSideNav,toggleSideNav} from './side-nav.mjs';
 import {newSession,continueSession,openConversation,renderConversations} from './course-conversations.mjs';
@@ -67,9 +64,7 @@ function openTutorPdf(seed){return openTutorPdfDialog(seed).catch(error=>toast(e
 /* Configurações (#desempenho): o núcleo `settingsview.core.js` (133 KiB) e o
    aplicador só são necessários quando o diálogo abre. O init (ouvintes da
    lateral e do idioma) roda uma vez, ali; a partida não espera por eles. */
-const settingsModule=createLazyModule({importModule:()=>import('./settings/settings.mjs'),prepare:module=>{module.initSettings();module.setSettingsDirtyNow(()=>settingsDirty());}}),studyStatsModule=createLazyModule({importModule:()=>import('./study/study-stats.mjs'),prepare:module=>module.initStudyStats({state:S})});
-function setSettingsFooter(facts){settingsModule.current()?.setSettingsFooter(facts);}
-function showSaveError(message){settingsModule.current()?.showSaveError(message);}
+const settingsModule=createLazyModule({importModule:()=>import('./settings/settings.mjs'),prepare:module=>module.initSettings(settingsHost())}),studyStatsModule=createLazyModule({importModule:()=>import('./study/study-stats.mjs'),prepare:module=>module.initStudyStats({state:S})});
 /* Primeira abertura (#desempenho): o `firstrun.core.js` (125 KiB) e a tela só
    entram quando os dados dizem que ela vale; o markup do #setup fica no index. */
 const firstRunBoot=createFirstRunBoot({importModule:()=>import('./setup/first-run.mjs')});
@@ -77,13 +72,14 @@ const syncFirstRun=(data,hooks)=>firstRunBoot.sync(data,hooks);
 const isFirstRun=()=>firstRunBoot.isActive();
 /* Idioma (#41): o texto estático e o <html lang> seguem antes do primeiro desenho; o catálogo ativo entra sob demanda (#desempenho) e é esperado aqui, antes de montar/pintar texto, para não haver chave crua nem idioma de fallback. O markup do #setup entra antes do primeiro `setUiLanguage` para ser traduzido junto. */
 await uiTextReady;
-mountSetupMarkup();mountTabsSettings();mountAccentOptions();mountReadingSettings();mountInkSettings();
+mountSetupMarkup();mountAccentOptions();
 const inkSettings=initInkSettings({status:()=>window.desk.ambitusInkStatus(),set:p=>window.desk.ambitusInkSet(p)});
 /* A página mandada pelo Ambitus vai SEMPRE à bandeja do tutor principal (ambitus-page.mjs). */
 window.desk.onAmbitusPage?.(createAmbitusPage({ready:()=>supportState.ready,attachTutor:attachTutorNotebook,toast}));window.desk.onAmbitusPageThumb?.(data=>{setTutorNotebookThumb(data);});window.desk.onCaptureAvailability?.(applyCaptureAvailability);
 setUiLanguage(currentLanguage());
 const settingsTab=mountSettingsSurface($('#settings-dialog'),{show:()=>showStagePanel('settings'),hide:()=>{void closeTab('settings');}});
-initHeaderTabs({openSettings:(...args)=>openSettings(...args),newCourse:()=>{import('./nova-materia.mjs').then(m=>m.openNewCourse(createFirstCourse));},closeSettings:()=>settingsTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
+const guideTab=mountSettingsSurface($('#help-dialog'),{show:()=>showStagePanel('guide'),hide:()=>{void closeTab('guide');}});
+initHeaderTabs({openSettings:(...args)=>openSettings(...args),newCourse:()=>{import('./nova-materia.mjs').then(m=>m.openNewCourse(createFirstCourse));},closeSettings:()=>settingsTab.requestClose(),openGuide:()=>openHelp(),closeGuide:()=>guideTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
 function openXournal(){window.desk.openXournal().catch(e=>toast(e.message));}
 /* O menu Estudar → Formulário delega à área de apoio (mesma semântica de antes:
    alterna o painel 2; se o Chat lateral está à frente, traz o Formulário). */
@@ -295,7 +291,7 @@ initTutorState({
  newSession:()=>newSession().catch(()=>{}),
  openLog:async()=>{try{await window.desk.openLog();}catch(err){toast(err.message);}},
  openReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),
- openAbout:()=>openAbout().catch(err=>toast(err.message))
+ openAbout
 });
 initTutorHeader({
  newSession,exportSession,
@@ -307,7 +303,6 @@ initTutorHeader({
  connect:()=>connect().catch(()=>{}),
  compactNow:()=>doCompact('')
 });
-mountTriageBoot(document,toast);
 
 /** @param {any} _destination @param {any} hit @param {{annotate?: boolean}} [options] */ async function openStudyResult(_destination,hit,{annotate=false}={}){
  if(S.busy||S.connecting||S.switching)throw Error(t('study.waitOpen'));
@@ -320,7 +315,7 @@ mountTriageBoot(document,toast);
 }
 mountStudySearchBoot({onOpenResult:openStudyResult,onAnnotate:async(_destination,hit)=>{try{await openStudyResult(null,hit,{annotate:true});}catch(error){toast(error.message);}},notify:error=>toast(error)});
 mountPdfNotesBoot({notify:error=>toast(error)});
-const studyBackup=mountBackupPanelBoot(document,{
+const backupIpc={
  status:()=>window.desk.backupStatus(),listar:()=>window.desk.backupList(),curso:()=>window.desk.backupActiveCourse(),
  obterConfig:async()=>(await window.desk.backupStatus()).settings,
  escolherPasta:()=>window.desk.backupPickFolder(),definirConfig:patch=>window.desk.backupConfig(patch),
@@ -340,11 +335,12 @@ const studyBackup=mountBackupPanelBoot(document,{
  exportar:(directory,options)=>window.desk.shareExportCourse({directory,...options}),
  previaImportacao:(file,directory)=>window.desk.shareImportPreview({file,directory}), importar:async(file,directory)=>{const result=await window.desk.shareImportCourse({file,directory});await loadCourse(result.data);await syncFirstRun(result.data);return result;},
  abrirPasta:directory=>window.desk.backupOpenFolder(directory),enviarGit:()=>window.desk.backupGitPush()
-});
+};
+const studyBackup=mountBackupPanelBoot(document,backupIpc);
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&['f','n'].includes(event.key.toLowerCase())&&document.querySelector('dialog[open]'))event.preventDefault();},true);
 function openStudyStatsPanel(){preparePlanStats();showStagePanel('plan');}
 window.addEventListener('desk-plan-stats',event=>{studyStatsModule.load().then(module=>module.showStudyStats(/** @type {CustomEvent} */ (event).detail.host)).catch(error=>toast(error.message));});
-Object.assign(menuHandlers,studyToolHandlers({search:()=>openStudySearch(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),backup:()=>studyBackup.abrirBackup(),share:()=>studyBackup.abrirCompartilhar(),tutorPdf:()=>openTutorPdf()}));
+Object.assign(menuHandlers,studyToolHandlers({search:()=>openStudySearch(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),tutorPdf:()=>openTutorPdf()}));
 /* Conferir tem duas redações no mesmo botão: a inteira e a curta. A caixa
    estreita (container query de `#composer-box`) troca uma pela outra; a oculta
    sai do nome acessível, então o leitor de tela ouve só a que está à vista. */
@@ -373,95 +369,51 @@ const reviewBar=$('#review-bar');
 if(reviewBar)new MutationObserver(updateReviewBadge).observe(reviewBar,{childList:true,subtree:true,characterData:true});
 window.desk.onMenuHelp(openHelp);
 window.desk.onMenuAbout(openAbout);
-/* "Ver no Sobre" da linha nas Configurações (#52): o Sobre abre por cima, sem fechar nem descartar o que a pessoa editou. */
-aboutHandlers.OpenAboutFromNotice=()=>openAbout().catch(err=>toast(err.message));
 initUpdateProgress();
 window.desk.onUpdateAvailable?.(data=>syncUpdateNotice({status:data?.status||'update',version:data?.version}));
-const DESK_SETTINGS=['endDay','studyContext','calculator','xournal','conferir','refsToggle','notebookTab','geogebraTab','booksTab','freeTab','planTab'];
-/* Layout (pedido 9): o módulo é do outro agente (`src/settings/layout-settings.mjs`).
-   Import dinâmico: o resto das Configurações funciona mesmo antes do módulo
-   existir, e nada do `desk` é sobrescrito sem o ler/editar dele. */
-let layoutSettings=null;
-const layoutSettingsReady=(async()=>{
- try{
-  const module=await import('./settings/layout-settings.mjs');
-  module.mountLayoutSettings?.($('#cfg-layout'), {onPrinted:i=>{const panel=S.panels?.[i];if(!panel)return;const open=!!panel.printedOpen;panel.togglePrinted();toast(t(open?'settings.layout.printedClosed':'settings.layout.printedOpen',{n:i+1}));}});
-  layoutSettings=module;
-  return module;
- }catch{
-  const box=$('#cfg-layout');
-  if(box)box.textContent=t('settings.layout.unavailable');
-  return null;
- }
-})();
-/* Caminho longo no campo (#753, rodada 3): ver `settings/path-fields.mjs`. */
-async function fillSettingsForm(cfg,visibleCourses=cfg.courses){
- $('#cfg-title').value=cfg.desk?.title||'';fillPassivitySetting();fillWebSearchSetting();
- for(const key of DESK_SETTINGS)$('#cfg-desk-'+key).checked=cfg.desk?.[key]!==false;paintTabsPreview();
- $('#cfg-vault').value=cfg.vaultPath||'';
- $('#cfg-xournal').value=cfg.xournalPath||'';
- for(const id of ['#cfg-vault','#cfg-xournal'])syncPathTitle($(id));
- paintChoiceStrip($('#theme-mode'),S.currentTheme);
- const language=await window.desk.languageGet();
- paintChoiceStrip($('#ui-language'),language.ui);
- paintChoiceStrip($('#tutor-language'),language.tutor);
- paintConferirField();
- paintFreeSettings().catch(()=>{});
- // campo do Xournal++ fica sempre à mostra: sem caminho no Windows é para configurar
- /* As linhas de matéria vêm do Bend (`core/dialogsview.bend`); o casco da
-    seção (título, lead, "+") continua no `index.html`. */
- const layout=await layoutSettingsReady;
- if(layout?.fillLayoutSettings)layout.fillLayoutSettings(cfg.desk||{});
- renderCourseRows(visibleCourses);
+/* O que as Configurações pedem ao resto do app. */
+const settingsHost=()=>({
+ ink:inkSettings,createCourse:createFirstCourse,
+ share:()=>studyBackup.abrirCompartilhar().catch(err=>toast(err.message)),
+ backup:{ipc:backupIpc,restore:()=>studyBackup.abrirRestaurar().catch(err=>toast(err.message))},
+ presets:{open:options=>layoutPresetsUi?.open(options),all:()=>layoutPresetsUi?.list().presets||[]},
+ printed:openPrintedNumbers,openNews:()=>openReleaseNotes().catch(err=>toast(err.message)),
+ openReport:()=>openTriage().catch(err=>toast(err.message)),
+ busy:()=>!!S.busy,
+ /* Uma chave da mesa mudou: a lateral, os menus e a caixa acompanham na hora. */
+ adoptDesk:desk=>{
+  S.appConfig={...S.appConfig,desk};
+  reapplyDeskFlags();updateWindowTitle();renderMenus();
+  applyTabChoice().catch(err=>toast(err.message));
+  for(const panel of S.panels)relabelPdfReader(panel);
+ },
+ adopt:async(data,{vaultChanged})=>{
+  S.appConfig={...S.appConfig,...data.config};
+  if(vaultChanged)limparLivroAberto();
+  if(await adoptSavedConfig(data)&&!data.needsSetup&&!isFirstRun())connect().catch(()=>{});
+ },
+});
+/* "Ajustar" da numeração impressa: volta à folha com a linha aberta no leitor. */
+function openPrintedNumbers(){
+ const panel=S.panels?.find(item=>item.doc);
+ if(!panel){toast(t('settings.pdfs.noPdf'));return;}
+ selectTab(S.currentCourseId);
+ if(!panel.printedOpen)panel.togglePrinted();
 }
-function readSettingsForm(){
- const courses=[...$('#cfg-courses').querySelectorAll('.cfg-course')].map(row=>{
-  const name=row.querySelector('.cfg-name').value.trim();
-  const folder=pathFieldValue(row.querySelector('.cfg-path')).trim();/* o campo pode mostrar o meio cortado: lê o caminho inteiro */
-  if(!folder)return null;
-  const id=row.dataset.id||name||folder.split(/[/\\]/).filter(Boolean).at(-1);
-  /* A cor e a figura não têm campo nas Configurações: vêm do config.json e
-     precisam voltar no Salvar, senão o config em memória a perde até reabrir. */
-  const {color,figure}=S.appConfig.courses?.find(course=>course.id===id)||{};
-  return {id,name:name||id,path:folder,...(color?{color}:{}),...(figure?{figure}:{})};
- }).filter(Boolean);
- let desk={...S.appConfig.desk,title:$('#cfg-title').value.trim()};
- /* O layout lê/edita o `desk` antes das flags: as flags não mexem em `panels` e
-    o módulo nunca sobrescreve o que ele não edita. */
- if(layoutSettings?.readLayoutSettings)desk=layoutSettings.readLayoutSettings(desk)||desk;
- for(const key of DESK_SETTINGS)desk[key]=$('#cfg-desk-'+key).checked;
- /* `opencodePath` não tem campo nas Configurações: a escolha manual é do passo
-    do tutor (#102) e precisa sobreviver ao Salvar das outras seções. */
- return {vaultPath:pathFieldValue($('#cfg-vault')).trim(),runtimePath:S.appConfig.runtimePath||'',piPath:String(S.appConfig.piPath||''),claudePath:String(S.appConfig.claudePath||''),xournalPath:pathFieldValue($('#cfg-xournal')).trim(),opencodePath:S.appConfig.opencodePath||'',courses,desk};
-}
-/* `section`/`focus` levam o diálogo a um campo (o "Ajustes do tutor" abre em
-   Pastas e programas com o campo do motor focado); sem eles abre em Matérias. */
+/* `section`/`focus` levam a aba a um campo (o "Ajustes do tutor" abre em Tutor);
+   sem eles, abre onde estava. */
 /** @param {{section?: string, focus?: string}} [options] */ async function openSettings({section='',focus=''}={}){
- /* A aba já existe: só vem para a frente, com a edição como estava. */
- if($('#settings-dialog').open){
+ const surface=$('#settings-dialog'),settings=await settingsModule.load();
+ if(surface.open){
   showStagePanel('settings');
-  if(section)(await settingsModule.load()).prepareSettings({section});
-  if(focus){const field=$(focus);field?.scrollIntoView?.({block:'center'});field?.focus();}
-  return;
+  if(section)await settings.prepareSettings({section});
+ }else{
+  await initOpenCodeProviders();
+  await settings.prepareSettings({section});
+  if(!surface.open)surface.showModal();
  }
- await initOpenCodeProviders();
- const [settings,info]=await Promise.all([settingsModule.load(),window.desk.getConfig()]);
- S.appConfig={...S.appConfig,...info.config,platform:info.platform};
- await fillSettingsForm(info.config||{},Array.isArray(info.visibleCourses)?info.visibleCourses:undefined);
- settingsBaseline=JSON.stringify(readSettingsForm());
- settings.prepareSettings({section});
- void inkSettings.refresh();
- settings.setSettingsFooter({busy:!!S.busy,dirty:false});
- if(!$('#settings-dialog').open)$('#settings-dialog').showModal();
  if(focus){const field=$(focus);field?.scrollIntoView?.({block:'center'});field?.focus();}
 }
-$('#cfg-vault-browse').onclick=async()=>{const folder=await window.desk.pickFolder();if(folder){$('#cfg-vault').value=folder;syncPathTitle($('#cfg-vault'));}};
-$('#cfg-vault').addEventListener('input',()=>syncPathTitle($('#cfg-vault')));
-/* #83: o caminho do Xournal++ sai do diálogo do main (`pickExecutable`);
-   o campo só mostra o que o main devolveu, e Limpar volta ao automático. O `save-config` recusa o resto. */
-const pickExecutableInto=(kind,id)=>async()=>{const file=await window.desk.pickExecutable(kind);if(file){$(id).value=file;syncPathTitle($(id));syncSettingsFooter();}};
-$('#cfg-xournal-browse').onclick=pickExecutableInto('xournal','#cfg-xournal');
-for(const id of ['#cfg-xournal'])$(`${id}-clear`).onclick=()=>{$(id).value='';syncPathTitle($(id));syncSettingsFooter();};
 /* Cor de destaque e tema (#9): valem na hora e ficam lembrados,
    sem esperar o Salvar (nem somem ao cancelar) — estado de interface. */
 initAppearanceSettings();
@@ -519,16 +471,10 @@ window.addEventListener(LANGUAGE_EVENT,()=>{
  paintChoiceStrip($('#ui-language'),currentLanguage());
  retranslateTree(document);
  setTabsCourses(localizeFreeCourse(getTabsCourses()));relabelFreeCourseName();
-  renderTabsView();renderMenus();updateReviewBadge();paintUpdateNotice();relabelCourseRows();
-  relabelTutorColumn();relabelCalculator(); relabelGuide(); renderHelpVersion(S.deskVersion); renderAboutLead(S.deskVersion);relabelLegacySession();
+  renderTabsView();renderMenus();updateReviewBadge();paintUpdateNotice();
+  relabelTutorColumn();relabelCalculator(); relabelGuide(); renderAboutLead(S.deskVersion);relabelLegacySession();
   for(const panel of S.panels)relabelPdfReader(panel);
 });
-$('#about-credits-toggle').onclick=()=>{
- const box=$('#about-credits'),open=box.hidden;
- box.hidden=!open;
- $('#about-credits-toggle').setAttribute('aria-expanded',String(open));
-};
-$('#about-log').onclick=()=>aboutHandlers.OpenLog();
 window.desk.onMenuSettings(()=>openSettings());
 /* A ação do aviso "app ausente" do Conferir e a busca de comandos abrem as
    Configurações no campo do programa de escrita (#38). */
@@ -563,66 +509,6 @@ async function adoptSavedConfig(data){
  await switchCourse(id,{connect:ready});
  renderTabsView();
 }
-let settingsSaving=false;
-/* Mudança pendente (#42): o formulário lido ao abrir é a base; Salvar sem
-   mudança só fecha, e com o tutor respondendo e mudança pendente o Salvar
-   espera o fim da resposta (o rodapé diz isso — `settings.mjs`). */
-let settingsBaseline='';
-function settingsDirty(){
- if(!$('#settings-dialog')?.open||!settingsBaseline)return false;
- try{return JSON.stringify(readSettingsForm())!==settingsBaseline||passivitySettingDirty()||webSearchSettingDirty();}catch{return true;}
-}
-function syncSettingsFooter(){
- if(!$('#settings-dialog')?.open)return;
- setSettingsFooter({busy:!!S.busy,dirty:settingsDirty()});
-}
-async function saveSettings(){
- if(settingsSaving)return;
- settingsSaving=true;
- try{
-  const settings=await settingsModule.load();
-  showSaveError('');
-  /* Erro de matéria impede o Salvar: o aviso fica ao lado do campo e o
-     diálogo vai para a seção dele (o núcleo decide; ver `settings.mjs`). */
-  if(!settings.validateSettings())return;
-  if(!settingsDirty()){$('#settings-dialog').close('ok');return;}
-  syncSettingsFooter();
-  if(settings.saveBlockedNow())return;
-  const nextSettings=readSettingsForm(),vaultChanged=String(nextSettings.vaultPath||'')!==String(S.appConfig.vaultPath||'');
-  const data=await saveSettingsFields(nextSettings,settingsBaseline);await saveWebSearchSetting(data);
-  if(vaultChanged)limparLivroAberto();
-  $('#settings-dialog').close('ok');
-  if(data&&await adoptSavedConfig(data)&&!data.needsSetup&&!isFirstRun())connect().catch(()=>{});
- }catch(err){
-  /* Recusa do main (ex.: a resposta começou entre o clique e o pedido): o
-     aviso fica dentro do diálogo, ao lado do Salvar; o diálogo segue aberto. */
-  if($('#settings-dialog').open)showSaveError(text(err?.message||String(err)));else toast(err?.message||String(err));
- }
- finally{settingsSaving=false;}
-}
-$('#settings-form').addEventListener('input',()=>{showSaveError('');syncSettingsFooter();});
-$('#settings-form').addEventListener('change',syncSettingsFooter);
-$('#settings-form').addEventListener('click',()=>queueMicrotask(syncSettingsFooter));
-window.addEventListener('desk-busy',syncSettingsFooter);
-/* Enter num campo salva: o `<form method="dialog">` herdado ativava o "×"
-   (primeiro submit do form, `value=cancel`) e a edição era descartada. O submit
-   é sempre interceptado e só o botão Salvar salva; os botões de cancelar
-   fecham explicitamente. Esc cancela pelo nativo, menos com o IME compondo. */
-$('#settings-form').addEventListener('keydown',e=>{
- if(e.key!=='Enter'){if(e.key==='Escape'&&e.isComposing)e.preventDefault();return;}
- const field=e.target;
- /* Faixas `radiogroup` (#625) entram junto: Enter nelas salvava quando eram
-    `<select>`/rádios, e continua salvando. */
- if(!field?.matches?.('input,select,[role="radiogroup"] [role="radio"]'))return;
- e.preventDefault();
- if(e.isComposing)return;
- saveSettings();
-});
-$('#settings-form').addEventListener('submit',e=>{
- e.preventDefault();
- if(e.submitter?.id==='settings-save'||e.submitter?.value==='ok'){saveSettings();return;}
- $('#settings-dialog').close('cancel');
-});
 composerField()?.addEventListener('input',()=>{save();paintComposerSend();});
 /* Foco no campo: liga o tutor se ele ainda não está, e no OpenCode adianta o
    texto dos PDFs citados. Não manda mensagem e não gasta resposta do modelo.
@@ -698,7 +584,7 @@ function paletteAvailableActions(){
     GeoGebra, tema e densidade) se acha aqui pelo nome. Itens desligados no
     `config.json` ficam de fora, como nos menus. */
  command('study-stats',t('study.stats'),'graph',{run:()=>openStudyStatsPanel()});
- command('study-backup',t('study.backup'),'download',{run:()=>studyBackup.abrirBackup()});
+ command('study-backup',t('study.backup'),'download',{run:()=>openSettings({section:'dados'})});
  command('study-share',t('study.share'),'upload',{run:()=>studyBackup.abrirCompartilhar()});
  command('tutor-pdf',t('study.tutorPdf'),'filePen',{run:()=>openTutorPdf()});
  if(xournalMenuAvailable(S.appConfig))command('xournal',t('palette.openXournal'),'external',{run:()=>openXournal()});

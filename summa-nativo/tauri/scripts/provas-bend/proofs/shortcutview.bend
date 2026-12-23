@@ -10,6 +10,15 @@ def Laws.sk_kbd_gravando():
 def Laws.sk_kbd_vazio():
   {==}
 
+def Laws.sk_teclas_gravam():
+  {==}
+
+def Laws.sk_teclas_mostram_o_atalho():
+  {==}
+
+def Laws.sk_teclas_dizem_acao_e_atalho():
+  {==}
+
 def Laws.sk_linha_key():
   {==}
 
@@ -40,28 +49,10 @@ def Laws.sk_sem_override_desabilita():
 def Laws.sk_com_override_habilita():
   {==}
 
-def Laws.sk_dialogo_fechado():
+def Laws.sk_painel_comeca_nos_grupos():
   {==}
 
-def Laws.sk_dialogo_aberto():
-  {==}
-
-def Laws.sk_dialogo_ordem():
-  {==}
-
-def Laws.sk_cabecalho_tem_o_x_de_fechar():
-  {==}
-
-def Laws.sk_x_aciona_done():
-  {==}
-
-def Laws.sk_x_tem_nome_acessivel():
-  {==}
-
-def Laws.sk_x_usa_a_classe_do_padrao():
-  {==}
-
-def Laws.sk_cabecalho_leva_o_x_depois_do_titulo():
+def Laws.sk_painel_diz_o_estado_depois():
   {==}
 
 def Laws.sk_rodape_so_tem_restaurar():

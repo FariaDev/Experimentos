@@ -34,7 +34,7 @@ function iconButton(label, html) {
 }
 
 /** @param {Course|undefined} course @returns {Element} a figura ou a inicial */
-function courseMark(course) {
+export function courseMark(course) {
   const figure = subjectFigure(course);
   if (figure) return figure;
   const mark = document.createElement('span');
@@ -147,6 +147,13 @@ function paintSessions() {
 
 /* ---------- Configurações ---------- */
 
+/* As miniaturas são do protótipo: a folha, a lateral e onde fica o tutor. */
+const BUBBLES = '<rect x="119" y="72" width="34" height="14" rx="7" class="a"/><rect x="127" y="24" width="26" height="8" rx="4" class="a"/>';
+const LAYOUT_ART = {
+  side: `<rect width="44" height="96" class="a"/><circle cx="12" cy="38" r="4" class="k1"/><circle cx="12" cy="51" r="4" class="k2"/><circle cx="12" cy="64" r="4" class="k3"/><rect x="20" y="36" width="16" height="4" rx="2" class="b"/><rect x="20" y="49" width="14" height="4" rx="2" class="c"/><rect x="20" y="62" width="16" height="4" rx="2" class="c"/><rect x="50" y="17" width="62" height="73" rx="5" class="f"/><rect x="54" y="8" width="20" height="12" rx="4" class="f"/><rect x="58" y="11" width="12" height="4" rx="2" class="b"/><rect x="80" y="11" width="14" height="4" rx="2" class="c"/>${BUBBLES}`,
+  minimal: `<rect x="6" y="6" width="106" height="84" rx="6" class="f"/><circle cx="18" cy="17" r="4" class="k1"/><rect x="56" y="15" width="14" height="4" rx="2" class="b"/><rect x="76" y="15" width="14" height="4" rx="2" class="c"/>${BUBBLES}`,
+};
+
 function paintSettings() {
   const box = $('#nav-mode');
   if (box) {
@@ -158,8 +165,10 @@ function paintSettings() {
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-checked', String(on));
       button.tabIndex = on ? 0 : -1;
-      button.className = on ? 'selected' : '';
-      button.textContent = t(`nav.layout.${layout}`);
+      const name = document.createElement('span');
+      name.textContent = t(`nav.layout.${layout}`);
+      button.innerHTML = `<svg viewBox="0 0 160 96" aria-hidden="true">${LAYOUT_ART[layout]}</svg>`;
+      button.append(name);
       return button;
     }));
   }

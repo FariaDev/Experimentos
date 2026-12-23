@@ -4,46 +4,46 @@ import ../laws/settingsview.bend as Laws
 # Provas das Configurações com seções na lateral. Todos os termos fecham em
 # valores concretos (computação).
 
-def Laws.settings_primeira_secao_e_materias():
+def Laws.settings_primeira_secao_e_aparencia():
   {==}
 
-def Laws.settings_seis_secoes_na_ordem_da_spec():
-  {==}
-
-def Laws.settings_rotulo_materias():
-  {==}
-
-def Laws.settings_rotulo_leitores():
-  {==}
-
-def Laws.settings_rotulo_recursos():
+def Laws.settings_nove_secoes_na_ordem_do_redesenho():
   {==}
 
 def Laws.settings_rotulo_aparencia():
   {==}
 
-def Laws.settings_rotulo_pastas():
+def Laws.settings_rotulo_materias():
+  {==}
+
+def Laws.settings_rotulo_tutor():
+  {==}
+
+def Laws.settings_rotulo_pdfs():
+  {==}
+
+def Laws.settings_rotulo_escrita():
+  {==}
+
+def Laws.settings_rotulo_leitura():
+  {==}
+
+def Laws.settings_rotulo_atalhos():
+  {==}
+
+def Laws.settings_rotulo_dados():
+  {==}
+
+def Laws.settings_rotulo_sobre():
   {==}
 
 def Laws.settings_secao_valida_fica():
   {==}
 
-def Laws.settings_secao_desconhecida_vale_materias():
+def Laws.settings_secao_desconhecida_vale_aparencia():
   {==}
 
-def Laws.settings_secao_vazia_vale_materias():
-  {==}
-
-def Laws.settings_proxima_avanca():
-  {==}
-
-def Laws.settings_proxima_fecha_o_ciclo():
-  {==}
-
-def Laws.settings_anterior_recua():
-  {==}
-
-def Laws.settings_anterior_fecha_o_ciclo():
+def Laws.settings_secao_vazia_vale_aparencia():
   {==}
 
 def Laws.settings_nav_corrente_marcada():
@@ -64,25 +64,29 @@ def Laws.settings_nav_botao_chama_handler():
 def Laws.settings_nav_botao_texto():
   {==}
 
-def Laws.settings_nav_seis_botoes():
+def Laws.settings_nav_nove_botoes():
   {==}
 
-def Laws.settings_nav_desconhecida_marca_materias():
+def Laws.settings_nav_desconhecida_marca_aparencia():
   {==}
 
-def Laws.settings_dica_do_rodape():
+def Laws.config_espera_respondendo():
   {==}
 
-def Laws.settings_dica_do_rodape_vale_para_as_seccoes_de_formulario():
+def Laws.config_sem_mudanca_nao_espera(busy):
+  match busy:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.config_tutor_livre_nao_espera(dirty):
   {==}
 
-def Laws.settings_dica_do_rodape_aparencia_vale_na_hora():
+def Laws.config_linha_diz_a_espera():
   {==}
 
-def Laws.settings_dica_do_rodape_desconhecida():
-  {==}
-
-def Laws.settings_dica_do_rodape_no():
+def Laws.config_linha_calada_sem_espera():
   {==}
 
 def Laws.settings_sem_linhas_sem_erro():
@@ -134,53 +138,4 @@ def Laws.settings_aviso_tem_o_id_que_o_campo_aponta():
   {==}
 
 def Laws.settings_aviso_diz_a_mensagem():
-  {==}
-
-def Laws.settings_dica_do_rodape_pastas_separa_caminhos_do_programa():
-  {==}
-
-def Laws.config_rodape_respondendo():
-  {==}
-
-def Laws.config_rodape_respondendo_em_avisos():
-  {==}
-
-def Laws.config_salvar_travado():
-  {==}
-
-def Laws.config_salvar_sem_mudanca_livre(busy):
-  match busy:
-    case True{}:
-      {==}
-    case False{}:
-      {==}
-
-def Laws.config_salvar_livre(dirty):
-  {==}
-
-def Laws.config_rodape_livre_e_o_da_secao():
-  {==}
-
-def Laws.config_rodape_respondendo_sem_mudanca():
-  {==}
-
-def Laws.config_rodape_avisos_sem_mudanca_esconde_salvar():
-  {==}
-
-def Laws.config_rodape_avisos_com_mudanca_mostra_salvar():
-  {==}
-
-def Laws.config_rodape_secao_de_formulario_mostra_salvar():
-  {==}
-
-def Laws.settings_rotulo_abas():
-  {==}
-
-def Laws.settings_proxima_depois_de_abas():
-  {==}
-
-def Laws.settings_anterior_antes_de_recursos():
-  {==}
-
-def Laws.settings_dica_do_rodape_abas_espera_o_salvar():
   {==}

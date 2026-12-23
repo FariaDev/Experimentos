@@ -3,8 +3,9 @@ import {$,S,toast} from './state.mjs';
 import {openGuide} from './guide-loader.mjs';
 import {message as uiMessage} from './i18n.mjs';
 import {t,text,formatDate} from './ui-text.mjs';
-import {renderAboutLead,renderAboutOrigin,renderAboutUpdate,renderComponentChecking,renderHelpVersion} from './dialogs.mjs';
+import {renderAboutLead,renderAboutOrigin,renderAboutUpdate,renderComponentChecking} from './dialogs.mjs';
 import {showRows} from './tool-notices.mjs';
+import {showStagePanel} from './header-tabs.mjs';
 import {isOffline,onOfflineChange} from './offline-state.mjs';
 import {refreshInstallerSwitch,setInstallerSwitchSuppressed} from './installer-switch.mjs';
 import {appendAboutUpdateSteps,megabytes,mountUpdatePanel,paintUpdateBar,paintUpdatePanel,pillProgressLabel,updateProgressLabels} from './update-progress-ui.mjs';
@@ -15,21 +16,24 @@ let progressStarted=0;
 /** @type {ReturnType<typeof updateStateOf>|null} */
 let availableState=null;
 let updateVersion='';
+let updateNotes='',updateSize=0;
 let updateNoticeStatus='available';
 let applyInFlight=false;
 const hasActiveUpdate=()=>!!activeProgress&&activeProgress.status!=='available';
 
 /* Guia, Sobre e aviso de atualização: estado da verificação, componentes,
-   abrir o Sobre e o selo do cabeçalho.
+   abrir o Sobre e a linha da lateral.
    Saiu do main.mjs na #43 fase 2; quem liga os eventos continua lá. */
 
 async function openHelp(section=''){
- if($('#help-dialog').open)return;
- renderHelpVersion(S.deskVersion);
- try{await openGuide(typeof section==='string'?section:'');}
- catch(error){toast(error?.message||String(error));}
- const dialog=$('#help-dialog');
- if(dialog&&!dialog.open)dialog.showModal();
+ const guide=/** @type {any} */ ($('#help-dialog')),id=typeof section==='string'?section:'';
+ /* A aba já existe: só vem para a frente, onde estava, a não ser com seção pedida. */
+ if(!guide.open||id){
+  try{await openGuide(id);}
+  catch(error){toast(error?.message||String(error));return;}
+ }
+ if(guide.open)showStagePanel('guide');
+ else guide.showModal();
 }
 /* "Como funciona" (#90): link curto que abre a seção certa do guia. */
 document.addEventListener('click',event=>{
@@ -94,7 +98,7 @@ function paintOfflineUpdate(){
  renderAboutUpdate({$:'UpdateOffline'},aboutHandlers);
 }
 onOfflineChange(offline=>{
- if(!$('#about-dialog')?.open||hasActiveUpdate()||applyInFlight)return;
+ if(!aboutShown()||hasActiveUpdate()||applyInFlight)return;
  if(offline){paintOfflineUpdate();return;}
  if(offlinePainted){offlinePainted=false;refreshMesaUpdate(false);}
 });
@@ -147,7 +151,7 @@ const aboutHandlers={
   }finally{applyInFlight=false;}
  },
  CancelUpdate:async()=>{try{await window.desk.updateCancel();}catch(e){toast(e.message);}},
- PostponeUpdate:()=>$('#about-dialog').close(),
+ PostponeUpdate:()=>renderAboutUpdate({$:'UpdateIdle'},aboutHandlers),
  RestartUpdate:async()=>{try{await window.desk.updateRestart();}catch(e){if(activeProgress?.status!=='failed')toast(e.message);}},
 };
 /* B4: os componentes não esperam a checagem da Mesa — versões/estados locais
@@ -184,13 +188,15 @@ function refreshAbout(manual){
  refreshMesaUpdate(manual);
  return rows;
 }
-async function openAbout(){
- if($('#about-dialog').open)return;
+/* O Sobre é a última seção das Configurações (redesenho nº 23): pinta e confere
+   quando ela aparece. */
+const aboutShown=()=>S.stagePanel==='settings'&&!$('#settings-sec-sobre').hidden;
+function openAbout(){window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'sobre'}}));}
+async function paintAbout(){
  renderAboutLead(S.deskVersion);
  /* C3: as linhas nascem já com "Verificando…" (Mesa com a versão local); a
     checagem chega em seguida sem abrir vão. */
  renderComponentChecking({systemNode:S.usesSystemNode});
- $('#about-dialog').showModal();
  await readOrigin();
  try{
   const result=await window.desk.updateResult();
@@ -198,12 +204,23 @@ async function openAbout(){
  }catch{if(!hasActiveUpdate()&&!applyInFlight)renderAboutUpdate({$:'UpdateIdle'},aboutHandlers);}
  refreshAbout(false);
 }
+window.addEventListener('desk-settings-section',event=>{if(/** @type {CustomEvent} */ (event).detail.id==='sobre')void paintAbout();});
+/** Botão que abre e fecha um bloco embaixo da linha. @param {string} button @param {string} box @param {() => void} [opened] */
+function wireDisclosure(button,box,opened){
+ $(button).addEventListener('click',()=>{
+  const open=$(box).hidden;
+  $(box).hidden=!open;
+  $(button).setAttribute('aria-expanded',String(open));
+  if(open)opened?.();
+ });
+}
 function syncUpdateNotice(result){
  const button=$('#update-notice');
  if(result?.status==='current'&&!hasActiveUpdate()){updateVersion='';button.hidden=true;button.textContent='';return;}
  // Uma falha de rede não apaga uma atualização já confirmada.
  if(!['update','legacy-origin'].includes(result?.status)||!result.version)return;
  updateVersion=String(result.version);
+ updateNotes=String(result.notes||'');updateSize=Number(result.size)||0;
  updateNoticeStatus=result.status==='legacy-origin'?'legacy-origin':'available';
  paintUpdateNotice();
 }
@@ -217,7 +234,7 @@ function paintUpdateNotice(){
  button.hidden=false;
  paintUpdateBar(button,phase.status,labels.percent);
  paintUpdateBar(document.querySelector('body > header'),phase.status,labels.percent);
- paintUpdatePanel({status:phase.status,label:phase.status==='legacy-origin'?t('update.legacyOrigin'):label,...labels});
+ paintUpdatePanel({status:phase.status,version:phase.version,notes:updateNotes,size:updateSize?megabytes(updateSize)+' MB':'',label:phase.status==='legacy-origin'?t('update.legacyOrigin'):label,...labels});
  if(hasActiveUpdate())paintAboutProgress(phase,labels);
 }
 
@@ -246,14 +263,11 @@ function receiveUpdateProgress(snapshot){
  paintUpdateNotice();
 }
 function initUpdateProgress(){
- const pill=$('#update-notice');
- const panel=mountUpdatePanel(pill);
- pill.addEventListener('click',()=>{
-  const rect=pill.getBoundingClientRect();
-  panel.style.top=rect.bottom+6+'px';
-  panel.style.right=Math.max(12,innerWidth-rect.right)+'px';
- });
- $('#update-panel-about').onclick=()=>{panel.hidePopover();return openAbout();};
+ const panel=mountUpdatePanel();
+ $('#update-notice').addEventListener('click',()=>panel.showModal());
+ $('#update-panel-about').onclick=()=>{panel.close();openAbout();};
+ wireDisclosure('#about-programs-toggle','#component-rows',()=>refreshComponents(true));
+ wireDisclosure('#about-credits-toggle','#about-credits');
  $('#update-panel-start').onclick=()=>aboutHandlers.ApplyUpdate();
  $('#update-panel-retry').onclick=()=>aboutHandlers.ApplyUpdate();
  $('#update-panel-restart').onclick=()=>aboutHandlers.RestartUpdate();

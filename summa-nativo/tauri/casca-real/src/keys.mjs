@@ -1,5 +1,5 @@
 // @ts-check
-import {build, childrenOf, preserveFocus, preserveScroll, renderChildren} from './view-host.mjs';
+import {preserveFocus, renderChildren} from './view-host.mjs';
 import {onStaticTextApplied, t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {message} from './i18n.mjs';
 import {platformKeyText} from './platform-key-text.mjs';
@@ -96,10 +96,9 @@ let overrides={};
    atalho que o usuário já tinha, e o editor mostra "Sem atalho" até ele escolher
    outro sem conflito. */
 let unassigned=new Set();
-let dialog=null,listEl=null,statusEl=null;
 let capturing=null;
 let statusText='',statusKind='info',statusConflict=false;
-let started=false,openBound=false;
+let started=false;
 
 function actionOf(id){
  return CATALOG.find(a=>a.id===id)||null;
@@ -424,7 +423,6 @@ const editorHandlers={
  },
  Reset:event=>{const id=actionIdFrom(event);if(id)restoreOne(id);},
  ResetAll:()=>restoreAll(),
- Done:()=>dialog?.close(),
 };
 
 function editorSections(){
@@ -445,27 +443,6 @@ function editorSections(){
  return bendList(groups.map((group,index)=>shortcutCore.skSection(`keys-group-${index}`,group.title,bendList(group.rows))));
 }
 
-function editorFact(open=!!dialog?.open){
- return shortcutCore.skDialog(
-  !!open,
-  capturing||'',
-  !!statusConflict,
-  statusText,
-  statusKind,
-  Object.keys(overrides).length>0,
-  editorSections(),
- );
-}
-
-function editorTree(open=!!dialog?.open){
- return shortcutCore.shortcutDialog(editorFact(open));
-}
-
-function refs(){
- listEl=dialog?.querySelector('.keys-groups')||null;
- statusEl=dialog?.querySelector('#keys-status')||null;
-}
-
 function setStatus(text,kind='info',conflict=false){
  statusText=text||'';
  statusKind=kind;
@@ -473,79 +450,31 @@ function setStatus(text,kind='info',conflict=false){
  refresh();
 }
 
+/* O painel mora em Configurações, Atalhos (redesenho nº 23). O corpo é do
+   núcleo; sem ele carregado não há o que repintar. */
 function refresh(){
- if(!dialog)return;
- if(!shortcutCore)return;
- const parts=childrenOf(editorTree().kids);
- const groups=parts[1];
- const status=parts[2];
- const footer=parts[3];
- preserveFocus(dialog,()=>{
-  if(listEl&&groups)preserveScroll(listEl,()=>renderChildren(listEl,groups.kids,editorHandlers));
-  if(statusEl&&status)statusEl.replaceWith(build(status,editorHandlers));
-  const menu=dialog.querySelector('menu');
-  if(menu&&footer)menu.replaceWith(build(footer,editorHandlers));
- });
- refs();
+ const panel=document.getElementById('keys-panel');
+ if(!panel||!shortcutCore)return;
+ const fact=shortcutCore.skPanel(capturing||'',!!statusConflict,statusText,statusKind,Object.keys(overrides).length>0,editorSections());
+ preserveFocus(panel,()=>renderChildren(panel,shortcutCore.skPanelChildren(fact),editorHandlers));
 }
 
-function ensureEditor(){
- if(dialog)return;
- const old=document.getElementById('keys-dialog');
- dialog=build(editorTree(false),editorHandlers);
- if(old)old.replaceWith(dialog);
- else document.body.append(dialog);
- refs();
- /* Esc: durante a gravação cancela só a captura; depois fecha o diálogo. */
- dialog.addEventListener('cancel',e=>{
-  if(!capturing)return;
-  e.preventDefault();
-  cancelCapture(message('keys.status.cancelled'));
- });
- dialog.addEventListener('close',()=>{
-  cancelCapture('');
-  setStatus('','info');
- });
-}
+/* A seção à vista pinta o painel; sair dela no meio de uma gravação a cancela. */
+window.addEventListener('desk-settings-section',event=>{
+ if(/** @type {CustomEvent} */ (event).detail.id==='atalhos'){void ensureShortcutCore().then(()=>{sync();setStatus('');});return;}
+ if(capturing)cancelCapture('');
+});
+window.addEventListener('desk-stage-panel',event=>{
+ if(capturing&&/** @type {CustomEvent} */ (event).detail.id!=='settings')cancelCapture('');
+});
 
-/** Abre o editor (usado pelo botão “Personalizar atalhos…” do Guia da Mesa).
- * Importa o núcleo do editor no primeiro uso; a falha sobe para o chamador.
+/** Abre as Configurações na seção Atalhos.
  * @returns {Promise<void>}
  * @example await openEditor();
  */
 export async function openEditor(){
  await ensureShortcutCore();
- ensureEditor();
- sync();
- setStatus('','info');
- if(!dialog.open)dialog.showModal();
- const first=dialog.querySelector('.keys-rec');
- (first||dialog.querySelector('#keys-done'))?.focus();
-}
-
-/* Botão “Personalizar atalhos…” da seção Atalhos do Guia. Se o markup não o
-   trouxer, cria no rodapé — sem ele o editor não teria porta de entrada. */
-function bindOpenButton(){
- const host=document.getElementById('help-dialog');
- if(!host)return;
- let button=document.getElementById('keys-customize');
- if(!button){
-  const actions=host.querySelector('.dialog-actions');
-  if(!actions)return;
-  button=document.createElement('button');
-  /** @type {HTMLButtonElement} */ (button).type='button';
-  button.id='keys-customize';
-  /* O texto vem do catálogo (varredura i18n, rodada 8): o fallback valia PT
-     mesmo em EN, e sem "atalhos" até em PT. */
-  button.textContent=t('guide.customizeKeys');
-  const close=actions.querySelector('.primary')||actions.lastElementChild;
-  actions.insertBefore(button,close||null);
- }
- if(openBound)return;
- openBound=true;
- button.setAttribute('aria-haspopup','dialog');
- button.setAttribute('aria-controls','keys-dialog');
- button.addEventListener('click',()=>openEditor().catch(()=>{}));
+ window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'atalhos'}}));
 }
 
 function startCapture(id){
@@ -672,7 +601,6 @@ export function init(){
  if(started)return;
  started=true;
  load();
- bindOpenButton();
  try{
   window.desk?.onCaptureKey?.(onCaptureKey);
  }catch{}

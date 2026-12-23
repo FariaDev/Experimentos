@@ -6585,3 +6585,12 @@ O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa
 - **Livro:** os botões do trecho ficam abaixo da linha inteira da fórmula, e a página segue o tema (nº 39).
 - **Vai junto:** sem orientações do tutor ou sem medição, a linha some.
 - Verificação: `npm test` 2597, sendo 2591 ok, 0 falha e 6 pulados; `cargo test` 894 ok, 0 falha, 1 pulado; provas, leis, `check` e fidelidade ok. Só no macOS.
+
+## Redesenho, fatia 12: Configurações, Guia e avisos
+
+- **Configurações é uma aba com nove seções.** Cada opção grava na hora. As chaves da mesa vão por `saveDesk`, que não para o tutor; pasta, matéria e programa vão por `saveConfig`, numa fila que espera a resposta acabar e grava só a última escolha.
+- **Lista fechada:** toda opção da 1.5.3 continua, em `redesign/configuracoes-antes-e-depois.md`. O Git do backup, que o protótipo mostra, continua fora (corte de 18/12).
+- **Guia em aba; Atalhos e Sobre como seções.** A atualização é um diálogo com novidades e passos.
+- **Saíram** oito módulos de `settings/` que só serviam ao diálogo antigo.
+- **Não visto:** backup com pasta escolhida (o seletor é do sistema) e conta de provedor ligada.
+- Verificação: testes da área, `leis:conferir`, `test:proof`, `check` e fidelidade ok. Só no macOS.

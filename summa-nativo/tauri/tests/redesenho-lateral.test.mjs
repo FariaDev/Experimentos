@@ -17,7 +17,9 @@ test('disposição salva: valor torto ou de outra versão volta à lateral', () 
 test('todo item que saiu dos menus tem um botão, e toda ação de botão está ligada', () => {
   const telas = ler('casca.html').slice(0, ler('casca.html').indexOf('</main>')) + ler('casca-real/src/study/study-plan-view.mjs') + ler('casca-real/src/review.mjs');
   const pedidas = new Set([...telas.matchAll(/data-menu(?:="|': '|=')(\w+)|dataset\.menu='(\w+)'/g)].map((m) => m[1] || m[2]));
-  for (const acao of ['OpenPdfNotes', 'OpenStudyBackup', 'OpenStudyShare', 'OpenShortcuts', 'OpenReleaseNotes', 'OpenTriage', 'OpenAbout']) assert.ok(pedidas.has(acao), acao);
+  assert.ok(pedidas.has('OpenPdfNotes'));
+  // Backup, Compartilhar, Atalhos, Novidades, Relatar e Sobre moram nas Configurações.
+  for (const id of ['cfg-backup', 'cfg-import-course', 'keys-panel', 'about-news', 'about-report', 'settings-sec-sobre']) assert.ok(telas.includes(`id="${id}"`), id);
   // As Estatísticas são a segunda parte do Plano.
   assert.match(ler('casca-real/src/study/study-plan-view.mjs'), /\['plan', 'stats'\]/);
   const acoes = ler('casca-real/src/main.mjs') + ler('casca-real/src/study/study-tools.mjs');

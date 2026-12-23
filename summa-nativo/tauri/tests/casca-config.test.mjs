@@ -427,6 +427,26 @@ test('fabrica: setCalculatorVisible adota o objeto efetivo devolvido pelo Rust',
   assert.equal(fabrica.configGuardadaAtual()?.xournalPath, '/detectado/xournalpp');
 });
 
+test('chave da mesa grava só o desk, sem parar o tutor, e o erro sobe', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  disco.config = {vaultPath: '/cofre', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '/salvo/opencode', courses: [], hiddenCourses: [{id: 'velha', name: 'Velha', path: '/velha'}], desk: {calculator: true}};
+  const paradas = /** @type {string[]} */ ([]);
+  deps.invalidarConnect = (/** @type {string} */ motivo) => { paradas.push(motivo); };
+  const fabrica = criarMetodosConfig(deps);
+  const desk = await fabrica.metodos.saveDesk({calculator: false});
+  assert.equal(desk.calculator, false);
+  assert.equal(disco.config.desk.calculator, false);
+  assert.deepEqual([disco.config.opencodePath, disco.config.hiddenCourses.length, disco.config.vaultPath], ['/salvo/opencode', 1, '/cofre']);
+  assert.deepEqual(paradas, []);
+  const invokeBase = deps.invoke;
+  deps.invoke = async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando === 'casca_config_gravar') throw {message: 'disco cheio', code: 'ENOSPC'};
+    return invokeBase(comando, args);
+  };
+  await assert.rejects(fabrica.metodos.saveDesk({calculator: true}), /disco cheio/);
+  assert.equal(fabrica.configGuardadaAtual()?.desk?.calculator, false);
+});
+
 test('fabrica: adotarCursoImportado adota o objeto efetivo devolvido pelo Rust', async () => {
   const {deps, disco} = depsFalsosMetodos();
   disco.config = {

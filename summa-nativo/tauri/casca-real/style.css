@@ -208,7 +208,11 @@ html.i18n-pending svg text{fill:transparent}
    que é link ou botão com cara de link fica sublinhado o tempo todo, não só no
    hover. A redução de movimento escolhida fica em motion.css. */
 :root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}
-:root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link,.cfg-conferir-back,.layout-presets-open){text-decoration:underline;text-underline-offset:.18em}
+/* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo
+   mesmo caminho de Reduzir movimento. */
+:root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
+:root[data-effects=light] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link){text-decoration:underline;text-underline-offset:.18em}
 [data-subject=calc]{--subject:var(--sub-calc)}
 [data-subject=fis]{--subject:var(--sub-fis)}
 [data-subject=alg]{--subject:var(--sub-alg)}

@@ -2,6 +2,7 @@
 import {$} from './state.mjs';
 import {parseMessage} from './i18n.mjs';
 import {formatNumber,t,text} from './ui-text.mjs';
+import {noteItems} from './update-notes.mjs';
 
 const updateSteps=['update.stepDownload','update.stepVerify','update.stepRestart'];
 function panelNode(tag,id='',key=''){
@@ -11,13 +12,9 @@ function panelNode(tag,id='',key=''){
  return node;
 }
 function panelButton(id,key,{dismiss=false,primary=false,hidden=false}={}){
- const button=panelNode('button',id,key);
- button.setAttribute('type','button');
+ const button=/** @type {HTMLButtonElement} */ (panelNode('button',id,key));
+ button.type=dismiss?'submit':'button';
  if(primary)button.className='primary';
- if(dismiss){
-  button.setAttribute('popovertarget','update-panel');
-  button.setAttribute('popovertargetaction','hide');
- }
  button.hidden=hidden;
  return button;
 }
@@ -31,24 +28,35 @@ function panelSteps(){
  return steps;
 }
 
+/** @param {string} notes */
+function paintNotes(notes){
+ $('#update-panel-notes').replaceChildren(...noteItems(notes).map(({title,body})=>{
+  const row=document.createElement('li');
+  if(title){const name=document.createElement('strong');name.textContent=title;row.append(name);}
+  row.append(body);
+  return row;
+ }));
+}
+
 /**
- * Mount the three-stage popover beside the update pill.
- * @param {HTMLElement} pill
- * @example mountUpdatePanel(document.querySelector('#update-notice'))
+ * O diálogo da atualização, aberto pela linha da lateral (redesenho nº 28).
+ * @returns {HTMLDialogElement}
+ * @example mountUpdatePanel().showModal()
  */
-export function mountUpdatePanel(pill){
- const panel=document.createElement('div');
+export function mountUpdatePanel(){
+ const panel=document.createElement('dialog');
  panel.id='update-panel';
- panel.popover='auto';
- panel.setAttribute('role','dialog');
- panel.dataset.i18nAttr='aria-label=update.panel';
- panel.setAttribute('aria-label',t('update.panel'));
+ panel.setAttribute('aria-labelledby','update-panel-title');
+ const form=document.createElement('form');
+ form.method='dialog';
  const actions=panelNode('div','actions');
- actions.append(panelButton('about','update.openAbout'),panelButton('hide','update.hide',{dismiss:true,hidden:true}),
-  panelButton('later','update.later',{dismiss:true,hidden:true}),panelButton('start','update.apply',{primary:true}),
-  panelButton('restart','update.restart',{primary:true,hidden:true}),panelButton('retry','update.retry',{primary:true,hidden:true}));
- panel.append(panelNode('p','status'),panelSteps(),actions);
- pill.after(panel);
+ actions.className='dialog-actions';
+ actions.append(panelButton('start','update.dialogApply',{primary:true}),panelButton('restart','update.restart',{primary:true,hidden:true}),
+  panelButton('retry','update.retry',{primary:true,hidden:true}),panelButton('later','update.dialogLater',{dismiss:true}),
+  panelButton('hide','update.hide',{dismiss:true,hidden:true}),panelButton('about','update.openAbout',{hidden:true}));
+ form.append(panelNode('h2','title'),panelNode('ul','notes'),panelNode('p','status'),panelSteps(),actions);
+ panel.append(form);
+ document.body.append(panel);
  return panel;
 }
 
@@ -99,20 +107,26 @@ export function paintUpdateBar(element,status,percent){
 }
 
 /**
- * Paint the pill's panel from the same snapshot as the About strip.
- * @param {{status:string,label:string,bytes:string,percent:number}} view
- * @example paintUpdatePanel({status:'downloading',label:'Baixando',bytes:'91 de 216 MB',percent:42})
+ * Pinta o diálogo com o mesmo retrato da linha do Sobre.
+ * @param {{status:string,version:string,notes:string,size:string,label:string,bytes:string,percent:number}} view
+ * @example paintUpdatePanel({status:'downloading',version:'1.6.0',notes:'',size:'62 MB',label:'Baixando',bytes:'91 de 216 MB',percent:42})
  */
-export function paintUpdatePanel({status,label,bytes,percent}){
- $('#update-panel-status').textContent=label;
+export function paintUpdatePanel({status,version,notes,size,label,bytes,percent}){
+ const offered=status==='available',moving=status==='downloading'||status==='verifying';
+ $('#update-panel-title').textContent=t('update.dialogTitle',{version});
+ paintNotes(notes);
+ $('#update-panel-notes').hidden=!offered||!$('#update-panel-notes').childElementCount;
+ $('#update-panel-status').textContent=!offered?label:size?t('update.dialogSize',{size}):t('update.dialogKeep');
  $('#update-panel-bytes').textContent=bytes;
  paintUpdateBar($('#update-panel-bar'),status,percent);
  $('#update-panel-steps').dataset.updatePhase=status;
- $('#update-panel-start').hidden=status!=='available';
- $('#update-panel-hide').hidden=status!=='downloading'&&status!=='verifying';
- $('#update-panel-later').hidden=status!=='ready';
+ $('#update-panel-steps').hidden=offered||status==='legacy-origin';
+ $('#update-panel-start').hidden=!offered;
+ $('#update-panel-hide').hidden=!moving;
+ $('#update-panel-later').hidden=moving;
  $('#update-panel-restart').hidden=status!=='ready';
  $('#update-panel-retry').hidden=status!=='failed';
+ $('#update-panel-about').hidden=offered||status==='ready';
 }
 
 /**

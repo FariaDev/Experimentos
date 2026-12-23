@@ -64,4 +64,4 @@ export async function showSwitchNote({firstRun = false} = {}){
  try{if((await window.desk.updateResult())?.switchNote)toast(t('update.switch.note'));}
  catch{/* Sem IPC não há aviso; a partida segue. */}
 }
-window.addEventListener(LANGUAGE_EVENT,()=>{if($('#about-dialog')?.open)refreshInstallerSwitch();});
+window.addEventListener(LANGUAGE_EVENT,()=>{if($('#settings-sec-sobre')?.hidden===false)refreshInstallerSwitch();});

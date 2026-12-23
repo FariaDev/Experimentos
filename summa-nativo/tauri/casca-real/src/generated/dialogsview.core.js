@@ -1069,9 +1069,6 @@ function $helpVersion_if(_version_0, _missing_0) {
 function $helpVersion(_version_0) {
   return $helpVersion_if(_version_0, $$String_is_empty(_version_0));
 }
-function $helpVersionNode(_version_0) {
-  return $view_viewText($$helpVersion(_version_0));
-}
 function $helpFlags(_studyContext_0, _endDay_0, _refsToggle_0, _conferir_0) {
   return { $: "HelpFlags", studyContext: _studyContext_0, endDay: _endDay_0, refsToggle: _refsToggle_0, conferir: _conferir_0 };
 }
@@ -1153,36 +1150,6 @@ function $originChildren(_o_0) {
     return $originChildrenShown({ $: "OriginUnavailable", path: __2 });
   } else {
     return { $: "Nil" };
-  }
-}
-function $emptyCourse() {
-  return { $: "SettingsCourse", id: "", name: "", path: "" };
-}
-function $courseRow(_course_0) {
-  const _id_0 = _course_0["id"];
-  const _name_0 = _course_0["name"];
-  const _path_0 = _course_0["path"];
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("cfg-course"), tail: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewEl("input", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrClass("cfg-name"), tail: { $: "Con", head: $$view_attr("placeholder", $$msg_msg("settings.course.nameColumn")), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("settings.course.nameLabel")), tail: { $: "Nil" } } } }, tail: { $: "Con", head: $$valueAttr(_name_0), tail: { $: "Nil" } } }), { $: "Nil" }), tail: { $: "Con", head: $$view_viewEl("input", $$view_attrJoin({ $: "Con", head: { $: "Con", head: $$view_attrClass("cfg-path"), tail: { $: "Con", head: $$view_attr("placeholder", $$msg_msg("settings.course.folderColumn")), tail: { $: "Con", head: $$view_attr("spellcheck", "false"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("settings.course.folderLabel")), tail: { $: "Nil" } } } } }, tail: { $: "Con", head: $$valueAttr(_path_0), tail: { $: "Nil" } } }), { $: "Nil" }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("cfg-browse"), tail: { $: "Con", head: $$view_attrOn("click", "BrowseCourse"), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText($$msg_msg("settings.course.choose")), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("cfg-remove icon-btn"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("settings.course.remove")), tail: { $: "Con", head: $$view_attrTitle($$msg_msg("settings.courses.removeNote")), tail: { $: "Con", head: $$view_attrOn("click", "RemoveCourse"), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText("×"), tail: { $: "Nil" } }), tail: { $: "Nil" } } } } });
-}
-function $courseHead() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("cfg-course-head"), tail: { $: "Con", head: $$view_attrAria("hidden", "true"), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewEl("span", { $: "Nil" }, { $: "Con", head: $$view_viewText($$msg_msg("settings.course.nameColumn")), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Nil" }, { $: "Con", head: $$view_viewText($$msg_msg("settings.course.folderColumn")), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
-}
-function $courseRows_go(_cs_0) {
-  if (_cs_0.$ === "Nil") {
-    return { $: "Nil" };
-  } else {
-    const _h_0 = _cs_0["head"];
-    const _t_0 = _cs_0["tail"];
-    return { $: "Con", head: $$courseRow(_h_0), tail: $$courseRows_go(_t_0) };
-  }
-}
-function $courseRows(_cs_0) {
-  if (_cs_0.$ === "Nil") {
-    return { $: "Con", head: $$courseRow($$emptyCourse()), tail: { $: "Nil" } };
-  } else {
-    const _h_0 = _cs_0["head"];
-    const _t_0 = _cs_0["tail"];
-    return { $: "Con", head: $$courseRow(_h_0), tail: $$courseRows_go(_t_0) };
   }
 }
 function $updateMayRestart(_s_0, _clicked_0) {
@@ -1534,9 +1501,6 @@ function $componentRows_go(_rs_0) {
 }
 function $componentRows(_rs_0) {
   return $componentRows_go(_rs_0);
-}
-function $courseList(_cs_0) {
-  return { $: "Con", head: $$courseHead(), tail: $$courseRows(_cs_0) };
 }
 function $Char_to_u32(_c_0) {
   const _x_0 = char_code(_c_0);
@@ -2082,9 +2046,6 @@ var $$originLabel = $originLabel;
 var $$originPath = $originPath;
 var $$originPathNode = $originPathNode;
 var $$view_viewWhenAll = $view_viewWhenAll;
-var $$courseRow = $courseRow;
-var $$courseRows_go = $courseRows_go;
-var $$emptyCourse = $emptyCourse;
 var $$updateNotesLabel = $updateNotesLabel;
 var $$updateLogLabel = $updateLogLabel;
 var $$updateApplyLabel = $updateApplyLabel;
@@ -2139,8 +2100,6 @@ var $$componentActions = $componentActions;
 var $$updatenotice_runNodes = $updatenotice_runNodes;
 var $$componentRowNode = $componentRowNode;
 var $$componentRows_go = $componentRows_go;
-var $$courseHead = $courseHead;
-var $$courseRows = $courseRows;
 var $$String_order = $String_order;
 var $$List_append = $List_append;
 var $$List_concat = $List_concat;
@@ -2378,7 +2337,6 @@ var dialogsview_default = {
   imageActions: run_lib((a0) => run_loop($imageActions(a0)), 1),
   "helpVersion.if": run_lib((a0, a1) => str_out(run_loop($helpVersion_if(str_in(a0), a1))), 2),
   helpVersion: run_lib((a0) => str_out(run_loop($helpVersion(str_in(a0)))), 1),
-  helpVersionNode: run_lib((a0) => run_loop($helpVersionNode(str_in(a0))), 1),
   helpFlags: run_lib((a0, a1, a2, a3) => run_loop($helpFlags(a0, a1, a2, a3)), 4),
   helpChrome: run_lib((a0, a1) => run_loop($helpChrome(str_in(a0), a1)), 2),
   "aboutLead.if": run_lib((a0, a1) => str_out(run_loop($aboutLead_if(str_in(a0), a1))), 2),
@@ -2390,11 +2348,6 @@ var dialogsview_default = {
   originPathNode: run_lib((a0) => run_loop($originPathNode(str_in(a0))), 1),
   originChildrenShown: run_lib((a0) => run_loop($originChildrenShown(a0)), 1),
   originChildren: run_lib((a0) => run_loop($originChildren(a0)), 1),
-  emptyCourse: run_lib(() => run_loop($emptyCourse()), 0),
-  courseRow: run_lib((a0) => run_loop($courseRow(a0)), 1),
-  courseHead: run_lib(() => run_loop($courseHead()), 0),
-  "courseRows.go": run_lib((a0) => run_loop($courseRows_go(a0)), 1),
-  courseRows: run_lib((a0) => run_loop($courseRows(a0)), 1),
   updateMayRestart: run_lib((a0, a1) => run_loop($updateMayRestart(a0, a1)), 2),
   checkUpdateLabel: run_lib(() => str_out(run_loop($checkUpdateLabel())), 0),
   updateIdleText: run_lib(() => str_out(run_loop($updateIdleText())), 0),
@@ -2457,8 +2410,7 @@ var dialogsview_default = {
   componentHead: run_lib((a0, a1, a2, a3) => run_loop($componentHead(str_in(a0), str_in(a1), a2, a3)), 4),
   componentRowNode: run_lib((a0) => run_loop($componentRowNode(a0)), 1),
   "componentRows.go": run_lib((a0) => run_loop($componentRows_go(a0)), 1),
-  componentRows: run_lib((a0) => run_loop($componentRows(a0)), 1),
-  courseList: run_lib((a0) => run_loop($courseList(a0)), 1)
+  componentRows: run_lib((a0) => run_loop($componentRows(a0)), 1)
 };
 export {
   dialogsview_default as default

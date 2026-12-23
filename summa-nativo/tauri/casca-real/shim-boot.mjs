@@ -3040,6 +3040,10 @@ const metodosConfig = criarMetodosConfig({
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
   plataforma: plataformaAtual,
+  aoSalvarMesa: async () => {
+    void sincronizarMenuNativo();
+    void reaplicarGlobalConferir();
+  },
   aoSalvarConfig: async (_config, mudouOpenCode) => {
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
@@ -9601,12 +9605,11 @@ async function sondarProvaBackupPar() {
     };
     /* Abre o painel pelo caminho público: Configurações → Backup. */
     if (!await clicar('#settings-trigger', 'Configurações')) return;
-    if (!await clicar('[data-menu="OpenStudyBackup"]', 'Backup nas Configurações')) return;
-    await etapa('painel', () => dialogo()?.open === true
-      && String((/** @type {HTMLInputElement | null} */ (document.querySelector('#mesa-bkp-dest')))?.value || '').length > 0);
-    if (!await clicar('[data-bkp-act="rodar"]', 'Criar backup agora')) return;
-    await etapa('criado', () => textoVivo().includes('Backup concluído'));
-    if (!await clicar('[data-bkp-nav="restaurar"]', 'nav Restaurar')) return;
+    if (!await clicar('#settings-tabs [data-sec="dados"]', 'Dados e backup')) return;
+    await etapa('painel', () => /** @type {HTMLButtonElement | null} */ (document.querySelector('#cfg-bk-run'))?.disabled === false);
+    if (!await clicar('#cfg-bk-run', 'Criar backup agora')) return;
+    await etapa('criado', () => String(document.querySelector('#cfg-bk-now-note')?.textContent).includes('Backup concluído'));
+    if (!await clicar('#cfg-bk-restore', 'Restaurar uma versão')) return;
     await etapa('restaurar', () => document.querySelector('[data-bkp-act="verificar"]') !== null);
     if (!await clicar('[data-bkp-act="verificar"]', 'Verificar versão')) return;
     await etapa('verificado', () => textoVivo().includes('Versão íntegra'));

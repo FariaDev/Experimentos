@@ -24,7 +24,7 @@ import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** Quantos PDFs o menu + mostra antes do "Ver todos". */
 const ADD_MENU_PDFS = 6;
-const TOOL_ICON = {review: 'book', geogebra: 'graph', '/livros': 'bookshelf', plan: 'listChecks', settings: 'settings', sidechat: 'messageSquare'};
+const TOOL_ICON = {review: 'book', geogebra: 'graph', '/livros': 'bookshelf', plan: 'listChecks', settings: 'settings', guide: 'help', sidechat: 'messageSquare'};
 
 /** @type {{order: string[], focus: number}} */
 const strip = {order: [], focus: 0};
@@ -173,6 +173,7 @@ export async function closeTab(id) {
   const at = strip.order.indexOf(id);
   if (at < 0 || !closable(id)) return;
   if (id === 'settings' && !(await host.closeSettings())) return;
+  if (id === 'guide' && !(await host.closeGuide())) return;
   const active = activeTab() === id;
   strip.order = strip.order.filter((other) => other !== id);
   const next = strip.order[at] ?? strip.order[at - 1] ?? '';
@@ -230,7 +231,7 @@ function faceOf(id) {
     return {name: name.replace(/\.pdf$/i, ''), icon: ''};
   }
   if (isToolTab(id)) {
-    const names = {review: t('tabs.review'), geogebra: 'GeoGebra', '/livros': t('tabs.livros'), plan: t('plan.trigger'), settings: t('chrome.settings'), sidechat: t('sidechat.tab')};
+    const names = {review: t('tabs.review'), geogebra: 'GeoGebra', '/livros': t('tabs.livros'), plan: t('plan.trigger'), settings: t('chrome.settings'), guide: t('guide.tab'), sidechat: t('sidechat.tab')};
     return {name: names[id], icon: TOOL_ICON[id]};
   }
   return {name: free?.pieces.find((piece) => piece.id === id)?.name || '', icon: 'layers'};
@@ -451,7 +452,10 @@ export function connectTabs(actions) {
     list.scrollLeft += event.deltaY;
   }, {passive: true});
   list.addEventListener('scroll', () => markCut(list), {passive: true});
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => markCut(list)).observe(list);
+  if (typeof ResizeObserver === 'function') {
+    /* A tira encolhe ao trocar a disposição: a aba aberta continua à vista. */
+    new ResizeObserver(() => { list.querySelector('.tab.on')?.scrollIntoView({block: 'nearest', inline: 'nearest'}); markCut(list); }).observe(list);
+  }
   const pair = $('#tabs-beside');
   pair.innerHTML = icon('columns');
   pair.addEventListener('click', toggleBeside);

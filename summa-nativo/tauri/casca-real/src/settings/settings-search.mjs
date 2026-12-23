@@ -1,133 +1,61 @@
 // @ts-check
-/* Busca das Configurações (Carbon r2): filtra as seções da lateral e as linhas
-   da seção aberta. A comparação é sem acento e sem caixa, como a do Guia. A
-   seção que casa pelo título/descrição entra inteira; senão só as linhas que
-   casam ficam à vista, e o host troca para a primeira seção com resultado. */
+/* Busca das Configurações: filtra as seções da lateral e as linhas da seção
+   aberta. A comparação é sem acento e sem caixa, como a do Guia. A seção que
+   casa pelo nome entra inteira; um título de grupo que casa mostra o grupo;
+   senão ficam só as linhas que casam, com o título do grupo delas. */
 import {text} from '../ui-text.mjs';
 
-/* Linhas que a busca esconde/ mostra sozinhas. Blocos dinâmicos (matérias,
-   leitores, provedores e modelos) são unidades: casar um item mostra o bloco. */
-export const SETTINGS_ROW_SELECTOR = [
-  '#settings-sec-materias .cfg-course',
-  '#settings-sec-leitores #cfg-layout .cfg-layout-readers',
-  '#settings-sec-leitores #cfg-layout .cfg-layout-panel',
-  '#settings-sec-leitores #cfg-layout > .cfg-layout-preview',
-  '#settings-sec-leitores #layout-presets-open',
-  '#settings-sec-abas > .set-group > label',
-  '#settings-sec-mesa > .set-group > label',
-  '#settings-sec-avisos > .set-group > label',
-  '#settings-sec-avisos > .set-group > div.set-row',
-  '#settings-sec-avisos > label',
-  '#settings-sec-avisos #accent-mode',
-  '#settings-sec-avisos #notify-mode',
-  '#settings-sec-pastas > .set-group > label',
-  '#settings-sec-pastas .cfg-conferir',
-  '#settings-sec-pastas #cfg-opencode-providers',
-  '#settings-sec-pastas #cfg-free-models',
-].join(',');
+/** Caixas que só agrupam linhas: a busca olha dentro delas. */
+const WRAPPERS = '#cfg-layout, #cfg-backup, #notify-mode, #keys-panel, .keys-groups, .keys-group, .set-courses';
 
-/* Títulos de grupo e botões-link ("Programas do tutor", "Adicionar matéria"):
-   a pintura já os mostrava, mas a escolha da seção não os lia, e a busca por
-   eles dava "Nenhum resultado". */
-const SETTINGS_LABEL_SELECTOR = '.set-group-label, .set-link';
+const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const isTitle = (/** @type {Element} */ el) => /^H[34]$/.test(el.tagName);
 
-const fold = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
-/* Um controle escondido dentro da seção (ex.: Claude Code fora dos motores
-   visíveis) não entra na busca. Parar na própria seção preserva as seções
-   inativas, que ficam `hidden` enquanto outra está aberta. */
-/** @param {Element} element @param {Element} section */
-function hiddenInSection(element, section) {
-  for (let current = /** @type {Element | null} */ (element); current && current !== section; current = current.parentElement) {
-    if (/** @type {HTMLElement} */ (current).hidden) return true;
-  }
-  return false;
+/** As linhas de uma caixa, na ordem da tela, sem as escondidas.
+ * @param {Element} box @returns {HTMLElement[]} */
+function unitsOf(box) {
+  return /** @type {HTMLElement[]} */ ([...box.children]).filter((el) => !el.hidden).flatMap((el) => (el.matches(WRAPPERS) ? unitsOf(el) : [el]));
 }
 
-const sectionsOf = (body) => [...body.querySelectorAll(':scope > [data-sec]')];
-const rowsOf = (container, section = container) => [...container.querySelectorAll(SETTINGS_ROW_SELECTOR)].filter((row) => !hiddenInSection(row, section));
-const labelMatches = (section, folded, selector = SETTINGS_LABEL_SELECTOR) => [...section.querySelectorAll(selector)]
-  .some((label) => !hiddenInSection(label, section) && fold(label.textContent).includes(folded));
-const courseHeadMatches = (section, folded) => labelMatches(section, folded, '#cfg-courses > .cfg-course-head > span');
+/** O que a linha diz: o texto e a dica do campo vazio. @param {HTMLElement} unit */
+const wordsOf = (unit) => fold([unit.textContent, ...[...unit.querySelectorAll('[placeholder]')].map((field) => field.getAttribute('placeholder'))].join(' '));
 
-/**
- * O texto que identifica uma seção: o rótulo da lateral, o título e a descrição.
- * @param {HTMLElement} section
- * @returns {string}
- * @example sectionOwnText(document.querySelector('#settings-sec-mesa'))
- */
-function sectionOwnText(section) {
-  const id = section.dataset.sec;
-  const nav = document.querySelector(`#settings-tabs [data-sec="${id}"]`);
-  const title = section.querySelector('.set-head h3');
-  return [nav?.textContent, title?.textContent].map(text).join(' ');
-}
-
-/**
- * A seção casa pelo próprio texto, por alguma linha, por um título de grupo
- * ou coluna ou por um botão-link à vista.
- * @param {HTMLElement} section
- * @param {string} query
- * @returns {boolean}
- * @example settingsSectionMatches(section, 'adicionar matéria') // true na seção Matérias
- */
-export function settingsSectionMatches(section, query) {
+/** As linhas que ficam à vista com a busca. @param {HTMLElement} section @param {string} query @returns {{units: HTMLElement[], shown: Set<HTMLElement>}} */
+function matchOf(section, query) {
   const folded = fold(query);
-  if (!folded) return true;
-  if (fold(sectionOwnText(section)).includes(folded)) return true;
-  if (rowsOf(section).some((row) => fold(row.textContent).includes(folded))) return true;
-  return labelMatches(section, folded) || courseHeadMatches(section, folded);
+  const [title, ...units] = unitsOf(section);
+  const nav = document.querySelector(`#settings-tabs [data-sec="${section.dataset.sec}"]`);
+  if (!folded || fold([title?.textContent, nav?.textContent].map(text).join(' ')).includes(folded)) return {units, shown: new Set(units)};
+  const shown = new Set(/** @type {HTMLElement[]} */ ([]));
+  let heading = /** @type {HTMLElement|null} */ (null);
+  let whole = false;
+  for (const unit of units) {
+    if (isTitle(unit)) {
+      heading = unit;
+      whole = wordsOf(unit).includes(folded);
+      if (whole) shown.add(unit);
+    } else if (whole || wordsOf(unit).includes(folded)) {
+      if (heading) shown.add(heading);
+      shown.add(unit);
+    }
+  }
+  return {units, shown};
 }
 
 /**
- * Aplica o filtro numa seção e devolve se algo ficou à vista.
- * @param {HTMLElement} section
- * @param {string} query
- * @returns {boolean}
+ * Aplica o filtro numa seção.
+ * @param {HTMLElement} section @param {string} query @returns {void}
  * @example filterSettingsSection(section, 'calculadora')
  */
 export function filterSettingsSection(section, query) {
-  const folded = fold(query);
-  const own = !folded || fold(sectionOwnText(section)).includes(folded);
-  const courseHead = courseHeadMatches(section, folded);
-  const rows = rowsOf(section);
-  for (const row of rows) {
-    row.classList.toggle('settings-filtered', !own && !fold(row.textContent).includes(folded));
-  }
-  for (const group of [...section.querySelectorAll('.set-group')].reverse()) {
-    /* O grupo de acento é ele próprio uma linha; quem o esconde é o laço de
-       linhas acima, não a conta de descendentes. */
-    if (group.id === 'accent-mode' || hiddenInSection(group, section)) continue;
-    const groupLabel = group.querySelector(':scope > .set-group-label');
-    const groupOwn = own || (!!groupLabel && !hiddenInSection(groupLabel, section) && fold(groupLabel.textContent).includes(folded));
-    const groupRows = rowsOf(group, section);
-    if (groupOwn) for (const row of groupRows) row.classList.remove('settings-filtered');
-    const visible = groupOwn || groupRows.some((row) => !row.classList.contains('settings-filtered'));
-    group.classList.toggle('settings-filtered', !visible);
-  }
-  for (const note of section.querySelectorAll('.fine')) {
-    const previous = note.previousElementSibling;
-    const hiddenPrevious = previous && (previous.classList.contains('settings-filtered') || previous.closest('.settings-filtered'));
-    note.classList.toggle('settings-filtered', !own && !!hiddenPrevious && !fold(note.textContent).includes(folded));
-  }
-  for (const box of section.querySelectorAll('#cfg-courses, #cfg-layout')) {
-    const boxRows = rowsOf(box, section);
-    const boxOwn = box.id === 'cfg-courses' && courseHead;
-    if (boxOwn) {
-      for (const row of boxRows) row.classList.remove('settings-filtered');
-    }
-    const visible = boxOwn || boxRows.some((row) => !row.classList.contains('settings-filtered'));
-    box.classList.toggle('settings-filtered', !visible);
-  }
-  for (const link of section.querySelectorAll('.set-link')) {
-    link.classList.toggle('settings-filtered', !own && !fold(link.textContent).includes(folded));
-  }
-  return own || courseHead || rows.some((row) => !row.classList.contains('settings-filtered')) || labelMatches(section, folded);
+  clearSettingsFilter(section);
+  const {units, shown} = matchOf(section, query);
+  for (const unit of units) unit.classList.toggle('settings-filtered', !shown.has(unit));
 }
 
 /**
  * Tira o filtro de uma seção.
- * @param {HTMLElement} section
+ * @param {HTMLElement} section @returns {void}
  * @example clearSettingsFilter(section)
  */
 export function clearSettingsFilter(section) {
@@ -135,12 +63,11 @@ export function clearSettingsFilter(section) {
 }
 
 /**
- * Todas as seções que casam com a busca, na ordem da lateral.
- * @param {HTMLElement} body
- * @param {string} query
- * @returns {string[]} ids das seções
- * @example matchingSettingsSections(body, 'pasta') // ['pastas']
+ * As seções que casam com a busca, na ordem da lateral.
+ * @param {HTMLElement} body @param {string} query @returns {string[]} ids das seções
+ * @example matchingSettingsSections(body, 'pasta') // ['materias', 'dados']
  */
 export function matchingSettingsSections(body, query) {
-  return sectionsOf(body).filter((section) => settingsSectionMatches(section, query)).map((section) => section.dataset.sec);
+  return /** @type {HTMLElement[]} */ ([...body.querySelectorAll(':scope > [data-sec]')])
+    .filter((section) => matchOf(section, query).shown.size > 0).map((section) => section.dataset.sec || '');
 }

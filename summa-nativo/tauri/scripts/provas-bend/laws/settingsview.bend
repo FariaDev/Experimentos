@@ -4,16 +4,16 @@ import ../settingsview.bend as S
 import ../view.bend as V
 
 # ---------------------------------------------------------------------------
-# Contrato das Configurações com seções na lateral (ticket #20). Prefixo
-# `settings_`.
+# Contrato das Configurações com seções na lateral (ticket #20, redesenho).
+# Prefixo `settings_`.
 #
 # O que as leis fixam:
-#   - as cinco seções, na ordem da spec, e que a primeira (Matérias) é a que o
-#     diálogo abre; seção desconhecida volta para ela;
+#   - as nove seções, na ordem do redesenho, e que a aba abre em Aparência;
+#     seção desconhecida volta para ela;
 #   - a lateral: um botão por seção, só a corrente com `aria-current`;
+#   - pasta e matéria não mudam no meio de uma resposta: a mudança espera;
 #   - a validação das matérias: linha em branco é ignorada, nome sem pasta é um
-#     erro na pasta, nome repetido é um erro no nome, e o diálogo leva à seção
-#     do primeiro erro;
+#     erro na pasta, nome repetido é um erro no nome;
 #   - o aviso de erro é um `role="alert"` com o id que o campo aponta.
 #
 # As leis fecham em valores concretos: `String.trim`/`String.eq` de variável
@@ -25,160 +25,108 @@ def row(id: String, name: String, path: String) -> S.SettingsRow:
 
 # ---------- seções ----------
 
-law settings_primeira_secao_e_materias:
-  {S.firstSection() == "materias" : String}
+law settings_primeira_secao_e_aparencia:
+  {S.firstSection() == "aparencia" : String}
 
-law settings_seis_secoes_na_ordem_da_spec:
-  {S.sectionIds() == ["materias", "leitores", "abas", "mesa", "avisos", "pastas"] : List<&2, String>}
+law settings_nove_secoes_na_ordem_do_redesenho:
+  {S.sectionIds() == ["aparencia", "materias", "tutor", "pdfs", "escrita", "leitura", "atalhos", "dados", "sobre"] : List<&2, String>}
+
+law settings_rotulo_aparencia:
+  {S.sectionLabel("aparencia") == M.msg("settings.sec.look") : String}
 
 law settings_rotulo_materias:
   {S.sectionLabel("materias") == M.msg("settings.sec.courses") : String}
 
-law settings_rotulo_leitores:
-  {S.sectionLabel("leitores") == M.msg("settings.sec.readers") : String}
+law settings_rotulo_tutor:
+  {S.sectionLabel("tutor") == M.msg("settings.sec.tutor") : String}
 
-law settings_rotulo_abas:
-  {S.sectionLabel("abas") == M.msg("settings.sec.tabs") : String}
+law settings_rotulo_pdfs:
+  {S.sectionLabel("pdfs") == M.msg("settings.sec.pdfs") : String}
 
-law settings_rotulo_recursos:
-  {S.sectionLabel("mesa") == M.msg("settings.sec.features") : String}
+law settings_rotulo_escrita:
+  {S.sectionLabel("escrita") == M.msg("settings.sec.ink") : String}
 
-law settings_rotulo_aparencia:
-  {S.sectionLabel("avisos") == M.msg("settings.sec.appearance") : String}
+law settings_rotulo_leitura:
+  {S.sectionLabel("leitura") == M.msg("settings.sec.reading") : String}
 
-law settings_rotulo_pastas:
-  {S.sectionLabel("pastas") == M.msg("settings.sec.folders") : String}
+law settings_rotulo_atalhos:
+  {S.sectionLabel("atalhos") == M.msg("settings.sec.keys") : String}
 
-# Seção que o núcleo não conhece vale a primeira: nunca um diálogo sem painel.
+law settings_rotulo_dados:
+  {S.sectionLabel("dados") == M.msg("settings.sec.data") : String}
+
+law settings_rotulo_sobre:
+  {S.sectionLabel("sobre") == M.msg("settings.sec.about") : String}
+
+# Seção que o núcleo não conhece vale a primeira: nunca uma aba sem painel.
 law settings_secao_valida_fica:
-  {S.activeSection("pastas") == "pastas" : String}
+  {S.activeSection("dados") == "dados" : String}
 
-law settings_secao_desconhecida_vale_materias:
-  {S.activeSection("layout") == "materias" : String}
+law settings_secao_desconhecida_vale_aparencia:
+  {S.activeSection("layout") == "aparencia" : String}
 
-law settings_secao_vazia_vale_materias:
-  {S.activeSection("") == "materias" : String}
-
-# As setas percorrem a lateral e fecham o ciclo nas pontas.
-law settings_proxima_avanca:
-  {S.nextSection("leitores") == "abas" : String}
-
-law settings_proxima_depois_de_abas:
-  {S.nextSection("abas") == "mesa" : String}
-
-law settings_proxima_fecha_o_ciclo:
-  {S.nextSection("pastas") == "materias" : String}
-
-law settings_anterior_recua:
-  {S.prevSection("avisos") == "mesa" : String}
-
-law settings_anterior_antes_de_recursos:
-  {S.prevSection("mesa") == "abas" : String}
-
-law settings_anterior_fecha_o_ciclo:
-  {S.prevSection("materias") == "pastas" : String}
+law settings_secao_vazia_vale_aparencia:
+  {S.activeSection("") == "aparencia" : String}
 
 # ---------- lateral ----------
 
 # Só a seção corrente leva `aria-current`.
 law settings_nav_corrente_marcada:
-  {V.attrGet(V.attrsOf(S.navButton("mesa", "mesa")), "aria-current") == Some{"page"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.navButton("tutor", "tutor")), "aria-current") == Some{"page"} : Maybe<&2, String>}
 
 law settings_nav_outra_nao_marcada:
-  {V.attrGet(V.attrsOf(S.navButton("mesa", "avisos")), "aria-current") == None{} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.navButton("tutor", "pdfs")), "aria-current") == None{} : Maybe<&2, String>}
 
 law settings_nav_botao_diz_a_secao:
-  {V.attrGet(V.attrsOf(S.navButton("materias", "pastas")), "data-sec") == Some{"pastas"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.navButton("materias", "dados")), "data-sec") == Some{"dados"} : Maybe<&2, String>}
 
 law settings_nav_botao_aponta_o_painel:
-  {V.attrGet(V.attrsOf(S.navButton("materias", "pastas")), "aria-controls") == Some{"settings-sec-pastas"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.navButton("materias", "dados")), "aria-controls") == Some{"settings-sec-dados"} : Maybe<&2, String>}
 
 law settings_nav_botao_chama_handler:
-  {V.attrGet(V.attrsOf(S.navButton("materias", "pastas")), "on:click") == Some{"SelectSection"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.navButton("materias", "dados")), "on:click") == Some{"SelectSection"} : Maybe<&2, String>}
 
 law settings_nav_botao_texto:
-  {V.kidsOf(S.navButton("materias", "mesa")) == [V.viewText(M.msg("settings.sec.features"))] : List<&2, V.ViewNode>}
+  {V.kidsOf(S.navButton("materias", "tutor")) == [V.viewText(M.msg("settings.sec.tutor"))] : List<&2, V.ViewNode>}
 
-# A lateral inteira: seis botões, na ordem, com a corrente marcada.
-law settings_nav_seis_botoes:
-  {S.navChildren("leitores") == [
-    S.navButton("leitores", "materias"),
-    S.navButton("leitores", "leitores"),
-    S.navButton("leitores", "abas"),
-    S.navButton("leitores", "mesa"),
-    S.navButton("leitores", "avisos"),
-    S.navButton("leitores", "pastas")
+# A lateral inteira: nove botões, na ordem, com a corrente marcada.
+law settings_nav_nove_botoes:
+  {S.navChildren("pdfs") == [
+    S.navButton("pdfs", "aparencia"),
+    S.navButton("pdfs", "materias"),
+    S.navButton("pdfs", "tutor"),
+    S.navButton("pdfs", "pdfs"),
+    S.navButton("pdfs", "escrita"),
+    S.navButton("pdfs", "leitura"),
+    S.navButton("pdfs", "atalhos"),
+    S.navButton("pdfs", "dados"),
+    S.navButton("pdfs", "sobre")
   ] : List<&2, V.ViewNode>}
 
-# Seção desconhecida: a lateral marca Matérias.
-law settings_nav_desconhecida_marca_materias:
-  {S.navChildren("nada") == S.navChildren("materias") : List<&2, V.ViewNode>}
+# Seção desconhecida: a lateral marca Aparência.
+law settings_nav_desconhecida_marca_aparencia:
+  {S.navChildren("nada") == S.navChildren("aparencia") : List<&2, V.ViewNode>}
 
-law settings_dica_do_rodape:
-  {S.footerHint("materias") == "" : String}
+# ---------- guardar com o tutor respondendo (#42) ----------
 
-law settings_dica_do_rodape_vale_para_as_seccoes_de_formulario:
-  {S.footerHint("leitores") == S.footerHint("materias") : String}
-
-law settings_dica_do_rodape_abas_espera_o_salvar:
-  {S.footerHint("abas") == S.footerHint("materias") : String}
-
-# Pastas e programas: os caminhos esperam o Salvar, mas o programa de escrita
-# do Conferir vale na hora — o aviso diz as duas coisas.
-law settings_dica_do_rodape_pastas_separa_caminhos_do_programa:
-  {S.footerHint("pastas") == M.msg("settings.hint.paths") : String}
-
-# Aparência e avisos aplica na hora: o rodapé não diz nada — nem "depois de
-# salvar", nem a frase ao vivo que contradizia o Salvar visível (#624).
-law settings_dica_do_rodape_aparencia_vale_na_hora:
-  {S.footerHint("avisos") == "" : String}
-
-# Seção desconhecida cai em Matérias, e o aviso acompanha.
-law settings_dica_do_rodape_desconhecida:
-  {S.footerHint("nada") == S.footerHint("materias") : String}
-
-law settings_dica_do_rodape_no:
-  {S.footerHintNode("avisos") == V.viewText(S.footerHint("avisos")) : V.ViewNode}
-
-# ---------- salvar com o tutor respondendo (#42) ----------
-
-# Respondendo e com mudança pendente: o rodapé diz que dá para salvar depois,
-# em qualquer seção, e o Salvar fica desligado.
-law config_rodape_respondendo:
-  {S.footerHintFor("materias", True{}, True{}) == M.msg("settings.hint.busy") : String}
-
-law config_rodape_respondendo_em_avisos:
-  {S.footerHintFor("avisos", True{}, True{}) == S.busyHint() : String}
-
-law config_salvar_travado:
+law config_espera_respondendo:
   {S.saveBlocked(True{}, True{}) == True{} : Bool}
 
-# Sem mudança pendente, nada trava (Salvar só fecha), mesmo respondendo.
-law config_salvar_sem_mudanca_livre:
+# Sem mudança pendente, nada espera, mesmo respondendo.
+law config_sem_mudanca_nao_espera:
   for busy: Bool
   {S.saveBlocked(busy, False{}) == False{} : Bool}
 
-# Tutor livre: nada trava e o rodapé é o da seção.
-law config_salvar_livre:
+# Tutor livre: nada espera.
+law config_tutor_livre_nao_espera:
   for dirty: Bool
   {S.saveBlocked(False{}, dirty) == False{} : Bool}
 
-law config_rodape_livre_e_o_da_secao:
-  {S.footerHintFor("pastas", False{}, True{}) == S.footerHint("pastas") : String}
+law config_linha_diz_a_espera:
+  {S.waitingHint(True{}, True{}) == M.msg("settings.hint.busy") : String}
 
-law config_rodape_respondendo_sem_mudanca:
-  {S.footerHintFor("avisos", True{}, False{}) == "" : String}
-
-# Seção ao vivo sem mudança pendente: o par Salvar/Cancelar some do rodapé.
-law config_rodape_avisos_sem_mudanca_esconde_salvar:
-  {S.showsSaveActions("avisos", False{}) == False{} : Bool}
-
-# Com mudança pendente (de outra seção), o par volta: é ele que salva.
-law config_rodape_avisos_com_mudanca_mostra_salvar:
-  {S.showsSaveActions("avisos", True{}) == True{} : Bool}
-
-law config_rodape_secao_de_formulario_mostra_salvar:
-  {S.showsSaveActions("materias", False{}) == True{} : Bool}
+law config_linha_calada_sem_espera:
+  {S.waitingHint(False{}, True{}) == "" : String}
 
 # ---------- validação das matérias ----------
 

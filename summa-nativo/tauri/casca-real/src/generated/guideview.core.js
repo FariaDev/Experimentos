@@ -332,7 +332,7 @@ function $view_viewMapTextI(_xs_0) {
   return $view_viewMapTextI_go(_xs_0, 0);
 }
 function $guideAll() {
-  return { $: "Con", head: "comecar", tail: { $: "Con", head: "tutor", tail: { $: "Con", head: "leitores", tail: { $: "Con", head: "lateral", tail: { $: "Con", head: "revisao", tail: { $: "Con", head: "calc", tail: { $: "Con", head: "atalhos", tail: { $: "Nil" } } } } } } } };
+  return { $: "Con", head: "comecar", tail: { $: "Con", head: "tutor", tail: { $: "Con", head: "leitores", tail: { $: "Con", head: "revisao", tail: { $: "Con", head: "calc", tail: { $: "Con", head: "atalhos", tail: { $: "Nil" } } } } } } };
 }
 function $guidePick(_hit_0, _found_0, _rest_0) {
   if (_hit_0) {
@@ -342,16 +342,13 @@ function $guidePick(_hit_0, _found_0, _rest_0) {
   }
 }
 function $guideLabel(_id_0) {
-  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.label.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.label.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.label.leitores"), $$guidePick($$String_eq(_id_0, "lateral"), $$msg_msg("guide.label.lateral"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.label.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.label.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.label.atalhos"), "")))))));
+  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.label.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.label.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.label.leitores"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.label.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.label.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.label.atalhos"), ""))))));
 }
 function $guideTitle(_id_0) {
-  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.sectionTitle.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.sectionTitle.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.sectionTitle.leitores"), $$guidePick($$String_eq(_id_0, "lateral"), $$msg_msg("guide.sectionTitle.lateral"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.sectionTitle.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.sectionTitle.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.label.atalhos"), "")))))));
+  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.sectionTitle.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.sectionTitle.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.sectionTitle.leitores"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.sectionTitle.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.sectionTitle.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.label.atalhos"), ""))))));
 }
 function $guideLead(_id_0) {
-  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.lead.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.lead.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.lead.leitores"), $$guidePick($$String_eq(_id_0, "lateral"), $$msg_msg("guide.lead.lateral"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.lead.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.lead.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.lead.atalhos"), "")))))));
-}
-function $guideCrumb(_id_0) {
-  return $guideLabel(_id_0);
+  return $guidePick($$String_eq(_id_0, "comecar"), $$msg_msg("guide.lead.comecar"), $$guidePick($$String_eq(_id_0, "tutor"), $$msg_msg("guide.lead.tutor"), $$guidePick($$String_eq(_id_0, "leitores"), $$msg_msg("guide.lead.leitores"), $$guidePick($$String_eq(_id_0, "revisao"), $$msg_msg("guide.lead.revisao"), $$guidePick($$String_eq(_id_0, "calc"), $$msg_msg("guide.lead.calc"), $$guidePick($$String_eq(_id_0, "atalhos"), $$msg_msg("guide.lead.atalhos"), ""))))));
 }
 function $guideSearchLabel() {
   return $msg_msg("guide.search");
@@ -408,54 +405,6 @@ function $guideCurrent_pick(_member_0, _id_0, _first_0) {
 function $guideCurrent(_vis_0, _id_0) {
   return $guideCurrent_pick($$guideHas(_vis_0, _id_0), _id_0, $$guideFirst(_vis_0));
 }
-function $guideNext_step(_same_0, _after_0, _rest_0) {
-  if (_same_0) {
-    return _after_0;
-  } else {
-    return _rest_0;
-  }
-}
-function $guideNext(_vis_0, _id_0) {
-  if (_vis_0.$ === "Nil") {
-    return "";
-  } else {
-    const _h_0 = _vis_0["head"];
-    const _t_0 = _vis_0["tail"];
-    return $guideNext_step($$String_eq(_h_0, _id_0), $$guideFirst(_t_0), $$guideNext(_t_0, _id_0));
-  }
-}
-function $guidePrev_go(_vis_0, _id_0, _before_0) {
-  if (_vis_0.$ === "Nil") {
-    return "";
-  } else {
-    const _h_0 = _vis_0["head"];
-    const _t_0 = _vis_0["tail"];
-    return $guideNext_step($$String_eq(_h_0, _id_0), _before_0, $$guidePrev_go(_t_0, _id_0, _h_0));
-  }
-}
-function $guidePrev(_vis_0, _id_0) {
-  return $guidePrev_go(_vis_0, _id_0, "");
-}
-function $guideNextText_if(_next_0, _none_0) {
-  if (_none_0) {
-    return "";
-  } else {
-    return $msg_msg1("guide.next", "section", "guide.label." + _next_0);
-  }
-}
-function $guideNextLabel(_vis_0, _id_0) {
-  return $guideNextText_if($$guideNext(_vis_0, _id_0), $$String_is_empty($$guideNext(_vis_0, _id_0)));
-}
-function $guidePrevText_if(_none_0) {
-  if (_none_0) {
-    return "";
-  } else {
-    return $msg_msg("guide.prev");
-  }
-}
-function $guidePrevLabel(_vis_0, _id_0) {
-  return $guidePrevText_if($$String_is_empty($$guidePrev(_vis_0, _id_0)));
-}
 function $guideNavItem(_id_0, _cur_0) {
   return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("guide-nav-item"), tail: { $: "Con", head: $$view_attrData("section", _id_0), tail: { $: "Con", head: $$view_attrAria("current", $$guidePick($$String_eq(_id_0, _cur_0), "page", "false")), tail: { $: "Con", head: $$view_attrOn("click", "GuidePick"), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText($$guideLabel(_id_0)), tail: { $: "Nil" } });
 }
@@ -467,15 +416,6 @@ function $guideNavNodes(_vis_0, _cur_0) {
     const _t_0 = _vis_0["tail"];
     return { $: "Con", head: $$guideNavItem(_h_0, _cur_0), tail: $$guideNavNodes(_t_0, _cur_0) };
   }
-}
-function $guideStepNode(_kind_0, _target_0, _text_0) {
-  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass(_kind_0), tail: { $: "Con", head: $$view_attrData("section", _target_0), tail: { $: "Con", head: $$view_attrOn("click", "GuidePick"), tail: { $: "Nil" } } } } }, { $: "Con", head: $$view_viewText(_text_0), tail: { $: "Nil" } });
-}
-function $guideStepWhen(_kind_0, _target_0, _text_0) {
-  return $view_viewWhen($$Bool_not($$String_is_empty(_target_0)), $$guideStepNode(_kind_0, _target_0, _text_0));
-}
-function $guideFoot(_vis_0, _cur_0) {
-  return $view_viewConcat($$guideStepWhen("guide-step guide-prev", $$guidePrev(_vis_0, _cur_0), $$guidePrevLabel(_vis_0, _cur_0)), $$guideStepWhen("guide-step guide-next", $$guideNext(_vis_0, _cur_0), $$guideNextLabel(_vis_0, _cur_0)));
 }
 function $Char_to_u32(_c_0) {
   const _x_0 = char_code(_c_0);
@@ -540,13 +480,6 @@ function $view_viewMapI_go_0(_xs_0, _i_0) {
     const _h_0 = _xs_0["head"];
     const _t_0 = _xs_0["tail"];
     return { $: "Con", head: $$view_asTextI(_i_0, _h_0), tail: $$view_viewMapI_go_0(_t_0, nat_chk(_i_0 + 1)) };
-  }
-}
-function $Bool_not(_b_0) {
-  if (!_b_0) {
-    return true;
-  } else {
-    return false;
   }
 }
 function $String_reverse_go($0, $1) {
@@ -696,9 +629,6 @@ var $$guideHas = $guideHas;
 var $$guideKeep = $guideKeep;
 var $$guideAll = $guideAll;
 var $$guideFirst = $guideFirst;
-var $$guideNext = $guideNext;
-var $$guidePrev_go = $guidePrev_go;
-var $$guidePrev = $guidePrev;
 var $$view_attrType = $view_attrType;
 var $$view_attrClass = $view_attrClass;
 var $$view_attrData = $view_attrData;
@@ -708,11 +638,6 @@ var $$guideLabel = $guideLabel;
 var $$view_viewText = $view_viewText;
 var $$guideNavItem = $guideNavItem;
 var $$guideNavNodes = $guideNavNodes;
-var $$Bool_not = $Bool_not;
-var $$guideStepNode = $guideStepNode;
-var $$guidePrevLabel = $guidePrevLabel;
-var $$guideStepWhen = $guideStepWhen;
-var $$guideNextLabel = $guideNextLabel;
 var $$String_order = $String_order;
 var $$List_append = $List_append;
 var $$List_concat = $List_concat;
@@ -784,7 +709,6 @@ var guideview_default = {
   guideLabel: run_lib((a0) => str_out(run_loop($guideLabel(str_in(a0)))), 1),
   guideTitle: run_lib((a0) => str_out(run_loop($guideTitle(str_in(a0)))), 1),
   guideLead: run_lib((a0) => str_out(run_loop($guideLead(str_in(a0)))), 1),
-  guideCrumb: run_lib((a0) => str_out(run_loop($guideCrumb(str_in(a0)))), 1),
   guideSearchLabel: run_lib(() => str_out(run_loop($guideSearchLabel())), 0),
   guideNoHits: run_lib(() => str_out(run_loop($guideNoHits())), 0),
   "guideHas.step": run_lib((a0, a1) => run_loop($guideHas_step(a0, a1)), 2),
@@ -795,19 +719,8 @@ var guideview_default = {
   guideFirst: run_lib((a0) => str_out(run_loop($guideFirst(a0))), 1),
   "guideCurrent.pick": run_lib((a0, a1, a2) => str_out(run_loop($guideCurrent_pick(a0, str_in(a1), str_in(a2)))), 3),
   guideCurrent: run_lib((a0, a1) => str_out(run_loop($guideCurrent(a0, str_in(a1)))), 2),
-  "guideNext.step": run_lib((a0, a1, a2) => str_out(run_loop($guideNext_step(a0, str_in(a1), str_in(a2)))), 3),
-  guideNext: run_lib((a0, a1) => str_out(run_loop($guideNext(a0, str_in(a1)))), 2),
-  "guidePrev.go": run_lib((a0, a1, a2) => str_out(run_loop($guidePrev_go(a0, str_in(a1), str_in(a2)))), 3),
-  guidePrev: run_lib((a0, a1) => str_out(run_loop($guidePrev(a0, str_in(a1)))), 2),
-  "guideNextText.if": run_lib((a0, a1) => str_out(run_loop($guideNextText_if(str_in(a0), a1))), 2),
-  guideNextLabel: run_lib((a0, a1) => str_out(run_loop($guideNextLabel(a0, str_in(a1)))), 2),
-  "guidePrevText.if": run_lib((a0) => str_out(run_loop($guidePrevText_if(a0))), 1),
-  guidePrevLabel: run_lib((a0, a1) => str_out(run_loop($guidePrevLabel(a0, str_in(a1)))), 2),
   guideNavItem: run_lib((a0, a1) => run_loop($guideNavItem(str_in(a0), str_in(a1))), 2),
-  guideNavNodes: run_lib((a0, a1) => run_loop($guideNavNodes(a0, str_in(a1))), 2),
-  guideStepNode: run_lib((a0, a1, a2) => run_loop($guideStepNode(str_in(a0), str_in(a1), str_in(a2))), 3),
-  guideStepWhen: run_lib((a0, a1, a2) => run_loop($guideStepWhen(str_in(a0), str_in(a1), str_in(a2))), 3),
-  guideFoot: run_lib((a0, a1) => run_loop($guideFoot(a0, str_in(a1))), 2)
+  guideNavNodes: run_lib((a0, a1) => run_loop($guideNavNodes(a0, str_in(a1))), 2)
 };
 export {
   guideview_default as default

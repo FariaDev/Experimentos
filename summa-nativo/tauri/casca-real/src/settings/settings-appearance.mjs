@@ -5,6 +5,8 @@ import {t} from '../ui-text.mjs';
 import {applyDisplayState, READING_SIZES, READING_WIDTHS, CODE_SIZES, PDF_DARK_STYLES} from './display-preferences.mjs';
 import {initAccessibilitySettings} from './accessibility-settings.mjs';
 import {initChoiceStrip} from './choice-strip.mjs';
+import {initEffects} from './effects.mjs';
+import {applyAccessibility} from './accessibility-preferences.mjs';
 
 /* Aparência das Configurações (#9): cor de acento e tema. As escolhas valem
    na hora e ficam no `desk.json`, sem esperar o Salvar; Cancelar/Esc não as
@@ -57,5 +59,6 @@ export function initAppearanceSettings() {
       pick: (choice) => { applyDisplayState(S, {[key]: choice}); save(true); },
     });
   }
+  initEffects(() => applyAccessibility(S.a11y));
   initAccessibilitySettings();
 }

@@ -16,8 +16,8 @@ type ShortcutRowFact is Data:
 type ShortcutSectionFact is Data:
   ShortcutSectionFact{id: String, title: String, rows: +List<ShortcutRowFact>}
 
-type ShortcutDialogFact is Data:
-  ShortcutDialogFact{open: Bool, capturing: String, conflict: Bool, status: String, statusKind: String, hasOverrides: Bool, sections: +List<ShortcutSectionFact>}
+type ShortcutPanelFact is Data:
+  ShortcutPanelFact{capturing: String, conflict: Bool, status: String, statusKind: String, hasOverrides: Bool, sections: +List<ShortcutSectionFact>}
 
 def skRow(id: String, label: String, effective: String, fixed: Bool, note: String, overridden: Bool) -> ShortcutRowFact:
   ShortcutRowFact{id, label, effective, fixed, note, overridden}
@@ -25,8 +25,8 @@ def skRow(id: String, label: String, effective: String, fixed: Bool, note: Strin
 def skSection(id: String, title: String, rows: List<&2, ShortcutRowFact>) -> ShortcutSectionFact:
   ShortcutSectionFact{id, title, rows}
 
-def skDialog(open: Bool, capturing: String, conflict: Bool, status: String, statusKind: String, hasOverrides: Bool, sections: List<&2, ShortcutSectionFact>) -> ShortcutDialogFact:
-  ShortcutDialogFact{open, capturing, conflict, status, statusKind, hasOverrides, sections}
+def skPanel(capturing: String, conflict: Bool, status: String, statusKind: String, hasOverrides: Bool, sections: List<&2, ShortcutSectionFact>) -> ShortcutPanelFact:
+  ShortcutPanelFact{capturing, conflict, status, statusKind, hasOverrides, sections}
 
 def skTextOr.if(raw: String, fallback: String, empty: Bool) -> String:
   match empty:
@@ -69,42 +69,48 @@ def skKbdAria(+label: String, +effective: String, recording: Bool) -> String:
 def skLabelNode(id: String, label: String) -> V.ViewNode:
   V.viewEl("span", [V.attrClass("keys-label"), V.attrId("keys-label-" ++ id)], [V.viewText(label)])
 
-def skKbdNode(+label: String, +effective: String, +recording: Bool) -> V.ViewNode:
+def skKbdNode(+label: String, +effective: String) -> V.ViewNode:
   V.viewEl("kbd", [
     V.classes([
       V.classOn("keys-kbd", True{}),
-      V.classOn("empty", skKbdEmpty(effective, recording))
+      V.classOn("empty", skKbdEmpty(effective, False{}))
     ]),
-    V.attrAria("label", skKbdAria(label, effective, recording))
-  ], [V.viewText(skKbdText(effective, recording))])
+    V.attrAria("label", skKbdAria(label, effective, False{}))
+  ], [V.viewText(skKbdText(effective, False{}))])
 
 def skNoteNode(+note: String) -> V.ViewNode:
   V.viewEl("span", [V.attrClass("keys-note")], [V.viewText(skTextOr(note, M.msg("keys.fixed")))])
 
-def skRecordLabel(recording: Bool) -> String:
-  match recording:
+def skRecordAria.idle(+label: String, +effective: String, empty: Bool) -> String:
+  match empty:
     case True{}:
-      M.msg("common.cancel")
+      M.msg1("keys.recordAria", "action", label)
     case False{}:
-      M.msg("keys.record")
+      M.msg2("keys.changeAria", "action", label, "shortcut", effective)
 
-def skRecordAria(label: String, recording: Bool) -> String:
+def skRecordAria(+label: String, +effective: String, recording: Bool) -> String:
   match recording:
     case True{}:
       M.msg1("keys.cancelAria", "action", label)
     case False{}:
-      M.msg1("keys.recordAria", "action", label)
+      skRecordAria.idle(label, effective, String.is_empty(effective))
 
-def skRecordNode(+id: String, label: String, +recording: Bool) -> V.ViewNode:
+# As teclas são o botão (redesenho): clicar grava a combinação nova, clicar de
+# novo cancela.
+def skRecordNode(+id: String, +label: String, +effective: String, +recording: Bool) -> V.ViewNode:
   V.viewEl("button", [
     V.attrType("button"),
-    V.attrClass("keys-rec"),
+    V.classes([
+      V.classOn("keys-kbd", True{}),
+      V.classOn("keys-rec", True{}),
+      V.classOn("empty", skKbdEmpty(effective, recording))
+    ]),
     V.attrData("role", "rec"),
     V.attrKey("keys-rec-" ++ id),
     V.attrAria("pressed", V.boolStr(recording)),
-    V.attrAria("label", skRecordAria(label, recording)),
+    V.attrAria("label", skRecordAria(label, effective, recording)),
     V.attrOn("click", "Record")
-  ], [V.viewText(skRecordLabel(recording))])
+  ], [V.viewText(skKbdText(effective, recording))])
 
 def skResetNode(+id: String, overridden: Bool) -> V.ViewNode:
   V.viewEl("button", V.attrJoin([
@@ -120,9 +126,9 @@ def skResetNode(+id: String, overridden: Bool) -> V.ViewNode:
 def skRowKids.editable(+id: String, +label: String, +effective: String, note: String, overridden: Bool, +recording: Bool, fixed: Bool) -> List<&2, V.ViewNode>:
   match fixed:
     case True{}:
-      [skLabelNode(id, label), skKbdNode(label, effective, recording), skNoteNode(note)]
+      [skLabelNode(id, label), skNoteNode(note), skKbdNode(label, effective)]
     case False{}:
-      [skLabelNode(id, label), skKbdNode(label, effective, recording), skRecordNode(id, label, recording), skResetNode(id, overridden)]
+      [skLabelNode(id, label), skResetNode(id, overridden), skRecordNode(id, label, effective, recording)]
 
 def skRowNode.record(row: ShortcutRowFact, +recording: Bool) -> V.ViewNode:
   match row:
@@ -160,7 +166,7 @@ def skSectionNode(section: ShortcutSectionFact, capturing: String) -> V.ViewNode
         V.attrClass("keys-group"),
         V.attrAria("labelledby", id)
       ], Con{
-        V.viewEl("h3", [V.attrId(id)], [V.viewText(title)]),
+        V.viewEl("h4", [V.attrId(id)], [V.viewText(title)]),
         skRowNodes(rows, capturing)
       })
 
@@ -173,26 +179,6 @@ def skSectionNodes.go(xs: List<&2, ShortcutSectionFact>, +capturing: String) -> 
 
 def skSectionNodes(xs: List<&2, ShortcutSectionFact>, capturing: String) -> List<&2, V.ViewNode>:
   skSectionNodes.go(xs, capturing)
-
-# O × do cabeçalho (28px, sem borda, como nos outros diálogos) é a única saída
-# visível: o rodapé só guarda "Restaurar padrões". `Done` fecha o diálogo.
-def skCloseNode() -> V.ViewNode:
-  V.viewEl("button", [
-    V.attrType("button"),
-    V.attrId("keys-done"),
-    V.attrKey("keys-done"),
-    V.attrClass("icon-btn dialog-close"),
-    V.attrAria("label", M.msg("keys.closeAria")),
-    V.attrTitle(M.msg("common.close")),
-    V.attrOn("click", "Done")
-  ], [V.viewText("×")])
-
-def skHeadNode() -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("keys-head")], [
-    V.viewEl("h2", [V.attrId("keys-title")], [V.viewText(M.msg("keys.title"))]),
-    skCloseNode(),
-    V.viewEl("p", [V.attrClass("keys-sub")], [V.viewText(M.msg("keys.lead"))])
-  ])
 
 def skGroupsNode(sections: List<&2, ShortcutSectionFact>, capturing: String) -> V.ViewNode:
   V.viewEl("div", [V.attrClass("keys-groups")], skSectionNodes(sections, capturing))
@@ -214,30 +200,23 @@ def skStatusNode(+status: String, kind: String, conflict: Bool) -> V.ViewNode:
   ], V.viewWhen(Bool.not(String.is_empty(status)), V.viewText(status)))
 
 def skFooterNode(hasOverrides: Bool) -> V.ViewNode:
-  V.viewEl("menu", Nil{}, [
+  V.viewEl("div", [V.attrClass("keys-foot")], [
     V.viewEl("button", V.attrJoin([
       [ V.attrType("button")
       , V.attrId("keys-reset-all")
       , V.attrKey("keys-reset-all")
+      , V.attrClass("set-add")
       , V.attrOn("click", "ResetAll")
       ],
       V.attrWhen(Bool.not(hasOverrides), V.attr("disabled", ""))
     ]), [V.viewText(M.msg("keys.resetAll"))])
   ])
 
-def skDialogChildren(fact: ShortcutDialogFact) -> List<&2, V.ViewNode>:
+# Os filhos da seção Atalhos das Configurações.
+def skPanelChildren(fact: ShortcutPanelFact) -> List<&2, V.ViewNode>:
   match fact:
-    case ShortcutDialogFact{+open, +capturing, +conflict, +status, +statusKind, +hasOverrides, +sections}:
-      [ skHeadNode()
-      , skGroupsNode(sections, capturing)
+    case ShortcutPanelFact{capturing, conflict, +status, statusKind, hasOverrides, sections}:
+      [ skGroupsNode(sections, capturing)
       , skStatusNode(status, statusKind, conflict)
       , skFooterNode(hasOverrides)
       ]
-
-def shortcutDialog(fact: ShortcutDialogFact) -> V.ViewNode:
-  match fact:
-    case ShortcutDialogFact{+open, +capturing, +conflict, +status, +statusKind, +hasOverrides, +sections}:
-      V.viewEl("dialog", V.attrConcat([
-        V.attrId("keys-dialog"),
-        V.attrAria("labelledby", "keys-title")
-      ], V.attrWhen(open, V.attr("open", ""))), skDialogChildren(ShortcutDialogFact{open, capturing, conflict, status, statusKind, hasOverrides, sections}))

@@ -61,12 +61,6 @@ type AboutOrigin is Data:
   OriginUnavailable{path: String}
   OriginSource{}
 
-# ---------- configurações ----------
-
-# Linha de matéria da Configurações: id estável, nome exibido e pasta.
-type SettingsCourse is Data:
-  SettingsCourse{id: String, name: String, path: String}
-
 # ---------- texto: fallback e nome de arquivo ----------
 
 def textOr.if(raw: String, fallback: String, empty: Bool) -> String:
@@ -323,9 +317,6 @@ def helpVersion.if(version: String, missing: Bool) -> String:
 def helpVersion(+version: String) -> String:
   helpVersion.if(version, String.is_empty(version))
 
-def helpVersionNode(version: String) -> V.ViewNode:
-  V.viewText(helpVersion(version))
-
 def helpFlags(studyContext: Bool, endDay: Bool, refsToggle: Bool, conferir: Bool) -> HelpFlags:
   HelpFlags{studyContext, endDay, refsToggle, conferir}
 
@@ -421,66 +412,6 @@ def originChildren(o: AboutOrigin) -> List<&2, V.ViewNode>:
       originChildrenShown(o)
     case OriginSource{}:
       Nil{}
-
-# ---------- settings-dialog ----------
-
-def emptyCourse() -> SettingsCourse:
-  SettingsCourse{"", "", ""}
-
-# `data-id` vazio entra como "" (o `readSettingsForm` decide o id depois).
-def courseRow(course: SettingsCourse) -> V.ViewNode:
-  match course:
-    case SettingsCourse{id, name, path}:
-      V.viewEl("div", [V.attrClass("cfg-course"), V.attrData("id", id)], [
-        V.viewEl("input", V.attrJoin([
-          [V.attrClass("cfg-name"), V.attr("placeholder", M.msg("settings.course.nameColumn")), V.attrAria("label", M.msg("settings.course.nameLabel"))],
-          valueAttr(name)
-        ]), Nil{}),
-        V.viewEl("input", V.attrJoin([
-          [ V.attrClass("cfg-path")
-          , V.attr("placeholder", M.msg("settings.course.folderColumn"))
-          , V.attr("spellcheck", "false")
-          , V.attrAria("label", M.msg("settings.course.folderLabel"))
-          ],
-          valueAttr(path)
-        ]), Nil{}),
-        V.viewEl("button", [
-          V.attrType("button"),
-          V.attrClass("cfg-browse"),
-          V.attrOn("click", "BrowseCourse")
-        ], [V.viewText(M.msg("settings.course.choose"))]),
-        V.viewEl("button", [
-          V.attrType("button"),
-          V.attrClass("cfg-remove icon-btn"),
-          V.attrAria("label", M.msg("settings.course.remove")),
-          V.attrTitle(M.msg("settings.courses.removeNote")),
-          V.attrOn("click", "RemoveCourse")
-        ], [V.viewText("×")])
-      ])
-
-# Cabeçalho das colunas do editor (#27 B9): "Nome" e "Pasta dos PDFs" uma vez,
-# acima da primeira linha. É só rótulo visual — cada campo guarda o nome
-# acessível dele — e nunca é uma linha (`.cfg-course`) para o `readSettingsForm`.
-def courseHead() -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("cfg-course-head"), V.attrAria("hidden", "true")], [
-    V.viewEl("span", Nil{}, [V.viewText(M.msg("settings.course.nameColumn"))]),
-    V.viewEl("span", Nil{}, [V.viewText(M.msg("settings.course.folderColumn"))])
-  ])
-
-def courseRows.go(cs: List<&2, SettingsCourse>) -> List<&2, V.ViewNode>:
-  match cs:
-    case Nil{}:
-      Nil{}
-    case Con{h, t}:
-      Con{courseRow(h), courseRows.go(t)}
-
-# Lista vazia vira uma linha em branco (o "+" do host acrescenta outras).
-def courseRows(cs: List<&2, SettingsCourse>) -> List<&2, V.ViewNode>:
-  match cs:
-    case Nil{}:
-      Con{courseRow(emptyCourse()), Nil{}}
-    case Con{h, t}:
-      Con{courseRow(h), courseRows.go(t)}
 
 # ---------- about: linha de atualização (updater por clique) ----------
 
@@ -1022,7 +953,3 @@ def componentRows.go(rs: List<&2, ComponentRow>) -> List<&2, V.ViewNode>:
 # Filhos do `#component-rows`: uma linha por componente, na ordem do host.
 def componentRows(rs: List<&2, ComponentRow>) -> List<&2, V.ViewNode>:
   componentRows.go(rs)
-
-# O editor inteiro: o cabeçalho das colunas e depois as linhas.
-def courseList(cs: List<&2, SettingsCourse>) -> List<&2, V.ViewNode>:
-  Con{courseHead(), courseRows(cs)}

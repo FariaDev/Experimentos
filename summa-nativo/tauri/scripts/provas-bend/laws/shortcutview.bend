@@ -12,8 +12,8 @@ def fixed() -> S.ShortcutRowFact:
 def sections() -> List<&2, S.ShortcutSectionFact>:
   [S.skSection("keys-group-0", "Estudar", [editable(True{}), fixed()])]
 
-def dialog(open: Bool, capturing: String, conflict: Bool, hasOverrides: Bool) -> S.ShortcutDialogFact:
-  S.skDialog(open, capturing, conflict, "mensagem", "info", hasOverrides, sections())
+def panel(capturing: String, conflict: Bool, hasOverrides: Bool) -> S.ShortcutPanelFact:
+  S.skPanel(capturing, conflict, "mensagem", "info", hasOverrides, sections())
 
 def first(xs: List<&2, V.ViewNode>) -> V.ViewNode:
   match xs:
@@ -30,13 +30,23 @@ def second(xs: List<&2, V.ViewNode>) -> V.ViewNode:
       first(t)
 
 law sk_kbd_efetivo:
-  {V.textOf(first(V.kidsOf(S.skKbdNode("Ação", "⌘K", False{})))) == "⌘K" : String}
+  {V.textOf(first(V.kidsOf(S.skKbdNode("Ação", "⌘K")))) == "⌘K" : String}
 
 law sk_kbd_gravando:
-  {V.textOf(first(V.kidsOf(S.skKbdNode("Ação", "⌘K", True{})))) == M.msg("keys.recording") : String}
+  {V.textOf(first(V.kidsOf(S.skRecordNode("check", "Ação", "⌘K", True{})))) == M.msg("keys.recording") : String}
 
 law sk_kbd_vazio:
-  {V.attrGet(V.attrsOf(S.skKbdNode("Ação", "", False{})), "class") == Some{"keys-kbd empty"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(S.skKbdNode("Ação", "")), "class") == Some{"keys-kbd empty"} : Maybe<&2, String>}
+
+# As teclas da linha são o botão que grava, e ele diz a ação e as teclas de agora.
+law sk_teclas_gravam:
+  {V.attrGet(V.attrsOf(S.skRecordNode("check", "Ação", "⌘K", False{})), "on:click") == Some{"Record"} : Maybe<&2, String>}
+
+law sk_teclas_mostram_o_atalho:
+  {V.textOf(first(V.kidsOf(S.skRecordNode("check", "Ação", "⌘K", False{})))) == "⌘K" : String}
+
+law sk_teclas_dizem_acao_e_atalho:
+  {V.attrGet(V.attrsOf(S.skRecordNode("check", "Ação", "⌘K", False{})), "aria-label") == Some{M.msg2("keys.changeAria", "action", "Ação", "shortcut", "⌘K")} : Maybe<&2, String>}
 
 law sk_linha_key:
   {V.attrGet(V.attrsOf(S.skRowNode(editable(False{}), "")), "key") == Some{"check"} : Maybe<&2, String>}
@@ -70,34 +80,11 @@ law sk_sem_override_desabilita:
 law sk_com_override_habilita:
   {V.attrGet(V.attrsOf(first(V.kidsOf(S.skFooterNode(True{})))), "disabled") == None{} : Maybe<&2, String>}
 
-law sk_dialogo_fechado:
-  {V.attrGet(V.attrsOf(S.shortcutDialog(dialog(False{}, "", False{}, True{}))), "open") == None{} : Maybe<&2, String>}
+law sk_painel_comeca_nos_grupos:
+  {V.attrGet(V.attrsOf(first(S.skPanelChildren(panel("", False{}, True{})))), "class") == Some{"keys-groups"} : Maybe<&2, String>}
 
-law sk_dialogo_aberto:
-  {V.attrGet(V.attrsOf(S.shortcutDialog(dialog(True{}, "", False{}, True{}))), "open") == Some{""} : Maybe<&2, String>}
-
-law sk_dialogo_ordem:
-  {V.attrGet(V.attrsOf(second(V.kidsOf(S.shortcutDialog(dialog(False{}, "", False{}, True{}))))), "class") == Some{"keys-groups"} : Maybe<&2, String>}
-
-# O × do cabeçalho: 28px sem borda (classes do padrão dos diálogos), nomeado e
-# ligado a `Done`. O rodapé não repete "Fechar".
-def head() -> V.ViewNode:
-  first(V.kidsOf(S.shortcutDialog(dialog(False{}, "", False{}, True{}))))
-
-law sk_cabecalho_tem_o_x_de_fechar:
-  {V.textOf(first(V.kidsOf(S.skCloseNode()))) == "×" : String}
-
-law sk_x_aciona_done:
-  {V.attrGet(V.attrsOf(S.skCloseNode()), "on:click") == Some{"Done"} : Maybe<&2, String>}
-
-law sk_x_tem_nome_acessivel:
-  {V.attrGet(V.attrsOf(S.skCloseNode()), "aria-label") == Some{M.msg("keys.closeAria")} : Maybe<&2, String>}
-
-law sk_x_usa_a_classe_do_padrao:
-  {V.attrGet(V.attrsOf(S.skCloseNode()), "class") == Some{"icon-btn dialog-close"} : Maybe<&2, String>}
-
-law sk_cabecalho_leva_o_x_depois_do_titulo:
-  {V.attrGet(V.attrsOf(second(V.kidsOf(S.skHeadNode()))), "id") == Some{"keys-done"} : Maybe<&2, String>}
+law sk_painel_diz_o_estado_depois:
+  {V.attrGet(V.attrsOf(second(S.skPanelChildren(panel("", False{}, True{})))), "id") == Some{"keys-status"} : Maybe<&2, String>}
 
 law sk_rodape_so_tem_restaurar:
   {V.attrGet(V.attrsOf(second(V.kidsOf(S.skFooterNode(True{})))), "id") == None{} : Maybe<&2, String>}

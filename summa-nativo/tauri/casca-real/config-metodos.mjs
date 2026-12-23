@@ -767,6 +767,27 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('setUiScaleFalha', String(escala));
       }
     },
+    /* Chaves da mesa trocadas nas Configurações (redesenho nº 22): grava só o
+       `desk`, sem parar o tutor nem reler a matéria. O erro sobe para a linha. */
+    saveDesk: async (/** @type {any} */ mudanca) => {
+      deps.registrarReal('saveDesk', Object.keys(mudanca || {}).join(','));
+      await carregarConfig();
+      if (modo === 'legado') return {...mudanca};
+      const base = /** @type {Record<string, any>} */ (configGuardada);
+      const normalizada = normalizarConfig(
+        {...base, desk: {...base.desk, ...mudanca}},
+        {guardada: base, entregues: executaveisEntregues},
+      );
+      let gravada;
+      try {
+        gravada = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+      } catch (erro) {
+        throw new Error(mensagemDoErroInvoke(erro));
+      }
+      configGuardada = configGravadaEfetiva(gravada, normalizada);
+      if (typeof deps.aoSalvarMesa === 'function') await deps.aoSalvarMesa();
+      return configGuardada.desk;
+    },
     setCalculatorVisible: async (/** @type {any} */ visivel) => {
       deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
       await carregarConfig();
