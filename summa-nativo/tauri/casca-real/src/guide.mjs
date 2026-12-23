@@ -1,5 +1,6 @@
 // @ts-check
 import guideCore from './generated/guideview.core.js';
+import {focusWithRing, fromKeyboard} from './focus-ring.mjs';
 import {applyIcons, renderChildren} from './view-host.mjs';
 import {icon} from '../icons.mjs';
 import {t, text} from './ui-text.mjs';
@@ -49,7 +50,7 @@ function hitRow({id, unit}) {
   from.type = 'button';
   from.className = 'guide-hit-section';
   from.textContent = text(guideCore.guideLabel(id));
-  from.addEventListener('click', () => pick(id));
+  from.addEventListener('click', (event) => pick(id, fromKeyboard(event)));
   heading.append(title?.textContent?.trim() || '', from);
   const copy = document.createElement('dd');
   if (body) copy.append(...body.cloneNode(true).childNodes);
@@ -66,7 +67,7 @@ function paintGuide() {
   state.section = current;
   const hits = query ? hitsOf(query) : [];
   renderChildren($('#guide-nav'), guideCore.guideNavNodes(all, query ? '' : current), {
-    GuidePick: (/** @type {any} */ event) => pick(event.currentTarget?.dataset?.section),
+    GuidePick: (/** @type {any} */ event) => pick(event.currentTarget?.dataset?.section, fromKeyboard(event)),
   });
   for (const section of sections()) section.hidden = !!query || section.dataset.section !== current;
   $('#guide-section-title').textContent = query ? t('guide.searchTitle', {query: state.query.trim()}) : text(guideCore.guideTitle(current));
@@ -78,8 +79,9 @@ function paintGuide() {
 }
 
 /* Vai para uma seção: o foco segue o título (leitor de tela e teclado
-   continuam de onde a leitura começa) e a página volta ao topo. */
-function pick(/** @type {string} */ id) {
+   continuam de onde a leitura começa) e a página volta ao topo. O contorno só
+   aparece para quem veio pelo teclado (`ring`). */
+function pick(/** @type {string} */ id, ring = true) {
   if (!id) return;
   if (id === 'atalhos') {
     window.dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'atalhos'}}));
@@ -90,7 +92,7 @@ function pick(/** @type {string} */ id) {
   state.section = id;
   paintGuide();
   $('#guide-scroll').scrollTop = 0;
-  $('#guide-section-title').focus({preventScroll: true});
+  focusWithRing($('#guide-section-title'), ring, {preventScroll: true});
 }
 
 function bind() {

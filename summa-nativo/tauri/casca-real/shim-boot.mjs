@@ -2944,6 +2944,7 @@ const metodosConfig = criarMetodosConfig({
   dadosLegados: dadosLegadosB1,
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
+  home: () => configCasca?.home || '',
   capturarAtiva: () => configCasca?.capturarDisponivel === true,
   ambitusLigado: () => ponteAmbitus.linked(),
   plataforma: plataformaAtual,
@@ -5161,7 +5162,7 @@ const deskReal = {
       visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
       captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
-      ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
+      ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(), home: configCasca?.home || '',
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
       engine: 'opencode', caps: null, capabilities: null, conversationStatus: null,
       detectedOpenCode: '', detectedOpenCodeOldVersion: String(configCasca?.tutorVersaoAntiga || ''),

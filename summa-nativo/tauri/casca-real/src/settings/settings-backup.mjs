@@ -6,6 +6,7 @@ import {$} from '../state.mjs';
 import {LANGUAGE_EVENT, t, text} from '../ui-text.mjs';
 import {buildBackupPanelView, formatBytes} from '../backup-panel.mjs';
 import {initChoiceStrip} from './choice-strip.mjs';
+import {paintPath} from './display-path.mjs';
 import {paintSwitch, rowError, wireSwitch} from './settings-row.mjs';
 
 const DAY = 24, WEEK = 168, KEEPS = ['5', '10', '30'], OTHER = 'other';
@@ -87,7 +88,7 @@ function paint() {
   const {settings, status, destination} = /** @type {NonNullable<typeof view>} */ (view);
   paintSwitch($('#cfg-bk-auto-on'), settings.auto);
   say('cfg-bk-auto', text(status.lastError ? t('backup.lastError', {error: status.lastError}) : status.autoError ? t('backup.autoError', {error: status.autoError}) : status.lastId ? t('settings.backup.last', {at: status.lastAt}) : status.lastAt));
-  say('cfg-bk-folder', destination || t('backup.noFolder'));
+  paintPath($('#cfg-bk-folder-note'), destination, t('backup.noFolder'));
   const every = settings.intervalHours === DAY ? 'daily' : settings.intervalHours === WEEK ? 'weekly' : OTHER;
   const keep = KEEPS.includes(String(settings.keep)) ? String(settings.keep) : OTHER;
   initChoiceStrip($('#cfg-bk-every-mode'), {

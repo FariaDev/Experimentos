@@ -2,6 +2,8 @@
 import settingsCore from '../generated/settingsview.core.js';
 import {applyIcons, preserveFocus, renderChildren} from '../view-host.mjs';
 import {icon} from '../../icons.mjs';
+import {focusWithRing, fromKeyboard} from '../focus-ring.mjs';
+import {brandMarkMarkup} from '../thinking-mark.mjs';
 import {LANGUAGE_EVENT, text} from '../ui-text.mjs';
 import {clearSettingsFilter, filterSettingsSection, matchingSettingsSections} from './settings-search.mjs';
 import {initSettingsPanel, paintSettingsPanel} from './settings-panel.mjs';
@@ -15,14 +17,14 @@ const $ = (/** @type {string} */ selector) => /** @type {HTMLElement|null} */ (d
 let current = settingsCore.firstSection();
 
 const HANDLERS = {
-  SelectSection: (/** @type {any} */ event) => showSection(event.currentTarget?.dataset?.sec, {focus: true}),
+  SelectSection: (/** @type {any} */ event) => showSection(event.currentTarget?.dataset?.sec, {focus: true, ring: fromKeyboard(event)}),
 };
 
-function renderNav(/** @type {boolean} */ focus) {
+function renderNav(/** @type {boolean} */ focus, ring = true) {
   const tabs = $('#settings-tabs');
   if (!tabs) return;
   preserveFocus(tabs, () => renderChildren(tabs, settingsCore.navChildren(current), HANDLERS));
-  if (focus) /** @type {HTMLElement|null} */ (tabs.querySelector('[aria-current="page"]'))?.focus();
+  if (focus) focusWithRing(tabs.querySelector('[aria-current="page"]'), ring);
 }
 
 const panes = () => /** @type {HTMLElement[]} */ ([.../** @type {HTMLElement} */ ($('#settings-body')).querySelectorAll(':scope > [data-sec]')]);
@@ -30,13 +32,13 @@ const panes = () => /** @type {HTMLElement[]} */ ([.../** @type {HTMLElement} */
 /**
  * Mostra uma seção e esconde as outras. Seção desconhecida cai em Aparência.
  * Quem depende de estar à vista ouve `desk-settings-section`.
- * @param {any} id @param {{focus?: boolean}} [options] @returns {string}
+ * @param {any} id @param {{focus?: boolean, ring?: boolean}} [options] @returns {string}
  */
-export function showSection(id, {focus = false} = {}) {
+export function showSection(id, {focus = false, ring = true} = {}) {
   current = settingsCore.activeSection(String(id ?? ''));
   for (const pane of panes()) pane.hidden = pane.dataset.sec !== current;
   /** @type {HTMLElement} */ ($('#settings-body')).scrollTop = 0;
-  renderNav(focus);
+  renderNav(focus, ring);
   paintSearch();
   window.dispatchEvent(new CustomEvent('desk-settings-section', {detail: {id: current}}));
   return current;
@@ -100,6 +102,7 @@ export async function prepareSettings({section = ''} = {}) {
 /** @param {Parameters<typeof initSettingsPanel>[0] & Pick<Parameters<typeof initSettingsSave>[0], 'busy' | 'adopt' | 'adoptDesk'>} host */
 export function initSettings(host) {
   applyIcons(/** @type {HTMLElement} */ ($('#settings-dialog')), icon);
+  /** @type {HTMLElement} */ ($('.set-brand')).insertAdjacentHTML('afterbegin', brandMarkMarkup());
   initSettingsSave({
     busy: host.busy,
     adopt: host.adopt,

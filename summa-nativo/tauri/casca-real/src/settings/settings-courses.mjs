@@ -1,6 +1,7 @@
 // @ts-check
 /* Matérias das Configurações: uma linha por matéria, que abre "Editar matéria"
    (`nova-materia.mjs`). Guardar e remover valem na hora. */
+import {paintPath} from './display-path.mjs';
 import {$, S} from '../state.mjs';
 import {icon} from '../../icons.mjs';
 import {t} from '../ui-text.mjs';
@@ -46,7 +47,7 @@ export function paintCourseSettings(list) {
     name.textContent = course.name;
     const path = document.createElement('small');
     path.className = 'set-desc';
-    path.textContent = course.path;
+    paintPath(path, course.path);
     text.append(name, path);
     row.append(courseMark(course), text);
     row.insertAdjacentHTML('beforeend', icon('chevronRight'));

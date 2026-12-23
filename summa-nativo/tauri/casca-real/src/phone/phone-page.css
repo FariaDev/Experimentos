@@ -1,13 +1,12 @@
-/* A página que o celular abre pelo QR code (#36). Identidade nova: mock P1 de
-   docs/design/marca/celular.html, com a integral a pincel e "Summa" em STIX no
-   topo. Não é carregada pela Mesa: `phone-cast.cjs` a junta ao trio.css e o
+/* A página que o celular abre pelo QR code (#36). Mock P1 de docs/design/marca/celular.html, com o
+   símbolo do redesenho e "Summa" em STIX no topo. Não é carregada pela Mesa: `phone-cast.cjs` a junta ao trio.css e o
    host serve tudo inline, com nonce. As cores de base e o acento vêm do
    `:root` de `phone-look.cjs`; daqui saem a camada, o forte e a marca. */
 
 *{box-sizing:border-box}
 /* A página não carrega o style.css: os dois raios e a camada nascem aqui, com
-   14px nos blocos. A marca segue o acento que o phone-look entrega. */
-:root{--r-sm:14px;--r-round:50%;--layer:color-mix(in srgb,var(--line) 40%,var(--bg));--fg-strong:var(--fg);--mark:var(--accent-text,var(--accent))}
+   14px nos blocos. As cores da marca vêm do phone-look. */
+:root{--r-sm:14px;--r-round:50%;--layer:color-mix(in srgb,var(--line) 40%,var(--bg));--fg-strong:var(--fg)}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:"Wix Madefor Text","Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
 p{margin:0;color:var(--muted)}
 svg.icon{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -15,7 +14,10 @@ svg.icon{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:r
 /* ---------- a página: topo, título e coluna ---------- */
 .phone-main{max-width:480px;min-height:100vh;margin:0 auto;padding:28px 20px 26px;display:flex;flex-direction:column;gap:18px}
 .brand{display:flex;align-items:center;gap:8px;min-height:24px}
-.mark{height:22px;width:14px;flex:none;color:var(--mark);fill:currentColor;stroke:none}
+.mark{display:flex;flex:none}
+.mark svg{width:auto;height:24px;overflow:visible}
+.mark path{fill:var(--fg)}
+.mark path:first-child{fill:var(--brand)}
 /* 21px com a base de 16px, sem abrir valor novo na exceção de tokens. */
 .wordmark{font-family:"STIX Two Text",Georgia,serif;font-weight:400;font-size:1.3125em;line-height:1;letter-spacing:.005em;color:var(--fg-strong)}
 h1{margin:0;font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.015em;color:var(--fg-strong)}

@@ -11,6 +11,7 @@ import {paintFreeSettings} from '../study/free-models-loader.mjs';
 import {refreshOpenCodeProviders} from '../opencode-providers-loader.mjs';
 import {saveConfig, saveDesk} from './settings-save.mjs';
 import {paintSwitch, rowError, wireSwitch} from './settings-row.mjs';
+import {paintPath, setHomeFolder} from './display-path.mjs';
 import {initCourseSettings, paintCourseSettings} from './settings-courses.mjs';
 import {initPdfSettings, paintPdfSettings} from './settings-pdfs.mjs';
 import {initBackupSettings, paintBackupSettings} from './settings-backup.mjs';
@@ -42,14 +43,6 @@ async function setWebSearch(on) {
 
 /* ---------- pastas e programas ---------- */
 
-/** Um caminho no `small` da linha: cortado no meio pelo CSS, inteiro na dica.
- * @param {string} selector @param {string} path @param {string} empty */
-function paintPath(selector, path, empty) {
-  const note = $(selector);
-  note.textContent = path || empty;
-  note.title = path;
-}
-
 /** @param {string} row @param {() => Promise<unknown>} run */
 async function attempt(row, run) {
   rowError($(row));
@@ -76,8 +69,8 @@ async function pickProgram(kind) {
 }
 
 function paintPaths() {
-  paintPath('#cfg-vault', S.appConfig.vaultPath || '', '');
-  paintPath('#cfg-xournal', S.appConfig.xournalPath || '', t('settings.ink.found'));
+  paintPath($('#cfg-vault'), S.appConfig.vaultPath || '');
+  paintPath($('#cfg-xournal'), S.appConfig.xournalPath || '', t('settings.ink.found'));
   $('#cfg-xournal-clear').hidden = !S.appConfig.xournalPath;
 }
 
@@ -95,6 +88,7 @@ async function paintOpenCode() {
 export async function paintSettingsPanel() {
   const info = await window.desk.getConfig();
   S.appConfig = {...S.appConfig, ...info.config, platform: info.platform};
+  setHomeFolder(info.home);
   const desk = S.appConfig.desk || {};
   for (const key of DESK_FLAGS) paintSwitch($(`#cfg-desk-${key}`), desk[key] !== false);
   paintSwitch($('#cfg-passivity-notice'), passivityEnabled());

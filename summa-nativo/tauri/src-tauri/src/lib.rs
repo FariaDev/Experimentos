@@ -522,6 +522,8 @@ pub struct ConfigCasca {
     pub estado_json: Option<String>,
     /// Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`).
     pub platform: String,
+    /// A pasta do usuário, para as Configurações mostrarem `~`; vazia no Windows.
+    pub home: String,
     /// O `systemLocale` do processo para a casca (a mesma resolução do
     /// `app.getLocale()` fiel; varredura de locale, 14/12).
     pub system_locale: String,
@@ -592,6 +594,7 @@ fn ler_config_casca(da_principal: bool) -> ConfigCasca {
         dir,
         estado_json,
         platform: plataforma_node(std::env::consts::OS).to_string(),
+        home: if cfg!(windows) { String::new() } else { std::env::var("HOME").unwrap_or_default() },
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),

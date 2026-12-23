@@ -417,7 +417,7 @@ export function criarMetodosConfig(deps) {
          `desk/course-state-host.cjs:267`): independente do tutor ligado. */
       captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
-      platform: plataforma,
+      platform: plataforma, home: deps.home?.() || '',
       language,
       deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
