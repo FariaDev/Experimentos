@@ -64,6 +64,14 @@ test('buscar_material só acha nos PDFs da matéria da conversa, e o caminho abr
   assert.match(await busca('vazia'), /^Nenhum resultado para “derivada”/);
 });
 
+test('a imagem que falha não derruba a leitura: o texto vem e o tutor sabe que faltou', async () => {
+  /* O palco não tem canvas, então desenhar a página falha de verdade. */
+  const lido = await P.chamar(pastas.calculo, 'ler_pdf', {caminho: `${CALCULO}/Lista.pdf`, pagina: 1, imagem: 'sim'});
+  assert.equal(lido.erro, false, lido.texto);
+  assert.match(lido.texto, /Derivada da soma no cálculo/);
+  assert.match(lido.texto, /\(a imagem não foi produzida: (?!erro is not defined).+\)/);
+});
+
 test('conversa, nota e Caderno não aparecem como se fossem PDF', async () => {
   P.conversas.set('opencode-11111111-1111-4111-8111-111111111111.json', JSON.stringify({
     schemaVersion: 1, engine: 'opencode', id: '11111111-1111-4111-8111-111111111111', nativeSessionId: 'ses_antiga', nativeEstablished: true,

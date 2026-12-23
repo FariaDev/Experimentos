@@ -394,7 +394,7 @@ async function anexarImagemPdf(page, file, renderPage, view, signal) {
     else if (image.length > MAX_IMAGE_CHARS_PDF) copy.imageError = `imagem com ${image.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`;
     else copy.image = image;
   } catch (error) {
-    copy.imageError = erro instanceof Error ? error.message : String(error);
+    copy.imageError = error instanceof Error ? error.message : String(error);
   }
   return copy;
 }
