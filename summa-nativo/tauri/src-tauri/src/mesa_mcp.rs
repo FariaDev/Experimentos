@@ -50,6 +50,15 @@ fn validar_pasta_mcp_no_runtime(runtime: &Path, pasta: &str) -> Result<PathBuf, 
 /// Monta `command`/`environment` a partir dos artefatos da ponte host. Os
 /// tokens ficam dentro dos valores de ambiente gerados aqui e nunca em uma
 /// saída IPC.
+/// O que este MCP pode: a conversa principal tem tudo; a lateral e o livro, só a
+/// lista deles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Papel<'a> {
+    Principal,
+    Lateral,
+    Livro(&'a str),
+}
+
 pub(crate) fn montar_config_mcp_host(
     node: String,
     script: String,
@@ -57,16 +66,23 @@ pub(crate) fn montar_config_mcp_host(
     token: &str,
     porta: u16,
     conversa: &str,
-    livro: Option<&str>,
+    papel: Papel,
 ) -> ConfigMcpHost {
     let concessao = |sufixo: &str| {
         serde_json::json!({"url": format!("http://127.0.0.1:{porta}{sufixo}"), "token": token}).to_string()
     };
     let mut environment = BTreeMap::new();
     environment.insert("SUMMA_MESA_BRIDGE".to_string(), ponte.clone());
-    environment.insert("LEARNING_DESK_GGB_BRIDGE".to_string(), ponte);
+    /* A lateral não promete quadro, PDF nem nota (`pdfOnly` da 1.5.3): sem a
+       concessão, o MCP nem lista essas ferramentas. */
+    let lateral = papel == Papel::Lateral;
+    let so_principal = |valor: String| if lateral { String::new() } else { valor };
+    environment.insert("LEARNING_DESK_GGB_BRIDGE".to_string(), so_principal(ponte));
+    if lateral {
+        environment.insert("LEARNING_DESK_PDF_ONLY".to_string(), "1".to_string());
+    }
     environment.insert("LEARNING_DESK_ACTIVITY_BRIDGE".to_string(), concessao("/activity"));
-    environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
+    environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), so_principal(concessao("/pdf")));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
     /* De qual conversa é este processo: a janela lê a matéria no descritor dela,
@@ -74,7 +90,7 @@ pub(crate) fn montar_config_mcp_host(
     environment.insert("SUMMA_CONVERSA".to_string(), conversa.to_string());
     /* A conversa do livro só lê aquele livro: o id vai no ambiente e volta em
        cada pedido, para dois livros abertos não trocarem de página. */
-    if let Some(id) = livro {
+    if let Papel::Livro(id) = papel {
         environment.insert("SUMMA_BOOK_ONLY".to_string(), "1".to_string());
         environment.insert("SUMMA_BOOK_ID".to_string(), id.to_string());
     }
@@ -113,10 +129,12 @@ pub(crate) fn preparar_registro_mesa_host(
     app: &AppHandle,
     estado: &EstadoMesa,
     pasta: &str,
-    livro: Option<&str>,
+    papel: Papel,
 ) -> Result<RegistroMesaHost, String> {
-    if let Some(id) = livro.filter(|id| id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
-        return Err(format!("casca_mesa_registro: recebido livro {id:?}; esperado sha256 em 64 hex minúsculos."));
+    if let Papel::Livro(id) = papel {
+        if id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            return Err(format!("casca_mesa_registro: recebido livro {id:?}; esperado sha256 em 64 hex minúsculos."));
+        }
     }
     let (dir, runtime) = runtime_da_casca();
     let real = validar_pasta_mcp_no_runtime(&runtime, pasta)?;
@@ -131,7 +149,7 @@ pub(crate) fn preparar_registro_mesa_host(
     gravar_arquivos_mcp(&script, &guias)?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
-        config: montar_config_mcp_host(node, script, ponte, &token, porta, conversa, livro),
+        config: montar_config_mcp_host(node, script, ponte, &token, porta, conversa, papel),
         pasta: pasta.to_string(),
     })
 }
@@ -145,7 +163,7 @@ pub fn casca_mesa_registro(
     estado: State<'_, EstadoMesa>,
     pasta: String,
 ) -> Result<(), String> {
-    preparar_registro_mesa_host(&app, &estado, &pasta, None).map(|_| ())
+    preparar_registro_mesa_host(&app, &estado, &pasta, Papel::Principal).map(|_| ())
 }
 
 pub(crate) fn rota_mcp_da_pasta(pasta: &str) -> String {
@@ -193,8 +211,14 @@ pub async fn casca_mesa_mcp_registrar(
     pasta: String,
     replace: Option<bool>,
     livro: Option<String>,
+    lateral: Option<bool>,
 ) -> Result<ResultadoRegistroMcp, String> {
-    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, livro.as_deref())?;
+    let papel = match livro.as_deref() {
+        Some(id) => Papel::Livro(id),
+        None if lateral == Some(true) => Papel::Lateral,
+        None => Papel::Principal,
+    };
+    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, papel)?;
     let substituir = replace.unwrap_or(false);
     let app_http = app.clone();
     tauri::async_runtime::spawn_blocking(move || {

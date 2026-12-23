@@ -206,7 +206,10 @@ export function criarLateral(deps) {
      é a única cópia dela e nada entra em `sidechats/`. */
   const propria = deps.lojaPropria || null;
   const disparar = typeof deps.emitirCarga === 'function' ? deps.emitirCarga : dispararCargaLateral;
-  const doLivro = deps.livro ? {livro: deps.livro} : {};
+  /* O MCP da lateral só lê, calcula e mostra cartão (`pdfOnly`,
+     `opencode-tutor-host.cjs`); o do livro tem a lista dele. Vale no registro e
+     na religação, para a lista não mudar no meio da conversa. */
+  const mcpDaqui = deps.livro ? {livro: deps.livro} : {lateral: true};
   /* O `appendLog(src, line)` do host fiel (`sidechat-host.cjs:49,100`;
      `sidechat-manager.cjs` `report`): o log do lateral vai ao desk.log em
      português, área `sidechat`. */
@@ -356,7 +359,7 @@ export function criarLateral(deps) {
 
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
@@ -370,7 +373,7 @@ export function criarLateral(deps) {
   async function garantirMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const eraIndisponivel = mcpIndisponivelPorLateral.has(descritor.id);
     const desfecho = await garantirMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     const disponivel = desfecho?.connected === true;

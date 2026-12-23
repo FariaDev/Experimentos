@@ -254,9 +254,9 @@ const getsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'GET'
 const indiceEvento = (evento, valor) => eventos.findIndex(([nome, dado]) => nome === evento && dado === valor);
 const dormir = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const emitirSseTutorSettled = () => ouvintesTauri.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: {}}});
-/** @param {{campos: string[]}} registro */
-function conferirArgsMcpPin(registro) {
-  assert.deepEqual(registro.campos, ['pasta', 'replace'],
+/** @param {{campos: string[]}} registro @param {string[]} [campos] */
+function conferirArgsMcpPin(registro, campos = ['pasta', 'replace']) {
+  assert.deepEqual(registro.campos, campos,
     'o renderer entrega somente pasta/replace; command/environment ficam no host');
 }
 
@@ -301,7 +301,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   const pasta2 = pastaDoRegistro(segunda);
   assert.notEqual(pasta1, pasta2);
   assert.ok(registrosMcpDaPasta(pasta2).length >= 1, 'segunda conversa registrou o MCP na pasta2');
-  registrosMcpDaPasta(pasta2).forEach(conferirArgsMcpPin);
+  registrosMcpDaPasta(pasta2).forEach((um) => conferirArgsMcpPin(um));
   assert.ok(mcpPorPasta.has(pasta1) && mcpPorPasta.has(pasta2), 'dois MCPs, um por pasta');
 
   /* Retomada da primeira: registra de novo na pasta1 e não toca na pasta2. */
@@ -338,7 +338,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   const religados = registrosMcp.slice(registrosAntes).filter((registro) => registro.pasta === pasta2);
   assert.ok(religados.some((registro) => registro.replace === true),
     'MCP failed: comando host religa com replace=true na pasta2');
-  religados.forEach(conferirArgsMcpPin);
+  religados.forEach((um) => conferirArgsMcpPin(um));
   assert.equal(doReliga.some((c) => ['PUT', 'DELETE'].includes(c.metodo)
     && partesDaRota(c.rota).caminho.startsWith('/api/experimental/mcp')), false,
     'a religação não vaza PUT/DELETE MCP ao transporte genérico');
@@ -353,7 +353,7 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   const nativoLateral = JSON.parse(fs.readFileSync(String(descritorLateral?.claude), 'utf8'));
   const pasta = path.join(RAIZ_WORKSPACES, String(nativoLateral.id));
   assert.ok(registrosMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
-  registrosMcpDaPasta(pasta).forEach(conferirArgsMcpPin);
+  registrosMcpDaPasta(pasta).forEach((um) => conferirArgsMcpPin(um, ['lateral', 'pasta', 'replace']));
   assert.equal(mcpPorPasta.has(pasta), true);
   const post = postsDeSessao().find((c) => partesDaRota(c.rota).pasta === '' && c.corpo?.location?.directory === pasta);
   assert.ok(post, 'POST /api/session do lateral com a mesma pasta do MCP');
