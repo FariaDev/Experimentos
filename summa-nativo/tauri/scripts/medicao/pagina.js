@@ -23,6 +23,30 @@
       await w(6000);
       m.lateral_ainda_presa = q('#sidechat-composer')?.checkVisibility() ? 1 : 0;
     }
+    if (CENA === 'abas') {
+      await w(4000);
+      const botao = (id) => q(`#course-tabs [data-id="${id}"]`);
+      const materia = [...document.querySelectorAll('#course-tabs [data-id]')].map((e) => e.dataset.id).find((id) => /^(curso|materia)/.test(id));
+      /* Até a última mudança na página, com 250 ms sem nenhuma outra. */
+      const ir = async (alvo) => {
+        let ultima = performance.now();
+        const olho = new MutationObserver(() => { ultima = performance.now(); });
+        olho.observe(document.body, {subtree: true, childList: true, attributes: true, characterData: true});
+        const inicio = performance.now();
+        alvo.click();
+        await pintado(); ultima = Math.max(ultima, performance.now());
+        while (performance.now() - ultima < 250) await w(10);
+        olho.disconnect();
+        return ultima - inicio;
+      };
+      for (const [nome, id] of [['caderno', 'review'], ['livros', '/livros']]) {
+        if (!botao(id)) throw Error(`sem botão ${id}`);
+        const ida = [], volta = [];
+        for (let i = 0; i < 6; i += 1) { ida.push(await ir(botao(id))); volta.push(await ir(botao(materia))); }
+        m[`${nome}_primeira_ms`] = ida[0];
+        m[`${nome}_ida_ms`] = p(ida.slice(1), .5); m[`${nome}_volta_ms`] = p(volta.slice(1), .5);
+      }
+    }
     if (CENA === 'uso') {
       await w(5000);
       const rola = (() => { let e = q('#messages'); while (e && !(e.scrollHeight > e.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; return e; })();

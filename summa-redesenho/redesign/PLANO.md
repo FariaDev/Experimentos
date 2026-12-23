@@ -192,24 +192,44 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 
 - **`primeira-abertura.json`** (novo, na pasta do app): a tela e as escolhas da primeira abertura, para voltar ao mesmo ponto depois de fechar. Guarda nome, figura, pasta dos PDFs, conta pelo nome, onde a pessoa escreve e a pasta das notas. Chave, código e endereço de entrada nunca entram; o host descarta campo que não conhece. Some quando existe matéria. Nada de antes é reescrito, e sem ele a abertura começa do início. A pasta das notas só volta autorizada se já estava autorizada quando foi guardada. Testes: `tests/redesenho-primeira-abertura.test.mjs` e `src-tauri/src/primeira_abertura.rs`.
 
-## Medição de desempenho (roteiro; nada medido ainda)
+## Medição de desempenho (23/12/2026)
 
-Ferramenta: `@hona/strobe` 0.44.1, só de desenvolvimento, instalada sem scripts. Usar só `npx --no-install strobe run` e `strobe bench` dentro de `summa-nativo/tauri/`; nunca `up`, `init` nem o daemon. Ela não foi executada ainda.
+**Como repetir.** As duas versões são compiladas do mesmo jeito: `tauri build --no-bundle --features prova-medicao`, binário dentro de um `.app`. Depois, `summa-nativo/comum/pesado.sh node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral`. O roteiro roda dentro da página, igual nas três versões, sempre pelo `isolamento-captura.mjs` e com material inventado (80 mensagens, dois PDFs). A linha "condições" diz a carga e se o Mac foi usado no meio; essa rodada sai com erro e é descartada.
 
-**Condições.** Release contra release: a de comparação é `summa-slices/orq7/app/Summa-fase2-5bdb46b0.app`; a nova sai do commit a medir. Mac na tomada, sem compilação, suíte ou outra sessão pesada. Mesmo material inventado, mesma janela (1440 × 900, tema claro), aquecimento descartado e rodadas alternadas. Toda abertura passa por `isolamento-captura.mjs`.
+**Condições.** Mac na tomada, tela de 1280 × 832, mesma janela (1192 × 763) para todas, versões alternadas. Mediana [mínimo–máximo].
 
-| O quê | Como | Resultado |
-| --- | --- | --- |
-| Abertura | `strobe run --base … --head …` com um roteiro que abre o app isolado, espera a janela pronta e fecha. Preparar os dados fica fora do tempo | até a conversa aparecer |
-| Memória | processo do app e os do WebKit dele, 30 s depois de aberto e depois de abrir dois PDFs e um livro | MB |
-| CPU parada | 60 s sem uso: janela normal; com chat lateral solto (hoje perto de 4%, pelo cursor); coberta | % |
-| Troca de aba | de PDF para Caderno, Plano e Livros, ida e volta | tempo até pintar |
-| Digitação | 200 letras no campo, com conversa curta e longa | tempo por letra, pior caso |
-| Rolagem | conversa longa do começo ao fim; primeira subida (hoje pula até 100 px) | quadros perdidos e pulo em px |
+| O quê | Fase 2 (`5bdb46b0`) | Redesenho antes (`b1bc025b`) | Redesenho depois | Rodadas |
+| --- | --- | --- | --- | --- |
+| Abertura até a conversa montada, ms | 1.451 [1.424–1.517] | 1.453 [1.438–1.471] | **1.207 [1.177–1.295]** | 10 |
+| Trocar de matéria e ver a conversa, ms | 563 [561–568] | 527 [524–537] | **253 [248–253]** | 4 |
+| Primeira subida, maior pulo, px | 300 | 280 | **4** | 4 |
+| Primeira subida, soma dos pulos, px | 9.370 | 8.818 | **140** | 4 |
+| Segunda subida, maior pulo, px | 17 | 4 | 4 | 4 |
+| Quadro da subida, p95, ms | 18 | 18 | 18 | 4 |
+| Digitar uma letra com a conversa longa, mediana / p95, ms | 1 / 3 | 1 / 3 | 1 / 3 | 4 |
+| CPU parada, 60 s, % de um núcleo | 0,57 [0,42–0,60] | 0,65 [0,58–0,72] | 0,57 [0,57–0,60] | 3 |
+| CPU parada, chat lateral solto, % | 5,1 [5,0–5,3] | 5,5 [5,3–5,7] | 5,3 [5,2–5,3] | 3 |
+| Memória, MB | 287 [282–374] | 271 [270–277] | 275 [271–278] | 3 |
+| Memória, chat lateral solto, MB | 442 [441–539] | 533 [447–537] | 544 [458–546] | 3 |
+| Abrir o Caderno / voltar, até tudo assentar, ms | 26 / 15 | não medido | 181 / 182 | 4 |
+| Abrir Livros / voltar, até tudo assentar, ms | 33 / 287 | não medido | 22 / 19 | 4 |
 
-**A resolver antes de medir**
-- O Strobe comanda app nativo pela Acessibilidade do macOS, que estas sessões não têm. Sem ela, aba, digitação e rolagem se medem por dentro da página, com o mesmo código nas duas versões; o Strobe fica com abertura, memória e CPU.
-- O alvo nativo do Strobe cria uma pasta de usuário própria. Ele só serve se abrir pelo nosso isolamento; se não der, vale o `strobe run` com o roteiro.
-- Uma build release não aceita o canal de teste da de desenvolvimento: falta decidir como ler o tempo por dentro da página nela.
+A primeira linha de base usou a janela da semente (1440 px): a fase 2 abria maior que a tela e o redesenho a encolhia para caber. A comparação foi refeita com a mesma janela; a tabela é a refeita. O `strobe run` mediu a abertura uma vez (fase 2 contra redesenho antes, 8 pares) e deu diferença de 2%, no limite do ruído; as outras cenas usam o revezamento próprio, com menos aberturas do app. O alvo nativo do Strobe não foi usado: ele cria a própria pasta de usuário e pede Acessibilidade.
 
-Só entra mudança com ganho medido e fora do ruído. Não se mexe em fonte, KaTeX, nitidez do PDF, cores, animações nem acessibilidade. Se uma otimização pedir migração de dados, ela é escrita aqui antes, com teste; se algo puder se perder, parar e perguntar.
+**O que entrou**
+
+- `9f259d32`, pulo na primeira subida: o WebKit trocava os 160 px reservados pela altura real no meio da rolagem. As alturas agora são conhecidas antes, com a conversa parada.
+- `c0ea1630`, abertura e troca de matéria: os 250 ms de folga das ferramentas do tutor saíram da abertura da conversa e ficaram só antes do envio da pergunta.
+
+**Olhado e descartado**
+
+- **CPU com o chat lateral solto:** quem gasta é o cursor piscando, em qualquer campo com foco. Uma página vazia com um campo comum já dá 4,7%; a Summa sem foco dá 0,4%. Campo em camada própria (5,4%), `caret-animation: manual` (5,3%) e cursor transparente (5,7%) não mudaram nada (uma rodada de 20 s cada). Só um cursor falso resolveria, com risco para aparência e acessibilidade.
+- **Montagem da conversa (~150 ms):** o cache da 1.5.3 já pula Markdown e KaTeX a partir da segunda volta. Nada a consertar.
+- **Antes de a página existir (~420 ms):** quase tudo é o macOS criando a janela e o WebKit.
+
+**Visto e não mexido**
+
+- **Caderno:** ele aparece em ~15 ms. O resto é o PDF ao lado, que passa de 251 para 261 px e se redesenha, na ida e na volta. Igualar as larguras muda o desenho.
+
+**Não medido:** janela coberta, livro aberto e troca para o Plano. Rolagem com o trackpad de verdade: o roteiro move a conversa por código.
+

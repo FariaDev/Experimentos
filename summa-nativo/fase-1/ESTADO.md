@@ -6652,4 +6652,12 @@ Provado só com o tutor falso (`tests/simulado-pdf.test.mjs`, `tests/livro-conve
 - **Relatar um problema:** `triageReport` e `triageOpenIssue` portados (`relato-shim.mjs`, `relato.rs`). O relatório vai para um repositório público, então só sai o que está em listas fixas (`relato-limpeza.mjs`): a frase do `desk.log` nunca é copiada, porque traz o erro cru do tutor. O destino é fixo no Rust. Cortes: 7500 caracteres, 2000 no Windows. Ficaram de fora `npm run triage` e as checagens de Node, dependências, git e capturador. Testes: `relato-vazamento` e `relato-dialogo`.
 - **Repetir a pergunta que falhou, no livro:** o servidor volta para antes dela (`revert/stage`), e a nova ocupa o lugar. "Você parou após…" vale enquanto o app está aberto, como na conversa principal.
 - **Dica:** some no clique e só volta com hover novo ou Tab e setas; a aba que abria recebia o foco por código e a prendia.
-- **Dependências de desenvolvimento:** `@anomaly/tear` 0.4.0 e `@hona/strobe` 0.44.1, em versão exata. O roteiro da medição está no `PLANO.md`; nada foi medido.
+- **Dependências de desenvolvimento:** `@anomaly/tear` 0.4.0 e `@hona/strobe` 0.44.1, em versão exata. A medição está no `PLANO.md`.
+
+## Desempenho (23/12/2026)
+
+Números, condições e o que foi descartado: `PLANO.md`, "Medição de desempenho".
+
+- **Canal de medição:** `src-tauri/src/medicao.rs`, atrás da feature `prova-medicao` (desligada por padrão). Um roteiro roda dentro da página e grava o resultado num arquivo. `scripts/verificar-release-sem-harness.mjs` procura os nomes dele no binário. Medir: `scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral`; o binário precisa estar dentro de um `.app`.
+- **Pulo na primeira subida:** com a conversa parada há 400 ms, as mensagens são montadas por um quadro, em lotes de 12, e o WebKit guarda a altura real delas (`mensagens-rolagem-shim.mjs`). Quem sobe antes disso ainda vê o pulo. Conversa com mais de 200 mensagens nasce como texto cru; ali só as já formatadas entram.
+- **Folga das ferramentas:** os 250 ms do `waitMesaMcp` são cobrados antes da pergunta, não ao abrir a conversa (`folgaNoEnvio`). Lateral, livro e tinta seguem como na 1.5.3.

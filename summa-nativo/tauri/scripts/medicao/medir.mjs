@@ -3,7 +3,7 @@
    isolamento e com material inventado. Uma cena por chamada; o resultado sai
    em linhas `strobe:metric nome=valor`, que o `strobe run` compara.
 
-   node scripts/medicao/medir.mjs <binário> abertura|uso|parada|parada-lateral */
+   node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral */
 import {spawnSync} from 'node:child_process';
 import {appendFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import {TELAS} from '../par-telas/index.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
-const CENAS = ['abertura', 'uso', 'parada', 'parada-lateral', 'sonda'];
+const CENAS = ['abertura', 'uso', 'abas', 'parada', 'parada-lateral', 'sonda'];
 const TEMPO_PARADO_S = Number(process.env.MEDIR_PARADO_S || 60);
 const esperar = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -80,6 +80,11 @@ async function principal() {
   const materia = semearAbrirRedesenho(iso, /** @type {any} */ (TELAS)['tutor-sessao'], 'claro', 'pt');
   conferirSementeSintetica(iso.runtimeDir, materia);
   conversaLonga(iso.runtimeDir);
+  /* A mesma janela para todas as versões: as novas encolhem a que não cabe na tela. */
+  const janela = {x: 60, y: 40, width: 1192, height: 763};
+  writeFileSync(path.join(iso.runtimeDir, 'janela-limites.json'), JSON.stringify(janela));
+  const arquivoEstado = path.join(iso.runtimeDir, 'estado.json');
+  writeFileSync(arquivoEstado, JSON.stringify({...JSON.parse(readFileSync(arquivoEstado, 'utf8')), bounds: janela}));
   const roteiro = path.join(iso.base, 'roteiro.js'), saida = path.join(iso.base, 'medida.json');
   writeFileSync(roteiro, `const CENA=${JSON.stringify(cena)};\n${process.env.MEDIR_SONDA || ''}\n${readFileSync(path.join(AQUI, 'pagina.js'), 'utf8')}`);
 
@@ -95,6 +100,7 @@ async function principal() {
     stdio: ['ignore', 'ignore', process.env.MEDIR_BRUTO ? 'inherit' : 'ignore'],
   }));
   const pid = Number(app.pid);
+  if (process.env.MEDIR_PID) writeFileSync(process.env.MEDIR_PID, String(pid));
   /** @type {Record<string, number>} */
   const medidas = {};
   let falha = '';
