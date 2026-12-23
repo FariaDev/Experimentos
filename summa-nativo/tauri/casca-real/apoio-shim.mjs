@@ -346,18 +346,24 @@ const INSTRUCOES_MENCAO = {
 };
 
 /**
- * O bloco da pergunta sobre uma peça (`pieceAskBlock` da 1.5.3): a peça já
- * publicada entra como contexto nomeado, sem reenviar o conteúdo.
- * @param {any} payload @returns {string}
+ * O bloco do "Perguntar aqui" (`validPieceAsk` e `pieceAskBlock` da 1.5.3): a
+ * peça, o passo e as linhas que o aluno viu em "Vai com a mensagem". O texto
+ * do cabeçalho é o que o guia da peça ensina ao tutor e o que a conversa esconde.
+ * @param {any} pedido o chip do composer, ou nada
+ * @returns {string} vazio sem chip; formato fora do esperado é erro
+ * @example blocoDePeca({pecaId: 'act-1', passo: 3, linhas: [['Linha', '2: x']]})
+ *   // '\n\n[Peça na Mesa: act-1 · passo 3]\nLinha: 2: x'
  */
-function blocoDePeca(payload) {
-  const pedido = payload?.pieceAsk;
-  if (!pedido || typeof pedido !== 'object') return '';
-  const titulo = umaLinha(pedido.title);
-  const id = umaLinha(pedido.id);
-  const tipo = umaLinha(pedido.kind) || 'atividade';
-  if (!titulo && !id) return '';
-  return `\n\n[Peça publicada na Mesa: ${titulo || id} (${tipo})]\nO aluno pergunta sobre a peça acima, já mostrada na conversa. Responda sobre ela; só crie outra se ele pedir.`;
+function blocoDePeca(pedido) {
+  if (pedido === undefined || pedido === null) return '';
+  const curta = (/** @type {unknown} */ valor, /** @type {number} */ max) => typeof valor === 'string'
+    && valor.trim() !== '' && valor.length <= max && !/[\r\n]/.test(valor);
+  const {pecaId, passo, linhas} = pedido;
+  const certo = curta(pecaId, 68) && Number.isSafeInteger(passo) && passo > 0
+    && Array.isArray(linhas) && linhas.length > 0 && linhas.length <= 12
+    && linhas.every((linha) => Array.isArray(linha) && linha.length === 2 && curta(linha[0], 40) && curta(linha[1], 600));
+  if (!certo) throw new Error(`Pergunta da peça inválida: ${JSON.stringify(pedido).slice(0, 200)}; esperado {pecaId, passo, linhas: [[nome, valor]]}.`);
+  return `\n\n[Peça na Mesa: ${pecaId} · passo ${passo}]\n${linhas.map(([nome, valor]) => `${nome}: ${valor}`).join('\n')}`;
 }
 
 /**
@@ -1469,7 +1475,7 @@ export function criarMetodosTutor(deps) {
       } else {
         pdfs = blocoDePdfs(payload);
       }
-      const peca = blocoDePeca(payload);
+      const peca = blocoDePeca(payload?.pieceAsk);
       /** @type {string[]} */
       const mencoes = (Array.isArray(payload?.mentions) ? payload.mentions : [])
         .map((/** @type {any} */ m) => INSTRUCOES_MENCAO[umaLinha(m?.id)])
@@ -1478,9 +1484,10 @@ export function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const textoPendente = [textoImagem,
+      /* A peça vem antes do contexto, como no `tutor-prompt-host.cjs:109`. */
+      const textoPendente = [textoImagem, peca,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
-        pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+        pdfs ? `\n\n${pdfs}` : '', blocoMencoes].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
       if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;
