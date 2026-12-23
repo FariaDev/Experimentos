@@ -35,7 +35,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Menu do clipe | `menu=cl` | ok: `mesa-clipe` |
 | "Vai junto", com contexto e Resumir; aviso só perto do limite (nº 12) | `menu=ju` | ok: `mesa-vai-junto`, `mesa-memoria` |
 | Calculadora | `menu=ca` | ok: `mesa-calculadora` |
-| Tutor ligando, com erro, sem internet e resposta interrompida | `tutor=lig`, `err`, `net`, `ret` | ok: `mesa-ligando`, `mesa-erro-tutor`, `mesa-sem-rede`; resposta interrompida no meio não vista: o tutor falso entrega o texto de uma vez |
+| Tutor ligando, com erro, sem internet e resposta interrompida | `tutor=lig`, `err`, `net`, `ret` | ok: `mesa-ligando`, `mesa-erro-tutor`, `mesa-sem-rede`; resposta parada no meio ok: `s-parada` (o texto vinha dobrado enquanto o tutor escrevia; corrigido) |
 | Sessão nova e retomada: Continuar ou Sessão nova (nº 8) | `tutor=nova`, `ret` | ok: `mesa-retomar`, `r-nova` |
 | Limite grátis, passividade e fila: uma linha acima da caixa | regra da retomada | ok: `mesa-limite`, `mesa-passividade`, `mesa-fila` |
 | Passos do tutor, erro no passo e tentar de novo | `tutor=longa` | ok: `mesa-passos`, `mesa-passos-fechados` |
@@ -73,23 +73,37 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Exercício: dica, tentativa, resposta | `pagina=98` | ok: `livros-exercicio`, `livros-exercicio2` |
 | Página só de imagem; ajustes dos blocos | folha do livro | ok: `livros-imagem`, `livros-blocos` |
 | Conversa do livro, trecho anexado, coluna recolhida | uma coluna só | ok: `livros-conversa`, `livros-perguntar`, `livros-recolhido` |
-| Marcas do livro (lista e nota); prova do capítulo | regra dos menus | marcas ok: `lv-marcas`; prova do capítulo não vista: só aparece no fim de um capítulo lido |
+| Marcas do livro (lista e nota); prova do capítulo | regra dos menus | ok: `lv-marcas`, `s-capitulo-pergunta`, `s-capitulo-resposta` (perguntas postas à mão; o caminho até ela é o do quiz) |
 
 ## Fatias seguintes
 
 | Fatia | Superfícies | Quadro |
 | --- | --- | --- |
 | 8 | Conversa à parte em aba, com modelo (ok: `aparte`, `aparte-modelo`, `solta-modelo`); Livre (ok: `livre`); janela pequena e tela cheia (ok nos dois temas: `mini`, `cheia`) | `ver=apa`, `cheia=true`, `Mini10` |
-| 9 | Caderno: revisão, todos, notas, tentativa e fim (ok: `caderno-aberto`, `caderno-fim`, `caderno-notas`, `caderno-todos`); anotações ok: `r-anot`; proposta de revisão ok: `r-prop`; escolha de material vista pela mesma lista em `r-todos`, não dentro do Caderno | `ver=cad` |
-| 10 | Prova de treino na Livre: ver | `ver=sim` |
-| 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria (ok: as nove seções, Efeitos, provedores e modelos grátis sem conta, Guia, atalhos, Sobre, editar e remover matéria, atualização; claro, escuro, inglês, 1024, 720 e Minimal). Ver: backup com pasta escolhida e restauração, conta ligada | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
-| 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado; cada sessão uma vez, com os trechos abaixo, e a primeira linha nasce escolhida: `w-pal1`). achado do Caderno ok: `r-pal`; de conversa à parte: ver | `dlg=pal` |
-| 14 | Os 30 quadros, com os nove erros de `falha` (ok: todos, com os botões da janela no centro da marca; claro e escuro; inglês, 1024 e 720; caminho inteiro no app com tutor falso, fechar no meio e voltar, criar a matéria). Ver: permissão de tela negada e "Reabrir agora", instalação de verdade | `Abertura12` |
-| 16 | Página do celular, impressão, ícone no Dock e na janela, GeoGebra, Ambitus, peças antigas, menu do sistema | tokens e marca |
+| 9 | Caderno: revisão, todos, notas, tentativa e fim (ok: `caderno-aberto`, `caderno-fim`, `caderno-notas`, `caderno-todos`); anotações ok: `r-anot`; proposta de revisão ok: `r-prop`; escolha de material: a mesma lista de `r-todos`; dentro do Caderno não foi fotografada | `ver=cad` |
+| 10 | Prova de treino na Livre: não existe no app, porque a rodada nasce no Plano e a Livre não tem Plano. "Gerar simulado" espera o Lucas | `ver=sim` |
+| 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria (ok: as nove seções, Efeitos, provedores e modelos grátis sem conta, Guia, atalhos, Sobre, editar e remover matéria, atualização; claro, escuro, inglês, 1024, 720 e Minimal). Backup com pasta, versões e prévia da restauração ok: `s-backup`, `s-restaurar`, `s-previa`. Conta ligada: não vista, pede conta de verdade | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
+| 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado; cada sessão uma vez, com os trechos abaixo, e a primeira linha nasce escolhida: `w-pal1`). achado do Caderno ok: `r-pal`; de conversa à parte ok: `s-parte` | `dlg=pal` |
+| 14 | Os 30 quadros, com os nove erros de `falha` (ok: todos, com os botões da janela no centro da marca; claro e escuro; inglês, 1024 e 720; caminho inteiro no app com tutor falso, fechar no meio e voltar, criar a matéria). Permissão de tela negada, "Reabrir agora" e instalação de verdade: teste do Lucas, pedem o sistema | `Abertura12` |
+| 16 | Página do celular ok: `s-celular` (marca nova, claro e escuro, pt e en, código vencido). O script dela não carregava e nenhuma foto saía; corrigido. O envio de um celular de verdade é teste do Lucas | tokens e marca |
+| 16 | Ícone em 16, 32, Dock e 256 ok: `s-icones`. Em 16 px a primeira barra se perde e as quatro viram três; o ∫ se lê | `marca/icone-16`, `icone-32` |
+| 16 | Impressão: `materials/print.css`, `pdf-template.css` e `pdf-models.css` iguais aos da 1.5.3; é o estilo do documento, sem marca. PDF do tutor visto em `r-pdf` | sem quadro |
+| 16 | GeoGebra ok: `s-geogebra`. O applet fica em português também no inglês, como na 1.5.3 (`ggb.html`, `language:'pt'`) | tokens |
+| 16 | Ambitus ok: não tem tela própria; a página chega como cartão na caixa: `s-nota-ambitus` | cartão da caixa |
+| 16 | "Relatar um problema": o diálogo abre, mas o relatório não é montado, porque `triageReport` e `triageOpenIssue` da 1.5.3 nunca foram portados: `s-relatar`. Falta do porte, fora do redesenho | `triage.mjs` |
+| 16 | Menu do sistema: textos conferidos no `menu.rs` e nos catálogos; não aberto na tela, porque pede o mouse | `menu.rs` |
+| 16 | Restaurar uma versão: saiu o "Salvar configurações", que não salvava nada ali | `s-restaurar` |
 
 ## Em toda tela
 
-- Claro e escuro; português e inglês; 1440, 1024 e 720 px; Lateral e Minimal.
-- Vazio, carregando, erro e texto comprido.
-- Teclado, foco à vista, Esc e movimento reduzido.
-- As sete cores de matéria, uma cor livre e Grafite, ao menos uma vez cada.
+| O que conferir | Estado |
+| --- | --- |
+| Claro e escuro; português e inglês; 1440, 1024 e 720 px | ok: `s-telas-1024-en-escuro`, `s-telas-720-pt-claro` e as folhas de cada fatia. "1440" sai com 1191 px quando a TV está desligada |
+| Lateral e Minimal | ok: `s-minimal`. A lateral escondida fica fora do Tab |
+| Vazio | ok: Caderno, Livros, Livre e matéria sem PDF. Esta mostrava duas folhas vazias; agora uma |
+| Carregando e erro | ok: GeoGebra, tutor ligando e com erro, quiz e geração (`w-*`), backup |
+| Texto comprido | ok: nome de matéria comprido corta com reticências (`s-cores-*`); caminho corta no meio (`s-pasta`) |
+| Teclado e foco | ok: contorno só no teclado nas seções das Configurações e do Guia; nenhum botão sem nome acessível nas seis telas, em três larguras. A 720 px o nome da linha da lateral sumia enquanto a dica aparecia; corrigido em `side.css`. Setas, Enter e Esc conferidos por evento, não por tecla física |
+| Escondido | ok: auditoria nas oito telas; nada com `hidden` aparece nem recebe Tab |
+| Movimento reduzido | ok, por medida: com a opção ligada só cor, sombra e opacidade ainda mudam |
+| Sete cores, cor livre e Grafite | ok, nos dois temas: `s-cores-claro`, `s-cores-escuro` |

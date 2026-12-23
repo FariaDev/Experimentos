@@ -6623,3 +6623,16 @@ Itens antigos de livro gravados em `curso-b1` não foram apagados nem migrados. 
 - Erro do tutor: a pessoa lê só frase do catálogo, em português e inglês; o texto técnico vai para o `desk.log`, sem segredo nem caminho. Vale para quiz, prova, dica, conferência, rascunho e simulado. A chave `livros.geracao.motor` saiu dos catálogos.
 - ⌘K: cada sessão aparece uma vez, com o título, e os outros trechos vêm abaixo; cada um abre no seu ponto da conversa, como na 1.5.3. Sessões diferentes com o mesmo nome continuam separadas. Enquanto a busca não responde, nenhuma linha fica escolhida; depois, a primeira.
 - Configuração inicial no macOS: os botões da janela ficam no centro da barra (`pontoDasLuzes`, y 32) e a marca começa mais à direita.
+
+## Redesenho, fatia 16: superfícies que faltavam e limpeza (23/12/2026)
+
+- **Marca nova** no Sobre e na página do celular; o ∫ a pincel saiu do app. **Pastas** com `~` no macOS e no Linux, só na tela (`home` em `casca_config`, vazio no Windows).
+- **Contorno de foco** nas seções das Configurações e do Guia só com o teclado (`focus-ring.mjs`).
+- **Escondido é escondido:** `[hidden]{display:none!important}` em `style.css`. Um `display:flex` vencia o `hidden`: matéria sem PDF mostrava duas folhas vazias, "Lado a lado" aparecia sem PDF e um botão invisível de atualização recebia o Tab.
+- **Guia** reescrito para as telas novas; o HTML de reserva voltou a bater com o catálogo.
+- **Saíram** 50 textos, o CSS sem uso, `mascote.mjs`, `mascote-humor.mjs`, `trio-art.mjs` (o `trio.css` fica, porque a página do celular o usa) e `reviewTitle`/`countText` do núcleo da revisão, com as provas verdes. O método: comparar o que não tem uso agora com o que já não tinha na base da branch.
+
+Dois defeitos do porte, anteriores ao redesenho, corrigidos em commit próprio:
+
+- **Página do celular:** barras dobradas na string crua do Rust quebravam o script inteiro, e nenhuma foto saía (`tests/celular-script-roda.test.mjs`).
+- **Texto do tutor dobrado:** cada pedaço era enviado uma vez por janela, e a escuta da página é global. O fim da resposta escondia o defeito; parar no meio o deixava na conversa. Agora é um envio só (`tutor.rs`, com teste).

@@ -75,10 +75,16 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 50 | "Outro serviço" abre a lista inteira do OpenCode na própria tela | Mostra quatro serviços; "Ver todos os serviços" traz os demais. Serviço que só entra pelo terminal mostra o comando | `setup/setup-account.mjs` | fatia 14: não está no protótipo, avisar o Lucas |
 | 51 | A abertura pergunta quais ferramentas usar e tem um passeio | Os dois saem. As ferramentas nascem ligadas, como na 1.5.3, e se escolhem nas Configurações; o Guia cobre o passeio | `setup/` | nº 27 |
 | 52 | Trocar de matéria deixava o leitor da anterior no segundo lugar da folha | O leitor antigo sai. Aparecia ao criar a primeira matéria: duas folhas vazias entre os PDFs | `support.mjs` | defeito do redesenho, achado na fatia 14 |
+| 53 | A página do celular mostra o ∫ a pincel | Mostra a marca nova; o mascote continua | `phone/pagina.rs`, `phone-page.css` | fatia 16 |
+| 54 | Matérias, pasta dos dados, Xournal++ e backup mostram o caminho inteiro, cortado no fim | A pasta da pessoa aparece como `~` e o corte é no meio. O caminho gravado e a dica não mudam; no Windows fica igual | `settings/display-path.mjs` | pedido de 23/12 |
+| 55 | "Restaurar uma versão" traz Cancelar e Salvar configurações | Só Fechar: os ajustes do backup gravam na hora nas Configurações | `backup-panel.mjs` | nº 44 |
+| 56 | O Guia descreve pílulas, botão Referências, faixa do leitor e menus que saíram | Descreve as telas novas, com a redação do protótipo onde ela existe | `locales/`, `casca.html` | sobra do desenho antigo |
 
 ## Existe hoje e não tem quadro próprio
 
 Nenhum destes pode sumir. A coluna da direita é a regra para quem for implementar.
+
+**Fechada na fatia 16**, com captura de cada linha: `mesa-arroba` e `mesa-barra`; `mesa-limite`, `mesa-passividade` e `mesa-sem-rede`; `s-nota-ambitus` e `r-prop`; `livros-imagem`, `lv-secoes` e `livros-blocos`; `plano-tarefa-menu`; `cf-*-tutor`; `cf-*-sobre`; `s-celular`.
 
 | Elemento | Onde fica |
 | --- | --- |
@@ -89,7 +95,7 @@ Nenhum destes pode sumir. A coluna da direita é a regra para quem for implement
 | Plano: ligar a tarefa ao PDF aberto, trocar, desligar | No menu ⋯ da tarefa |
 | Conectar provedores do OpenCode | Dentro de Configurações, Tutor, no mesmo cartão da conta |
 | Relatório de problema e triagem | Configurações, Sobre |
-| Ambitus | Aba comum |
+| Ambitus | Não abre tela no app: a página dele chega como cartão na caixa de mensagem |
 | Página do celular | Mesmos tokens; desenho atual |
 
 ## Dependência nova
