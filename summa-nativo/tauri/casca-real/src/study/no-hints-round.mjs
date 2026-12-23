@@ -3,6 +3,7 @@ import {$, S, toast} from '../state.mjs';
 import {icon} from '../../icons.mjs';
 import {t} from '../ui-text.mjs';
 import {newSession} from '../course-conversations.mjs';
+import {openRef} from '../nav-loader.mjs';
 
 /* A rodada sem dicas ocupa a coluna do tutor: enquanto a pessoa tenta, só o
    relógio, as páginas enviadas e as duas saídas. A correção chega inteira
@@ -55,7 +56,17 @@ export async function roundAction(action) {
   }
   if (key === identity() && request === revision) paint();
  }
+ if ((action === 'generate' || action === 'open') && round?.pdf) await showExam(round.pdf);
  if (action === 'submit' && round?.phase === 'Entregue' && !round.grade) await roundAction('grade');
+}
+
+/** O simulado abre na folha, em aba própria; recém-criado, ele ainda não está na lista da matéria. @param {{path:string,name:string}} pdf */
+async function showExam({path, name}) {
+ if (!S.library.some((/** @type {{path:string}} */ item) => item.path === path)) {
+  S.library.push({name, path, folder: ''});
+  S.panels.forEach((/** @type {{populate: () => void}} */ panel) => panel.populate());
+ }
+ await openRef(name, 1, path);
 }
 
 /** Start an opt-in round in a fresh session.

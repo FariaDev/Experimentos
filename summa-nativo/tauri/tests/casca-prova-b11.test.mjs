@@ -50,7 +50,7 @@ function criarMundoIntegracao() {
     cursoAtual: () => ({id: 'curso-b1', name: 'Cálculo'}),
     sessaoAtual: () => ({sessionId: sessaoCorrente, conversationId: sessaoCorrente}),
     planoAtual: () => plano,
-    pdfPartida: () => '/iso/simulado.pdf',
+    salvarSimulado: async () => ({path: '/iso/simulado.pdf', name: 'simulado.pdf'}),
     coletarTutor,
     capturarTela: async () => DATA_URL,
     dadosIniciais: () => null,
@@ -137,7 +137,7 @@ test('B8#10: rodada fica escopada à sessão nova e a captura tem teto de 4 pág
     cursoAtual: () => ({id: 'curso-b1', name: 'Cálculo'}),
     sessaoAtual: () => ({sessionId: 'ses-outra', conversationId: 'ses-outra'}),
     planoAtual: () => ({exams: [{id: 'prova-1', name: 'Prova 1', date: isoMaisDias(3)}], tasks: [], notes: '', examDismissedOn: ''}),
-    pdfPartida: () => '/iso/simulado.pdf',
+    salvarSimulado: async () => ({path: '/iso/simulado.pdf', name: 'simulado.pdf'}),
     capturarTela: async () => DATA_URL,
     dadosIniciais: () => null,
   });

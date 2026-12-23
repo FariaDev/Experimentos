@@ -134,7 +134,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 /* ---------- rodada sem dicas ---------- */
 /* Tentando ou vendo a correção, a rodada é a coluna; a caixa e a conversa
    voltam quando a pessoa pede para conversar sobre a prova. */
-#chat:has(#exam-round:is([data-phase=trying],[data-phase=graded])) #messages,
+#chat:has(#exam-round:is([data-phase=trying],[data-phase=graded])) :is(#messages,#tutor-state[data-state=none]),
 #composer:has(>#exam-round:is([data-phase=trying],[data-phase=graded]))>:not(#exam-round){display:none}
 #chat #composer:has(>#exam-round:is([data-phase=trying],[data-phase=graded])){flex:1;min-height:0;height:auto;overflow-y:auto;border:0;background:none}
 #exam-round{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:6px 8px 20px;font-size:var(--fs-xl);line-height:1.5}

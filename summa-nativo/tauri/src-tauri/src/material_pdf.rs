@@ -263,7 +263,11 @@ mod nativo {
         Ok(bytes)
     }
 
-    /// Mede a altura total e as bordas inferiores dos filhos do
+    /// Só corta onde nenhuma questão, parágrafo ou linha de tabela fica
+    /// partida (o `break-inside:avoid` da 1.5.3).
+    ///
+    /// Mede a altura do conteúdo (a do documento seria no mínimo a da
+    /// janela, e um material curto ganhava uma folha vazia) e as bordas inferiores dos filhos do
     /// documento, e fatia em folhas de no máximo `ALTURA_CONTEUDO_PX`
     /// (os 259 mm de conteúdo do `@page` fiel) cortando na última borda
     /// que cabe — a quebra entre elementos, como o `printToPDF` faria
@@ -272,9 +276,11 @@ mod nativo {
         let texto = avaliar_texto(
             janela,
             "(()=>{const doc=document.querySelector('.pdf-doc')||document.body;\
-             const total=Math.max(document.documentElement.scrollHeight||0,document.body?document.body.scrollHeight:0);\
-             const cortes=[...doc.children].map(el=>Math.round(el.getBoundingClientRect().bottom))\
-             .filter(y=>y>0&&y<total);\
+             const fim=el=>el.getBoundingClientRect().bottom;\
+             const total=Math.ceil(Math.max(fim(doc),...[...doc.children].map(fim)));\
+             const itens=[...doc.children,...doc.querySelectorAll('.pdf-q,p,li,tr,pre,h1,h2,h3')]\
+             .filter(el=>!el.parentElement.closest('.pdf-q')).map(el=>el.getBoundingClientRect()).filter(r=>r.height<978);\
+             const cortes=itens.map(r=>Math.ceil(r.bottom)).filter(y=>y>0&&y<total&&!itens.some(r=>r.top<y-1&&r.bottom>y+1));\
              return JSON.stringify({total,cortes});})()",
         );
         let (total, cortes) = match texto.as_deref().and_then(|t| serde_json::from_str::<Value>(t).ok()) {
@@ -362,13 +368,10 @@ mod nativo {
     }
 
     /// Pagina o PDF alto único em folhas A4 pt: para cada folha, uma
-    /// página nova cujo stream é uma cópia do original com cada `cm`
-    /// escalado (×72/96, px CSS → pt) e deslocado para a fatia (as fontes
-    /// continuam compartilhadas via `/Resources`; o stream de operadores
-    /// é pequeno e comprimido). Transladar num stream à parte (`cm`
-    /// prependido, com ou sem o recorte) saía em branco no poppler e no
-    /// Ghostscript — medido na prova D2D3 — então a transformação vai
-    /// dentro dos blocos do próprio stream. Os cortes vêm de
+    /// página nova cujo stream é uma cópia do original com a escala
+    /// (×72/96, px CSS → pt) e o deslocamento da fatia num `cm` no começo
+    /// (as fontes continuam compartilhadas via `/Resources`; o stream de
+    /// operadores é pequeno e comprimido). Os cortes vêm de
     /// `medir_folhas` em coordenadas CSS (origem no topo); no PDF a
     /// origem é embaixo, então a folha de topo é a última faixa de Y.
     /// Cada folha ocupa a caixa A4 cheia (594,96×841,92 pt, como a fiel),
@@ -425,20 +428,21 @@ mod nativo {
             let delta_y = ALTURA_FOLHA_PT - MARGEM_TOPO_PT
                 - ESCALA_PX_PARA_PT * altura_folha_px
                 - ESCALA_PX_PARA_PT * base_px;
-            /* Cópia do stream com cada `cm` escalado e deslocado, sob o
-               recorte `re W n` da caixa A4 cheia (que impede o
-               sangramento entre folhas). */
+            /* Cópia do stream sob o recorte da caixa A4 e o da própria fatia
+               (sem ele, o fim de uma folha aparece na margem da outra) e um `cm` no começo dela:
+               vale para o texto e para o que o Quartz desenha sem `cm`
+               próprio (bordas, quadros, recortes). */
             let mut corpo_stream: Vec<u8> = format!(
-                "0 0 {} {} re W n\n",
-                formatar_numero(LARGURA_FOLHA_PT),
-                formatar_numero(ALTURA_FOLHA_PT)
+                "0 0 {largura} {} re W n\n0 {} {largura} {} re W n\n{escala} 0 0 {escala} 0 {} cm\n",
+                formatar_numero(ALTURA_FOLHA_PT),
+                formatar_numero(delta_y + ESCALA_PX_PARA_PT * base_px),
+                formatar_numero(ESCALA_PX_PARA_PT * altura_folha_px),
+                formatar_numero(delta_y),
+                largura = formatar_numero(LARGURA_FOLHA_PT),
+                escala = formatar_numero(ESCALA_PX_PARA_PT)
             )
             .into_bytes();
-            corpo_stream.extend_from_slice(&transformar_cm(
-                &stream_plano,
-                ESCALA_PX_PARA_PT,
-                delta_y,
-            ));
+            corpo_stream.extend_from_slice(&stream_plano);
             let corpo_stream_final = if comprimido {
                 let comprimido_folha = comprimir_zlib(&corpo_stream)?;
                 let mut corpo = format!(
@@ -570,126 +574,6 @@ mod nativo {
         encoder
             .finish()
             .map_err(|e| format!("casca_material_gerar_pdf: stream não fecha: {e}"))
-    }
-
-    /// Transforma cada `cm` do stream por escala uniforme (`escala`
-    /// nos seis operandos) mais `delta_y` somado ao `f` (translação Y,
-    /// 6º operando), ignorando strings literais/hex e imagens inline
-    /// (`BI`…`EI`) — é a escala px→pt e a translação da folha dentro dos
-    /// blocos do próprio stream, sem `cm` prependido em stream à parte.
-    fn transformar_cm(stream: &[u8], escala: f64, delta_y: f64) -> Vec<u8> {
-        let mut edicoes: Vec<(usize, usize, String)> = Vec::new();
-        let mut numeros: Vec<(usize, usize, f64)> = Vec::new();
-        let mut i = 0;
-        while i < stream.len() {
-            let c = stream[i];
-            if c == b'(' {
-                let mut profundidade = 1;
-                i += 1;
-                while i < stream.len() && profundidade > 0 {
-                    match stream[i] {
-                        b'\\' => i += 2,
-                        b'(' => {
-                            profundidade += 1;
-                            i += 1;
-                        }
-                        b')' => {
-                            profundidade -= 1;
-                            i += 1;
-                        }
-                        _ => i += 1,
-                    }
-                }
-                numeros.clear();
-            } else if c == b'<' && stream.get(i + 1) != Some(&b'<') {
-                while i < stream.len() && stream[i] != b'>' {
-                    i += 1;
-                }
-                i += 1;
-                numeros.clear();
-            } else if c == b'%' {
-                while i < stream.len() && stream[i] != b'\n' {
-                    i += 1;
-                }
-            } else if c.is_ascii_whitespace() {
-                i += 1;
-            } else if c == b'/' {
-                i += 1;
-                while i < stream.len()
-                    && !stream[i].is_ascii_whitespace()
-                    && !matches!(stream[i], b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
-                {
-                    i += 1;
-                }
-                numeros.clear();
-            } else if matches!(c, b'[' | b']' | b'{' | b'}' | b'\'' | b'"') {
-                numeros.clear();
-                i += 1;
-            } else if c == b')' || c == b'>' {
-                i += 1;
-            } else {
-                let inicio = i;
-                while i < stream.len()
-                    && !stream[i].is_ascii_whitespace()
-                    && !matches!(stream[i], b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
-                {
-                    i += 1;
-                }
-                let token = &stream[inicio..i];
-                if token == b"cm" {
-                    if numeros.len() >= 6 {
-                        let base = numeros.len() - 6;
-                        for (ordem, &(s, e, valor)) in numeros[base..].iter().enumerate() {
-                            let novo = if ordem == 5 {
-                                valor * escala + delta_y
-                            } else {
-                                valor * escala
-                            };
-                            edicoes.push((s, e, formatar_numero(novo)));
-                        }
-                    }
-                    numeros.clear();
-                } else if token == b"ID" {
-                    pular_imagem_inline(stream, &mut i);
-                    numeros.clear();
-                } else if token == b"BI" {
-                    numeros.clear();
-                } else if let Ok(valor) = std::str::from_utf8(token).unwrap_or("").parse::<f64>() {
-                    numeros.push((inicio, i, valor));
-                } else {
-                    numeros.clear();
-                }
-            }
-        }
-        let mut saida = stream.to_vec();
-        for (s, e, novo) in edicoes.into_iter().rev() {
-            let mut refeito: Vec<u8> = Vec::with_capacity(saida.len() + novo.len());
-            refeito.extend_from_slice(&saida[..s]);
-            refeito.extend_from_slice(novo.as_bytes());
-            refeito.extend_from_slice(&saida[e..]);
-            saida = refeito;
-        }
-        saida
-    }
-
-    /// Pula os dados de uma imagem inline: `ID` + um whitespace e o
-    /// binário até whitespace + `EI` + delimitador.
-    fn pular_imagem_inline(stream: &[u8], i: &mut usize) {
-        let mut j = *i + 1;
-        while j + 2 < stream.len() {
-            if stream[j].is_ascii_whitespace() && &stream[j + 1..j + 3] == b"EI" {
-                let depois = stream.get(j + 3);
-                let delimitador = depois
-                    .map(|d| d.is_ascii_whitespace() || matches!(d, b'(' | b'<' | b'[' | b'/'))
-                    .unwrap_or(true);
-                if delimitador {
-                    *i = j + 1;
-                    return;
-                }
-            }
-            j += 1;
-        }
-        *i = stream.len();
     }
 
     fn formatar_numero(valor: f64) -> String {
@@ -1046,7 +930,7 @@ mod nativo {
         /// página única 794×`altura` (unidades px CSS da captura) com
         /// stream de conteúdo simples (`f` do `cm` em `altura - 246`).
         fn pdf_alto_sintetico(altura: i64) -> Vec<u8> {
-            let conteudo = format!("q 1 0 0 -1 60 {} cm BT /F1 12 Tf (ola) Tj ET Q", altura - 246);
+            let conteudo = format!("60 744 m 733 744 l h f q 1 0 0 -1 60 {} cm BT /F1 12 Tf (ola) Tj ET Q", altura - 246);
             let caixa = format!("/MediaBox [0 0 794 {altura}]");
             let pagina = format!(
                 "<< /Type /Page /Parent 2 0 R /Resources 3 0 R /Contents 4 0 R {caixa} >>"
@@ -1086,6 +970,17 @@ mod nativo {
                 b"/ID [ <abababababababababababababababab>\n<abababababababababababababababab> ]",
             )
             .expect("PDF sintético monta")
+        }
+
+        /// O `cm` de cada folha composto com o do conteúdo: onde o texto cai.
+        fn cms_compostos(texto: &str) -> Vec<[f64; 6]> {
+            operandos_cm(texto)
+                .chunks(2)
+                .map(|par| {
+                    let ([a, _, _, d, e, f], m) = (par[0], par[1]);
+                    [m[0] * a, m[1] * d, m[2] * a, m[3] * d, m[4] * a + e, m[5] * d + f]
+                })
+                .collect()
         }
 
         /// Os operandos dos `cm` do PDF saído, na ordem em que aparecem.
@@ -1142,7 +1037,7 @@ mod nativo {
             );
             /* `cm` original `1 0 0 -1 60 2000`: escala ×0,75 e `f` com a
                translação da fatia (topo na margem de 18 mm da folha). */
-            let cms = operandos_cm(&texto);
+            let cms = cms_compostos(&texto);
             assert_eq!(cms.len(), 3, "um cm por folha: {texto}");
             for matriz in &cms {
                 assert_perto(matriz[0], 0.75, "a escalado");
@@ -1154,6 +1049,11 @@ mod nativo {
             assert_perto(cms[0][5], 606.4, "f da 1ª folha");
             assert_perto(cms[1][5], 1340.575, "f da 2ª folha");
             assert_perto(cms[2][5], 2074.75, "f da 3ª folha");
+            /* O quadro é desenhado sem `cm` próprio: a escala tem de vir antes dele. */
+            for folha in texto.split("re W n\n").skip(1).filter(|parte| !parte.starts_with("0 ")) {
+                let (escala, quadro) = (folha.find("0.75 0 0 0.75 0 "), folha.find("60 744 m"));
+                assert!(escala == Some(0) && quadro > escala, "quadro fora da escala: {folha}");
+            }
             assert!(!texto.contains("//ID"), "trailer sem barra dupla: {texto}");
             assert!(!texto.contains("/Pages 2 0 R"), "catálogo sem o nó antigo: {texto}");
             assert_eq!(texto.matches("/ID [").count(), 1, "um só /ID");
@@ -1182,7 +1082,7 @@ mod nativo {
                 1,
                 "MediaBox A4 na folha única: {texto}"
             );
-            let cms = operandos_cm(&texto);
+            let cms = cms_compostos(&texto);
             assert_eq!(cms.len(), 1, "um cm: {texto}");
             assert_perto(cms[0][0], 0.75, "a escalado");
             assert_perto(cms[0][3], -0.75, "d escalado");

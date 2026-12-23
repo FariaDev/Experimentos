@@ -350,6 +350,18 @@ function criarMateriaisLivres(sessoes, deps) {
   }
 
   /**
+   * O PDF do simulado na pasta da matéria (o `savePdf` do `no-hints-host.cjs`):
+   * gera, grava no primeiro nome livre e não toca na mesa.
+   * @param {{curso: {id: string, name?: string}, titulo: string, markdown: string}} pedido
+   * @returns {Promise<{path: string, name: string}>}
+   */
+  async function salvarSimulado({curso, titulo, markdown}) {
+    const gerado = await gerarBytesPdf({title: titulo, markdown, model: 'simulado', options: null, context: String(curso.name || '')});
+    const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo), gerado.bytes);
+    return {path: gravado.caminho, name: gravado.nome};
+  }
+
+  /**
    * O `course-save-material` fiel (free-host.cjs:82): com a sessão livre
    * ativa recusa pedindo uma matéria; sem matéria alvo recusa
    * `course.notFound`; salvando, grava em `<curso>/Materiais da Mesa/` e
@@ -697,7 +709,7 @@ function criarMateriaisLivres(sessoes, deps) {
 
   const {desfazerPromocao, recuperarPromocoes} = criarRecuperacaoLivre(sessoes, deps, store);
 
-  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, salvarSimulado, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
 
 export {criarMateriaisLivres};

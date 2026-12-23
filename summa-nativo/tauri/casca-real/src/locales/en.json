@@ -3,6 +3,7 @@
   "exam.round.noHints": "No hints until you submit",
   "exam.round.delivered": "Round submitted",
   "exam.round.pdfTitle": "Practice exam: {exam}",
+  "exam.round.pdfFailed": "Couldn’t create the practice exam. Try again.",
   "exam.round.openPdf": "Open practice exam",
   "exam.round.generate": "Generate practice exam",
   "exam.round.capture": "Check Xournal++",

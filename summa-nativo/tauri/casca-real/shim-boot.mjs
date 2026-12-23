@@ -3305,21 +3305,13 @@ function obterEstudoB7() {
     ],
     livrosIds: idsDosLivrosB7,
     dadosIniciais: dadosMesaCorrente,
-    abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
-    /* B8#10: captura a janela da Summa (página do simulado aberta nela);
-       permissão negada ou janela ausente vira o erro nomeado do host. */
-    capturarTela: async () => {
-      const listagem = await invoke('casca_capturar_listar').catch(() => null);
-      const janelas = Array.isArray(listagem?.windows) ? listagem.windows : [];
-      const éPrópria = (/** @type {any} */ j) => /summa/i.test(`${j?.app || ''} ${j?.title || ''}`);
-      const alvo = janelas.find(éPrópria) || janelas.find((/** @type {any} */ j) => !/xournal/i.test(`${j?.app || ''} ${j?.title || ''}`));
-      if (!alvo) throw new Error('exam.round.captureUnavailable: nenhuma janela capturável encontrada para a prova.');
-      const dataUrl = await invoke('casca_capturar_janela', {id: Number(alvo.id)});
-      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
-        throw new Error('exam.round.captureUnavailable: a captura da janela da prova não devolveu PNG.');
-      }
-      return dataUrl;
-    },
+    /* O simulado vira PDF na pasta da matéria; a página o abre na folha. */
+    salvarSimulado: (pedido) => livreMateriais.salvarSimulado(pedido),
+    apagarSimulado: ({curso, path}) => invoke('casca_curso_material_apagar', {cursoId: curso.id, caminho: path}),
+    concederPdf: (caminho) => concessoesLeitor.concederBiblioteca([caminho]),
+    /* A resolução vem de onde a pessoa escreve: a mesma captura do Conferir
+       (`capture:()=>conferirHost.ready()`, main.cjs:256). */
+    capturarTela: () => metodosConferir.captureReady(),
     /* Livre-promovida-estudo: o handler `study-search-open` fiel
        (`study-host.cjs:30-88`) sobre a fiação do host. As funções trocam de
        matéria/abrem sessão pelas versões internas da navegação

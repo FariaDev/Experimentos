@@ -3,6 +3,7 @@
   "exam.round.noHints": "Sem dicas até você entregar",
   "exam.round.delivered": "Rodada entregue",
   "exam.round.pdfTitle": "Simulado: {exam}",
+  "exam.round.pdfFailed": "Não foi possível criar o simulado. Tente de novo.",
   "exam.round.openPdf": "Abrir simulado",
   "exam.round.generate": "Gerar simulado",
   "exam.round.capture": "Conferir Xournal++",

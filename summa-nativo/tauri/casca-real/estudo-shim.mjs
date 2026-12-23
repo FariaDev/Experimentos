@@ -144,7 +144,6 @@ const MSG = {
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
   examCapturesFull: 'Este simulado já tem as 4 páginas capturadas.',
-  examBusy: 'Aguarde a ação da rodada terminar.',
   /* `exam.round.noHints` dos locales; o texto em inglês entra por
      `deps.textoSemDicas` quando a UI está em en. */
   examNoHints: 'Sem dicas até você entregar',
@@ -1741,9 +1740,10 @@ function criarMetodosEstudo(deps) {
     return mapa[chaveRodada()] ?? (legado ? mapa[chaveRodada(legado)] : null) ?? mapa[''] ?? null;
   }
 
-  async function gravarRodada(registro) {
+  /** A chave vem de quem começou a ação: a pessoa pode trocar de sessão enquanto o tutor responde. */
+  async function gravarRodada(registro, chave = chaveRodada()) {
     const mapa = await lerMapaRodadas();
-    mapa[chaveRodada()] = registro;
+    mapa[chave] = registro;
     await gravarStore('exam-rounds.json', mapa);
   }
 
@@ -1805,8 +1805,27 @@ function criarMetodosEstudo(deps) {
     return dias >= 0 && dias <= 14 ? dias : null;
   }
 
+  /* O PDF do simulado (`savePdf` + `commit` do no-hints-host.cjs): só existe
+     rodada pronta com arquivo no disco, e só fica arquivo com rodada gravada. */
+  async function criarSimulado(/** @type {any} */ registro, /** @type {any} */ curso, /** @type {string[]} */ questions, /** @type {string} */ chave) {
+    const titulo = `${idiomaUi() === 'en' ? 'Practice exam' : 'Simulado'}: ${registro.exam.name}`;
+    const markdown = questions.map((questao, i) => `## Questão ${i + 1}\n\n${questao}`).join('\n\n');
+    let pdf = null;
+    try {
+      pdf = await deps.salvarSimulado({curso, titulo, markdown});
+      const pronto = {...registro, questions, startedAt: agora(), pdf: {path: pdf.path, name: pdf.name}};
+      await gravarRodada(pronto, chave);
+      return pronto;
+    } catch (erro) {
+      if (pdf) await Promise.resolve(deps.apagarSimulado?.({curso, path: pdf.path})).catch(() => null);
+      deps.registrarFalhaTutor?.(`simulado (pdf): ${erro?.message || erro}`);
+      throw new Error('\u{E000}exam.round.pdfFailed');
+    }
+  }
+
   function visaoRodada(registro) {
     if (!registro) return null;
+    if (registro.pdf?.path) deps.concederPdf?.(registro.pdf.path);
     const tentativa = {$: `Rodada.${registro.phase}`};
     return {
       phase: registro.phase, exam: registro.exam, pdf: registro.pdf,
@@ -1816,21 +1835,31 @@ function criarMetodosEstudo(deps) {
     };
   }
 
+  /** @type {Set<string>} */
+  const rodadasOcupadas = new Set();
+
+  /** Uma ação por vez em cada rodada (`pending` do no-hints-host.cjs). */
   async function examRound(action) {
+    const chave = chaveRodada();
+    if (action === 'view') return visaoRodada(await lerRodada());
+    if (rodadasOcupadas.has(chave)) throw new Error('\u{E000}exam.round.busy');
+    rodadasOcupadas.add(chave);
+    try { return await agirNaRodada(action, chave); }
+    finally { rodadasOcupadas.delete(chave); }
+  }
+
+  async function agirNaRodada(/** @type {string} */ action, /** @type {string} */ chave) {
     const curso = deps.cursoAtual?.() || {};
-    const sessao = deps.sessaoAtual?.() || {};
-    const chave = sha1Hex(JSON.stringify([curso.id, sessao.sessionId || ''])).slice(0, 16);
-    void chave;
     let registro = await lerRodada();
     if (!registro && action === 'generate') {
       const plano0 = deps.planoAtual?.() || {exams: []};
       const primeira = (plano0.exams || [])[0];
       if (primeira) {
         registro = {phase: 'Tentando', exam: primeira};
-        await gravarRodada(registro);
+        await gravarRodada(registro, chave);
       }
     }
-    if (!registro || action === 'view') return visaoRodada(registro);
+    if (!registro) return null;
     const plano = deps.planoAtual?.() || {exams: []};
     const disponivel = () => {
       const prova = (plano.exams || []).find((e) => e.id === registro?.exam?.id);
@@ -1843,14 +1872,8 @@ function criarMetodosEstudo(deps) {
       const questions = deps.coletarTutor
         ? await perguntarRodada('questions', {subject: curso.name || '', exam: prova.name}, 0)
         : [...QUESTOES_SINTESE];
-      const pdf = deps.pdfPartida?.() || '';
-      registro = {
-        ...registro, questions, startedAt: agora(),
-        pdf: {path: pdf, name: pdf.split('/').pop() || 'simulado.pdf'},
-      };
-      await gravarRodada(registro);
-    } else if (action === 'open' && registro.pdf) {
-      if (deps.abrirPdf) await deps.abrirPdf(registro.pdf.path);
+      if (chave !== chaveRodada()) throw new Error(MSG.examUnavailable);
+      registro = await criarSimulado(registro, curso, questions, chave);
     } else if (action === 'capture' && registro.phase === 'Tentando' && registro.pdf) {
       if (!deps.capturarTela) throw new Error(MSG.examCaptureUnavailable);
       if ((registro.captures || []).length >= 4) throw new Error(MSG.examCapturesFull);
@@ -1859,26 +1882,26 @@ function criarMetodosEstudo(deps) {
       if (!dataUrl) throw new Error(MSG.examCaptureMissing);
       const captures = [...(registro.captures || []), dataUrl];
       registro = {...registro, captures};
-      await gravarRodada(registro);
+      await gravarRodada(registro, chave);
     } else if (action === 'abandon' && registro.phase === 'Tentando') {
       registro = {phase: 'Abandonada', exam: registro.exam};
-      await gravarRodada(registro);
+      await gravarRodada(registro, chave);
     } else if (action === 'submit' && registro.phase === 'Tentando') {
       const tentativa = {$: `Rodada.${registro.phase}`};
       void tentativa;
       const next = noHintsCore.entregar({$: 'Rodada.Tentando'}, !!(registro.pdf && (registro.captures || []).length));
       if (!noHintsCore.gabaritoPermitido(next)) throw new Error(MSG.examCaptureMissing);
       registro = {...registro, phase: 'Entregue', deliveredAt: agora()};
-      await gravarRodada(registro);
+      await gravarRodada(registro, chave);
     } else if (action === 'grade' && noHintsCore.gabaritoPermitido({$: `Rodada.${registro.phase}`}) && !registro.grade) {
       const total = (registro.questions || []).length;
       const key = registro.key || await perguntarRodada('key', {questions: registro.questions}, total);
-      if (!registro.key) { registro = {...registro, key}; await gravarRodada(registro); }
+      if (!registro.key) { registro = {...registro, key}; await gravarRodada(registro, chave); }
       const grade = await perguntarRodada('grade', {
         questions: registro.questions, key,
       }, total, (registro.captures || []).map((/** @type {string} */ uri) => ({type: 'file', mime: uri.slice(5, uri.indexOf(';')), uri})));
       registro = {...registro, key, grade};
-      await gravarRodada(registro);
+      await gravarRodada(registro, chave);
     }
     return visaoRodada(registro);
   }

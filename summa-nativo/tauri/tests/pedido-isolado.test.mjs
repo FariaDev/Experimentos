@@ -80,7 +80,7 @@ async function mundo(t, {idioma = 'pt-BR', instructionsStatus, limiteMs} = /** @
     invoke, nucleos, ajudantes, agora: () => Date.UTC(2026, 11, 14, 15), coletarTutor, idiomaTutor: () => idioma,
     cursoAtual: () => ({id: 'curso-x', name: 'Algoritmos'}), sessaoAtual: () => ({sessionId: 's', conversationId: 's'}),
     planoAtual: () => ({exams: [{id: 'p1', name: 'Prova 1', date: '2026-12-17'}], tasks: [], notes: '', examDismissedOn: ''}),
-    pdfPartida: () => '/iso/simulado.pdf', dadosIniciais: () => null, caminhosAutorizados: () => [], livrosIds: async () => [LIVRO],
+    salvarSimulado: async () => ({path: '/iso/simulado.pdf', name: 'simulado.pdf'}), dadosIniciais: () => null, caminhosAutorizados: () => [], livrosIds: async () => [LIVRO],
     capturarTela: async () => 'data:image/png;base64,Zm90bw==',
   });
   loja.set(`${LIVRO}/indice.json`, b64(indice()));

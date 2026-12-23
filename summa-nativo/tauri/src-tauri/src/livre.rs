@@ -361,6 +361,7 @@ fn gravar_material_curso_em(
 #[tauri::command]
 pub fn casca_curso_material_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     webview: tauri::Webview,
     curso_id: String,
     nome: String,
@@ -369,7 +370,21 @@ pub fn casca_curso_material_gravar(
     let comando = "casca_curso_material_gravar";
     crate::remetente::garantir_remetente(&webview, comando)?;
     let dir_host = crate::casca_dir_do_estado(&estado, comando)?;
-    gravar_material_curso_em(Path::new(&dir_host), &curso_id, &nome, &conteudo_base64)
+    gravar_e_conceder_material(Path::new(&dir_host), &concessoes, &curso_id, &nome, &conteudo_base64)
+}
+
+/// O PDF que o próprio app criou entra na biblioteca (`grant` do no-hints-host.cjs):
+/// sem isso o leitor o recusa até a pasta da matéria ser lida de novo.
+fn gravar_e_conceder_material(
+    dir_host: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    curso_id: &str,
+    nome: &str,
+    conteudo_base64: &str,
+) -> Result<MaterialCursoGravado, String> {
+    let gravado = gravar_material_curso_em(dir_host, curso_id, nome, conteudo_base64)?;
+    concessoes.conceder_biblioteca_pdf(&gravado.caminho);
+    Ok(gravado)
 }
 
 fn apagar_material_curso_em(
@@ -519,6 +534,11 @@ mod testes {
         assert_eq!(gravado.sha256, crate::estudo::sha256_hex(pdf).unwrap());
         // Mesmo nome recusa; apagar fora da pasta do curso também.
         assert!(gravar_material_curso_em(&casca, "curso-teste", "Aula.pdf", &b64(pdf)).is_err());
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
+        let simulado = gravar_e_conceder_material(&casca, &concessoes, "curso-teste", "Simulado.pdf", &b64(pdf)).unwrap();
+        let ler = |caminho: &str| crate::concessoes::autorizar_leitura_pdf(&casca, &concessoes, caminho, None, None);
+        assert!(ler(&simulado.caminho).is_ok(), "o leitor abre o PDF que o app acabou de criar");
+        assert!(ler(&gravado.caminho).is_err(), "só ele");
         let fora = curso.join("fora.pdf");
         std::fs::write(&fora, pdf).unwrap();
         assert!(apagar_material_curso_em(&casca, "curso-teste", &fora.to_string_lossy()).is_err());

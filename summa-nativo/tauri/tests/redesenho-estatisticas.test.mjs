@@ -27,7 +27,7 @@ function estudo(arquivos, {agora = () => AGORA} = {}) {
     cursoAtual: () => ({id: 'calc', name: 'Cálculo I'}),
     sessaoAtual: () => ({sessionId: 's', conversationId: 's'}),
     planoAtual: () => ({tasks: [], notes: '', exams: [{id: 'p', name: 'Prova', date: '2027-03-12'}], examDismissedOn: ''}),
-    pdfPartida: () => '/x/simulado.pdf', capturarTela: async () => 'data:image/png;base64,AA==',
+    salvarSimulado: async () => ({path: '/x/simulado.pdf', name: 'simulado.pdf'}), capturarTela: async () => 'data:image/png;base64,AA==',
     caminhosAutorizados: () => [], livrosIds: async () => [],
   });
 }

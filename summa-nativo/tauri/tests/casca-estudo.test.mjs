@@ -106,7 +106,7 @@ function depsEstudo(mundo) {
     cursoAtual: () => CURSO,
     sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
     planoAtual: () => PLANO,
-    pdfPartida: () => '/iso/livro.pdf',
+    salvarSimulado: async () => ({path: '/iso/simulado.pdf', name: 'simulado.pdf'}),
     coletarTutor: async (_contexto, {instrucoes: texto = ''} = {}) => {
       if (texto.includes('Generate 3 distinct exam questions')) return '{"questions":["Calcule a derivada de x^2.","Enuncie o teorema do valor intermediário."]}';
       if (texto.includes('Solve the frozen questions')) return '{"key":["2x","ver enunciado"]}';
@@ -116,7 +116,7 @@ function depsEstudo(mundo) {
     caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
     livrosIds: async () => ['livro-teste'],
     dadosIniciais: () => null,
-    abrirPdf: async () => null,
+
     capturarTela: async () => { throw new Error('exam.round.captureUnavailable'); },
   };
 }
