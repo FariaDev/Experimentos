@@ -73,7 +73,9 @@ body.nav-minimal #sidebar{padding-top:10px}
 @media (max-width:1180px){:root{--side-w:212px}}
 @media (max-width:900px){
  :root{--side-w:62px}
- body:not(.nav-minimal)>header .side-row>span:not(.subject-initial,.study-plan-icon),body:not(.nav-minimal)>header :is(.side-title,.side-head,#side-sessions){display:none}
+ /* O texto sai só da vista: ele é o nome do botão para o leitor de tela. */
+ body:not(.nav-minimal)>header .side-row>span:not(.subject-initial,.study-plan-icon){position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+ body:not(.nav-minimal)>header :is(.side-title,.side-head,#side-sessions){display:none}
  body:not(.nav-minimal)>header .side-row{justify-content:center;padding:0}
  body:not(.nav-minimal)>header .side-row>.subject-fig{margin:0}
  body:not(.nav-minimal)>header .header-nav{height:84px;flex-direction:column;justify-content:flex-end;gap:var(--space-5);padding-bottom:4px}
