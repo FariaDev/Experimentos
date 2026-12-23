@@ -411,8 +411,8 @@ function ensureDialog() {
     note,
     element('div', {class: 'study-footer'}, [
       kind,
-      element('button', {type: 'button', id: 'study-note-cancel-edit', text: text(notesCore.cancelLabel()), onclick: stopNote}),
       element('button', {type: 'submit', id: 'study-note-save', class: 'primary', text: text(notesCore.saveLabel())}),
+      element('button', {type: 'button', id: 'study-note-cancel-edit', text: text(notesCore.cancelLabel()), onclick: stopNote}),
     ]),
   ]);
   const undo = element('div', {class: 'study-notes-undo'});

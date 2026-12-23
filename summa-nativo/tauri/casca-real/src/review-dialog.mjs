@@ -43,5 +43,9 @@ export function renderReview(question = '', attempt = '', difficulty = '', hint 
     label.append(t('review.bookAnswer'), field);
     form.querySelector('#review-attempt')?.closest('label')?.after(label);
   }
-  form.lastElementChild?.before(renderErrorKindChips(errorKind, chooseKind));
+  const footer = form.lastElementChild;
+  footer?.before(renderErrorKindChips(errorKind, chooseKind));
+  /* O principal vem primeiro, também na ordem do teclado (nº 35). */
+  const save = footer?.querySelector('.primary');
+  if (save) footer?.prepend(save);
 }

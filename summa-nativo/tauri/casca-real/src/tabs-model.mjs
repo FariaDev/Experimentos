@@ -114,3 +114,13 @@ export function markCut(list) {
   list.classList.toggle('cut-start', list.scrollLeft > 1);
   list.classList.toggle('cut-end', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
 }
+
+/**
+ * O clique que abre a lista por dentro do menu + não é um clique fora dela.
+ * O caminho do evento vale mesmo quando o menu já se refez e soltou o botão.
+ * @param {{composedPath: () => unknown[]}} event
+ * @param {unknown} menu
+ */
+export function clickOutsideMenu(event, menu) {
+  return !event.composedPath().includes(menu);
+}

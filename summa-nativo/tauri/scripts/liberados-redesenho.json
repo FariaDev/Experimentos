@@ -234,7 +234,9 @@
   ],
   "14 configuração inicial": [
    "opencode-providers.mjs",
+   "pdf/pdf-notes.mjs",
    "release-notes-ui.mjs",
+   "review-dialog.mjs",
    "setup/install-text.mjs",
    "setup/setup-account.mjs",
    "setup/setup-art.mjs",

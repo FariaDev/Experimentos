@@ -13,7 +13,7 @@ import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {isToolTab, markCut, pdfTabId, tabPdfPath} from './tabs-model.mjs';
+import {clickOutsideMenu, isToolTab, markCut, pdfTabId, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
@@ -386,7 +386,7 @@ function wireAddMenu() {
   });
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element && !event.target.closest('#tabs-add,#tabs-add-pop')) setAddMenu(false);
-    picker?.closeOutside(event.target);
+    if (clickOutsideMenu(event, pop)) picker?.closeOutside(event.target);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !pop.hidden) setAddMenu(false, {focus: true});
