@@ -130,7 +130,7 @@ const main=document.querySelector('main'),status=$('status'),ready=$('ready'),pr
 for(const el of document.querySelectorAll('[data-style]'))for(const rule of el.dataset.style.split(';')){const at=rule.indexOf(':');if(at>0)el.style.setProperty(rule.slice(0,at).trim(),rule.slice(at+1).trim());}
 let sentCount=0;
 const thumbs=new Map();
-const fill=(s,v)=>s.replace(/\\{(\\w+)\\}/g,(m,k)=>k in v?v[k]:m);
+const fill=(s,v)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
 const failure={404:texts.gone,413:texts.tooBig,415:texts.wrongType};
 function setState(state){
  main.dataset.state=state;
@@ -167,7 +167,7 @@ function showPhase(name,{done,total,verdict}){
  showProgress(fill(texts.sent,{n:done,total}),done,total);
 }
 const uploader=(__UPLOADER__)({
- post:(file,signal,id)=>fetch(location.pathname.replace(/\\/$/,'')+'/photo',{method:'POST',body:file,headers:{'Content-Type':file.type||'application/octet-stream','X-Mesa-Photo-Id':id},signal}).then(async(reply)=>({ok:reply.ok,status:reply.status,reason:reply.ok?'':(await reply.json().catch(()=>({}))).reason})),
+ post:(file,signal,id)=>fetch(location.pathname.replace(/\/$/,'')+'/photo',{method:'POST',body:file,headers:{'Content-Type':file.type||'application/octet-stream','X-Mesa-Photo-Id':id},signal}).then(async(reply)=>({ok:reply.ok,status:reply.status,reason:reply.ok?'':(await reply.json().catch(()=>({}))).reason})),
  newController:()=>new AbortController(),
  setTimer:(run,ms)=>setTimeout(run,ms),
  clearTimer:(id)=>clearTimeout(id),
