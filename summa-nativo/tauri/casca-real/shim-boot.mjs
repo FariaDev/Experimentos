@@ -1734,7 +1734,7 @@ async function metaTutor(modelos) {
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
-const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
+const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
   registrarLogFiel,
   disparar: dispararOuvintes,
@@ -5561,6 +5561,8 @@ const deskReal = {
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
     iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
+    /* `ggb.newRequest()` (`tutor-prompt-host.cjs:165`): cada envio começa com o quadro vazio. */
+    novoPedidoAoQuadro: () => quadroGuardadoGgb.novoPedido(),
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
@@ -7858,10 +7860,7 @@ async function sondarProvaLateral(modo) {
         /* O resumo do tutor (`geogebra` state) é a leitura real dos
            objetos; disparar o `onGgbOpen` com a aba já aberta é inócuo. */
         const resumo = await metodosGgbQuadro.ggbTutorState();
-        const objetos = JSON.parse(resumo?.state || '[]');
-        return Array.isArray(objetos)
-          ? objetos.map((objeto) => objeto?.name).filter(Boolean)
-          : [];
+        return String(resumo?.state?.objects || '').split('\n').map((linha) => linha.split(/: | = /)[0]).filter(Boolean);
       } catch { return []; }
     };
     let nomes = [];

@@ -226,7 +226,8 @@ async function chamarGeogebra(/** @type {string} */ arquivo, /** @type {string} 
   const {dados} = await chamarPonte(`http://127.0.0.1:${ponte.port}${caminho}`, ponte.token, {
     command: opcoes.command || '', continuar: opcoes.continuar === true,
   }, 45000);
-  if (!dados || dados.error) throw Error(dados?.error || 'sem resposta do GeoGebra');
+  /* Comando recusado (`ok: false`) é resposta: o tutor lê o motivo e o quadro. */
+  if (!dados || (dados.error && dados.ok !== false)) throw Error(dados?.error || 'sem resposta do GeoGebra');
   return dados;
 }
 

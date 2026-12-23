@@ -119,7 +119,11 @@ export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = (
     pendentes.delete(mensagem.id);
     clearTimeout(pendente.timer);
     if (mensagem.ok === true) pendente.resolve(mensagem.resultado);
-    else pendente.reject(new Error(`página do applet recusou o comando: ${String(mensagem.erro ?? 'erro sem detalhe')}`));
+    else {
+      /* `motivo` é o texto do applet, sem o nosso prefixo: é o que o tutor lê. */
+      const motivo = String(mensagem.erro ?? 'erro sem detalhe');
+      pendente.reject(Object.assign(new Error(`página do applet recusou o comando: ${motivo}`), {motivo}));
+    }
     return true;
   }
 

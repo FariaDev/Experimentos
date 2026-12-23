@@ -148,6 +148,7 @@ test('ponte: pronto e quase-saindo avisam o pai uma vez por evento', async () =>
   assert.equal(snapshotValido('Q'.repeat(400001)), false, 'acima do teto de 400 mil');
 });
 
+const CEM_NOMES = Array.from({length: 100}, (_, i) => `P${i}`);
 test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel ao host 1.5.3)', async () => {
   const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'ggb.html'), 'utf8');
   const inicio = html.indexOf('/* Ponte B.4');
@@ -157,7 +158,7 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
   for (const [referrer, origemPai] of [
     ['tauri://localhost/casca.html', 'tauri://localhost'],
     ['http://tauri.localhost/casca.html', 'http://tauri.localhost'],
-  ]) for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf']) {
+  ]) for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf', CEM_NOMES.join('\n')]) {
     /** @type {Array<(ev: any) => void>} */
     const ouvintes = [];
     /** @type {any[]} */
@@ -190,8 +191,8 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
     assert.equal(resposta?.ok, true, `resumo responde para nomes=${JSON.stringify(nomes)}`);
     // Fiel ao geogebra-host.cjs da 1.5.3: split('\n') — "A,B,f" e "A B f"
     // contam 1 objeto; só "A\nB\nf" conta 3 (paridade, defeito herdado).
-    const esperado = nomes === 'A\nB\nf' ? ['A', 'B', 'f'] : [nomes];
-    assert.equal(resposta?.resultado?.count, esperado.length, `contagem para ${JSON.stringify(nomes)}`);
+    const todos = nomes.split('\n'), esperado = todos.slice(0, 80);
+    assert.equal(resposta?.resultado?.count, todos.length, `contagem para ${JSON.stringify(nomes)}`);
     assert.equal(JSON.stringify(resposta?.resultado?.objects?.map((/** @type {any} */ o) => o.name)), JSON.stringify(esperado), 'objetos pelo split fiel (outro realm do vm)');
   }
 });

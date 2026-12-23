@@ -724,7 +724,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
- *   iniciarEntrega?: () => void,
+ *   iniciarEntrega?: () => void, novoPedidoAoQuadro?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
@@ -1358,6 +1358,7 @@ export function criarMetodosTutor(deps) {
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada && donaDoCartao !== undefined) return {sent: false, retryable: true, error: recusaRodada};
       if (recusaRodada) throw new Error(recusaRodada);
+      deps.novoPedidoAoQuadro?.();
       /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
       if (!steering && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
