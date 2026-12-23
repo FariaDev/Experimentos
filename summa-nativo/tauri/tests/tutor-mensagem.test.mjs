@@ -3,9 +3,12 @@
    (`piece-ask-host.cjs`), o contexto de estudo e a captura (`studycontext.cjs`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import * as P from './apoio-tutor-ferramentas.mjs';
 import {contextoDaMensagem} from '../casca-real/contexto-estudo.mjs';
+import {INSTRUCOES_MENCAO, blocoDeMencoes} from '../casca-real/mencoes-tutor.mjs';
+import {displayUserText} from '../casca-real/text.mjs';
 
 /* O caderno escolhido pela Mesa, com o que o Rust leria dele. */
 const XOPP = '/materias/calculo/listas/lista 1.xopp';
@@ -32,6 +35,32 @@ test('sem chip não vai bloco, e chip fora do formato é recusado sem enviar', a
   }
   assert.equal(P.envios().length, antes);
   assert.match(await P.perguntar(desk, {text: 'e agora?', pieceAsk: PECA}), /passo 3/, 'a recusa não trava o próximo envio');
+});
+
+test('a menção `@` vira instrução logo depois da fala, antes da peça e do contexto, e some da bolha', async () => {
+  const texto = await P.perguntar(desk, {text: 'mostre a reta', mentions: ['geogebra', 'atividade', 'geogebra'], pieceAsk: PECA, refs: [{path: '/materias/calculo/apostila.pdf', page: 4}]});
+  assert.ok(texto.startsWith(['mostre a reta', '',
+    '[Ferramenta pedida na Mesa: geogebra, atividade]',
+    'O aluno pediu a ferramenta geogebra: use-a nesta resposta, em vez de só descrever a construção. O aluno pediu uma atividade: use a ferramenta criar_atividade com kind "atividade" nesta resposta, para ele prever e conferir.', '',
+    '[Peça na Mesa: act-1 · passo 3]'].join('\n')), texto);
+  assert.ok(texto.indexOf('[Contexto da Mesa]') > texto.indexOf('[Peça na Mesa'), texto);
+  assert.equal(displayUserText(texto), 'mostre a reta');
+  assert.doesNotMatch(await P.perguntar(desk, {text: 'oi', mentions: []}), /Ferramenta pedida/);
+});
+
+test('menção que a Mesa não ofereceu é recusada sem enviar', async () => {
+  const antes = P.envios().length;
+  await assert.rejects(desk.prompt({text: 'oi', attemptId: 'torta', mentions: ['rm']}), /Ferramenta "rm" desconhecida; esperado um de geogebra/);
+  await assert.rejects(desk.prompt({text: 'oi', attemptId: 'torta', mentions: 'geogebra'}), /Menções inválidas/);
+  assert.equal(P.envios().length, antes);
+});
+
+test('a instrução da menção sai no idioma do tutor, com os textos do catálogo da 1.5.3', () => {
+  assert.equal(blocoDeMencoes(['pdf'], 'en'), '\n\n[Ferramenta pedida na Mesa: pdf]\nThe student asked for a PDF: use the criar_pdf tool in this reply.');
+  for (const [idioma, textos] of Object.entries(INSTRUCOES_MENCAO)) {
+    const catalogo = JSON.parse(fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'));
+    for (const [id, texto] of Object.entries(textos)) assert.equal(texto, catalogo[`mention.${id}.instruction`]);
+  }
 });
 
 const CONTEXTO = `[Contexto da Mesa]\n- matéria: Cálculo\n- exercício ativo: Questão 3\n- rascunho Xournal++ aberto: ${XOPP}`;

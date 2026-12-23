@@ -289,14 +289,6 @@ function blocoDePdfs(payload) {
   return linhas.join('\n');
 }
 
-/** As instruções `@` aceitas e o bloco delas (`mentionBlock` da 1.5.3). */
-const INSTRUCOES_MENCAO = {
-  geogebra: 'O aluno pediu a ferramenta geogebra: use-a nesta resposta, em vez de só descrever a construção.',
-  atividade: 'O aluno pediu uma atividade: use a ferramenta criar_atividade com kind "atividade" nesta resposta, para ele prever e conferir.',
-  visualizar: 'O aluno pediu uma visualização: use a ferramenta criar_atividade com kind "visualizacao" nesta resposta.',
-  pdf: 'O aluno pediu um PDF: use a ferramenta criar_pdf nesta resposta.',
-};
-
 /**
  * O bloco do "Perguntar aqui" (`validPieceAsk` e `pieceAskBlock` da 1.5.3): a
  * peça, o passo e as linhas que o aluno viu em "Vai com a mensagem". O texto
@@ -728,6 +720,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
+ *   blocoDeMencoes?: any,
  *   estudoDaConversa?: () => {idioma: string, course: string, exercise: string, draft: string, desligado: boolean},
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
@@ -1430,19 +1423,15 @@ export function criarMetodosTutor(deps) {
       } else {
         pdfs = blocoDePdfs(payload);
       }
+      const mencoes = payload?.mentions == null ? '' : deps.blocoDeMencoes(payload.mentions);
       const peca = blocoDePeca(payload?.pieceAsk);
-      /** @type {string[]} */
-      const mencoes = (Array.isArray(payload?.mentions) ? payload.mentions : [])
-        .map((/** @type {any} */ m) => INSTRUCOES_MENCAO[umaLinha(m?.id)])
-        .filter(Boolean);
-      const blocoMencoes = mencoes.length ? `\n\n[Ferramentas pedidas nesta mensagem]\n${mencoes.join('\n')}` : '';
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      /* A peça vem antes do contexto, como no `tutor-prompt-host.cjs:109`. */
-      const textoPendente = [textoImagem, peca,
+      /* Menções, peça e só então o contexto, como no `tutor-prompt-host.cjs:104-116`. */
+      const textoPendente = [textoImagem, mencoes, peca,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
-        pdfs ? `\n\n${pdfs}` : '', blocoMencoes].join('');
+        pdfs ? `\n\n${pdfs}` : ''].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
       if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;

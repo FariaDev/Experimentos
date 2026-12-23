@@ -5576,6 +5576,7 @@ const deskReal = {
         desligado: depsLateral.estudoDesligado(),
       };
     },
+    blocoDeMencoes: (/** @type {unknown} */ mencoes) => nucleosB7().ajudantes.blocoDeMencoes(mencoes, idiomaTutorAtual()),
     registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
