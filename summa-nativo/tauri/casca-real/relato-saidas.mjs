@@ -96,12 +96,12 @@ const LANCADOR_CONHECIDO = /^(?:\.opencode|(?:Library\/Application Support|AppDa
 
 /** @param {string} binario @param {string} home @param {string} plataforma @returns {string} */
 export function lancadorDoOpencode(binario, home, plataforma) {
-  const alvo = String(binario || '').replace(/\\/g, '/');
+  const caminho = String(binario || '').replace(/\\/g, '/');
   /* No Windows o Rust não manda a casa; ela sai do próprio caminho. */
-  const casa = home || (plataforma === 'win32' ? /^[a-z]:\/Users\/[^/]+/i.exec(alvo)?.[0] : '');
+  const casa = home || (plataforma === 'win32' ? caminho.match(/^[a-z]:\/Users\/[^/]+/i)?.[0] : '');
   const raiz = String(casa || '').replace(/\\/g, '/').replace(/\/+$/, '');
-  if (!raiz || !alvo.toLowerCase().startsWith(`${raiz.toLowerCase()}/`)) return 'opencode';
-  const relativo = alvo.slice(raiz.length + 1);
+  if (!raiz || !caminho.toLowerCase().startsWith(`${raiz.toLowerCase()}/`)) return 'opencode';
+  const relativo = caminho.slice(raiz.length + 1);
   if (!LANCADOR_CONHECIDO.test(relativo)) return 'opencode';
   if (plataforma === 'win32') return `& "$HOME\\${relativo.replace(/\//g, '\\')}"`;
   return relativo.includes(' ') ? `~/${aspasDoTerminal(relativo, plataforma)}` : `~/${relativo}`;
