@@ -84,14 +84,14 @@ law calc_barra_completa:
 # ---------- unidade na linha ----------
 
 law calc_unidade_rad:
-  {C.unitLabel("rad") == "RAD" : String}
+  {C.unitLabel("rad") == M.msg("calc.unit.rad") : String}
 
 law calc_unidade_graus:
   {C.unitLabel("deg") == M.msg("calc.unit.deg") : String}
 
 # Valor desconhecido nunca vira GRAUS: a linha cai na unidade padrão.
 law calc_unidade_desconhecida:
-  {C.unitLabel("grad") == "RAD" : String}
+  {C.unitLabel("grad") == M.msg("calc.unit.rad") : String}
 
 law calc_unidade_no:
   {C.calcUnit("deg") == V.viewEl("span", [V.attrClass("calc-unit")], Con{V.viewText(M.msg("calc.unit.deg")), Nil{}})
@@ -152,14 +152,14 @@ law calc_toggle_completo_aberta:
 # ---------- ângulo (grupo segmentado) ----------
 
 law calc_angulo_rad:
-  {C.angleButton("rad", "RAD", "rad")
+  {C.angleButton("rad", M.msg("calc.unit.rad"), "rad")
     == V.viewEl("button", [
       V.attrType("button"),
       V.attrKey("angle-rad"),
       V.attrData("angle", "rad"),
       V.attrAria("pressed", "true"),
       V.attrOn("click", "SetAngle")
-    ], Con{V.viewText("RAD"), Nil{}})
+    ], Con{V.viewText(M.msg("calc.unit.rad")), Nil{}})
     : V.ViewNode}
 
 law calc_angulo_graus:
@@ -179,7 +179,7 @@ law calc_angulo_sem_selecao:
 
 # Valor desconhecido não marca nenhum dos dois.
 law calc_angulo_desconhecido:
-  {V.attrGet(V.attrsOf(C.angleButton("rad", "RAD", "grad")), "aria-pressed")
+  {V.attrGet(V.attrsOf(C.angleButton("rad", M.msg("calc.unit.rad"), "grad")), "aria-pressed")
     == Some{"false"} : Maybe<&2, String>}
 
 law calc_angulo_grupo_graus:
@@ -188,7 +188,7 @@ law calc_angulo_grupo_graus:
     V.ViewAttr{"role", "group"},
     V.attrClass("calc-seg"),
     V.attrAria("label", M.msg("calc.angleAria"))
-  ], [C.angleButton("rad", "RAD", "deg"), C.angleButton("deg", M.msg("calc.unit.deg"), "deg")])
+  ], [C.angleButton("rad", M.msg("calc.unit.rad"), "deg"), C.angleButton("deg", M.msg("calc.unit.deg"), "deg")])
     : V.ViewNode}
 
 law calc_angulo_linha:

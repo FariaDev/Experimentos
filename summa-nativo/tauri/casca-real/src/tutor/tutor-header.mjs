@@ -374,7 +374,6 @@ function wire(){
   });
  }
  $('#chat-collapse').addEventListener('click',()=>{closeTutorPops();host.toggleTutor();});
- $('#conv-close').addEventListener('click',()=>closeTutorPops({restoreFocus:true}));
  initSessionSwitcher();
  $('#conv-library').addEventListener('click',()=>{closeTutorPops();host.openLibrary();});
  for(const selector of MENUS){

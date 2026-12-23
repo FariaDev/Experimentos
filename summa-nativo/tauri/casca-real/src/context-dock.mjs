@@ -27,15 +27,16 @@ const NOTE_CAPTURE='context.captureNote';
 let ui=null;
 /** @type {ReturnType<typeof createContextNotice> | undefined} */
 let notice;
+/* A linha acima da caixa de mensagem; só a prova da matéria continua no painel. */
+const line=createContextNotice('composer-notice');
 const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,openNotebook:()=>{
  closeContextDock({restoreFocus:true});
  setChatFull(false);
  void openReviewToday();
 }});
 
-/* Falha repetida ao salvar o desk.json (#falhas item 1): o aviso mora na
-   mesma vaga dos outros; ao nascer, abre o painel sem roubar o foco para a
-   pessoa ver — e sai sozinho quando uma gravação der certo. */
+/* Falha repetida ao salvar o desk.json (#falhas item 1): sai sozinho quando
+   uma gravação der certo. */
 let deskSaveStuck=false;
 function deskSaveNotices(){
  return deskSaveStuck?[{id:'desk-save',text:t('desk.save.stuck'),actions:[]}]:[];
@@ -44,18 +45,23 @@ function deskSaveNotices(){
 /**
  * Mostra ou limpa o aviso persistente de falha ao salvar.
  * @param {boolean} stuck
- * @example setDeskSaveStuck(true) // abre o painel com o aviso, sem focar
+ * @example setDeskSaveStuck(true) // a linha acima da caixa, sem mexer no foco
  */
 export function setDeskSaveStuck(stuck){
- const next=stuck===true;
- const changed=next!==deskSaveStuck;
- deskSaveStuck=next;
+ deskSaveStuck=stuck===true;
  paintNotices();
- if(next&&changed)openContextDock({focus:false});
+}
+
+/* A memória da sessão só aparece fora do "Vai junto" perto do limite. */
+function contextNotices(){
+ const meter=$('#ctx-meter');
+ if(!meter||meter.hidden||!meter.classList.contains('hot')||!supportsCapability('compact')||!S.connected)return [];
+ return [{id:'context',text:t('context.usage',{n:Number.parseInt(meter.querySelector('em')?.textContent||'',10)}),actions:[{text:t('context.summarizeNow'),run:()=>hostCompactNow?.()}]}];
 }
 
 function paintNotices(){
- notice?.paint([...exams.notices(),...passivityNotices(),...deskSaveNotices()]);
+ notice?.paint(exams.notices());
+ line.paint([...passivityNotices(),...contextNotices(),...deskSaveNotices()]);
 }
 
 /** @type {{courseId: string, files: TutorContractFile[], signature: string} | null} */
@@ -435,6 +441,7 @@ function buildDock(){
  body.append(list,contractRead);
  dock.append(head,body);
  top.append(dock);
+ $('#composer-box')?.before(line.node);
  return {dock,title,contractBack:back,contractBackLabel:backLabel,close,group,items,contractGroup,contractItems,contractList:list,contractRead,contractOrigin,contractText,questionLabel,draftLabel,usageText,summarize};
 }
 

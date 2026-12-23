@@ -60,16 +60,16 @@ law dlg_bookmark_campo_valor:
   {V.attrGet(V.attrsOf(kidAt(V.kidsOf(bkKid(2n)), 1n)), "value") == Some{"Revisão"} : Maybe<&2, String>}
 
 law dlg_bookmark_salvar_id:
-  {V.attrGet(V.attrsOf(bkAction(1n)), "id") == Some{"bookmark-save"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(bkAction(0n)), "id") == Some{"bookmark-save"} : Maybe<&2, String>}
 
 law dlg_bookmark_salvar_texto:
-  {V.textOf(first(V.kidsOf(bkAction(1n)))) == M.msg("common.save") : String}
+  {V.textOf(first(V.kidsOf(bkAction(0n)))) == M.msg("common.save") : String}
 
 law dlg_bookmark_cancelar:
-  {V.textOf(first(V.kidsOf(bkAction(0n)))) == M.msg("common.cancel") : String}
+  {V.textOf(first(V.kidsOf(bkAction(1n)))) == M.msg("common.cancel") : String}
 
 law dlg_bookmark_cancelar_valor:
-  {V.attrGet(V.attrsOf(bkAction(0n)), "value") == Some{"cancel"} : Maybe<&2, String>}
+  {V.attrGet(V.attrsOf(bkAction(1n)), "value") == Some{"cancel"} : Maybe<&2, String>}
 
 law dlg_pi_titulo_vazio:
   {D.piTitle("") == M.msg("dialog.tutor") : String}
@@ -191,15 +191,15 @@ law dlg_endday_campo_vazio:
 law dlg_endday_acoes:
   {D.endDayActions() == V.viewEl("div", [V.attrClass("dialog-actions")], Con{
     V.viewEl("button", [
-      V.ViewAttr{"value", "cancel"},
-      V.ViewAttr{"formnovalidate", ""}
-    ], Con{V.viewText(M.msg("common.cancel")), Nil{}}),
+      V.attrId("end-day-save"),
+      V.ViewAttr{"value", "ok"},
+      V.attrClass("primary")
+    ], Con{V.viewText(M.msg("dialogs.endDay.save")), Nil{}}),
     Con{
       V.viewEl("button", [
-        V.attrId("end-day-save"),
-        V.ViewAttr{"value", "ok"},
-        V.attrClass("primary")
-      ], Con{V.viewText(M.msg("dialogs.endDay.save")), Nil{}}),
+        V.ViewAttr{"value", "cancel"},
+        V.ViewAttr{"formnovalidate", ""}
+      ], Con{V.viewText(M.msg("common.cancel")), Nil{}}),
       Nil{}
     }
   }) : V.ViewNode}

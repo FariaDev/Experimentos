@@ -4,7 +4,7 @@ import {t,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
 import {closeTutorPops} from '../tutor/tutor-header.mjs';
 import {askTool,canAskTool} from '../composer/mentions.mjs';
-import {openConferirSettings} from '../conferir.mjs';
+import {openConferirWindows} from '../conferir.mjs';
 import {platformKeyText} from '../platform-key-text.mjs';
 import attachview from '../generated/attachview.core.js';
 import attachCore from '../generated/attachments.core.js';
@@ -273,7 +273,7 @@ function initAttachMenu(){
  $('#ask-pdf')?.addEventListener('click',()=>{closeAttachMenu();window.dispatchEvent(new Event('desk-ask-pdf'));});
  $('#ask-graph')?.addEventListener('click',()=>{closeAttachMenu();askTool('geogebra');});
  $('#ask-activity')?.addEventListener('click',()=>{closeAttachMenu();askTool('atividade');});
- $('#check-window')?.addEventListener('click',()=>{closeAttachMenu();openConferirSettings();});
+ $('#check-window')?.addEventListener('click',()=>{closeAttachMenu();openConferirWindows().catch(error=>toast(error.message));});
  $('#phone-photo')?.addEventListener('click',()=>closeAttachMenu());
  attachPop()?.addEventListener('keydown',event=>{
   const items=attachItems();

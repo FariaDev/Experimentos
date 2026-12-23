@@ -24,8 +24,32 @@ dialog select:not([multiple],[size]){
 }
 dialog select:not([multiple],[size]):hover{background-color:var(--selected)}
 dialog input[type=radio]{accent-color:var(--accent-fill)}
-dialog menu{display:flex;justify-content:flex-end;gap:var(--space-3);margin:26px 0 0;padding:0}
-.dialog-actions{display:flex;gap:var(--space-3);justify-content:flex-end;margin-top:var(--space-6)}
+dialog menu{display:flex;justify-content:flex-start;gap:var(--space-3);margin:26px 0 0;padding:0}
+.dialog-actions{display:flex;gap:var(--space-3);justify-content:flex-start;margin-top:26px}
+:is(#end-day-dialog,#bookmark-dialog,#tutor-pdf-dialog,#new-course-dialog,#free-promote-dialog,#free-add-dialog) :is(label,.field>span:first-child){font-size:var(--fs-lg);font-weight:600;color:var(--fg)}
+:is(#end-day-dialog,#bookmark-dialog,#tutor-pdf-dialog,#new-course-dialog,#free-promote-dialog,#free-add-dialog) label :is(input,textarea,select){font-weight:400}
+dialog .field{margin-bottom:var(--space-6)}
+dialog .field>span:first-child{display:block;margin-bottom:var(--space-2)}
+.field-button{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-3);width:100%;height:var(--field);padding:0 14px;border:0;border-radius:var(--r-md);background:var(--field-fill);box-shadow:none;color:var(--fg);text-align:left}
+.field-button:hover{background:var(--selected)}
+.field-button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.figure-choices{display:flex;gap:6px}
+.figure-choices button{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:var(--r-md);background:transparent;box-shadow:none}
+.figure-choices button:hover{background:var(--hover)}
+.figure-choices button[aria-checked=true]{background:var(--selected)}
+.figure-choices .subject-fig{width:26px;height:26px}
+#window-dialog,#end-day-dialog{max-width:460px;width:min(460px,calc(100% - 40px))}
+#window-dialog h2{margin-bottom:var(--space-2)}
+#window-dialog .cfg-conferir-lead{margin:0 0 16px;color:var(--muted)}
+#window-dialog .check-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;margin:0;padding:2px;overflow:auto;list-style:none}
+#window-dialog .check-row{display:flex;flex-direction:column;align-items:flex-start;gap:0;width:100%;height:auto;min-height:56px;padding:8px 16px;border:0;border-radius:var(--r-lg);background:var(--field-fill);box-shadow:none;text-align:left}
+#window-dialog .check-row:hover{background:var(--selected)}
+#window-dialog .check-row[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--subject)}
+#window-dialog .check-row-app{font-weight:600}
+#window-dialog .check-row-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+#window-dialog .check-empty{padding:var(--space-3) 0;color:var(--muted)}
+#window-dialog .cfg-conferir-foot{margin-top:var(--space-2)}
+#window-dialog .check-refresh{height:var(--ctl);padding:0 var(--space-3);border:0;background:transparent;box-shadow:none;color:var(--muted)}
 /* Layouts pessoais: o cabeçalho não soma recuo ao do diálogo; o rótulo cola no
    campo (6px) e os campos se separam por 16px; a fileira de ações respira. */
 #layout-presets-dialog .help-head{padding:0 0 var(--space-3)}
@@ -44,7 +68,6 @@ dialog select,dialog input:is([type=text],[type=search],[type=number],[type=url]
 #dialog-message pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;font:var(--fs-sm)/1.5 var(--font-mono)}
 #dialog-fields input,#dialog-fields select,#dialog-fields textarea{width:100%;padding:var(--space-3);margin-top:var(--space-3);border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font-size:var(--fs-md)}
 #dialog-fields label{display:block;margin:var(--space-3)}
-#end-day-dialog{max-width:460px;width:min(460px,92vw);max-height:min(640px,88vh);padding:0;overflow:hidden}
 /* #81: o domínio de destino é a parte que a pessoa precisa ler; o caminho fica embaixo, mais discreto. */
 #link-dialog{max-width:440px;width:min(440px,92vw)}
 #link-dialog .link-confirm-host{margin:0;font-size:var(--fs-lg);font-weight:600;color:var(--fg-strong);overflow-wrap:anywhere}
@@ -59,9 +82,8 @@ dialog select,dialog input:is([type=text],[type=search],[type=number],[type=url]
 #image-dialog .image-frame{width:min(100%,calc((92vh - 180px) * var(--ar,1.5)));aspect-ratio:var(--ar,1.5);margin:0 auto;background:var(--mix-white);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden}
 #image-dialog .image-frame img{display:block;width:100%;height:100%;object-fit:contain}
 #image-dialog .image-copy-status:not(:empty){padding:0 28px var(--space-3);color:var(--fg);font-size:var(--fs-sm);overflow-wrap:anywhere}
-#image-dialog .dialog-actions{align-items:center;min-height:64px;margin:0;padding:0 28px;border-top:1px solid var(--border);flex-shrink:0}
-#end-day-dialog form{padding:26px 28px 24px}
-#end-day-dialog label{display:block;font-size:var(--fs-sm);color:var(--muted);margin-top:var(--space-6)}
+#image-dialog .dialog-actions{align-items:center;margin:0;padding:var(--space-5) 28px 24px;flex-shrink:0}
+#end-day-dialog label{display:block;margin:20px 0 0}
 #end-day-dialog textarea{margin-top:var(--space-2)}
 .help-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:22px 28px var(--space-3);flex-shrink:0}
 .help-head h2{margin:0}
@@ -155,7 +177,12 @@ kbd{
    realçar e voltar à original, em ícones à esquerda da fileira; Copiar e
    Abrir seguem à direita. No recorte a fileira vira dica + Cancelar +
    Recortar, e a moldura escurece o que fica de fora. */
-#image-dialog .dialog-actions>.image-tools{display:flex;gap:var(--space-1);margin-right:auto}
+#image-dialog .image-tools{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-4) 28px 0}
+#image-dialog .image-tools[hidden]{display:none}
+#image-dialog:has(.image-use){max-width:640px;width:min(640px,calc(100% - 40px))}
+#image-dialog .image-tools button{display:inline-flex;align-items:center;gap:var(--space-2);height:36px;padding:0 14px}
+#image-dialog .image-tools button[aria-pressed=true]{background:var(--active);font-weight:600}
+#image-dialog .dialog-actions:has(.image-use)>.image-zoom{margin-left:auto}
 #image-dialog .image-tools .icon-btn[aria-pressed="true"]{background:var(--selected);color:var(--fg-strong)}
 /* Zoom (image-zoom.mjs): cabendo, a imagem convida ao clique; com zoom, a caixa rola e arrastar anda. */
 #image-dialog .image-frame img{cursor:zoom-in}
@@ -164,10 +191,9 @@ kbd{
 #image-dialog[data-zoom] .image-frame img{width:auto;height:auto;max-width:none;object-fit:initial;margin:0 auto;cursor:zoom-out;user-select:none;-webkit-user-drag:none}
 #image-dialog[data-zoom][data-panning] .image-frame,#image-dialog[data-zoom][data-panning] .image-frame img{cursor:grabbing}
 #image-dialog .dialog-actions>.image-zoom{min-width:64px;font-variant-numeric:tabular-nums}
-#image-dialog .dialog-actions>.image-zoom:first-child{margin-right:auto}
 #image-dialog[data-cropping] .dialog-actions>:not(.image-crop-bar){display:none}
 #image-dialog .image-crop-bar{display:flex;align-items:center;gap:var(--space-2);width:100%}
-#image-dialog .image-crop-hint{margin-right:auto;color:var(--muted);font-size:var(--fs-sm)}
+#image-dialog .image-crop-hint{flex:1;min-width:0;margin-left:var(--space-2);color:var(--muted);font-size:var(--fs-sm)}
 #image-dialog .image-crop-bar .primary{background:var(--accent-fill);color:var(--accent-fg);font-weight:600}
 #image-dialog .image-crop-bar .primary:hover:enabled{background:var(--primary-hover)}
 #image-dialog .image-frame{position:relative}

@@ -33,14 +33,26 @@ body.free-blank.chat-full:not(.mini-mode) #chat:not(:has(#messages>.message)){
 body.free-blank.chat-full:not(.mini-mode,.nav-minimal) #chat:not(:has(#messages>.message)) .session-title{visibility:hidden}
 /* Diálogos da sessão livre (mesmo casco dos outros: cabeça, corpo rolável,
    ações fixas). Altura limitada para caber em 900x650 sem empurrar as ações. */
-#free-promote-dialog,#tutor-pdf-dialog{max-width:640px;width:min(640px,94vw);max-height:min(720px,90vh);padding:0;overflow:hidden}
-#free-promote-dialog form,#tutor-pdf-dialog form{display:flex;flex-direction:column;max-height:min(718px,calc(90vh - 2px));min-height:0}
-#free-pdf-dialog,#free-promote-dialog,#tutor-pdf-dialog{padding:0;overflow:hidden}
-#free-pdf-dialog .dialog-actions,#free-promote-dialog .dialog-actions,#tutor-pdf-dialog .dialog-actions{align-items:center;min-height:64px;margin:0;padding:var(--space-5) 28px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
-#tutor-pdf-request{width:100%;resize:vertical;min-height:90px}
+#free-promote-dialog{max-width:640px;width:min(640px,94vw);max-height:min(720px,90vh);padding:0;overflow:hidden}
+#free-promote-dialog form{display:flex;flex-direction:column;max-height:min(718px,calc(90vh - 2px));min-height:0}
+#free-pdf-dialog,#free-promote-dialog{padding:0;overflow:hidden}
+#free-pdf-dialog .dialog-actions,#free-promote-dialog .dialog-actions{align-items:center;min-height:64px;margin:0;padding:var(--space-5) 28px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+#tutor-pdf-dialog{max-width:620px;width:min(620px,calc(100% - 40px))}
+#tutor-pdf-request{width:100%;resize:vertical}
+/* Os seis modelos como folhas; a escolhida ganha o anel da matéria. */
+.pdf-model-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:18px 0 20px}
+.pdf-model-tiles .pdf-model-card{flex-direction:column;align-items:center;gap:var(--space-3);min-height:0;padding:0;border:0;color:var(--muted)}
+.pdf-model-tiles .pdf-model-card,.pdf-model-tiles .pdf-model-card:is(:hover,[aria-checked=true]){background:transparent;box-shadow:none}
+.pdf-model-tiles .pdf-model-thumb{width:100%;height:auto;aspect-ratio:30/42;border-radius:var(--r-xs)}
+.pdf-model-tiles .pdf-model-card[aria-checked=true] .pdf-model-thumb{outline:2px solid var(--subject);outline-offset:2px;color:var(--subject)}
+.pdf-model-tiles .pdf-model-blurb{display:none}
+.pdf-model-tiles .pdf-model-name{font-size:var(--fs-lg);font-weight:400;color:inherit}
+.pdf-model-tiles .pdf-model-card:is(:hover,[aria-checked=true]){color:var(--fg)}
+.pdf-model-tiles [aria-checked=true] .pdf-model-name{font-weight:600}
+@media (max-width:640px){.pdf-model-tiles{grid-template-columns:repeat(3,88px)}}
 .free-dialog-body{overflow:auto;min-height:0;padding:0 28px var(--space-3)}
 .free-dialog-body label{margin-bottom:var(--space-6)}
-#free-promote-dialog .free-dialog-body input,#tutor-pdf-dialog .free-dialog-body input{width:100%}
+#free-promote-dialog .free-dialog-body input{width:100%}
 .free-pdf-preview .fine{margin:0}
 /* Montar PDF (ticket #39): faixa de modelos, edição à esquerda, prévia A4 à
    direita e rodapé com a frase de estado. Casco comum dos diálogos. */

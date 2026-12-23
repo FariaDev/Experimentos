@@ -1,10 +1,8 @@
 /* Quadro de visualizações e atividades no chat (#42).
  *
- * O quadro fica SOLTO na conversa, como no T3 Code (pingdotgg/t3code, MIT):
- * sem cartão, borda nem cabeçalho, no fundo da coluna do tutor e alinhado à
- * esquerda com o texto da resposta. As ferramentas (tela cheia; recarregar e
+ * O quadro é um cartão cinza na conversa, sem borda nem cabeçalho. As ferramentas (tela cheia; recarregar e
  * parar numa atividade aberta) aparecem só ao passar o mouse ou focar. A
- * atividade ganha uma linha discreta embaixo com "Levar ao tutor"; a
+ * atividade ganha embaixo "Abrir em uma aba" e "Contar ao tutor o que vi"; a
  * visualização não tem nada embaixo. A descrição textual continua no DOM para
  * leitor de tela, fora da vista.
  *
@@ -24,10 +22,10 @@
   flex-direction: column;
   gap: var(--space-1, 4px);
   margin: 0;
-  padding: 0;
+  padding: 14px 16px 10px;
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--r-card);
+  background: var(--raised);
   color: var(--fg);
 }
 
@@ -224,3 +222,28 @@
   right: var(--space-7, 24px);
 }
 
+
+/* As ações do cartão são texto sublinhado na cor da matéria. */
+.activity-card:not(.activity-fullscreen) .activity-foot .activity-action,
+.activity-poster .activity-action {
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--subject);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.activity-card .activity-foot { margin-left: -10px; }
+.activity-card .activity-foot [data-act='board'] { order: -1; }
+.activity-card :is(.activity-foot, .activity-poster) .activity-action .icon { display: none; }
+.activity-card :is(.activity-foot, .activity-poster) .activity-action:hover { background: var(--hover); }
+.activity-poster { justify-content: space-between; font-size: var(--fs-lg); color: var(--fg); }
+
+/* A atividade desenha o próprio fundo; o canto acompanha o cartão. */
+.activity-card:not(.activity-fullscreen) .activity-frame { border-radius: var(--r-inner); }

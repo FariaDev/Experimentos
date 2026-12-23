@@ -29,7 +29,7 @@ const cleanups=new WeakMap();
 export function unmountImageTools(dialog){
  cleanups.get(dialog)?.();
  cleanups.delete(dialog);
- for(const el of dialog.querySelectorAll('.image-tools,.image-crop,.image-crop-bar'))el.remove();
+ for(const el of dialog.querySelectorAll('.image-tools,.image-use,.image-restore,.image-crop,.image-crop-bar'))el.remove();
  delete dialog.dataset.cropping;
 }
 
@@ -55,11 +55,14 @@ export function mountImageTools(dialog,preview,{edit,facts}){
  const el=(cls,tag='div')=>{const node=doc.createElement(tag);node.className=cls;return node;};
  /** @param {string} key @param {string} glyph @param {()=>void} onClick */
  const tool=(key,glyph,onClick)=>{
-  const button=/** @type {HTMLButtonElement} */ (el('icon-btn','button'));
+  const button=/** @type {HTMLButtonElement} */ (el('','button'));
   button.type='button';
   button.setAttribute('aria-label',t(key));
   button.title=t(key);
   button.innerHTML=icon(glyph);
+  const label=el('image-tool-label','span');
+  label.textContent=t(`${key}Short`);
+  button.append(label);
   button.addEventListener('click',onClick);
   return button;
  };
@@ -80,12 +83,20 @@ export function mountImageTools(dialog,preview,{edit,facts}){
   restore.hidden=!f.edited;
  };
  paintFacts(facts);
- group.append(left,right,crop,enhance,restore);
- actions.prepend(group);
+ group.append(left,right,crop,enhance);
+ actions.before(group);
+ const use=/** @type {HTMLButtonElement} */ (el('primary image-use','button'));
+ use.type='button';use.textContent=t('image.use');
+ use.addEventListener('click',()=>dialog.close());
+ restore.replaceChildren(t('image.restore'));
+ restore.classList.add('image-restore');
+ actions.prepend(use,restore);
+ const heading=dialog.querySelector('h2');
+ if(heading)heading.textContent=t('image.tools');
 
  /** @param {EditOp} op @param {string} done @param {HTMLElement} focusAfter */
  async function run(op,done,focusAfter){
-  const buttons=/** @type {HTMLButtonElement[]} */ ([...group.querySelectorAll('button')]);
+  const buttons=/** @type {HTMLButtonElement[]} */ ([...group.querySelectorAll('button'),restore,use]);
   for(const b of buttons)b.disabled=true;
   try{
    const next=await edit(op);
@@ -121,7 +132,7 @@ export function mountImageTools(dialog,preview,{edit,facts}){
   cancel.type='button';cancel.textContent=t('common.cancel');
   const apply=/** @type {HTMLButtonElement} */ (el('primary','button'));
   apply.type='button';apply.textContent=t('image.cropApply');
-  bar.append(hint,cancel,apply);
+  bar.append(apply,cancel,hint);
   actions.prepend(bar);
   const paint=()=>{Object.assign(box.style,{left:`${r.x*100}%`,top:`${r.y*100}%`,width:`${r.w*100}%`,height:`${r.h*100}%`});};
   paint();

@@ -3,7 +3,7 @@ import {$,S,toast,conferirAppName,updateCheckButton} from './state.mjs';
 import {build} from './view-host.mjs';
 import {closeTutorPops} from './tutor/tutor-header.mjs';
 import conferirCore from './generated/conferir.core.js';
-import {LANGUAGE_EVENT} from './ui-text.mjs';
+import {LANGUAGE_EVENT,t} from './ui-text.mjs';
 import {message as uiMessage} from './i18n.mjs';
 
 /* A escolha do programa do Conferir (tickets #35 e #38). O núcleo
@@ -101,6 +101,50 @@ const fieldHandlers={
   }catch(error){toast(error.message);}
  },
 };
+
+/* "Outra janela…" do clipe: a mesma lista, num diálogo. Escolher marca; só
+   "Usar esta janela" troca o programa. */
+/** @param {HTMLElement} box @param {(id:string)=>void} pick */
+async function paintWindows(box,pick){
+ const data=await window.desk.captureWindows();
+ S.conferirApp=data.choice||null;
+ updateCheckButton();
+ box.replaceChildren(build(conferirCore.listView(uiMessage('conferir.windowLead'),toList(Array.isArray(data.windows)?data.windows:[])),{
+  Pick:event=>{
+   const row=event.currentTarget;
+   for(const other of box.querySelectorAll('.check-row'))other.setAttribute('aria-pressed',String(other===row));
+   pick(row.dataset.key||'');
+  },
+  Refresh:()=>{paintWindows(box,pick).catch(error=>toast(error.message));},
+ }));
+ pick('');
+}
+
+/** @returns {Promise<void>} @example await openConferirWindows(); */
+export async function openConferirWindows(){
+ if(!S.windowCaptureOk){openConferirSettings();return;}
+ document.getElementById('window-dialog')?.remove();
+ document.body.insertAdjacentHTML('beforeend','<dialog id="window-dialog" aria-labelledby="window-title"><h2 id="window-title"></h2><div id="window-list"></div><p id="window-error" class="free-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" id="window-use" class="primary"></button><button type="button" id="window-cancel"></button></div></dialog>');
+ const dialog=/** @type {HTMLDialogElement} */ ($('#window-dialog')),use=/** @type {HTMLButtonElement} */ ($('#window-use')),error=$('#window-error');
+ let id='';
+ $('#window-title').textContent=t('conferir.windowTitle');
+ use.textContent=t('conferir.windowUse');
+ $('#window-cancel').textContent=t('common.cancel');
+ $('#window-cancel').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>dialog.remove());
+ use.onclick=async()=>{
+  use.disabled=true;
+  try{
+   const shot=await window.desk.captureChoose({id});
+   S.conferirApp=shot?.choice||null;
+   updateCheckButton();
+   dialog.close();
+   toast(uiMessage('conferir.willUse',{app:conferirAppName()}));
+  }catch(failure){error.textContent=failure.message;error.hidden=false;use.disabled=false;}
+ };
+ await paintWindows($('#window-list'),next=>{id=next;use.disabled=!id;error.hidden=true;});
+ dialog.showModal();
+}
 
 /* Leva ao campo: Configurações → Pastas e programas, com o foco no Escolher…. */
 export function openConferirSettings(){

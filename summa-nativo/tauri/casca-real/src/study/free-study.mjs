@@ -3,6 +3,7 @@ import {selectTab} from '../header-tabs.mjs';
 import {$,S,toast,reconnectAfterBridgeStop,labelBtn} from '../state.mjs';
 import {send} from '../chat/chat.mjs';
 import {createModelPanel} from '../material-models-ui.mjs';
+import {modelList} from '../materials/model.mjs';
 import {createMaterialPicker} from '../material-picker-ui.mjs';
 import {t,text as translated,tutorText,LANGUAGE_EVENT,applyStaticText} from '../ui-text.mjs';
 import {displayFreeTitle} from './free-names.mjs';
@@ -35,6 +36,9 @@ const freeState=sharedFreeState;
 
 /* O botão envia um pedido ao tutor; é a ferramenta dele que cria o arquivo.
    O rascunho e os anexos já no composer continuam intocados. */
+/** @type {ReturnType<typeof createModelPanel>|null} */
+let pdfModel=null;
+let pdfModelId='lista';
 export function openTutorPdfDialog(seed=''){
  if(freeState.inflight)return;
  /* `seed` é o pedido que a folha "Lista 0" já deixa escrito; o clique de
@@ -45,6 +49,9 @@ export function openTutorPdfDialog(seed=''){
   if(refs)applyStaticText(refs);
  }
  resetTutorPdfRefs();
+ pdfModel??=createModelPanel({strip:$('#tutor-pdf-models'),optionsBox:document.createElement('div'),onChange:({model})=>{pdfModelId=model;}});
+ pdfModelId='lista';pdfModel.set(pdfModelId);
+ $('#tutor-pdf-own').hidden=!isFree();
  $('#tutor-pdf-dialog').showModal();$('#tutor-pdf-request').focus();
 }
 async function requestTutorPdf(){
@@ -55,7 +62,8 @@ async function requestTutorPdf(){
  $('#tutor-pdf-dialog').close('ok');
  /* Referências (imagens e PDFs) vão como anexos da própria mensagem. */
  const {images,pdfs}=tutorPdfRefs();
- const body=await tutorText('free.pdf.prompt',{request});
+ const model=modelList().find(entry=>entry.id===pdfModelId);
+ const body=await tutorText('free.pdf.prompt',{request:model&&model.id!=='livre'?`${await tutorText(model.label)}. ${request}`:request});
  const sent=await send(images.length||pdfs.length?`${body}\n\n${await tutorText('free.pdf.promptRefs')}`:body,images,{pdfs});
  if(!sent&&gen===freeState.generation){notice('#tutor-pdf-error',t('free.pdf.notSent'));$('#tutor-pdf-dialog').showModal();}
 }
@@ -358,7 +366,7 @@ export function initFreeStudy(){
   if(event.submitter&&event.submitter.id==='free-promote-save')promote();
   else $('#free-promote-dialog').close('cancel');
  });
- $('#tutor-pdf-form').addEventListener('submit',event=>{event.preventDefault();if(event.submitter?.id==='tutor-pdf-send')requestTutorPdf();else $('#tutor-pdf-dialog').close('cancel');});
+ $('#tutor-pdf-form').addEventListener('submit',event=>{event.preventDefault();if(event.submitter?.id==='tutor-pdf-send')requestTutorPdf();else if(event.submitter?.id==='tutor-pdf-own'){$('#tutor-pdf-dialog').close('cancel');openPdfDialog();}else $('#tutor-pdf-dialog').close('cancel');});
  window.desk.onTutorMaterial?.(data=>receiveTutorMaterial(data).catch(error=>toast(error.message)));
  window.addEventListener('desk-workspace',event=>receive(event&&event.detail));
  window.addEventListener('desk-chrome',schedulePaint);

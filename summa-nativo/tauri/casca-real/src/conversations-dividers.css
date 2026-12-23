@@ -3,53 +3,43 @@
    (style.css primeiro, com os tokens), então a cascata não mudou. */
 /* ---------- Conversas da matéria (main.mjs) ---------- */
 #chat{position:relative}
-/* Lista de sessões como a busca de comandos (pedido do Lucas, 2026-12-04):
-   painel no meio da janela, campo de busca em cima, lista que rola e o pé com
-   "Organizar sessões…" sempre à vista. A sombra larga escurece a Mesa atrás
-   sem um elemento a mais; clique fora fecha (tutor-header.mjs). */
+/* Sessões da matéria: o menu preso ao título. A busca em cima, uma linha por
+   sessão e "Organizar sessões…" no pé. */
 #conversations-pop{
- position:fixed;z-index:80;top:12vh;left:50%;transform:translateX(-50%);
- display:flex;flex-direction:column;
- width:min(560px,calc(100vw - 32px));max-height:min(560px,76vh);overflow:hidden;
- background:var(--surface);border:1px solid var(--border);border-radius:var(--r-dialog);
- box-shadow:var(--shadow-dialog);padding:0;
- /* O véu atrás do painel, como na busca de comandos: o contorno largo cobre a janela. */
- outline:100vmax solid var(--scrim);
+ position:absolute;z-index:12;top:42px;left:10px;display:flex;flex-direction:column;
+ width:min(320px,calc(100% - 20px));max-height:min(460px,70vh);overflow:hidden;padding:6px;
 }
 #conversations-pop[hidden]{display:none}
 .conv-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-1)}
 .conv-head strong{font-size:var(--fs-sm)}
-#conversations-pop>.conv-head{margin:0;padding:var(--space-3) var(--space-3) 0 var(--space-5)}
-#conversations-pop>.conv-head strong{font-size:var(--fs-sm);font-weight:600;color:var(--muted)}
-.conv-search{
- flex:none;margin:var(--space-2) var(--space-3) var(--space-3);padding:9px 11px;
- border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font-size:var(--fs-lg);
-}
-.conv-search::placeholder{color:var(--faint)}
-.conv-search:focus-visible{outline:none;box-shadow:var(--ring-shadow);border-color:var(--ring)}
+.conv-search{flex:none;height:36px;margin:0 0 var(--space-1);padding:0 12px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-lg)}
+.conv-search::placeholder{color:var(--muted)}
+.conv-search:focus-visible{outline:none;border-color:var(--ring)}
 .conv-search::-webkit-search-cancel-button{display:none}
-#conv-list{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow:auto;padding:0 var(--space-2) var(--space-2);scrollbar-width:thin}
+#conv-list{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin}
 .conv-head,.conv-foot{flex:none}
 .conv-row{
  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-4);row-gap:2px;align-items:baseline;
  width:100%;height:auto;text-align:left;
- background:transparent;border:0;box-shadow:none;padding:var(--space-3) var(--space-3);border-radius:var(--r-sm);
+ background:transparent;border:0;box-shadow:none;min-height:36px;padding:var(--space-2) 10px;border-radius:var(--r-sm);align-content:center;
 }
 .conv-row[hidden]{display:none}
 .conv-row:hover,.conv-row.active{background:var(--hover)}
 .conv-row.active{background:var(--selected)}
 .conv-line{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
-.conv-title{font-size:var(--fs-md);font-weight:600;color:var(--fg-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conv-tag{flex:none;padding:0 6px;border-radius:var(--r-xs);background:var(--selected);font-size:var(--fs-2xs);font-weight:600;line-height:16px;color:var(--muted)}
-.conv-meta{grid-column:2;grid-row:1;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.conv-title{font-size:var(--fs-lg);font-weight:400;color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv-row.current .conv-title{font-weight:600}
+.conv-tag{display:none}
+.conv-meta{grid-column:2;grid-row:1;font-size:var(--fs-sm);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .conv-meta[hidden]{display:none}
-.conv-preview{grid-column:1 / -1;font-size:var(--fs-sm);color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+/* A prévia só aparece na busca: é ela que explica por que a sessão bateu. */
+#conv-search:placeholder-shown~#conv-list .conv-preview{display:none}
+.conv-preview{grid-column:1 / -1;font-size:var(--fs-sm);color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow-wrap:anywhere}
 .conv-row mark{background:transparent;color:var(--fg-strong);font-weight:700;text-decoration:underline;text-decoration-color:var(--subject);text-underline-offset:2px}
 .conv-empty{margin:var(--space-3);font-size:var(--fs-sm);color:var(--faint)}
-.conv-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:0 var(--space-3) 0 var(--space-2);border-top:1px solid var(--border)}
-.conv-foot .fine{margin:0;font-size:var(--fs-xs);color:var(--faint);text-align:right}
-.conv-library{display:flex;justify-content:flex-start;flex:none;width:auto;margin:var(--space-1) 0;height:var(--ctl);padding:0 var(--space-2);border:0;border-radius:var(--r-round);background:transparent;box-shadow:none;color:var(--accent-text);font-size:var(--fs-sm)}
-.conv-library:hover{background:var(--hover)}
+.conv-foot{margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
+.conv-library{display:flex;align-items:center;justify-content:flex-start;width:100%;height:36px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400}
+.conv-library:hover{background:var(--selected)}
 
 .dock-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex:none;height:var(--bar);padding:0 var(--space-3) 0 var(--space-5)}
 
@@ -111,6 +101,14 @@ body.chat-scroll #messages{flex:1 0 auto;min-height:0;overflow:visible;contain:n
 #context-notice[hidden]{display:none}
 #context-notice div{display:flex;gap:var(--space-2)}
 #context-notice[data-notice="exam"] div{flex-wrap:wrap}
+/* Avisos da caixa de mensagem: uma linha só, com a ação sublinhada. */
+:is(#composer-notice,.free-limit-note):not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);min-height:42px;margin:0 var(--notice-side,0) var(--space-3);padding:4px 8px 4px 16px;border-radius:var(--r-lg);background:var(--raised);font-size:var(--fs-lg)}
+#composer-notice>span,.free-limit-note .free-limit-text{flex:1 1 180px;min-width:0;margin:0;padding-block:5px;font-size:var(--fs-lg);line-height:1.4;color:var(--fg)}
+#composer-notice[hidden]{display:none}
+#composer-notice div{display:flex;flex-wrap:wrap}
+.free-limit-note{--notice-side:14px}
+:is(#composer-notice,.free-limit-note) button{height:32px;margin:0;padding:0 10px;border:0;border-radius:var(--r-inner);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px}
+:is(#composer-notice,.free-limit-note) button:hover{background:var(--selected)}
 #context-dock .ctx-row{display:grid;grid-template-columns:var(--space-6) minmax(0,1fr);column-gap:var(--space-3);padding:var(--space-3) 0}
 #context-dock .ctx-icon{display:inline-flex;margin-top:var(--space-0);color:var(--muted)}
 #context-dock .ctx-icon .icon{width:var(--space-6);height:var(--space-6)}

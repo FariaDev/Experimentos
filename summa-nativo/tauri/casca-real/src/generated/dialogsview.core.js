@@ -1027,7 +1027,7 @@ function $endDayField(_id_0, _label_0, _value_0) {
   return $view_viewEl("label", { $: "Nil" }, { $: "Con", head: $$view_viewText(_label_0), tail: { $: "Con", head: $$view_viewEl("textarea", { $: "Con", head: $$view_attrId(_id_0), tail: { $: "Con", head: $$view_attr("rows", "2"), tail: { $: "Con", head: $$view_attr("required", ""), tail: { $: "Nil" } } } }, $$textareaKids(_value_0)), tail: { $: "Nil" } } });
 }
 function $endDayActions() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("dialog-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attr("value", "cancel"), tail: { $: "Con", head: $$view_attr("formnovalidate", ""), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$endDayCancelLabel()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrId("end-day-save"), tail: { $: "Con", head: $$view_attr("value", "ok"), tail: { $: "Con", head: $$view_attrClass("primary"), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText($$endDaySaveLabel()), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("dialog-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrId("end-day-save"), tail: { $: "Con", head: $$view_attr("value", "ok"), tail: { $: "Con", head: $$view_attrClass("primary"), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText($$endDaySaveLabel()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attr("value", "cancel"), tail: { $: "Con", head: $$view_attr("formnovalidate", ""), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$endDayCancelLabel()), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
 }
 function $endDayChildren(_whereText_0, _nextText_0) {
   return { $: "Con", head: $$view_viewEl("h2", { $: "Con", head: $$view_attrId("end-day-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$endDayTitle()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("p", { $: "Con", head: $$view_attrClass("help-lead"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$endDayLead()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$endDayField("end-where", $$endDayWhereLabel(), _whereText_0), tail: { $: "Con", head: $$endDayField("end-next", $$endDayNextLabel(), _nextText_0), tail: { $: "Con", head: $$endDayActions(), tail: { $: "Nil" } } } } } };
@@ -1036,7 +1036,7 @@ function $bookmarkNameInput(_value_0) {
   return $view_viewEl("input", { $: "Con", head: $$view_attrId("bookmark-name"), tail: { $: "Con", head: $$view_attrType("text"), tail: { $: "Con", head: $$view_attr("value", _value_0), tail: { $: "Con", head: $$view_attr("required", ""), tail: { $: "Nil" } } } } }, { $: "Nil" });
 }
 function $bookmarkActions() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("dialog-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attr("value", "cancel"), tail: { $: "Con", head: $$view_attr("formnovalidate", ""), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkCancelLabel()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrId("bookmark-save"), tail: { $: "Con", head: $$view_attr("value", "ok"), tail: { $: "Con", head: $$view_attrClass("primary"), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkSaveLabel()), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("dialog-actions"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attrId("bookmark-save"), tail: { $: "Con", head: $$view_attr("value", "ok"), tail: { $: "Con", head: $$view_attrClass("primary"), tail: { $: "Nil" } } } }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkSaveLabel()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("button", { $: "Con", head: $$view_attr("value", "cancel"), tail: { $: "Con", head: $$view_attr("formnovalidate", ""), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkCancelLabel()), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
 }
 function $bookmarkChildren(_name_0, _hint_0) {
   return { $: "Con", head: $$view_viewEl("h2", { $: "Con", head: $$view_attrId("bookmark-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkDialogTitle()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("p", { $: "Con", head: $$view_attrClass("help-lead"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_hint_0), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("label", { $: "Nil" }, { $: "Con", head: $$view_viewText($$pdfnav_bookmarkNameLabel()), tail: { $: "Con", head: $$bookmarkNameInput(_name_0), tail: { $: "Nil" } } }), tail: { $: "Con", head: $$bookmarkActions(), tail: { $: "Nil" } } } } };
@@ -2057,16 +2057,16 @@ var $$optionNodes = $optionNodes;
 var $$fieldControl = $fieldControl;
 var $$piFields = $piFields;
 var $$dialogOkLabel = $dialogOkLabel;
-var $$endDayCancelLabel = $endDayCancelLabel;
 var $$endDaySaveLabel = $endDaySaveLabel;
+var $$endDayCancelLabel = $endDayCancelLabel;
 var $$endDayTitle = $endDayTitle;
 var $$endDayLead = $endDayLead;
 var $$endDayWhereLabel = $endDayWhereLabel;
 var $$endDayField = $endDayField;
 var $$endDayNextLabel = $endDayNextLabel;
 var $$endDayActions = $endDayActions;
-var $$pdfnav_bookmarkCancelLabel = $pdfnav_bookmarkCancelLabel;
 var $$pdfnav_bookmarkSaveLabel = $pdfnav_bookmarkSaveLabel;
+var $$pdfnav_bookmarkCancelLabel = $pdfnav_bookmarkCancelLabel;
 var $$pdfnav_bookmarkDialogTitle = $pdfnav_bookmarkDialogTitle;
 var $$pdfnav_bookmarkNameLabel = $pdfnav_bookmarkNameLabel;
 var $$bookmarkNameInput = $bookmarkNameInput;

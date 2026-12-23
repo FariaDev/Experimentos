@@ -21,7 +21,7 @@ import {initSidechatTab} from './sidechat/sidechat-tab.mjs';
 /* Abas de matéria e menus Estudar/Ajustes (#43 fase 2: saiu do main.mjs). As
    ações dos itens moram no main e entram por `initHeaderTabs`. */
 /** @type {{openSettings: Function, syncPaletteField: Function}} */
-const headerActions={openSettings:()=>{},syncPaletteField:()=>{}};
+const headerActions={openSettings:()=>{},newCourse:()=>{},syncPaletteField:()=>{}};
 
 /* Abas e menus vêm do Bend (`core/tabsview.bend`): este arquivo só aplica a
    árvore (view-host) e injeta os ícones do host (icons.mjs). Fatos: matérias
@@ -37,7 +37,7 @@ function toCoreCourses(courses){
  return out;
 }
 const LIVROS_TAB_ID='/livros';
-const tabsHandlers={SelectCourse:e=>selectTab(e.currentTarget.dataset.id),OpenGeoGebra:()=>selectTab('geogebra'),OpenReview:()=>selectTab('review'),OpenLivros:()=>selectTab(LIVROS_TAB_ID),NewCourse:()=>headerActions.openSettings()};
+const tabsHandlers={SelectCourse:e=>selectTab(e.currentTarget.dataset.id),OpenGeoGebra:()=>selectTab('geogebra'),OpenReview:()=>selectTab('review'),OpenLivros:()=>selectTab(LIVROS_TAB_ID),NewCourse:()=>headerActions.newCourse()};
 /* As ferramentas de estudo (Buscar estudos, Anotações…) entram aqui quando os
    módulos de domínio montam (`studyToolHandlers`, mais abaixo). */
 /* Preenchido pelo main em `initHeaderTabs` (as ações moram lá). */
@@ -312,12 +312,13 @@ function refreshTabsOnReviewCount(){if(reviewCount()!==renderedReviewCount)rende
 
 /**
  * Recebe as ações do main e liga a medição das abas (resize e troca de conteúdo).
- * @param {{openSettings:Function, closeSettings:()=>Promise<boolean>, syncPaletteField:Function, menu:Record<string,Function>}} actions
+ * @param {{openSettings:Function, newCourse:()=>void, closeSettings:()=>Promise<boolean>, syncPaletteField:Function, menu:Record<string,Function>}} actions
  * @returns {void}
  * @example initHeaderTabs({openSettings,syncPaletteField,menu:{OpenHelp:openHelp}});
  */
-function initHeaderTabs({openSettings,closeSettings,syncPaletteField,menu}){
+function initHeaderTabs({openSettings,newCourse,closeSettings,syncPaletteField,menu}){
  headerActions.openSettings=openSettings;
+ headerActions.newCourse=newCourse;
  headerActions.syncPaletteField=syncPaletteField;
  Object.assign(menuHandlers,menu);
  window.addEventListener('desk-tab-marked',event=>{

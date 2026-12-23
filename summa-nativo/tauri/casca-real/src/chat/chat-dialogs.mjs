@@ -30,7 +30,9 @@ function nextDialog(){const e=dialogQueue.shift();S.dialogPending=!!e;if(!e)retu
  renderPiDialog({title:e.title||(t(e.permission===true?'dialog.permission':'dialog.tutor')),message:e.message||'',field:dialogField(e)},{inline:markupInline});
  dialog._requestId=String(e.id||'');
  dialog.returnValue='';
- dialog.showModal();}
+ dialog.showModal();
+ /* O botão principal vem primeiro; um Enter de reflexo não pode autorizar. */
+ if(!$('#dialog-value'))dialog.querySelector('button[value="cancel"]')?.focus();}
 
 /* Pedido interativo vencido (cancelamento/perda da execução): o diálogo daquele
    id sai da fila e o aberto é fechado SEM resposta — nada de responder um pedido

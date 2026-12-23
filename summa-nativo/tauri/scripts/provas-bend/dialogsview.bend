@@ -227,14 +227,14 @@ def endDayField(id: String, label: String, value: String) -> V.ViewNode:
 def endDayActions() -> V.ViewNode:
   V.viewEl("div", [V.attrClass("dialog-actions")], [
     V.viewEl("button", [
-      V.attr("value", "cancel"),
-      V.attr("formnovalidate", "")
-    ], [V.viewText(endDayCancelLabel())]),
-    V.viewEl("button", [
       V.attrId("end-day-save"),
       V.attr("value", "ok"),
       V.attrClass("primary")
-    ], [V.viewText(endDaySaveLabel())])
+    ], [V.viewText(endDaySaveLabel())]),
+    V.viewEl("button", [
+      V.attr("value", "cancel"),
+      V.attr("formnovalidate", "")
+    ], [V.viewText(endDayCancelLabel())])
   ])
 
 # Filhos do `#end-day-form` (h2, lead, os dois campos e as ações).
@@ -261,14 +261,14 @@ def bookmarkNameInput(value: String) -> V.ViewNode:
 def bookmarkActions() -> V.ViewNode:
   V.viewEl("div", [V.attrClass("dialog-actions")], [
     V.viewEl("button", [
-      V.attr("value", "cancel"),
-      V.attr("formnovalidate", "")
-    ], [V.viewText(N.bookmarkCancelLabel())]),
-    V.viewEl("button", [
       V.attrId("bookmark-save"),
       V.attr("value", "ok"),
       V.attrClass("primary")
-    ], [V.viewText(N.bookmarkSaveLabel())])
+    ], [V.viewText(N.bookmarkSaveLabel())]),
+    V.viewEl("button", [
+      V.attr("value", "cancel"),
+      V.attr("formnovalidate", "")
+    ], [V.viewText(N.bookmarkCancelLabel())])
   ])
 
 # Filhos do `#bookmark-form` (h2, dica, campo do nome e ações).

@@ -5,6 +5,7 @@ import tutorStateCore from '../generated/tutorstate.core.js';
 import {parseMessage} from '../i18n.mjs';
 import {reasonText} from './tutor-reason-text.mjs';
 import {visibleRecord,resumeStudy,forgetResume,leaveResume} from '../resume.mjs';
+import {thinkingMarkMarkup} from '../thinking-mark.mjs';
 import {t,text,currentLanguage,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {engineReady,otherEngineDetected} from '../engine-facts.mjs';
 import {composerField} from '../composer/composer-field.mjs';
@@ -82,6 +83,10 @@ function paintTutorState(){
     convite centrado do chat lateral (.chat-empty partilha a regra do
     .sidechat-empty); o CSS só o mostra com #messages vazio, então a primeira
     mensagem o esconde sem repintura. */
+ if(mount.dataset.state==='connecting'){
+  const line=mount.querySelector('.ts-lead');
+  if(line){line.innerHTML=thinkingMarkMarkup();line.append(`${t('tutor.link.connecting')}. ${t('tutor.link.typeAhead')}`);line.classList.add('work-mark');/** @type {HTMLElement} */ (line).dataset.lamp='thinking';}
+ }
  if(mount.dataset.state==='none'){
   mount.hidden=false;
   const invite=document.createElement('p');

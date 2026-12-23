@@ -588,7 +588,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
       achado 7): refs() já o exclui pelo failReason; aqui só se repinta. */
    updateContextSummary();
    updateWindowTitle();
-   toast(pdfFailText(e));
+   if(!this._shown)toast(pdfFailText(e));/* à vista, a própria folha já diz */
    return false;
   }}
  // Sumário do documento (pdf.js `getOutline` com o destino resolvido): lista

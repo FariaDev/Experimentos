@@ -1,7 +1,7 @@
 // @ts-check
 
 /** @typedef {{id: string, text: string, actions: {text: string, run: () => void}[]}} Notice */
-const PRIORITY = ['exam', 'passivity', 'desk-save'];
+const PRIORITY = ['exam', 'desk-save', 'context', 'passivity'];
 
 /**
  * Select the single highest-priority notice.
@@ -14,11 +14,12 @@ export function pickContextNotice(candidates){
 
 /**
  * Create the status line; updating it does not open the panel or move focus.
+ * @param {string} [id]
  * @example const notice = createContextNotice();
  */
-export function createContextNotice(){
+export function createContextNotice(id='context-notice'){
  const node=document.createElement('div');
- node.id='context-notice';node.hidden=true;
+ node.id=id;node.hidden=true;
  const status=document.createElement('span');status.setAttribute('role','status');
  const actions=document.createElement('div');
  node.append(status,actions);

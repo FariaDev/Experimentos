@@ -6562,3 +6562,13 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Conversa do livro (nº 33):** ocupa a coluna do tutor; a da sessão espera atrás. "Vai junto" diz até que página o livro vai.
 - **Pergunta da seção e prova do capítulo:** cartão no fim da página, não mais por cima dela. As leis de `livros.bend` não mudaram.
 - **Janela solta:** o isolamento passou a ser aplicado na criação; a barra nova tinha empurrado a chamada para longe e o guarda do CI acusava.
+
+## Redesenho, conferência das fatias 4 a 7 (22/12)
+
+- **Refeitos porque ainda tinham a forma antiga:** lista de sessões (menu preso ao título), "Vai junto", calculadora, passos do tutor, fila, sessão antiga, cartão da atividade, "Chamando o tutor", "Ajustar a imagem", "Criar um PDF de estudo" (com os seis modelos), "Conferir outra janela" e "Nova matéria".
+- **Avisos:** passividade, limite grátis, falha ao salvar e memória perto do limite (nº 12) são uma linha acima da caixa. A falha ao salvar não abre mais o "Vai junto". O aviso da prova da matéria continua no painel.
+- **Diálogos (nº 35):** botão principal primeiro. Na permissão do tutor o foco nasce em Cancelar, para um Enter de reflexo não autorizar.
+- **Nova matéria (nº 34):** `nova-materia.mjs`; nome ou id repetido é recusado antes de gravar. A figura escolhida vai para `figure`; sem escolha, vale a sugerida pelo nome e nada é gravado.
+- **PDF que não abre:** a folha já diz; o aviso flutuante só aparece se ela não está à vista.
+- **Leis:** `calcview` (Radianos e Graus por extenso) e `dialogsview` (ordem dos botões).
+- **Já era assim na 1.5.3:** a peça que sai da tela cheia fica com altura curta até a página dela medir de novo.

@@ -155,6 +155,20 @@
    "livros/leitura-texto.mjs",
    "livros/secao-quiz-view.mjs",
    "livros/tutor-view.mjs"
+  ],
+  "4 a 7, conferência": [
+   "activity.css",
+   "chat/chat-dialogs.mjs",
+   "chat/image-tools.mjs",
+   "conferir.mjs",
+   "context-notice.mjs",
+   "generated/calcview.core.js",
+   "generated/dialogsview.core.js",
+   "generated/firstrun.core.js",
+   "generated/settingsview.core.js",
+   "nova-materia-fatos.mjs",
+   "nova-materia.mjs",
+   "tutor/tutor-state.mjs"
   ]
  }
 }

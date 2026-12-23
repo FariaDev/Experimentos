@@ -83,7 +83,7 @@ const inkSettings=initInkSettings({status:()=>window.desk.ambitusInkStatus(),set
 window.desk.onAmbitusPage?.(createAmbitusPage({ready:()=>supportState.ready,attachTutor:attachTutorNotebook,toast}));window.desk.onAmbitusPageThumb?.(data=>{setTutorNotebookThumb(data);});window.desk.onCaptureAvailability?.(applyCaptureAvailability);
 setUiLanguage(currentLanguage());
 const settingsTab=mountSettingsSurface($('#settings-dialog'),{show:()=>showStagePanel('settings'),hide:()=>{void closeTab('settings');}});
-initHeaderTabs({openSettings:(...args)=>openSettings(...args),closeSettings:()=>settingsTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
+initHeaderTabs({openSettings:(...args)=>openSettings(...args),newCourse:()=>{import('./nova-materia.mjs').then(m=>m.openNewCourse(createFirstCourse));},closeSettings:()=>settingsTab.requestClose(),syncPaletteField:()=>syncPaletteField(),menu:{ToggleReference:toggleReference,OpenXournal:openXournal,OpenHelp:openHelp,OpenSettings:()=>openSettings(),OpenShortcuts:()=>openShortcuts().catch(err=>toast(err.message)),OpenAbout:openAbout,OpenReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),OpenTriage:()=>openTriage().catch(error=>toast(error.message)),OpenEndDay:openEndDay}});
 function openXournal(){window.desk.openXournal().catch(e=>toast(e.message));}
 /* O menu Estudar → Formulário delega à área de apoio (mesma semântica de antes:
    alterna o painel 2; se o Chat lateral está à frente, traz o Formulário). */
@@ -553,10 +553,10 @@ async function adoptSavedConfig(data){
    matéria. A pasta de dados confirmada é criada e gravada na configuração local
    (`vaultPath`, o "Pasta do vault / dados" das Configurações) pelo mesmo
    `save-config` das Configurações; depois a Mesa vai para a matéria nova. */
-/** @param {{id?: any, name?: any, folder?: any, dataFolder?: any, tools?: Record<string, boolean>}} options */ async function createFirstCourse({id,name,folder,dataFolder,tools}){
+/** @param {{id?: any, name?: any, folder?: any, dataFolder?: any, tools?: Record<string, boolean>, figure?: string}} options */ async function createFirstCourse({id,name,folder,dataFolder,tools,figure}){
  if(dataFolder)await window.desk.firstRunPrepare(dataFolder);
  const info=await window.desk.getConfig();
- const config={...info.config,courses:[...(info.config?.courses||[]),{id,name,path:folder}],desk:{...info.config?.desk,...tools}};
+ const config={...info.config,courses:[...(info.config?.courses||[]),{id,name,path:folder,...(figure?{figure}:{})}],desk:{...info.config?.desk,...tools}};
  if(dataFolder)config.vaultPath=dataFolder;
  const data=await window.desk.saveConfig(config,{keepStarting:true});/* #576: a matéria nova reaproveita a subida em voo */
  const ready=await adoptSavedConfig(data);

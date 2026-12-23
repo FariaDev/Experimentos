@@ -21,25 +21,25 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | --- | --- | --- |
 | Um PDF, dois PDFs, Minimal, 720 px | `lay=lado`, `lay=min` | ok, capturas das fatias 4 a 7 |
 | Tutor recolhido e desligado | `tutor=des` | ok, capturas das fatias 4 a 7 |
-| Menu + das abas e "Ver todos" | `menu=abre` | ver |
-| Menu ⋯ da folha, sumário, marcas, busca no PDF | `menu=ai`, `am`, `ax` | ver |
-| PDF que não abre e soltar arquivo | `pdf=err`, `pdf=solta` | ver |
-| Trecho selecionado: Citar e Anotar | regra dos menus | ver |
-| Lista de sessões, com os separadores, e sessão antiga só para leitura | `menu=ses` | ver |
-| Menu ⋯ do tutor | `menu=mt` | ver |
-| Menu do clipe | `menu=cl` | ver |
-| "Vai junto", com contexto e Resumir; aviso só perto do limite (nº 12) | `menu=ju` | ver |
-| Calculadora | `menu=ca` | ver |
-| Tutor ligando, com erro, sem internet e resposta interrompida | `tutor=lig`, `err`, `net`, `ret` | ver |
-| Sessão nova e retomada: Continuar ou Sessão nova (nº 8) | `tutor=nova`, `ret` | ver |
-| Limite grátis, passividade e fila: uma linha acima da caixa | regra da retomada | ver |
-| Passos do tutor, erro no passo e tentar de novo | `tutor=longa` | ver |
-| Anexo na caixa, `@` e `/` | regra dos menus | ver |
-| Atividade, gráfico e PDF criado, na conversa e em aba | `ver=pec`, `tutor=longa` | ver |
+| Menu + das abas e "Ver todos" | `menu=abre` | ok: `mesa-abas-mais`; "Ver todos" não visto (a matéria de teste tem poucos PDFs) |
+| Menu ⋯ da folha, sumário, marcas, busca no PDF | `menu=ai`, `am`, `ax` | ok: `mesa-folha-menu`, `mesa-folha-marcas`, `mesa-folha-busca`; sumário não visto (os PDFs de teste não têm) |
+| PDF que não abre e soltar arquivo | `pdf=err`, `pdf=solta` | ok: `mesa-pdf-erro`, `mesa-soltar`. "Procurar o arquivo" do quadro não existe: ligar as marcas a outro caminho é função nova |
+| Trecho selecionado: Citar e Anotar | regra dos menus | ok: `mesa-selecao` |
+| Lista de sessões, com os separadores, e sessão antiga só para leitura | `menu=ses` | ok: `mesa-sessoes`, `mesa-antiga`; separadores não vistos |
+| Menu ⋯ do tutor | `menu=mt` | ok: `mesa-tutor-menu` |
+| Menu do clipe | `menu=cl` | ok: `mesa-clipe` |
+| "Vai junto", com contexto e Resumir; aviso só perto do limite (nº 12) | `menu=ju` | ok: `mesa-vai-junto`, `mesa-memoria` |
+| Calculadora | `menu=ca` | ok: `mesa-calculadora` |
+| Tutor ligando, com erro, sem internet e resposta interrompida | `tutor=lig`, `err`, `net`, `ret` | ok: `mesa-ligando`, `mesa-erro-tutor`, `mesa-sem-rede`; resposta interrompida no meio não vista |
+| Sessão nova e retomada: Continuar ou Sessão nova (nº 8) | `tutor=nova`, `ret` | ok na retomada: `mesa-retomar`; sessão nova: ver |
+| Limite grátis, passividade e fila: uma linha acima da caixa | regra da retomada | ok: `mesa-limite`, `mesa-passividade`, `mesa-fila` |
+| Passos do tutor, erro no passo e tentar de novo | `tutor=longa` | ok: `mesa-passos`, `mesa-passos-fechados` |
+| Anexo na caixa, `@` e `/` | regra dos menus | ok: `mesa-anexo`, `mesa-arroba`, `mesa-barra` |
+| Atividade, gráfico e PDF criado, na conversa e em aba | `ver=pec`, `tutor=longa` | ok na atividade: `mesa-atividade`, `mesa-peca-fechada`, `mesa-peca-aberta`, `mesa-peca-aba`; gráfico e PDF criado: ver |
 | Livre sem nada aberto: o tutor ocupa a tela (nº 16) | `materia=livre` | ok: `livre-claro-720-pt`, `livre-escuro-1024-en` |
-| Modelo de PDF, ajustar imagem, outra janela, matéria nova | `dlg=pdf`, `img`, `jan`, `nov` | ver |
-| Remover matéria, encerrar por hoje, marcar com nome, abrir link | `dlg=enc`, regra do diálogo | ver |
-| Toast, Desfazer e avisos do sistema | regra do aviso | ver |
+| Modelo de PDF, ajustar imagem, outra janela, matéria nova | `dlg=pdf`, `img`, `jan`, `nov` | ok: `mesa-pdf-tutor`, `mesa-ajustar`, `mesa-recortar`, `mesa-outra-janela`, `mesa-nova-materia` |
+| Remover matéria, encerrar por hoje, marcar com nome, abrir link | `dlg=enc`, regra do diálogo | ok: `mesa-encerrar`, `mesa-marca-nome`, `mesa-link`; remover matéria fica nas Configurações (fatia 12) |
+| Toast, Desfazer e avisos do sistema | regra do aviso | ok no toast: `mesa-aviso`; Desfazer: ver |
 
 ## Fatia 10
 

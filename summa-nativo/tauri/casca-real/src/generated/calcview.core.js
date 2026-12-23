@@ -413,7 +413,7 @@ function $unitText(_deg_0) {
   if (_deg_0) {
     return $msg_msg("calc.unit.deg");
   } else {
-    return "RAD";
+    return $msg_msg("calc.unit.rad");
   }
 }
 function $unitLabel(_angle_0) {
@@ -426,7 +426,7 @@ function $angleButton(_value_0, _label_0, _angle_0) {
   return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrKey("angle-" + _value_0), tail: { $: "Con", head: $$view_attrData("angle", _value_0), tail: { $: "Con", head: $$view_attrAria("pressed", $$view_boolStr($$String_eq(_value_0, _angle_0))), tail: { $: "Con", head: $$view_attrOn("click", "SetAngle"), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText(_label_0), tail: { $: "Nil" } });
 }
 function $angleGroup(_angle_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrId("angle"), tail: { $: "Con", head: { $: "ViewAttr", name: "role", value: "group" }, tail: { $: "Con", head: $$view_attrClass("calc-seg"), tail: { $: "Con", head: $$view_attrAria("label", $$angleAria()), tail: { $: "Nil" } } } } }, { $: "Con", head: $$angleButton("rad", "RAD", _angle_0), tail: { $: "Con", head: $$angleButton("deg", $$msg_msg("calc.unit.deg"), _angle_0), tail: { $: "Nil" } } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrId("angle"), tail: { $: "Con", head: { $: "ViewAttr", name: "role", value: "group" }, tail: { $: "Con", head: $$view_attrClass("calc-seg"), tail: { $: "Con", head: $$view_attrAria("label", $$angleAria()), tail: { $: "Nil" } } } } }, { $: "Con", head: $$angleButton("rad", $$msg_msg("calc.unit.rad"), _angle_0), tail: { $: "Con", head: $$angleButton("deg", $$msg_msg("calc.unit.deg"), _angle_0), tail: { $: "Nil" } } });
 }
 function $hintText(_deg_0) {
   if (_deg_0) {

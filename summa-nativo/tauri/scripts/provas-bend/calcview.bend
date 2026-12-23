@@ -154,7 +154,7 @@ def unitText(deg: Bool) -> String:
     case True{}:
       M.msg("calc.unit.deg")
     case False{}:
-      "RAD"
+      M.msg("calc.unit.rad")
 
 def unitLabel(+angle: String) -> String:
   unitText(isDegrees(angle))
@@ -183,7 +183,7 @@ def angleGroup(+angle: String) -> V.ViewNode:
     V.ViewAttr{"role", "group"},
     V.attrClass("calc-seg"),
     V.attrAria("label", angleAria())
-  ], [angleButton("rad", "RAD", angle), angleButton("deg", M.msg("calc.unit.deg"), angle)])
+  ], [angleButton("rad", M.msg("calc.unit.rad"), angle), angleButton("deg", M.msg("calc.unit.deg"), angle)])
 
 def hintText(deg: Bool) -> String:
   match deg:
