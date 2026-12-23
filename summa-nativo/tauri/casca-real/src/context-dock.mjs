@@ -23,12 +23,10 @@ const NOTE_CAPTURE='context.captureNote';
 /** @typedef {{icon: string, name: string, note: string}} GoesItem */
 /** @typedef {{name: string, origin: 'course'|'vault'|'default', text: string}} TutorContractFile */
 
-/** @type {null | {line: HTMLButtonElement, summary: HTMLElement, lead: HTMLElement, dock: HTMLElement, title: HTMLElement, close: HTMLButtonElement, group: HTMLElement, items: HTMLElement, contractGroup: HTMLElement, contractItems: HTMLElement, contractList: HTMLElement, contractRead: HTMLElement, contractOrigin: HTMLElement, contractText: HTMLElement, contractBack: HTMLButtonElement, contractBackLabel: HTMLElement, contractReading: boolean, contractFile: TutorContractFile | null, contractReturn: HTMLElement | null, questionLabel: HTMLLabelElement, draftLabel: HTMLLabelElement, usageText: HTMLElement, summarize: HTMLButtonElement, returnFocus: HTMLElement | null}} */
+/** @type {null | {line: HTMLButtonElement, summary: HTMLElement, lead: HTMLElement, dock: HTMLElement, title: HTMLElement, close: HTMLButtonElement, group: HTMLElement, items: HTMLElement, contractGroup: HTMLElement, contractItems: HTMLElement, contractList: HTMLElement, contractRead: HTMLElement, contractOrigin: HTMLElement, contractText: HTMLElement, contractBack: HTMLButtonElement, contractBackLabel: HTMLElement, contractReading: boolean, contractFile: TutorContractFile | null, contractReturn: HTMLElement | null, questionLabel: HTMLLabelElement, draftLabel: HTMLLabelElement, usage: HTMLElement, usageText: HTMLElement, summarize: HTMLButtonElement, returnFocus: HTMLElement | null}} */
 let ui=null;
-/** @type {ReturnType<typeof createContextNotice> | undefined} */
-let notice;
-/* A linha acima da caixa de mensagem; só a prova da matéria continua no painel. */
-const line=createContextNotice('composer-notice');
+/* A linha acima da caixa de mensagem, com um aviso por vez. */
+const line=createContextNotice();
 const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,openNotebook:()=>{
  closeContextDock({restoreFocus:true});
  setChatFull(false);
@@ -60,8 +58,8 @@ function contextNotices(){
 }
 
 function paintNotices(){
- notice?.paint(exams.notices());
- line.paint([...passivityNotices(),...contextNotices(),...deskSaveNotices()]);
+ /* Na rodada sem dicas a prova já está em curso: o aviso espera. */
+ line.paint([...(roundLocked()?[]:exams.notices()),...passivityNotices(),...contextNotices(),...deskSaveNotices()]);
 }
 
 /** @type {{courseId: string, files: TutorContractFile[], signature: string} | null} */
@@ -189,10 +187,6 @@ function contractRow(file){
  return row;
 }
 
-function contractEmpty(){
- const empty=document.createElement('p');empty.className='contract-empty';empty.textContent=t('context.contract.empty');return empty;
-}
-
 function paintContractLabels(){
  if(!ui)return;
  ui.contractGroup.textContent=t('context.contract.group');
@@ -205,8 +199,6 @@ function paintContractLabels(){
   const origin=/** @type {HTMLElement} */ (meta.parentElement).dataset.origin;
   if(origin)meta.textContent=contractOriginLabel(origin);
  }
- const empty=ui.contractItems.querySelector('.contract-empty');
- if(empty)empty.textContent=t('context.contract.empty');
 }
 
 function resetContractRead(){
@@ -220,7 +212,7 @@ function resetContractRead(){
 function paintContract(){
  if(!ui)return;
  const files=contract&&contract.courseId===S.currentCourseId?contract.files:null;
- if(!files){
+ if(!files?.length){
   ui.contractGroup.hidden=true;ui.contractItems.hidden=true;ui.contractItems.replaceChildren();contractRendered=null;return;
  }
  ui.contractGroup.hidden=false;ui.contractItems.hidden=false;
@@ -228,7 +220,7 @@ function paintContract(){
     troca de nós mexe na âncora de rolagem e o painel escapa para baixo do
     cabeçalho colado. Só o conteúdo diferente é redesenhado. */
  if(contract.signature!==contractRendered){
-  ui.contractItems.replaceChildren(...(files.length?files.map(contractRow):[contractEmpty()]));
+  ui.contractItems.replaceChildren(...files.map(contractRow));
   contractRendered=contract.signature;
   if(ui.contractReading)resetContractRead();
  }
@@ -278,15 +270,16 @@ function closeContractRead({restoreFocus=false}={}){
  if(restoreFocus&&target&&target.isConnected)target.focus();
 }
 
-/** O "Contexto em uso: N%" sai do medidor vivo (`#ctx-meter`); sem medição, o
- *  texto de hoje ("Sem medição ainda"). O `em` do medidor fica fora da vista no
+/** O "Memória da sessão: N%" sai do medidor vivo (`#ctx-meter`); sem medição, a
+ *  linha some, e com ela o "Resumir a sessão", que não teria o que resumir. O `em` do medidor fica fora da vista no
  *  painel — o texto inteiro é anunciado uma vez só. */
 function paintUsage(){
  if(!ui)return;
  const meter=$('#ctx-meter');
  const percent=Number.parseInt(meter?.querySelector('em')?.textContent||'',10);
  const measured=!!meter&&!meter.hidden&&Number.isFinite(percent);
- ui.usageText.textContent=measured?t('context.usage',{n:percent}):t('header.contextEmpty');
+ ui.usage.hidden=!measured;
+ ui.usageText.textContent=measured?t('context.usage',{n:percent}):'';
 }
 
 function paintSummarize(){
@@ -339,7 +332,6 @@ function focusDock(){(ui?.items.querySelector('button')||ui?.close)?.focus();}
  *  @returns {void} */
 export function closeContextDock({restoreFocus=false}={}){
  if(!contextDockOpen())return;
- exams.stop();
  resetContractRead();
  ui.dock.hidden=true;
  ui.line.setAttribute('aria-expanded','false');
@@ -361,7 +353,6 @@ export function openContextDock({focusReturn=null,focus=false}={}){
   ui.dock.hidden=false;
   ui.line.setAttribute('aria-expanded','true');
   updateContextDock();
-  exams.refresh();
  }
  void loadContract({force:true});
  if(focus)focusDock();
@@ -436,13 +427,12 @@ function buildDock(){
  const summarize=document.createElement('button');
  summarize.type='button';summarize.id='context-summarize';summarize.className='btn-layer';
  usage.append(usageCopy,summarize);
- notice=createContextNotice();
- list.append(group,items,notice.node,contractGroup,contractItems,study,usage);
+ list.append(group,items,contractGroup,contractItems,study,usage);
  body.append(list,contractRead);
  dock.append(head,body);
  top.append(dock);
  $('#composer-box')?.before(line.node);
- return {dock,title,contractBack:back,contractBackLabel:backLabel,close,group,items,contractGroup,contractItems,contractList:list,contractRead,contractOrigin,contractText,questionLabel,draftLabel,usageText,summarize};
+ return {dock,title,contractBack:back,contractBackLabel:backLabel,close,group,items,contractGroup,contractItems,contractList:list,contractRead,contractOrigin,contractText,questionLabel,draftLabel,usage,usageText,summarize};
 }
 
 function wire(){
@@ -453,8 +443,9 @@ function wire(){
  ui.summarize.addEventListener('click',()=>hostCompactNow?.());
  window.addEventListener('desk-context-notice',paintNotices);
  window.desk?.onDeskSaveStuck?.((stuck)=>setDeskSaveStuck(stuck));
- for(const event of ['desk-study-plan-changed','desk-review-summary','focus']){
-  window.addEventListener(event,()=>{if(contextDockOpen())exams.refresh();});
+ window.addEventListener('desk-round-changed',paintNotices);
+ for(const event of ['desk-workspace','desk-study-plan-changed','desk-review-summary','focus']){
+  window.addEventListener(event,()=>exams.refresh());
  }
  /* Clique fora fecha, como nos outros menus. A falha ao salvar fica à vista até
     a gravação dar certo ou a pessoa fechar. */
@@ -493,4 +484,5 @@ export function initContextDock(deps){
  ui={...line,...dock,contractReading:false,contractFile:null,contractReturn:null,returnFocus:null};
  wire();
  updateContextDock();
+ exams.refresh();
 }

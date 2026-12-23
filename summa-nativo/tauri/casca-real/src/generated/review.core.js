@@ -2092,8 +2092,19 @@ function $progressText(_shown_0, _total_0) {
 function $gradeWhen(_interval_0, _result_0) {
   return $reviewschedule_returnsLabel($$reviewschedule_nextInterval(_interval_0, _result_0));
 }
+function $gradeKey(_result_0) {
+  if (_result_0.$ === "ResultErrei") {
+    return "1";
+  } else if (_result_0.$ === "ResultDificil") {
+    return "2";
+  } else if (_result_0.$ === "ResultBom") {
+    return "3";
+  } else {
+    return "4";
+  }
+}
 function $gradeButton(_id_0, _interval_0, _result_0) {
-  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("review-grade"), tail: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Con", head: $$view_attrData("result", $$reviewschedule_resultTag(_result_0)), tail: { $: "Con", head: $$view_attrTitle($$reviewschedule_gradeNote(_result_0)), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-grade-name"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$reviewschedule_resultLabel(_result_0)), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-grade-when"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$gradeWhen(_interval_0, _result_0)), tail: { $: "Nil" } }), tail: { $: "Nil" } } });
+  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("review-grade"), tail: { $: "Con", head: $$view_attrData("id", _id_0), tail: { $: "Con", head: $$view_attrData("result", $$reviewschedule_resultTag(_result_0)), tail: { $: "Con", head: $$view_attrData("key", $$gradeKey(_result_0)), tail: { $: "Con", head: $$view_attrAria("keyshortcuts", $$gradeKey(_result_0)), tail: { $: "Con", head: $$view_attrTitle($$reviewschedule_gradeNote(_result_0)), tail: { $: "Nil" } } } } } } } }, { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-grade-name"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$reviewschedule_resultLabel(_result_0)), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("span", { $: "Con", head: $$view_attrClass("review-grade-when"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$gradeWhen(_interval_0, _result_0)), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("kbd", { $: "Con", head: $$view_attrClass("review-grade-key"), tail: { $: "Con", head: $$view_attrAria("hidden", "true"), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText($$gradeKey(_result_0)), tail: { $: "Nil" } }), tail: { $: "Nil" } } } });
 }
 function $gradesRow(_id_0, _interval_0) {
   return $view_viewEl("section", { $: "Con", head: $$view_attrClass("review-grades"), tail: { $: "Con", head: $$view_attrAria("label", $$gradesTitle()), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewEl("h3", { $: "Con", head: $$view_attrClass("review-grades-title"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$gradesTitle()), tail: { $: "Nil" } }), tail: { $: "Con", head: $$view_viewEl("div", { $: "Con", head: $$view_attrClass("review-grade-row"), tail: { $: "Nil" } }, { $: "Con", head: $$gradeButton(_id_0, _interval_0, { $: "ResultErrei" }), tail: { $: "Con", head: $$gradeButton(_id_0, _interval_0, { $: "ResultDificil" }), tail: { $: "Con", head: $$gradeButton(_id_0, _interval_0, { $: "ResultBom" }), tail: { $: "Con", head: $$gradeButton(_id_0, _interval_0, { $: "ResultFacil" }), tail: { $: "Nil" } } } } }), tail: { $: "Nil" } } });
@@ -2975,6 +2986,8 @@ var $$positionOf_go = $positionOf_go;
 var $$view_attrType = $view_attrType;
 var $$view_attrClass = $view_attrClass;
 var $$view_attrData = $view_attrData;
+var $$gradeKey = $gradeKey;
+var $$view_attrAria = $view_attrAria;
 var $$reviewschedule_gradeNote = $reviewschedule_gradeNote;
 var $$view_attrTitle = $view_attrTitle;
 var $$reviewschedule_resultLabel = $reviewschedule_resultLabel;
@@ -2982,7 +2995,6 @@ var $$view_viewText = $view_viewText;
 var $$view_viewEl = $view_viewEl;
 var $$gradeWhen = $gradeWhen;
 var $$gradesTitle = $gradesTitle;
-var $$view_attrAria = $view_attrAria;
 var $$gradeButton = $gradeButton;
 var $$blank = $blank;
 var $$refOpen = $refOpen;
@@ -3317,6 +3329,7 @@ var review_default = {
   progressTotal: run_lib((a0, a1) => run_loop($progressTotal(nat_in(a0), nat_in(a1))), 2),
   progressText: run_lib((a0, a1) => str_out(run_loop($progressText(nat_in(a0), nat_in(a1)))), 2),
   gradeWhen: run_lib((a0, a1) => str_out(run_loop($gradeWhen(nat_in(a0), a1))), 2),
+  gradeKey: run_lib((a0) => str_out(run_loop($gradeKey(a0))), 1),
   gradeButton: run_lib((a0, a1, a2) => run_loop($gradeButton(str_in(a0), nat_in(a1), a2)), 3),
   gradesRow: run_lib((a0, a1) => run_loop($gradesRow(str_in(a0), nat_in(a1))), 2),
   blank: run_lib((a0) => run_loop($blank(str_in(a0))), 1),

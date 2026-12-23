@@ -169,6 +169,11 @@
    "nova-materia-fatos.mjs",
    "nova-materia.mjs",
    "tutor/tutor-state.mjs"
+  ],
+  "Parada A, ajustes": [
+   "review-keys.mjs",
+   "study/exam-context-notice.mjs",
+   "study/quadro/quadro-pieces.mjs"
   ]
  }
 }

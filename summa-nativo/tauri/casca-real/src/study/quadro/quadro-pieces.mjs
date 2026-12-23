@@ -5,6 +5,10 @@ import {FREE_COURSE_ID} from '../free-study-base.mjs';
 /** @typedef {{id: string, version: number, title: string, pieceCallId?: string}} PieceItem */
 /** @type {Map<string, PieceItem>} */
 const pieces=new Map();
+/* Abas de peça fechadas: a peça continua guardada, e a aba volta pelo cartão da
+   conversa ou ao entrar de novo na sessão. */
+/** @type {Set<string>} */
+const closed=new Set();
 let session='', open='', pdf='';
 
 function persistSelection(id){
@@ -21,6 +25,7 @@ export function connectQuadroPieces(paint){
   if(S.currentCourseId!==FREE_COURSE_ID||item?.conversationId!==S.currentSession||!item.pieceCallId)return;
   loadQuadroPieces(S.currentSession,paint);
   pieces.set(item.id,item);
+  closed.delete(item.id);
   open=item.id;
   persistSelection(open);
   paint();
@@ -41,6 +46,7 @@ export function loadQuadroPieces(conversation,paint,remembered=''){
  open=remembered.startsWith('act-')?remembered:'';
  pdf='';
  pieces.clear();
+ closed.clear();
  if(!conversation)return;
  void window.desk.activityList?.().then(result=>{
   if(session!==conversation)return;
@@ -61,7 +67,8 @@ export function paintQuadroPieces(panel,pdfTab){
   if(pdfTab&&pdf)open='';
   pdf=pdfTab;
  }
- if(!open&&!pdf)open=[...pieces.keys()].at(-1)||'';
+ const shown=[...pieces.values()].filter(({id})=>!closed.has(id));
+ if(!open&&!pdf)open=shown.at(-1)?.id||'';
  const selected=pieces.get(open);
  const key=selected?`${selected.id}@${selected.version}`:'';
  panel.hidden=!selected;
@@ -77,7 +84,7 @@ export function paintQuadroPieces(panel,pdfTab){
    panel.append(slot);
   }
  }
- return {open:selected?.id||pdfTab,tabs:[...pieces.values()].map(({id,title})=>({id,name:title}))};
+ return {open:selected?.id||pdfTab,tabs:shown.map(({id,title})=>({id,name:title}))};
 }
 
 /** Select a piece tab or return to the PDF reader.
@@ -87,4 +94,14 @@ export function paintQuadroPieces(panel,pdfTab){
 export function selectQuadroPiece(id){
  open=pieces.has(id)?id:'';
  persistSelection(open);
+}
+
+/** Tira a aba da peça; a peça fica na conversa.
+ * @param {string} id
+ * @example closeQuadroPiece('act-abc')
+ */
+export function closeQuadroPiece(id){
+ if(!pieces.has(id))return;
+ closed.add(id);
+ if(open===id){open='';persistSelection('');}
 }

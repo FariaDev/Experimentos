@@ -5,7 +5,7 @@ import {displayFreeTitle} from './free-names.mjs';
 import {FREE_COURSE_ID,FREE_DIALOGS,freeState,hasOpenPdf,isFreeData,mainOf,refsOf,workspaceOf} from './free-study-base.mjs';
 import {setFreeTabs,tabsSnapshot} from '../tabs.mjs';
 import {setChatFull} from '../chat/chat-full.mjs';
-import {loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/quadro-pieces.mjs';
+import {closeQuadroPiece,loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/quadro-pieces.mjs';
 
 /* Aba Livre — o cabeçalho da sessão (materiais, vazio orientado), a chegada
    dos dados do host com guarda de geração e os avisos dos diálogos.
@@ -19,6 +19,7 @@ function setBlank(next){
  blank=next;
  document.body.classList.toggle('free-blank',blank);
  setChatFull(blank);
+ window.dispatchEvent(new Event('desk-free-blank'));
 }
 function paint(data){
  let free=isFreeData(data);
@@ -56,6 +57,9 @@ function paint(data){
  const quadro=piece?paintQuadroPieces(piece,open):{open,tabs:[]};
  setFreeTabs({materials,pieces:quadro.tabs,open:piece&&!piece.hidden?quadro.open:'',select:id=>{
   selectQuadroPiece(id);
+  schedulePaint();
+ },close:id=>{
+  closeQuadroPiece(id);
   schedulePaint();
  }});
  setBlank(!materials.length&&!quadro.tabs.length&&!hasOpenPdf()&&!tabsSnapshot().order.length);

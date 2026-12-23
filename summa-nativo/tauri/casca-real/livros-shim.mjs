@@ -110,6 +110,8 @@ function normalizarLeitura(dados, total, passos) {
     zoom: zoomValido(dados?.zoom),
     texto: dados?.texto === true,
     ativa: dados?.ativa !== false,
+    /* No tema escuro a página é escura; só a exceção se guarda (nº 31). */
+    ...(dados?.papel === 'light' ? {papel: 'light'} : {}),
   };
 }
 
@@ -322,6 +324,7 @@ function criarMetodosLivros(deps) {
       leuAte: {pagina: leuAte.pagina, passo: leuAte.passo},
       inverter: novo.inverter, largura: novo.largura, zoom: novo.zoom,
       texto: novo.texto, ativa: novo.ativa,
+      ...(novo.papel ? {papel: novo.papel} : {}),
     };
     /* `lidoEm` só escolhe o livro em destaque na estante; quem não o conhece o ignora. */
     await gravarJsonLivro(id, 'leitura.json', {...item, revisao: livro.base.leituraBase?.revisao, lidoEm: Date.now()});

@@ -902,6 +902,26 @@ function criarMetodosEstudo(deps) {
     return {due, total: items.length, active, inactive, history};
   }
 
+  /* O tipo de Errei que mais se repete nos últimos dias da matéria, contando os
+     itens removidos (o `errorPattern` de `review-schedule.cjs`): o núcleo diz se
+     há padrão; sem ele, `null`. */
+  function padraoDeErro(items, hoje, nome) {
+    const contagem = new Map();
+    let total = 0;
+    for (const linha of items.flatMap((item) => item.history)) {
+      if (linha.result !== 'errei') continue;
+      const tipo = String(kindCore.kindTag(kindCore.patternKindAt(registroKind(linha.kind), wholeNat(hoje), wholeNat(linha.day))));
+      if (tipo === 'none') continue;
+      contagem.set(tipo, (contagem.get(tipo) || 0) + 1);
+      total++;
+    }
+    const caixas = [...contagem].map(([tipo, count]) => ({$: 'KindCount', kind: registroKind(tipo), count: wholeNat(count)}));
+    const padrao = kindCore.patternOf(coreList(caixas), wholeNat(total));
+    if (padrao.$ !== 'Some') return null;
+    return {kind: String(kindCore.kindTag(padrao.value.kind)), count: Number(padrao.value.count), total: Number(padrao.value.total),
+      text: String(kindCore.patternText(padrao.value, nome))};
+  }
+
   async function studyReviewToday() {
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
@@ -938,6 +958,7 @@ function criarMetodosEstudo(deps) {
         .map(({item}) => visaoItem(item, at, autorizados)),
       all: todos.map(({item}) => visaoItem(item, at, autorizados)),
       summary: {...resumo, dueLabel: textoBend(scheduleCore.dueCount(wholeNat(resumo.due)))},
+      errorPattern: padraoDeErro(items, diaLocalDe(at), curso.name || curso.id || ''),
       courseName: curso.name || '',
     };
   }

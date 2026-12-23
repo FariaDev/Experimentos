@@ -20,7 +20,7 @@ import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
 /** @typedef {{id: string, name: string, path?: string}} FreePiece */
-/** @typedef {{materials: FreePiece[], pieces: FreePiece[], open: string, select: (id: string) => void}} FreeFacts */
+/** @typedef {{materials: FreePiece[], pieces: FreePiece[], open: string, select: (id: string) => void, close: (id: string) => void}} FreeFacts */
 
 /** Quantos PDFs o menu + mostra antes do "Ver todos". */
 const ADD_MENU_PDFS = 6;
@@ -155,8 +155,10 @@ export function activateTab(id) {
   }
 }
 
-/* Na Livre, material e peça não fecham: fechar daria a impressão de apagar. */
-const closable = (/** @type {string} */ id) => isToolTab(id) || (!free && !!tabPdfPath(id));
+const isPiece = (/** @type {string} */ id) => !!free?.pieces.some((piece) => piece.id === id);
+/* Na Livre, material não fecha: fechar daria a impressão de apagar. A peça
+   fecha, porque volta pelo cartão da conversa. */
+const closable = (/** @type {string} */ id) => isToolTab(id) || isPiece(id) || (!free && !!tabPdfPath(id));
 
 /** Põe a ferramenta na tira sem abrir. @param {string} id @returns {void} @example keepTab('sidechat') */
 export function keepTab(id) {
@@ -175,10 +177,12 @@ export async function closeTab(id) {
   strip.order = strip.order.filter((other) => other !== id);
   const next = strip.order[at] ?? strip.order[at - 1] ?? '';
   const path = tabPdfPath(id);
+  const piece = isPiece(id);
+  if (piece) free?.close(id);
   if (path) closePdf(path);
   else if (active) {
     if (next) activateTab(next);
-    else host.leaveTool();
+    else if (!piece) host.leaveTool();
   }
   paintTabs();
   save();

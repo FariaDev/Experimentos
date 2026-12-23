@@ -1,7 +1,8 @@
 // @ts-check
 
 /** @typedef {{id: string, text: string, actions: {text: string, run: () => void}[]}} Notice */
-const PRIORITY = ['exam', 'desk-save', 'context', 'passivity'];
+/* O que pode perder trabalho vem antes; a prova, antes da passividade. */
+const PRIORITY = ['desk-save', 'context', 'exam', 'passivity'];
 
 /**
  * Select the single highest-priority notice.
@@ -17,7 +18,7 @@ export function pickContextNotice(candidates){
  * @param {string} [id]
  * @example const notice = createContextNotice();
  */
-export function createContextNotice(id='context-notice'){
+export function createContextNotice(id='composer-notice'){
  const node=document.createElement('div');
  node.id=id;node.hidden=true;
  const status=document.createElement('span');status.setAttribute('role','status');

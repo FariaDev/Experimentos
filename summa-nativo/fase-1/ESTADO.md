@@ -6576,3 +6576,12 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 ## Redesenho: a janela pequena quando a segunda tela some
 
 O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa. Com o modo mini ligado, o porte agora guarda o tamanho da janela pequena e o reaplica na tela que restou, no aviso de mudança de telas e 700 ms depois. Um tamanho novo só vale como escolha da pessoa após 2 s, para o quadro do sistema não passar por ela. Conferido no macOS com segunda tela virtual: 400×500 antes e depois; ao sair, 1100×803 como antes. Windows e Linux não foram vistos.
+
+## Redesenho: ajustes da Parada A
+
+- **Mesa na tela que sobrou:** `encaixar_mesa` encolhe a janela e guarda os limites da pessoa, em memória e em disco, até a tela maior voltar. Com a janela ampliada, ⌘⇧M não encolhia no macOS, porque a animação de sair do ampliado desfazia o tamanho; agora encolhe.
+- **Padrão de erro no Caderno:** o núcleo e a tela já existiam, mas `studyReviewToday` do porte nunca devolvia `errorPattern`. Agora calcula como a 1.5.3.
+- **Livre vazia e notas do Caderno** seguem `Mesa13` (`lvo="d"`, `nto="a"`). A tecla de cada nota sai de `review.bend`.
+- **Livro:** os botões do trecho ficam abaixo da linha inteira da fórmula, e a página segue o tema (nº 39).
+- **Vai junto:** sem orientações do tutor ou sem medição, a linha some.
+- Verificação: `npm test` 2597, sendo 2591 ok, 0 falha e 6 pulados; `cargo test` 894 ok, 0 falha, 1 pulado; provas, leis, `check` e fidelidade ok. Só no macOS.

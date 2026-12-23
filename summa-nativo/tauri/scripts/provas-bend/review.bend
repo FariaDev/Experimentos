@@ -447,16 +447,31 @@ def progressText(+shown: Nat, +total: Nat) -> String:
 def gradeWhen(+interval: Nat, +result: R.ReviewResult) -> String:
   R.returnsLabel(R.nextInterval(interval, result))
 
+# A tecla de cada nota, na ordem em que elas aparecem.
+def gradeKey(result: R.ReviewResult) -> String:
+  match result:
+    case R.ResultErrei{}:
+      "1"
+    case R.ResultDificil{}:
+      "2"
+    case R.ResultBom{}:
+      "3"
+    case R.ResultFacil{}:
+      "4"
+
 def gradeButton(+id: String, +interval: Nat, +result: R.ReviewResult) -> V.ViewNode:
   V.viewEl("button", [
     V.attrType("button"),
     V.attrClass("review-grade"),
     V.attrData("id", id),
     V.attrData("result", R.resultTag(result)),
+    V.attrData("key", gradeKey(result)),
+    V.attrAria("keyshortcuts", gradeKey(result)),
     V.attrTitle(R.gradeNote(result))
   ], [
     V.viewEl("span", [V.attrClass("review-grade-name")], [V.viewText(R.resultLabel(result))]),
-    V.viewEl("span", [V.attrClass("review-grade-when")], [V.viewText(gradeWhen(interval, result))])
+    V.viewEl("span", [V.attrClass("review-grade-when")], [V.viewText(gradeWhen(interval, result))]),
+    V.viewEl("kbd", [V.attrClass("review-grade-key"), V.attrAria("hidden", "true")], [V.viewText(gradeKey(result))])
   ])
 
 def gradesRow(+id: String, +interval: Nat) -> V.ViewNode:

@@ -103,6 +103,13 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
  }
  const tarefa=pdf.render({canvas,viewport,background:'#ffffff'});
  const render={cancel:()=>tarefa.cancel(),promise:tarefa.promise.then(borrar)};
+ /* O pé da linha em que o trecho está: uma fórmula pode vir partida em trechos
+    lado a lado, e os botões ficam abaixo dela inteira. */
+ function pe(/** @type {HTMLElement} */ caixa){
+  const topo=e=>parseFloat(e.style.top),fundo=e=>topo(e)+parseFloat(e.style.height);
+  const inicio=topo(caixa),meio=(inicio+fundo(caixa))/2;
+  return Math.max(fundo(caixa),...caixas.map(e=>e.caixa).filter(e=>topo(e)<meio&&fundo(e)>inicio).map(fundo));
+ }
  /** Põe os botões do trecho na página. Sem próximo, `revelar` é null.
   * @param {HTMLElement} aqui @param {HTMLElement|null} revelar @param {number} p */
  function ancorar(aqui,revelar,p){
@@ -110,7 +117,7 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   const deste=caixas.filter(e=>e.passo===p).at(-1)?.caixa,proximo=caixas.find(e=>e.passo===p+1)?.caixa;
   if(deste){
    aqui.style.left=deste.style.left;
-   aqui.style.top=(parseFloat(deste.style.top)+parseFloat(deste.style.height))+'%';
+   aqui.style.top=pe(deste)+'%';
   }
   if(!revelar||!proximo)return;
   revelar.style.left=(parseFloat(proximo.style.left)+parseFloat(proximo.style.width)/2)+'%';

@@ -152,7 +152,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   contar();
   const textoDoPasso=(n,p)=>paginas.get(n)?.filter(b=>b.passo===p).map(b=>b.texto).filter(Boolean).join('\n')||'';
   const tutor=montarTutorLivro(document.querySelector('#sidebar')||layout,id,indice.titulo,signal);
-  let pagina=leitura.pagina,passo=0,leuAte=leitura.leuAte,ativa=leitura.ativa,invertida=leitura.inverter,larga=leitura.largura,zoom=leitura.zoom||1,emTexto=leitura.texto===true;
+  let pagina=leitura.pagina,passo=0,leuAte=leitura.leuAte,ativa=leitura.ativa,invertida=leitura.inverter,papelClaro=leitura.papel==='light',larga=leitura.largura,zoom=leitura.zoom||1,emTexto=leitura.texto===true;
   registrarLivroAberto({id,titulo:indice.titulo,pagina});
   const quiz=montarQuizSecao({id,leitor:c.pe,signal,atualizar:barra,
    avancar:()=>{quiz.fechar();c.vista.focus();revelar();},
@@ -196,7 +196,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    const ponto=pontoExibido(pagina,passo);
    if(passo>0)leuAte=core.avancar({$:'Ponto',...leuAte},{$:'Ponto',...ponto});
    tutor.local(leuAte.pagina);
-   void window.desk.livrosSalvarLeitura(id,{...ponto,ativa,inverter:invertida,largura:larga,zoom,texto:emTexto}).catch(()=>{if(!signal.aborted)erro();});
+   void window.desk.livrosSalvarLeitura(id,{...ponto,ativa,inverter:invertida,...(papelClaro?{papel:'light'}:{}),largura:larga,zoom,texto:emTexto}).catch(()=>{if(!signal.aborted)erro();});
   }
   const atual=()=>secoes.findLastIndex(secao=>secao.pagina<=pagina);
   const nome=secao=>secao.titulo||t('livros.inicio');
@@ -237,8 +237,8 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    c.anterior.disabled=pagina<=1;c.seguinte.disabled=pagina>=indice.paginas;
    c.ativa.checked=ativa;
    c.leitor.classList.toggle('leitura-livre',!ativa);
-   c.leitor.classList.toggle('pagina-invertida',invertida);
-   c.inverter.setAttribute('aria-pressed',String(invertida));
+   c.leitor.classList.toggle('pagina-invertida',!papelClaro);
+   c.inverter.setAttribute('aria-pressed',String(!papelClaro));
    c.leitor.classList.toggle('pagina-larga',larga&&!emTexto);
    c.leitor.classList.toggle('modo-texto',emTexto);
    c.comoTexto.setAttribute('aria-pressed',String(emTexto));
@@ -417,7 +417,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    else{quiz.fechar();prova.fechar();}
    ativa=c.ativa.checked;pintar();ancorar();marcarVisivel();salvar();
   };
-  c.inverter.onclick=()=>{pop(null);c.mais.focus();invertida=!invertida;pintar();salvar();};
+  c.inverter.onclick=()=>{pop(null);c.mais.focus();papelClaro=!papelClaro;invertida=!papelClaro;pintar();salvar();};
   // A página é redesenhada na nova escala: o texto miúdo de um artigo em duas colunas fica nítido.
   /* Iguala ao texto/inverter: o estado pinta na hora do clique; o `navegar`
      redesenha a página na escala nova quando o render termina. Sem o

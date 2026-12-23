@@ -322,6 +322,9 @@ law review_grades_row_buttons:
 law review_grade_button_result:
   {V.attrGet(V.attrsOf(kidAt(V.kidsOf(gradeRowAll()), 2n)), "data-result") == Some{"bom"} : Maybe<&2, String>}
 
+law review_grade_button_key:
+  {V.attrGet(V.attrsOf(kidAt(V.kidsOf(gradeRowAll()), 2n)), "data-key") == Some{"3"} : Maybe<&2, String>}
+
 law review_grade_button_id:
   {V.attrGet(V.attrsOf(first(V.kidsOf(gradeRowAll()))), "data-id") == Some{"b2"} : Maybe<&2, String>}
 

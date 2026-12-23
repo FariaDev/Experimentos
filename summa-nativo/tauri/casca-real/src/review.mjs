@@ -3,6 +3,7 @@ import {$,S,toast,markCourseTab,updateContextSummary,supportsCapability} from '.
 import {build,renderChildren} from './view-host.mjs';
 import {renderReview} from './review-dialog.mjs';
 import {selectErrorKind} from './review-kind-chips.mjs';
+import {gradeForKey} from './review-keys.mjs';
 import {createReviewGrading} from './review-grading.mjs';
 import {openRef} from './nav-loader.mjs';
 import {showUndoNotice,cancelUndoNotice} from './undo-deletion.mjs';
@@ -494,6 +495,12 @@ function delegate(container){
 
 delegate($('#review-view'));
 delegate($('#review-bar'));
+document.addEventListener('keydown',event=>{
+ const grade=S.reviewActive?gradeForKey(event,$('#review-view')):null;
+ if(!grade)return;
+ event.preventDefault();
+ grade.click();
+});
 
 /* Trocar de matéria/conversa desativa o aviso de Desfazer: o token vale no
    escopo de onde o item saiu. A troca também é barrada pelo host, e os dados de

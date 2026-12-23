@@ -63,8 +63,11 @@ button.model-connect.model-connect{width:auto;height:auto;padding:0;border:0;bac
 .model-row[aria-selected="true"]{background:var(--selected)}
 .model-row[aria-selected="true"] .model-row-name{font-weight:600}
 .model-row-meta{display:flex;min-width:0;font-size:var(--fs-sm);line-height:16px;color:var(--muted)}
-/* Até duas linhas: numa só, o fim cortava o preço e a política de dados. */
-.model-row-note{min-width:0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.model-row-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A política de dados do grátis não se corta: em coluna estreita, quebra. */
+.model-row[data-free] .model-row-note{white-space:normal;overflow-wrap:anywhere}
+.model-row-vision{display:inline-flex;flex:none;color:var(--muted)}
+.model-row-vision .icon{width:16px;height:16px}
 .model-row-check{order:3;display:none;flex:none}
 .model-row-check .icon{width:18px;height:18px}
 .model-row[aria-selected="true"] .model-row-check{display:inline-flex}
@@ -119,7 +122,6 @@ button.model-connect.model-connect{width:auto;height:auto;padding:0;border:0;bac
 
 /* ---------- tutor do livro e conversa à parte (#548) ---------- */
 /* O mesmo popover, ancorado acima do nome do modelo: a lista cede altura para
-   caber na coluna, e a nota quebra em quantas linhas precisar (#796). */
+   caber na coluna (#796). */
 .chat-pop.model-pop[data-variant="footer"]{position:absolute;top:auto;right:var(--space-1);bottom:calc(100% + var(--space-1));left:auto;z-index:12;width:min(330px,calc(100% - var(--space-2)));max-width:none}
 .chat-pop.model-pop[data-variant="footer"] .model-list{max-height:min(320px,40vh)}
-.chat-pop.model-pop[data-variant="footer"] .model-row-note{display:block;white-space:normal;-webkit-line-clamp:none}

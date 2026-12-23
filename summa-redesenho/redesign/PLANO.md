@@ -136,6 +136,7 @@ Escrito antes do código, em 2026-12-22. **Nenhum dado salvo se perde.**
 - **`pdfs` cresce, não muda de forma.** Os lugares 0 e 1 continuam sendo os dois leitores; as outras abas de PDF vêm depois, no mesmo formato e com a posição delas. O corte passa de 2 para 40. Assim os quatro lugares e a permissão do Rust já valem para as abas novas.
 - **Campo novo `tabs`**, ao lado de `pdfs`: `{order, active, beside}`. `order` é a ordem da tira (`pdf:<caminho>`, `review`, `geogebra`, `/livros`, `plan`, `settings`), `active` é a aba aberta e `beside` diz se há duas lado a lado.
 - **Campo novo `pdfPapers`**, ao lado de `pdfRotations`: `{caminho: "dark" | "light"}`, só para quem escolheu. É da fatia 6.
+- **Campo novo `papel` na `leitura.json` de cada livro**: só `"light"`, para quem pediu a página branca no tema escuro. Sem ele, a página segue o tema, como no PDF. `inverter`, da 1.5.3, continua gravado e lido por ela; nada se converte nem se apaga.
 - São dois leitores de verdade, reaproveitados. A aba fora de vista guarda página, zoom, giro e rolagem e solta os desenhos da página.
 - `active` numa ferramenta volta no último PDF ao reabrir o app: abrir o GeoGebra sozinho no começo pesaria.
 

@@ -53,7 +53,9 @@ const handlers=()=>({
    primeira abertura (#64) a caixa fica atrás da tela cheia, `inert`. */
 function paintComposerHint(){
  const prompt=composerField();if(!prompt)return;
- const hint=text(tutorStateCore.composerHint(String(S.link?.state||'')));
+ /* Livre vazia: a caixa é a tela, e a chamada diz o que cabe nela. */
+ const state=String(S.link?.state||''),blank=document.body.classList.contains('free-blank')&&!$('#messages>.message')&&!['connecting','error'].includes(state);
+ const hint=blank?t('free.empty.hint'):text(tutorStateCore.composerHint(state));
  if(prompt.placeholder!==hint)prompt.placeholder=hint;
 }
 
@@ -126,6 +128,10 @@ export function initTutorState(hooks){
  host={...host,...hooks};
  window.addEventListener('desk-tutor-link',paintTutorState);
  window.addEventListener('desk-resume-changed',paintTutorState);
+ window.addEventListener('desk-free-blank',paintComposerHint);
+ /* A primeira mensagem da Livre troca a chamada pela de sempre. */
+ const messages=$('#messages');
+ if(messages)new MutationObserver(paintComposerHint).observe(messages,{childList:true});
  window.addEventListener(LANGUAGE_EVENT,paintTutorState);
  /* Janela menor ou calculadora aberta mudam a altura da coluna sem repintar o
     bloco: o observador o mantém acima da caixa de mensagem. */

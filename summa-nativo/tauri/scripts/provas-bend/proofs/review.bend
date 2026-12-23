@@ -171,6 +171,9 @@ def Laws.review_grades_row_buttons():
 def Laws.review_grade_button_result():
   {==}
 
+def Laws.review_grade_button_key():
+  {==}
+
 def Laws.review_grade_button_id():
   {==}
 

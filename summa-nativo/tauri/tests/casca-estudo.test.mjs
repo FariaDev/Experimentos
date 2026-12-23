@@ -410,6 +410,18 @@ test('livros: salvar além do ponto avança; só zoom, inverter, largura ou text
   assert.deepEqual(gravado.leuAte, {pagina: 9, passo: 2});
 });
 
+test('livros: a página branca no escuro é a única exceção guardada, e some quando a pessoa volta', async () => {
+  const mundo = criarMundo();
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  const abrir = async () => (await livros.metodos.livrosAbrir(resumo.id)).leitura;
+  assert.equal('papel' in (await abrir()), false);
+  await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 2, inverter: false, papel: 'light'});
+  assert.equal((await abrir()).papel, 'light');
+  await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 2, inverter: true, papel: 'qualquer'});
+  assert.equal('papel' in (await abrir()), false);
+  assert.equal(lerLeituraJsonBruta(mundo, resumo.id).inverter, true, 'a 1.5.3 continua lendo o campo dela');
+});
+
 test('livros: leitura.json gravado pela 1.5.3 é lido sem perda e o salvar conserva o ponto', async () => {
   const mundo = criarMundo();
   const {livros, resumo} = await livrosComLivroDeTeste(mundo);
@@ -1014,6 +1026,24 @@ test('estatísticas: escrita ainda >4MiB após prompts corta seen/seenStable ao 
   /* 8000 + marca do prompt novo cortam em 8000 (sai o 1º), depois na metade. */
   assert.equal(gravado.meta.seenStable.length, 4000);
   assert.equal(gravado.meta.seenStable[0], marca(4001));
+});
+
+test('revisão: seis Errei com um tipo dominante viram o padrão da matéria; empate ou poucos, não', async () => {
+  const estudo = criarMetodosEstudo(depsEstudo(criarMundo()));
+  const errar = async (/** @type {number} */ n, /** @type {string} */ kind) => {
+    await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'add', item: {question: `Questão ${n}`, attempt: '', solution: '', difficulty: '', ref: {name: 'livro.pdf', page: n, path: '/iso/livro.pdf'}}});
+    const item = (await estudo.metodos.studyReviewToday()).all.find((/** @type {any} */ one) => one.question === `Questão ${n}`);
+    const nota = await estudo.metodos.studyReviewGrade({id: item.id, result: 'errei'});
+    await estudo.metodos.studyReviewKind({id: item.id, at: nota.item.history[0].at, kind});
+  };
+  for (const [n, kind] of /** @type {[number, string][]} */ ([[1, 'concept'], [2, 'concept'], [3, 'concept'], [4, 'reading'], [5, 'reading']])) await errar(n, kind);
+  assert.equal((await estudo.metodos.studyReviewToday()).errorPattern, null);
+  await errar(6, 'reading');
+  assert.equal((await estudo.metodos.studyReviewToday()).errorPattern, null, 'empate');
+  await errar(7, 'concept');
+  const {errorPattern: padrao} = await estudo.metodos.studyReviewToday();
+  assert.deepEqual([padrao.kind, padrao.count, padrao.total], ['concept', 4, 7]);
+  assert.match(padrao.text, /review\.pattern/);
 });
 
 test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário segura (held)', async () => {

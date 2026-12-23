@@ -12,8 +12,11 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | --- | --- | --- |
 | Seletor de modelo (tutor) | `Mesa10`, `menu=mo` | ok: `modelo-lista`, `modelo-busca`, `modelo-busca-vazia`, `modelo-esforco-lista`, `modelo-esforco-segmentos` |
 | Seletor de modelo (Livros) | `Mesa10`, `menu=mo` | ver |
-| Aviso de prova (`context.exam*`), acima da passividade | linha acima da caixa | ver |
-| Padrão de erro no Caderno (`review.pattern`), em "Todos" | uma linha neutra | ver |
+| Aviso de prova (`context.exam*`), acima da passividade | linha acima da caixa | ok: `prova-aviso` |
+| Padrão de erro no Caderno (`review.pattern`), em "Todos" | uma linha neutra | ok: `caderno-padrao`; o porte nunca calculava o padrão |
+| Livre vazia e com a peça em aba | `Mesa13`, `lvo="d"` | ok: `livre-vazia`, `livre-quadro` |
+| Notas do Caderno, com as teclas 1 a 4 | `Mesa13`, `nto="a"` | ok: `caderno-nota` |
+| Página do livro no escuro | nº 31 | ok: `livros-livro` |
 | "Pensando" | `Movimento12` | ok: `pensando` |
 | Foto pelo celular | `Mesa10`, `dlg=foto` | ok: `foto-celular` |
 

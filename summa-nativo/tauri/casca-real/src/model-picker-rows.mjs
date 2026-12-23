@@ -5,9 +5,9 @@ import {contextSize} from './model-picker.mjs';
 import {format as formatCombo} from './keys.mjs';
 
 /* Os nós da lista do seletor de modelo (#59): grupos, subgrupos por fabricante
-   e linhas. A linha tem o nome e, embaixo, só o que ajuda a escolher: de quem é
-   (nos grupos mistos, onde o título não diz), se é grátis e com qual política de
-   dados, se lê imagem e quanto custa. Contexto e raciocínio ficam na dica. */
+   e linhas. A linha tem o nome e, embaixo, uma coisa só: de quem é (nos grupos
+   mistos, onde o título não diz) e quanto custa; no grátis, a política de dados
+   no lugar do preço. Ler imagem é um sinal à direita, e o resto fica na dica. */
 
 /** @typedef {import('./model-picker.mjs').PickerItem} PickerItem */
 /** @typedef {import('./model-picker.mjs').PickerGroup} PickerGroup */
@@ -91,7 +91,7 @@ export function itemRow(item, context, at) {
   if (item.free) row.dataset.free = '1';
   if (item.zenPaid) row.dataset.zenPaid = '1';
   const helps = helpTexts(item, notes);
-  const meta = metaOf(context.kind === 'provider' ? helps : [item.providerName, ...helps]);
+  const meta = metaOf(lineTexts(item, notes, context.kind !== 'provider'));
   /* A dica completa a linha: o nome inteiro, se saiu encurtado, e os outros fatos. */
   const tip = [context.short ? item.name : '', [...helps, ...moreTexts(item.facts)].join(' · ')].filter(Boolean).join('\n');
   if (tip) row.title = tip;
@@ -109,7 +109,14 @@ export function itemRow(item, context, at) {
      modelo das sessões novas mora no rodapé (`model-picker-view`), para o
      modelo em uso, e o selo "Padrão" continua no nome. */
   const star = starOf(item.favorite, row.id);
-  row.setAttribute('aria-describedby', star.id);
+  meta.id = `${row.id}-meta`;
+  const described = [meta.id];
+  if (item.facts.vision) {
+    const vision = visionOf(row.id);
+    row.append(vision);
+    described.push(vision.id);
+  }
+  row.setAttribute('aria-describedby', [...described, star.id].join(' '));
   row.append(star);
   return row;
 }
@@ -141,7 +148,28 @@ function money(value, symbol) {
   return MONEY.get(key).format(value);
 }
 
-/** O que ajuda a escolher. @param {PickerItem} item @param {string[]} notes @returns {string[]} */
+/** A linha embaixo do nome. @param {PickerItem} item @param {string[]} notes @param {boolean} named diz de quem é @returns {string[]} */
+function lineTexts(item, notes, named) {
+  if (item.free) return [t('modelPicker.meta.free'), ...notes];
+  const {price} = item.facts;
+  const cost = price ? [`${money(price.input, true)}/${money(price.output, false)}`] : notes;
+  return [named ? item.providerName : '', ...cost].filter(Boolean);
+}
+
+/** O sinal de que o modelo lê imagem. @param {string} rowId */
+function visionOf(rowId) {
+  const vision = document.createElement('span');
+  const label = t('modelPicker.meta.vision');
+  vision.className = 'model-row-vision';
+  vision.id = `${rowId}-vision`;
+  vision.setAttribute('role', 'img');
+  vision.setAttribute('aria-label', label);
+  vision.title = label.charAt(0).toLocaleUpperCase(currentLanguage()) + label.slice(1);
+  vision.innerHTML = VISION_ICON();
+  return vision;
+}
+
+/** Tudo o que ajuda a escolher, para a dica. @param {PickerItem} item @param {string[]} notes @returns {string[]} */
 function helpTexts(item, notes) {
   const {vision, price} = item.facts;
   return [
@@ -180,9 +208,10 @@ function starOf(on, rowId) {
 }
 
 /* O SVG da estrela e do check se repetem em cada linha: monta uma vez. */
-let starSvg = '', checkSvg = '';
+let starSvg = '', checkSvg = '', visionSvg = '';
 const STAR_ICON = () => (starSvg ||= icon('star'));
 const CHECK_ICON = () => (checkSvg ||= icon('check'));
+const VISION_ICON = () => (visionSvg ||= icon('image'));
 
 /** @param {string} id @param {string} name */
 function baseRow(id, name) {

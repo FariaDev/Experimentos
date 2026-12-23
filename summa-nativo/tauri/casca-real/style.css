@@ -131,7 +131,7 @@
     de mensagem; --r-round é círculo ou pílula. As folhas não escrevem px. */
  --r-mark:3px;--r-xs:6px;--r-inner:8px;--r-sm:10px;--r-seg:11px;--r-md:12px;--r-lg:14px;--r-card:16px;--r-dialog:20px;--r-xl:22px;--r-toast:24px;--r-round:999px;
  /* Tipografia: nenhum texto abaixo de 13px. */
- --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-2xl:20px;--fs-3xl:22px;--fs-title:26px;--fs-display:30px;--fs-hero:32px;--fs-clock:40px;
+ --fs-2xs:13px;--fs-xs:13px;--fs-sm:13px;--fs-md:14px;--fs-lg:14px;--fs-xl:15px;--fs-field:17px;--fs-2xl:20px;--fs-3xl:22px;--fs-title:26px;--fs-display:30px;--fs-hero:32px;--fs-clock:40px;
  /* Espaçamento (ritmo de 2px; a escala de 4 a 24 cobre o dia a dia) */
  --space-hairline:1px;--space-0:2px;--space-1:4px;--space-2:6px;--space-3:8px;--space-4:10px;--space-5:12px;--space-6:16px;--space-7:24px;
  /* Interruptor: 34×20 com contorno de 1,5px e bolinha de 11px a 3px da borda. */
@@ -167,7 +167,6 @@
  --pdf-dark-filter:invert(1) hue-rotate(180deg);
  --pdf-dark-paper:#212121;--pdf-line:0 -4px 0 -3px #dcdcdc;--pdf-dark-line:0 -4px 0 -3px #343434;
  --livros-papel:#fff;
- --livros-papel-invertido:#000;
  --side-w:232px;--chat:432px;--calc:220px;--header:44px;--bar:40px;--ctl:32px;--field:42px;--control-md:40px;--pad:12px;
  --strip:34px;
  --bar-y:calc((var(--bar) - var(--ctl)) / 2);--bar-end:calc(var(--pad) - (var(--ctl) - 16px) / 2);

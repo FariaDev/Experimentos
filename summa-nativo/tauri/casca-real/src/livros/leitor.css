@@ -115,12 +115,16 @@
 .livros-toc-linha{border:0;border-radius:var(--r-sm);background:none;box-shadow:none;font-weight:400;white-space:normal}
 .livros-toc-linha:hover{background:var(--hover)}
 .livros-toc-marca{color:var(--muted);font-size:var(--fs-sm)}
-:root[data-theme="dark"] .pagina-invertida canvas{filter:invert(1) hue-rotate(180deg)}
-:root[data-theme="dark"] .pagina-invertida .livros-velo{background:var(--livros-papel-invertido)}
+/* No escuro, a página do livro segue o PDF da tela principal: mesmo papel e
+   mesmo filtro (Inverter ou Suave). */
+:root[data-theme="dark"] .pagina-invertida .livros-folha{background:var(--pdf-dark-paper);isolation:isolate}
+:root[data-theme="dark"] .pagina-invertida canvas{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}
+:root[data-theme="dark"] .pagina-invertida .livros-velo{background:var(--pdf-dark-paper)}
 :root[data-theme="dark"] .pagina-invertida .livros-passo-atual{background:var(--subject)}
 @media(prefers-color-scheme:dark){
- :root:not([data-theme]) .pagina-invertida canvas{filter:invert(1) hue-rotate(180deg)}
- :root:not([data-theme]) .pagina-invertida .livros-velo{background:var(--livros-papel-invertido)}
+ :root:not([data-theme]) .pagina-invertida .livros-folha{background:var(--pdf-dark-paper);isolation:isolate}
+ :root:not([data-theme]) .pagina-invertida canvas{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}
+ :root:not([data-theme]) .pagina-invertida .livros-velo{background:var(--pdf-dark-paper)}
  :root:not([data-theme]) .pagina-invertida .livros-passo-atual{background:var(--subject)}
 }
 /* Modo texto (rodada 4, protótipo): a página vira texto corrido em STIX, na
