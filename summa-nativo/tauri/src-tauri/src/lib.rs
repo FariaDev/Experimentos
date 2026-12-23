@@ -62,6 +62,7 @@ mod zipmin;
 mod livre;
 mod menu;
 mod material_pdf;
+mod medicao;
 mod mesa;
 mod mesa_mcp;
 mod midia;
@@ -2739,6 +2740,7 @@ pub fn run() {
                 menu::instalar_atalhos_gtk(app.handle());
             }
             aparencia::aplicar_no_boot(app.handle());
+            medicao::ligar(app.handle());
             Ok(())
         })
         .invoke_handler(boot_recusado::com_guarda(tauri::generate_handler![

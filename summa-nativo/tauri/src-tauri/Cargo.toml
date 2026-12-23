@@ -36,6 +36,10 @@ prova-sondas = ["prova-relogio"]
 prova-boot = []
 prova-dispositivo = ["prova-phone"]
 
+# Canal de medição de desempenho (`medicao.rs`), com o isolamento e o tutor
+# de mentira das outras costuras. Nunca vai no build entregue.
+prova-medicao = ["prova-harness"]
+
 # Meta-feature operacional dos harnesses ponta-a-ponta.
 prova-harness = [
   "prova-dialogos",
