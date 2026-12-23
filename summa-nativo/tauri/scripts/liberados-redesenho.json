@@ -251,6 +251,7 @@
    "backup-panel.mjs",
    "chat/chat-assets.mjs",
    "focus-ring.mjs",
+   "pdf/pdf-page-hold.mjs",
    "settings/display-path.mjs",
    "tooltip.mjs"
   ],

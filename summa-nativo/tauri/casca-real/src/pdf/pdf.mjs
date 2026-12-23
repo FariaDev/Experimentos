@@ -12,6 +12,7 @@ import pdfPage from '../generated/pdfpageview.core.js';
 import {panelShellNode,printedRowNode,dropHintNode,viewportNode,dividerNode,rotateBtnNode,optionNodes,pageAria,pdfFailKind,markText,rotateToast,printedStatusText,printedCurrentText,printedOwnHint,printedOffsetTitle,printedInvalidText,printedFoundText,printedNotFoundText,printedBadOffsetText,printedNoApiHint,printedSavedOffsetText,dropInvalidText,dropUnavailableText,dropOpenedText,pdfFailText,prepareFailText,renderFailText} from './pdf-page-view.mjs';
 import readerSheet from '../generated/readersheet.core.js';
 import {applyIcons,build,renderInto,renderChildren} from '../view-host.mjs';
+import {holdVisiblePages,showHeldPages} from './pdf-page-hold.mjs';
 import {navBack,fillPageMenu,fillMarksMenu,markPage,markPageNamed} from '../nav-loader.mjs';
 import {openPdfNotes} from './pdf-notes-loader.mjs';
 import {menuStep} from '../menu-roving.mjs';
@@ -683,7 +684,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   try{const first=firstPaintPages(this.page,doc.numPages);for(const n of first){await layout.measure(n);if(seq!==this._renderSeq||doc!==this.doc)return;}
    const estimate=layout.viewportOf(first[0]);if(!estimate)return;
    const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
-   if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
+   /* Mesmo documento e mesma volta: a folha à vista espera a nova no lugar dela. */const held=frame&&prevLayout?.doc===doc&&this._heldRotation===this.rotation?holdVisiblePages(box,this.pageEls):new Map();this._heldRotation=this.rotation;if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];showHeldPages(this.pageEls,held);for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
    this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
    this.updatePageUI();tempoMark('summa:pdf-layout');this._shown=true;this.renderVisible();requestAnimationFrame(()=>{this._layingOut=false;this.updateCurrentPage();});
    fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});

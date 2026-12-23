@@ -155,7 +155,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 .pdf-page::before{content:attr(data-page);position:absolute;right:var(--space-2);bottom:var(--space-1);font-size:var(--fs-2xs);color:var(--muted)}
 .pdf-page:not([data-rendered]){overflow:hidden}
 /* Só a página sendo desenhada brilha: as à espera fora da vista animavam sem parar e gastavam CPU com a Mesa parada. */
-.pdf-page[data-rendering]:not([data-rendered])::after{
+.pdf-page[data-rendering]:not([data-rendered],:has(>canvas))::after{
  content:"";position:absolute;inset:0;
  background:linear-gradient(100deg,transparent 30%,var(--border-strong) 50%,transparent 70%);
  transform:translateX(-100%);animation:pdf-shimmer var(--t-loop) var(--ease-move) infinite;
