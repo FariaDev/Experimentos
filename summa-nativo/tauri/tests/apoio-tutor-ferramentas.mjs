@@ -161,7 +161,9 @@ export async function chamar(/** @type {string} */ pasta, /** @type {string} */ 
   const r = await falarComMcp(pasta, 'tools/call', {name, arguments: args});
   return {texto: (r?.content || []).filter((/** @type {any} */ c) => c.type === 'text').map((/** @type {any} */ c) => c.text).join('\n'), erro: r?.isError === true};
 }
-export const ferramentas = async (/** @type {string} */ pasta) => (await falarComMcp(pasta, 'tools/list', {})).tools.map((/** @type {any} */ t) => t.name);
+/** O catálogo que o tutor daquela pasta recebe. @returns {Promise<any[]>} */
+export const catalogo = async (/** @type {string} */ pasta) => (await falarComMcp(pasta, 'tools/list', {})).tools;
+export const ferramentas = async (/** @type {string} */ pasta) => (await catalogo(pasta)).map((t) => t.name);
 
 /* ---- o "Rust" ---- */
 const statDe = (/** @type {string} */ caminho) => (pdfs.has(caminho) ? {ehArquivo: true, tamanho: 10, mtimeMs: 1} : null);

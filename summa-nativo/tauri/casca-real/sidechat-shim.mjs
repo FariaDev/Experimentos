@@ -324,7 +324,7 @@ export function criarLateral(deps) {
     const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos() : {};
     const base = await montarInstrucoesTutor({
       ...(fatos && typeof fatos === 'object' ? fatos : {}),
-      invoke: deps.invoke, sidechat: true, transcript: '',
+      invoke: deps.invoke, sidechat: true, livro: Boolean(deps.livro), transcript: '',
     });
     const idiomaNota = typeof deps.idiomaTutor === 'function' ? deps.idiomaTutor() : idioma();
     return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelPorLateral.has(descritor.id), idioma: idiomaNota});
