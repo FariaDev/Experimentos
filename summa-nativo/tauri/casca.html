@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg=' 'wasm-unsafe-eval' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg=' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ=' 'wasm-unsafe-eval' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ=' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -34722,6 +34722,52 @@ function materializarMensagensProximas(documento, janela = documento?.defaultVie
   return {adicionadas: adicionar.length, removidas: remover.length};
 }
 
+/** Mensagens medidas por vez e tempo sem rolar antes de medir. */
+const LOTE_AQUECIMENTO = 12;
+const CALMA_AQUECIMENTO_MS = 400;
+
+/** Largura da coluna em que a altura real de cada mensagem já foi vista. @type {WeakMap<object, number>} */
+const alturasVistas = new WeakMap();
+
+/**
+ * Com a conversa parada, monta por um quadro as mensagens que ninguém viu
+ * ainda, do fim para o começo: o WebKit passa a lembrar a altura real delas
+ * (`contain-intrinsic-size:auto`), e a primeira subida deixa de trocar 160px
+ * pela altura real no meio da rolagem. O que está na tela não sai do lugar: a
+ * diferença volta ao `scrollTop` antes da pintura. Casca do histórico longo
+ * (`data-lazy-shell`) fica de fora, porque ainda vai mudar de altura; quem
+ * tira a classe das distantes é a materialização, no quadro seguinte.
+ * @param {any} documento
+ * @returns {number} quantas mensagens entraram neste lote (0: nada a fazer)
+ */
+function aquecerAlturasDasMensagens(documento) {
+  const lista = documento?.querySelector ? documento.querySelector('#messages') : null;
+  const largura = Number(lista?.clientWidth) || 0;
+  if (!lista || !(largura > 0) || !(Number(lista.clientHeight) > 0)) return 0;
+  const lote = [];
+  const alvos = listarMensagensAlvo(lista);
+  for (let i = alvos.length - 1; i >= 0 && lote.length < LOTE_AQUECIMENTO; i -= 1) {
+    const el = alvos[i];
+    if (alturasVistas.get(el) !== largura && !el.hasAttribute('data-lazy-shell')) lote.push(el);
+  }
+  if (lote.length === 0) return 0;
+  // No modo rolagem (`body.chat-scroll`), quem rola é `#chat`.
+  const chat = documento.querySelector('#chat');
+  const rolador = chat && chat.scrollHeight > chat.clientHeight + 1 ? chat : lista;
+  const noFim = rolador.scrollHeight - rolador.scrollTop - rolador.clientHeight <= 2;
+  const topoVista = rolador.getBoundingClientRect().top;
+  const ancora = Array.from(lista.children).find((/** @type {any} */ el) => el.getBoundingClientRect().top >= topoVista) || lista.lastElementChild;
+  const antes = ancora.getBoundingClientRect().top;
+  for (const el of lote) {
+    el.classList.add(CLASSE_MENSAGEM_MATERIALIZADA);
+    alturasVistas.set(el, largura);
+  }
+  const desvio = ancora.getBoundingClientRect().top - antes;
+  if (noFim) rolador.scrollTop = rolador.scrollHeight;
+  else if (Math.abs(desvio) > 0.5 && rolador.scrollTop > 0) rolador.scrollTop += desvio;
+  return lote.length;
+}
+
 /**
  * Instala (uma vez por documento) o `MutationObserver` em `#messages`
  * (`childList: true`), listeners passivos de `scroll` em `#messages` (e `#chat`
@@ -34747,33 +34793,57 @@ function instalarCicloMaterializacaoMensagens(documento) {
     if (typeof janela.requestAnimationFrame === 'function') quadro = janela.requestAnimationFrame(rodar);
     else rodar();
   };
+  /** @type {any} */
+  let espera = null;
+  /* A rolagem que o próprio aquecimento fez para segurar a leitura. */
+  let topoNosso = '';
+  const topoAgora = () => `${lista.scrollTop}/${chat?.scrollTop}`;
+  const aquecer = () => {
+    espera = null;
+    if (typeof janela.requestAnimationFrame !== 'function') return;
+    janela.requestAnimationFrame(() => {
+      if (espera !== null || !documento.__shimMensagensRolagemCiclo) return;
+      try { if (aquecerAlturasDasMensagens(documento) > 0) { topoNosso = topoAgora(); agendar(); espera = janela.setTimeout(aquecer, 40); } } catch { /* fica a altura reservada */ }
+    });
+  };
+  /* Qualquer rolagem, mensagem nova ou mudança de tamanho recomeça a espera. */
+  const aquecerDepois = () => {
+    if (typeof janela.setTimeout !== 'function') return;
+    if (espera !== null) janela.clearTimeout(espera);
+    espera = janela.setTimeout(aquecer, CALMA_AQUECIMENTO_MS);
+  };
+  const aoMudar = () => { agendar(); aquecerDepois(); };
+  const aoRolar = () => { if (topoAgora() === topoNosso) agendar(); else aoMudar(); };
   const Observador = janela.MutationObserver || globalThis.MutationObserver;
   /** @type {MutationObserver|null} */
   let observador = null;
   if (typeof Observador === 'function') {
-    observador = new Observador(agendar);
+    observador = new Observador(aoMudar);
     // Só `childList`: não observar `class` evita loop ao alternar a própria classe.
     observador.observe(lista, {childList: true});
   }
-  lista.addEventListener('scroll', agendar, {passive: true});
+  lista.addEventListener('scroll', aoRolar, {passive: true});
   if (chat && chat !== lista && typeof chat.addEventListener === 'function') {
-    chat.addEventListener('scroll', agendar, {passive: true});
+    chat.addEventListener('scroll', aoRolar, {passive: true});
   }
-  if (typeof janela.addEventListener === 'function') janela.addEventListener('resize', agendar);
+  if (typeof janela.addEventListener === 'function') janela.addEventListener('resize', aoMudar);
   const desconectar = () => {
     if (observador) observador.disconnect();
-    lista.removeEventListener('scroll', agendar);
+    lista.removeEventListener('scroll', aoRolar);
     if (chat && chat !== lista && typeof chat.removeEventListener === 'function') {
-      chat.removeEventListener('scroll', agendar);
+      chat.removeEventListener('scroll', aoRolar);
     }
-    if (typeof janela.removeEventListener === 'function') janela.removeEventListener('resize', agendar);
+    if (typeof janela.removeEventListener === 'function') janela.removeEventListener('resize', aoMudar);
     if (quadro !== null && typeof janela.cancelAnimationFrame === 'function') janela.cancelAnimationFrame(quadro);
+    if (espera !== null) janela.clearTimeout(espera);
+    espera = null;
     quadro = null;
     agendado = false;
     documento.__shimMensagensRolagemCiclo = null;
   };
   documento.__shimMensagensRolagemCiclo = {executar, desconectar};
   executar();
+  aquecerDepois();
 }
 
 /**

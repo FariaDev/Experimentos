@@ -336,3 +336,68 @@ test('fiação: shim-boot, gerar-shim-casca e casca.html incluem o helper sem de
   assert.ok(!casca.includes('#messages>.message:not(:last-child){content-visibility:visible'),
     'casca.html não desliga content-visibility:auto globalmente');
 });
+
+/* Lista com altura de verdade: fora da vista a mensagem ocupa 160px, ou a
+   última altura vista montada, como o `contain-intrinsic-size:auto` faz. */
+function listaComAlturas(/** @type {number[]} */ reais, alturaVista = 400) {
+  let topo = 0;
+  /** @type {any[]} */
+  const filhos = [];
+  const altura = (/** @type {any} */ el) => (el === filhos.at(-1) || el.classes.has(msgs.CLASSE_MENSAGEM_MATERIALIZADA)
+    ? el.real : el.lembrada ?? 160);
+  const total = () => filhos.reduce((soma, el) => soma + altura(el), 0);
+  /** @type {any} */
+  const lista = {
+    clientWidth: 390, clientHeight: alturaVista, children: filhos,
+    get lastElementChild() { return filhos.at(-1); },
+    get scrollHeight() { return total(); },
+    get scrollTop() { return topo; },
+    set scrollTop(novo) { topo = Math.max(0, Math.min(novo, total() - alturaVista)); },
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 390, height: alturaVista}),
+  };
+  for (const real of reais) {
+    /** @type {any} */
+    const el = criarNoMensagem({left: 0, top: 0, width: 390, height: 0});
+    el.real = real;
+    el.casca = false;
+    el.hasAttribute = () => el.casca;
+    el.getBoundingClientRect = () => {
+      const y = filhos.slice(0, filhos.indexOf(el)).reduce((soma, outro) => soma + altura(outro), 0) - topo;
+      return {left: 0, top: y, width: 390, height: altura(el), bottom: y + altura(el)};
+    };
+    filhos.push(el);
+  }
+  /* Um quadro pintado: guarda a altura real das montadas e tira a classe. */
+  const pintar = () => { for (const el of filhos) if (el.classes.delete(msgs.CLASSE_MENSAGEM_MATERIALIZADA)) el.lembrada = el.real; };
+  const documento = {querySelector: (/** @type {string} */ s) => (s === '#messages' ? lista : null)};
+  return {lista, filhos, documento, pintar};
+}
+
+test('com a conversa parada, as alturas reais ficam conhecidas sem mover o que está na tela', () => {
+  const {lista, filhos, documento, pintar} = listaComAlturas(Array.from({length: 40}, (_v, i) => (i % 2 ? 420 : 66)));
+  lista.scrollTop = 3000;
+  const lida = filhos.find((el) => el.getBoundingClientRect().top >= 0);
+  const antes = lida.getBoundingClientRect().top;
+  let lotes = 0;
+  while (msgs.aquecerAlturasDasMensagens(documento) > 0) {
+    lotes += 1;
+    assert.ok(Math.abs(lida.getBoundingClientRect().top - antes) <= 0.5, `lote ${lotes}: a leitura andou`);
+    pintar();
+  }
+  assert.equal(lotes, Math.ceil(39 / msgs.LOTE_AQUECIMENTO));
+  for (const el of filhos.slice(0, -1)) assert.equal(el.lembrada, el.real);
+});
+
+test('quem está no fim da conversa continua no fim, e a casca do histórico longo fica de fora', () => {
+  const {lista, filhos, documento, pintar} = listaComAlturas(Array.from({length: 30}, () => 300));
+  filhos[3].casca = true;
+  lista.scrollTop = 1e9;
+  while (msgs.aquecerAlturasDasMensagens(documento) > 0) {
+    assert.equal(lista.scrollHeight - lista.scrollTop - lista.clientHeight, 0);
+    pintar();
+  }
+  assert.equal(filhos[3].lembrada, undefined);
+  assert.equal(filhos[4].lembrada, 300);
+  lista.clientWidth = 500;
+  assert.equal(msgs.aquecerAlturasDasMensagens(documento), msgs.LOTE_AQUECIMENTO, 'largura nova pede alturas novas');
+});
