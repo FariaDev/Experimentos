@@ -924,7 +924,7 @@ export function criarMetodosTutor(deps) {
     });
   }
   async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
-    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada, folgaNoEnvio: true}));
     if (notificar) avisarMcpFalho(desfecho, conversationId);
     return desfecho;
   }

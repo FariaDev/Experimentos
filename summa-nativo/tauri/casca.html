@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ=' 'wasm-unsafe-eval' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ=' 'sha256-QK0VEGdvAIw6jtUQ3GshGz5Xtt4V9c7napI0odq/wCQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4NMZIQPAyvrqEI8P1rUn5rixem7aZDC4c3dY9OBVfc=' 'wasm-unsafe-eval' 'sha256-o4NMZIQPAyvrqEI8P1rUn5rixem7aZDC4c3dY9OBVfc=' 'sha256-o4NMZIQPAyvrqEI8P1rUn5rixem7aZDC4c3dY9OBVfc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7022,20 +7022,33 @@ async function statusMcpMesaNaPasta({tutorHttp, pasta}) {
   return statusMcpMesaDoPayload(resposta?.payload);
 }
 
+/** Fim da folga ainda devida a cada pasta; quem envia espera o que faltar. @type {Map<string, number>} */
+const folgaDevida = new Map();
+
+/** @param {string} pasta @returns {Promise<void>} */
+async function esperarFolgaDevida(pasta) {
+  const falta = (folgaDevida.get(pasta) || 0) - Date.now();
+  folgaDevida.delete(pasta);
+  if (falta > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(falta, MCP_GRACE_MS)));
+}
+
 /**
  * Espera o MCP `mesa` chegar a `connected`/`ready`; `failed`/`error` e o
  * prazo devolvem o motivo. O quadro de folga depois de conectado é o mesmo
  * do `waitMesaMcp` fiel (o catálogo de ferramentas aparece depois do status).
- * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, timeoutMs?: number, pollMs?: number}} deps
+ * Com `folgaNoEnvio`, a folga fica para o `garantirMcpMesaNaPasta` de antes da
+ * pergunta: abrir a conversa não precisa do catálogo, só enviar precisa.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, timeoutMs?: number, pollMs?: number, folgaNoEnvio?: boolean}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
-async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs}) {
+async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs, folgaNoEnvio = false}) {
   const limite = Date.now() + (Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : MCP_TIMEOUT_MS);
   const pausa = Number.isFinite(Number(pollMs)) && Number(pollMs) > 0 ? Number(pollMs) : MCP_POLL_MS;
   while (Date.now() < limite) {
     const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
     if (status === 'connected' || status === 'ready') {
-      await new Promise((resolve) => setTimeout(resolve, MCP_GRACE_MS));
+      folgaDevida.set(pasta, Date.now() + MCP_GRACE_MS);
+      if (!folgaNoEnvio) await esperarFolgaDevida(pasta);
       return {connected: true};
     }
     if (status === 'failed' || status === 'error') return {connected: false, status, reason: `status ${status}`};
@@ -7050,13 +7063,13 @@ async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs}) {
  * lança (falha de MCP não derruba o estudo, como na fiel).
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
- *   replace?: boolean, livro?: string, registrarReal?: (n: string, d: unknown) => void,
+ *   replace?: boolean, livro?: string, folgaNoEnvio?: boolean, registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
 async function registrarMcpMesaNaPasta({
   invoke, tutorHttp, pasta, replace = false, livro = '',
-  registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
+  registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs, folgaNoEnvio = false,
 }) {
   try {
     /* T1/S2-H: o corpo do PUT (command/environment) nasce e trafega só no
@@ -7075,7 +7088,7 @@ async function registrarMcpMesaNaPasta({
       registrarChamada('mcpMesa', `MCP mesa não registrou na pasta da conversa: HTTP ${status}`);
       return {connected: false, status};
     }
-    const desfecho = await esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs});
+    const desfecho = await esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs, folgaNoEnvio});
     if (desfecho.connected) registrarReal('mcpMesa', 'MCP mesa registrado na pasta da conversa e conectado');
     else registrarChamada('mcpMesa', `MCP mesa não conectou na pasta da conversa: ${desfecho.reason}`);
     return desfecho;
@@ -7098,7 +7111,10 @@ async function garantirMcpMesaNaPasta(deps) {
   const {tutorHttp, pasta, registrarReal = () => {}} = deps;
   try {
     const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
-    if (status === 'connected' || status === 'ready') return {connected: true};
+    if (status === 'connected' || status === 'ready') {
+      await esperarFolgaDevida(pasta);
+      return {connected: true};
+    }
     registrarReal('mcpMesa', `MCP mesa ${status || 'sem resposta'} antes do envio; religando`);
     return await registrarMcpMesaNaPasta({...deps, replace: true});
   } catch (erro) {
@@ -32347,7 +32363,7 @@ function criarMetodosTutor(deps) {
     });
   }
   async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
-    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada, folgaNoEnvio: true}));
     if (notificar) avisarMcpFalho(desfecho, conversationId);
     return desfecho;
   }

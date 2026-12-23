@@ -134,20 +134,33 @@ export async function statusMcpMesaNaPasta({tutorHttp, pasta}) {
   return statusMcpMesaDoPayload(resposta?.payload);
 }
 
+/** Fim da folga ainda devida a cada pasta; quem envia espera o que faltar. @type {Map<string, number>} */
+const folgaDevida = new Map();
+
+/** @param {string} pasta @returns {Promise<void>} */
+async function esperarFolgaDevida(pasta) {
+  const falta = (folgaDevida.get(pasta) || 0) - Date.now();
+  folgaDevida.delete(pasta);
+  if (falta > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(falta, MCP_GRACE_MS)));
+}
+
 /**
  * Espera o MCP `mesa` chegar a `connected`/`ready`; `failed`/`error` e o
  * prazo devolvem o motivo. O quadro de folga depois de conectado é o mesmo
  * do `waitMesaMcp` fiel (o catálogo de ferramentas aparece depois do status).
- * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, timeoutMs?: number, pollMs?: number}} deps
+ * Com `folgaNoEnvio`, a folga fica para o `garantirMcpMesaNaPasta` de antes da
+ * pergunta: abrir a conversa não precisa do catálogo, só enviar precisa.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, timeoutMs?: number, pollMs?: number, folgaNoEnvio?: boolean}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
-export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs}) {
+export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs, folgaNoEnvio = false}) {
   const limite = Date.now() + (Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : MCP_TIMEOUT_MS);
   const pausa = Number.isFinite(Number(pollMs)) && Number(pollMs) > 0 ? Number(pollMs) : MCP_POLL_MS;
   while (Date.now() < limite) {
     const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
     if (status === 'connected' || status === 'ready') {
-      await new Promise((resolve) => setTimeout(resolve, MCP_GRACE_MS));
+      folgaDevida.set(pasta, Date.now() + MCP_GRACE_MS);
+      if (!folgaNoEnvio) await esperarFolgaDevida(pasta);
       return {connected: true};
     }
     if (status === 'failed' || status === 'error') return {connected: false, status, reason: `status ${status}`};
@@ -162,13 +175,13 @@ export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs
  * lança (falha de MCP não derruba o estudo, como na fiel).
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
- *   replace?: boolean, livro?: string, registrarReal?: (n: string, d: unknown) => void,
+ *   replace?: boolean, livro?: string, folgaNoEnvio?: boolean, registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
 export async function registrarMcpMesaNaPasta({
   invoke, tutorHttp, pasta, replace = false, livro = '',
-  registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs,
+  registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs, folgaNoEnvio = false,
 }) {
   try {
     /* T1/S2-H: o corpo do PUT (command/environment) nasce e trafega só no
@@ -187,7 +200,7 @@ export async function registrarMcpMesaNaPasta({
       registrarChamada('mcpMesa', `MCP mesa não registrou na pasta da conversa: HTTP ${status}`);
       return {connected: false, status};
     }
-    const desfecho = await esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs});
+    const desfecho = await esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs, folgaNoEnvio});
     if (desfecho.connected) registrarReal('mcpMesa', 'MCP mesa registrado na pasta da conversa e conectado');
     else registrarChamada('mcpMesa', `MCP mesa não conectou na pasta da conversa: ${desfecho.reason}`);
     return desfecho;
@@ -210,7 +223,10 @@ export async function garantirMcpMesaNaPasta(deps) {
   const {tutorHttp, pasta, registrarReal = () => {}} = deps;
   try {
     const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
-    if (status === 'connected' || status === 'ready') return {connected: true};
+    if (status === 'connected' || status === 'ready') {
+      await esperarFolgaDevida(pasta);
+      return {connected: true};
+    }
     registrarReal('mcpMesa', `MCP mesa ${status || 'sem resposta'} antes do envio; religando`);
     return await registrarMcpMesaNaPasta({...deps, replace: true});
   } catch (erro) {
