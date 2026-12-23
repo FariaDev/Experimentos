@@ -401,3 +401,14 @@ test('quem está no fim da conversa continua no fim, e a casca do histórico lon
   lista.clientWidth = 500;
   assert.equal(msgs.aquecerAlturasDasMensagens(documento), msgs.LOTE_AQUECIMENTO, 'largura nova pede alturas novas');
 });
+
+test('mensagem antiga que ganha a altura real no meio da rolagem não empurra a leitura', () => {
+  const {lista, filhos, documento} = listaComAlturas(Array.from({length: 60}, () => 420));
+  lista.scrollTop = 4000;
+  const lida = filhos.find((el) => el.getBoundingClientRect().top >= 0);
+  const antes = lida.getBoundingClientRect().top;
+  const {adicionadas} = msgs.materializarMensagensProximas(documento, {innerWidth: 390, innerHeight: 400});
+  assert.ok(adicionadas > 3);
+  assert.ok(filhos.indexOf(lida) > 0 && filhos.slice(0, filhos.indexOf(lida)).some((el) => el.classes.has(msgs.CLASSE_MENSAGEM_MATERIALIZADA)));
+  assert.ok(Math.abs(lida.getBoundingClientRect().top - antes) <= 0.5, 'a leitura andou');
+});

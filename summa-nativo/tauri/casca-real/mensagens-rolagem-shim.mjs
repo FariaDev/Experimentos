@@ -104,6 +104,28 @@ function listarMensagensAlvo(lista) {
 }
 
 /**
+ * Roda uma mudança de altura sem mover o que está na tela: mede a primeira
+ * mensagem que começa dentro da vista antes e depois, e devolve a diferença ao
+ * `scrollTop` antes da pintura. Quem está no fim continua no fim; no topo, o
+ * começo da conversa fica no topo. O WebKit não tem essa âncora
+ * (`overflow-anchor`), e o Chromium da 1.5.3 tem.
+ * @param {any} documento @param {any} lista @param {() => void} mudar
+ */
+function segurandoLeitura(documento, lista, mudar) {
+  // No modo rolagem (`body.chat-scroll`), quem rola é `#chat`.
+  const chat = documento.querySelector('#chat');
+  const rolador = chat && chat.scrollHeight > chat.clientHeight + 1 ? chat : lista;
+  const noFim = rolador.scrollHeight - rolador.scrollTop - rolador.clientHeight <= 2;
+  const topoVista = rolador.getBoundingClientRect().top;
+  const ancora = Array.from(lista.children).find((/** @type {any} */ el) => el.getBoundingClientRect().top >= topoVista) || lista.lastElementChild;
+  const antes = ancora.getBoundingClientRect().top;
+  mudar();
+  const desvio = ancora.getBoundingClientRect().top - antes;
+  if (noFim) rolador.scrollTop = rolador.scrollHeight;
+  else if (Math.abs(desvio) > 0.5 && rolador.scrollTop > 0) rolador.scrollTop += desvio;
+}
+
+/**
  * Calcula e aplica `.shim-msg-materializada` nas mensagens `:not(:last-child)`
  * dentro de 150% do viewport (e remove das que saíram além da histerese).
  * @param {any} documento
@@ -154,7 +176,14 @@ export function materializarMensagensProximas(documento, janela = documento?.def
     {esq, topo, largura: dir - esq, altura: base - topo},
     {largura: larguraViewport, altura: alturaViewport},
   );
-  for (const indice of adicionar) elementos[indice].classList.add(CLASSE_MENSAGEM_MATERIALIZADA);
+  const adicionarClasses = () => { for (const indice of adicionar) elementos[indice].classList.add(CLASSE_MENSAGEM_MATERIALIZADA); };
+  /* Só há o que segurar se cresce algo que começa acima da vista. No fim da
+     conversa quem segura é o próprio app, e medir ali atrasava a abertura. */
+  const rolador = chat && chat.scrollHeight > chat.clientHeight + 1 ? chat : lista;
+  const empurra = adicionar.some((indice) => mensagens[indice].topo < topo)
+    && rolador.scrollHeight - rolador.scrollTop - rolador.clientHeight > 2;
+  if (empurra) segurandoLeitura(documento, lista, adicionarClasses);
+  else adicionarClasses();
   for (const indice of remover) elementos[indice].classList.remove(CLASSE_MENSAGEM_MATERIALIZADA);
   return {adicionadas: adicionar.length, removidas: remover.length};
 }
@@ -188,20 +217,12 @@ export function aquecerAlturasDasMensagens(documento) {
     if (alturasVistas.get(el) !== largura && !el.hasAttribute('data-lazy-shell')) lote.push(el);
   }
   if (lote.length === 0) return 0;
-  // No modo rolagem (`body.chat-scroll`), quem rola é `#chat`.
-  const chat = documento.querySelector('#chat');
-  const rolador = chat && chat.scrollHeight > chat.clientHeight + 1 ? chat : lista;
-  const noFim = rolador.scrollHeight - rolador.scrollTop - rolador.clientHeight <= 2;
-  const topoVista = rolador.getBoundingClientRect().top;
-  const ancora = Array.from(lista.children).find((/** @type {any} */ el) => el.getBoundingClientRect().top >= topoVista) || lista.lastElementChild;
-  const antes = ancora.getBoundingClientRect().top;
-  for (const el of lote) {
-    el.classList.add(CLASSE_MENSAGEM_MATERIALIZADA);
-    alturasVistas.set(el, largura);
-  }
-  const desvio = ancora.getBoundingClientRect().top - antes;
-  if (noFim) rolador.scrollTop = rolador.scrollHeight;
-  else if (Math.abs(desvio) > 0.5 && rolador.scrollTop > 0) rolador.scrollTop += desvio;
+  segurandoLeitura(documento, lista, () => {
+    for (const el of lote) {
+      el.classList.add(CLASSE_MENSAGEM_MATERIALIZADA);
+      alturasVistas.set(el, largura);
+    }
+  });
   return lote.length;
 }
 
