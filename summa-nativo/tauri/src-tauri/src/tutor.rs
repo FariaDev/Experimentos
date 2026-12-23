@@ -1,6 +1,6 @@
 //! Transporte local do OpenCode: HTTP Basic e eventos SSE por loopback.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
@@ -45,6 +45,47 @@ struct ServidorTutor {
     base: String,
     senha: String,
     oauth: TentativasOAuth,
+    /// A busca na web com que este servidor subiu: o config é dele, não da conversa.
+    busca_web: bool,
+}
+
+/// Sessões com turno ou compactação em curso, de qualquer janela: todo envio e
+/// todo quadro do servidor passam por aqui.
+#[derive(Default)]
+struct SessoesEmTurno(Mutex<HashSet<String>>);
+
+impl SessoesEmTurno {
+    fn travar(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.0.lock().unwrap_or_else(|erro| erro.into_inner())
+    }
+
+    /// Marca o envio; devolve a sessão se foi ele que abriu o turno.
+    fn enviar(&self, metodo: &str, rota: &str) -> Option<String> {
+        let caminho = rota.split('?').next().unwrap_or_default();
+        let (sessao, acao) = caminho.strip_prefix("/api/session/")?.split_once('/')?;
+        (metodo == "POST" && matches!(acao, "prompt" | "compact") && self.travar().insert(sessao.to_string()))
+            .then(|| sessao.to_string())
+    }
+
+    fn receber(&self, quadro: &serde_json::Value) {
+        let Some(sessao) = quadro["data"]["sessionID"].as_str() else { return };
+        match quadro["type"].as_str().unwrap_or_default() {
+            "session.step.started" => { self.travar().insert(sessao.to_string()); }
+            "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted"
+            | "session.compaction.ended" | "session.compaction.failed" | "session.error" => self.encerrar(sessao),
+            _ => {}
+        }
+    }
+
+    fn encerrar(&self, sessao: &str) {
+        self.travar().remove(sessao);
+    }
+}
+
+/// O servidor no ar ainda serve? A troca da busca na web espera os turnos
+/// acabarem; quem pedir depois do último sobe o servidor novo.
+fn reaproveitar_servidor(vivo: bool, busca_no_ar: bool, busca_pedida: bool, em_turno: bool) -> bool {
+    vivo && (busca_no_ar == busca_pedida || em_turno)
 }
 
 const PRAZO_OAUTH: Duration = Duration::from_secs(15 * 60);
@@ -127,11 +168,11 @@ struct InternoTutor {
     sse: Option<SseTutor>,
 }
 
-pub struct EstadoTutor(Mutex<InternoTutor>);
+pub struct EstadoTutor(Mutex<InternoTutor>, SessoesEmTurno);
 
 impl EstadoTutor {
     pub fn novo() -> Self {
-        Self(Mutex::new(InternoTutor::default()))
+        Self(Mutex::new(InternoTutor::default()), SessoesEmTurno::default())
     }
 
     fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoTutor>, String> {
@@ -145,18 +186,22 @@ impl EstadoTutor {
     }
 
     fn subir(&self) -> Result<String, String> {
+        let dir = crate::dir_casca();
         let mut interno = self.travar()?;
+        /* Lida com a trava na mão: dois pedidos juntos não trocam duas vezes. */
+        let busca_web = crate::opencode_config::busca_na_web(Path::new(&dir));
         if let Some(servidor) = &mut interno.servidor {
-            if servidor.filho.vivo() {
+            let em_turno = !self.1.travar().is_empty();
+            if reaproveitar_servidor(servidor.filho.vivo(), servidor.busca_web, busca_web, em_turno) {
                 return Ok(servidor.base.clone());
             }
         }
         interno.sse = None;
         interno.servidor = None;
+        self.1.travar().clear();
         let fake = tutor_fake_ligado().then(caminho_fake);
-        let dir = crate::dir_casca();
         let (filho, base, senha) = opencode_processo::iniciar(Path::new(&dir), fake.as_deref())?;
-        interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha, oauth: TentativasOAuth::default() });
+        interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha, oauth: TentativasOAuth::default(), busca_web });
         Ok(base)
     }
 
@@ -164,6 +209,7 @@ impl EstadoTutor {
         let mut interno = self.travar()?;
         interno.sse = None;
         interno.servidor = None;
+        self.1.travar().clear();
         Ok(())
     }
 }
@@ -575,7 +621,16 @@ pub async fn casca_tutor_http(
         let runtime = crate::tutor_acl::runtime_da_casca();
         crate::tutor_acl::validar_pedido(&metodo, &rota, corpo.as_deref(), &runtime)
             .map_err(ErroTutorHttp::recusa)?;
-        pedido_http_autenticado(&app, &metodo, &rota, corpo.as_deref(), prazo)
+        let estado = app.state::<EstadoTutor>();
+        let aberta = estado.1.enviar(&metodo, &rota);
+        let resposta = pedido_http_autenticado(&app, &metodo, &rota, corpo.as_deref(), prazo);
+        /* Recusado: não há turno. Falha de transporte fica incerta e segue contando. */
+        if let (Some(sessao), Ok(recusa)) = (aberta, &resposta) {
+            if recusa.status >= 400 {
+                estado.1.encerrar(&sessao);
+            }
+        }
+        resposta
     }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))?
 }
 
@@ -710,6 +765,7 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
         let app_quadro = app.clone();
         let conectou = {
             let mut emitir = move |quadro: serde_json::Value| {
+                app_quadro.state::<EstadoTutor>().1.receber(&quadro);
                 emitir_sse(&app_quadro, EVENTO_SSE, quadro);
             };
             rodar_uma_conexao_sse(&base, &senha, &parar, &mut emitir)
@@ -853,6 +909,35 @@ pub fn casca_tutor_perfil<R: tauri::Runtime>(
 #[cfg(test)]
 mod test_tutor {
     use super::*;
+
+    #[test]
+    fn a_troca_da_busca_na_web_espera_o_turno_acabar() {
+        let turnos = SessoesEmTurno::default();
+        let em_turno = || !turnos.travar().is_empty();
+        let quadro = |tipo: &str, sessao: &str| turnos.receber(&serde_json::json!({"type": tipo, "data": {"sessionID": sessao}}));
+
+        /* Só envio e compactação abrem turno. */
+        assert_eq!(turnos.enviar("GET", "/api/session/ses_a/prompt"), None);
+        assert_eq!(turnos.enviar("PUT", "/api/session/ses_a/instructions/entries/x"), None);
+        assert!(!em_turno());
+        assert_eq!(turnos.enviar("POST", "/api/session/ses_a/prompt").as_deref(), Some("ses_a"));
+        assert!(reaproveitar_servidor(true, false, true, em_turno()), "não derruba a resposta em curso");
+
+        /* A lateral termina antes: a principal ainda segura o servidor. */
+        turnos.enviar("POST", "/api/session/ses_b/compact");
+        quadro("session.compaction.ended", "ses_b");
+        assert!(em_turno());
+        /* O eco de um corte chega, mas o turno seguinte já andou. */
+        quadro("session.execution.interrupted", "ses_a");
+        quadro("session.step.started", "ses_a");
+        assert!(em_turno());
+        quadro("session.execution.succeeded", "ses_a");
+        assert!(!em_turno());
+        assert!(!reaproveitar_servidor(true, false, true, em_turno()), "a próxima conexão troca");
+        assert!(!reaproveitar_servidor(true, true, false, em_turno()), "desligar também troca");
+        assert!(reaproveitar_servidor(true, true, true, false), "sem troca, o servidor fica");
+        assert!(!reaproveitar_servidor(false, true, true, true), "servidor morto sobe de novo");
+    }
 
     #[test]
     fn sse_tem_como_alvo_apenas_principal_e_lateral_autorizados() {
