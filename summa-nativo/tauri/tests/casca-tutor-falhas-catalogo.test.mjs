@@ -39,8 +39,8 @@ test('falhas: frases antigas são marcadas do catálogo fiel e traduzem em pt-BR
     key: 'opencode.event.providerAuth', args: {provider: '\uE000opencodeProviders.grok'},
   });
   const casos = [
-    [MSG_PROVEDOR_FALHOU, 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.', 'OpenCode did not answer on this turn. Send again; if it fails again, pick another model.'],
-    [MSG_TURNO_FALHOU, 'O OpenCode falhou neste turno.', 'OpenCode failed on this turn.'],
+    [MSG_PROVEDOR_FALHOU, 'O tutor não respondeu. Envie de novo ou escolha outro modelo.', 'The tutor did not answer. Send again or pick another model.'],
+    [MSG_TURNO_FALHOU, 'O tutor não terminou a resposta. Envie de novo.', 'The tutor did not finish the answer. Send again.'],
     [MSG_CONTA_SEM_PROVEDOR, 'Reconecte a conta em Configurações → Tutor e envie de novo.', 'Reconnect the account in Settings → Tutor, then send again.'],
     [mensagemRecusaConta('xai/grok-4.7'), 'Reconecte o Grok em Configurações → Tutor e envie de novo.', 'Reconnect Grok in Settings → Tutor, then send again.'],
     [mensagemRecusaConta('openai/gpt-6.2-astra'), 'Reconecte o ChatGPT em Configurações → Tutor e envie de novo.', 'Reconnect ChatGPT in Settings → Tutor, then send again.'],

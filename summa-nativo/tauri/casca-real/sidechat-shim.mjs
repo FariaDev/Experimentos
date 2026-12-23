@@ -1251,6 +1251,19 @@ export function criarLateral(deps) {
     }
     /* O Parar clicado enquanto o canal subia: nada saiu ainda. */
     if (typeof input.cancelado === 'function' && input.cancelado()) return {sent: false, retryable: true, cancelado: true};
+    let refeita = false;
+    if (propria && input.refazer === true) {
+      const messageID = nativo?.nativeTurns?.at?.(-1)?.messageId;
+      if (messageID && descritor.messages?.some?.((/** @type {any} */ m) => m?.role === 'user')) {
+        const marcada = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/revert/stage`, {messageID}, 120000).catch(() => null);
+        if (!marcada || marcada.status < 200 || marcada.status >= 300) {
+          return {sent: false, retryable: true, error: mensagemTutor('err.opencode.refused', {action: 'opencode.action.prompt'})};
+        }
+        refeita = true;
+        /* As instruções podiam estar coladas na pergunta que sai. */
+        if (entrada.instrucoesModo === 'prefix') entrada.prefixoArmado = false;
+      }
+    }
     const contexto = descritor.context;
     const incluirContexto = opcoes.cartao !== true && !!contexto?.digest
       && contextoMudou(descritor.contextDeliveredKey || '', contexto.key || '');
@@ -1277,6 +1290,10 @@ export function criarLateral(deps) {
       ...(propria ? {timestamp: agora()} : {}),
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
     };
+    /* Repetir a pergunta que falhou: o servidor volta para antes dela (o revert
+       do `retryLastTurn`), e o envio novo ocupa o lugar. */
+    const antes = descritor.messages;
+    if (refeita) descritor.messages = antes.slice(0, antes.findLastIndex((/** @type {any} */ m) => m?.role === 'user'));
     anexarMensagem(descritor, falaUsuario);
     entrada.pendingUser = falaUsuario;
     entrada.settledTurn = null;
@@ -1318,7 +1335,8 @@ export function criarLateral(deps) {
       if (!aindaVivo()) return interrompido(true);
       const recusada = desfecho === 'recusa';
       if (recusada && entrada.pendingUser === falaUsuario) {
-        descritor.messages = (Array.isArray(descritor.messages) ? descritor.messages : []).filter((m) => m !== falaUsuario);
+        descritor.messages = refeita ? antes : (Array.isArray(descritor.messages) ? descritor.messages : []).filter((m) => m !== falaUsuario);
+        if (refeita) await deps.tutorHttp('DELETE', `/api/session/${encodeURIComponent(serverId)}/revert`).catch(() => null);
         limitarMensagens(descritor);
       }
       if (entrada.pendingUser === falaUsuario) entrada.pendingUser = null;
@@ -1349,8 +1367,9 @@ export function criarLateral(deps) {
     if (descritor.nativePath) {
       const nomeNativo = nomeDeCaminhoNativo(descritor.nativePath);
       const registroNativo = await lerConversaNativa(deps.invoke, nomeNativo).catch(() => null);
-      const base = Array.isArray(registroNativo?.messages) ? registroNativo.messages : (Array.isArray(nativo?.messages) ? nativo.messages : []);
-      const turnos = [...(Array.isArray(registroNativo?.nativeTurns) ? registroNativo.nativeTurns : (Array.isArray(nativo?.nativeTurns) ? nativo.nativeTurns : [])),
+      const gravadas = Array.isArray(registroNativo?.messages) ? registroNativo.messages : (Array.isArray(nativo?.messages) ? nativo.messages : []);
+      const base = refeita ? gravadas.slice(0, Math.max(0, gravadas.findLastIndex((/** @type {any} */ m) => m?.role === 'user'))) : gravadas;
+      const turnos = [...(Array.isArray(registroNativo?.nativeTurns) ? registroNativo.nativeTurns : (Array.isArray(nativo?.nativeTurns) ? nativo.nativeTurns : [])).slice(0, refeita ? -1 : undefined),
         {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
       const turno = turnoNativoDe(descritor);
       if (turno) {

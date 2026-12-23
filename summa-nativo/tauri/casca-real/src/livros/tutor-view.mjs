@@ -3,8 +3,10 @@ import {icon} from '../../icons.mjs';
 import {t,text,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {S, save} from '../state.mjs';
 import {montarEscolhaDoLivro} from './tutor-escolha.mjs';
-import {markup,markupLive,hydrateMathIn} from '../markdown.mjs';
+import {markup,markupLive,hydrateMathIn,decorateCode} from '../markdown.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
+import {installCodeCopy} from '../chat/chat-assets.mjs';
+import {formatDuration} from '../worklog/worklog.mjs';
 import {platformKeyText} from '../platform-key-text.mjs';
 import {montarExercicio} from './exercicio-view.mjs';
 
@@ -57,7 +59,12 @@ function historico(chat,mensagens){
    ultimo=m.capitulo;
   }
   const fala=no('div','livros-tutor-fala livros-tutor-'+m.role);
-  if(m.role==='assistant')fala.innerHTML=markup(m.text,false);
+  if(m.role==='assistant'){
+   fala.innerHTML=markup(m.text,false);decorateCode(fala);
+   if(m.text)nos.push(fala);
+   if(m.parada!=null)nos.push(no('p','livros-tutor-parada',t('work.head.stopped',{duration:formatDuration(m.parada)})));
+   continue;
+  }
   else{
    if(m.anexo){
     const chip=no('div','livros-tutor-chip livros-tutor-chip-enviado');
@@ -120,7 +127,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  const exercicio=montarExercicio({id,titulo,painel:chat,signal,review:items=>{
   void import('../review.mjs').then(({applyReviewItems})=>applyReviewItems(items));
  }});
- installMessageLinks(chat);
+ installMessageLinks(chat);installCodeCopy(chat);
  function mostrarErro(valor){erro.textContent=valor?text(valor):'';erro.hidden=!valor;}
  /* Modelo e esforço da conversa (#521) no mesmo componente do composer
     (#548): o chip e o popover bebem do catálogo do tutor principal
@@ -155,7 +162,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  function mostrarParcial(texto){
   if(!texto){viva.remove();return;}
   const noFim=chat.scrollHeight-chat.scrollTop-chat.clientHeight<40;
-  viva.innerHTML=markupLive(texto,false);
+  viva.innerHTML=markupLive(texto,false);decorateCode(viva);
   if(!viva.isConnected)mensagens.append(viva);
   hydrateMathIn(viva);
   if(noFim)chat.scrollTop=chat.scrollHeight;

@@ -357,7 +357,7 @@ function criarMateriaisLivres(sessoes, deps) {
    */
   async function salvarSimulado({curso, titulo, markdown}) {
     const gerado = await gerarBytesPdf({title: titulo, markdown, model: 'simulado', options: null, context: String(curso.name || '')});
-    const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo), gerado.bytes);
+    const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo.replace(/\s*:\s*/g, ' ')), gerado.bytes);
     return {path: gravado.caminho, name: gravado.nome};
   }
 

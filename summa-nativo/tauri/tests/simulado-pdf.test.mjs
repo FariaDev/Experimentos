@@ -53,7 +53,7 @@ test('cria o PDF com as questões na pasta da matéria e o reabre depois de fech
   const m = mundo(), rodada = m.novo();
   await rodada.abrirRodada('p1');
   const visao = await rodada.metodos.examRound('generate');
-  assert.deepEqual(visao.pdf, {path: `${PASTA}Simulado- Prova 1.pdf`, name: 'Simulado- Prova 1.pdf'});
+  assert.deepEqual(visao.pdf, {path: `${PASTA}Simulado Prova 1.pdf`, name: 'Simulado Prova 1.pdf'});
   assert.equal(m.disco.get(visao.pdf.path), PDF);
   assert.deepEqual(m.pedidos, [{
     title: 'Simulado: Prova 1', model: 'simulado', options: null, context: 'Cálculo I',
@@ -68,12 +68,12 @@ test('cria o PDF com as questões na pasta da matéria e o reabre depois de fech
 });
 
 test('nome repetido ganha número; o arquivo que já existia fica como estava', async () => {
-  const m = mundo({existentes: ['Simulado- Prova 1.pdf']}), rodada = m.novo();
+  const m = mundo({existentes: ['Simulado Prova 1.pdf']}), rodada = m.novo();
   await rodada.abrirRodada('p1');
   const {pdf} = await rodada.metodos.examRound('generate');
-  assert.notEqual(pdf.name, 'Simulado- Prova 1.pdf');
+  assert.equal(pdf.name, 'Simulado Prova 1-2.pdf');
   assert.equal(m.disco.get(pdf.path), PDF);
-  assert.equal(m.disco.get(`${PASTA}Simulado- Prova 1.pdf`), 'antigo');
+  assert.equal(m.disco.get(`${PASTA}Simulado Prova 1.pdf`), 'antigo');
 });
 
 test('falha do tutor não cria arquivo e deixa tentar de novo', async () => {

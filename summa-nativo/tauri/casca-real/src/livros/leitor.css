@@ -172,6 +172,7 @@
 .livros-tutor-head .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .livros-tutor-chat{flex:1;min-height:0;overflow:auto;padding:12px var(--space-5);scrollbar-width:thin;font-size:var(--fs-xl);line-height:1.55}
 .livros-tutor-divisor{margin:8px 0 16px;color:var(--muted);font-size:var(--fs-sm);text-align:center}
+.livros-tutor-parada{margin:0 0 18px;font-size:var(--fs-sm);color:var(--muted)}
 .livros-tutor-fala{width:fit-content;max-width:100%;margin:0 0 18px;overflow-wrap:anywhere}
 .livros-tutor-user{max-width:88%;margin-inline-start:auto;padding:9px 15px;border-radius:var(--r-xl);background:var(--stage);white-space:pre-wrap}
 .livros-tutor-form{position:relative;flex:none;padding:0 14px}

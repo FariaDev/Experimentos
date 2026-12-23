@@ -113,6 +113,16 @@ export function importPreviewView(preview = {}) {
   };
 }
 
+/** O resumo da prévia numa linha: tamanho e só o que muda, no plural certo.
+ * @param {{replaced?: any[], created?: any[], external?: any[]}} plan @param {string} size @returns {string} */
+export function previewCounts(plan, size) {
+  const parts = ['replaced', 'created', 'external']
+    .map((kind) => [kind, plan[kind]?.length || 0])
+    .filter(([, count]) => count)
+    .map(([kind, count]) => t(`backup.preview.${kind}`, {count}));
+  return [size, ...parts].join(' · ');
+}
+
 /** @param {{status?: Record<string, any>, versions?: any[], course?: Record<string, any>, config?: Record<string, any>, section?: string, now?: any}} [options] */
 export function buildBackupPanelView({status = {}, versions = [], course = {}, config = {}, section = 'backup', now = new Date()} = {}) {
   const destination = status.destination || config.destination || '';
@@ -224,7 +234,7 @@ export function renderBackupPanelView(view, defaultExportDestination = view?.des
     <ul class="mesa-bkp-list" data-bkp-versions aria-label="${t('backup.restore.versionsAria')}">
       ${v.versions.length ? v.versions.map((item) => `
       <li>
-        <span class="mesa-bkp-meta"><b>${escapeHtml(item.when)}</b><span>${t('backup.restore.meta', {id: escapeHtml(item.id), reason: escapeHtml(item.reason), count: item.entries, size: escapeHtml(item.size)})}${item.valid ? '' : t('backup.restore.invalidSuffix')}</span></span>
+        <span class="mesa-bkp-meta"><b>${escapeHtml(item.when)}</b><span>${t('backup.restore.meta', {reason: escapeHtml(item.reason), count: item.entries, size: escapeHtml(item.size)})}${item.valid ? '' : t('backup.restore.invalidSuffix')}</span></span>
         <button type="button" data-bkp-act="verificar" data-bkp-id="${escapeHtml(item.id)}">${t('backup.restore.check')}</button>
         <button type="button" data-bkp-act="previa" data-bkp-id="${escapeHtml(item.id)}" ${item.valid ? '' : 'disabled'}>${t('backup.restore.preview')}</button>
       </li>`).join('') : `<li><span class="mesa-bkp-meta"><b>${t('backup.restore.noneTitle')}</b><span>${t('backup.restore.noneHint')}</span></span></li>`}
@@ -522,6 +532,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
       const paths = materials.map((item) => `${item.name || item.courseId || item.archiveBase || t('backup.preview.courseFallback')}: ${item.from || t('backup.preview.unknownOrigin')} → ${item.to || ''}`);
       const replaced = (plan.replaced || []).slice(0, 12).concat((plan.replaced || []).length > 12 ? ['…'] : []);
       const details = [
+        `<span>${t('backup.preview.identifier', {id: escapeHtml(snapshotId)})}</span>`,
         paths.length ? `<code>${escapeHtml(paths.join('\n'))}</code>` : '',
         Array.isArray(plan.materialsChanges) && plan.materialsChanges.length ? `<span>${t('backup.preview.remapChanges', {files: escapeHtml(plan.materialsChanges.join(', '))})}</span>` : '',
         replaced.length ? `<code>${escapeHtml(replaced.join('\n'))}</code>` : '',
@@ -532,7 +543,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
         const size = t('backup.preview.size', {count: plan.entries, size: formatBytes(plan.bytes), created: ''}).replace(/\s*·\s*$/, '');
         box.innerHTML = `
           <strong>${t('backup.preview.heading', {id: escapeHtml(plan.snapshotCreated ? formatWhen(plan.snapshotCreated) : snapshotId)})}</strong>
-          <span>${size} · ${t('backup.preview.changes', {replaced: plan.replaced?.length || 0, created: plan.created?.length || 0})}${plan.external?.length ? t('backup.preview.external', {count: plan.external.length}) : ''}</span>
+          <span>${previewCounts(plan, size)}</span>
           ${plan.binariesIncluded === false ? `<span class="mesa-bkp-warn">${t('backup.preview.noBinaries')}</span>` : ''}
           ${Array.isArray(plan.excluded) && plan.excluded.length ? `<span class="mesa-bkp-warn">${t('backup.preview.excluded', {count: plan.excluded.length})}</span>` : ''}
           ${materialList}

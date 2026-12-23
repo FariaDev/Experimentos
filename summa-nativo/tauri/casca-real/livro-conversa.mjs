@@ -45,6 +45,9 @@ const textoDaFala = (/** @type {any} */ m) => (Array.isArray(m?.content) ? m.con
   .filter((/** @type {any} */ parte) => parte?.type === 'text').map((/** @type {any} */ parte) => parte.text).join('\n');
 
 /** A última recusa sem resposta depois dela (#653 da 1.5.3). @param {any[]} lista */
+/** Marcador de lista ou de fórmula que ficou sozinho na última linha quando a resposta parou. */
+const ITEM_VAZIO_NO_FIM = /(?:^|\n)[ \t]*(?:[-*+]|\d{1,3}[.)]|\$\$?)[ \t]*$/;
+
 function textoDaMarca(lista) {
   let marca = '';
   for (const m of lista) {
@@ -89,7 +92,7 @@ export function criarConversasLivro(deps) {
   function falas(mensagens) {
     return mensagens.filter((m) => m?.role === 'user' || m?.role === 'assistant').map((m) => {
       const fala = {role: m.role, text: textoDaFala(m), timestamp: m.timestamp};
-      if (m.role !== 'user') return fala;
+      if (m.role !== 'user') return {...fala, text: fala.text.replace(ITEM_VAZIO_NO_FIM, '')};
       const {ponto, ...aluno} = deps.falaDoLivro(fala.text);
       const imagem = ponto && m.content.find((/** @type {any} */ parte) => parte?.type === 'image' && parte.data);
       return {...fala, ...aluno, ...(imagem ? {anexo: {...ponto, recorte: `data:${imagem.mimeType};base64,${imagem.data}`}} : {})};
@@ -112,13 +115,44 @@ export function criarConversasLivro(deps) {
   async function estado(conversa) {
     const lido = await conversa.lateral.metodos.sidechatRead({id: conversa.id});
     const marca = lido.busy ? '' : textoDaMarca(lido.messages);
+    if (marca) conversa.falhou = true;
     return {
-      engine: 'opencode', mensagens: [...conversa.antigas, ...falas(lido.messages)],
+      engine: 'opencode', mensagens: [...conversa.antigas, ...comParadas(conversa, falas(lido.messages), lido.busy === true)],
       ocupado: lido.busy === true, incerto: lido.uncertain === true,
       modelo: lido.model || '', esforco: lido.effort || '',
       erro: conversa.erro || (marca && frase(marca)),
       parcial: lido.busy ? conversa.parcial : '',
     };
+  }
+
+  /**
+   * "Você parou após…" acompanha a resposta interrompida enquanto o app está
+   * aberto, como na conversa principal.
+   * @param {any} conversa @param {any[]} lista @param {boolean} ocupada
+   */
+  function comParadas(conversa, lista, ocupada) {
+    if (conversa.parou != null && !ocupada) {
+      const pergunta = lista.findLast((m) => m.role === 'user');
+      if (pergunta) conversa.paradas.set(pergunta.timestamp, conversa.parou);
+      conversa.parou = null;
+    }
+    if (!conversa.paradas.size) return lista;
+    return lista.flatMap((m, i) => {
+      const parada = m.role === 'user' ? conversa.paradas.get(m.timestamp) : undefined;
+      if (m.role === 'assistant' && lista[i - 1]?.role === 'user') {
+        const daPergunta = conversa.paradas.get(lista[i - 1].timestamp);
+        return daPergunta === undefined ? [m] : [{...m, parada: daPergunta}];
+      }
+      return parada === undefined || lista[i + 1]?.role === 'assistant' ? [m] : [m, {role: 'assistant', text: '', timestamp: m.timestamp, parada}];
+    });
+  }
+
+  /** A mesma pergunta, depois de uma resposta que falhou, toma o lugar da anterior. @param {any} conversa @param {string} texto */
+  function repeteAFalha(conversa, texto) {
+    const anterior = conversa.falhou ? conversa.ultimo?.mensagens.findLast((/** @type {any} */ m) => m.role === 'user') : null;
+    if (!anterior) return false;
+    const {ponto, text} = deps.falaDoLivro(texto);
+    return anterior.text === text && anterior.anexo?.pagina === ponto?.pagina && anterior.anexo?.passo === ponto?.passo;
   }
 
   /** Lê o estado na vez dele: o do fim do turno nunca chega antes do anterior. @param {any} conversa */
@@ -151,6 +185,10 @@ export function criarConversasLivro(deps) {
       return;
     }
     if (tipo === 'message_start' || tipo === 'message_end' || tipo === 'agent_settled') conversa.parcial = '';
+    if (tipo === 'agent_settled' && conversa.pediuParar) {
+      conversa.parou = Date.now() - conversa.inicio;
+      conversa.pediuParar = false;
+    } else if (tipo === 'desk_error' || tipo === 'turn_mark' || (tipo === 'agent_settled' && evento.isError === true)) conversa.falhou = true;
     if (tipo === 'desk_error' || tipo === 'turn_mark') conversa.erro = frase(evento.message);
     else if (tipo === 'agent_settled' && evento.isError === true && !conversa.erro) conversa.erro = `${MARCA}livros.tutor.semResposta`;
     if (['message_end', 'desk_error', 'turn_mark', 'agent_settled'].includes(tipo)) avisar(conversa);
@@ -164,7 +202,8 @@ export function criarConversasLivro(deps) {
     const id = `sc-${registro.id}`;
     const recuperado = await recuperarConversaNativa(deps.invoke, registro.id) || registro;
     /** @type {any} */
-    const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null};
+    const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
+      falhou: false, inicio: 0, pediuParar: false, parou: null, paradas: new Map()};
     conversa.lateral = criarLateral(/** @type {any} */ ({
       ...deps.lateral,
       livro,
@@ -255,11 +294,12 @@ export function criarConversasLivro(deps) {
         const conversa = await garantirConversa(livro);
         if (await ocupada(conversa)) throw erroDoLivro('livros.tutor.ocupado');
         envio.conversa = conversa;
-        conversa.erro = '';
-        conversa.parcial = '';
+        const refazer = repeteAFalha(conversa, turno.text), falhou = conversa.falhou;
+        Object.assign(conversa, {erro: '', parcial: '', falhou: false, pediuParar: false, inicio: Date.now()});
         /* O texto que chega só vai à tela sobre um histórico que já tem esta pergunta. */
         conversa.ultimo = null;
-        const enviado = await conversa.lateral.metodos.sidechatPrompt({id: conversa.id, ...turno, cancelado: () => envio.cancelado});
+        const enviado = await conversa.lateral.metodos.sidechatPrompt({id: conversa.id, ...turno, refazer, cancelado: () => envio.cancelado});
+        if (!enviado.sent) conversa.falhou = falhou;
         if (enviado.cancelado) return null;
         if (!enviado.sent) {
           conversa.erro = frase(enviado.error);
@@ -267,6 +307,7 @@ export function criarConversasLivro(deps) {
           throw Error(conversa.erro);
         }
         /* O Parar que chegou antes do aceite não achou turno para interromper. */
+        if (envio.cancelado) conversa.pediuParar = true;
         if (envio.cancelado) await conversa.lateral.metodos.sidechatAbort({id: conversa.id});
         return await proximoEstado(conversa);
       } catch (erro) {
@@ -282,8 +323,10 @@ export function criarConversasLivro(deps) {
       if (envio) envio.cancelado = true;
       const conversa = envio ? envio.conversa : correntes.get(livro);
       if (!conversa) return;
+      conversa.pediuParar = conversa.lateral.tradutorOcupado();
       const parada = await conversa.lateral.metodos.sidechatAbort({id: conversa.id});
       if (parada.error) {
+        conversa.pediuParar = false;
         deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: parar: ${parada.error}`));
         throw erroDoLivro('livros.tutor.naoParou');
       }

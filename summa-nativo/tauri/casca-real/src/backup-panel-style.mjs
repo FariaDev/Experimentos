@@ -67,7 +67,7 @@ export const BACKUP_PANEL_CSS = `
 .mesa-bkp .mesa-bkp-transcript b{font-size:var(--fs-2xs,10px);color:var(--faint,#6b6b6b);overflow-wrap:anywhere}
 .mesa-bkp .mesa-bkp-transcript-text{margin:0;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono,ui-monospace,monospace);font-size:var(--fs-2xs,10px);line-height:1.45;color:var(--fg,#272727);background:var(--surface,#fff);border:1px solid var(--border,#dadada);border-radius:var(--r-sm,7px);padding:var(--space-4,10px)}
 .mesa-bkp .mesa-bkp-transcript .mesa-bkp-warn{font-size:var(--fs-2xs,10px);color:var(--warn-text,#d97706)}
-.mesa-bkp .mesa-bkp-actions{display:flex;gap:var(--space-5,12px);justify-content:flex-end;align-items:center;flex-wrap:wrap;min-height:52px;margin:0;padding:0 20px;border-top:1px solid var(--border,#dadada);flex-shrink:0}
+.mesa-bkp .mesa-bkp-actions{display:flex;gap:var(--space-5,12px);justify-content:flex-end;align-items:center;flex-wrap:wrap;min-height:52px;margin:0;padding:0 28px;border-top:1px solid var(--border,#dadada);flex-shrink:0}
 .mesa-bkp .mesa-bkp-actions .mesa-bkp-live{margin-right:auto;font-size:var(--fs-sm,12px);color:var(--muted,#525252);min-height:18px}
 .mesa-bkp button:not(.icon-btn){min-height:36px;padding:0 14px}
 .mesa-bkp button.primary{background:var(--primary,#6d28d9);border-color:var(--primary,#6d28d9);color:var(--primary-fg,#fff)}

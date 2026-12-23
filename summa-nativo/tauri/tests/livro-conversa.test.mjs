@@ -217,6 +217,30 @@ test('parar interrompe no servidor, guarda o que chegou e deixa perguntar de nov
   assert.doesNotMatch(estado.mensagens.at(-1).text, /Fim da resposta/);
   assert.equal(estado.erro, '');
   assert.equal(estado.incerto, false);
+  assert.ok(estado.mensagens.at(-1).parada > 0, 'a resposta parada diz quanto durou');
+  assert.doesNotMatch(estado.mensagens.at(-1).text, /\n[ \t]*[-*][ \t]*$/);
+  const servidas = serve.sessions.get(sessao).messages.length;
+  assert.equal((await desk.livrosTutorAbrir(E)).mensagens.at(-1).parada, estado.mensagens.at(-1).parada);
+  assert.equal(serve.sessions.get(sessao).messages.length, servidas);
+});
+
+test('repetir a pergunta que falhou não a duplica na tela nem no tutor', async () => {
+  const ponto = {pagina: 1, passo: 1, recorte: RECORTE};
+  await desk.livrosTutorEnviar(D, {text: 'antes disso', ponto: null});
+  await pronta(D);
+  telas.clear();
+  await desk.livrosTutorEnviar(D, {text: 'falha do provedor', ponto});
+  assert.equal((await pronta(D)).erro, '\u{E000}opencode.event.providerFailed');
+  telas.clear();
+  await desk.livrosTutorEnviar(D, {text: 'falha do provedor', ponto});
+  const estado = await pronta(D);
+  assert.equal(estado.mensagens.filter((/** @type {any} */ m) => m.text === 'falha do provedor').length, 1);
+  const sessao = sessaoDe(envios().at(-1));
+  const noServidor = serve.sessions.get(sessao).messages.filter((/** @type {any} */ m) => JSON.stringify(m).includes('falha do provedor') && (m.type === 'user' || m.role === 'user'));
+  assert.equal(noServidor.length, 1, 'o tutor vê a pergunta uma vez');
+  assert.ok(estado.mensagens.some((/** @type {any} */ m) => m.text === 'antes disso'), 'o resto da conversa fica');
+  const reaberta = await desk.livrosTutorAbrir(D);
+  assert.equal(reaberta.mensagens.filter((/** @type {any} */ m) => m.role === 'user').length, estado.mensagens.filter((/** @type {any} */ m) => m.role === 'user').length);
 });
 
 test('falha do tutor vira frase do catálogo, e a pergunta fica na conversa', async () => {

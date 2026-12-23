@@ -1,7 +1,7 @@
 // @ts-check
 import {$, S, toast} from '../state.mjs';
 import {icon} from '../../icons.mjs';
-import {t} from '../ui-text.mjs';
+import {t, text} from '../ui-text.mjs';
 import {newSession} from '../course-conversations.mjs';
 import {openRef} from '../nav-loader.mjs';
 
@@ -15,6 +15,8 @@ let round = null;
 let scope = '', revision = 0;
 /** Depois da entrega: a conversa no lugar da correção. */
 let talking = false;
+/** Por que o simulado não saiu, até a próxima tentativa. @type {{key:string, text:string}|null} */
+let failure = null;
 /** @type {ReturnType<typeof setInterval>|undefined} */
 let ticking;
 const busy = new Set();
@@ -39,6 +41,7 @@ export async function roundAction(action) {
  const key = identity(), changesRound = action !== 'view';
  if (busy.has(key) && (changesRound || key === scope)) return;
  if (changesRound) busy.add(key);
+ if (changesRound) failure = null;
  const request = ++revision;
  if (key !== scope) {round = null; talking = false; scope = key;}
  paint();
@@ -47,7 +50,11 @@ export async function roundAction(action) {
   if (key !== identity() || request !== revision) return;
   round = next;
  } catch (error) {
-  if (request === revision && key === identity()) toast(error.message);
+  if (request === revision && key === identity()) {
+   /* Sem simulado, a frase fica no painel da prova; o aviso sumia por cima da conversa. */
+   if (round && !round.pdf) failure = {key, text: text(error.message)};
+   else toast(error.message);
+  }
   return;
  } finally {
   if (changesRound) {
@@ -134,6 +141,13 @@ function clock(startedAt) {
  return [time];
 }
 
+/** @param {string} reason */
+function failed(reason) {
+ const line = node('p', 'round-error', [reason]);
+ line.setAttribute('role', 'alert');
+ return line;
+}
+
 /** @param {Round} active @returns {Node[]} */
 function trying(active) {
  const captures = active.captures || [];
@@ -141,6 +155,7 @@ function trying(active) {
   const working = busy.has(scope);
   return [
    node('p', '', [msg(working ? 'generating' : 'rule')]),
+   ...(failure?.key === scope && !working ? [failed(failure.text)] : []),
    node('div', 'round-actions', [...(working ? [] : [act('generate', 'generate', 'plan-pill primary')]), act('abandon', 'abandon')]),
   ];
  }

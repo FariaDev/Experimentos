@@ -28,6 +28,14 @@ let visible=false;
 let frame=0;
 let started=false;
 let pressed=false;
+/* Foco só abre a dica quando veio do teclado: a aba que nasce de um clique
+   recebe o foco por código, e a dica ficava presa por cima do texto dela. */
+let byKeyboard=false;
+/* Onde foi o último clique: enquanto o ponteiro não sai dali, um elemento novo
+   pintado embaixo dele não é um hover novo. */
+/** @type {{x:number,y:number}|null} */
+let clickedAt=null;
+const FOCUS_KEYS=new Set(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End']);
 /* Alvos cujo texto veio de um `title` (guardado em dataset.tip pelo `arm`). Quem já
    nasce com `data-tip` (o indicador do tutor, do núcleo) não ganha `title` na volta:
    ele ficaria parado no idioma de antes da troca (#41 fase 3). */
@@ -200,6 +208,11 @@ function dropDetached(){
 
 function onEnter(e){
  if(pressed)return;
+ if(e.type==='focusin'&&!byKeyboard){if(!(e.target instanceof Node&&target?.contains(e.target)))reset();return;}
+ if(e.type==='pointerover'&&clickedAt){
+  if(Math.hypot(e.clientX-clickedAt.x,e.clientY-clickedAt.y)<4)return;
+  clickedAt=null;
+ }
  const node=e.target;
  if(!(node instanceof Element))return;
  dropDetached();
@@ -237,6 +250,13 @@ function reposition(){
 
 function onKey(e){
  if(e.key==='Escape')hide();
+ byKeyboard=FOCUS_KEYS.has(e.key);
+}
+
+function onClick(e){
+ byKeyboard=false;
+ if(e.detail)clickedAt={x:e.clientX,y:e.clientY};
+ hide();
 }
 
 function onPress(e){
@@ -261,8 +281,8 @@ export function init(){
  document.addEventListener('focusout',onLeave);
  document.addEventListener('pointerdown',onPress,true);
  document.addEventListener('mousedown',hide);
- document.addEventListener('click',hide);
- document.addEventListener('keydown',onKey);
+ document.addEventListener('click',onClick,true);
+ document.addEventListener('keydown',onKey,true);
  window.addEventListener('pointerup',onRelease,true);
  window.addEventListener('pointercancel',onRelease,true);
  window.addEventListener('blur',reset);

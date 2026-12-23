@@ -180,13 +180,18 @@ function bindImagePreview(dialog,preview){
  dialog.addEventListener('close',()=>{if(!dialog.open)clearImagePreview(dialog);});
 }
 
-export function installAssetListeners(){
- $('#messages').addEventListener('click',async e=>{const button=e.target.closest?.('.code-copy');
+/** O botão de copiar dos blocos de código, na conversa principal e na do livro. @param {HTMLElement} box */
+export function installCodeCopy(box){
+ box.addEventListener('click',async e=>{const button=e.target.closest?.('.code-copy');
   if(!button)return;
   e.stopPropagation();
   const pre=button.closest('.codeblock')?.querySelector('pre');
   if(!pre)return;
   try{await navigator.clipboard.writeText(pre.textContent);
    flashMark(button,copiedMark(),'',{ms:1500});}catch(err){toast(err.message);}});
+}
+
+export function installAssetListeners(){
+ installCodeCopy($('#messages'));
  $('#messages').addEventListener('click',e=>{const img=e.target.closest?.('img.plot,img.shot');if(img)openImageDialog(img.dataset.path||'',img.src,img.alt);});
 }

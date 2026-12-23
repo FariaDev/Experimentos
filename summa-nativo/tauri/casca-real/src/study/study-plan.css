@@ -141,6 +141,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 #exam-round[hidden]{display:none}
 #exam-round[data-phase=talking]{padding:0 0 6px}
 #exam-round p{margin:0;color:var(--muted)}
+#exam-round .round-error{margin-top:8px;color:var(--danger-text)}
 #exam-round h3{margin:22px 0 6px;font-size:var(--fs-xl);font-weight:600}
 .round-clock{font-family:var(--serif);font-weight:600;font-size:var(--fs-clock);line-height:1.1;font-variant-numeric:lining-nums tabular-nums;color:var(--fg)}
 .round-score{font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.2}

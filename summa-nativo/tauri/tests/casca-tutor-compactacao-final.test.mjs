@@ -203,8 +203,8 @@ test('falhas: mensagens antigas e aviso de permissão recusada saem marcadas e t
   tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {message: 'quota exceeded'}});
   const generico = eventos.find((e) => e.type === 'desk_error');
   assert.equal(generico?.message, MSG_PROVEDOR_FALHOU);
-  assert.equal(texto('pt-BR', generico.message), 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.');
-  assert.equal(texto('en', generico.message), 'OpenCode did not answer on this turn. Send again; if it fails again, pick another model.');
+  assert.equal(texto('pt-BR', generico.message), 'O tutor não respondeu. Envie de novo ou escolha outro modelo.');
+  assert.equal(texto('en', generico.message), 'The tutor did not answer. Send again or pick another model.');
 
   const eventosSemDetalhe = [];
   const tradutorSemDetalhe = criarTradutorTutor({emitir: (e) => eventosSemDetalhe.push(e), conversationId: 'c'});
@@ -212,8 +212,8 @@ test('falhas: mensagens antigas e aviso de permissão recusada saem marcadas e t
   tradutorSemDetalhe.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {}});
   const turno = eventosSemDetalhe.find((e) => e.type === 'desk_error');
   assert.equal(turno?.message, MSG_TURNO_FALHOU);
-  assert.equal(texto('pt-BR', turno.message), 'O OpenCode falhou neste turno.');
-  assert.equal(texto('en', turno.message), 'OpenCode failed on this turn.');
+  assert.equal(texto('pt-BR', turno.message), 'O tutor não terminou a resposta. Envie de novo.');
+  assert.equal(texto('en', turno.message), 'The tutor did not finish the answer. Send again.');
 
   const eventosConta = [];
   const tradutorConta = criarTradutorTutor({emitir: (e) => eventosConta.push(e), conversationId: 'c'});

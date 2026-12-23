@@ -249,8 +249,10 @@
   ],
   "fatia 16 (ajustes e superfícies)": [
    "backup-panel.mjs",
+   "chat/chat-assets.mjs",
    "focus-ring.mjs",
-   "settings/display-path.mjs"
+   "settings/display-path.mjs",
+   "tooltip.mjs"
   ],
   "fatia 16 (limpeza)": [
    "activity-view.mjs",

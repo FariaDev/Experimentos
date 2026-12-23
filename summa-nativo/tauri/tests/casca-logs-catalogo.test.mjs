@@ -55,7 +55,7 @@ test('catálogo do log: chaves fora da lista antiga traduzem com argumentos e an
   );
   assert.equal(
     textoLogTutorPtBr(mensagemTutor('opencode.event.providerFailed')),
-    'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.',
+    'O tutor não respondeu. Envie de novo ou escolha outro modelo.',
   );
   assert.equal(
     textoLogTutorPtBr(mensagemTutor('opencode.event.providerAuth', {provider: mensagemTutor('opencodeProviders.grok')})),
