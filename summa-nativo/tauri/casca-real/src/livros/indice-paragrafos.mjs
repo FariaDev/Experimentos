@@ -111,10 +111,13 @@ export function agruparParagrafos(linhas) {
   if(grupo) grupo.linhas.push(linha);
   else grupos.push({tipo,linhas:[linha]});
  }
+ /* Linhas mais juntas que o corpo da letra são fração ou limite de soma: em
+    texto corrido, numerador e denominador perdem a barra. */
+ const incerta=linhas=>linhas.some((l,i)=>l.incerta||i>0&&Math.abs(l.base-linhas[i-1].base)<.95*Math.max(l.corpo,linhas[i-1].corpo));
  return grupos.map(({tipo,linhas})=>{
   const textos=tipo==='codigo'?textoCodigo(linhas).split('\n'):linhas.map(l=>l.texto);
   return {tipo,caixa:envolver(linhas.map(l=>l.caixa)),
-   texto:tipo==='codigo'?textos.join('\n'):juntarLinhas(textos),exercicio:null,
+   texto:tipo==='codigo'?textos.join('\n'):juntarLinhas(textos),exercicio:null,...(tipo!=='codigo'&&incerta(linhas)?{incerta:true}:{}),
    ...(linhas.length>1?{linhas:linhas.map((l,i)=>({caixa:l.caixa,texto:textos[i]}))}:{})};
  });
 }

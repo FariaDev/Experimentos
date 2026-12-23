@@ -218,7 +218,12 @@ body.chat-collapsed .livros-tutor-rodape{display:contents}
 body.chat-collapsed .livros-tutor-rodape>*{order:3}
 body.chat-collapsed .livros-vista{padding-bottom:130px}
 body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;order:1}
-.livros-resolver{position:absolute;z-index:1;right:12px;translate:0 -50%;height:28px;padding:0 12px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:0 0 0 1px var(--border);color:var(--fg);font-size:var(--fs-lg);font-weight:400}
+.livros-resolver{position:absolute;z-index:1;display:inline-flex;align-items:center;justify-content:center;translate:0 -50%;height:28px;padding:0 12px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:0 0 0 1px var(--border);color:var(--fg);font-size:var(--fs-lg);font-weight:400}
+.livros-resolver .icon{display:none;width:16px;height:16px}
+.livros-resolver[hidden]{display:none}
+.resolver-curto .livros-resolver{width:28px;padding:0}
+.resolver-curto .livros-resolver span{display:none}
+.resolver-curto .livros-resolver .icon{display:block}
 .livros-resolver:hover{background:var(--selected)}
 .livros-texto .livros-texto-resolver{position:static;display:block;translate:none;margin-top:10px;box-shadow:none}
 .inspecionando-blocos .livros-resolver,.livros-quiz-aberto .livros-resolver,.livros-resolver[hidden]{display:none}
@@ -230,6 +235,9 @@ body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;orde
 .livros-exercicio-head span{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 .livros-exercicio-head span:last-child{margin-inline-start:auto}
 .livros-exercicio-pergunta{margin:10px 0 14px;font:1.1em/1.55 var(--serif);overflow-wrap:anywhere}
+.livros-exercicio-pergunta img{display:block;max-width:100%;mix-blend-mode:multiply}
+:root[data-theme="dark"] .livros-exercicio-pergunta img{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}
+@media(prefers-color-scheme:dark){:root:not([data-theme]) .livros-exercicio-pergunta img{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}}
 .livros-exercicio-linha{display:flex;flex-direction:column;margin:0 0 12px;overflow-wrap:anywhere}
 .livros-exercicio-linha b{color:var(--muted);font-weight:400;font-size:var(--fs-lg)}
 .livros-exercicio-linha.is-correct b{color:var(--grade-good);font-weight:600}

@@ -1,4 +1,5 @@
 // @ts-check
+import {enunciadoDesenhado} from './exercicio-recorte.mjs';
 import {icon} from '../../icons.mjs';
 import core from '../generated/livros.core.js';
 import {t,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
@@ -261,7 +262,10 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
     const page=await doc.getPage(destino);
     if(signal.aborted||vez!==geracao)return;
     const inicial=destino<leuAte.pagina?totais[destino]:destino===leuAte.pagina?leuAte.passo:0;
-    const nova=carregando=(emTexto?montarTexto:montarPagina)(page,paginas.get(destino)||[],inicial,revelar,tutor.exercicio,escala());
+    const nova=carregando=(emTexto?montarTexto:montarPagina)(page,paginas.get(destino)||[],inicial,revelar,alvo=>{
+     const trechos=enunciadoDesenhado(paginas.get(destino)||[],alvo);
+     tutor.exercicio(alvo,trechos.length?nova.recorteDe(trechos.map(b=>b.caixa)):'');
+    },escala());
     await nova.render.promise;
     if(signal.aborted||vez!==geracao)return;
     pagina=destino;passo=inicial;folha=nova;

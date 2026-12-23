@@ -220,7 +220,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  };
  atualizar();
  return {
-  exercicio(alvo){mostrarConversa(true);if(recolhida())alternarColuna();exercicio.abrir(alvo);},
+  exercicio(alvo,recorte=''){mostrarConversa(true);if(recolhida())alternarColuna();exercicio.abrir(alvo,recorte);},
   /** Até onde o livro vai junto com a pergunta. @param {number} pagina */
   local(pagina){leuAte=pagina;atualizar();},
   visivel:()=>!tutor.hidden,

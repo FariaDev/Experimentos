@@ -27,7 +27,7 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
  dica.type=ver.type='button';
  head.append(nome,pagina,contagem);form.append(campo,conferir);acoes.append(dica,ver);
  card.append(head,pergunta,registros,form,acoes,status);painel.append(card);
- let exercicioId='',vez=0,ocupado=false,estado,aviso;
+ let exercicioId='',recorte='',vez=0,ocupado=false,estado,aviso;
  function mensagem(){
   if(aviso==='retry')return t('livros.exercicio.retry');
   if(aviso==='notebookFull')return t('livros.exercicio.cadernoCheio');
@@ -50,7 +50,10 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
   campo.placeholder=t('livros.exercicio.sua');campo.setAttribute('aria-label',campo.placeholder);
   conferir.textContent=t('livros.exercicio.conferir');ver.textContent=t('livros.exercicio.ver');
   dica.textContent=estado?.hints.length?t('livros.exercicio.outra'):t('livros.exercicio.pedir');
-  pergunta.textContent=estado?.question||'';
+  if(estado&&recorte){
+   const img=document.createElement('img');img.src=recorte;img.alt=estado.question;
+   pergunta.replaceChildren(img);
+  }else pergunta.textContent=estado?.question||'';
   const linhas=(estado?.hints||[]).map((texto,i)=>linha(t('livros.exercicio.dica',{n:formatNumber(i+1)}),texto));
   for(const {text,correct,feedback} of estado?.attempts||[]){
    const rotulo=correct?t('livros.exercicio.certa'):t('livros.exercicio.errada');
@@ -80,7 +83,9 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
  campo.oninput=controles;dica.onclick=()=>void pedir('dica');ver.onclick=()=>void pedir('ver');
  window.addEventListener(LANGUAGE_EVENT,pintar,{signal});
  return {
-  abrir(alvo){
+  /** @param {string} alvo @param {string} [desenho] imagem do enunciado, quando o texto não garante a conta */
+  abrir(alvo,desenho=''){
+   recorte=desenho;
    if(alvo!==exercicioId){exercicioId=alvo;estado=undefined;campo.value='';vez++;void pedir('abrir');}
    else if(!estado&&!ocupado){void pedir('abrir');}
    card.hidden=false;card.scrollIntoView({block:'nearest'});card.focus({preventScroll:true});

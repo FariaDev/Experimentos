@@ -33,16 +33,63 @@ function novoGrupo(grupos, item) {
  else grupos.push([item]);
 }
 
+const ALTOS={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻','−':'⁻','=':'⁼','(':'⁽',')':'⁾',n:'ⁿ',i:'ⁱ'};
+const BAIXOS={'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','+':'₊','-':'₋','−':'₋','=':'₌','(':'₍',')':'₎'};
+
+/* O corpo da linha é o da letra maior; capitular (muito maior que o resto) não
+   conta, senão a linha inteira ao lado dela viraria expoente. */
+function corpoDaLinha(linha) {
+ const maior=linha.reduce((a,b)=>b.corpo>a.corpo?b:a);
+ const resto=linha.filter(t=>t!==maior);
+ const longo=resto.length?resto.reduce((a,b)=>b.texto.length>a.texto.length?b:a):maior;
+ return maior.corpo>longo.corpo*1.6&&longo.texto.trim().length>8?longo:maior;
+}
+
+/** 1 expoente, -1 índice, 0 corpo da linha. */
+function altura(item,corpo) {
+ if(item.corpo>corpo.corpo*.85)return 0;
+ const sobe=corpo.base-item.base;
+ return Math.abs(sobe)<=Math.max(1,item.corpo*.18)?0:Math.sign(sobe);
+}
+
+/** Escreve o expoente ou o índice sem mudar a conta: x², a₁, 2^(k+1), λ_max. */
+function escrever(texto,lado,antes) {
+ const s=texto.trim();
+ if(!s||!/[\p{L}\p{N}]/u.test(s))return texto;
+ if(lado>0&&/\d$/.test(antes)&&/^(?:st|nd|rd|th|er|os|as|[oaºª])$/i.test(s))return texto;
+ const mapa=lado>0?ALTOS:BAIXOS,sinais=[...s.replace(/\s+/g,'')];
+ if(sinais.every(c=>mapa[c]))return sinais.map(c=>mapa[c]).join('');
+ return (lado>0?'^':'_')+(sinais.length===1||lado<0&&/^\p{L}+$/u.test(s)?s:`(${s})`);
+}
+
+/* Trechos vizinhos do mesmo lado são um expoente só. */
+function juntarAltos(linha) {
+ const corpo=corpoDaLinha(linha),saida=[];
+ let incerta=false;
+ for(const item of linha){
+  const lado=altura(item,corpo),ant=saida.at(-1);
+  if(lado&&item.corpo<corpo.corpo*.58)incerta=true;
+  if(ant?.lado&&lado&&ant.lado!==lado&&item.caixa[0]<ant.caixa[0]+ant.caixa[2]-1)incerta=true;
+  if(lado&&ant?.lado===lado){
+   const espaco=item.caixa[0]-ant.caixa[0]-ant.caixa[2]>item.corpo*.14?' ':'';
+   saida[saida.length-1]={...ant,texto:ant.texto+espaco+item.texto,caixa:envolver([ant.caixa,item.caixa])};
+  }else saida.push({...item,lado});
+ }
+ return {partes:saida,incerta};
+}
+
 function unirLinha(linha) {
- const texto=linha.reduce((texto,item,i)=>{
-  const ant=linha[i-1];
+ const {partes,incerta}=juntarAltos(linha);
+ const texto=partes.reduce((texto,item,i)=>{
+  const ant=partes[i-1];
+  if(item.lado&&texto&&!/\s$/.test(texto))return texto+escrever(item.texto,item.lado,texto);
   const espaco=ant&&item.caixa[0]-ant.caixa[0]-ant.caixa[2]>item.corpo*.14&&!/\s$/.test(ant.texto)&&!/^\s/.test(item.texto);
   return texto+(espaco?' ':'')+item.texto;
  },'').trimEnd();
  const maior=linha.reduce((a,b)=>b.corpo>a.corpo||b.corpo===a.corpo&&b.texto.length>a.texto.length?b:a);
  /* Quanto o índice desce e o expoente sobe: a linha seguinte vem mais longe. */
  const desce=Math.max(0,...linha.map(t=>t.base-maior.base)),sobe=Math.max(0,...linha.map(t=>maior.base-t.base));
- return {...maior,texto,caixa:envolver(linha.map(t=>t.caixa)),desce,sobe};
+ return {...maior,texto,caixa:envolver(linha.map(t=>t.caixa)),desce,sobe,...(incerta?{incerta}:{})};
 }
 
 function colunas(grupo) {

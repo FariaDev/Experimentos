@@ -50,7 +50,7 @@ export function createExamContextNotice({paint, openNotebook, close}) {
       {exam: exam.name, course: S.activeCourseName, days});
     const text = dueCount > 0 ? t(dueCount === 1 ? 'context.exam.oneDue' : 'context.exam.due', {notice, count: dueCount}) : notice;
     return [{id: 'exam', text, actions: [
-      {text: t('context.exam.open'), run: openNotebook},
+      ...(dueCount > 0 ? [{text: t('context.exam.open'), run: openNotebook}] : []),
       days <= 7 ? {text: t('exam.round.offer'), run: () => {close(); void startExamRound(exam.id);}}
         : {text: t('exam.offer.mock'), run: () => {close(); void draftExamPrompt(exam, days, 'mock');}},
       {text: t('context.exam.dismiss'), run: () => {

@@ -3,6 +3,7 @@ import {ateFimDaTela} from './leitura-dados.mjs';
 import {recorteDoPasso} from './tutor-recorte.mjs';
 import {posicoesDosResolvedores} from './posicoes-resolvedores.mjs';
 import {t} from '../ui-text.mjs';
+import {icon} from '../../icons.mjs';
 import {reducedMotion} from '../settings/accessibility-preferences.mjs';
 
 /** @typedef {import('./leitura-dados.mjs').Bloco} Bloco */
@@ -52,6 +53,7 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   if(botao&&resolver&&exercicioId){
    botao.className='livros-resolver';botao.type='button';
    botao.style.top=100*centro+'%';
+   botao.innerHTML=icon('pencil')+'<span></span>';
    botao.onclick=()=>resolver(exercicioId);folha.append(botao);
   }
   return {caixa,passo:bloco.passo,botao,centro};
@@ -59,10 +61,16 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
  const resolvedores=caixas.filter(entrada=>entrada.botao).sort((a,b)=>a.centro-b.centro);
  /* Todos os Resolver na mesma coluna da margem; o espalhamento e a trava nas
     bordas da folha moram em posicoes-resolvedores.mjs (#561, #687). */
+ const direita=Math.max(0,...blocos.map(b=>b.caixa[0]+b.caixa[2]))/base.width;
  function alinharResolvedores(){
   if(!resolvedores.length)return;
-  const altura=folha.clientHeight;
+  const altura=folha.clientHeight,largura=folha.clientWidth;
   if(!altura)return;
+  /* O botão mora na margem, depois do fim do texto. Sem lugar para a palavra,
+     fica só o lápis, que pode passar um pouco da borda da folha. */
+  const texto=direita*largura+8;
+  folha.classList.toggle('resolver-curto',largura-texto<100);
+  for(const {botao} of resolvedores)botao?.style.setProperty('left',Math.min(texto,largura)+'px');
   const ys=posicoesDosResolvedores(resolvedores.map(({centro})=>centro*altura),altura);
   resolvedores.forEach(({botao},i)=>{botao?.style.setProperty('top',ys[i]+'px');});
  }
@@ -74,7 +82,7 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   for(const entrada of caixas){
    const visivel=entrada.passo<=proximo;
    entrada.caixa.classList.toggle('is-revealed',visivel);
-   if(entrada.botao){entrada.botao.hidden=!visivel;entrada.botao.textContent=t('livros.exercicio.abrir');}
+   if(entrada.botao){entrada.botao.hidden=!visivel;const nome=t('livros.exercicio.abrir');entrada.botao.lastElementChild.textContent=entrada.botao.title=nome;entrada.botao.setAttribute('aria-label',nome);}
   }
   const atual=caixas.find(entrada=>entrada.passo===proximo)?.caixa;
   acento.hidden=!atual;
@@ -155,6 +163,7 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
  return {folha,render,pintar,ancorar,alinharResolvedores,nitidez,
   posicionar:(el,caixa)=>retangulo(el,caixa,base.width,base.height),
   alturaPdf:y=>{const r=canvas.getBoundingClientRect();return (y-r.top)*base.height/r.height;},
+  recorteDe:caixas=>recorteDoPasso(canvas,caixas,viewport.scale),
   recorte:passo=>recorteDoPasso(canvas,blocos.filter(b=>b.passo===passo).map(b=>b.caixa),viewport.scale),
   paginaAbaixo:(atual,limite)=>ateFimDaTela(topos(),atual,limite),
   visivelAte:limite=>topos().reduce((max,y,i)=>y<limite?i+1:max,0)};

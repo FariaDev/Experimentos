@@ -2305,7 +2305,7 @@
   "review.nextItem": "Próximo item",
   "review.noDue": "Nada vencido por hoje. Os itens continuam no Caderno.",
   "review.notInNotebook": "Este item não está mais no Caderno (o histórico fica guardado).",
-  "review.pattern": "Nos últimos {days} dias, {n} dos {total} Errei em {course} foram de {kind:key}.",
+  "review.pattern": "Dos seus {total} erros em {course} nos últimos {days} dias, {n} foram de {kind:key}.",
   "review.pattern.kind.concept": "conceito",
   "review.pattern.kind.execution": "execução",
   "review.pattern.kind.method": "método",

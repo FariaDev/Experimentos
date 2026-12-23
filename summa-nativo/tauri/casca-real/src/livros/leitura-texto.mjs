@@ -119,6 +119,7 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver){
   if(revelar){if(proximo)proximo.before(revelar);else folha.append(revelar);}
  }
  return {folha,render,pintar,ancorar,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
+  recorteDe:(/** @type {number[][]} */ caixas)=>recorteDoPasso(canvas,caixas,escala),
   recorte:(/** @type {number} */ p)=>recorteDoPasso(canvas,blocos.filter(b=>b.passo===p).map(b=>b.caixa),escala),
   paginaAbaixo:(/** @type {number} */ atual,/** @type {number} */ limite)=>ateFimDaTela(topos(),atual,limite),
   visivelAte:(/** @type {number} */ limite)=>topos().reduce((max,y,i)=>y<limite?i+1:max,0)};
