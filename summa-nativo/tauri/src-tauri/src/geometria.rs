@@ -463,8 +463,13 @@ pub fn area_escolhida(
 /// O canto de baixo à direita da área útil, com folga (o `cornerBounds`
 /// fiel): área menor que o mini encolhe o mini até ela, sem folga.
 pub fn canto_do_mini(area: AreaUtil) -> Limites {
-    let width = MINI_LARGURA.min(area.width);
-    let height = MINI_ALTURA.min(area.height);
+    canto_com_tamanho(area, (MINI_LARGURA, MINI_ALTURA))
+}
+
+/// O mesmo canto, com o tamanho que a pessoa deu à janela pequena.
+fn canto_com_tamanho(area: AreaUtil, tamanho: (f64, f64)) -> Limites {
+    let width = tamanho.0.min(area.width);
+    let height = tamanho.1.min(area.height);
     let folga_x = if area.width >= width + 2.0 * MINI_MARGEM { MINI_MARGEM } else { 0.0 };
     let folga_y = if area.height >= height + 2.0 * MINI_MARGEM { MINI_MARGEM } else { 0.0 };
     Limites {
@@ -592,6 +597,29 @@ pub fn resgatar_mini_runtime(
         return None;
     }
     Some(canto_do_mini(area))
+}
+
+/// Quando uma tela some, o macOS devolve a janela ao quadro que guardava para
+/// a tela que ficou, que é o da Mesa: visível, mas grande. `valendo` é o
+/// tamanho do mini de antes da mudança; diferente dele, ou fora de toda tela,
+/// a janela volta ao canto da primária com aquele tamanho.
+pub fn resgatar_mini_com_tamanho(
+    bounds: Option<Limites>,
+    valendo: Option<(f64, f64)>,
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+) -> Option<Limites> {
+    let Some(tamanho) = valendo else {
+        return resgatar_mini_runtime(true, bounds, areas, primaria);
+    };
+    let destino = canto_com_tamanho(primaria?, tamanho);
+    let certa = |b: Limites| {
+        /* Numa tela menor que o mini, o tamanho certo é o encolhido. */
+        let igual = |w: f64, h: f64| (b.width - w).abs() <= 1.0 && (b.height - h).abs() <= 1.0;
+        areas.iter().any(|a| titulo_visivel(b, *a))
+            && (igual(tamanho.0, tamanho.1) || igual(destino.width, destino.height))
+    };
+    if bounds.is_some_and(certa) { None } else { Some(destino) }
 }
 
 /// Reação do chat lateral solto (`desk/sidechat-window-host.cjs:220-234`):

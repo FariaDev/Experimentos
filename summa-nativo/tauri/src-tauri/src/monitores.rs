@@ -20,6 +20,8 @@ pub trait SuperficieMonitor {
     fn viva(&self, rotulo: &str) -> bool;
     /// O mini está ligado nesta janela (o `miniMode.isOn()` do `skip` fiel).
     fn mini_ligado(&self, rotulo: &str) -> bool;
+    /// O tamanho do mini antes da mudança de telas; `None` = desconhecido.
+    fn tamanho_do_mini(&self, rotulo: &str) -> Option<(f64, f64)>;
     /// Os limites lógicos atuais da janela (o `getBounds()`; `None` = ilegível).
     fn limites(&self, rotulo: &str) -> Option<Limites>;
     /// Aplica os limites (o `setBounds` fiel).
@@ -38,7 +40,7 @@ pub fn reconciliar_evento<S: SuperficieMonitor + ?Sized>(superficie: &mut S) -> 
         let mini = superficie.mini_ligado(ROTULO_PRINCIPAL);
         let atuais = superficie.limites(ROTULO_PRINCIPAL);
         let novos = if mini {
-            geometria::resgatar_mini_runtime(true, atuais, &areas, primaria)
+            geometria::resgatar_mini_com_tamanho(atuais, superficie.tamanho_do_mini(ROTULO_PRINCIPAL), &areas, primaria)
         } else {
             geometria::resgatar_normal_runtime(false, atuais, &areas, primaria)
         };
@@ -174,6 +176,10 @@ impl SuperficieMonitor for SuperficieTauri<'_> {
             .is_some_and(|estado| estado.ligado(rotulo))
     }
 
+    fn tamanho_do_mini(&self, rotulo: &str) -> Option<(f64, f64)> {
+        self.app.try_state::<std::sync::Arc<EstadoMini>>()?.tamanho_valendo(rotulo)
+    }
+
     fn limites(&self, rotulo: &str) -> Option<Limites> {
         let janela = self.app.get_webview_window(rotulo)?;
         if rotulo == ROTULO_LATERAL {
@@ -187,6 +193,12 @@ impl SuperficieMonitor for SuperficieTauri<'_> {
         let Some(janela) = self.app.get_webview_window(rotulo) else { return };
         let escala = escala_do_alvo(self.app, &janela);
         aplicar_limites_do_resgate(&janela, rotulo == ROTULO_LATERAL, limites, escala);
+        /* O throttle pode ter gravado o tamanho errado que o SO aplicou. */
+        if let Some(estado) = self.app.try_state::<std::sync::Arc<EstadoMini>>() {
+            if estado.ligado(rotulo) {
+                let _ = estado.lembrar_bounds(&janela, &self.dir);
+            }
+        }
     }
 
     fn registrar_resgate_normal(&mut self, limites: Limites) {
@@ -206,6 +218,19 @@ pub(crate) fn reconciliar_no_evento(app: &AppHandle) {
 fn agendar_reconciliacao(app: &AppHandle) {
     let app_evento = app.clone();
     let _ = app.run_on_main_thread(move || reconciliar_no_evento(&app_evento));
+    /* O macOS pode devolver a janela ao quadro antigo depois do aviso: com o
+       mini ligado, confere outra vez quando as telas assentam. */
+    let mini = app
+        .try_state::<std::sync::Arc<EstadoMini>>()
+        .is_some_and(|estado| estado.ligado(ROTULO_PRINCIPAL));
+    if mini {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            let app_depois = app.clone();
+            let _ = app.run_on_main_thread(move || reconciliar_no_evento(&app_depois));
+        });
+    }
 }
 
 /// Liga a escuta de eventos de tela do SO (equivalente aos eventos `screen`
@@ -368,6 +393,7 @@ mod testes {
         primaria: Option<AreaUtil>,
         janelas: HashMap<String, Option<Limites>>,
         mini: HashSet<String>,
+        tamanho: Option<(f64, f64)>,
         aplicadas: Vec<(String, Limites)>,
         resgates_normais: Vec<Limites>,
     }
@@ -379,6 +405,7 @@ mod testes {
                 primaria,
                 janelas: HashMap::new(),
                 mini: HashSet::new(),
+                tamanho: None,
                 aplicadas: Vec::new(),
                 resgates_normais: Vec::new(),
             }
@@ -406,6 +433,9 @@ mod testes {
         }
         fn mini_ligado(&self, rotulo: &str) -> bool {
             self.mini.contains(rotulo)
+        }
+        fn tamanho_do_mini(&self, _rotulo: &str) -> Option<(f64, f64)> {
+            self.tamanho
         }
         fn limites(&self, rotulo: &str) -> Option<Limites> {
             self.janelas.get(rotulo).copied().flatten()
@@ -487,6 +517,19 @@ mod testes {
             vec![(ROTULO_PRINCIPAL.to_string(), lim(1544.0, 544.0, 360.0, 480.0))]
         );
         assert!(sup.resgates_normais.is_empty(), "o resgate da Mesa não roda com o mini ligado");
+    }
+
+    #[test]
+    fn mini_que_o_sistema_devolveu_grande_volta_ao_tamanho_de_antes() {
+        let primaria = area(0.0, 0.0, 1470.0, 890.0);
+        let mut sup = SuperficieFake::nova(vec![primaria], Some(primaria))
+            .com_mini(ROTULO_PRINCIPAL)
+            .com(ROTULO_PRINCIPAL, Some(lim(60.0, 60.0, 1100.0, 700.0)));
+        sup.tamanho = Some((400.0, 500.0));
+        assert!(reconciliar_evento(&mut sup));
+        assert_eq!(sup.aplicadas, vec![(ROTULO_PRINCIPAL.to_string(), lim(1054.0, 374.0, 400.0, 500.0))]);
+        /* A segunda conferência não mexe no que já está certo. */
+        assert!(!reconciliar_evento(&mut sup));
     }
 
     #[test]

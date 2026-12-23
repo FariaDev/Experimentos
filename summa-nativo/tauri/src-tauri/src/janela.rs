@@ -774,6 +774,7 @@ fn recolher_mini(alvo: &tauri::WebviewWindow, estado: &EstadoMini, pedida: f64) 
         }
     };
     let novos = com_a_base_fixa(agora, altura);
+    estado.fixar_tamanho(alvo.label(), (novos.width, novos.height));
     let escala = alvo.scale_factor().unwrap_or(1.0);
     let interna = ((novos.height * escala) as u32).saturating_sub(crate::delta_da_moldura(alvo));
     let falha = |e: tauri::Error| format!("casca_mini_modo: recebido height={pedida}; esperado a janela aceitar {altura}: {e}");
@@ -802,6 +803,39 @@ pub(crate) struct AntesMini {
     sempre_topo: bool,
 }
 
+/// Tempo para um tamanho novo do mini valer: o que muda junto com as telas
+/// chega um instante antes do aviso e não pode passar por escolha da pessoa.
+const ASSENTA: Duration = Duration::from_secs(2);
+
+/// O tamanho do mini que está valendo e o que acabou de aparecer.
+#[derive(Default)]
+struct TamanhoMini {
+    firme: Option<(f64, f64)>,
+    novo: Option<((f64, f64), Instant)>,
+}
+
+impl TamanhoMini {
+    fn firmar(&mut self, agora: Instant) {
+        if let Some((tamanho, desde)) = self.novo {
+            if self.firme.is_none() || agora.duration_since(desde) >= ASSENTA {
+                self.firme = Some(tamanho);
+                self.novo = None;
+            }
+        }
+    }
+
+    fn notar(&mut self, tamanho: (f64, f64), agora: Instant) {
+        self.firmar(agora);
+        self.novo = (self.firme != Some(tamanho)).then_some((tamanho, agora));
+        self.firmar(agora);
+    }
+
+    fn valendo(&mut self, agora: Instant) -> Option<(f64, f64)> {
+        self.firmar(agora);
+        self.firme
+    }
+}
+
 /// Estado do modo mini por janela: ligado (com a foto do antes) ou não,
 /// e o instante do último lembrete dos bounds do mini em disco.
 pub struct EstadoMini {
@@ -809,6 +843,7 @@ pub struct EstadoMini {
     ultimo_lembrete: Mutex<HashMap<String, Instant>>,
     /// Altura de antes de recolher a conversa, por janela.
     aberta: Mutex<HashMap<String, f64>>,
+    tamanho: Mutex<HashMap<String, TamanhoMini>>,
 }
 
 impl EstadoMini {
@@ -817,12 +852,25 @@ impl EstadoMini {
             antes: Mutex::new(HashMap::new()),
             ultimo_lembrete: Mutex::new(HashMap::new()),
             aberta: Mutex::new(HashMap::new()),
+            tamanho: Mutex::new(HashMap::new()),
         }
     }
 
     /// O mini está ligado nesta janela (a foto do antes existe).
     pub fn ligado(&self, rotulo: &str) -> bool {
         self.antes.lock().unwrap_or_else(|e| e.into_inner()).contains_key(rotulo)
+    }
+
+    /// O tamanho do mini antes da mudança de telas em curso.
+    pub(crate) fn tamanho_valendo(&self, rotulo: &str) -> Option<(f64, f64)> {
+        self.tamanho.lock().unwrap_or_else(|e| e.into_inner()).get_mut(rotulo)?.valendo(Instant::now())
+    }
+
+    fn fixar_tamanho(&self, rotulo: &str, tamanho: (f64, f64)) {
+        self.tamanho
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(rotulo.to_string(), TamanhoMini { firme: Some(tamanho), novo: None });
     }
 
     /// Os bounds normais fotografados, quando o mini está ligado: é o
@@ -848,6 +896,7 @@ impl EstadoMini {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(rotulo);
+        self.tamanho.lock().unwrap_or_else(|e| e.into_inner()).remove(rotulo);
         foto
     }
 
@@ -872,6 +921,14 @@ impl EstadoMini {
     /// Lembra os bounds do mini se o último lembrete faz 350 ms ou mais.
     pub fn lembrar_se_devido(&self, janela: &tauri::WebviewWindow, dir: &str) {
         let rotulo = janela.label();
+        if let Some(b) = crate::limites_logicos_da_janela(&janela.as_ref().window()) {
+            self.tamanho
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(rotulo.to_string())
+                .or_default()
+                .notar((b.width, b.height), Instant::now());
+        }
         let devido = {
             let mut mapa = self.ultimo_lembrete.lock().unwrap_or_else(|e| e.into_inner());
             let agora = Instant::now();
@@ -1107,6 +1164,7 @@ fn entrar_no_mini(
             rotulo.to_string(),
             AntesMini { bounds, maximizada, tela_cheia, sempre_topo: topo_antes },
         );
+    estado.fixar_tamanho(rotulo, (colocada.width, colocada.height));
     /* main.cjs:211 → mini-mode-host.cjs:174: a entrada no mini vai ao log fiel. */
     let work_area = salvo
         .and_then(|g| geometria::maior_interseccao(g, &areas))
@@ -3124,5 +3182,29 @@ mod testes_revisor_janela {
         assert_eq!(metodo.status(), tauri::http::StatusCode::METHOD_NOT_ALLOWED);
         let ausente = responder_prova_antiloopback_com(true, pedido("/outra", tauri::http::Method::GET));
         assert_eq!(ausente.status(), tauri::http::StatusCode::NOT_FOUND);
+    }
+}
+
+#[cfg(test)]
+mod testes_tamanho_mini {
+    use super::*;
+
+    #[test]
+    fn tamanho_que_chega_com_a_mudanca_de_telas_nao_passa_por_escolha() {
+        let inicio = Instant::now();
+        let mut mini = TamanhoMini { firme: Some((360.0, 480.0)), novo: None };
+        mini.notar((1100.0, 700.0), inicio);
+        assert_eq!(mini.valendo(inicio + Duration::from_millis(600)), Some((360.0, 480.0)));
+        /* Reaplicado o certo, o errado não fica esperando a vez. */
+        mini.notar((360.0, 480.0), inicio + Duration::from_millis(700));
+        assert_eq!(mini.valendo(inicio + Duration::from_secs(9)), Some((360.0, 480.0)));
+    }
+
+    #[test]
+    fn tamanho_que_a_pessoa_deu_passa_a_valer() {
+        let inicio = Instant::now();
+        let mut mini = TamanhoMini { firme: Some((360.0, 480.0)), novo: None };
+        mini.notar((420.0, 560.0), inicio);
+        assert_eq!(mini.valendo(inicio + ASSENTA), Some((420.0, 560.0)));
     }
 }

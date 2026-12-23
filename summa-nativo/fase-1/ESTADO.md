@@ -6572,3 +6572,7 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **PDF que não abre:** a folha já diz; o aviso flutuante só aparece se ela não está à vista.
 - **Leis:** `calcview` (Radianos e Graus por extenso) e `dialogsview` (ordem dos botões).
 - **Já era assim na 1.5.3:** a peça que sai da tela cheia fica com altura curta até a página dela medir de novo.
+
+## Redesenho: a janela pequena quando a segunda tela some
+
+O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa. Com o modo mini ligado, o porte agora guarda o tamanho da janela pequena e o reaplica na tela que restou, no aviso de mudança de telas e 700 ms depois. Um tamanho novo só vale como escolha da pessoa após 2 s, para o quadro do sistema não passar por ela. Conferido no macOS com segunda tela virtual: 400×500 antes e depois; ao sair, 1100×803 como antes. Windows e Linux não foram vistos.
