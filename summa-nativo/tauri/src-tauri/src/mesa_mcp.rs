@@ -56,6 +56,7 @@ pub(crate) fn montar_config_mcp_host(
     ponte: String,
     token: &str,
     porta: u16,
+    conversa: &str,
     livro: Option<&str>,
 ) -> ConfigMcpHost {
     let concessao = |sufixo: &str| {
@@ -68,6 +69,9 @@ pub(crate) fn montar_config_mcp_host(
     environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
+    /* De qual conversa é este processo: a janela lê a matéria no descritor dela,
+       e não na tela, que o aluno pode ter trocado. */
+    environment.insert("SUMMA_CONVERSA".to_string(), conversa.to_string());
     /* A conversa do livro só lê aquele livro: o id vai no ambiente e volta em
        cada pedido, para dois livros abertos não trocarem de página. */
     if let Some(id) = livro {
@@ -115,7 +119,8 @@ pub(crate) fn preparar_registro_mesa_host(
         return Err(format!("casca_mesa_registro: recebido livro {id:?}; esperado sha256 em 64 hex minúsculos."));
     }
     let (dir, runtime) = runtime_da_casca();
-    validar_pasta_mcp_no_runtime(&runtime, pasta)?;
+    let real = validar_pasta_mcp_no_runtime(&runtime, pasta)?;
+    let conversa = real.file_name().and_then(|nome| nome.to_str()).unwrap_or_default();
     let node = crate::mesa::encontrar_node().ok_or_else(|| {
         "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
     })?;
@@ -126,7 +131,7 @@ pub(crate) fn preparar_registro_mesa_host(
     gravar_arquivos_mcp(&script, &guias)?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
-        config: montar_config_mcp_host(node, script, ponte, &token, porta, livro),
+        config: montar_config_mcp_host(node, script, ponte, &token, porta, conversa, livro),
         pasta: pasta.to_string(),
     })
 }

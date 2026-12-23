@@ -31,6 +31,7 @@ import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogo
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr, CATALOGO_DO_LOG} from './tutor-falhas.mjs';
 import {criarRelato} from './relato-shim.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
+import {criarTutorMateria} from './tutor-materia.mjs';
 import {criarConversasLivro} from './livro-conversa.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -3357,6 +3358,38 @@ function obterEstudoB7() {
   return estudoB7;
 }
 
+/** As leituras do tutor na matéria da conversa que chamou (`tutor-materia.mjs`). */
+function obterTutorMateria() {
+  const naTela = () => {
+    const curso = cursoAtualB7();
+    return {id: String(curso.id || ''), name: String(curso.name || ''), path: String(curso.pastaCurso || '')};
+  };
+  const {nucleos} = nucleosB7();
+  const nucleo = nucleos?.studysearch || {};
+  const estudoDaVez = obterEstudoB7();
+  return criarTutorMateria({
+    lerDescritor: (uuid) => lerConversaNativa(invoke, uuid),
+    lerLaterais: () => lerDescritoresLateraisBusca(invoke),
+    conversaNaTela: () => String(sessaoAtualVar.id || ''),
+    cursoNaTela: naTela,
+    cursos: () => metodosConfig.cursosAtuais(),
+    donoDoLegado: () => String(estadoEmMemoria.cursoDonoDoEstudoLegado || ''),
+    sessoesLivres: () => livreSessoes.listar(),
+    biblioteca: async (curso, atual) => (atual
+      ? await bibliotecaDoCurso(cursoAtualB7()) : await metodosConfig.bibliotecaCursoConfig(curso.path)).library,
+    materiaisLivres: materiaisLivresDisponiveis,
+    avulsos: () => concessoesLeitor.avulsos(),
+    caminhoReal: caminhoRealExecutor,
+    buscar: (opcoes) => estudoDaVez.studySearch(opcoes),
+    limitesBusca: () => ({
+      minimo: Number(nucleo.minQueryChars?.() ?? 2), maximo: Number(nucleo.maxQueryChars?.() ?? 80),
+      resultados: Number(nucleo.maxLimit?.() ?? 50),
+    }),
+    caderno: (curso) => estudoDaVez.cadernoDaMateria(curso),
+    idioma: idiomaTutorAtual,
+  });
+}
+
 function obterLivrosB7() {
   const pronto = nucleosB7Prontos();
   if (livrosB7 && (livrosB7Pronto || !pronto)) return livrosB7;
@@ -3904,9 +3937,12 @@ async function executarPedidoMesa(pedido) {
   if (pedido.kind === 'pdf-page') {
     /* S1-B: o host deriva biblioteca e exatos (avulsos + chatpdf da sessão);
        o renderer só envia caminho e sessão corrente. */
-    const resolvido = await invoke('casca_pdf_resolver', {
-      caminho: String(plano.path || ''),
-      sessao: sessaoB7(),
+    const resolver = () => invoke('casca_pdf_resolver', {caminho: String(plano.path || ''), sessao: sessaoB7()});
+    const resolvido = await resolver().catch(async (/** @type {unknown} */ recusa) => {
+      /* Com outra matéria na tela, a biblioteca da conversa pode ainda não ter
+         sido varrida nesta abertura do app: a varredura do Rust a autoriza. */
+      try { await obterTutorMateria().listar(pedido); } catch { throw recusa; }
+      return resolver();
     });
     statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
@@ -3916,41 +3952,9 @@ async function executarPedidoMesa(pedido) {
     });
     return {read: true, ...lido};
   }
-  if (pedido.kind === 'material-search') {
-    const estudo = obterEstudoB7();
-    const achado = await estudo.metodos.studySearch({query: pedido.consulta || '', limit: Number(pedido.limite) || 5});
-    const hits = (achado?.hits || []).map((/** @type {any} */ hit) => ({
-      path: hit.path || hit.rel || hit.titulo || '', name: hit.title || hit.titulo || '',
-      page: Number(hit.page) || 1, snippet: hit.snippet || hit.texto || '',
-    }));
-    return {searched: true, query: pedido.consulta || '', hits, truncated: hits.length >= (Number(pedido.limite) || 5), indexing: false};
-  }
-  if (pedido.kind === 'materials-list') {
-    const livros = obterLivrosB7();
-    const ids = await invoke('casca_livros_listar');
-    const materials = [];
-    for (const id of ids) {
-      const bruto = await livros.lerIndiceBruto(id);
-      materials.push({name: bruto.titulo || `livro:${id}`, path: `livro:${id}`});
-    }
-    return {listed: true, materials, truncated: false};
-  }
-  if (pedido.kind === 'progress-view') {
-    const estudo = obterEstudoB7();
-    const itens = await estudo.lerItensReview('curso-b1');
-    let vencidos = itens.length;
-    try {
-      const hoje = await estudo.metodos.studyReviewToday();
-      if (Array.isArray(hoje?.items)) vencidos = hoje.items.length;
-      else if (Array.isArray(hoje)) vencidos = hoje.length;
-    } catch { /* mantém a contagem simples */ }
-    return {
-      progress: true, due: vencidos, active: itens.length, inactive: 0,
-      items: itens.slice(0, 5).map((/** @type {any} */ item) => ({
-        question: item.question || '', name: item.ref?.name || '', page: Number(item.ref?.page) || 1,
-      })),
-    };
-  }
+  if (pedido.kind === 'material-search') return obterTutorMateria().buscar(pedido);
+  if (pedido.kind === 'materials-list') return obterTutorMateria().listar(pedido);
+  if (pedido.kind === 'progress-view') return obterTutorMateria().progresso(pedido);
   if (pedido.kind === 'notebook-page') {
     /* DECISÃO B.11 nº 10 (fatia 12): parser do `.xopp` + lista branca do
        fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A

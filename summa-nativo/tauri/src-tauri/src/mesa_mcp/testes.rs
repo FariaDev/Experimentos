@@ -27,6 +27,7 @@ fn registro_falso(pasta: &str) -> RegistroMesaHost {
         "/casca/mesa-ponte.json".to_string(),
         "token-host",
         43123,
+        "ses_local_1",
         None,
     );
     RegistroMesaHost { config, pasta: pasta.to_string() }
@@ -40,18 +41,20 @@ fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
         "/casca/mesa-ponte.json".to_string(),
         "segredo-host",
         40001,
+        "e7972879-610a-4ddf-b122-45dc3520cd4d",
         None,
     );
     assert_eq!(config.command, vec!["/node", "/casca/mesa-mcp.mjs"]);
     assert_eq!(config.environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
     assert!(config.environment["LEARNING_DESK_ACTIVITY_BRIDGE"].contains("segredo-host"));
     assert_eq!(config.environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+    assert_eq!(config.environment["SUMMA_CONVERSA"], "e7972879-610a-4ddf-b122-45dc3520cd4d");
 }
 
 #[test]
 fn conversa_do_livro_so_recebe_as_ferramentas_daquele_livro() {
     let id = "c".repeat(64);
-    let config = |livro| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, livro);
+    let config = |livro| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", livro);
     let livro = config(Some(id.as_str()));
     assert_eq!(livro.environment["SUMMA_BOOK_ONLY"], "1");
     assert_eq!(livro.environment["SUMMA_BOOK_ID"], id);

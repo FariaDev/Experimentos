@@ -932,8 +932,11 @@ function criarMetodosEstudo(deps) {
       text: String(kindCore.patternText(padrao.value, nome))};
   }
 
-  async function studyReviewToday() {
-    const curso = deps.cursoAtual?.() || {};
+  const studyReviewToday = () => cadernoDaMateria(deps.cursoAtual?.() || {});
+
+  /** O Caderno de uma matéria e dos livros (`reviewToday` de `services.cjs:117-134`).
+   *  @param {{id?: string, name?: string}} curso */
+  async function cadernoDaMateria(curso) {
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
     const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id) : [];
@@ -2086,6 +2089,7 @@ function criarMetodosEstudo(deps) {
     rodadaTravada,
     recusaRodada,
     lerItensReview,
+    cadernoDaMateria,
     sincronizarAgenda,
     studySearch,
   };

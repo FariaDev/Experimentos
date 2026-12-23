@@ -228,7 +228,11 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
     const startedAt = clock();
     const maxQuery = Number(core.maxQueryChars?.() ?? 80);
     const query = text(options.query, maxQuery).trim();
-    const courses = await cursosParaBusca();
+    /* `soCurso` (o tutor): só a matéria da conversa entra na coleta, como o
+       `courses: [course]` de `material-search.cjs:73-81`; as outras gastariam o
+       teto de arquivos e o de tempo antes de chegar nela. */
+    const soCurso = typeof options.soCurso === 'string' ? options.soCurso : '';
+    const courses = (await cursosParaBusca()).filter((c) => !soCurso || c.id === soCurso);
     const selectedCourses = selectedCoursesOf(options.scope?.courses, courses);
     const sources = selectedSourcesOf(options.scope?.sources);
     const limit = clampLimit(options.limit);
@@ -249,7 +253,7 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
       return result;
     }
     const needle = fold(query);
-    const {candidates} = await gather(courses);
+    const {candidates} = await gather(courses, {soPdf: Boolean(soCurso)});
     if (options.fresh) indice = {version: 3, files: {}};
     const records = [];
     const presentKeys = new Set(candidates.map((c) =>
@@ -385,7 +389,8 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
     if (partialRecords) result.truncated = true;
     result.partial = partialRecords;
     const seenKeys = new Set(records.map((r) => r.key));
-    for (const key of Object.keys(indice.files)) {
+    /* A coleta de uma matéria só não diz o que sumiu das outras. */
+    for (const key of soCurso ? [] : Object.keys(indice.files)) {
       if (seenKeys.has(key)) continue;
       const record = indice.files[key];
       if (record.virtual) {

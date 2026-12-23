@@ -362,12 +362,18 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     }
   }
 
-  async function gather(courses) {
+  /** @param {any[]} courses @param {{soPdf?: boolean}} [opcoes] `soPdf`: sem conversas, notas nem Caderno (busca do tutor) */
+  async function gather(courses, {soPdf = false} = {}) {
     const livres = await lerRegistrosLivres();
     const labels = await carregarRotulos();
     const laterais = await registrosLaterais();
     const nativosLateral = new Set();
     const candidates = [];
+    if (soPdf) {
+      if (courses.some((c) => c.id === FREE)) await candidatosLivres(candidates, labels, livres);
+      await candidatosMaterias(candidates, courses);
+      return {candidates: candidates.filter((c) => c.kind === 'pdf')};
+    }
     for (const lat of laterais) {
       const nat = typeof lat?.nativePath === 'string'
         ? lat.nativePath

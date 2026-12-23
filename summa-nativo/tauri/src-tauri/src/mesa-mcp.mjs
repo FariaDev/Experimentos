@@ -40,6 +40,9 @@ const ERROS_PT = {
 };
 const urlAtividade = (/** @type {any} */ grant) => typeof grant?.token === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/activity$/.test(grant?.url || '');
 const urlMaterial = (/** @type {any} */ grant) => typeof grant?.token === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/pdf$/.test(grant?.url || '');
+/* O Rust diz de quem é este processo; vai depois do corpo para nada que o
+   modelo escreva passar por outra conversa. */
+const CONVERSA = String(process.env.SUMMA_CONVERSA || '');
 /**
  * POST JSON à ponte do porte com o token da concessão.
  * @param {string} url @param {string} token @param {any} corpo @param {number} prazoMs
@@ -48,7 +51,7 @@ async function chamarPonte(url, token, corpo, prazoMs = 30000) {
   const resposta = await fetch(url, {
     method: 'POST',
     headers: {'content-type': 'application/json', 'x-summa-token': token},
-    body: JSON.stringify(corpo),
+    body: JSON.stringify({...corpo, conversa: CONVERSA}),
     signal: AbortSignal.timeout(prazoMs),
   });
   return {resposta, dados: await resposta.json().catch(() => null)};
