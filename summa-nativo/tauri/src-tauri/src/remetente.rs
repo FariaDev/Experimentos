@@ -310,6 +310,7 @@ mod testes {
                 comando: "casca_curso_material_gravar",
                 obrigatorios: vec![
                     "estado: tauri::State<'_, crate::EstadoConfig>",
+                    "concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>",
                     "webview: tauri::Webview",
                     "curso_id: String",
                     "nome: String",
