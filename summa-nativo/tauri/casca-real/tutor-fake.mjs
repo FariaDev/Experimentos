@@ -33,6 +33,8 @@ export const SESSAO_TUTOR = 'ses_sumnativo-b3';
 /* `COMPACT_TIMEOUT_MS` fiel (`opencode-compaction.cjs:20`): o timer do waiter
    começa no `begin()`, antes do POST (`:50-61,132-135`). */
 const TEMPO_LIMITE_COMPACTACAO = 240000;
+/* `RESUME_WATCH_MS` (opencode-steer-now.cjs). */
+const RETOMADA_MS = 4000;
 
 /* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
    o `opencode serve` real recusa prompt cujo id não começa com `msg`
@@ -491,7 +493,8 @@ export function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  *   aoAbrirTurno?: (runId: string, modelo: string) => void,
  *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
- *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
+ *   recusar: () => void, continuarTurno: () => boolean, esperarRetomada: () => void, semRetomada: () => void,
+ *   esperarEcoDoParar: () => void, parar: () => void, deixarConversa: () => void, avisarParado: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
  *   compactacaoEmEspera: () => boolean,
  *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
@@ -526,6 +529,14 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   let aberto = false;
   let runId = '';
   let mensagemCorrente = '';
+  /* Cada interrupt nosso com 200 traz de volta UM `interrupted`, que não é fim
+     de turno novo (`opencode-turn-guard.cjs`): o do Parar já fechou o turno, e
+     o do "Enviar agora" segue o mesmo turno com a resposta à mensagem nova. */
+  let ecosDoParar = 0;
+  let ecosDaRetomada = 0;
+  /** Fecha o turno se nada retomar depois do eco. @type {ReturnType<typeof setTimeout> | null} */
+  let vigia = null;
+  const soltarVigia = () => { if (vigia) clearTimeout(vigia); vigia = null; };
   /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
   function entradaDe(id) {
     let entrada = partes.get(id);
@@ -538,6 +549,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   /** @param {Record<string, unknown>} payload o evento Pi já montado */
   function emitirPi(payload) {
+    soltarVigia();
     const atual = typeof conversationId === 'function' ? conversationId() : conversationId;
     emitir({conversationId: atual, runId, ...payload});
   }
@@ -786,6 +798,29 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     else entrada.thinking = completo;
   }
 
+  function interrompida() {
+    if (ecosDaRetomada > 0) {
+      ecosDaRetomada -= 1;
+      fecharPartes();
+      soltarVigia();
+      vigia = setTimeout(() => { vigia = null; liquidar({cancelled: true}); }, RETOMADA_MS);
+      return;
+    }
+    if (ecosDoParar > 0) {
+      ecosDoParar -= 1;
+      if (!aberto) fecharPartes();
+      return;
+    }
+    liquidar({cancelled: true});
+  }
+
+  function esvaziarFila() {
+    while (fila.length) {
+      const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
+      tratar(tipo, dados);
+    }
+  }
+
   /** @param {string} tipo @param {Record<string, unknown>} dados */
   function tratar(tipo, dados) {
     if (tipo === 'session.step.started') {
@@ -816,7 +851,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
     if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
-    if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
+    if (tipo === 'session.execution.interrupted') return interrompida();
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
@@ -852,22 +887,45 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       permissaoRecusadaNoTurno = false;
       falhaDoPasso = null;
       emitirPi({type: 'agent_start'});
-      while (fila.length) {
+      esvaziarFila();
+    },
+    /** O POST foi recusado (ou parado): solta a fila sem abrir turno. Com um
+     *  turno aberto (o "Enviar agora" recusado), os quadros são dele. */
+    recusar() {
+      bloqueado = false;
+      if (aberto) { esvaziarFila(); return; }
+      for (const [tipo] of fila) if (tipo === 'session.execution.interrupted' && ecosDoParar > 0) ecosDoParar -= 1;
+      fila.length = 0;
+    },
+    /** O steer aceito segue o turno em curso, com o mesmo `runId`
+     *  (`openTurn`, opencode-delivery.cjs). @returns {boolean} `false` quando
+     *  ele acabou durante o envio: a mensagem é de um turno novo */
+    continuarTurno() {
+      bloqueado = false;
+      while (aberto && fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
         tratar(tipo, dados);
       }
+      return aberto;
     },
-    /** O POST foi recusado: solta a fila sem abrir turno nenhum. */
-    recusar() {
-      bloqueado = false;
-      fila.length = 0;
-    },
+    /** O interrupt com retomada vai sair (antes do POST: o eco pode vir primeiro). */
+    esperarRetomada() { ecosDaRetomada += 1; },
+    semRetomada() { if (ecosDaRetomada > 0) ecosDaRetomada -= 1; },
+    /** O interrupt do Parar foi aceito e o eco dele ainda vem. */
+    esperarEcoDoParar() { ecosDoParar += 1; },
+    /** O Parar fecha o turno na hora, sem esperar o eco. */
+    parar() { liquidar({cancelled: true}); },
+    /** Fim de um envio parado antes de abrir turno: libera o campo da janela. */
+    avisarParado() { emitirPi({type: 'agent_settled', cancelled: true, isError: false, uncertain: false}); },
     /** @param {string} tipo @param {Record<string, unknown>} dados */
     receberSse(tipo, dados) {
       if (bloqueado) { fila.push([tipo, dados]); return; }
       tratar(tipo, dados);
     },
     fecharSse() {
+      ecosDoParar = 0;
+      ecosDaRetomada = 0;
+      soltarVigia();
       fila.length = 0;
       bloqueado = false;
       if (esperaCompactacao) {
@@ -876,7 +934,20 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
         limparTemporizadorCompactacao(espera);
         espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
+      /* Resposta de um envio incerto não tem turno para fechar, mas o que ela
+         já mostrou fica na conversa. */
+      if (!aberto) fecharPartes();
       liquidar({uncertain: true});
+    },
+    /** A conversa vai sair da tela: a resposta incerta que ainda chegava fica
+     *  nela, e nada dela sobra para a próxima (na fiel, o leitor morre com a
+     *  ponte). Com turno aberto a troca é recusada antes daqui. */
+    deixarConversa() {
+      if (aberto) return;
+      fecharPartes();
+      partes.clear();
+      iniciadas.clear();
+      mensagemCorrente = '';
     },
     ocupado() { return aberto; },
     /** `snapshot().compacting` fiel (`opencode-adapter.cjs:457`): só espera manual. */

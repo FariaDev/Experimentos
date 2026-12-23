@@ -11,11 +11,15 @@
    service.cjs:97-107,146-180; marked-pages.mjs:137-145). */
 import {atualizarConversaNativa} from './loja-conversa.mjs';
 import {previaDaConversaNativa} from './anexos-conversa.mjs';
+import {nomeDoCaminhoConversa} from './loja-sessoes.mjs';
 import {anexarMensagemPendenteTurno, escreverMetadadosTurno} from './turno-sidecar.mjs';
 
 const TURNO_REFUSAO_HTTP = new Set([400, 401, 404, 409]);
 const MARCA_PDF_RE = /^mesa-pdf-mark:(\d+):(.*)$/;
 const SUFIXO_CHAMADA_MARCA = '#call=';
+/* O texto em andamento vai ao disco de tempos em tempos (`_armFlush`,
+   service.cjs:188-215): sem isto, uma queda dura leva a resposta já na tela. */
+const GRAVACAO_PARCIAL_MS = 8000;
 
 /** @param {unknown} status @returns {'refused' | 'uncertain'} */
 export function entregaPorStatusHttp(status) {
@@ -54,7 +58,27 @@ function mensagemDeImagemMarcada(images, at, callId) {
 }
 
 /** @typedef {{nomeConversa: string, id: string, mensagens: Record<string, any>[],
- *   pendentes: Map<string, any[]>, prefixoImportado: number, previa: string}} TurnoAtivo */
+ *   pendentes: Map<string, any[]>, parciais: Map<string, {text: string, thinking: string}>,
+ *   prefixoImportado: number, previa: string}} TurnoAtivo */
+
+/** @param {any} entrada @param {Record<string, any>[]} mensagens @returns {TurnoAtivo} */
+function novoTurno(entrada, mensagens) {
+  return {
+    nomeConversa: entrada.nomeConversa, id: entrada.id, mensagens, pendentes: new Map(), parciais: new Map(),
+    prefixoImportado: Number.isInteger(entrada.importedPrefixLength) && entrada.importedPrefixLength >= 0 ? entrada.importedPrefixLength : 0,
+    previa: typeof entrada.preview === 'string' ? entrada.preview : '',
+  };
+}
+
+/** As mensagens do turno com o texto ainda em andamento no fim (`_messagesWithPartials`).
+ *  @param {TurnoAtivo} turno */
+function mensagensComParciais(turno) {
+  const parciais = [...turno.parciais].filter(([, p]) => p.text.trim() || p.thinking.trim()).map(([id, p]) => ({
+    role: 'assistant', ...(id ? {id, uuid: id} : {}),
+    content: [...(p.text ? [{type: 'text', text: p.text}] : []), ...(p.thinking ? [{type: 'thinking', thinking: p.thinking}] : [])],
+  }));
+  return [...turno.mensagens, ...parciais];
+}
 
 /** @param {any} mensagem @returns {boolean} */
 function ehMensagemDeImagemMarcada(mensagem) {
@@ -142,6 +166,13 @@ function anexarImagensPendentes(turno, mensagem, inserir) {
 export function criarTurnoPrincipal({invoke}) {
   /** @type {TurnoAtivo | null} */
   let turno = null;
+  /** Envio de entrega incerta: a resposta que ainda chegar é guardada, sem
+   *  abrir turno (`_rememberMessage` não olha a entrega, service.cjs:105-107).
+   *  @type {TurnoAtivo | null} */
+  let incerto = null;
+  /** O último turno fechado, para um steer que o encontrou acabando. @type {TurnoAtivo | null} */
+  let fechado = null;
+  let agendada = false;
   /** @type {Promise<void>} */
   let cadeia = Promise.resolve();
   let marcadas = new Set();
@@ -169,6 +200,21 @@ export function criarTurnoPrincipal({invoke}) {
     return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, patch); });
   }
 
+  const gravarAgora = (/** @type {TurnoAtivo} */ ativo) => {
+    const patch = patchDeMensagens(ativo, mensagensComParciais(ativo));
+    return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, patch); });
+  };
+
+  function agendarGravacao() {
+    if (agendada) return;
+    agendada = true;
+    setTimeout(() => {
+      agendada = false;
+      const vivo = turno || incerto;
+      if (vivo) void gravarAgora(vivo).catch(() => { if (turno || incerto) agendarGravacao(); });
+    }, GRAVACAO_PARCIAL_MS);
+  }
+
   return {
     /** Aguarda as gravações do turno já enfileiradas. */
     aguardar: () => cadeia,
@@ -182,12 +228,7 @@ export function criarTurnoPrincipal({invoke}) {
      * @returns {Promise<void>}
      */
     flush() {
-      if (!turno) return Promise.resolve();
-      const ativo = turno;
-      const patch = patchDeMensagens(ativo, ativo.mensagens.slice());
-      return enfileirar(async () => {
-        await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
-      });
+      return turno ? gravarAgora(turno) : Promise.resolve();
     },
 
     /** Recria o estado do serviço como o `stopBridge` fiel: o dedupe de imagens marcadas nasce vazio (`service.cjs:77`). */
@@ -201,37 +242,49 @@ export function criarTurnoPrincipal({invoke}) {
      * nativo e lista de turnos do motor no sidecar.
      * @param {{nomeConversa: string, id: string, fala: Record<string, any>,
      *   turnos: Array<{user: string, messageId: string}>, base?: Record<string, any>[],
-     *   importedPrefixLength?: number, preview?: string}} entrada
+     *   importedPrefixLength?: number, preview?: string, steer?: boolean}} entrada
      * @returns {Promise<void>}
      */
     aceitar(entrada) {
       const base = Array.isArray(entrada.base) ? entrada.base : [];
       if (entrada.nomeConversa !== conversaDasMarcadas) { marcadas = new Set(); conversaDasMarcadas = entrada.nomeConversa; }
-      turno = {
-        nomeConversa: entrada.nomeConversa,
-        id: entrada.id,
-        mensagens: [...base, entrada.fala],
-        pendentes: new Map(),
-        prefixoImportado: Number.isInteger(entrada.importedPrefixLength) && /** @type {number} */ (entrada.importedPrefixLength) >= 0
-          ? /** @type {number} */ (entrada.importedPrefixLength) : 0,
-        previa: typeof entrada.preview === 'string' ? entrada.preview : '',
-      };
+      if (entrada.steer && turno?.nomeConversa === entrada.nomeConversa) {
+        /* O steer não abre outro turno: o que a resposta em curso já trouxe
+           ainda não está em `base`, que vem do disco. */
+        turno.mensagens.push(entrada.fala);
+      } else {
+        const acabou = entrada.steer && fechado?.nomeConversa === entrada.nomeConversa ? fechado.mensagens : base;
+        turno = novoTurno(entrada, [...acabou, entrada.fala]);
+      }
+      const {id} = turno;
+      incerto = null;
       return enfileirar(async () => {
         await anexarMensagemPendenteTurno(invoke, entrada.nomeConversa, entrada.fala);
         await escreverMetadadosTurno(invoke, entrada.nomeConversa, {
-          delivery: {id: entrada.id, status: 'accepted'},
+          delivery: {id, status: 'accepted'},
           nativeEstablished: true,
         });
         await escreverMetadadosTurno(invoke, entrada.nomeConversa, {nativeTurns: entrada.turnos});
       });
     },
 
+    /** O turno acabou enquanto o steer era enviado: a resposta à mensagem nova
+     *  é outro turno, sobre as mesmas mensagens. */
+    reabrir() {
+      if (turno || !fechado) return Promise.resolve();
+      turno = fechado;
+      const {nomeConversa, id} = turno;
+      return enfileirar(() => escreverMetadadosTurno(invoke, nomeConversa, {delivery: {id, status: 'accepted'}}));
+    },
+
     /**
      * Fase de entrega fora do aceite (recusa/incerteza antes de abrir turno).
-     * @param {{nomeConversa: string, id: string, status: string}} entrega
+     * @param {{nomeConversa: string, id: string, status: string, base?: Record<string, any>[],
+     *   importedPrefixLength?: number, preview?: string}} entrega
      * @returns {Promise<void>}
      */
     registrarEntrega(entrega) {
+      if (entrega.status === 'uncertain' && !turno) incerto = novoTurno(entrega, Array.isArray(entrega.base) ? [...entrega.base] : []);
       return enfileirar(async () => {
         await escreverMetadadosTurno(invoke, entrega.nomeConversa, {delivery: {id: entrega.id, status: entrega.status}});
       });
@@ -247,8 +300,19 @@ export function criarTurnoPrincipal({invoke}) {
      * @returns {Promise<void> | null}
      */
     aoEvento(evento) {
-      if (!turno) return null;
-      const ativo = turno;
+      const ativo = turno || (incerto && nomeDoCaminhoConversa(String(evento?.conversationId || '')) === incerto.nomeConversa ? incerto : null);
+      if (!ativo) return null;
+      if (evento?.type === 'message_update') {
+        const {type, delta, messageId} = evento.assistantMessageEvent || {};
+        const campo = type === 'text_delta' ? 'text' : type === 'thinking_delta' ? 'thinking' : '';
+        if (!campo || typeof delta !== 'string' || !delta) return null;
+        const chave = String(messageId ?? '');
+        const parcial = ativo.parciais.get(chave) || {text: '', thinking: ''};
+        parcial[campo] += delta;
+        ativo.parciais.set(chave, parcial);
+        agendarGravacao();
+        return null;
+      }
       if (evento?.type === 'tool_execution_end') {
         const images = Array.isArray(evento.images) ? evento.images : [];
         const id = String(evento.toolCallId ?? evento.id ?? '');
@@ -261,11 +325,16 @@ export function criarTurnoPrincipal({invoke}) {
       }
       if (evento?.type === 'message_end' && evento.message?.role === 'assistant') {
         lembrarMensagem(ativo, evento.message);
+        if (ativo === incerto) { ativo.parciais.clear(); return gravarAgora(ativo); }
+        if (!ativo.parciais.delete(String(evento.message.id ?? '')) && !ativo.parciais.delete(String(evento.message.uuid ?? ''))) ativo.parciais.clear();
+        agendarGravacao();
         return anexarImagensPendentes(ativo, evento.message, (images, at, id) => inserirEGravar(ativo, images, at, id));
       }
-      if (evento?.type !== 'agent_settled') return null;
+      if (evento?.type !== 'agent_settled' || ativo === incerto) return null;
       for (const [id, images] of ativo.pendentes) inserirEGravar(ativo, images, ativo.mensagens.length, id);
       ativo.pendentes.clear();
+      ativo.parciais.clear();
+      fechado = ativo;
       turno = null;
       const status = evento.uncertain === true ? 'uncertain' : 'settled';
       const patch = patchDeMensagens(ativo, ativo.mensagens);

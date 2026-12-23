@@ -555,6 +555,8 @@ export function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
+      /* `assertIdle(err.idle.settings)` (`boot-ipc-host.mts:128`). */
+      await deps.afirmarRepouso?.();
       let gravadaConfig;
       const normalizada = normalizarConfig(recebida, {
         guardada: configGuardada,

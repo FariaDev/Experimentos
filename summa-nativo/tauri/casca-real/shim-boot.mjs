@@ -869,6 +869,7 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
+    if (sessaoAnterior !== descritor.id) tradutorTutor.deixarConversa();
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
     if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
@@ -1098,9 +1099,20 @@ const transporteTutor = criarTransporteTutor({
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
-  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
+    || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
   aoSseFim: () => { lateral?.fecharSse(); conversasLivro?.fecharSse(); },
 });
+
+/** O leitor da fiel só ouve a sessão dele (`opencode-events.cjs:64-65`); aqui
+ *  o tradutor é um só, então a resposta que segue numa conversa que saiu da
+ *  tela (envio incerto) não pode entrar na que está aberta.
+ *  @param {any} quadro */
+function quadroDeOutraConversa(quadro) {
+  const dona = String(quadro?.data?.sessionID || quadro?.data?.sessionId || quadro?.data?.session?.id || '');
+  const aberta = String(sessaoAtualVar.nativeSessionId || '');
+  return Boolean(dona && aberta && dona !== aberta);
+}
 
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
@@ -2912,6 +2924,10 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
   const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
   const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
   const estacionar = motivoExplicito === '';
+  /* `assertIdle(err.idle.switchCourse)` (`boot-ipc-host.mts:92`): o tradutor
+     principal é um só e carimba a conversa da vez; trocar com resposta em
+     curso a mostraria e gravaria na conversa errada. */
+  await afirmarRepousoPara('err.idle.switchCourse');
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -2957,6 +2973,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  afirmarRepouso: () => afirmarRepousoPara('err.idle.settings'),
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo || 'configuração salva', opcoes),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -5870,6 +5887,9 @@ async function afirmarRepousoTutor(/** @type {string} */ texto) {
   if (ocupado) throw Error(texto);
 }
 
+/** @param {string} chave texto do catálogo, no idioma da tela */
+const afirmarRepousoPara = (chave) => afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), chave));
+
 /* O `live.courses` fiel para a checagem de matéria configurada: as matérias
    da config mais a sintética que o `switch-course` do porte aceita. */
 async function cursosConhecidosNavegacao() {
@@ -5891,6 +5911,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    /* Fiel `session-library-host.cjs:105`, antes de suspender ou limpar nada. */
+    await afirmarRepousoPara('err.idle.newSession');
     if (estadoEmMemoria.courseId !== ID_LIVRE) return newSessionAntes19(opcoes);
     const pedido = opcoes && typeof opcoes === 'object' ? opcoes : {};
     if (pedido.engine != null && pedido.engine !== 'opencode') {
@@ -5918,6 +5940,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
          conversa livre não abre pela mesa de matéria, e vice-versa o
          embrulho abaixo já recusa caminho fora da loja livre. */
       if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      /* Fiel `session-library-host.cjs:83-86`: reabrir a atual não troca nada. */
+      if (arquivo !== sessaoAtualVar.path) await afirmarRepousoPara('err.idle.switchSession');
       return openSessionAntes19(arquivo);
     }
     const registroToken = livreSessoes.registrarPorToken(arquivo);
@@ -5936,7 +5960,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
     /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
        depois do atalho e antes de trocar a sessão Livre. */
-    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    await afirmarRepousoPara('err.idle.switchSession');
     /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
@@ -6381,6 +6405,17 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
    canais públicos `new-session`, `open-session` e `switch-course` seguram a
    navegação do começo ao fim; quem já está dentro de uma navegação (biblioteca
    e leitor legado) chama as versões internas sem reentrar na guarda. */
+/* `pending: readPending(runtime, live.session)` do `initialData`
+   (`course-state-host.cjs:246-258`), que toda navegação devolve. Sem ele a tela
+   fica com a fila e os anexos da conversa anterior: a mensagem guardada numa
+   conversa saía em outra. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession', 'switchCourse'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarPendentesDaMesa(dados) : dados;
+  };
+}
 abrirCursoDentroDeNavegacao = deskReal.switchCourse;
 abrirSessaoDentroDeNavegacao = deskReal.openSession;
 {

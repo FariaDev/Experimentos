@@ -829,10 +829,49 @@ export function criarMetodosTutor(deps) {
   }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
-  /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
-  async function contandoEnvio(trabalho) {
+  /* O Parar vale do clique em Enviar até o fim do turno (`opencode-cancel.cjs`
+     e `service.cjs:304-323`). `noAr`: o POST já saiu, então só o aceite diz se
+     a mensagem foi escrita; antes disso o envio desiste sem mandar nada.
+     `fechado`: o Parar já devolveu a janela; `avisado`: o fim já foi emitido. */
+  /** @typedef {{cancelado: boolean, noAr: boolean, fechado: boolean, avisado: boolean,
+   *   soltarVaga: () => void, acordar: () => void, fim: Promise<any>}} Envio */
+  /** @type {Set<Envio>} */
+  const envios = new Set();
+  /** Envios parados antes de chegarem aqui, pelo `attemptId`. @type {Set<string>} */
+  const paradosAntes = new Set();
+  const envioParado = () => ({sent: false, retryable: true, cancelled: true, error: mensagemTutor('tutor.error.cancelled')});
+  /** @template T @param {(envio: Envio) => Promise<T>} trabalho
+   *  @param {() => any} [aoDesistir] o que a janela recebe se parar antes do POST @returns {Promise<T>} */
+  function contandoEnvio(trabalho, aoDesistir = envioParado) {
     estadoEnvios.emCurso += 1;
-    try { return await trabalho(); } finally { estadoEnvios.emCurso -= 1; }
+    let ocupando = true;
+    /** @type {(valor: any) => void} */
+    let acordar = () => {};
+    const parado = new Promise((resolver) => { acordar = resolver; });
+    /** @type {Envio} */
+    const envio = {
+      cancelado: false, noAr: false, fechado: false, avisado: false, fim: Promise.resolve(),
+      soltarVaga: () => { if (ocupando) { ocupando = false; estadoEnvios.emCurso -= 1; } },
+      acordar: () => { if (!envio.noAr) acordar(aoDesistir()); },
+    };
+    envios.add(envio);
+    const feito = trabalho(envio).finally(() => { envios.delete(envio); envio.soltarVaga(); });
+    envio.fim = Promise.race([feito, parado]);
+    return /** @type {Promise<any>} */ (envio.fim);
+  }
+  /** @param {string} serverId @returns {Promise<boolean>} o servidor confirmou */
+  async function interromper(serverId) {
+    const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
+    return Boolean(resposta && resposta.status >= 200 && resposta.status < 300);
+  }
+  /** O aceite chegou depois do Parar: a mensagem foi escrita e está guardada,
+   *  mas o turno não abre (`cancelledAcceptance`). @param {Envio} envio @param {string} serverId */
+  async function fecharAceiteParado(envio, serverId) {
+    tradutorTutor.recusar();
+    if (!tradutorTutor.ocupado() && await interromper(serverId)) tradutorTutor.esperarEcoDoParar();
+    await turnoPrincipal.aoEvento({type: 'agent_settled', cancelled: true});
+    if (!envio.fechado && !envio.avisado) { envio.avisado = true; tradutorTutor.avisarParado(); }
+    return {streaming: false};
   }
   /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
   const resultadosDeCartao = new WeakMap();
@@ -918,8 +957,12 @@ export function criarMetodosTutor(deps) {
   }
 
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
-  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
-    try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
+  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status, registro = null) {
+    try {
+      await turnoPrincipal.registrarEntrega({
+        nomeConversa, id, status, base: registro?.messages, importedPrefixLength: registro?.importedPrefixLength, preview: registro?.preview,
+      });
+    }
     catch (erro) { registrarErroDescritor(descricao.id, erro); }
     /* `delivery` fiel (`opencode-adapter.cjs:315-319`): depois de gravar a
        fase, tenta de novo o `ses_` pendente no descritor. */
@@ -1331,10 +1374,14 @@ export function criarMetodosTutor(deps) {
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       }
       const donaDoCartao = payload && typeof payload === 'object' ? resultadosDeCartao.get(payload) : undefined;
+      const outrosEnvios = estadoEnvios.emCurso > 0;
+      /* A vaga é tomada antes de qualquer espera: uma troca de conversa pedida
+         agora já encontra o envio em curso. */
+      return contandoEnvio(async (envio) => {
       const incerta = typeof deps.estaEntregaIncerta === 'function' ? await deps.estaEntregaIncerta() === true : false;
       if (incerta && donaDoCartao !== undefined) return {sent: false, retryable: false, uncertain: true, error: mensagemTutor('tutor.uncertainDelivery')};
       if (incerta) return {sent: false, retryable: false, uncertain: true, error: 'O envio anterior ficou incerto. Abra outra sessão para continuar sem repetir a mensagem.'};
-      const outrosEnvios = estadoEnvios.emCurso > 0;
+      if (typeof payload?.attemptId === 'string' && paradosAntes.delete(payload.attemptId)) return envioParado();
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const turnoAberto = tradutorTutor.ocupado();
       const steering = payload?.steer === true && turnoAberto && !outrosEnvios && !configurando;
@@ -1344,7 +1391,6 @@ export function criarMetodosTutor(deps) {
       if (configurando || outrosEnvios || (turnoAberto && !steering)) {
         return {sent: false, retryable: true, error: mensagemTutor('opencode.svc.busy')};
       }
-      return contandoEnvio(async () => {
       /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
          (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
          `exam.round.noHints` antes de qualquer contato com o tutor. */
@@ -1449,6 +1495,11 @@ export function criarMetodosTutor(deps) {
       const modelo = String(descricao.model || '')
         || (selecao?.provider && selecao?.id ? `${selecao.provider}/${selecao.id}` : '');
       const imagensDescritor = imagensDosArquivosDaFala(imagens);
+      if (envio.cancelado) {
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        return envioParado();
+      }
+      envio.noAr = true;
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -1465,11 +1516,13 @@ export function criarMetodosTutor(deps) {
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        /* Envio já parado: o Parar não vira incerteza nem trava o próximo
+           Enviar (`opencode-delivery.cjs:101-104`). */
+        if (!envio.cancelado) await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain', registro);
         /* `tutor-prompt-host.cjs:182` fiel: falha de transporte resolve com a
            marca do catálogo e incerteza, não rejeita. */
         const motivo = /** @type {any} */ (erro);
-        if (motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        if (!envio.cancelado && motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         return {
           sent: false, retryable: motivo?.notSent === true,
           error: motivo?.message || String(erro), uncertain: motivo?.notSent !== true,
@@ -1482,7 +1535,7 @@ export function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status), registro);
         if (desfecho === 'recusa') {
           return {
             sent: false, retryable: true, uncertain: false,
@@ -1525,8 +1578,15 @@ export function criarMetodosTutor(deps) {
         base: Array.isArray(registro?.messages) ? registro.messages : [],
         importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
         preview: typeof registro?.preview === 'string' ? registro.preview : '',
+        steer: steering,
       });
-      tradutorTutor.abrirTurno(idInterno, modelo);
+      let seguiuOMesmoTurno = false;
+      const paradoNoAr = envio.cancelado;
+      if (!paradoNoAr) {
+        seguiuOMesmoTurno = steering && tradutorTutor.continuarTurno();
+        if (steering && !seguiuOMesmoTurno) void turnoPrincipal.reabrir().catch(() => {});
+        if (!seguiuOMesmoTurno) tradutorTutor.abrirTurno(idInterno, modelo);
+      }
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       /* Aceite comprovado: `delivery('accepted')` fiel grava o `ses_` pendente
          no descritor (`opencode-adapter.cjs:318`). */
@@ -1541,10 +1601,14 @@ export function criarMetodosTutor(deps) {
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
-      if (steering) {
+      if (paradoNoAr) return {...await fecharAceiteParado(envio, serverId), ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
+      if (seguiuOMesmoTurno && tradutorTutor.ocupado() && !envio.cancelado) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        tradutorTutor.esperarRetomada();
+        const cortada = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const dados = cortada?.payload?.data ?? cortada?.payload;
+        if (!cortada || cortada.status < 200 || cortada.status >= 300 || dados?.interrupted === false) tradutorTutor.semRetomada();
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
@@ -1802,15 +1866,31 @@ export function criarMetodosTutor(deps) {
       registrarReal('tutorWarm', 'aquecimento de PDF fora do recorte B.3');
       return {warmed: true};
     },
-    abort: async (/** @type {any} */ _attemptId) => {
+    abort: async (/** @type {any} */ attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
       registrarReal('abort', 'POST interrupt (o cancelamento do renderer limpa pedidos pendentes)');
-      await garantirTutor().catch(() => {});
-      const atual = await deps.sessaoAtualTutor().catch(() => null);
-      const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
-      if (serverId) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
+      const emVoo = [...envios];
+      if (typeof attemptId === 'string' && attemptId) {
+        paradosAntes.add(attemptId);
+        while (paradosAntes.size > 32) paradosAntes.delete(/** @type {string} */ (paradosAntes.values().next().value));
       }
+      for (const envio of emVoo) { envio.cancelado = true; envio.acordar(); }
+      /* Só uma folga pelo aceite (`CANCEL_GRACE_MS`): o servidor mudo não prende
+         o Parar; o aceite tardio é interrompido em `fecharAceiteParado`. */
+      if (emVoo.length) await Promise.race([Promise.allSettled(emVoo.map((envio) => envio.fim)), new Promise((r) => setTimeout(r, 250))]);
+      let encerrou = false;
+      if (tradutorTutor.ocupado()) {
+        const atual = await deps.sessaoAtualTutor().catch(() => null);
+        const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
+        const confirmou = serverId ? await interromper(serverId) : false;
+        if (tradutorTutor.ocupado()) {
+          if (confirmou) tradutorTutor.esperarEcoDoParar();
+          tradutorTutor.parar();
+        }
+        encerrou = true;
+      }
+      if (!encerrou && emVoo.length && !emVoo.some((envio) => envio.avisado)) { tradutorTutor.avisarParado(); encerrou = true; }
+      for (const envio of emVoo) { envio.fechado = true; envio.avisado ||= encerrou; envio.soltarVaga(); }
       return undefined;
     },
     commands: async () => {
@@ -1902,7 +1982,7 @@ export function criarMetodosTutor(deps) {
       pendentes.delete(id);
       return {ok: true};
     },
-    retryLastTurn: () => contandoEnvio(async () => {
+    retryLastTurn: () => contandoEnvio(async (envio) => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await turnoPrincipal.aguardar();
@@ -2001,6 +2081,13 @@ export function criarMetodosTutor(deps) {
       if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId);
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (envio.cancelado) {
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        await tutorHttp('DELETE', `/api/session/${encodeURIComponent(serverId)}/revert`).catch(() => null);
+        throw Error(mensagemTutor('tutor.error.cancelled'));
+      }
+      envio.noAr = true;
       tradutorTutor.aguardarAceite();
       /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
       const corpo = {
@@ -2016,7 +2103,7 @@ export function criarMetodosTutor(deps) {
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain', registro);
         if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         throw erro;
       }
@@ -2026,7 +2113,7 @@ export function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status), registro);
         if (desfecho === 'recusa') {
           /* `service.cjs:408-416` fiel: falha antes do aceite desfaz o revert
              e restaura o histórico; o erro `err.opencode.refused` não tem
@@ -2068,13 +2155,15 @@ export function criarMetodosTutor(deps) {
         importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
         preview: typeof registro?.preview === 'string' ? registro.preview : '',
       });
-      tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
+      const paradoNoAr = envio.cancelado;
+      if (!paradoNoAr) tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       /* Aceite do reenvio: mesmo ponto natural de `delivery` fiel
          (`opencode-adapter.cjs:318`). */
       await tentarGravarSessaoPendenteDoAceite(descricao);
+      if (paradoNoAr) return {...await fecharAceiteParado(envio, serverId), retried: true, ...(messageId ? {messageId} : {})};
       return {streaming: tradutorTutor.ocupado(), retried: true, ...(messageId ? {messageId} : {})};
-    }),
+    }, () => Promise.reject(Error(mensagemTutor('tutor.error.cancelled')))),
   };
 }
 
@@ -2117,15 +2206,18 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
         tradutorTutor.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
       }
     });
-    /* A queda não liquida o turno: o Rust reconecta e os quadros seguintes
-       chegam pela conexão nova (a reconexão do leitor real). */
-    escutar('casca-tutor-sse-queda', (quadro) => {
-      registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); reconectando sem liquidar o turno`);
-    });
-    escutar('casca-tutor-sse-fim', () => {
+    /* `streamClosed` (`opencode-adapter.cjs:346-357`): o que saiu enquanto o
+       canal estava fechado se perdeu, inclusive o fim do turno; a entrega fica
+       incerta e nunca é reenviada. O Rust reconecta para os próximos. */
+    const canalFechou = () => {
       tradutorTutor.fecharSse();
       if (typeof aoSseFim === 'function') aoSseFim();
+    };
+    escutar('casca-tutor-sse-queda', (quadro) => {
+      registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); o turno em curso fica incerto`);
+      canalFechou();
     });
+    escutar('casca-tutor-sse-fim', canalFechou);
     escutar('casca-mesa-pedido', (pedido) => aoPedidoMesa(pedido));
   }
 
