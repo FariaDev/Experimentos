@@ -15,8 +15,8 @@ import {criarCapturasGgb} from './ggb-capturas.mjs';
 import {origemDeUrlTexto, origemMesaGgb, origemPostMessageAceita, urlMesaGgb} from './protocolo-custom.mjs';
 import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 
-/** Chave da matéria única da casca (o curso semeado da B.1). */
-export const CHAVE_GGB = 'curso-b1';
+/** A chave que valia para todas as matérias; o arquivo dela ainda é lido. */
+export const CHAVE_GGB_ANTIGA = 'curso-b1';
 /** Prazo de carga do applet (`OPEN_DEADLINE_MS` do host Electron). */
 export const GGB_PRAZO_CARGA_MS = 25000;
 
@@ -59,6 +59,7 @@ function retanguloNormalizado(rect) {
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
+ *   chaveGuardadas: () => string,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
  *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
@@ -161,7 +162,7 @@ export function criarMetodosGgbQuadro(deps) {
   const quadroGuardado = criarQuadroGuardado({
     applet: appletDoQuadro,
     loja: lojaDoQuadro,
-    chave: () => CHAVE_GGB,
+    chave: () => deps.chaveGuardadas() || 'default',
     aoMudar: (estado) => disparar('onGgbBoard', estado),
     agora,
   });
@@ -476,6 +477,8 @@ export function criarMetodosGgbQuadro(deps) {
       capturas.limparSnapshotVivo();
       quadroGuardado.resetar();
       const epoca = restauro.reiniciarEpoca();
+      /* A guardada é por matéria: o botão "Voltar" conta as da que abriu. */
+      void quadroGuardado.emitir();
       registrarReal('ggbResetRestored', `época ${epoca}`);
     },
   };

@@ -237,7 +237,7 @@ test('resetRestored do host GeoGebra reaplica o snapshot novo na próxima abertu
       configGgb: () => ({offline: true, comando: null}),
       snapshotPersistido: () => snapshotAtual,
       alvoSnapshot: () => ({chave: 'curso-restauro', salvar: async () => true}),
-      lerGuardadas: async () => [],
+      chaveGuardadas: () => 'curso-b1', lerGuardadas: async () => [],
       gravarGuardadas: async () => {},
     });
     await metodos.ggbShow({visible: true, rect: {x: 0, y: 0, width: 800, height: 600}});

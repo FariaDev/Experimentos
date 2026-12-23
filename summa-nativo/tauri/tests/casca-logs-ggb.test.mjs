@@ -153,7 +153,7 @@ function montarQuadroGgb({offline = false, falharGuardadas = false} = {}) {
     configGgb: () => ({offline, comando: null}),
     snapshotPersistido: () => '',
     alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => true}),
-    lerGuardadas: async () => [],
+    chaveGuardadas: () => 'curso-b1', lerGuardadas: async () => [],
     gravarGuardadas: async () => {
       if (falharGuardadas) throw new Error('disco cheio (fake)');
     },

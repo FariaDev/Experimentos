@@ -52,7 +52,7 @@ import {criarConjuntoXopp} from './xopp-shim.mjs';
    `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
-import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
+import {CHAVE_GGB_ANTIGA, criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
@@ -1744,7 +1744,18 @@ const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
   agora: () => relogioProvaMs ?? Date.now(),
-  lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
+  /* Uma lista por matéria e, na Livre, por sessão (`boot-host.mts:220`). */
+  chaveGuardadas: () => {
+    const {id} = cursoAtualB7();
+    return id === ID_LIVRE ? `free-${estadoEmMemoria.free?.activeId || ''}` : id;
+  },
+  /* A lista antiga era de todas as matérias e não diz de qual veio cada uma:
+     quem ainda não tem a sua lê a antiga, que fica no disco como está. */
+  lerGuardadas: async (chave) => {
+    const itens = await invoke('casca_ggb_guardados_ler', {chave});
+    if (itens?.length || metodosConfig.cursosAtuais().some((/** @type {any} */ curso) => curso.id === CHAVE_GGB_ANTIGA)) return itens;
+    return invoke('casca_ggb_guardados_ler', {chave: CHAVE_GGB_ANTIGA});
+  },
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
   // A vista inteira do applet (o `capturePage` fiel): recorte da
   // própria janela no retângulo do iframe, pelo Rust.

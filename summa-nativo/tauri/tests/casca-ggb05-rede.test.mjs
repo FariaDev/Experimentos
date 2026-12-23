@@ -305,7 +305,7 @@ test('GGB-05 quadro: recusa vira o log fiel e o teto de 5 recomeça no documento
     configGgb: () => ({offline: false, comando: null}),
     snapshotPersistido: () => '',
     alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => true}),
-    lerGuardadas: async () => [],
+    chaveGuardadas: () => 'curso-b1', lerGuardadas: async () => [],
     gravarGuardadas: async () => {},
   });
   await metodos.ggbShow({visible: true, covered: false, rect: [0, 0, 800, 600]});

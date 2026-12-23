@@ -13,7 +13,8 @@ test.after(P.encerrar);
 /** @type {string[]} */ const comandos = [];
 const doAluno = {name: 'A', command: '', definition: '', value: 'A = (1, 2)'};
 const pagina = /** @type {Record<string, (a: any) => any>} */ ({
-  estado: () => ({pronto: true}), base64: () => ({data: 'QUJD'}), restaurar: () => ({ok: true}),
+  estado: () => ({pronto: true}), base64: () => ({data: Buffer.from(naTela()).toString('base64')}),
+  restaurar: ({b64}) => { objetos = Buffer.from(b64, 'base64').toString().split(',').filter(Boolean).map((name) => ({name, command: '', definition: '', value: name})); return {ok: true}; },
   resumo: () => ({objects: objetos, count: objetos.length}),
   limpar: () => { objetos = []; return {ok: true}; },
   comando: ({comando}) => {
@@ -37,6 +38,15 @@ Object.assign(/** @type {any} */ (globalThis).document, {
   body: {appendChild: () => {}}, documentElement: {appendChild: () => {}},
 });
 globalThis.addEventListener = /** @type {any} */ ((/** @type {string} */ tipo, /** @type {any} */ fn) => { if (tipo === 'message') aoReceber = fn; });
+
+/* A loja do Rust: um arquivo por chave, e lista vazia apaga o arquivo. */
+/** @type {Map<string, any[]>} */ const guardadas = new Map();
+P.comandosExtras.casca_ggb_guardados_ler = ({chave}) => guardadas.get(chave) || [];
+P.comandosExtras.casca_ggb_guardados_gravar = ({chave, itens}) => { if (itens.length) guardadas.set(chave, itens); else guardadas.delete(chave); };
+/** @type {any} */ let botao = null;
+desk.onGgbBoard((/** @type {any} */ estado) => { botao = estado; });
+/** A página "carrega" o desenho pondo na tela um objeto com o nome do base64. */
+const naTela = () => objetos.map((o) => o.name).join();
 
 const ggb = (/** @type {any} */ args) => P.chamar(P.ultimaPasta(), 'geogebra', args);
 
@@ -78,4 +88,52 @@ test('com "continuar", o que está no quadro fica até o fim da resposta', async
   await ggb({action: 'run', command: 'r=x', continuar: true});
   await ggb({action: 'run', command: 's=x+1'});
   assert.deepEqual(objetos.map((o) => o.name), ['A', 'r', 's']);
+});
+
+const desenhar = async (/** @type {string} */ aluno, /** @type {string} */ command) => {
+  objetos = [{...doAluno, name: aluno}];
+  await P.perguntar(desk, {text: 'desenhe'});
+  await ggb({action: 'run', command});
+};
+const ir = async (/** @type {string} */ id) => { await desk.switchCourse(id); await desk.connect(); };
+const chaves = () => [...guardadas.keys()].sort();
+
+test('cada matéria volta à construção dela, e o botão acompanha a troca', async () => {
+  guardadas.clear();
+  await desenhar('DoCalculo', 'c=x');
+  assert.deepEqual(chaves(), ['calculo']);
+  await ir('fisica');
+  await P.ate(() => botao?.kept === 0, 'o botão some na matéria sem construção guardada');
+  assert.equal((await desk.ggbRestore()).restored, false, 'a do Cálculo não aparece na Física');
+  await desenhar('DaFisica', 'v=x');
+  assert.deepEqual(chaves(), ['calculo', 'fisica']);
+  await ir('calculo');
+  await P.ate(() => botao?.canGoBack === true, 'o botão volta com a construção do Cálculo');
+  assert.equal((await desk.ggbRestore()).restored, true);
+  assert.equal(naTela(), 'DoCalculo');
+});
+
+test('na Livre, a chave é a da sessão', async () => {
+  guardadas.clear();
+  await ir(P.LIVRE);
+  const sessao = JSON.parse(P.estado.salvo).free.activeId;
+  await desenhar('DaLivre', 'l=x');
+  assert.deepEqual(chaves(), [`free-${sessao}`]);
+  await ir('calculo');
+  assert.equal((await desk.ggbBoard()).kept, 0);
+});
+
+test('o que foi guardado com a chave antiga continua recuperável, sem apagar o arquivo antigo', async () => {
+  const item = (/** @type {string} */ nome) => ({origin: 'student', b64: Buffer.from(nome).toString('base64'), at: 1});
+  guardadas.clear();
+  guardadas.set('curso-b1', [item('Antiga1'), item('Antiga2')]);
+  await ir('fisica');
+  assert.deepEqual(await desk.ggbBoard(), {kept: 2, canGoBack: true});
+  objetos = [];
+  assert.equal((await desk.ggbRestore()).restored, true);
+  assert.equal(naTela(), 'Antiga1');
+  objetos = [];
+  await desk.ggbRestore();
+  assert.equal(naTela(), 'Antiga2');
+  assert.equal(guardadas.get('curso-b1')?.length, 2, 'o arquivo antigo fica como estava');
 });
