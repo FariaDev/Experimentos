@@ -82,8 +82,8 @@ mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
-#[cfg(any(feature = "prova-relogio", debug_assertions))]
 mod relato;
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
 mod relogio_prova;
 mod remetente;
 #[cfg(test)]
