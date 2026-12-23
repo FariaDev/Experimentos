@@ -3,8 +3,18 @@
    (`piece-ask-host.cjs`), o contexto de estudo e a captura (`studycontext.cjs`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
 import * as P from './apoio-tutor-ferramentas.mjs';
+import {contextoDaMensagem} from '../casca-real/contexto-estudo.mjs';
 
+/* O caderno escolhido pela Mesa, com o que o Rust leria dele. */
+const XOPP = '/materias/calculo/listas/lista 1.xopp';
+Object.assign(P.comandosExtras, {
+  casca_escolher: () => ({escolhido: XOPP, caminho: XOPP}),
+  ler_xopp: () => gzipSync('<xournal><page width="600" height="800"><background type="solid"/><layer><text>rascunho inventado</text></layer></page></xournal>').toString('base64'),
+  casca_stat_simples: () => ({ehArquivo: true, tamanho: 10, mtimeMs: 1}),
+  casca_caderno_exportar: () => ({png: 'QUJD', backgroundIgnored: false}),
+});
 const {desk} = await P.abrirApp();
 test.after(P.encerrar);
 const PECA = {pecaId: 'act-1', rotulo: 'Roteiro · linha 2 · passo 3 de 9', linhas: [['Linha', '2: x = 1'], ['Estado', 'x vale 1']], passo: 3, ramo: false};
@@ -22,4 +32,58 @@ test('sem chip não vai bloco, e chip fora do formato é recusado sem enviar', a
   }
   assert.equal(P.envios().length, antes);
   assert.match(await P.perguntar(desk, {text: 'e agora?', pieceAsk: PECA}), /passo 3/, 'a recusa não trava o próximo envio');
+});
+
+const CONTEXTO = `[Contexto da Mesa]\n- matéria: Cálculo\n- exercício ativo: Questão 3\n- rascunho Xournal++ aberto: ${XOPP}`;
+const FOTO = {dataUrl: 'data:image/png;base64,AA==', capturedAt: Date.UTC(2026, 11, 20, 15, 4), app: 'Xournal++'};
+const estudar = async (/** @type {any} */ study) => desk.save({courseId: 'calculo', activeCourseId: 'calculo', study});
+const janela = 'captura desta mensagem: janela do Xournal\\+\\+ às \\d\\d:\\d\\d';
+
+test('a conversa principal informa matéria, exercício e caderno, e o caderno abre no ler_caderno', async () => {
+  await desk.pickXopp();
+  await estudar({title: 'Questão 3', xopp: XOPP});
+  assert.equal(await P.perguntar(desk, {text: 'travei'}), `travei\n\n${CONTEXTO}`);
+  const lido = await P.chamar(P.ultimaPasta(), 'ler_caderno', {caminho: XOPP, pagina: 1});
+  assert.equal(lido.erro, false, lido.texto);
+  assert.match(lido.texto, /rascunho inventado/);
+});
+
+test('contexto igual não vai de novo, nem no turno depois de uma captura', async () => {
+  const refs = [{path: '/materias/calculo/apostila.pdf', page: 4}];
+  assert.equal(await P.perguntar(desk, {text: 'nesta página', refs}),
+    `nesta página\n\n${CONTEXTO}\n- referências abertas na mesa (abertas, não lidas por você):\n  · /materias/calculo/apostila.pdf (p. 4)`);
+  assert.equal(await P.perguntar(desk, {text: 'e agora?', refs}), 'e agora?');
+  assert.match(await P.perguntar(desk, {text: 'veja', refs, images: [{...FOTO, exercise: 'Questão 3'}]}), new RegExp(`${janela}, do exercício Questão 3$`));
+  assert.equal(await P.perguntar(desk, {text: 'e isto?', refs}), 'e isto?');
+});
+
+test('a captura sem exercício não fala de exercício; a de outro exercício avisa', async () => {
+  assert.match(await P.perguntar(desk, {text: 'veja', images: [FOTO]}), new RegExp(`${janela}$`));
+  assert.match(await P.perguntar(desk, {text: 'veja', images: [{...FOTO, exercise: 'Questão 1', app: 'Notas'}]}),
+    /janela de Notas às \d\d:\d\d, do exercício Questão 1 — atenção: a captura é de outro exercício, não do ativo$/);
+});
+
+test('caderno que a Mesa não autorizou não vai, e a outra matéria manda o contexto dela', async () => {
+  await estudar({title: '', xopp: '/fora/segredo.xopp'});
+  assert.equal(await P.perguntar(desk, {text: 'oi'}), 'oi\n\n[Contexto da Mesa]\n- matéria: Cálculo');
+  await desk.switchCourse('fisica');
+  await desk.connect();
+  assert.equal(await P.perguntar(desk, {text: 'oi'}), 'oi\n\n[Contexto da Mesa]\n- matéria: Física');
+});
+
+test('na Livre não vai matéria', async () => {
+  await desk.switchCourse(P.LIVRE);
+  await desk.connect();
+  assert.equal(await P.perguntar(desk, {text: 'oi'}), 'oi');
+});
+
+test('com o contexto de estudo desligado, a captura vai sem o exercício', () => {
+  const {bloco} = contextoDaMensagem({payload: {images: [{...FOTO, exercise: 'Questão 3'}]}, chaveAnterior: '',
+    estudo: {course: 'Cálculo', exercise: 'Questão 3', draft: XOPP, desligado: true}});
+  assert.match(bloco, new RegExp(`^\\[Contexto da Mesa\\]\\n${janela}$`));
+});
+
+test('com o tutor em inglês, o bloco vai em inglês', () => {
+  const {bloco} = contextoDaMensagem({payload: {images: [{...FOTO, exercise: 'Q1'}]}, chaveAnterior: '', estudo: {idioma: 'en', course: 'Calculus', exercise: 'Q3'}});
+  assert.match(bloco, /^\[Desk context\]\n- course: Calculus\n- active exercise: Q3\ncapture for this message: Xournal\+\+ window at .+, from exercise Q1 — warning: the capture is from another exercise, not the active one$/);
 });

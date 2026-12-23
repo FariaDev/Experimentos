@@ -539,7 +539,7 @@ test('conversa principal sem canal: prefixo marcado fiel (markTutorPrompt) e pre
     const promptMarcado = texto.slice(MARCA_PROMPT_ABRE.length + 1, posFecho);
     assert.ok(promptMarcado.includes('Você é o tutor da Summa:') && promptMarcado.includes('Além do texto, você pode oferecer:'),
       'o prefixo leva o prompt completo da sessão principal');
-    assert.ok(texto.slice(posFecho + fimMarcador.length).endsWith('oi principal sem canal'), 'a fala do aluno fecha a mensagem');
+    assert.match(texto.slice(posFecho + fimMarcador.length), /^oi principal sem canal\n\n\[Contexto da Mesa\]\n- matéria: /, 'depois do prefixo vêm a fala do aluno e o contexto dela');
     await liquidarLateral(ses);
 
     const marco2 = chamadasTutor.length;

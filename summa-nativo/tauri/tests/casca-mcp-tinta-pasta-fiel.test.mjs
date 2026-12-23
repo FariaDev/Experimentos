@@ -518,7 +518,7 @@ test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a n
       .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registro.nativeSessionId))}/prompt`)?.corpo?.text || '';
     assert.ok(String(corpoFalha).includes(ABERTURA_PROMPT_TUTOR), 'o prefixo traz o prompt base do tutor');
     assert.ok(String(corpoFalha).includes(NOTA_MCP_INDISPONIVEL), 'MCP failed sem canal: o prompt enviado contém a nota fiel');
-    assert.match(String(corpoFalha), /pergunta sem canal$/);
+    assert.match(String(corpoFalha), /pergunta sem canal\n\n\[Contexto da Mesa\]\n- matéria: Cálculo$/);
 
     const novaOk = await desk.newSession();
     const registroOk = lojaTutor().sessions.find((s) => s.path === novaOk.session);

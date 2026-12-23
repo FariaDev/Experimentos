@@ -255,7 +255,7 @@ test('flush do turno em voo grava messages, preview e importedPrefixLength no de
   const descritor = lerDescritor(atual.id);
   assert.deepEqual(descritor.messages.map((/** @type {any} */ m) => m.role), ['user', 'assistant'],
     'flush grava a resposta parcial no descritor (service.cjs:265-273)');
-  assert.equal(descritor.preview, 'primeira fala do turno em voo', 'onMessages grava preview (native-persistence.cjs:55-57)');
+  assert.equal(descritor.preview, 'primeira fala do turno em voo\n\n[Contexto da Mesa]\n- matéria: Cálculo', 'onMessages grava preview (native-persistence.cjs:55-57)');
   assert.equal(descritor.importedPrefixLength, 0, 'onMessages grava importedPrefixLength (native-persistence.cjs:55-57)');
   emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: atual.nativeSessionId}});
   await esperarAte(() => !fs.existsSync(arquivoLado(atual.id)) && lerDescritor(atual.id).delivery?.status === 'settled',

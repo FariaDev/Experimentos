@@ -93,6 +93,7 @@ const MODULOS_EMBUTIDOS = [
   'loja-sessoes.mjs',
   'turno-principal.mjs',
   'loja-lateral.mjs',
+  'contexto-estudo.mjs',
   'sidechat-shim.mjs',
   'livro-conversa.mjs',
   'tutor-materia.mjs',

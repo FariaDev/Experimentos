@@ -4,6 +4,7 @@ import {
   tituloSessaoServidorTutor, catalogoDoServe, compilarSelecao, selecaoDeMudanca,
 } from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
+import {linhasDoContexto} from './contexto-estudo.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, atualizarConversaNaVez, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
@@ -56,11 +57,6 @@ const TEXTOS_TUTOR = {
     'sidechatctx.notebook': '- caderno “{name}”, pág. {page}, arquivo {path}; a imagem anexada é esta página (use ler_caderno para reler esta ou outras páginas)',
     'sidechatctx.notebookExcerpt': '- caderno “{name}”, pág. {page}, trecho x={x} y={y} largura={width} altura={height} pt, arquivo {path} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)',
     'send.imageOnly': 'Responda de acordo com a imagem que mandei.',
-    'studyctx.header': '[Contexto da Mesa]',
-    'studyctx.course': '- matéria: {course}',
-    'studyctx.exercise': '- exercício ativo: {exercise}',
-    'studyctx.draft': '- rascunho Xournal++ aberto: {draft}',
-    'studyctx.refsHeader': '- referências abertas na mesa (abertas, não lidas por você):',
     'quiz.sentQuiz': 'Resultado do quiz enviado ao tutor.',
     'quiz.sentAsk': 'Respostas enviadas ao tutor.',
   },
@@ -74,11 +70,6 @@ const TEXTOS_TUTOR = {
     'sidechatctx.notebook': '- notebook “{name}”, p. {page}, file {path}; the attached image is this page (use ler_caderno to reread this or other pages)',
     'sidechatctx.notebookExcerpt': '- notebook “{name}”, p. {page}, excerpt x={x} y={y} width={width} height={height} pt, file {path} (the attached image is only this excerpt; reread it with ler_caderno only if you need the rest of the page)',
     'send.imageOnly': 'Answer according to the image I sent.',
-    'studyctx.header': '[Desk context]',
-    'studyctx.course': '- course: {course}',
-    'studyctx.exercise': '- active exercise: {exercise}',
-    'studyctx.draft': '- Xournal++ draft open: {draft}',
-    'studyctx.refsHeader': '- references open on the desk (open, not read by you):',
     'quiz.sentQuiz': 'Quiz result sent to the tutor.',
     'quiz.sentAsk': 'Answers sent to the tutor.',
   },
@@ -1015,20 +1006,6 @@ export function criarLateral(deps) {
     });
   }
 
-  /** O bloco de estudo do digest, nas linhas do núcleo `studycontext.bend`. */
-  function blocoDeEstudo({course, exercise, draft, refsFormatadas}) {
-    if (!course && !exercise && !draft && !refsFormatadas.length) return '';
-    /** @type {string[]} */
-    const linhas = [t('studyctx.header')];
-    if (course) linhas.push(t('studyctx.course', {course}));
-    if (exercise) linhas.push(t('studyctx.exercise', {exercise}));
-    if (draft) linhas.push(t('studyctx.draft', {draft}));
-    if (refsFormatadas.length) {
-      linhas.push(t('studyctx.refsHeader'), ...refsFormatadas.map((ref) => `  · ${ref}`));
-    }
-    return linhas.join('\n');
-  }
-
   /** As últimas falas textuais da conversa principal, como o digest fiel. */
   async function linhasDoPrincipal(serverId, limite = 12) {
     /** @type {Array<Record<string, any>>} */
@@ -1079,10 +1056,10 @@ export function criarLateral(deps) {
         xopp: estudoVivo || deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
       };
     const refsFormatadas = refsLimpas.slice(0, MAX_REFS).map((ref) => `${ref.path} (p. ${ref.page})`);
-    const bloco = blocoDeEstudo({
+    const bloco = linhasDoContexto(idioma(), {
       course: desligado ? '' : umaLinhaLateral(deps.nomeCurso()),
-      exercise: study.title, draft: study.xopp, refsFormatadas,
-    });
+      exercise: study.title, draft: study.xopp, refs: refsFormatadas,
+    }).join('\n');
     const linhas = await linhasDoPrincipal(ctx.id);
     const at = agora();
     const cabeca = `${CONTEXT_START}\n${t('sidechatctx.main', {session: ctx.path})}\n${t('sidechatctx.copied', {at: new Date(at).toISOString()})}`;

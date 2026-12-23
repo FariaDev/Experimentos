@@ -3958,7 +3958,7 @@ async function executarPedidoMesa(pedido) {
        fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A
        lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
     const lido = await lerPaginaCaderno(
-      {caminho: plano.path, pagina: plano.page},
+      {caminho: plano.caminho, pagina: plano.pagina},
       await montarDepsCaderno(),
     );
     return {read: true, ...lido};
@@ -5533,6 +5533,16 @@ const deskReal = {
       lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
     },
     cursoDoPrompt: () => cursoAtualB7().id,
+    /* Os fatos do `[Contexto da Mesa]` (`tutor-prompt-host.cjs:85-103`), da mesma
+       fonte do chat lateral; caderno que a Mesa não autorizou não vai. */
+    estudoDaConversa: () => {
+      const estudo = estudoDoDom();
+      return {
+        idioma: idiomaTutorAtual(), course: String(depsLateral.nomeCurso()),
+        exercise: String(estudo.title || ''), draft: conjuntoXopp.tem(estudo.xopp) ? String(estudo.xopp) : '',
+        desligado: depsLateral.estudoDesligado(),
+      };
+    },
     registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {

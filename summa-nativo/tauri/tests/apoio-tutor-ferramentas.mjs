@@ -254,9 +254,8 @@ let turnosFeitos = 0;
 /** Envia pela conversa principal e espera o fim do turno; devolve o texto que foi ao servidor. */
 export async function perguntar(/** @type {any} */ desk, /** @type {any} */ carga) {
   const antes = turnosFeitos;
-  const aceito = await desk.prompt({attemptId: `t${Date.now()}${Math.random()}`, ...carga});
+  await desk.prompt({attemptId: `t${Date.now()}${Math.random()}`, ...carga});
   await ate(() => turnosFeitos > antes, 'o fim do turno');
-  void aceito;
   return String(envios().at(-1)?.body?.text || '');
 }
 

@@ -231,7 +231,7 @@ test('descritor grava messages/importedPrefixLength/preview, externaliza a image
   const descritor = lerDescritor(atual.id);
   assert.equal(Object.hasOwn(descritor, 'importedPrefixLength'), true, 'grava importedPrefixLength como onMessages fiel');
   assert.equal(descritor.importedPrefixLength, 0);
-  assert.equal(descritor.preview, 'olha a imagem', 'preview = previewOf(messages, preview) fiel');
+  assert.equal(descritor.preview, 'olha a imagem\n\n[Contexto da Mesa]\n- matéria: Cálculo', 'preview = previewOf(messages, preview) fiel');
   assert.equal(JSON.stringify(descritor).includes('"data"'), false, 'o descritor não guarda base64 inline');
   const usuario = descritor.messages.find((/** @type {any} */ m) => m.role === 'user');
   const imagem = usuario.content.find((/** @type {any} */ p) => p.type === 'image');

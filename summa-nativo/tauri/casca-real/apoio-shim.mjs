@@ -10,6 +10,7 @@ import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs'
 import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+import {contextoDaMensagem} from './contexto-estudo.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
@@ -267,55 +268,6 @@ function nomeArquivoExportacao(/** @type {string} */ cursoNome, /** @type {Date}
   const seguro = cursoNome.replace(/[\\/:*?"<>|]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '').trim() || rotulos.fallbackName;
   const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
   return `Mesa — ${seguro} — ${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())} ${pad(agora.getHours())}.${pad(agora.getMinutes())}.md`;
-}
-
-/** Padrão de referência aberta no formato do OpenCode (`studycontext.cjs`). */
-function formatarRef(caminho, pagina) {
-  const at = Math.max(1, Math.trunc(Number(pagina)) || 1);
-  return `${umaLinha(caminho)} (p. ${at})`;
-}
-
-/**
- * O bloco de contexto da Mesa do turno (`buildStudyContext` da 1.5.3, no
- * recorte com acesso aqui: referências abertas e captura de imagem; curso,
- * exercício ativo e rascunho ficam de fora — DECISÃO B.8 nº 5). Sem captura
- * nova e com o contexto igual ao do turno anterior da sessão, o bloco não
- * volta (a regra nº 1 do núcleo).
- * @param {any} payload o envio do renderer
- * @param {string} chaveAnterior a chave do último envio da sessão
- * @returns {{bloco: string, chave: string}}
- */
-function blocoDeContexto(payload, chaveAnterior) {
-  const refs = (Array.isArray(payload?.refs) ? payload.refs : [])
-    .slice(0, 2)
-    .filter((/** @type {any} */ ref) => ref && typeof ref.path === 'string' && ref.path)
-    .map((/** @type {any} */ ref) => formatarRef(ref.path, ref.page));
-  const imagens = Array.isArray(payload?.images) ? payload.images : [];
-  const captura = imagens.find((/** @type {any} */ imagem) => imagem && typeof imagem.capturedAt === 'number');
-  /** @type {{time: string, exercise: string, matches: boolean, app: string} | null} */
-  let fatoCaptura = null;
-  if (captura) {
-    let hora = '';
-    try { hora = new Date(captura.capturedAt).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); } catch { hora = ''; }
-    if (hora) {
-      const exercicio = umaLinha(captura.exercise);
-      const app = umaLinha(captura.app).slice(0, 120);
-      fatoCaptura = {time: hora, exercise: exercicio, matches: exercicio === '', app};
-    }
-  }
-  const chave = JSON.stringify([refs, fatoCaptura ? 'captura' : '']);
-  if (!refs.length && !fatoCaptura) return {bloco: '', chave};
-  if (!fatoCaptura && chave === chaveAnterior) return {bloco: '', chave};
-  const linhas = ['[Contexto da Mesa]'];
-  if (refs.length) {
-    linhas.push('- referências abertas na mesa (abertas, não lidas por você):');
-    for (const ref of refs) linhas.push(`  · ${ref}`);
-  }
-  if (fatoCaptura) {
-    const janela = fatoCaptura.app && fatoCaptura.app !== 'Xournal++' ? `janela de ${fatoCaptura.app}` : 'janela do Xournal++';
-    linhas.push(`captura desta mensagem: ${janela} às ${fatoCaptura.time}, do exercício ${fatoCaptura.exercise}`);
-  }
-  return {bloco: linhas.join('\n'), chave};
 }
 
 /**
@@ -776,6 +728,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
+ *   estudoDaConversa?: () => {idioma: string, course: string, exercise: string, draft: string, desligado: boolean},
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
  *   ponteTutorSubida?: () => boolean,
@@ -1462,7 +1415,8 @@ export function criarMetodosTutor(deps) {
       /* O resultado do cartão não é fala do aluno: vai sem contexto de estudo e
          não conta como turno dele (`sendText` fiel, `tutor-prompt-host.cjs:138`). */
       const contextoAnterior = contextosEnviados.get(serverId) || '';
-      const contexto = donaDoCartao !== undefined ? {bloco: '', chave: contextoAnterior} : blocoDeContexto(payload, contextoAnterior);
+      const contexto = donaDoCartao !== undefined ? {bloco: '', chave: contextoAnterior}
+        : contextoDaMensagem({payload, chaveAnterior: contextoAnterior, estudo: deps.estudoDaConversa?.()});
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
          erro sobe), concedido sumido fica no log e sai do bloco. Sem a
