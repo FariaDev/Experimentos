@@ -3,7 +3,8 @@
    conversa e o Rust põe o id dela no ambiente dele (`SUMMA_CONVERSA`); o
    pedido volta com esse id, nunca com algo escrito pelo modelo. Daqui sai a
    matéria gravada na conversa, e não a que está na tela: o aluno pode trocar
-   de matéria com o tutor da outra ainda respondendo.
+   de matéria com o tutor da outra ainda respondendo. `lugar` diz onde fica o
+   que ela mostra ou guarda.
    Porta de `material-search.cjs` e de `materialList`/`progressSummary`
    (`services.cjs:78-143`) da 1.5.3. */
 import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs';
@@ -14,9 +15,11 @@ const MAX_MATERIAIS_LISTADOS = 200;
 const MAX_ITENS_PROGRESSO = 5;
 const UUID_CONVERSA_TUTOR = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** Frases que o tutor lê. As `err.searchTool.*` são as do catálogo da 1.5.3. */
+/** Frases que o tutor lê. As `err.*` são as do catálogo da 1.5.3. */
 export const TEXTOS_TUTOR_MATERIA = {
   'pt-BR': {
+    'err.note.sessionChanged': 'A sessão mudou; salve a nota na sessão atual.',
+    'err.sidechat.wrongSession': 'Este chat lateral não pertence à sessão atual.',
     'err.searchTool.course': 'Busca no material: a matéria {received} não está autorizada nesta sessão.',
     'err.searchTool.limit': 'Busca no material: `limite` recebeu {received}; esperado um inteiro de {min} a {max}.',
     'err.searchTool.queryLong': 'Busca no material: a consulta tem {length} caracteres; o máximo é {max}.',
@@ -26,6 +29,8 @@ export const TEXTOS_TUTOR_MATERIA = {
     semMateria: 'A matéria {received} desta conversa não está mais na Summa. Peça ao aluno para conferir as matérias em Ajustes.',
   },
   en: {
+    'err.note.sessionChanged': 'The session changed; save the note in the current session.',
+    'err.sidechat.wrongSession': 'This side chat does not belong to the current session.',
     'err.searchTool.course': 'Material search: course {received} is not authorized in this session.',
     'err.searchTool.limit': 'Material search: `limite` received {received}; expected an integer from {min} to {max}.',
     'err.searchTool.queryLong': 'Material search: the query has {length} characters; the maximum is {max}.',
@@ -38,6 +43,7 @@ export const TEXTOS_TUTOR_MATERIA = {
 
 /** @typedef {{id: string, name: string, path: string}} MateriaTutor */
 /** @typedef {{curso: MateriaTutor, livre: Record<string, any> | null}} DonaDaConversa */
+/** @typedef {{principal: string, lateral: null} | {principal: '', lateral: Record<string, any>}} LugarDaConversa */
 
 /**
  * Fábrica das leituras de material do tutor, sempre na matéria da conversa.
@@ -50,8 +56,9 @@ export const TEXTOS_TUTOR_MATERIA = {
  *   materiaisLivres: (materiais: any[]) => Promise<Array<{name?: string, path: string}>>,
  *   avulsos: () => string[], caminhoReal: (caminho: string) => Promise<string | null>,
  *   buscar: (opcoes: Record<string, any>) => Promise<any>, limitesBusca: () => {minimo: number, maximo: number, resultados: number},
- *   caderno: (curso: MateriaTutor) => Promise<any>, idioma: () => string}} deps
- * @returns {{dona: (uuid: unknown) => Promise<DonaDaConversa>, buscar: (pedido: any) => Promise<any>,
+ *   caderno: (curso: MateriaTutor) => Promise<any>, idioma: () => string, caminhoDaConversa: (uuid: string) => string}} deps
+ * @returns {{dona: (uuid: unknown) => Promise<DonaDaConversa>, lugar: (uuid: unknown) => Promise<LugarDaConversa>,
+ *   erro: (chave: string, args?: Record<string, unknown>) => Error, buscar: (pedido: any) => Promise<any>,
  *   listar: (pedido: any) => Promise<any>, progresso: (pedido: any) => Promise<any>}}
  * @example await criarTutorMateria(deps).listar({conversa: 'e7972879-610a-4ddf-b122-45dc3520cd4d'})
  */
@@ -65,19 +72,41 @@ export function criarTutorMateria(deps) {
     typeof caminho === 'string' && nomeDe(caminho).replace(/^(?:opencode|claude)-/, '').replace(/\.json$/, '') === uuid
   );
 
+  const uuidDe = (/** @type {unknown} */ conversa) => {
+    if (typeof conversa !== 'string' || !UUID_CONVERSA_TUTOR.test(conversa)) throw erro('semConversa');
+    return conversa;
+  };
+  const lateralDe = async (/** @type {string} */ uuid) => (
+    (await deps.lerLaterais()).find((um) => ehDaConversa(um?.nativePath || um?.claude, uuid))
+  );
+
   /** A sessão Livre dona da conversa; o lateral responde pela principal dele. @param {string} uuid */
   async function sessaoLivreDe(uuid) {
     const sessoes = deps.sessoesLivres();
     const direta = sessoes.find((registro) => ehDaConversa(registro?.nativePath, uuid));
     if (direta) return direta;
-    const lateral = (await deps.lerLaterais()).find((um) => ehDaConversa(um?.nativePath || um?.claude, uuid));
+    const lateral = await lateralDe(uuid);
     return (lateral && sessoes.find((registro) => registro?.nativePath && registro.nativePath === lateral.mainSession)) || null;
+  }
+
+  /**
+   * Onde mora o que a conversa mostra ou guarda: o descritor do lateral ou o
+   * caminho da principal, a chave dos cartões e dos quadros. O livro não tem.
+   * @param {unknown} conversa @returns {Promise<LugarDaConversa>}
+   * @example await lugar(uuid) // {principal: '/…/opencode-<uuid>.json', lateral: null}
+   */
+  async function lugar(conversa) {
+    const uuid = uuidDe(conversa);
+    const lateral = await lateralDe(uuid);
+    if (lateral) return {principal: '', lateral};
+    const descritor = await deps.lerDescritor(uuid).catch(() => null);
+    if (!descritor || String(descritor.courseId || '').startsWith('livro:')) throw erro('semConversa');
+    return {principal: deps.caminhoDaConversa(uuid), lateral: null};
   }
 
   /** @param {unknown} conversa @returns {Promise<DonaDaConversa>} */
   async function dona(conversa) {
-    const uuid = typeof conversa === 'string' && UUID_CONVERSA_TUTOR.test(conversa) ? conversa : '';
-    if (!uuid) throw erro('semConversa');
+    const uuid = uuidDe(conversa);
     const descritor = await deps.lerDescritor(uuid).catch(() => null);
     const naTela = deps.cursoNaTela();
     let id = typeof descritor?.courseId === 'string' ? descritor.courseId : '';
@@ -165,5 +194,5 @@ export function criarTutorMateria(deps) {
     };
   }
 
-  return {dona, buscar, listar, progresso};
+  return {dona, lugar, erro, buscar, listar, progresso};
 }

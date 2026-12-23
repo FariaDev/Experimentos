@@ -175,7 +175,7 @@ function dispararCargaLateral(carga) {
  *   estudoAtual: () => {title: string, xopp: string}, estudoDesligado: () => boolean,
  *   nomeCurso: () => string, caminhosAutorizados: () => string[],
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
- *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
+ *   modeloPrincipal: () => string | null,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
  *   instrucoesFatos?: () => Record<string, unknown> | Promise<Record<string, unknown>>,
@@ -1747,19 +1747,22 @@ export function criarLateral(deps) {
       idCorrente = '';
       cedido = false;
     },
-    /* O cartão que o tutor mostra durante um turno vivo do lateral. */
-    turnoLateralVivo: () => {
-      const entrada = entradas.get(idCorrente);
-      if (!entrada || !entrada.channelReady || !tradutorLateral.ocupado()) return null;
-      if (deps.tradutorPrincipalOcupado()) return null;
-      return entrada;
-    },
-    mostrarCartaoNoTurno: async (/** @type {any} */ bruto) => {
-      const entrada = entradas.get(idCorrente);
-      if (!entrada) throw Error('Sem chat lateral ativo para o cartão.');
-      const card = await deps.cartao().mostrarCartao(bruto, entrada.descriptor.id);
-      notificarCartao(entrada, 'shown', card);
-      return card;
+    /** O lateral desta conversa (id do `mesa-mcp`) está aberto nesta janela? @param {unknown} conversa */
+    temConversa: (conversa) => !!conversa && !cedido
+      && [...entradas.values()].some((entrada) => nativoDeCache(entrada.descriptor)?.id === conversa),
+    /**
+     * O cartão que o tutor de um lateral mostra (`showCard`,
+     * `sidechat-manager.cjs:752`): só com a conversa principal dele na tela.
+     * @param {any} descritor o lateral dono, como está no disco @param {any} bruto
+     * @returns {Promise<{id: string} | null>} `null` quando o lateral é de outra conversa
+     */
+    mostrarCartaoDe: async (descritor, bruto) => {
+      const ctx = deps.sessaoPrincipal();
+      if (!escopoConfere(descritor.mainSession, ctx.path, descritor.courseId, ctx.courseId)) return null;
+      const {id, card} = await deps.cartao().mostrarCartao(bruto, descritor.id);
+      const entrada = entradas.get(descritor.id);
+      if (entrada) notificarCartao(entrada, 'shown', card);
+      return {id};
     },
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {

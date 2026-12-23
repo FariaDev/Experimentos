@@ -957,7 +957,12 @@ function criarMetodosCartaoAtividades(deps) {
     /* B.11 fatia 5: o chat lateral força a sessão dele aqui (o escopo dos
        cartões dele), sem tocar a conversa principal. */
     const forcada = typeof deps.sessaoCartaoForcada === 'function' ? deps.sessaoCartaoForcada() : null;
-    if (typeof forcada === 'string' && forcada) return forcada;
+    return typeof forcada === 'string' && forcada ? forcada : conversaNaTela();
+  }
+
+  /* A principal, sem a sessão forçada: enquanto o lateral lê um cartão dele, o
+     quadro que chega continua sendo da conversa principal. */
+  function conversaNaTela() {
     const sessao = deps.sessaoAtual?.() || {};
     return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
   }
@@ -972,7 +977,7 @@ function criarMetodosCartaoAtividades(deps) {
 
   /** Captura crua do escopo, como `captureActivityScope` (`boot-host.mts:260`). */
   function escopoBrutoAtual() {
-    const conversationId = conversaAtual();
+    const conversationId = conversaNaTela();
     const generation = geracaoAtividadeAtual();
     const curso = deps.cursoAtual?.() || {};
     const courseId = curso.id || '';
@@ -1288,7 +1293,8 @@ function criarMetodosCartaoAtividades(deps) {
    * passo/entradas (`activity-store.cjs:489-497`) e revalida o escopo; depois
    * do store vêm `sessionChangedPublishing` (`:130`) e o remember/documento
    * (`:131`).
-   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?, callRef?}
+   * @param {Record<string, any>} entrada {scopeRef, conversationId?, previaId?, spec?, toolCallId?, callRef?};
+   *   `conversationId` é a conversa que pediu, dona do rascunho da prévia
    */
   async function publicarAtividade(entrada = {}, opcoes = {}) {
     let brutoSpec = entrada.spec;
@@ -1307,7 +1313,7 @@ function criarMetodosCartaoAtividades(deps) {
     }
     /* 1. Prévia (`desk/activity-host.cjs:57-64,106`): resolve o rascunho antes
        de medir, guardar ou normalizar; ausente/vencido vira previewMissing. */
-    const escopoRascunho = {conversationId: conversaAtual()};
+    const escopoRascunho = {conversationId: entrada.conversationId || conversaNaTela()};
     if (brutoSpec === undefined && previaId) {
       const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
       if (!rascunho) {
@@ -1458,8 +1464,7 @@ function criarMetodosCartaoAtividades(deps) {
   async function publicarResultadoPreviaAtividade(entrada = {}) {
     const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     if (!previaId) return null;
-    const escopo = escopoBrutoAtual();
-    const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
+    const rascunho = rascunhosPrevia.draftSpec({conversationId: entrada.conversationId || conversaNaTela()}, previaId);
     if (!rascunho) return null;
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
@@ -1686,7 +1691,7 @@ function criarMetodosCartaoAtividades(deps) {
     };
     await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
-    if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
+    if (sessao === conversaNaTela()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
     return {id: card.id, card: publico};
   }
 
@@ -1709,7 +1714,7 @@ function criarMetodosCartaoAtividades(deps) {
     };
     await gravarCartao(sessao, card);
     const publico = cartaoPublico(card);
-    if (sessao === conversaAtual()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
+    if (sessao === conversaNaTela()) emitirCartao({type: 'shown', conversationId: sessao, card: publico});
     return {id: card.id, card: publico};
   }
 
@@ -1885,6 +1890,8 @@ function criarMetodosCartaoAtividades(deps) {
        checagem de vigência do canal `activity-scope` — porque a ponte do
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
+    /** A recusa do `guard()` fiel, para quem já sabe que a conversa não está na tela. */
+    erroForaDaTela: () => erroTexto('naoPublicada'),
     invalidarEscopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
        `requireScope` do canal do renderer; a entrada passa pelo

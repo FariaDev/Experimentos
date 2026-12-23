@@ -59,7 +59,7 @@ export const registrarPasta = (/** @type {string} */ pasta) => { mcpPorPasta.set
 /** Todos os `invoke`, na ordem. @type {Array<[string, any]>} */ export const chamadas = [];
 /** Extras de um teste: o comando → função. @type {Record<string, (a: any) => any>} */ export const comandosExtras = {};
 export const estado = {salvo: /** @type {any} */ (null), caiuMcp: new Set()};
-const atividades = criarLojaAtividadesFake();
+/** Os quadros e as peças guardados, por conversa. */ export const atividades = criarLojaAtividadesFake({runtime: '/iso'});
 
 const b64 = (/** @type {any} */ valor) => Buffer.from(JSON.stringify(valor)).toString('base64');
 livros.set(`${LIVRO}/indice.json`, b64({

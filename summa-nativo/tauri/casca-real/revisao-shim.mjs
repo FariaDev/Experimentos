@@ -297,12 +297,12 @@ export function criarHostRevisao(deps) {
    * `pending`/`session` sem entregar nada; sem ouvinte que receba a
    * entrega, `pending`/`window` imediato (B13).
    * @param {any} bruto
-   * @param {{signal?: AbortSignal}} [opcoes] o cancelamento do cliente MCP (B10)
+   * @param {{signal?: AbortSignal, foraDaTela?: boolean}} [opcoes] o cancelamento do cliente MCP (B10); `foraDaTela`: quem pediu não é a conversa aberta
    * @returns {Promise<any>} o payload que volta ao MCP `mesa`
    */
   async function propor(bruto, opcoes = {}) {
     const escopo = escopoAtual();
-    if (!escopoVigente(escopo)) throw new Error(texto('review.error.sessionChanged'));
+    if (opcoes.foraDaTela === true || !escopoVigente(escopo)) throw new Error(texto('review.error.sessionChanged'));
     if (deps.livre?.(escopo)) throw new Error(texto('review.error.free'));
     if (pendentes.size) return resultadoDoAgente({status: 'busy', reason: 'open'});
     let turnos = [];

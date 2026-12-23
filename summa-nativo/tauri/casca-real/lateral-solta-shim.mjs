@@ -133,11 +133,11 @@ const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind 
 
 /**
  * As ferramentas do tutor chegam às duas janelas. A principal executa todas,
- * menos o cartão pedido num turno vivo da janela solta: esse ela segura até a
- * outra dizer se é dela, para nunca ser criado duas vezes nem se perder.
- * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, principalOcupada: () => boolean, prazoMs?: number}} deps
+ * menos o cartão que não é da conversa dela: esse ela segura até a janela solta
+ * dizer se é dela, para nunca ser criado duas vezes nem se perder.
+ * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, daPrincipal: (pedido: any) => boolean, prazoMs?: number}} deps
  */
-export function criarArbitroDeFerramentas({executar, lateralSolta, principalOcupada, prazoMs = 1500}) {
+export function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs = 1500}) {
   /** @type {Map<string, any>} pedido em espera, ou `null` depois de decidido */
   const vistos = new Map();
   const decidirAqui = (/** @type {string} */ id) => {
@@ -148,15 +148,16 @@ export function criarArbitroDeFerramentas({executar, lateralSolta, principalOcup
   };
   return {
     receber: (/** @type {any} */ pedido) => {
-      if (!podeSerDaLateral(pedido) || !lateralSolta() || principalOcupada()) { void executar(pedido); return; }
+      if (!podeSerDaLateral(pedido) || !lateralSolta()) { void executar(pedido); return; }
       if (vistos.has(pedido.id)) return;
+      if (daPrincipal(pedido)) { vistos.set(pedido.id, null); void executar(pedido); return; }
       vistos.set(pedido.id, pedido);
       setTimeout(() => decidirAqui(pedido.id), prazoMs);
     },
     /** A resposta da lateral. @param {{id: string, assumir: boolean}} dados @returns {boolean} se a lateral executa */
     decidir: ({id, assumir}) => {
       if (!assumir) { decidirAqui(id); return false; }
-      if (principalOcupada() || (vistos.has(id) && vistos.get(id) === null)) return false;
+      if (vistos.has(id) && vistos.get(id) === null) return false;
       vistos.set(id, null);
       return true;
     },
@@ -166,11 +167,11 @@ export function criarArbitroDeFerramentas({executar, lateralSolta, principalOcup
 /**
  * O lado da janela solta: só executa o cartão que a principal lhe passar.
  * @param {any} pedido
- * @param {{pedir: (acao: string, dados?: any) => Promise<any>, turnoVivo: () => boolean, executar: (pedido: any) => unknown, registrarChamada: (canal: string, texto: string) => void}} deps
+ * @param {{pedir: (acao: string, dados?: any) => Promise<any>, minha: (pedido: any) => boolean, executar: (pedido: any) => unknown, registrarChamada: (canal: string, texto: string) => void}} deps
  */
-export async function ferramentaNaLateralSolta(pedido, {pedir, turnoVivo, executar, registrarChamada}) {
+export async function ferramentaNaLateralSolta(pedido, {pedir, minha, executar, registrarChamada}) {
   if (!podeSerDaLateral(pedido)) return;
-  const assumir = turnoVivo();
+  const assumir = minha(pedido);
   try {
     await pedir('ferramenta', {id: pedido.id, assumir});
   } catch (erro) {

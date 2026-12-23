@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 const PECA_BASE = {
   kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
@@ -109,7 +110,7 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
 
   async function despachar(/** @type {any} */ pedido) {
     respostas.delete(pedido.id);
-    ouvinte({payload: pedido});
+    ouvinte({payload: await daTela(desk, pedido)});
     const inicio = Date.now();
     while (!respostas.has(pedido.id) && Date.now() - inicio < 4000) {
       await new Promise((resolver) => setTimeout(resolver, 10));

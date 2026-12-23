@@ -364,7 +364,8 @@ test('a abertura e as ações da lateral não chamam comando negado pela ACL', a
   await desk.sidechatWarm({id});
   const envio = await desk.sidechatPrompt({id, text: 'por quê?', images: [{dataUrl: 'data:image/png;base64,iVBORw0KGgo='}]});
   assert.notEqual(envio?.sent, false, JSON.stringify(envio));
-  await mesa.emitir('casca-mesa-pedido', {id: 'p1', kind: 'card', cardKind: 'quiz',
+  const conversa = lateral.comandos.filter(([nome]) => nome === 'casca_mesa_mcp_registrar').at(-1)?.[1].pasta.split('/').pop();
+  await mesa.emitir('casca-mesa-pedido', {id: 'p1', kind: 'card', cardKind: 'quiz', conversa,
     args: {pergunta: 'Quanto é 1 + 1?', opcoes: ['1', '2'], correta: 1}});
   assert.equal(contar(lateral, 'casca_mesa_responder'), 1, 'o cartão do turno da lateral é dela');
   await mesa.emitir('casca-tutor-sse', {type: 'session.text.ended', data: {sessionID: 'ses_teste', assistantMessageID: 'msg_a', text: 'porque sim'}});

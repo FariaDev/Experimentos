@@ -18,7 +18,7 @@ import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
-import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit, plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
@@ -1093,7 +1093,7 @@ const transporteTutor = criarTransporteTutor({
   aoPedidoMesa: (pedido) => {
     if (!chamadoraEhLateral) { arbitroDeFerramentas.receber(pedido); return; }
     void ferramentaNaLateralSolta(pedido, {
-      pedir: pedirAPrincipal, turnoVivo: () => !!lateral?.turnoLateralVivo(), executar: aoPedidoMesa, registrarChamada,
+      pedir: pedirAPrincipal, minha: ({conversa}) => !!lateral?.temConversa(conversa), executar: aoPedidoMesa, registrarChamada,
     });
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
@@ -1446,7 +1446,6 @@ const depsLateral = {
   idiomaTutor: () => idiomaTutorAtual(),
   instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
-  tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
   /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
@@ -3385,7 +3384,34 @@ function obterTutorMateria() {
     }),
     caderno: (curso) => estudoDaVez.cadernoDaMateria(curso),
     idioma: idiomaTutorAtual,
+    caminhoDaConversa: caminhoDaConversaGuardada,
   });
+}
+
+/** O caminho com que a conversa aparece nas listas: é ele a chave dos cartões e dos quadros dela.
+ * @param {string} uuid @returns {string} */
+function caminhoDaConversaGuardada(uuid) {
+  const materias = Object.values(estadoEmMemoria.courseStates || {}).map(sessaoDoEstadoCurso);
+  const conhecidos = [
+    estadoEmMemoria.session, ...livreSessoes.listar().map((/** @type {any} */ registro) => registro?.nativePath),
+    ...materias.flatMap((materia) => [materia.session, ...materia.sessions.map((/** @type {any} */ sessao) => sessao.path)]),
+  ];
+  return conhecidos.find((caminho) => uuidDoCaminhoConversa(caminho) === uuid)
+    || caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid);
+}
+
+/** A chave dos cartões e quadros da conversa na tela (a legada tem a dela). @returns {string} */
+const conversaNaTelaB7 = () => (escopoLegadoVar ? escopoLegadoVar.token : sessaoB7());
+
+/**
+ * Foi a conversa que está na tela que pediu? O id vem do Rust (`SUMMA_CONVERSA`);
+ * sem ele, não. A legada só de leitura cobre a principal sem trocar a sessão.
+ * @param {any} pedido @returns {boolean}
+ * @example pedidoDaConversaNaTela({conversa: 'e7972879-610a-4ddf-b122-45dc3520cd4d'})
+ */
+function pedidoDaConversaNaTela(pedido) {
+  return !!pedido?.conversa && pedido.conversa === sessaoAtualVar.id
+    && (!escopoLegadoVar || escopoLegadoVar.sessao === sessaoAtualVar.path);
 }
 
 function obterLivrosB7() {
@@ -3516,7 +3542,7 @@ function obterHostRevisao() {
     escopoAtual: escopoRevisaoAtual,
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
-    livre: () => ehSessaoLivre(),
+    livre: ({cursoId}) => cursoId === ID_LIVRE || ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
     /* B16 fechado: as falas vêm da loja em memória (`studentTurns` fiel,
@@ -3683,23 +3709,30 @@ async function executarPedidoMesa(pedido) {
     return {png};
   }
   const cartao = obterCartaoB7();
-  const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
+  /* Antes de qualquer espera: o aluno pode trocar de conversa no meio, e o que
+     conta é a conversa que pediu, não a que estiver na tela depois. */
+  const naTela = pedidoDaConversaNaTela(pedido);
+  const chaveNaTela = conversaNaTelaB7();
+  const escopoNaTela = naTela ? await cartao.capturarEscopoAtividade() : null;
+  const chaveDaConversa = async () => (naTela ? chaveNaTela : (await obterTutorMateria().lugar(pedido.conversa)).principal);
+  const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, conversa: _conversaPedido, ...plano} = pedido;
   const specPlano = () => pedido.spec || plano;
-  if (pedido.kind === 'card') {
-    if (pedido.cardKind === 'note') {
-      const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
-      return {shown: true, id: nota?.id || '', titulo: pedido.titulo || ''};
-    }
+  if (pedido.kind === 'card' && pedido.cardKind !== 'note') {
+    /* `cards.show` fiel (`card-host.cjs:42`): o cartão fica na conversa que
+       pediu e espera nela se o aluno estiver em outra. */
     const args = pedido.args && typeof pedido.args === 'object' ? pedido.args : plano;
-    /* B.11 fatia 5: cartão de um turno vivo do lateral nasce na sessão dele. */
-    const deLateral = lateral?.turnoLateralVivo();
-    const criado = deLateral
-      ? await lateral.mostrarCartaoNoTurno({kind: pedido.cardKind || 'quiz', args})
-      : await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args});
-    return {shown: true, id: criado?.id || ''};
+    const bruto = {kind: pedido.cardKind || 'quiz', args};
+    const lugar = naTela ? {principal: chaveNaTela, lateral: null} : await obterTutorMateria().lugar(pedido.conversa);
+    const criado = lugar.lateral
+      ? await lateral.mostrarCartaoDe(lugar.lateral, bruto) : await cartao.mostrarCartao(bruto, lugar.principal);
+    if (!criado) throw obterTutorMateria().erro('err.sidechat.wrongSession');
+    return {shown: true, id: criado.id || ''};
   }
-  if (pedido.kind === 'note-suggest') {
-    const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo, conteudo: pedido.conteudo});
+  if (pedido.kind === 'note-suggest' || pedido.kind === 'card') {
+    /* `suggestNoteFromGrant` fiel (`card-host.cjs:52`): "Guardar" grava na matéria aberta. */
+    if (!naTela) throw obterTutorMateria().erro('err.note.sessionChanged');
+    const nota = await cartao.mostrarCartaoNota({titulo: plano.titulo || plano.args?.titulo, conteudo: plano.conteudo || plano.args?.conteudo}, chaveNaTela);
+    if (pedido.kind === 'card') return {shown: true, id: nota?.id || '', titulo: plano.titulo || ''};
     return {suggested: true, id: nota?.id || '', title: pedido.titulo || ''};
   }
   if (pedido.kind === 'activity-preview') {
@@ -3707,6 +3740,7 @@ async function executarPedidoMesa(pedido) {
        é da impressora escondida, fora do medidor — como a `capturePage` da
        janela oculta fiel. Sem impressão, o erro sobe (nunca o texto calado
        sem imagem que a 1.5.3 só devolve quando não tem print). */
+    const conversaDaPrevia = await chaveDaConversa();
     const temaPrevia = pedido.theme === 'escuro' || pedido.theme === 'dark' ? 'dark' : pedido.theme === 'claro' || pedido.theme === 'light' ? 'light' : undefined;
     /* B5: a largura útil do pedido (`cleanWidth` fiel: 240–1.600, senão a
        coluna de 360) vale para medir E imprimir — antes media a 760 px
@@ -3732,8 +3766,7 @@ async function executarPedidoMesa(pedido) {
     const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
     /* `activity-preview.cjs:268`: a prévia guarda o rascunho no escopo da
        conversa (TTL 30 min, teto 32; `activity-preview-drafts.cjs:22-23,103-105`). */
-    const escopoPrevia = previaId ? await cartao.capturarEscopoAtividade() : null;
-    if (previaId && escopoPrevia) cartao.registrarPreviaMedida(escopoPrevia, previaId, specMedido);
+    if (previaId && conversaDaPrevia) cartao.registrarPreviaMedida({conversationId: conversaDaPrevia}, previaId, specMedido);
     const resultado = {
       previewed: true, previaId, width: larguraPrevia,
       theme: temaTexto, capturedHeight: alturaPrevia,
@@ -3741,13 +3774,13 @@ async function executarPedidoMesa(pedido) {
       /* C3: o screenshot carrega o tamanho, como o do host fiel. */
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (previaId && escopoPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
+    if (previaId && conversaDaPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
         /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
            rascunho no id sintético `previa:<previaId>` (`:161`); sem rascunho
            (vencido/outra conversa) devolve o resultado sem publicar. */
         const publicado = await cartao.publicarResultadoPreviaAtividade({
-          scopeRef: escopoPrevia.scopeRef, previaId,
+          scopeRef: escopoNaTela?.scopeRef, conversationId: conversaDaPrevia, previaId,
         });
         /* `publishPreviewResult` fiel (`desk/activity-host.cjs:160-162`):
            `{id, version, title, ...(view?), ...(revision?)}`. */
@@ -3771,7 +3804,7 @@ async function executarPedidoMesa(pedido) {
        segue para o conflito fiel (`:146-150`). */
     const spec = previaIdPedido ? (pedido.spec || plano) : specPlano();
     if (!spec || (!spec.html && !spec.js && !previaIdPedido)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
-    const escopo = await cartao.capturarEscopoAtividade();
+    if (!escopoNaTela) throw cartao.erroForaDaTela();
     const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
       ? plano.toolCallId
       : (typeof spec?.toolCallId === 'string' ? spec.toolCallId : '');
@@ -3782,7 +3815,7 @@ async function executarPedidoMesa(pedido) {
       ...(previaIdPedido ? {previaId: previaIdPedido} : {}),
     };
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
+      scopeRef: escopoNaTela.scopeRef, conversationId: chaveNaTela, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -3799,11 +3832,11 @@ async function executarPedidoMesa(pedido) {
        por `pecaId` vira `activityId` no spec (`activity-piece.cjs:16-26`). */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    const escopo = await cartao.capturarEscopoAtividade();
+    if (!escopoNaTela) throw cartao.erroForaDaTela();
     const toolCallId = await identificarChamadaAtividade('peca', pedido, payload.toolCallId, payload.paramsHash);
     const specPublicacao = payload.activityId ? {...payload.spec, activityId: payload.activityId} : payload.spec;
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
+      scopeRef: escopoNaTela.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -3814,7 +3847,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'piece-inspect') {
     /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
-       valida o pedido; por id lê a peça publicada na loja da conversa
+       valida o pedido; por id lê a peça publicada na loja da conversa que pediu
        (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
        `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
        declaradas pela peça antes de rodar o roteiro. A inspeção roda com
@@ -3825,11 +3858,12 @@ async function executarPedidoMesa(pedido) {
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const conversaDaPeca = await chaveDaConversa();
+      if (!conversaDaPeca) throw erroPecaIdAusente(montado.pecaId);
+      const itens = await cartao.lojaAtividades.listar(conversaDaPeca);
       const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
       if (!achado) throw erroPecaIdAusente(montado.pecaId);
-      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
+      const lido = await cartao.lojaAtividades.ler(conversaDaPeca, achado.id, achado.version);
       definicao = lido?.spec?.peca;
       if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
@@ -3927,7 +3961,7 @@ async function executarPedidoMesa(pedido) {
       return await obterHostRevisao().propor({
         question: plano.question, attempt: plano.attempt,
         difficulty: plano.difficulty, errorKind: plano.errorKind,
-      }, {signal: controlador.signal});
+      }, {signal: controlador.signal, foraDaTela: !naTela});
     } finally {
       controladoresRevisao.delete(String(pedido.id));
     }
@@ -3981,6 +4015,7 @@ async function executarPedidoMesa(pedido) {
        `prepareTutorMaterial` fiel (`boot-host.mts:391`): valida o pedido,
        confere com `checkMaterial`, cria o rascunho no workspace Livre ou na
        matéria e emite `onTutorMaterial` (`tutor-material`). */
+    if (!naTela) throw new Error(textoMaterialTutorEm(idiomaTutorAtual(), 'sessionChanged'));
     const controlador = new AbortController();
     controladoresPdf.set(String(pedido.id), controlador);
     try {
@@ -4460,9 +4495,7 @@ function obterCartaoB7() {
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
-    sessaoAtual: () => (escopoLegadoVar
-      ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
-      : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    sessaoAtual: () => ({sessionId: conversaNaTelaB7(), conversationId: conversaNaTelaB7()}),
     cursoAtual: () => {
       const curso = cursoAtualB7();
       return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
@@ -5507,7 +5540,7 @@ const deskReal = {
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
-    aoPararPonte: () => invalidarEscopoAtividade(true),
+    aoPararPonte: () => { invalidarEscopoAtividade(true); hostRevisao?.cancelarTudo('session'); },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -8565,7 +8598,7 @@ async function sondarProvaLateral(modo) {
         roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
         alternativeMarkdown: 'Busca linear passo a passo',
       };
-      const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
+      const publicado = await executarPedidoMesa({id: 'sonda-peca12', conversa: sessaoAtualVar.id, kind: 'piece-publish', ...planoPeca});
       registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
       const moldura = document.createElement('iframe');
       moldura.src = urlMesaActivity(publicado.id, publicado.version, '/index.html');
@@ -8600,7 +8633,7 @@ async function sondarProvaLateral(modo) {
       const temaAtual = document.documentElement?.dataset?.theme || estadoEmMemoria.theme || 'light';
       const temaPedido = temaAtual === 'dark' || temaAtual === 'escuro' ? 'escuro' : 'claro';
       const resposta = await executarPedidoMesa({
-        id: 'sonda-pecainspect', kind: 'piece-inspect', peca: planoPeca,
+        id: 'sonda-pecainspect', conversa: sessaoAtualVar.id, kind: 'piece-inspect', peca: planoPeca,
         entradas: {alvo: '5'}, tema: temaPedido, largura: 800,
       });
       const shot = resposta?.screenshot;
@@ -8691,7 +8724,7 @@ async function sondarProvaLateral(modo) {
       });
       const temaSonda = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
       const publicado = await executarPedidoMesa({
-        id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
+        id: 'sonda-figura11', conversa: sessaoAtualVar.id, kind: 'activity-preview', theme: temaSonda,
         spec: {
           title: 'Sonda blob B8',
           objective: 'Observar a imagem xadrez produzida pela atividade.',
@@ -8791,7 +8824,7 @@ async function sondarProvaLateral(modo) {
         roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
         alternativeMarkdown: 'Busca linear passo a passo',
       };
-      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', kind: 'piece-publish', ...planoPeca});
+      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', conversa: sessaoAtualVar.id, kind: 'piece-publish', ...planoPeca});
       registrarReal('sondaQuadroPend', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
       const botao = [...document.querySelectorAll('.activity-card button')]
         .find((b) => /abrir no quadro/i.test(b.textContent || ''));
@@ -10053,7 +10086,7 @@ let lateralSoltaViva = false;
 const arbitroDeFerramentas = criarArbitroDeFerramentas({
   executar: (pedido) => aoPedidoMesa(pedido),
   lateralSolta: () => lateralSoltaViva,
-  principalOcupada: () => tradutorTutor.ocupado(),
+  daPrincipal: pedidoDaConversaNaTela,
 });
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
