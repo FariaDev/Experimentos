@@ -231,6 +231,18 @@
    "palette-boot.mjs",
    "palette-studies.mjs",
    "study/study-search-loader.mjs"
+  ],
+  "14 configuração inicial": [
+   "opencode-providers.mjs",
+   "release-notes-ui.mjs",
+   "setup/install-text.mjs",
+   "setup/setup-account.mjs",
+   "setup/setup-art.mjs",
+   "setup/setup-flow.mjs",
+   "setup/setup-options.mjs",
+   "setup/setup-scene.mjs",
+   "setup/setup-screens.mjs",
+   "setup/setup-view.mjs"
   ]
  }
 }

@@ -4,6 +4,7 @@
 /* ---------- Menu de comandos slash (composer) ----------
    Mesma mecânica/visual do app Conversa; o módulo é desk/src/composer/slash.mjs. */
 .slash-pop{display:flex;flex-direction:column;padding:var(--space-2);background:var(--raised);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);overflow:hidden}
+.slash-pop[hidden]{display:none}
 .slash-head{padding:var(--space-3) 9px var(--space-1);font-size:var(--fs-xs);font-weight:600;color:var(--faint)}
 .slash-list{display:flex;flex-direction:column;gap:var(--space-hairline);max-height:min(300px,42vh);overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:6px;padding-block:2px}
 .slash-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:var(--r-sm);cursor:pointer}

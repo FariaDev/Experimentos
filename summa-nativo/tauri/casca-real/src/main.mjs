@@ -25,7 +25,7 @@ import {mountFreeModelsBoot,confirmPaidModel} from './study/free-models-loader.m
 import {openTriage} from './triage-loader.mjs';
 import {initModelPicker,noteModelPicked,noteModelUsed,changeModelList} from './model-picker-ui.mjs';import {initEffortStrip} from './effort-strip.mjs';
 import conferirCore from './generated/conferir.core.js';
-import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountSetupMarkup} from './setup/setup-markup.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
+import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
 import resumeCore from './generated/resume.core.js';
 
 import {sendGgbRect,freezeGgbView,thawGgbView} from './ggb.mjs';
@@ -72,7 +72,7 @@ const syncFirstRun=(data,hooks)=>firstRunBoot.sync(data,hooks);
 const isFirstRun=()=>firstRunBoot.isActive();
 /* Idioma (#41): o texto estático e o <html lang> seguem antes do primeiro desenho; o catálogo ativo entra sob demanda (#desempenho) e é esperado aqui, antes de montar/pintar texto, para não haver chave crua nem idioma de fallback. O markup do #setup entra antes do primeiro `setUiLanguage` para ser traduzido junto. */
 await uiTextReady;
-mountSetupMarkup();mountAccentOptions();
+mountAccentOptions();
 const inkSettings=initInkSettings({status:()=>window.desk.ambitusInkStatus(),set:p=>window.desk.ambitusInkSet(p)});
 /* A página mandada pelo Ambitus vai SEMPRE à bandeja do tutor principal (ambitus-page.mjs). */
 window.desk.onAmbitusPage?.(createAmbitusPage({ready:()=>supportState.ready,attachTutor:attachTutorNotebook,toast}));window.desk.onAmbitusPageThumb?.(data=>{setTutorNotebookThumb(data);});window.desk.onCaptureAvailability?.(applyCaptureAvailability);

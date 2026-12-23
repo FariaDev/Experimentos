@@ -43,6 +43,7 @@ mod conversas;
 mod estudo;
 mod executaveis;
 mod fechamento;
+mod primeira_abertura;
 mod atividade_loja;
 mod lateral;
 mod legado;
@@ -2790,6 +2791,12 @@ pub fn run() {
             config::casca_listar_pdfs,
             config::casca_primeira_resolver,
             config::casca_primeira_preparar,
+            primeira_abertura::casca_primeira_guardar,
+            primeira_abertura::casca_primeira_retomar,
+            primeira_abertura::casca_primeira_reabrir,
+            primeira_abertura::casca_captura_liberada,
+            primeira_abertura::casca_captura_pedir,
+            primeira_abertura::casca_xournal_achado,
             config::casca_primeira_defaults,
             config::casca_opencode_detectado,
             janela::casca_titulo,

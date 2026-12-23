@@ -64,7 +64,7 @@ extern "C" {
 
 /// Pede a permissão uma vez (o macOS mostra o aviso) e relê — o
 /// `screenStatus` do `capture-mac.cjs`, pelo processo do app.
-fn permissao_de_tela() -> bool {
+pub(crate) fn permissao_de_tela() -> bool {
     unsafe {
         if CGPreflightScreenCaptureAccess() {
             return true;

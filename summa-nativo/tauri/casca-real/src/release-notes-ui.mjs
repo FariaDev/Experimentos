@@ -22,7 +22,7 @@ const PLANS = Object.freeze([
 
 /* A pintura da primeira abertura fica fora da partida de quem já tem matéria
    (#desempenho): só entra quando a janela vai abrir. */
-/** @type {typeof import('./setup/setup-view.mjs')} */
+/** @type {typeof import('./setup/install-text.mjs')} */
 let setupView;
 
 let facts = {binary: '', oldVersion: '', platform: '', supported: false};
@@ -98,7 +98,7 @@ function loginRow(plan) {
 function paintInstall(box) {
   box.replaceChildren();
   if (install.state === 'installing') {
-    box.append(make('p', 'release-install-status', setupView.installPhaseText(install.phase)));
+    box.append(make('p', 'release-install-status', setupView.installPhaseText(install.phase, t)));
     const bar = make('progress', 'release-install-bar');
     if (install.percent >= 0) /** @type {HTMLProgressElement} */ (bar).value = install.percent / 100;
     box.append(bar);
@@ -109,7 +109,7 @@ function paintInstall(box) {
     return;
   }
   if (install.state === 'error') {
-    const copy = setupView.installErrorText(install.errorCode);
+    const copy = setupView.installErrorText(install.errorCode || '', '', t);
     box.append(make('p', 'release-install-error', `${copy.title}. ${copy.body}`));
   }
   if (!facts.supported && !facts.oldVersion) {
@@ -272,7 +272,7 @@ function openReleaseDialog(notes) {
  * @returns {Promise<void>}
  */
 async function loadFacts(data) {
-  setupView = await import('./setup/setup-view.mjs');
+  setupView = await import('./setup/install-text.mjs');
   let supported = false;
   try { supported = !!(await window.desk.openCodeInstallSupported?.()); } catch { /* a janela só não oferece o botão */ }
   facts = {binary: String(data?.detectedOpenCode || ''), oldVersion: String(data?.detectedOpenCodeOldVersion || ''), platform: String(data?.platform || ''), supported};

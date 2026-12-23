@@ -173,12 +173,11 @@
  font-family:var(--font-sans);
  font-size:var(--fs-md);color:var(--fg);background:var(--bg);-webkit-font-smoothing:antialiased;
 }
-/* Primeira abertura: a fonte do setup sobe um degrau (pedido do dono,
-   2026-11-12). Só o `#setup` herda a escala; a Mesa atrás continua na padrão.
-   A fala da cena tem degrau próprio: o pedido é 16px, entre --fs-lg e --fs-xl. */
+/* Primeira abertura: a escala dela sobe um degrau; a Mesa atrás continua na
+   padrão. Os títulos têm medida própria. */
 body[data-first-run] #setup{
  --fs-lg:15px;--fs-xl:16px;
- --fs-speech:16px;
+ --fs-setup:42px;--fs-setup-small:36px;--fs-setup-start:52px;--fs-setup-start-small:44px;
 }
 /* Degraus de leitura: pequenos e nomeados, sem slider. Quem não escolheu não
    tem atributo e cai nos valores acima. */

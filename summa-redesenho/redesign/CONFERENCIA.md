@@ -84,7 +84,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | 10 | Prova de treino na Livre: ver | `ver=sim` |
 | 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria (ok: as nove seções, Efeitos, provedores e modelos grátis sem conta, Guia, atalhos, Sobre, editar e remover matéria, atualização; claro, escuro, inglês, 1024, 720 e Minimal). Ver: backup com pasta escolhida e restauração, conta ligada | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
 | 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado). Ver: achado do Caderno e de conversa à parte | `dlg=pal` |
-| 14 | Os 30 quadros, com os nove erros de `falha` | `Abertura12` |
+| 14 | Os 30 quadros, com os nove erros de `falha` (ok: todos, claro e escuro; inglês, 1024 e 720; caminho inteiro no app com tutor falso, fechar no meio e voltar, criar a matéria). Ver: permissão de tela negada e "Reabrir agora", instalação de verdade | `Abertura12` |
 | 16 | Página do celular, impressão, ícone no Dock e na janela, GeoGebra, Ambitus, peças antigas, menu do sistema | tokens e marca |
 
 ## Em toda tela

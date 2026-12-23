@@ -187,3 +187,7 @@ Também aprovado em 2026-12-22: as quatro mudanças da configuração inicial (f
 ## Dado salvo, fatia 11
 
 - **`leitura.json` de cada livro** ganha `lidoEm`, a hora da última leitura, para a estante pôr em destaque o livro certo. Campo novo; nada é reescrito, e a 1.5.3 o ignora. Sem ele, o destaque é o livro mais adiantado. Teste: `tests/redesenho-livros.test.mjs`.
+
+## Dado salvo, fatia 14
+
+- **`primeira-abertura.json`** (novo, na pasta do app): a tela e as escolhas da primeira abertura, para voltar ao mesmo ponto depois de fechar. Guarda nome, figura, pasta dos PDFs, conta pelo nome, onde a pessoa escreve e a pasta das notas. Chave, código e endereço de entrada nunca entram; o host descarta campo que não conhece. Some quando existe matéria. Nada de antes é reescrito, e sem ele a abertura começa do início. A pasta das notas só volta autorizada se já estava autorizada quando foi guardada. Testes: `tests/redesenho-primeira-abertura.test.mjs` e `src-tauri/src/primeira_abertura.rs`.

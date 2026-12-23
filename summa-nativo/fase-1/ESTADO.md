@@ -6602,3 +6602,12 @@ O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa
 - **Achado que chega depois** não troca a linha que a pessoa escolheu com as setas.
 - **Saíram do shim** os ajustes de largura da paleta e das Configurações, que imitavam a 1.5.3 num desenho que não existe mais, e os testes deles.
 - **Acertos de antes:** a versão do índice na fixture do livro (7 → 8, das correções da Parada A) e a contagem de diálogos (fatia 12).
+
+## Redesenho, fatia 14: configuração inicial
+
+- **Cinco passos, uma pergunta por tela** (`Abertura12`): matéria, PDFs, tutor, escrita e pronto. A matéria só nasce em "Criar a matéria"; "Estudar sem matéria" continua na matéria e nos PDFs.
+- **A conta vem primeiro.** A escolha instala o OpenCode, se faltar, e segue para a entrada daquela conta. Dá para seguir enquanto baixa. Os nove erros mantêm os textos da 1.5.3. "O tutor está pronto" só aparece quando ele responde.
+- **Onde você escreve?** pede a Gravação de Tela no próprio passo. Depois de reabrir, a pessoa volta ao mesmo ponto (`primeira_abertura.rs`).
+- **As telas são dados** (`setup-screens.mjs`), pintadas por um arquivo só; o fluxo e a conta se testam sem janela.
+- **Saíram** o passeio, a cena ilustrada, tema, acento, avisos e tamanho do texto: tudo continua nas Configurações e no Guia.
+- **Defeito achado:** trocar de matéria deixava o leitor da anterior no segundo lugar da folha. Corrigido em `support.mjs`, com teste.

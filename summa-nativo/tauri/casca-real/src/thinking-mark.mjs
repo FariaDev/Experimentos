@@ -22,3 +22,12 @@ export function thinkingMarkMarkup() {
     + SUMS.map((d) => `<g><path d="${d}"/></g>`).join('')
     + `<path class="thinking-mark-integral" stroke-width="5" d="${INTEGRAL}" transform="translate(-5.5 0) scale(0.93)"/></svg>`;
 }
+
+/**
+ * A marca parada, com quatro barras, para o cabeçalho da primeira abertura.
+ * @returns {string}
+ * @example brandMarkMarkup().includes('brand-mark') // true
+ */
+export function brandMarkMarkup() {
+  return `<svg class="brand-mark" viewBox="-48 -39 105 89" aria-hidden="true" focusable="false"><path class="brand-mark-bars" d="${SUMS[1]}"/><path d="${INTEGRAL}" transform="translate(-5.5 0) scale(0.93)"/></svg>`;
+}

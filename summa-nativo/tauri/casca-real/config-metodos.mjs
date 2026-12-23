@@ -709,6 +709,22 @@ export function criarMetodosConfig(deps) {
       await deps.invoke('casca_primeira_preparar', {folder: alvo});
       return alvo;
     },
+    /* O andamento da primeira abertura fica no host: o macOS só libera a
+       captura depois de reabrir, e a pessoa volta ao mesmo ponto. */
+    firstRunSaveProgress: async (/** @type {any} */ andamento) => {
+      await deps.invoke('casca_primeira_guardar', {andamento: andamento ?? null});
+    },
+    firstRunProgress: async () => {
+      const andamento = /** @type {any} */ (await deps.invoke('casca_primeira_retomar'));
+      if (!andamento || typeof andamento !== 'object') return null;
+      if (typeof andamento.notas === 'string') pastasEntregues.add(andamento.notas);
+      return andamento;
+    },
+    firstRunResolveSaved: async (/** @type {any} */ pasta) => deps.invoke('casca_primeira_resolver', {paths: [String(pasta || '')]}),
+    firstRunReopen: async () => { await deps.invoke('casca_primeira_reabrir'); },
+    captureAllowed: async () => (await deps.invoke('casca_captura_liberada')) === true,
+    xournalFound: async () => (await deps.invoke('casca_xournal_achado')) === true,
+    captureAsk: async () => (await deps.invoke('casca_captura_pedir')) === true,
     firstRunPickDataFolder: async () => {
       /* Fiel sem título: pickDirectory() de first-run.cjs:134. `campo`
          identifica ao host a entrega para `casca_primeira_preparar`. */

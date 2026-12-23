@@ -49,6 +49,8 @@ export function attachPanels(panels){
   body=document.createElement('div');body.id='support-body';
   slot.append(body);
  }
+ /* O leitor da matéria anterior mora aqui, fora da grade que o `loadCourse` limpa. */
+ for(const old of [...body.children])if(old.classList.contains('pdf-panel'))old.remove();
  if(panels?.[1])body.append(panels[1].el);
  grid.append(slot);
  apply();

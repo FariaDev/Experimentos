@@ -71,6 +71,10 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 46 | A atualização aparece num painel preso ao aviso | Diálogo com as novidades e os passos. Depois de baixar, reabrir ainda pede um clique, como na 1.5.3 | `update-progress-ui.mjs`, `update-notes.mjs` | fatia 12 |
 | 47 | Sem opção de efeitos | **Efeitos: Leves** tira sombras, desfoques de fundo e animações. O desfoque que esconde a resposta no livro fica | `settings/effects.mjs`, `style.css` | fatia 12 |
 | 48 | "Buscar nos estudos" tem filtros de conteúdo e de matéria, e ⌘⇧F a abre | ⌘⇧F abre a busca única. Os achados vêm em grupos com "Ver mais"; os PDFs se procuram uma matéria por vez, pela última linha. A mesma página aparece uma vez, não uma por trecho. Anotar continua, no botão da linha ou em ⌘⏎ | `command-palette.mjs`, `palette-studies.mjs` | fatia 13, completa a nº 4 |
+| 49 | A abertura guarda só o que virou configuração; fechar no meio recomeça | Guarda a tela e as escolhas em `primeira-abertura.json` e volta ao mesmo ponto. Chave e código nunca entram. O arquivo sai quando a matéria nasce | `src-tauri/src/primeira_abertura.rs`, `setup/setup-flow.mjs` | fatia 14, aprovado em 2026-12-22 |
+| 50 | "Outro serviço" abre a lista inteira do OpenCode na própria tela | Mostra quatro serviços; "Ver todos os serviços" traz os demais. Serviço que só entra pelo terminal mostra o comando | `setup/setup-account.mjs` | fatia 14: não está no protótipo, avisar o Lucas |
+| 51 | A abertura pergunta quais ferramentas usar e tem um passeio | Os dois saem. As ferramentas nascem ligadas, como na 1.5.3, e se escolhem nas Configurações; o Guia cobre o passeio | `setup/` | nº 27 |
+| 52 | Trocar de matéria deixava o leitor da anterior no segundo lugar da folha | O leitor antigo sai. Aparecia ao criar a primeira matéria: duas folhas vazias entre os PDFs | `support.mjs` | defeito do redesenho, achado na fatia 14 |
 
 ## Existe hoje e não tem quadro próprio
 
