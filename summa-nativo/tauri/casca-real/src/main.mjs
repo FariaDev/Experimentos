@@ -4,13 +4,13 @@ import {tempoMark} from './startup-marks.mjs';
 import {bindPointerDrag} from './pointer-drag.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 import {icon} from '../icons.mjs';
-import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,sessionTitleOf,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
+import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab} from './tabs.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,showPdf} from './tabs.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
-import {mountStudySearchBoot,openStudySearch,closeStudySearch} from './study/study-search-loader.mjs';
+import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
 import {mountPdfNotesBoot,openPdfNotes} from './pdf/pdf-notes-loader.mjs';
 import {mountBackupPanelBoot} from './backup-panel-loader.mjs';
 import {mountFreeStudyBoot,openTutorPdfDialog} from './study/free-study-loader.mjs';
@@ -45,7 +45,7 @@ import {localizeFreeCourse} from './study/free-names.mjs';
 import {initTutorHeader,closeTutorPops,syncTutorMenus} from './tutor/tutor-header.mjs';
 import {initPhonePhoto,closePhonePop} from './phone/phone-photo.mjs';
 import {preparePlanStats} from './study/study-plan-view.mjs';
-import {initChatFull,setChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
+import {initChatFull,setChatFull,isChatFull,toggleChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
 import {clearEndDay,renderAboutLead,renderEndDay} from './dialogs.mjs';
 import * as slash from './composer/slash.mjs';
 import * as mentions from './composer/mentions.mjs';
@@ -310,10 +310,8 @@ initTutorHeader({
  const result=await window.desk.studySearchOpen({id:hit.id}),destination=result.destination;
  const changed=result.data.courseId!==S.currentCourseId||result.data.session!==S.currentSession;
  if(changed){S.connected=false;invalidateConnect();$('#messages').replaceChildren();await loadCourse(result.data);await connectOpenedConversation();}
- closeStudySearch();
  return openStudyDestination(destination,hit,result.sidechat,{annotate});
 }
-mountStudySearchBoot({onOpenResult:openStudyResult,onAnnotate:async(_destination,hit)=>{try{await openStudyResult(null,hit,{annotate:true});}catch(error){toast(error.message);}},notify:error=>toast(error)});
 mountPdfNotesBoot({notify:error=>toast(error)});
 const backupIpc={
  status:()=>window.desk.backupStatus(),listar:()=>window.desk.backupList(),curso:()=>window.desk.backupActiveCourse(),
@@ -340,7 +338,7 @@ const studyBackup=mountBackupPanelBoot(document,backupIpc);
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&['f','n'].includes(event.key.toLowerCase())&&document.querySelector('dialog[open]'))event.preventDefault();},true);
 function openStudyStatsPanel(){preparePlanStats();showStagePanel('plan');}
 window.addEventListener('desk-plan-stats',event=>{studyStatsModule.load().then(module=>module.showStudyStats(/** @type {CustomEvent} */ (event).detail.host)).catch(error=>toast(error.message));});
-Object.assign(menuHandlers,studyToolHandlers({search:()=>openStudySearch(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),tutorPdf:()=>openTutorPdf()}));
+Object.assign(menuHandlers,studyToolHandlers({search:()=>openPalette(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),tutorPdf:()=>openTutorPdf()}));
 /* Conferir tem duas redações no mesmo botão: a inteira e a curta. A caixa
    estreita (container query de `#composer-box`) troca uma pela outra; a oculta
    sai do nome acessível, então o leitor de tela ouve só a que está à vista. */
@@ -573,11 +571,11 @@ function paletteAvailableActions(){
  const openFile=panelNow();
  const waitReply=t('palette.reason.busy');
  const conferirReason=busy?waitReply:desk.conferir===false?t('palette.reason.conferirOff'):t('palette.reason.noCapture');
- const command=(id,label,icon,extra={})=>actions.push({id,label,icon,section:'commands',...extra});
+ /* O ícone fica com quem o usa em menu; a busca mostra só o nome. */
+ const command=(id,label,_icon,extra={})=>actions.push({id,label,section:'commands',...extra});
  command('pdf-open',t('palette.openPdf'),'plus',{disabled:!openFile,reason:t('palette.reason.noReader'),run:async()=>{const panel=panelNow();if(panel)await panel.openFile();}});
  command('conferir',text(conferirCore.buttonLabel(conferirAppName())),'scan',{kbd:paletteKey('check','⌘⇧C'),disabled:busy||desk.conferir===false||!S.captureOk,reason:conferirReason,run:()=>conferir()});
  command('conferir-pick',text(conferirCore.pickLabel()),'scan',{search:t('palette.search.conferirPick'),disabled:busy||desk.conferir===false||!S.captureOk,reason:conferirReason,run:()=>openConferirSettings()});
- command('study-search',t('study.search')+'…','search',{run:()=>openStudySearch()});
  command('review-today',t('study.reviewToday'),'book',{run:()=>openReviewToday()});
  command('notes',t('study.notes'),'textQuote',{run:()=>openPdfNotes()});
  /* Tudo que saiu da tela principal (menus Estudar e Ajustes, Caderno,
@@ -617,26 +615,39 @@ function paletteAvailableActions(){
  command('session-library',t('palette.sessionLibrary'),'search',{search:t('palette.sessionLibrary.search'),run:()=>conversationLibrary.open().catch(error=>toast(error.message))});
  command('side-nav',t('palette.sideNav'),'sidebar',{kbd:paletteKey('side-nav','⌘.'),run:()=>toggleSideNav()});
  command('chat-toggle',t(chatCollapsed?'palette.tutor.show':'palette.tutor.hide'),'columns',{kbd:paletteKey('chat-toggle','⌘\\'),run:()=>toggleChat()});
+ command('chat-full',t(isChatFull()?'palette.chatFull.leave':'palette.chatFull'),'maximize2',{kbd:paletteKey('chat-full','⌘⇧E'),run:()=>toggleChatFull()});
  calculatorCommands(command);
  command('mini-mode',t(isMiniMode()?'palette.miniMode.leave':'palette.miniMode'),isMiniMode()?'maximize2':'pictureInPicture2',{kbd:paletteKey('mini-mode','⌘⇧M'),search:t('palette.miniMode.search'),run:()=>toggleMiniMode()});
- actions.push({id:'layout-save',label:t('palette.layoutSave'),icon:'download',section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open()});
+ actions.push({id:'layout-save',label:t('palette.layoutSave'),section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open()});
  const presets=[...builtinPresets(),...(layoutPresetsUi?.list().presets||[])];
  for(const preset of presets){
   const summary=summaryOf(preset.layout);
-  actions.push({id:`layout-${preset.id}`,label:t('palette.layout',{name:preset.name}),icon:'columns',section:'layouts',search:`layout ${preset.name} ${summary}`,when:summary,run:()=>applyLayout(preset.layout)});
+  actions.push({id:`layout-${preset.id}`,label:preset.name,section:'layouts',search:`layout ${preset.name} ${summary}`,when:summary,run:()=>applyLayout(preset.layout)});
  }
  for(const course of getTabsCourses()){
   if(!course?.id||course.id===S.currentCourseId)continue;
-  actions.push({id:`course-${course.id}`,label:t('palette.course',{name:course.name||course.id}),icon:'chevronRight',section:'courses',search:String(course.name||course.id),disabled:busy,reason:waitReply,run:()=>selectTab(course.id)});
+  actions.push({id:`course-${course.id}`,label:String(course.name||course.id),section:'courses',search:String(course.name||course.id),disabled:busy,reason:waitReply,run:()=>selectTab(course.id)});
  }
+ if(S.workspace?.kind!=='free'){
+  const open=openPdfPaths();
+  for(const item of S.library)if(item.path)actions.push({id:`pdf-${item.path}`,label:pdfLabel(item.name),section:'pdfs',when:String(S.activeCourseName||''),recent:open.includes(item.path)&&open.indexOf(item.path)<3,run:()=>showPdf(item.path)});
+ }
+ let recent=0;
  for(const session of S.sessions){
   if(!session.path||session.path===S.currentSession)continue;
-  const title=sessionTitleOf(session);
-  actions.push({id:`session-${session.path}`,label:t('palette.session',{title}),icon:'chevronRight',section:'sessions',search:`${title} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
+  const title=sessionNameOf(session);
+  actions.push({id:`session-${session.path}`,label:title,recent:recent++<3,section:'sessions',search:`${title} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
  }
  return actions;
 }
-const paletteOptions={actions:paletteAvailableActions,canOpen:()=>!document.querySelector('dialog[open]'),onError:error=>{if(error?.message)toast(error.message);}};
+const paletteStudies=createPaletteStudies({
+ search:payload=>window.desk.studySearch(payload),
+ open:(hit,options)=>openStudyResult(null,hit,options),
+ courses:()=>getTabsCourses().filter(course=>course?.id&&course.id!=='mesa-free').map(course=>({id:course.id,name:String(course.name||course.id)})),
+ currentCourseId:()=>String(S.currentCourseId||''),
+ blocked:()=>S.busy||S.connecting||S.switching?t('palette.reason.busy'):'',
+});
+const paletteOptions={actions:paletteAvailableActions,studies:paletteStudies,canOpen:()=>!document.querySelector('dialog[open]'),onError:error=>{if(error?.message)toast(error.message);}};
 const {open:openPalette,close:closePalette}=mountPalette({loader:createPaletteLoader({options:paletteOptions}),window,document,toast});
 /* Campo da barra superior: abre a mesma paleta (⌘K). O combo exibido segue o
    remap do keys.mjs. */

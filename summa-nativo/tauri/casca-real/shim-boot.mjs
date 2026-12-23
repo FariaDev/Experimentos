@@ -507,7 +507,7 @@ const ROTULOS_MENU_PT = {
   'menu.role.paste': 'Colar', 'menu.role.selectAll': 'Selecionar tudo', 'chrome.study': 'Estudar',
   'menu.check': 'Conferir {app}', 'menu.checkGeogebra': 'Conferir GeoGebra',
   'menu.toggleTutor': 'Alternar tutor', 'menu.stop': 'Parar', 'menu.view': 'Visualizar',
-  'menu.palette': 'Buscar ações…', 'menu.role.reload': 'Recarregar',
+  'menu.palette': 'Buscar…', 'menu.role.reload': 'Recarregar',
   'menu.role.togglefullscreen': 'Tela cheia', 'menu.window': 'Janela', 'menu.help': 'Ajuda',
   'menu.guide': 'Guia da Summa', 'menu.about': 'Sobre',
 };
@@ -518,7 +518,7 @@ const ROTULOS_MENU_EN = {
   'menu.role.paste': 'Paste', 'menu.role.selectAll': 'Select All', 'chrome.study': 'Study',
   'menu.check': 'Check {app}', 'menu.checkGeogebra': 'Check GeoGebra',
   'menu.toggleTutor': 'Toggle tutor', 'menu.stop': 'Stop', 'menu.view': 'View',
-  'menu.palette': 'Search actions…', 'menu.role.reload': 'Reload',
+  'menu.palette': 'Search…', 'menu.role.reload': 'Reload',
   'menu.role.togglefullscreen': 'Toggle Full Screen', 'menu.window': 'Window', 'menu.help': 'Help',
   'menu.guide': 'Summa guide', 'menu.about': 'About',
 };
@@ -1980,107 +1980,12 @@ function instalarSincroniaTituloAbaCaderno() {
   registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
 }
 
-/** Largura das linhas da paleta (recaptura isolada, 15/12): com
- *  viewport igual nos dois lados (1191×731) e diálogo igual
- *  (560px), as linhas medem 535px na fiel × 533px no porte — a
- *  `.palette-list` (`overflow:auto; scrollbar-width:thin`)
- *  reserva 9px de respiro da barra no Chromium e 11px na
- *  WKWebView, e as linhas preenchem a caixa de conteúdo
- *  (558 − borda 2 − padding 12 − respiro). Sem transbordo
- *  (lista filtrada curta) nenhum dos dois reserva respiro, então
- *  a compensação de 2px vale só enquanto `scrollHeight` passa de
- *  `clientHeight`: padding direito da lista 6px→4px. */
-function ajustarLarguraListaPaleta(lista) {
-  if (!lista) return;
-  const desejado = lista.scrollHeight > lista.clientHeight ? '4px' : '';
-  if (lista.style.paddingRight !== desejado) lista.style.paddingRight = desejado;
-}
-
-/** Liga o ajuste de largura quando a lista da paleta surge no DOM
- *  (a paleta é montada ao abrir) e o mantém a cada mudança de
- *  conteúdo ou de tamanho dela (abrir, filtrar, redimensionar);
- *  a guarda de valor igual em `ajustarLarguraListaPaleta`
- *  impede laço com os próprios observadores. */
-function aplicarAjusteLarguraPaleta() {
-  if (typeof document === 'undefined' || !document.body) return;
-  if (document.body.dataset.shimPaletaLargura) return;
-  document.body.dataset.shimPaletaLargura = '1';
-  const ligarListaPaleta = (/** @type {HTMLElement} */ lista) => {
-    if (!lista || lista.dataset.shimPaletaLista) return;
-    lista.dataset.shimPaletaLista = '1';
-    ajustarLarguraListaPaleta(lista);
-    new MutationObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista, {
-      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
-    });
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => ajustarLarguraListaPaleta(lista)).observe(lista);
-    }
-  };
-  const procurarListaPaleta = () => document.querySelectorAll('.palette-list').forEach(ligarListaPaleta);
-  procurarListaPaleta();
-  new MutationObserver(procurarListaPaleta).observe(document.body, {childList: true, subtree: true});
-  registrarReal('paletaLargura', 'ajuste de largura da lista da paleta ligado (respiro 11px WebKit × 9px Chromium)');
-}
-
-/** Largura do corpo rolável das Configurações (fatia
- *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
- *  barra clássica difere por motor — medido na config-g4-layout,
- *  11px no Chromium da fiel × 13px na WKWebView — e a seção de
- *  720px, centrada por margem automática, desloca metade do delta;
- *  somado ao jitter de 1px do viewport interno entre corridas, os
- *  controles ancorados à direita fechavam em dx=2. No regime
- *  overlay os dois motores reservam 0 (recaptura-config-final e
- *  sonda CDP desta fatia, nas 6 seções). Nenhum CSS iguala a
- *  largura nativa: `::-webkit-scrollbar{width}` escopado ao corpo
- *  e `scrollbar-gutter:stable` foram inertes na WKWebView no A/B
- *  desta fatia (respiro 0 com e sem a regra, despejos medidos).
- *  Resta a compensação condicional ao transbordo, como a paleta:
- *  padding direito 48px − (respiro medido no elemento − 11px da
- *  fiel), só enquanto `scrollHeight` passa de `clientHeight` e o
- *  respiro é o clássico (>0) — em overlay nada muda. */
-function ajustarLarguraCorpoConfig(corpo) {
-  if (!corpo) return;
-  const transborda = corpo.scrollHeight > corpo.clientHeight;
-  const respiro = corpo.offsetWidth - corpo.clientWidth;
-  const desejado = transborda && respiro > 0 ? `${48 - (respiro - 11)}px` : '';
-  if (corpo.style.paddingRight !== desejado) corpo.style.paddingRight = desejado;
-}
-
-/** Liga o ajuste de largura quando o corpo das Configurações surge
- *  no DOM e o mantém a cada mudança de conteúdo ou de tamanho dele
- *  (abrir o diálogo, trocar de seção, redimensionar); a guarda de
- *  valor igual em `ajustarLarguraCorpoConfig` impede laço com os
- *  próprios observadores. */
-function aplicarAjusteLarguraCorpoConfig() {
-  if (typeof document === 'undefined' || !document.body) return;
-  if (document.body.dataset.shimConfigLargura) return;
-  document.body.dataset.shimConfigLargura = '1';
-  const ligarCorpoConfig = (/** @type {HTMLElement} */ corpo) => {
-    if (!corpo || corpo.dataset.shimConfigCorpo) return;
-    corpo.dataset.shimConfigCorpo = '1';
-    ajustarLarguraCorpoConfig(corpo);
-    new MutationObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo, {
-      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'],
-    });
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => ajustarLarguraCorpoConfig(corpo)).observe(corpo);
-    }
-  };
-  const procurarCorpoConfig = () => {
-    const corpo = document.querySelector('#settings-dialog .settings-body');
-    if (corpo) ligarCorpoConfig(corpo);
-  };
-  procurarCorpoConfig();
-  new MutationObserver(procurarCorpoConfig).observe(document.body, {childList: true, subtree: true});
-  registrarReal('configLargura', 'ajuste de largura do corpo de Configurações ligado (respiro clássico 11px da fiel)');
-}
-
 /** Largura do corpo rolável do painel de Backup (micro-fatia Lote 1 /
  *  item 2, achado de `investiga-titlebar-e-backup`): em `backup-previa`,
  *  `.mesa-bkp-body` (`overflow:auto; padding:16px 20px`) transborda sob
  *  `:where(*){scrollbar-width:thin}`, reservando 11px de barra clássica
  *  no Chromium da fiel (503px) × 13px na WKWebView (501px, propagando
- *  −2px em 31 CAIXA). Mesmo padrão de `ajustarLarguraCorpoConfig`, com
+ *  −2px em 31 CAIXA). Com
  *  gate `plataformaUsaCorrecoesWebKit` para deixar `win32` intacto:
  *  enquanto `scrollHeight > clientHeight` e `respiro = offsetWidth -
  *  clientWidth > 11`, ajusta `paddingRight` para `20 - (respiro - 11)` px
@@ -5108,8 +5013,6 @@ const deskReal = {
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
-      aplicarAjusteLarguraPaleta();
-      aplicarAjusteLarguraCorpoConfig();
       aplicarAjusteLarguraCorpoBackup(plataformaAtual());
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);

@@ -6,44 +6,41 @@ import {build, htmlNode, preserveScroll, renderChildren} from './view-host.mjs';
 import {t} from './ui-text.mjs';
 
 /* ---------------------------------------------------------------------------
-   Paleta de ações da Mesa (⌘K / item "Paleta de ações" do menu nativo).
+   Busca única da Summa (⌘K, ⌘⇧F, campo Buscar da lateral e menu nativo).
 
    A árvore, o casamento e o ranque são do núcleo
-   (`core/mesaqolpalette.bend` → `mesaqolpalette.core.js`); aqui ficam a dobra
-   sem acento (a mesma do leitor/da busca), os ícones SVG, o foco, o scroll e a
-   execução das ações. A LISTA de ações é do host (`main.mjs`), que resolve
-   matéria/conversa disponíveis, flags do `desk` e o estado do turno — este
-   módulo não conhece regra de negócio nem importa `state.mjs`.
+   (`mesaqolpalette.bend` → `mesaqolpalette.core.js`); aqui ficam a dobra sem
+   acento, o foco, o scroll e a execução. O que existe para achar vem do host
+   (`main.mjs`), já com matéria, flags e turno resolvidos:
 
-   Ação (contrato do host):
-     {id, label, icon?, kbd?, check?, when?, section?, search?, disabled?, reason?,
-      run()}
-   - `disabled`/`reason` são fatos já resolvidos (busy, flag desligada, sem
-     leitor…): a paleta mostra o item apagado, com o motivo no title, e as
-     setas/Enter pulam ele.
-   - `search` é o texto extra do filtro (matéria/caminho/prévia) já pronto.
-   - `section` agrupa por id: commands, courses, sessions, layouts (ordem fixa).
+     - `actions()` devolve as linhas locais:
+       {id, label, kbd?, check?, when?, section?, search?, recent?, disabled?,
+        reason?, run()}. Sem texto digitado aparecem as ações e as `recent`;
+     - `studies` (`palette-studies.mjs`) procura em sessões, conversas à parte,
+       Caderno, anotações e materiais, e, a pedido, dentro dos PDFs de uma
+       matéria.
 
-   Abrir/fechar:
-     - ⌘/Ctrl+K alterna (o padrão pode ser remapeado no editor de atalhos: o
-       preload reenvia o combo atual como tecla sintética e este listener é o
-       handler da ação `command-palette` do catálogo do keys.mjs);
-     - o menu nativo chega por `window.desk.onMenuPalette` (ligado no main.mjs)
-       e chama `openCommandPalette()`;
-     - com um `<dialog open>` o `canOpen` é falso (mesma guarda dos outros
-       atalhos) e o item do menu não abre por cima.
+   Com um `<dialog open>` a busca não abre (mesma guarda dos outros atalhos).
    --------------------------------------------------------------------------- */
 
 const NIL = {$: 'Nil'};
 /* Ids das seções, na ordem em que aparecem; o título vem do catálogo (`palette.section.<id>`). */
-const SECTION_ORDER = ['commands', 'courses', 'sessions', 'layouts'];
+const SECTION_ORDER = ['pdfs', 'sessions', 'notes', 'courses', 'commands', 'layouts'];
+/* Sem nada digitado, matérias ficam de fora: já estão na lateral. */
+const ALWAYS_SHOWN = ['commands', 'layouts'];
+const GROUP_ROWS = 6;
 const ITEM_HANDLERS = {
   hold: (event) => event.preventDefault(),
   pick: (event) => execute(entries.find((item) => item.id === event.currentTarget?.id)),
+  note: (event) => {
+    event.stopPropagation();
+    annotate(entries.find((item) => item.id === event.currentTarget?.closest?.('.palette-item')?.id));
+  },
 };
 
-/** @typedef {{backdrop: HTMLElement, input: HTMLInputElement, list: HTMLElement}} PaletteView */
-/** @typedef {{actions?: () => unknown, canOpen?: () => boolean, onOpen?: () => void, onError?: (error: any) => void, fallbackFocus?: string}} PaletteOptions */
+/** @typedef {{backdrop: HTMLElement, input: HTMLInputElement, list: HTMLElement, status: HTMLElement}} PaletteView */
+/** @typedef {import('./palette-studies.mjs').PaletteStudies} PaletteStudies */
+/** @typedef {{studies?: PaletteStudies|null, actions?: () => unknown, canOpen?: () => boolean, onOpen?: () => void, onError?: (error: any) => void, fallbackFocus?: string}} PaletteOptions */
 /** @type {PaletteView|null} */
 let view = null;
 let open = false;
@@ -58,6 +55,10 @@ let sections = [];
 let active = -1;
 /** @type {PaletteOptions|null} */
 let deps = null;
+/* Grupo aberto por "Ver mais": só ele aparece, inteiro. */
+let onlySection = '';
+/* A pessoa já escolheu uma linha com as setas: achado que chega depois não a troca. */
+let moved = false;
 
 const listToCore = (items, convert = (value) => value) => {
   const source = Array.isArray(items) ? items : [];
@@ -131,16 +132,20 @@ function normalizeActions(source) {
     const label = String(raw.label || raw.id || '');
     if (!label) continue;
     out.push({
-      id: String(raw.id || `palette-action-${out.length + 1}`),
+      key: String(raw.id || label),
+      icon: String(raw.icon || ''),
       label,
-      icon: String(raw.icon || 'chevronRight'),
+      sub: String(raw.sub || ''),
       kbd: String(raw.kbd || ''),
       check: raw.check === true,
       when: String(raw.when || ''),
-      section: SECTION_ORDER.includes(raw.section) ? raw.section : 'commands',
+      section: SECTION_ORDER.includes(raw.section) ? raw.section : raw.section === '' ? '' : 'commands',
       search: String(raw.search || label),
+      recent: raw.recent === true,
       disabled: raw.disabled === true,
       reason: String(raw.reason || ''),
+      stay: raw.stay === true,
+      annotate: typeof raw.annotate === 'function' ? raw.annotate : null,
       run: raw.run,
     });
   }
@@ -155,10 +160,12 @@ function sectionFacts(tokens) {
       $: 'PaletteItem',
       id: item.id,
       icon: item.icon,
-      segments: listToCore(segmentsOf(item.label, tokens)),
+      segments: listToCore(segmentsOf(item.label, item.icon ? [] : tokens)),
+      sub: listToCore(item.sub ? segmentsOf(item.sub, tokens) : []),
       kbd: item.disabled ? '' : item.kbd,
       check: item.check,
       when: item.disabled ? item.reason : item.when,
+      note: item.annotate && !item.disabled ? t('search.note') : '',
       disabled: item.disabled,
     })),
   }));
@@ -167,7 +174,7 @@ function sectionFacts(tokens) {
 /** @param {PaletteView} palette */
 function paint({input, list}, tokens) {
   const activeId = entries[active]?.id || '';
-  preserveScroll(list, () => renderChildren(list, materializeSections(paletteCore.listKids(sectionFacts(tokens), activeId)), ITEM_HANDLERS));
+  preserveScroll(list, () => renderChildren(list, materializeSections(paletteCore.listKids(sectionFacts(tokens), activeId, emptyText())), ITEM_HANDLERS));
   if (activeId) input.setAttribute('aria-activedescendant', activeId);
   else input.removeAttribute('aria-activedescendant');
 }
@@ -178,36 +185,72 @@ function materializeSections(nodes) {
   return out;
 }
 
-function render() {
-  if (!view) return;
-  const {input, list} = view;
-  const tokens = tokensOf(input.value);
-  const rank = (source) => source
+/* A frase do vazio só aparece quando não há mesmo nada a esperar. */
+function emptyText() {
+  const query = view?.input.value.trim() || '';
+  if (!query || sections.some((section) => section.title)) return '';
+  if (deps?.studies?.busy()) return '';
+  const course = deps?.studies?.pdfCourse();
+  return course ? t('palette.empty.pdfs', {course: course.name}) : t('palette.empty');
+}
+
+function rank(source, tokens) {
+  return source
     .map((entry) => ({entry, score: Number(paletteCore.score(foldSearch(entry.search), listToCore(tokens)))}))
     .filter((hit) => !Number.isNaN(hit.score) && hit.score < 2)
     .sort((a, b) => a.score - b.score)
     .map((hit) => hit.entry);
-  const bySection = new Map();
-  for (const entry of catalog) {
-    const bucket = bySection.get(entry.section) || [];
-    bucket.push(entry);
-    bySection.set(entry.section, bucket);
+}
+
+/** O que cada seção mostra agora: linhas locais ranqueadas, depois os achados do disco. */
+function rowsBySection(tokens) {
+  const query = view?.input.value.trim() || '';
+  const inside = !!deps?.studies?.pdfCourse();
+  const found = normalizeActions(deps?.studies?.rows(query));
+  const local = inside ? [] : rank(catalog, tokens).filter((entry) => tokens.length || entry.recent || ALWAYS_SHOWN.includes(entry.section));
+  const known = new Set(local.map((entry) => `${entry.section}\n${foldSearch(entry.label)}`));
+  /* Sessão achada pelo título e pelo texto apareceria duas vezes. */
+  const fresh = found.filter((entry) => inside || !known.has(`${entry.section}\n${foldSearch(entry.label)}`));
+  return new Map(SECTION_ORDER.map((id) => [id, [...local, ...fresh].filter((entry) => entry.section === id)]));
+}
+
+function sectionTitle(id) {
+  const course = deps?.studies?.pdfCourse();
+  return course ? t('palette.section.inside', {course: course.name}) : t(`palette.section.${id}`);
+}
+
+function scopeRows() {
+  const query = view?.input.value.trim() || '';
+  if (onlySection) return normalizeActions([{id: 'scope-back', icon: 'chevronLeft', label: t('palette.scope.back'), section: '', run: () => { onlySection = ''; deps?.studies?.only(''); render(); }}]).map((row) => ({...row, stay: true}));
+  return normalizeActions(deps?.studies?.scopeRows(query)).map((row) => ({...row, stay: true}));
+}
+
+/** @param {{keep?: boolean}} [options] `keep`: um achado chegou, a pessoa não digitou. */
+function render({keep = false} = {}) {
+  if (!view) return;
+  const {input, list, status} = view;
+  const tokens = tokensOf(input.value);
+  if (!keep) moved = false;
+  const chosen = moved ? entries[active]?.key : '';
+  sections = [];
+  for (const [id, rows] of rowsBySection(tokens)) {
+    if (!rows.length || (onlySection && id !== onlySection)) continue;
+    const cut = tokens.length > 0 && !onlySection && !deps?.studies?.pdfCourse() && rows.length > GROUP_ROWS + 1;
+    const items = cut ? rows.slice(0, GROUP_ROWS) : rows;
+    if (cut) items.push(...normalizeActions([{id: `more-${id}`, icon: 'chevronDown', label: t('palette.more', {count: rows.length - GROUP_ROWS}), section: id, stay: true, run: () => { onlySection = id; deps?.studies?.only(id); render(); }}]));
+    sections.push({title: sectionTitle(id), items});
   }
-  sections = SECTION_ORDER
-    .filter((id) => bySection.has(id))
-    .map((id) => ({title: t(`palette.section.${id}`), items: rank(bySection.get(id))}))
-    .filter((section) => section.items.length);
-  entries = [];
-  let seq = 0;
-  for (const section of sections) {
-    for (const item of section.items) {
-      item.id = `command-palette-item-${++seq}`;
-      entries.push(item);
-    }
-  }
-  active = entries.findIndex((entry) => !entry.disabled);
+  const scope = scopeRows();
+  if (scope.length) sections.push({title: '', items: scope});
+  entries = sections.flatMap((section) => section.items);
+  entries.forEach((item, index) => { item.id = `command-palette-item-${index + 1}`; });
+  const kept = chosen ? entries.findIndex((entry) => entry.key === chosen && !entry.disabled) : -1;
+  active = kept >= 0 ? kept : entries.findIndex((entry) => !entry.disabled);
+  const note = deps?.studies?.status() || {text: '', error: false};
+  status.textContent = note.text;
+  status.classList.toggle('error', note.error);
   paint(view, tokens);
-  list.scrollTop = 0;
+  if (!keep) list.scrollTop = 0;
 }
 
 function setActive(index) {
@@ -230,39 +273,74 @@ function setActive(index) {
   list.querySelector('.palette-item.active')?.scrollIntoView({block: 'nearest'});
 }
 
-function execute(item) {
-  if (!item || item.disabled) return;
-  closeCommandPalette();
+function report(run) {
   try {
-    const result = item.run?.();
+    const result = run?.();
     if (result && typeof result.then === 'function') result.catch((error) => deps?.onError?.(error));
   } catch (error) {
     deps?.onError?.(error);
   }
 }
 
+function execute(item) {
+  if (!item || item.disabled) return;
+  if (item.stay) {
+    report(item.run);
+    view?.input.focus();
+    return;
+  }
+  closeCommandPalette();
+  report(item.run);
+}
+
+function annotate(item) {
+  if (!item?.annotate || item.disabled) return;
+  closeCommandPalette();
+  report(item.annotate);
+}
+
+/* Esc sai do alcance (PDFs de uma matéria, grupo aberto) antes de fechar. */
+function leaveScope() {
+  if (onlySection) {
+    onlySection = '';
+    deps?.studies?.only('');
+    render();
+    return true;
+  }
+  if (!deps?.studies?.pdfCourse()) return false;
+  deps.studies.leavePdfs();
+  return true;
+}
+
 function buildPalette() {
   if (view) return view;
   const shell = paletteCore.paletteView(NIL, '', '');
   const backdrop = build(materializeIcons(shell), {
-    filter: () => render(),
+    filter: () => onFilter(),
     key: (event) => onInputKey(event),
     dim: (event) => {if (event.target === backdrop) closeCommandPalette();},
   });
   if (!(backdrop instanceof HTMLElement)) return null;
   const input = backdrop.querySelector('.palette-input');
   const list = backdrop.querySelector('#command-palette-list');
-  if (!(input instanceof HTMLInputElement) || !(list instanceof HTMLElement)) return null;
+  const status = backdrop.querySelector('.palette-status');
+  if (!(input instanceof HTMLInputElement) || !(list instanceof HTMLElement) || !(status instanceof HTMLElement)) return null;
   document.body.append(backdrop);
-  view = {backdrop, input, list};
+  view = {backdrop, input, list, status};
   return view;
+}
+
+function onFilter() {
+  onlySection = '';
+  deps?.studies?.query(view?.input.value.trim() || '');
+  render();
 }
 
 function onInputKey(event) {
   if (event.isComposing) return;
-  if (event.key === 'ArrowDown') {event.preventDefault(); setActive(active + 1); return;}
-  if (event.key === 'ArrowUp') {event.preventDefault(); setActive(active - 1); return;}
-  if (event.key === 'Enter') {event.preventDefault(); execute(entries[active]); return;}
+  if (event.key === 'ArrowDown') {event.preventDefault(); moved = true; setActive(active + 1); return;}
+  if (event.key === 'ArrowUp') {event.preventDefault(); moved = true; setActive(active - 1); return;}
+  if (event.key === 'Enter') {event.preventDefault(); if ((event.metaKey || event.ctrlKey) && entries[active]?.annotate) annotate(entries[active]); else execute(entries[active]); return;}
   if (event.key === 'Tab') event.preventDefault();
 }
 
@@ -291,7 +369,9 @@ export function openCommandPalette() {
   const current = document.activeElement;
   prevFocus = current instanceof HTMLElement && current !== input && !backdrop.contains(current) ? current : null;
   catalog = normalizeActions(deps.actions?.());
-  entries = catalog;
+  entries = [];
+  onlySection = '';
+  deps.studies?.start(() => { if (open) render({keep: true}); });
   open = true;
   backdrop.hidden = false;
   input.value = '';
@@ -311,6 +391,7 @@ export function closeCommandPalette() {
   entries = [];
   sections = [];
   active = -1;
+  deps?.studies?.stop();
   list.replaceChildren();
   input.removeAttribute('aria-activedescendant');
   restoreFocus();
@@ -321,6 +402,11 @@ export function toggleCommandPalette() {
   return openCommandPalette();
 }
 
+/** ⌘K, ou ⌘⇧F, que abria a busca de estudos. @param {KeyboardEvent} event @returns {boolean} @example isSearchKey(event) */
+export function isSearchKey(event) {
+  return String(event.key || '').toLowerCase() === (event.shiftKey ? 'f' : 'k');
+}
+
 /* Handler dos atalhos: ⌘/Ctrl+K (a ação também é remapeável no keys.mjs — o
    preload reenvia o combo atual como tecla sintética e este listener o trata). */
 function onWindowKey(event) {
@@ -329,11 +415,11 @@ function onWindowKey(event) {
   if (open && event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
-    closeCommandPalette();
+    if (!leaveScope()) closeCommandPalette();
     return;
   }
-  if (!mod || event.altKey || event.shiftKey || event.repeat) return;
-  if (String(event.key || '').toLowerCase() !== 'k') return;
+  if (!mod || event.altKey || event.repeat) return;
+  if (!isSearchKey(event)) return;
   if (!open && deps?.canOpen && !deps.canOpen()) return;
   event.preventDefault();
   event.stopPropagation();
@@ -347,6 +433,7 @@ function onWindowKey(event) {
 export function initCommandPalette(options = {}) {
   deps = {
     actions: options.actions || (() => []),
+    studies: options.studies || null,
     canOpen: options.canOpen || (() => !document.querySelector('dialog[open]')),
     onOpen: options.onOpen,
     onError: options.onError,

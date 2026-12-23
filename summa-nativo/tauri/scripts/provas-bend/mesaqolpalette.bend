@@ -3,7 +3,7 @@ import view.bend as V
 import msg.bend as M
 
 # ---------------------------------------------------------------------------
-# Paleta de ações da Mesa (⌘K). Núcleo puro, exclusivo deste app.
+# Busca única da Summa (⌘K). Núcleo puro, exclusivo deste app.
 #
 # Duas partes:
 #   1. casamento/ranque — o texto chega JÁ DOBRADO (minúsculas e sem acento,
@@ -15,9 +15,9 @@ import msg.bend as M
 #      `<mark>`; aqui saem as classes, ARIA, `disabled` (com o motivo) e a
 #      ordem das seções. Sem DOM, sem medida, sem foco.
 #
-# As ações da Mesa são as existentes (abrir PDF, Conferir, busca, caderno,
-# anotações, configurações, chat e layouts); nada destrutivo e nada automático
-# mora aqui.
+# As ações são as existentes; nada destrutivo e nada automático mora aqui. Linha
+# de resultado leva o trecho achado (`sub`) e, quando dá para anotar, o botão
+# (`note`); linha que muda o alcance da busca leva ícone (`icon`).
 # ---------------------------------------------------------------------------
 
 # ---------- casamento ----------
@@ -69,9 +69,11 @@ type PaletteItem is Data:
     id: String,
     icon: String,
     segments: +List<&2, PaletteSegment>,
+    sub: +List<&2, PaletteSegment>,
     kbd: String,
     check: Bool,
     when: String,
+    note: String,
     disabled: Bool
   }
 
@@ -95,8 +97,28 @@ def segmentViews(xs: List<&2, PaletteSegment>) -> List<&2, V.ViewNode>:
 def iconSlot(name: String) -> V.ViewNode:
   V.viewEl("span", [V.attrClass("palette-item-icon")], [V.viewText(name)])
 
-def labelNode(segments: List<&2, PaletteSegment>) -> V.ViewNode:
-  V.viewEl("span", [V.attrClass("label")], segmentViews(segments))
+def iconNodes(+name: String) -> List<&2, V.ViewNode>:
+  V.viewWhen(Bool.not(String.is_empty(name)), iconSlot(name))
+
+def subNodes(segments: List<&2, PaletteSegment>) -> List<&2, V.ViewNode>:
+  match segments:
+    case Nil{}:
+      Nil{}
+    case Con{h, t}:
+      [V.viewEl("small", Nil{}, segmentViews(Con{h, t}))]
+
+def labelNode(segments: List<&2, PaletteSegment>, sub: List<&2, PaletteSegment>) -> V.ViewNode:
+  V.viewEl("span", [V.attrClass("label")], V.viewConcat(segmentViews(segments), subNodes(sub)))
+
+def noteNode(+text: String) -> V.ViewNode:
+  V.viewEl(
+    "button",
+    [V.attrType("button"), V.attrClass("palette-note"), V.attr("tabindex", "-1"), V.attrTitle(M.msg("palette.note.title")), V.attrOn("click", "note")],
+    [V.viewText(text)]
+  )
+
+def noteNodes(+text: String) -> List<&2, V.ViewNode>:
+  V.viewWhen(Bool.not(String.is_empty(text)), noteNode(text))
 
 def kbdNode(text: String) -> V.ViewNode:
   V.viewEl("kbd", Nil{}, [V.viewText(text)])
@@ -142,16 +164,16 @@ def itemAttrs(id: String, +active: Bool, +disabled: Bool, reason: String) -> Lis
 
 def itemNode(i: PaletteItem, +activeId: String) -> V.ViewNode:
   match i:
-    case PaletteItem{+id, icon, segments, kbd, check, +when, +disabled}:
+    case PaletteItem{+id, +icon, segments, sub, kbd, check, +when, +note, +disabled}:
       +active = String.eq(id, activeId)
       V.viewEl(
         "div",
         itemAttrs(id, active, disabled, when),
         V.viewConcat(
-          [iconSlot(icon), labelNode(segments)],
+          V.viewConcat(iconNodes(icon), [labelNode(segments, sub)]),
           V.viewConcat(
-            trailingNode(kbd, check),
-            V.viewWhen(Bool.not(String.is_empty(when)), whenNode.text(when))
+            V.viewConcat(noteNodes(note), V.viewWhen(Bool.not(String.is_empty(when)), whenNode.text(when))),
+            trailingNode(kbd, check)
           )
         )
       )
@@ -171,6 +193,10 @@ def itemNodes(xs: List<&2, PaletteItem>, activeId: String) -> List<&2, V.ViewNod
 def sectionNode(title: String) -> V.ViewNode:
   V.viewEl("div", [V.attrClass("palette-section"), V.attr("role", "presentation")], [V.viewText(title)])
 
+# As linhas que mudam o alcance da busca não têm título.
+def sectionHead(+title: String) -> List<&2, V.ViewNode>:
+  V.viewWhen(Bool.not(String.is_empty(title)), sectionNode(title))
+
 def sectionSpan(s: PaletteSection, activeId: String) -> List<&2, V.ViewNode>:
   match s:
     case PaletteSection{title, items}:
@@ -178,7 +204,7 @@ def sectionSpan(s: PaletteSection, activeId: String) -> List<&2, V.ViewNode>:
         case Nil{}:
           Nil{}
         case Con{h, t}:
-          Con{sectionNode(title), itemNodes(Con{h, t}, activeId)}
+          List.append(&2, V.ViewNode, sectionHead(title), itemNodes(Con{h, t}, activeId))
 
 def sectionViews.go(xs: List<&2, PaletteSection>, +activeId: String) -> List<&2, V.ViewNode>:
   match xs:
@@ -190,32 +216,17 @@ def sectionViews.go(xs: List<&2, PaletteSection>, +activeId: String) -> List<&2,
 def sectionViews(xs: List<&2, PaletteSection>, activeId: String) -> List<&2, V.ViewNode>:
   sectionViews.go(xs, activeId)
 
-def itemCount(xs: List<&2, PaletteSection>) -> Nat:
-  match xs:
-    case Nil{}:
-      0n
-    case Con{h, t}:
-      match h:
-        case PaletteSection{title, items}:
-          Nat.add(List.length(&2, PaletteItem, items), itemCount(t))
+def emptyNode(+text: String) -> List<&2, V.ViewNode>:
+  V.viewWhen(Bool.not(String.is_empty(text)), V.viewEl("p", [V.attrClass("palette-empty")], [V.viewText(text)]))
 
-def emptyNode() -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("palette-empty")], [V.viewText(M.msg("palette.empty"))])
-
-def listKids.empty(rows: List<&2, V.ViewNode>, empty: Bool) -> List<&2, V.ViewNode>:
-  match empty:
-    case True{}:
-      [emptyNode()]
-    case False{}:
-      rows
-
-def listKids(+sections: List<&2, PaletteSection>, activeId: String) -> List<&2, V.ViewNode>:
-  listKids.empty(sectionViews(sections, activeId), Nat.is_eq(itemCount(sections), 0n))
+# Sem resultado, a frase vem antes das linhas que mudam o alcance da busca.
+def listKids(sections: List<&2, PaletteSection>, activeId: String, empty: String) -> List<&2, V.ViewNode>:
+  List.append(&2, V.ViewNode, emptyNode(empty), sectionViews(sections, activeId))
 
 # ---------- casca ----------
 
-def hintNode() -> V.ViewNode:
-  V.viewEl("div", [V.attrClass("palette-hint")], [V.viewText(M.msg("palette.hint"))])
+def statusNode() -> V.ViewNode:
+  V.viewEl("p", [V.attrClass("palette-status"), V.attr("role", "status"), V.attrAria("live", "polite")], Nil{})
 
 def inputNode(+activeId: String, query: String) -> V.ViewNode:
   V.viewEl(
@@ -240,6 +251,9 @@ def inputNode(+activeId: String, query: String) -> V.ViewNode:
     Nil{}
   )
 
+def fieldNode(activeId: String, query: String) -> V.ViewNode:
+  V.viewEl("label", [V.attrClass("palette-field-row")], [iconSlot("search"), inputNode(activeId, query)])
+
 def listNode(sections: List<&2, PaletteSection>, activeId: String) -> V.ViewNode:
   V.viewEl(
     "div",
@@ -248,7 +262,7 @@ def listNode(sections: List<&2, PaletteSection>, activeId: String) -> V.ViewNode
     , V.attr("role", "listbox")
     , V.attrAria("label", M.msg("palette.list.aria"))
     ],
-    listKids(sections, activeId)
+    listKids(sections, activeId, "")
   )
 
 def paletteView(sections: List<&2, PaletteSection>, +activeId: String, query: String) -> V.ViewNode:
@@ -262,7 +276,7 @@ def paletteView(sections: List<&2, PaletteSection>, +activeId: String, query: St
     [ V.viewEl(
         "div",
         [V.attrClass("palette"), V.attr("role", "dialog"), V.attrAria("modal", "true"), V.attrAria("label", M.msg("palette.dialog.aria"))],
-        [inputNode(activeId, query), listNode(sections, activeId), hintNode()]
+        [fieldNode(activeId, query), statusNode(), listNode(sections, activeId)]
       )
     ]
   )

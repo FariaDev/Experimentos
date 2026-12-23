@@ -37,6 +37,8 @@ let painted = '';
 let picker = null;
 
 const pdfPaths = () => strip.order.map(tabPdfPath).filter(Boolean);
+/** Os PDFs com aba, na ordem da tira. @returns {string[]} @example openPdfPaths() */
+export const openPdfPaths = () => pdfPaths();
 const beside = () => !!S.refVisible;
 
 /** O leitor à vista que recebe a próxima aba. @returns {PdfPanel|undefined} */

@@ -70,6 +70,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 45 | Matérias se editam numa lista com campos | Uma por vez, em "Editar matéria"; Remover pede confirmação e não apaga PDF nem sessão | `nova-materia.mjs`, `settings/settings-courses.mjs` | fatia 12 |
 | 46 | A atualização aparece num painel preso ao aviso | Diálogo com as novidades e os passos. Depois de baixar, reabrir ainda pede um clique, como na 1.5.3 | `update-progress-ui.mjs`, `update-notes.mjs` | fatia 12 |
 | 47 | Sem opção de efeitos | **Efeitos: Leves** tira sombras, desfoques de fundo e animações. O desfoque que esconde a resposta no livro fica | `settings/effects.mjs`, `style.css` | fatia 12 |
+| 48 | "Buscar nos estudos" tem filtros de conteúdo e de matéria, e ⌘⇧F a abre | ⌘⇧F abre a busca única. Os achados vêm em grupos com "Ver mais"; os PDFs se procuram uma matéria por vez, pela última linha. A mesma página aparece uma vez, não uma por trecho. Anotar continua, no botão da linha ou em ⌘⏎ | `command-palette.mjs`, `palette-studies.mjs` | fatia 13, completa a nº 4 |
 
 ## Existe hoje e não tem quadro próprio
 

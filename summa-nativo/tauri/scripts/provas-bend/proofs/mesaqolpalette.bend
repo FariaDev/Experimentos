@@ -37,16 +37,19 @@ def Laws.palette_score_first_token_basta():
 def Laws.palette_score_empty_query():
   {==}
 
-def Laws.palette_item_count():
+def Laws.palette_empty_silent():
   {==}
 
-def Laws.palette_item_count_empty():
+def Laws.palette_empty_text():
   {==}
 
-def Laws.palette_empty_list():
+def Laws.palette_empty_keeps_scope_rows():
   {==}
 
 def Laws.palette_list_rows():
+  {==}
+
+def Laws.palette_section_without_title():
   {==}
 
 def Laws.palette_backdrop_tag():

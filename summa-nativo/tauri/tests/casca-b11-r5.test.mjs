@@ -151,7 +151,7 @@ const ROTULOS_EN_ESPERADOS = {
   'menu.role.paste': 'Paste', 'menu.role.selectAll': 'Select All', 'chrome.study': 'Study',
   'menu.check': 'Check {app}', 'menu.checkGeogebra': 'Check GeoGebra',
   'menu.toggleTutor': 'Toggle tutor', 'menu.stop': 'Stop', 'menu.view': 'View',
-  'menu.palette': 'Search actions…', 'menu.role.reload': 'Reload',
+  'menu.palette': 'Search…', 'menu.role.reload': 'Reload',
   'menu.role.togglefullscreen': 'Toggle Full Screen', 'menu.window': 'Window', 'menu.help': 'Help',
   'menu.guide': 'Summa guide', 'menu.about': 'About',
 };
@@ -162,7 +162,7 @@ const ROTULOS_PT_ESPERADOS = {
   'menu.role.paste': 'Colar', 'menu.role.selectAll': 'Selecionar tudo', 'chrome.study': 'Estudar',
   'menu.check': 'Conferir {app}', 'menu.checkGeogebra': 'Conferir GeoGebra',
   'menu.toggleTutor': 'Alternar tutor', 'menu.stop': 'Parar', 'menu.view': 'Visualizar',
-  'menu.palette': 'Buscar ações…', 'menu.role.reload': 'Recarregar',
+  'menu.palette': 'Buscar…', 'menu.role.reload': 'Recarregar',
   'menu.role.togglefullscreen': 'Tela cheia', 'menu.window': 'Janela', 'menu.help': 'Ajuda',
   'menu.guide': 'Guia da Summa', 'menu.about': 'Sobre',
 };

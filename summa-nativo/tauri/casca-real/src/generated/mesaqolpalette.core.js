@@ -416,8 +416,26 @@ function $segmentViews(_xs_0) {
 function $iconSlot(_name_0) {
   return $view_viewEl("span", { $: "Con", head: $$view_attrClass("palette-item-icon"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_name_0), tail: { $: "Nil" } });
 }
-function $labelNode(_segments_0) {
-  return $view_viewEl("span", { $: "Con", head: $$view_attrClass("label"), tail: { $: "Nil" } }, $$segmentViews(_segments_0));
+function $iconNodes(_name_0) {
+  return $view_viewWhen($$Bool_not($$String_is_empty(_name_0)), $$iconSlot(_name_0));
+}
+function $subNodes(_segments_0) {
+  if (_segments_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _segments_0["head"];
+    const _t_0 = _segments_0["tail"];
+    return { $: "Con", head: $$view_viewEl("small", { $: "Nil" }, $$segmentViews({ $: "Con", head: _h_0, tail: _t_0 })), tail: { $: "Nil" } };
+  }
+}
+function $labelNode(_segments_0, _sub_0) {
+  return $view_viewEl("span", { $: "Con", head: $$view_attrClass("label"), tail: { $: "Nil" } }, $$view_viewConcat($$segmentViews(_segments_0), $$subNodes(_sub_0)));
+}
+function $noteNode(_text_0) {
+  return $view_viewEl("button", { $: "Con", head: $$view_attrType("button"), tail: { $: "Con", head: $$view_attrClass("palette-note"), tail: { $: "Con", head: $$view_attr("tabindex", "-1"), tail: { $: "Con", head: $$view_attrTitle($$msg_msg("palette.note.title")), tail: { $: "Con", head: $$view_attrOn("click", "note"), tail: { $: "Nil" } } } } } }, { $: "Con", head: $$view_viewText(_text_0), tail: { $: "Nil" } });
+}
+function $noteNodes(_text_0) {
+  return $view_viewWhen($$Bool_not($$String_is_empty(_text_0)), $$noteNode(_text_0));
 }
 function $kbdNode(_text_0) {
   return $view_viewEl("kbd", { $: "Nil" }, { $: "Con", head: $$view_viewText(_text_0), tail: { $: "Nil" } });
@@ -448,12 +466,14 @@ function $itemNode(_i_0, _activeId_0) {
   const _id_0 = _i_0["id"];
   const _icon_0 = _i_0["icon"];
   const _segments_0 = _i_0["segments"];
+  const _sub_0 = _i_0["sub"];
   const _kbd_0 = _i_0["kbd"];
   const _check_0 = _i_0["check"];
   const _when_0 = _i_0["when"];
+  const _note_0 = _i_0["note"];
   const _disabled_0 = _i_0["disabled"];
   const _active_0 = $$String_eq(_id_0, _activeId_0);
-  return $view_viewEl("div", $$itemAttrs(_id_0, _active_0, _disabled_0, _when_0), $$view_viewConcat({ $: "Con", head: $$iconSlot(_icon_0), tail: { $: "Con", head: $$labelNode(_segments_0), tail: { $: "Nil" } } }, $$view_viewConcat($$trailingNode(_kbd_0, _check_0), $$view_viewWhen($$Bool_not($$String_is_empty(_when_0)), $$whenNode_text(_when_0)))));
+  return $view_viewEl("div", $$itemAttrs(_id_0, _active_0, _disabled_0, _when_0), $$view_viewConcat($$view_viewConcat($$iconNodes(_icon_0), { $: "Con", head: $$labelNode(_segments_0, _sub_0), tail: { $: "Nil" } }), $$view_viewConcat($$view_viewConcat($$noteNodes(_note_0), $$view_viewWhen($$Bool_not($$String_is_empty(_when_0)), $$whenNode_text(_when_0))), $$trailingNode(_kbd_0, _check_0))));
 }
 function $itemNodes_go(_xs_0, _activeId_0) {
   if (_xs_0.$ === "Nil") {
@@ -470,6 +490,9 @@ function $itemNodes(_xs_0, _activeId_0) {
 function $sectionNode(_title_0) {
   return $view_viewEl("div", { $: "Con", head: $$view_attrClass("palette-section"), tail: { $: "Con", head: $$view_attr("role", "presentation"), tail: { $: "Nil" } } }, { $: "Con", head: $$view_viewText(_title_0), tail: { $: "Nil" } });
 }
+function $sectionHead(_title_0) {
+  return $view_viewWhen($$Bool_not($$String_is_empty(_title_0)), $$sectionNode(_title_0));
+}
 function $sectionSpan(_s_0, _activeId_0) {
   const _title_0 = _s_0["title"];
   const _t_0 = _s_0["items"];
@@ -478,7 +501,7 @@ function $sectionSpan(_s_0, _activeId_0) {
   } else {
     const _h_0 = _t_0["head"];
     const _t_1 = _t_0["tail"];
-    return { $: "Con", head: $$sectionNode(_title_0), tail: $$itemNodes({ $: "Con", head: _h_0, tail: _t_1 }, _activeId_0) };
+    return $List_append($$sectionHead(_title_0), $$itemNodes({ $: "Con", head: _h_0, tail: _t_1 }, _activeId_0));
   }
 }
 function $sectionViews_go(_xs_0, _activeId_0) {
@@ -493,42 +516,26 @@ function $sectionViews_go(_xs_0, _activeId_0) {
 function $sectionViews(_xs_0, _activeId_0) {
   return $sectionViews_go(_xs_0, _activeId_0);
 }
-function $itemCount(_xs_0) {
-  if (_xs_0.$ === "Nil") {
-    return 0;
-  } else {
-    const _t_0 = _xs_0["head"];
-    const _items_0 = _t_0["items"];
-    const _t_1 = _xs_0["tail"];
-    const _x_0 = $$List_length(_items_0);
-    const _x_1 = $$itemCount(_t_1);
-    return nat_chk(_x_0 + _x_1);
-  }
+function $emptyNode(_text_0) {
+  return $view_viewWhen($$Bool_not($$String_is_empty(_text_0)), $$view_viewEl("p", { $: "Con", head: $$view_attrClass("palette-empty"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText(_text_0), tail: { $: "Nil" } }));
 }
-function $emptyNode() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("palette-empty"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("palette.empty")), tail: { $: "Nil" } });
+function $listKids(_sections_0, _activeId_0, _empty_0) {
+  return $List_append($$emptyNode(_empty_0), $$sectionViews(_sections_0, _activeId_0));
 }
-function $listKids_empty(_rows_0, _empty_0) {
-  if (_empty_0) {
-    return { $: "Con", head: $$emptyNode(), tail: { $: "Nil" } };
-  } else {
-    return _rows_0;
-  }
-}
-function $listKids(_sections_0, _activeId_0) {
-  return $listKids_empty($$sectionViews(_sections_0, _activeId_0), $$Nat_is_eq($$itemCount(_sections_0), 0));
-}
-function $hintNode() {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("palette-hint"), tail: { $: "Nil" } }, { $: "Con", head: $$view_viewText($$msg_msg("palette.hint")), tail: { $: "Nil" } });
+function $statusNode() {
+  return $view_viewEl("p", { $: "Con", head: $$view_attrClass("palette-status"), tail: { $: "Con", head: $$view_attr("role", "status"), tail: { $: "Con", head: $$view_attrAria("live", "polite"), tail: { $: "Nil" } } } }, { $: "Nil" });
 }
 function $inputNode(_activeId_0, _query_0) {
   return $view_viewEl("input", $$view_attrConcat({ $: "Con", head: $$view_attrType("text"), tail: { $: "Con", head: $$view_attrClass("palette-input"), tail: { $: "Con", head: $$view_attr("placeholder", $$msg_msg("palette.input.placeholder")), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("palette.input.aria")), tail: { $: "Con", head: $$view_attr("role", "combobox"), tail: { $: "Con", head: $$view_attrAria("expanded", "true"), tail: { $: "Con", head: $$view_attrAria("autocomplete", "list"), tail: { $: "Con", head: $$view_attrAria("controls", "command-palette-list"), tail: { $: "Con", head: $$view_attr("autocomplete", "off"), tail: { $: "Con", head: $$view_attr("spellcheck", "false"), tail: { $: "Con", head: $$view_attr("value", _query_0), tail: { $: "Con", head: $$view_attrOn("input", "filter"), tail: { $: "Con", head: $$view_attrOn("keydown", "key"), tail: { $: "Nil" } } } } } } } } } } } } } }, $$view_attrWhen($$Bool_not($$String_is_empty(_activeId_0)), $$view_attrAria("activedescendant", _activeId_0))), { $: "Nil" });
 }
+function $fieldNode(_activeId_0, _query_0) {
+  return $view_viewEl("label", { $: "Con", head: $$view_attrClass("palette-field-row"), tail: { $: "Nil" } }, { $: "Con", head: $$iconSlot("search"), tail: { $: "Con", head: $$inputNode(_activeId_0, _query_0), tail: { $: "Nil" } } });
+}
 function $listNode(_sections_0, _activeId_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("palette-list"), tail: { $: "Con", head: $$view_attrId("command-palette-list"), tail: { $: "Con", head: $$view_attr("role", "listbox"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("palette.list.aria")), tail: { $: "Nil" } } } } }, $$listKids(_sections_0, _activeId_0));
+  return $view_viewEl("div", { $: "Con", head: $$view_attrClass("palette-list"), tail: { $: "Con", head: $$view_attrId("command-palette-list"), tail: { $: "Con", head: $$view_attr("role", "listbox"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("palette.list.aria")), tail: { $: "Nil" } } } } }, $$listKids(_sections_0, _activeId_0, ""));
 }
 function $paletteView(_sections_0, _activeId_0, _query_0) {
-  return $view_viewEl("div", { $: "Con", head: $$view_attrId("command-palette"), tail: { $: "Con", head: $$view_attrClass("palette-backdrop"), tail: { $: "Con", head: $$view_attr("hidden", ""), tail: { $: "Con", head: $$view_attrOn("mousedown", "dim"), tail: { $: "Nil" } } } } }, { $: "Con", head: $$view_viewEl("div", { $: "Con", head: $$view_attrClass("palette"), tail: { $: "Con", head: $$view_attr("role", "dialog"), tail: { $: "Con", head: $$view_attrAria("modal", "true"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("palette.dialog.aria")), tail: { $: "Nil" } } } } }, { $: "Con", head: $$inputNode(_activeId_0, _query_0), tail: { $: "Con", head: $$listNode(_sections_0, _activeId_0), tail: { $: "Con", head: $$hintNode(), tail: { $: "Nil" } } } }), tail: { $: "Nil" } });
+  return $view_viewEl("div", { $: "Con", head: $$view_attrId("command-palette"), tail: { $: "Con", head: $$view_attrClass("palette-backdrop"), tail: { $: "Con", head: $$view_attr("hidden", ""), tail: { $: "Con", head: $$view_attrOn("mousedown", "dim"), tail: { $: "Nil" } } } } }, { $: "Con", head: $$view_viewEl("div", { $: "Con", head: $$view_attrClass("palette"), tail: { $: "Con", head: $$view_attr("role", "dialog"), tail: { $: "Con", head: $$view_attrAria("modal", "true"), tail: { $: "Con", head: $$view_attrAria("label", $$msg_msg("palette.dialog.aria")), tail: { $: "Nil" } } } } }, { $: "Con", head: $$fieldNode(_activeId_0, _query_0), tail: { $: "Con", head: $$statusNode(), tail: { $: "Con", head: $$listNode(_sections_0, _activeId_0), tail: { $: "Nil" } } } }), tail: { $: "Nil" } });
 }
 function $String_eq(_a_0, _b_0) {
   return $Cmp_is_eq($$String_order(_a_0, _b_0));
@@ -617,17 +624,6 @@ function $Bool_not(_b_0) {
   } else {
     return false;
   }
-}
-function $List_length(_xs_0) {
-  if (_xs_0.$ === "Nil") {
-    return 0;
-  } else {
-    const _t_0 = _xs_0["tail"];
-    return nat_chk($$List_length(_t_0) + 1);
-  }
-}
-function $Nat_is_eq(_a_0, _b_0) {
-  return $Cmp_is_eq(cmp_new(_a_0, _b_0));
 }
 function $Cmp_is_eq(_c_0) {
   if (_c_0.$ === "EQ") {
@@ -776,46 +772,49 @@ var $$starts = $starts;
 var $$hit = $hit;
 var $$view_viewText = $view_viewText;
 var $$view_attrClass = $view_attrClass;
-var $$segmentViews = $segmentViews;
-var $$checkNode = $checkNode;
 var $$Bool_not = $Bool_not;
-var $$kbdNode = $kbdNode;
+var $$iconSlot = $iconSlot;
+var $$segmentViews = $segmentViews;
+var $$view_viewEl = $view_viewEl;
+var $$subNodes = $subNodes;
+var $$view_viewConcat = $view_viewConcat;
+var $$view_attrType = $view_attrType;
+var $$view_attr = $view_attr;
+var $$msg_msg = $msg_msg;
+var $$view_attrTitle = $view_attrTitle;
 var $$view_attrOn = $view_attrOn;
+var $$noteNode = $noteNode;
+var $$checkNode = $checkNode;
+var $$kbdNode = $kbdNode;
 var $$view_classOn = $view_classOn;
 var $$view_classes = $view_classes;
 var $$view_attrId = $view_attrId;
-var $$view_attr = $view_attr;
 var $$view_attrAria = $view_attrAria;
 var $$view_attrWhen = $view_attrWhen;
-var $$view_attrTitle = $view_attrTitle;
 var $$mouseAttrs = $mouseAttrs;
 var $$clickAttrs = $clickAttrs;
 var $$itemAttrs = $itemAttrs;
-var $$iconSlot = $iconSlot;
+var $$iconNodes = $iconNodes;
 var $$labelNode = $labelNode;
-var $$trailingNode = $trailingNode;
+var $$noteNodes = $noteNodes;
 var $$whenNode_text = $whenNode_text;
 var $$view_viewWhen = $view_viewWhen;
-var $$view_viewConcat = $view_viewConcat;
+var $$trailingNode = $trailingNode;
 var $$itemNode = $itemNode;
 var $$itemNodes_go = $itemNodes_go;
 var $$sectionNode = $sectionNode;
+var $$sectionHead = $sectionHead;
 var $$itemNodes = $itemNodes;
 var $$sectionSpan = $sectionSpan;
 var $$sectionViews_go = $sectionViews_go;
-var $$List_length = $List_length;
-var $$itemCount = $itemCount;
-var $$msg_msg = $msg_msg;
 var $$emptyNode = $emptyNode;
 var $$sectionViews = $sectionViews;
-var $$Nat_is_eq = $Nat_is_eq;
-var $$view_attrType = $view_attrType;
 var $$view_attrConcat = $view_attrConcat;
-var $$listKids = $listKids;
 var $$inputNode = $inputNode;
+var $$listKids = $listKids;
+var $$fieldNode = $fieldNode;
+var $$statusNode = $statusNode;
 var $$listNode = $listNode;
-var $$hintNode = $hintNode;
-var $$view_viewEl = $view_viewEl;
 var $$String_order = $String_order;
 var $$List_append = $List_append;
 var $$List_concat = $List_concat;
@@ -894,7 +893,11 @@ var mesaqolpalette_default = {
   segmentView: run_lib((a0) => run_loop($segmentView(a0)), 1),
   segmentViews: run_lib((a0) => run_loop($segmentViews(a0)), 1),
   iconSlot: run_lib((a0) => run_loop($iconSlot(str_in(a0))), 1),
-  labelNode: run_lib((a0) => run_loop($labelNode(a0)), 1),
+  iconNodes: run_lib((a0) => run_loop($iconNodes(str_in(a0))), 1),
+  subNodes: run_lib((a0) => run_loop($subNodes(a0)), 1),
+  labelNode: run_lib((a0, a1) => run_loop($labelNode(a0, a1)), 2),
+  noteNode: run_lib((a0) => run_loop($noteNode(str_in(a0))), 1),
+  noteNodes: run_lib((a0) => run_loop($noteNodes(str_in(a0))), 1),
   kbdNode: run_lib((a0) => run_loop($kbdNode(str_in(a0))), 1),
   checkNode: run_lib(() => run_loop($checkNode()), 0),
   "whenNode.text": run_lib((a0) => run_loop($whenNode_text(str_in(a0))), 1),
@@ -906,15 +909,15 @@ var mesaqolpalette_default = {
   "itemNodes.go": run_lib((a0, a1) => run_loop($itemNodes_go(a0, str_in(a1))), 2),
   itemNodes: run_lib((a0, a1) => run_loop($itemNodes(a0, str_in(a1))), 2),
   sectionNode: run_lib((a0) => run_loop($sectionNode(str_in(a0))), 1),
+  sectionHead: run_lib((a0) => run_loop($sectionHead(str_in(a0))), 1),
   sectionSpan: run_lib((a0, a1) => run_loop($sectionSpan(a0, str_in(a1))), 2),
   "sectionViews.go": run_lib((a0, a1) => run_loop($sectionViews_go(a0, str_in(a1))), 2),
   sectionViews: run_lib((a0, a1) => run_loop($sectionViews(a0, str_in(a1))), 2),
-  itemCount: run_lib((a0) => run_loop($itemCount(a0)), 1),
-  emptyNode: run_lib(() => run_loop($emptyNode()), 0),
-  "listKids.empty": run_lib((a0, a1) => run_loop($listKids_empty(a0, a1)), 2),
-  listKids: run_lib((a0, a1) => run_loop($listKids(a0, str_in(a1))), 2),
-  hintNode: run_lib(() => run_loop($hintNode()), 0),
+  emptyNode: run_lib((a0) => run_loop($emptyNode(str_in(a0))), 1),
+  listKids: run_lib((a0, a1, a2) => run_loop($listKids(a0, str_in(a1), str_in(a2))), 3),
+  statusNode: run_lib(() => run_loop($statusNode()), 0),
   inputNode: run_lib((a0, a1) => run_loop($inputNode(str_in(a0), str_in(a1))), 2),
+  fieldNode: run_lib((a0, a1) => run_loop($fieldNode(str_in(a0), str_in(a1))), 2),
   listNode: run_lib((a0, a1) => run_loop($listNode(a0, str_in(a1))), 2),
   paletteView: run_lib((a0, a1, a2) => run_loop($paletteView(a0, str_in(a1), str_in(a2))), 3)
 };

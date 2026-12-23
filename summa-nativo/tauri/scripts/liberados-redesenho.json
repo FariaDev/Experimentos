@@ -224,6 +224,13 @@
    "triage.mjs",
    "update-notes.mjs",
    "update-progress-ui.mjs"
+  ],
+  "fatia 13 (busca única)": [
+   "command-palette.mjs",
+   "generated/mesaqolpalette.core.js",
+   "palette-boot.mjs",
+   "palette-studies.mjs",
+   "study/study-search-loader.mjs"
   ]
  }
 }

@@ -68,7 +68,7 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
 
   test('nomes acessíveis dos controles principais (abas, composer, ações, leitor)', () => {
     const esperado = new Map([
-      ['palette-field', {'aria-label': 'Buscar ações', 'aria-haspopup': 'dialog'}],
+      ['palette-field', {'aria-label': 'Buscar', 'aria-haspopup': 'dialog'}],
       ['settings-trigger', {title: 'Configurações'}],
       ['side-new-session', {'aria-label': 'Sessão nova'}],
       ['side-help', {'aria-label': 'Guia'}],
@@ -90,9 +90,9 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
 
   test('todo <dialog> nomeia por aria-labelledby que resolve no documento', () => {
     const dialogos = tags.filter((t) => t.tag === 'dialog');
-    /* As Configurações viraram uma aba da folha (redesenho, fatia 4) e a foto
-       pelo celular, um diálogo. */
-    assert.equal(dialogos.length, 14);
+    /* No redesenho, Configurações e Guia são abas e o Sobre é uma seção; a foto
+       pelo celular e a atualização são diálogos. */
+    assert.equal(dialogos.length, 12);
     /* Um alvo (#review-dialog-title) é montado pelo renderer fiel em
        tempo de execução (view gerada): conta como resolvido se ele
        nasce em casca-real/src via attrId, igual nos dois lados. */

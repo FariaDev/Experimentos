@@ -14,14 +14,17 @@ export function mountPalette({loader, window: win, document: doc, toast}) {
   win.mesaPalette = {open, close};
   const onKey = (event) => {
     if (event.defaultPrevented || event.isComposing || loader.current()) return;
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return;
-    if (String(event.key || '').toLowerCase() !== 'k') return;
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.repeat) return;
+    /* ⌘⇧F abria a busca de estudos; hoje é a mesma busca. */
+    if (String(event.key || '').toLowerCase() !== (event.shiftKey ? 'f' : 'k')) return;
     if (doc.querySelector('dialog[open]')) return;
     event.preventDefault();
+    event.stopPropagation();
     open();
   };
-  win.addEventListener('keydown', onKey);
-  return {open, close, unbind: () => win.removeEventListener('keydown', onKey)};
+  /* Na captura: ⌘F, sem Shift, procura no PDF ou na conversa e viria antes. */
+  win.addEventListener('keydown', onKey, true);
+  return {open, close, unbind: () => win.removeEventListener('keydown', onKey, true)};
 }
 
 /**

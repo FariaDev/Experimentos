@@ -417,7 +417,7 @@ pub const ROTULOS_MENU_PT_RUST: [(&str, &str); 23] = [
     ("menu.toggleTutor", "Alternar tutor"),
     ("menu.stop", "Parar"),
     ("menu.view", "Visualizar"),
-    ("menu.palette", "Buscar ações…"),
+    ("menu.palette", "Buscar…"),
     ("menu.role.reload", "Recarregar"),
     ("menu.role.togglefullscreen", "Tela cheia"),
     ("menu.window", "Janela"),
@@ -443,7 +443,7 @@ pub const ROTULOS_MENU_EN_RUST: [(&str, &str); 23] = [
     ("menu.toggleTutor", "Toggle tutor"),
     ("menu.stop", "Stop"),
     ("menu.view", "View"),
-    ("menu.palette", "Search actions…"),
+    ("menu.palette", "Search…"),
     ("menu.role.reload", "Reload"),
     ("menu.role.togglefullscreen", "Toggle Full Screen"),
     ("menu.window", "Window"),
@@ -553,7 +553,7 @@ fn instalar_menu_interno(
         )?);
 
     let mut visual = SubmenuBuilder::new(app, rotulo(pedido, "menu.view", "Visualizar"))
-        .item(&item("menu:command-palette", rotulo(pedido, "menu.palette", "Buscar ações…"), true)?)
+        .item(&item("menu:command-palette", rotulo(pedido, "menu.palette", "Buscar…"), true)?)
         .item(&PredefinedMenuItem::separator(app)?)
         .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?);
     #[cfg(not(target_os = "linux"))]

@@ -19,11 +19,13 @@ def tokens1(a: String) -> List<&2, String>:
 def item1(+disabled: Bool, +reason: String, +kbd: String) -> P.PaletteItem:
   P.PaletteItem{
     "palette-item-1",
-    "search",
+    "",
     Con{P.PaletteSegment{"Abrir PDF", False{}}, Nil{}},
+    Nil{},
     kbd,
     False{},
     reason,
+    "",
     disabled
   }
 
@@ -69,17 +71,20 @@ law palette_score_empty_query:
 
 # ---------- contagem e vazio ----------
 
-law palette_item_count:
-  {P.itemCount(Con{section1(False{}), Nil{}}) == 1n : Nat}
+law palette_empty_silent:
+  {List.length(&2, V.ViewNode, P.listKids(Nil{}, "", "")) == 0n : Nat}
 
-law palette_item_count_empty:
-  {P.itemCount(Nil{}) == 0n : Nat}
+law palette_empty_text:
+  {List.length(&2, V.ViewNode, P.listKids(Nil{}, "", "Nada.")) == 1n : Nat}
 
-law palette_empty_list:
-  {List.length(&2, V.ViewNode, P.listKids(Nil{}, "")) == 1n : Nat}
+law palette_empty_keeps_scope_rows:
+  {List.length(&2, V.ViewNode, P.listKids(Con{P.PaletteSection{"", Con{item1(False{}, "", ""), Nil{}}}, Nil{}}, "", "Nada.")) == 2n : Nat}
 
 law palette_list_rows:
-  {List.length(&2, V.ViewNode, P.listKids(Con{section1(False{}), Nil{}}, "")) == 2n : Nat}
+  {List.length(&2, V.ViewNode, P.listKids(Con{section1(False{}), Nil{}}, "", "")) == 2n : Nat}
+
+law palette_section_without_title:
+  {List.length(&2, V.ViewNode, P.sectionViews(Con{P.PaletteSection{"", Con{item1(False{}, "", ""), Nil{}}}, Nil{}}, "")) == 1n : Nat}
 
 # ---------- casca ----------
 

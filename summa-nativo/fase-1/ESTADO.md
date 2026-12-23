@@ -6594,3 +6594,11 @@ O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa
 - **Saíram** oito módulos de `settings/` que só serviam ao diálogo antigo.
 - **Não visto:** backup com pasta escolhida (o seletor é do sistema) e conta de provedor ligada.
 - Verificação: testes da área, `leis:conferir`, `test:proof`, `check` e fidelidade ok. Só no macOS.
+
+## Redesenho, fatia 13: busca única
+
+- **⌘K, ⌘⇧F, o campo Buscar e o menu abrem a mesma busca.** Sem texto: PDFs abertos, três sessões e as ações. Com texto: PDFs, sessões, Caderno, matérias, ações e disposições. O diálogo "Buscar nos estudos" saiu.
+- **Dentro dos PDFs** só quando a pessoa pede, uma matéria por vez, porque ler PDF demora. Esc volta para a busca toda.
+- **Achado que chega depois** não troca a linha que a pessoa escolheu com as setas.
+- **Saíram do shim** os ajustes de largura da paleta e das Configurações, que imitavam a 1.5.3 num desenho que não existe mais, e os testes deles.
+- **Acertos de antes:** a versão do índice na fixture do livro (7 → 8, das correções da Parada A) e a contagem de diálogos (fatia 12).
