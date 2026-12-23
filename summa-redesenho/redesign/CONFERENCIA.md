@@ -90,7 +90,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | 16 | Impressão: `materials/print.css`, `pdf-template.css` e `pdf-models.css` iguais aos da 1.5.3; é o estilo do documento, sem marca. PDF do tutor visto em `r-pdf` | sem quadro |
 | 16 | GeoGebra ok: `s-geogebra`. O applet fica em português também no inglês, como na 1.5.3 (`ggb.html`, `language:'pt'`) | tokens |
 | 16 | Ambitus ok: não tem tela própria; a página chega como cartão na caixa: `s-nota-ambitus` | cartão da caixa |
-| 16 | "Relatar um problema": o diálogo abre, mas o relatório não é montado, porque `triageReport` e `triageOpenIssue` da 1.5.3 nunca foram portados: `s-relatar`. Falta do porte, fora do redesenho | `triage.mjs` |
+| 16 | "Relatar um problema" não montava o relatório, porque `triageReport` e `triageOpenIssue` da 1.5.3 nunca foram portados. Portados: `t-relatar-montado`, `t-relatar-falha` | `triage.mjs` |
 | 16 | Menu do sistema: textos conferidos no `menu.rs` e nos catálogos; não aberto na tela, porque pede o mouse | `menu.rs` |
 | 16 | Restaurar uma versão: saiu o "Salvar configurações", que não salvava nada ali | `s-restaurar` |
 

@@ -28,3 +28,6 @@ Decidi estas sozinho na rodada 10. Estão em ordem do que mais aparece. Ao lado,
 - **Simulado** abre na folha, em aba, como no protótipo; a 1.5.3 abria no app de PDF do sistema.
 - **Conversa do livro:** o texto aparece enquanto chega, como no chat; a 1.5.3 só mostrava a resposta pronta. Quando a resposta falha, a pergunta volta ao campo.
 - **Frases novas** (pt e en): a pergunta não chegou, o tutor não respondeu, modelo fora do ar e parar não funcionou.
+- **Falha do simulado:** a frase fica no painel da prova, não num aviso que some.
+- **Relatar um problema:** o log sai só com sinais (origem, código HTTP, tipo do erro); a 1.5.3 copiava a frase e apagava o que reconhecia. O texto do diálogo mudou por isso.
+- **Tutor sem resposta:** "O tutor não respondeu. Envie de novo ou escolha outro modelo."; a 1.5.3 dizia "O OpenCode não respondeu neste turno…".
