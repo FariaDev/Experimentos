@@ -35,7 +35,7 @@ const el = (/** @type {string} */ id) => documento.querySelector(`#triage-${id}`
 const clicar = async (/** @type {string} */ id) => { el(id).dispatchEvent({type: 'click'}); await new Promise((pronto) => setTimeout(pronto, 0)); };
 
 const RESULTADO = {
-  report: '## Ambiente\n- Mesa: 0.9.1', agentPrompt: 'prompt', issue: {url: 'https://github.com/FariaDev/summa/issues/new?title=a&body=b', truncated: false},
+  report: '## Ambiente\n- Summa: 1.5.3', agentPrompt: 'prompt', issue: {url: 'https://github.com/FariaDev/summa/issues/new?title=a&body=b', truncated: false},
   opencode: {command: null, reason: 'triage.opencode.missing'},
 };
 

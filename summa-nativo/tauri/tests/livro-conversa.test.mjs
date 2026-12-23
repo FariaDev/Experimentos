@@ -12,7 +12,7 @@ import {createFakeOpencodeServe} from '../testes-fakes/fake-opencode.mjs';
 import {gravarCartaoFake} from './apoio-cartoes.mjs';
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64), D = 'd'.repeat(64), E = 'e'.repeat(64), F = 'f'.repeat(64);
-const G = '1'.repeat(64), H = '2'.repeat(64);
+const G = '1'.repeat(64), H = '2'.repeat(64), I = '3'.repeat(64);
 const RECORTE = 'data:image/png;base64,aW52ZW50YWRv';
 const MODELOS = [
   {id: 'modelo-um', providerID: 'opencode', name: 'Modelo Um', capabilities: {input: ['text', 'image']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -36,7 +36,7 @@ let semServidor = false;
 const b64 = (/** @type {any} */ valor) => Buffer.from(JSON.stringify(valor)).toString('base64');
 const deB64 = (/** @type {string | undefined} */ texto) => JSON.parse(Buffer.from(String(texto), 'base64').toString('utf8'));
 
-for (const [id, titulo] of [[A, 'Livro A'], [B, 'Livro B'], [C, 'Livro C'], [D, 'Livro D'], [E, 'Livro E'], [F, 'Livro F'], [G, 'Livro G'], [H, 'Livro H']]) {
+for (const [id, titulo] of [[A, 'Livro A'], [B, 'Livro B'], [C, 'Livro C'], [D, 'Livro D'], [E, 'Livro E'], [F, 'Livro F'], [G, 'Livro G'], [H, 'Livro H'], [I, 'Livro I']]) {
   livros.set(`${id}/indice.json`, b64({
     titulo, paginas: 3, paginasRespostas: [3], secoes: [{titulo: '1 Pilhas', pagina: 1, nivel: 1}, {titulo: 'Respostas', pagina: 3, nivel: 1}],
     blocos: [{pagina: 1, passo: 1, tipo: 'texto', texto: `Uma pilha do ${titulo}.`}, {pagina: 2, passo: 1, tipo: 'texto', texto: 'Trecho ainda não lido.'}, {pagina: 3, passo: 1, tipo: 'texto', texto: 'Gabarito.'}],
@@ -222,6 +222,24 @@ test('parar interrompe no servidor, guarda o que chegou e deixa perguntar de nov
   const servidas = serve.sessions.get(sessao).messages.length;
   assert.equal((await desk.livrosTutorAbrir(E)).mensagens.at(-1).parada, estado.mensagens.at(-1).parada);
   assert.equal(serve.sessions.get(sessao).messages.length, servidas);
+});
+
+test('a linha da resposta parada não se repete na falha seguinte, nem com as duas perguntas na mesma hora', async () => {
+  const relogio = Date.now;
+  Date.now = () => 1_797_000_000_000;
+  try {
+    telas.clear();
+    await desk.livrosTutorEnviar(I, {text: 'stream longo, mas pare', ponto: null});
+    await ate(() => telas.get(I)?.parcial, 'o começo da resposta');
+    await desk.livrosTutorParar(I);
+    await pronta(I);
+    telas.clear();
+    await desk.livrosTutorEnviar(I, {text: 'falha do provedor', ponto: null});
+    const estado = await pronta(I);
+    assert.equal(estado.erro, '\u{E000}opencode.event.providerFailed');
+    assert.equal(estado.mensagens.filter((/** @type {any} */ m) => m.parada != null).length, 1);
+    assert.equal(estado.mensagens.at(-1).role, 'user');
+  } finally { Date.now = relogio; }
 });
 
 test('repetir a pergunta que falhou não a duplica na tela nem no tutor', async () => {

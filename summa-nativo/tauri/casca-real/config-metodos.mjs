@@ -14,6 +14,9 @@ import {
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 
+/** A versão que a tela Sobre e o relatório de problema mostram. */
+export const VERSAO_SUMMA = '1.5.3';
+
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
  *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
@@ -419,7 +422,7 @@ export function criarMetodosConfig(deps) {
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: plataforma, home: deps.home?.() || '',
       language,
-      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
+      deskVersion: `${VERSAO_SUMMA} (casca B.1)`, releaseVersion: VERSAO_SUMMA, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
     /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
        fábrica do shim injeta o payload da sessão, a Livre encabeçando as

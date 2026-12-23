@@ -55,7 +55,7 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
-import {criarMetodosConfig, mensagemDoErroInvoke} from './config-metodos.mjs';
+import {criarMetodosConfig, mensagemDoErroInvoke, VERSAO_SUMMA} from './config-metodos.mjs';
 import {causaArg, causaTexto} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
@@ -757,7 +757,7 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
     platform: plataformaAtual(), language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
-    deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
+    deskVersion: `${VERSAO_SUMMA} (casca B.1)`, releaseVersion: VERSAO_SUMMA, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
      fiel — a Livre encabeça as matérias (`allCourses`), o workspace é o
@@ -4928,6 +4928,7 @@ const componentesAtualizador = criarComponentesAtualizador({
 /* "Relatar um problema": relatório e abertura da issue (relato-shim.mjs). */
 const metodosRelato = criarRelato({
   invoke, plataforma: plataformaAtual, catalogo: CATALOGO_DO_LOG,
+  versao: () => VERSAO_SUMMA,
   home: () => String(configCasca?.home || ''),
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   contarPdfs: async () => {

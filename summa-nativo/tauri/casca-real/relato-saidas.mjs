@@ -6,7 +6,7 @@
 export const REPO_DO_RELATO = 'FariaDev/summa';
 export const ENDERECO_DO_RELATO = `https://github.com/${REPO_DO_RELATO}/issues/new`;
 const TITULO_DO_RELATO = '[Mesa] Descreva o problema em uma linha';
-const NOTA_DE_CORTE = '\n\n(relatório cortado para caber no endereço: cole aqui o resto do relatório copiado da Mesa)';
+const NOTA_DE_CORTE = '\n\n(relatório cortado para caber no endereço: cole aqui o resto do relatório copiado da Summa)';
 const FORMULARIO_DO_RELATO = ['## O que aconteceu', '(descreva aqui)', '', '## Como reproduzir', '1. ', '', '## O que eu esperava', ''];
 
 /** O GitHub aceita 7500 com folga; o Windows não abre endereço acima de uns 2080.

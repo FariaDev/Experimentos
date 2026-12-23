@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pTHnEP/0PJR24sfB6CCauwif4SaAfFE/6SsrClW1+uA=' 'wasm-unsafe-eval' 'sha256-pTHnEP/0PJR24sfB6CCauwif4SaAfFE/6SsrClW1+uA=' 'sha256-pTHnEP/0PJR24sfB6CCauwif4SaAfFE/6SsrClW1+uA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg=' 'wasm-unsafe-eval' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg=' 'sha256-8HeFPP3f27w/uP/x6bqlzMBPur9zNc5ui+YtgARXElg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10345,6 +10345,9 @@ function modificarLojaPresetsConfig(deps, lojaBruta, pedido) {
 /* executável pelo diálogo nativo. Os puros (normalização) moram em
    `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
 
+/** A versão que a tela Sobre e o relatório de problema mostram. */
+const VERSAO_SUMMA = '1.5.3';
+
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
  *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
@@ -10750,7 +10753,7 @@ function criarMetodosConfig(deps) {
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: plataforma, home: deps.home?.() || '',
       language,
-      deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
+      deskVersion: `${VERSAO_SUMMA} (casca B.1)`, releaseVersion: VERSAO_SUMMA, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
     };
     /* B.11 fatia 19: a aba Livre (B.6) tinha o workspace vazio aqui; a
        fábrica do shim injeta o payload da sessão, a Livre encabeçando as
@@ -29158,19 +29161,24 @@ function criarConversasLivro(deps) {
    * @param {any} conversa @param {any[]} lista @param {boolean} ocupada
    */
   function comParadas(conversa, lista, ocupada) {
+    /* A hora sozinha não identifica a pergunta: duas podem ter a mesma. */
+    const vezes = new Map();
+    const chaves = lista.map((m) => {
+      if (m.role !== 'user') return '';
+      vezes.set(m.timestamp, (vezes.get(m.timestamp) || 0) + 1);
+      return `${m.timestamp}#${vezes.get(m.timestamp)}`;
+    });
     if (conversa.parou != null && !ocupada) {
-      const pergunta = lista.findLast((m) => m.role === 'user');
-      if (pergunta) conversa.paradas.set(pergunta.timestamp, conversa.parou);
+      const pergunta = chaves.findLast(Boolean);
+      if (pergunta) conversa.paradas.set(pergunta, conversa.parou);
       conversa.parou = null;
     }
     if (!conversa.paradas.size) return lista;
     return lista.flatMap((m, i) => {
-      const parada = m.role === 'user' ? conversa.paradas.get(m.timestamp) : undefined;
-      if (m.role === 'assistant' && lista[i - 1]?.role === 'user') {
-        const daPergunta = conversa.paradas.get(lista[i - 1].timestamp);
-        return daPergunta === undefined ? [m] : [{...m, parada: daPergunta}];
-      }
-      return parada === undefined || lista[i + 1]?.role === 'assistant' ? [m] : [m, {role: 'assistant', text: '', timestamp: m.timestamp, parada}];
+      const daPergunta = m.role === 'assistant' && chaves[i - 1] ? conversa.paradas.get(chaves[i - 1]) : undefined;
+      if (daPergunta !== undefined) return [{...m, parada: daPergunta}];
+      const semResposta = chaves[i] && lista[i + 1]?.role !== 'assistant' ? conversa.paradas.get(chaves[i]) : undefined;
+      return semResposta === undefined ? [m] : [m, {role: 'assistant', text: '', timestamp: m.timestamp, parada: semResposta}];
     });
   }
 
@@ -38574,7 +38582,7 @@ function linhasDoLog(log, {catalogo, comandos = [], limite = 20}) {
 const REPO_DO_RELATO = 'FariaDev/summa';
 const ENDERECO_DO_RELATO = `https://github.com/${REPO_DO_RELATO}/issues/new`;
 const TITULO_DO_RELATO = '[Mesa] Descreva o problema em uma linha';
-const NOTA_DE_CORTE = '\n\n(relatório cortado para caber no endereço: cole aqui o resto do relatório copiado da Mesa)';
+const NOTA_DE_CORTE = '\n\n(relatório cortado para caber no endereço: cole aqui o resto do relatório copiado da Summa)';
 const FORMULARIO_DO_RELATO = ['## O que aconteceu', '(descreva aqui)', '', '## Como reproduzir', '1. ', '', '## O que eu esperava', ''];
 
 /** O GitHub aceita 7500 com folga; o Windows não abre endereço acima de uns 2080.
@@ -38747,7 +38755,7 @@ const TETO_DE_MATERIAS_RELATO = 30;
  * @typedef {{versao: string, tauri: string, webview: string, sistema: string, sistemaVersao: string, arquitetura: string,
  *   vault: string, tutorMd: boolean, learnerMd: boolean, dadosGravaveis: boolean, temporarioGravavel: boolean,
  *   log: string, comandos: string[]}} FatosDoRust
- * @typedef {{invoke: (comando: string, args?: any) => Promise<any>, plataforma: () => string,
+ * @typedef {{invoke: (comando: string, args?: any) => Promise<any>, plataforma: () => string, versao: () => string,
  *   home: () => string, tutorBinario: () => string, contarPdfs: () => Promise<number[]>,
  *   gratisAoVivo: () => Promise<Array<{id: string, policy: string, policyKey: string}>>,
  *   catalogo: Record<string, string>, registrarFalha: (erro: unknown) => void}} DependenciasDoRelato
@@ -38776,7 +38784,7 @@ function doctorDoRelato(fatos, opencode, pdfs) {
     [true, 'Política LEARNER.md', contrato(fatos.learnerMd)],
     [pdfs.length > 0 || (primeira ? null : false), 'Matérias configuradas', `${pdfs.length} encontrada(s)`],
     ...pdfs.slice(0, TETO_DE_MATERIAS_RELATO).map((total, i) => [total > 0, `Fontes · <matéria ${i + 1}>`, `${total} PDF(s) acessível(is)`]),
-    [fatos.dadosGravaveis === true, 'Persistência da Mesa', fatos.dadosGravaveis === true ? 'grava' : 'não grava'],
+    [fatos.dadosGravaveis === true, 'Persistência da Summa', fatos.dadosGravaveis === true ? 'grava' : 'não grava'],
     [fatos.temporarioGravavel === true, 'Diretório temporário', fatos.temporarioGravavel === true ? 'grava' : 'não grava'],
   ];
   const falhas = linhas.filter(([ok]) => ok === false).length;
@@ -38788,16 +38796,17 @@ function doctorDoRelato(fatos, opencode, pdfs) {
 
 /**
  * O relatório em Markdown, do jeito que a pessoa lê e que vai para a issue.
- * @param {{fatos: FatosDoRust, opencode: {instalado: boolean, versao: string}, pdfs: number[],
+ * @param {{summa: string, fatos: FatosDoRust, opencode: {instalado: boolean, versao: string}, pdfs: number[],
  *   escolha: {engine: unknown, model: unknown} | null, catalogo: Record<string, string>}} entrada
  */
-function textoDoRelato({fatos, opencode, pdfs, escolha, catalogo}) {
+function textoDoRelato({summa, fatos, opencode, pdfs, escolha, catalogo}) {
   const versao = (/** @type {unknown} */ valor) => versaoDoRelato(valor) || 'desconhecida';
   const log = linhasDoLog(fatos.log, {catalogo, comandos: fatos.comandos});
   const contagens = pdfs.map((total) => Number.isSafeInteger(total) && total > 0 ? total : 0);
   return [
     '## Ambiente',
-    `- Mesa: ${versao(fatos.versao)}`,
+    `- Summa: ${versao(summa)}`,
+    `- Porte: ${versao(fatos.versao)}`,
     `- Tauri: ${versao(fatos.tauri)}`,
     `- WebView: ${versao(fatos.webview)}`,
     `- Sistema: ${daListaDoRelato(fatos.sistema, ['macOS', 'Windows', 'Linux'], 'outro')} ${versao(fatos.sistemaVersao)} (${daListaDoRelato(fatos.arquitetura, ['aarch64', 'x86_64', 'x86', 'arm'], 'outra')})`,
@@ -38844,14 +38853,14 @@ function criarRelato(deps) {
         const binario = deps.tutorBinario();
         const opencode = {instalado: detectado?.encontrado === true || !!binario, versao: String(detectado?.versao || '')};
         const report = textoDoRelato({
-          fatos, opencode, pdfs, catalogo: deps.catalogo,
+          summa: deps.versao(), fatos, opencode, pdfs, catalogo: deps.catalogo,
           escolha: escolha?.engine ? {engine: escolha.engine, model: escolha.model} : null,
         });
         const issue = enderecoDaIssue(report, plataforma);
         mostrado = issue.url;
         return {ok: true, result: {
           report, issue,
-          agentPrompt: promptDoAgente(report, versaoDoRelato(fatos.versao) || 'desconhecida'),
+          agentPrompt: promptDoAgente(report, versaoDoRelato(deps.versao()) || 'desconhecida'),
           opencode: comandoDoOpencode({
             instalado: opencode.instalado,
             lancador: lancadorDoOpencode(binario, deps.home(), plataforma),
@@ -42642,7 +42651,7 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
        boot e o tutor GUARDADO do estado (`follow` incluso), com
        `chosen` quando há uma UI salva (language-host.cjs:43,49). */
     platform: plataformaAtual(), language: {ui: idioma, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: idiomaSalvoNormalizado(estado.uiLanguage) !== ''},
-    deskVersion: '1.5.3 (casca B.1)', releaseVersion: '1.5.3', usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
+    deskVersion: `${VERSAO_SUMMA} (casca B.1)`, releaseVersion: VERSAO_SUMMA, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
   };
   /* B.11 fatia 19: com a aba Livre ativa, o initialData vira o do host
      fiel — a Livre encabeça as matérias (`allCourses`), o workspace é o
@@ -46813,6 +46822,7 @@ const componentesAtualizador = criarComponentesAtualizador({
 /* "Relatar um problema": relatório e abertura da issue (relato-shim.mjs). */
 const metodosRelato = criarRelato({
   invoke, plataforma: plataformaAtual, catalogo: CATALOGO_DO_LOG,
+  versao: () => VERSAO_SUMMA,
   home: () => String(configCasca?.home || ''),
   tutorBinario: () => String(configCasca?.tutorBinario || ''),
   contarPdfs: async () => {

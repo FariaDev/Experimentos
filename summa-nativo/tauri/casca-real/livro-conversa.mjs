@@ -131,19 +131,24 @@ export function criarConversasLivro(deps) {
    * @param {any} conversa @param {any[]} lista @param {boolean} ocupada
    */
   function comParadas(conversa, lista, ocupada) {
+    /* A hora sozinha não identifica a pergunta: duas podem ter a mesma. */
+    const vezes = new Map();
+    const chaves = lista.map((m) => {
+      if (m.role !== 'user') return '';
+      vezes.set(m.timestamp, (vezes.get(m.timestamp) || 0) + 1);
+      return `${m.timestamp}#${vezes.get(m.timestamp)}`;
+    });
     if (conversa.parou != null && !ocupada) {
-      const pergunta = lista.findLast((m) => m.role === 'user');
-      if (pergunta) conversa.paradas.set(pergunta.timestamp, conversa.parou);
+      const pergunta = chaves.findLast(Boolean);
+      if (pergunta) conversa.paradas.set(pergunta, conversa.parou);
       conversa.parou = null;
     }
     if (!conversa.paradas.size) return lista;
     return lista.flatMap((m, i) => {
-      const parada = m.role === 'user' ? conversa.paradas.get(m.timestamp) : undefined;
-      if (m.role === 'assistant' && lista[i - 1]?.role === 'user') {
-        const daPergunta = conversa.paradas.get(lista[i - 1].timestamp);
-        return daPergunta === undefined ? [m] : [{...m, parada: daPergunta}];
-      }
-      return parada === undefined || lista[i + 1]?.role === 'assistant' ? [m] : [m, {role: 'assistant', text: '', timestamp: m.timestamp, parada}];
+      const daPergunta = m.role === 'assistant' && chaves[i - 1] ? conversa.paradas.get(chaves[i - 1]) : undefined;
+      if (daPergunta !== undefined) return [{...m, parada: daPergunta}];
+      const semResposta = chaves[i] && lista[i + 1]?.role !== 'assistant' ? conversa.paradas.get(chaves[i]) : undefined;
+      return semResposta === undefined ? [m] : [m, {role: 'assistant', text: '', timestamp: m.timestamp, parada: semResposta}];
     });
   }
 

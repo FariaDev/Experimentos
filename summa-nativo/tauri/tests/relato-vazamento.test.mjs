@@ -95,7 +95,7 @@ function montarRelato({fatos = fatosDeProva(), opencode = {encontrado: true, ver
       if (comando === 'casca_relato_abrir') { abrir(); abertos.push(args.consulta); return null; }
       throw new Error(`comando inesperado: ${comando}`);
     },
-    plataforma: () => plataforma, home: () => CASA, tutorBinario: () => `${CASA}/${s.runtime}/opencode/2.2.7/bin/opencode`,
+    plataforma: () => plataforma, versao: () => '1.5.3', home: () => CASA, tutorBinario: () => `${CASA}/${s.runtime}/opencode/2.2.7/bin/opencode`,
     contarPdfs: async () => pdfs,
     gratisAoVivo: async () => gratis ?? [{id: 'big-pickle', policy: 'improve', policyKey: 'freeModels.policy.improve'}, {id: 'deepseek-v4.1-flash-free', policy: 'zero', policyKey: 'freeModels.policy.zero'}],
     catalogo: CATALOGO_DO_LOG, registrarFalha: (erro) => { falhas.push(String(erro)); },
@@ -164,11 +164,11 @@ test('o relatório traz os campos previstos e só eles', async () => {
   ].join('\n');
   const {result} = await montarRelato({fatos: fatosDeProva({log})}).relato.triageReport({engine: 'opencode', model: 'opencode/deepseek-v4.1-flash-free'});
   assert.equal(result.report, [
-    '## Ambiente', '- Mesa: 0.9.1', '- Tauri: 2.13.0', '- WebView: 20618.1.15.10.2', '- Sistema: macOS 27.2 (aarch64)', '',
+    '## Ambiente', '- Summa: 1.5.3', '- Porte: 0.9.1', '- Tauri: 2.13.0', '- WebView: 20618.1.15.10.2', '- Sistema: macOS 27.2 (aarch64)', '',
     '## Motores', '- OpenCode: 2.2.7', '', '## Motor e modelo em uso', '- opencode: opencode/deepseek-v4.1-flash-free', '',
     '## Doctor', '```', '✓ Tutor instalado: OpenCode', '✓ Vault / pasta de dados: existe', '✓ Política TUTOR.md: arquivo próprio',
     '✓ Política LEARNER.md: modelo do app', '✓ Matérias configuradas: 2 encontrada(s)', '✓ Fontes · <matéria 1>: 3 PDF(s) acessível(is)',
-    '✗ Fontes · <matéria 2>: 0 PDF(s) acessível(is)', '✓ Persistência da Mesa: grava', '✓ Diretório temporário: grava', '',
+    '✗ Fontes · <matéria 2>: 0 PDF(s) acessível(is)', '✓ Persistência da Summa: grava', '✓ Diretório temporário: grava', '',
     '1 verificação(ões) precisa(m) de atenção.', '```', '', '## Últimos erros do desk.log (2)', '```',
     '2026-12-23T10:00:00.000Z warn [opencode] pedido isolado · simulado (pdf) · HTTP 503',
     '2026-12-23T10:00:00.000Z error [renderer] casca_config_gravar · os error 28 · ENOSPC', '```',
