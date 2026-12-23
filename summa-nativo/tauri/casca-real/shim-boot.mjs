@@ -28,7 +28,7 @@ import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos
 import {aplicarCorrecoesMensagensRolagem} from './mensagens-rolagem-shim.mjs';
 import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './mensagens-largura-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
-import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -3098,6 +3098,9 @@ async function coletarTextoTutor(pergunta) {
 
 /* O pedido isolado da 1.5.3 (exercício, quiz, prova, rascunho e simulado):
    sessão descartável, sem o MCP da Summa, na pasta neutra que a tinta já usa. */
+/** O detalhe técnico de um pedido isolado fica só no desk.log, sem segredo nem caminho. @param {string} detalhe */
+const registrarFalhaTutor = (detalhe) => registrarLogFiel('opencode', 'warn', redigirDetalheDoErro(`pedido isolado: ${detalhe}`));
+
 const pedidoIsolado = criarPedidoIsolado({
   tutorHttp,
   garantirTutor: async () => {
@@ -3118,6 +3121,12 @@ const pedidoIsolado = criarPedidoIsolado({
   },
   textosDoAssistente,
   texto: (chave) => TEXTOS_PEDIDO[idiomaUiNavegacao()][chave],
+  /* As frases gerais do chat mandam "enviar de novo"; aqui vale a do pedido. */
+  falhaDoTurno: (erro) => {
+    const {mensagem} = cargaDeErroDoTurno(erro);
+    return mensagem === MSG_PROVEDOR_FALHOU || mensagem === MSG_TURNO_FALHOU ? '' : mensagem;
+  },
+  registrar: registrarFalhaTutor,
 });
 
 function sessaoB7() {
@@ -3282,6 +3291,7 @@ function obterEstudoB7() {
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
     coletarTutor: (contexto, opcoes) => pedidoIsolado.pedir({contexto, ...opcoes}),
+    registrarFalhaTutor,
     idiomaTutor: idiomaTutorAtual,
     /* B.11 fatia seleção/tinta: a fiel valida as refs contra `allowed()`
        (todo PDF da biblioteca da matéria, services.cjs:118) — a factory do
@@ -3368,6 +3378,7 @@ function obterLivrosB7() {
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
     coletarTutor: (contexto, opcoes) => pedidoIsolado.pedir({contexto, ...opcoes}),
+    registrarFalhaTutor,
     idiomaUi: idiomaUiNavegacao,
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },

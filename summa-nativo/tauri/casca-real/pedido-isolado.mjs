@@ -38,8 +38,8 @@ const SIMULADO = {
 
 /** Os `review.error.*` do catálogo, para o shim, que não carrega os locales da tela. */
 export const TEXTOS_PEDIDO = {
-  'pt-BR': {cancelled: 'Sugestão cancelada.', timeout: 'A sugestão demorou demais. Você pode preencher os campos.', failed: 'Falha ao preparar revisão.', retry: 'O tutor não conseguiu preparar a sugestão. Você pode preencher os campos.', tooBig: 'A sugestão do tutor veio grande demais.', notStarted: 'O tutor não iniciou a sugestão.'},
-  en: {cancelled: 'Suggestion cancelled.', timeout: 'The suggestion took too long. You can fill in the fields yourself.', failed: 'Could not prepare the review.', retry: 'The tutor could not prepare the suggestion. You can fill in the fields yourself.', tooBig: 'The tutor suggestion came back too large.', notStarted: 'The tutor did not start the suggestion.'},
+  'pt-BR': {cancelled: 'Sugestão cancelada.', timeout: 'A sugestão demorou demais. Você pode preencher os campos.', failed: 'Falha ao preparar revisão.', retry: 'O tutor não conseguiu preparar a sugestão. Você pode preencher os campos.', tooBig: 'A sugestão do tutor veio grande demais.', notStarted: 'O tutor não iniciou a sugestão.', invalid: 'O tutor não retornou uma sugestão de revisão válida.', fields: 'A sugestão do tutor precisa conter questão, tentativa e dificuldade.', noQuestion: 'A sugestão do tutor veio sem questão.'},
+  en: {cancelled: 'Suggestion cancelled.', timeout: 'The suggestion took too long. You can fill in the fields yourself.', failed: 'Could not prepare the review.', retry: 'The tutor could not prepare the suggestion. You can fill in the fields yourself.', tooBig: 'The tutor suggestion came back too large.', notStarted: 'The tutor did not start the suggestion.', invalid: 'The tutor did not return a valid review suggestion.', fields: 'The tutor suggestion must contain a question, an attempt and a difficulty.', noQuestion: 'The tutor suggestion came back without a question.'},
 };
 
 /** @param {string} idioma @returns {'pt-BR'|'en'} */
@@ -81,6 +81,8 @@ function ultimaFala(carga, textosDoAssistente) {
  *   modelo?: () => Promise<unknown>,
  *   textosDoAssistente: (carga: any) => string[],
  *   texto: (chave: 'cancelled'|'timeout'|'failed'|'retry'|'tooBig'|'notStarted') => string,
+ *   falhaDoTurno?: (erro: unknown) => string,
+ *   registrar?: (detalhe: string) => void,
  * }} deps
  */
 export function criarPedidoIsolado(deps) {
@@ -98,13 +100,23 @@ export function criarPedidoIsolado(deps) {
     else if (tipo === 'session.execution.interrupted') vivo.falhou(Error(deps.texto('cancelled')));
     else if (tipo === 'session.step.failed') vivo.passo = dados.error ?? null;
     else if (tipo === 'session.execution.failed' || tipo === 'session.error') {
-      const erro = dados.error ?? vivo.passo;
-      vivo.falhou(Error(String(erro?.message || '') || deps.texto('failed')));
+      vivo.falhou(Object.assign(Error(String((dados.error ?? vivo.passo)?.message || '')), {doTurno: dados.error ?? vivo.passo}));
     } else if (/^permission\.(v2\.)?(asked|updated)$/.test(tipo)) {
       /* O pedido isolado não abre pergunta ao aluno. */
       vivo.falhou(Error(deps.texto('retry')));
     }
     return true;
+  }
+
+  /** O erro que a pessoa lê: frase do catálogo (marcada com U+E000 ou uma das
+   * deste módulo). Qualquer outro texto é técnico, vai ao log e vira a frase geral.
+   * @param {any} erro */
+  function erroLegivel(erro) {
+    const cru = String(erro?.message || erro || '');
+    const claros = /** @type {const} */ (['cancelled', 'timeout', 'failed', 'retry', 'tooBig', 'notStarted']);
+    if (!erro?.doTurno && (cru.startsWith('\u{E000}') || claros.some((chave) => deps.texto(chave) === cru))) return erro;
+    deps.registrar?.(cru || 'sem detalhe');
+    return Error((erro?.doTurno && deps.falhaDoTurno?.(erro.doTurno)) || deps.texto('failed'));
   }
 
   /**
@@ -161,6 +173,8 @@ export function criarPedidoIsolado(deps) {
     feito.catch(() => {});
     try {
       return /** @type {string} */ (await Promise.race([feito, desistencia]));
+    } catch (erro) {
+      throw erroLegivel(erro);
     } finally {
       encerrado = true;
       clearTimeout(relogio);

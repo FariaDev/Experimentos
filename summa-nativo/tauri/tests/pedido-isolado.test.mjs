@@ -14,6 +14,8 @@ import {markTutorPrompt} from '../casca-real/src/agents/tutor-prompt-text.mjs';
 import {REVIEW_KIND_TAGS} from '../casca-real/src/extensions/mesa-review/guide.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
+import {textoDaFalha} from '../casca-real/src/livros/falha-geracao.mjs';
+import {t} from '../casca-real/src/ui-text.mjs';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 
 const LIVRO = 'c'.repeat(64);
@@ -201,4 +203,31 @@ test('os textos de erro são os do catálogo', () => {
     const catalogo = JSON.parse(fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'));
     for (const [chave, texto] of Object.entries(TEXTOS_PEDIDO[idioma])) assert.equal(texto, catalogo[`review.error.${chave}`]);
   }
+});
+
+test('erro técnico não chega à pessoa: vai ao registro, e a tela recebe uma frase do catálogo', async () => {
+  const registros = [];
+  for (const idioma of ['pt-BR', 'en']) {
+    const isolado = criarPedidoIsolado(/** @type {any} */ ({
+      tutorHttp: async () => { throw Error('HTTP 500 at /api/session {"code":"E_INTERNAL"}'); },
+      garantirTutor: async () => {}, pasta: async () => '/iso', admitirSessao: () => '', idMensagem: () => 'm', titulo: () => 'Summa',
+      texto: (chave) => TEXTOS_PEDIDO[idioma][chave], registrar: (detalhe) => registros.push(detalhe),
+    }));
+    const coletarTutor = (contexto, opcoes) => isolado.pedir({contexto, ...opcoes});
+    const livros = criarMetodosLivros({
+      invoke: async (c, a) => (/_ler$/.test(c) && a.nome === 'indice.json' ? b64(indice()) : null), nucleos, ajudantes, coletarTutor, idiomaUi: () => idioma,
+    });
+    const chaves = {curto: 'livros.quiz.curto', falhou: 'livros.quiz.falhou'};
+    const quiz = await livros.metodos.livrosQuizAbrir(LIVRO, 2);
+    const prova = await livros.metodos.livrosProvaAbrir(LIVRO, 1);
+    for (const {falha} of [quiz, prova]) assert.equal(textoDaFalha(falha, chaves), t(chaves.falhou));
+    assert.equal((await livros.metodos.livrosExercicio(LIVRO, '2:4', 'dica')).status, 'retry');
+    const estudo = criarMetodosEstudo({
+      invoke: async () => null, nucleos, ajudantes, agora: () => 0, coletarTutor, idiomaUi: () => idioma, idiomaTutor: () => idioma,
+      cursoAtual: () => ({id: 'c'}), sessaoAtual: () => ({}), dadosIniciais: () => null,
+    });
+    await assert.rejects(estudo.metodos.reviewDraft({id: 'r', answer: 'x'}), {message: TEXTOS_PEDIDO[idioma].failed});
+  }
+  assert.ok(registros.length >= 8 && registros.every((r) => r.includes('HTTP 500')));
+  assert.equal(textoDaFalha({tipo: 'formato'}, {curto: '', falhou: ''}), 'A pergunta não veio completa.');
 });

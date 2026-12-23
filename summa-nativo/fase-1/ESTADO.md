@@ -6617,3 +6617,9 @@ O macOS devolve a janela ao quadro que guardava para a tela que ficou, o da Mesa
 Paridade com a 1.5.3, fora do desenho. Exercício, quiz, prova do capítulo, rascunho de revisão e simulado mandavam o pedido sem instruções (o exercício, vazio) a uma sessão fixa, com 8 s de espera. Agora passam por `casca-real/pedido-isolado.mjs`: uma sessão por pedido, com as instruções da 1.5.3, 30 s (simulado, 60 s), cancelamento e apagamento no fim. O trecho do quiz exclui as páginas de respostas, a correção do simulado leva as fotos e o Caderno do livro é gravado em `livro:<id>`.
 
 Itens antigos de livro gravados em `curso-b1` não foram apagados nem migrados. Provado só com o tutor falso (`tests/pedido-isolado.test.mjs`).
+
+## Ajustes da Parada B (23/12/2026)
+
+- Erro do tutor: a pessoa lê só frase do catálogo, em português e inglês; o texto técnico vai para o `desk.log`, sem segredo nem caminho. Vale para quiz, prova, dica, conferência, rascunho e simulado. A chave `livros.geracao.motor` saiu dos catálogos.
+- ⌘K: cada sessão aparece uma vez, com o título, e os outros trechos vêm abaixo; cada um abre no seu ponto da conversa, como na 1.5.3. Sessões diferentes com o mesmo nome continuam separadas. Enquanto a busca não responde, nenhuma linha fica escolhida; depois, a primeira.
+- Configuração inicial no macOS: os botões da janela ficam no centro da barra (`pontoDasLuzes`, y 32) e a marca começa mais à direita.

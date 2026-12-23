@@ -69,7 +69,7 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | Livro: página, trilha, Revelar, Perguntar aqui, Guardar trecho | `livro=true` | ok: `livros-livro`, `livros-livro-1024-en`, `livros-720` |
 | Ler como texto | `livro=true` | ok: `livros-texto` |
 | Sumário e Mais opções do livro | `menu=liv` | ok: `livros-sumario`, `livros-menu` |
-| Pergunta da seção, com resposta e com erro | `livro=true` | ok: `livros-quiz`, `livros-quiz2`; erro só no claro (mesmas cores de aviso das outras telas) |
+| Pergunta da seção, com resposta e com erro | `livro=true` | ok: `livros-quiz`, `livros-quiz2`; erro sem texto técnico, em pt e en: `w-quiz-erro`; exercício conferido: `w-ex-conferido` |
 | Exercício: dica, tentativa, resposta | `pagina=98` | ok: `livros-exercicio`, `livros-exercicio2` |
 | Página só de imagem; ajustes dos blocos | folha do livro | ok: `livros-imagem`, `livros-blocos` |
 | Conversa do livro, trecho anexado, coluna recolhida | uma coluna só | ok: `livros-conversa`, `livros-perguntar`, `livros-recolhido` |
@@ -83,8 +83,8 @@ As 30 linhas do [`redesign-comportamento.md`](redesign-comportamento.md) e a tab
 | 9 | Caderno: revisão, todos, notas, tentativa e fim (ok: `caderno-aberto`, `caderno-fim`, `caderno-notas`, `caderno-todos`); anotações ok: `r-anot`; proposta de revisão ok: `r-prop`; escolha de material vista pela mesma lista em `r-todos`, não dentro do Caderno | `ver=cad` |
 | 10 | Prova de treino na Livre: ver | `ver=sim` |
 | 12 | As nove seções, Efeitos, provedores e modelos grátis, backup e restauração, Guia, atalhos, novidades, relatar, Sobre, atualização na lateral, compartilhar matéria (ok: as nove seções, Efeitos, provedores e modelos grátis sem conta, Guia, atalhos, Sobre, editar e remover matéria, atualização; claro, escuro, inglês, 1024, 720 e Minimal). Ver: backup com pasta escolhida e restauração, conta ligada | `ver=cfg&sec=…`, `ver=gui`, `dlg=atu` |
-| 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado). achado do Caderno ok: `r-pal`; de conversa à parte: ver | `dlg=pal` |
-| 14 | Os 30 quadros, com os nove erros de `falha` (ok: todos, claro e escuro; inglês, 1024 e 720; caminho inteiro no app com tutor falso, fechar no meio e voltar, criar a matéria). Ver: permissão de tela negada e "Reabrir agora", instalação de verdade | `Abertura12` |
+| 13 | ⌘K vazio, com resultado, sem resultado e "Procurar dentro dos PDFs" (ok: os quatro, claro e escuro, inglês, 720; abrir sessão, abrir PDF e anotar pelo teclado; cada sessão uma vez, com os trechos abaixo, e a primeira linha nasce escolhida: `w-pal1`). achado do Caderno ok: `r-pal`; de conversa à parte: ver | `dlg=pal` |
+| 14 | Os 30 quadros, com os nove erros de `falha` (ok: todos, com os botões da janela no centro da marca; claro e escuro; inglês, 1024 e 720; caminho inteiro no app com tutor falso, fechar no meio e voltar, criar a matéria). Ver: permissão de tela negada e "Reabrir agora", instalação de verdade | `Abertura12` |
 | 16 | Página do celular, impressão, ícone no Dock e na janela, GeoGebra, Ambitus, peças antigas, menu do sistema | tokens e marca |
 
 ## Em toda tela

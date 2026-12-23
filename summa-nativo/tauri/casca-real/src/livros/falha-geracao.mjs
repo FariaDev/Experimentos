@@ -1,4 +1,5 @@
 // @ts-check
+import {parseMessage} from '../i18n.mjs';
 import {t,text} from '../ui-text.mjs';
 
 /* A falha de geração da pergunta (#519) tem o mesmo formato no quiz da seção
@@ -16,7 +17,7 @@ const PERMANENTES=new Set(['curto']);
  * @param {{curto: string, falhou: string}} chaves chaves de catálogo da tela
  * @returns {string}
  * @example textoDaFalha({tipo: 'motor', detalhe: 'fetch failed'}, {curto: 'livros.quiz.curto', falhou: 'livros.quiz.falhou'})
- * // 'O motor não respondeu: fetch failed'
+ * // 'Não deu para preparar a pergunta agora.'
  */
 export function textoDaFalha(falha,chaves){
  if(falha?.tipo==='formato')return t('livros.geracao.formato');
@@ -24,8 +25,8 @@ export function textoDaFalha(falha,chaves){
  if(falha?.tipo==='multiSelect')return t('livros.geracao.multiSelect');
  if(falha?.tipo==='curto')return t(chaves.curto);
  if(falha?.tipo==='arquivo')return t('livros.geracao.arquivo');
- /* O erro pode vir marcado do catálogo (`message(...)`): `text` traduz sem
-    trocar a frase do motor; texto simples (ex.: "fetch failed") passa igual. */
+ /* Só frase do catálogo chega à pessoa: as próprias do livro abaixo ou uma
+    marcada (`message(...)`). Texto simples é técnico e já está no desk.log. */
  if(falha?.detalhe){
   const motivo=text(falha.detalhe);
   /* Frases do chat que não se aplicam à geração do livro: a de rede fala em
@@ -38,7 +39,7 @@ export function textoDaFalha(falha,chaves){
    [t('review.error.notStarted')]:'livros.geracao.naoIniciou',
   }[motivo];
   if(propria)return t(propria);
-  return t('livros.geracao.motor',{motivo});
+  if(parseMessage(falha.detalhe)&&motivo!==t('err.opencode.unreachable'))return motivo;
  }
  return t(chaves.falhou);
 }

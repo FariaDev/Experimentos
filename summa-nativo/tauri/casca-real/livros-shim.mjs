@@ -512,7 +512,9 @@ function criarMetodosLivros(deps) {
         action: conferir ? 'check' : 'hint', ...contexto,
         ...(pedido ? {rejected: 'Previous hint contained the answer. Give a different clue without it.'} : {}),
       }, {instrucoes: instrucoesExercicio(idiomaUi())});
-      const retorno = lerRetornoExercicio(raw, conferir);
+      let retorno;
+      try { retorno = lerRetornoExercicio(raw, conferir); }
+      catch (erro) { deps.registrarFalhaTutor?.(`exercício: resposta fora do formato (${String(raw || '').length} caracteres)`); throw erro; }
       const aceita = /^[\p{L}\p{N}]$/u.test(resposta)
         ? (conferir || contexto.hints.length < 3)
         : livrosCore.aceitaDica(conferir ? 0 : contexto.hints.length, comparar(retorno.text), resposta);
@@ -657,7 +659,9 @@ function criarMetodosLivros(deps) {
       const raw = await deps.coletarTutor({section: contexto.titulo, text: contexto.texto}, {instrucoes: instrucoesQuiz(idiomaUi(), tipo)});
       return {card: parseQuizDoModelo(raw)};
     } catch (erro) {
-      return {erro: motivoCurto(erro?.message || erro), tipo: erro instanceof ajudantes.QuizDoModeloError ? erro.code : 'motor'};
+      const doModelo = erro instanceof ajudantes.QuizDoModeloError, motivo = motivoCurto(erro?.message || erro);
+      if (doModelo) deps.registrarFalhaTutor?.(`pergunta do livro: ${motivo}`);
+      return {erro: motivo, tipo: doModelo ? erro.code : 'motor'};
     }
   }
 

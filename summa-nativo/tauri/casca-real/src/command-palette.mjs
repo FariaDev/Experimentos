@@ -129,8 +129,9 @@ function normalizeActions(source) {
   const out = [];
   for (const raw of Array.isArray(source) ? source : []) {
     if (!raw || typeof raw !== 'object' || typeof raw.run !== 'function') continue;
-    const label = String(raw.label || raw.id || '');
-    if (!label) continue;
+    const follows = raw.follows === true;
+    const label = follows ? '' : String(raw.label || raw.id || '');
+    if (!label && !follows) continue;
     out.push({
       key: String(raw.id || label),
       icon: String(raw.icon || ''),
@@ -145,6 +146,8 @@ function normalizeActions(source) {
       disabled: raw.disabled === true,
       reason: String(raw.reason || ''),
       stay: raw.stay === true,
+      session: String(raw.session || ''),
+      named: raw.named === true,
       annotate: typeof raw.annotate === 'function' ? raw.annotate : null,
       run: raw.run,
     });
@@ -208,10 +211,19 @@ function rowsBySection(tokens) {
   const inside = !!deps?.studies?.pdfCourse();
   const found = normalizeActions(deps?.studies?.rows(query));
   const local = inside ? [] : rank(catalog, tokens).filter((entry) => tokens.length || entry.recent || ALWAYS_SHOWN.includes(entry.section));
-  const known = new Set(local.map((entry) => `${entry.section}\n${foldSearch(entry.label)}`));
-  /* Sessão achada pelo título e pelo texto apareceria duas vezes. */
-  const fresh = found.filter((entry) => inside || !known.has(`${entry.section}\n${foldSearch(entry.label)}`));
-  return new Map(SECTION_ORDER.map((id) => [id, [...local, ...fresh].filter((entry) => entry.section === id)]));
+  /* A sessão que a lista local já mostra vem do disco com os trechos: o grupo
+     inteiro entra no lugar dela, um por um, sem esconder outra de mesmo nome. */
+  const used = new Set();
+  const rows = local.flatMap((entry) => {
+    const same = found.filter((one) => one.section === entry.section && !used.has(one.session || one.key) && foldSearch(one.label) === foldSearch(entry.label));
+    if (entry.section !== 'sessions') { same.forEach((one) => used.add(one.key)); return [entry]; }
+    const twin = same.find((one) => one.named);
+    if (!twin) return [entry];
+    used.add(twin.session);
+    return found.filter((one) => one.session === twin.session);
+  });
+  rows.push(...found.filter((one) => !used.has(one.session || one.key)));
+  return new Map(SECTION_ORDER.map((id) => [id, rows.filter((entry) => entry.section === id)]));
 }
 
 function sectionTitle(id) {
@@ -245,7 +257,10 @@ function render({keep = false} = {}) {
   entries = sections.flatMap((section) => section.items);
   entries.forEach((item, index) => { item.id = `command-palette-item-${index + 1}`; });
   const kept = chosen ? entries.findIndex((entry) => entry.key === chosen && !entry.disabled) : -1;
-  active = kept >= 0 ? kept : entries.findIndex((entry) => !entry.disabled);
+  /* Nasce na primeira linha. Enquanto a resposta não chega, a de procurar nos
+     PDFs não se oferece ao Enter no lugar do achado que está vindo. */
+  const waiting = deps?.studies?.busy() && entries.length === scope.length;
+  active = kept >= 0 ? kept : waiting ? -1 : entries.findIndex((entry) => !entry.disabled);
   const note = deps?.studies?.status() || {text: '', error: false};
   status.textContent = note.text;
   status.classList.toggle('error', note.error);

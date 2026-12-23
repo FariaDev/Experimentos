@@ -17,7 +17,7 @@ body[data-first-run] #toast{z-index:60}
 .setup-integral{fill:var(--fg);stroke:var(--bg);stroke-width:2.6;paint-order:stroke}
 
 .setup-bar{position:relative;flex:none;height:64px;padding:0 24px 0 28px;display:flex;align-items:center;gap:20px}
-body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + var(--space-7))}
+body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))}
 .setup-brand{display:flex;align-items:center;gap:9px;font-size:var(--fs-3xl);font-weight:600;color:var(--fg);white-space:nowrap}
 .brand-mark{width:auto;height:24px;fill:var(--fg);overflow:visible}
 .brand-mark-bars{fill:var(--subject)}

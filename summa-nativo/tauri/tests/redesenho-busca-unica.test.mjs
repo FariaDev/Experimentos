@@ -93,3 +93,24 @@ test('a linha diz de onde veio só o que não se vê: a matéria aberta não se 
   assert.ok(dela.when.includes('Física I'));
   assert.equal(hitRow({id: '2', source: 'conversa', title: 'Derivada', snippet: 'derivada'}, 'calc').sub, '');
 });
+
+test('cada sessão aparece uma vez, com os trechos abaixo, e cada trecho abre no seu ponto', async () => {
+  const conversa = (chave, i, snippet, extra = {}) => ({id: `cv:${chave}:${i}`, source: 'conversa', title: 'Derivada', snippet, courseId: 'calc', ...extra});
+  const {estudos, abertos} = montar(() => ({hits: [
+    conversa('a', 1, 'A derivada mede', {role: 'assistant'}), conversa('b', 't', 'Derivada'), conversa('a', 't', 'Derivada'), conversa('a', 0, 'derivada?', {role: 'user'}),
+  ]}));
+  estudos.query('deriv');
+  await espera();
+  const linhas = estudos.rows('deriv');
+  assert.deepEqual(linhas.map((one) => [one.label, one.sub]), [['Derivada', ''], ['', 'A derivada mede'], ['', 'derivada?'], ['Derivada', '']],
+    'sessão diferente com o mesmo nome continua na lista');
+  for (const linha of linhas) await linha.run();
+  assert.deepEqual(abertos.map(([id]) => id), ['cv:a:t', 'cv:a:1', 'cv:a:0', 'cv:b:t']);
+});
+
+test('sessão achada só pelo texto traz o título e o primeiro trecho na mesma linha', async () => {
+  const {estudos} = montar(() => ({hits: [0, 3].map((i) => ({id: `cv:a:${i}`, source: 'conversa', title: 'Aula 2', snippet: `limite ${i}`}))}));
+  estudos.query('limite');
+  await espera();
+  assert.deepEqual(estudos.rows('limite').map((one) => [one.label, one.sub]), [['Aula 2', 'limite 0'], ['', 'limite 3']]);
+});

@@ -34,6 +34,10 @@ function dayOf(when) {
 /** @param {string|undefined} name @returns {string} */
 export const pdfLabel = (name) => String(name || '').replace(/\.pdf$/i, '');
 
+/** A conversa de um achado (`cv:<conversa>:<mensagem>`; `:t` é o título), ou '' se não é de conversa.
+ * @param {Hit} hit @returns {string} */
+const sessionOf = (hit) => (SECTION_OF[hit.source] === 'sessions' ? hit.id.slice(0, hit.id.lastIndexOf(':')) : '');
+
 /** Um achado como linha da busca: o nome, o trecho e, à direita, de onde veio.
  * @param {Hit} hit @param {string} currentCourseId
  * @returns {{label: string, sub: string, when: string, section: string}}
@@ -181,14 +185,28 @@ export function createPaletteStudies(host) {
         const face = [row.section, row.label, row.sub, row.when].join('\n');
         return !said.has(face) && !!said.add(face);
       };
-      return now.length < MIN_QUERY ? [] : live.filter((hit) => single.get(hit.id) === hit && isNew(hit)).map((hit) => ({
+      if (now.length < MIN_QUERY) return [];
+      const kept = live.filter((hit) => single.get(hit.id) === hit && (sessionOf(hit) || isNew(hit)));
+      const row = (/** @type {Hit} */ hit) => ({
         id: `hit-${hit.id}`,
         ...hitRow(hit, host.currentCourseId()),
         disabled: !!reason,
         reason,
         run: () => host.open(hit),
         annotate: hit.source === 'pdf' || hit.source === 'nota' ? () => host.open(hit, {annotate: true}) : null,
-      }));
+      });
+      /* Cada trecho abre num ponto da conversa: a sessão aparece uma vez, com
+         o título, e os outros trechos dela vêm logo abaixo, sem repetir o nome. */
+      return [...Map.groupBy(kept, (hit) => sessionOf(hit) || hit.id)].flatMap(([key, group]) => {
+        if (!sessionOf(group[0])) return group.map(row);
+        const named = group.filter((hit) => hit.id === `${key}:t`);
+        const here = !group[0].courseId || group[0].courseId === host.currentCourseId();
+        return [...named, ...group.filter((hit) => !named.includes(hit))].map((hit, index) => {
+          const one = row(hit);
+          if (index > 0) return {...one, label: '', sub: String(hit.snippet || ''), when: hit.role ? t(`search.role.${hit.role}`) : '', session: key, follows: true};
+          return {...one, sub: named.length ? '' : one.sub, session: key, named: named.length > 0 && here};
+        });
+      });
     },
     /** As linhas do fim: procurar dentro dos PDFs desta matéria ou, já dentro, das outras. @param {string} now */
     scopeRows(now) {

@@ -94,5 +94,6 @@ test('na lateral de 62 px os três botões da janela cabem antes do fio', () => 
   assert.ok(passo, 'a distância do sistema (23 px) não cabe');
   assert.ok(x + 2 * passo + 14 <= 60, `terminam em ${x + 2 * passo + 14}`);
   assert.equal(pontoDasLuzes({largura: 1440}).passo, undefined);
+  assert.deepEqual(pontoDasLuzes({largura: 1440, primeiraVez: true}), {x: 20, y: 32}, 'no meio da barra de 64 px da configuração inicial');
   assert.deepEqual(pontoDasLuzes({largura: 720, minimal: true}), {x: 24, y: 36});
 });

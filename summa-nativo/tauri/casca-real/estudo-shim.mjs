@@ -11,7 +11,7 @@
    de caminho. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o pedido isolado de `pedido-isolado.mjs`:
    formato e erros são os do host; o texto é o do fake. */
-import {LIMITE_SIMULADO_MS, instrucoesRascunho, instrucoesSimulado} from './pedido-isolado.mjs';
+import {LIMITE_SIMULADO_MS, TEXTOS_PEDIDO, instrucoesRascunho, instrucoesSimulado} from './pedido-isolado.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarAberturaResultadoBusca, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
 import {criarBuscaFontes} from './busca-fontes-shim.mjs';
@@ -136,10 +136,6 @@ const MSG = {
   bookMissing: 'O livro deste cartão não está mais no Livros. Nada foi gravado.',
   storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
   pickAnswer: 'Escolha uma resposta do tutor para preparar a revisão.',
-  draftTooBig: 'A sugestão do tutor veio grande demais.',
-  draftInvalid: 'O tutor não retornou uma sugestão de revisão válida.',
-  draftFields: 'A sugestão do tutor precisa conter questão, tentativa e dificuldade.',
-  draftNoQuestion: 'A sugestão do tutor veio sem questão.',
   searchUnknown: 'Resultado não reconhecido.',
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
@@ -1084,15 +1080,16 @@ function criarMetodosEstudo(deps) {
   }
 
   function lerRascunho(bruto, ref) {
+    const textos = TEXTOS_PEDIDO[idiomaUi() === 'en' ? 'en' : 'pt-BR'];
     const body = bruto.trim().replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```$/, '');
-    if (body.length > 12000) throw new Error(MSG.draftTooBig);
+    if (body.length > 12000) throw new Error(textos.tooBig);
     let value;
-    try { value = JSON.parse(body); } catch { throw new Error(MSG.draftInvalid); }
+    try { value = JSON.parse(body); } catch { throw new Error(textos.invalid); }
     if (!ehObjetoB7(value) || !['question', 'attempt', 'difficulty'].every((k) => typeof value[k] === 'string')) {
-      throw new Error(MSG.draftFields);
+      throw new Error(textos.fields);
     }
     const item = normalizarItemReview({...value, ref});
-    if (!item) throw new Error(MSG.draftNoQuestion);
+    if (!item) throw new Error(textos.noQuestion);
     return item;
   }
 
@@ -1786,11 +1783,18 @@ function criarMetodosEstudo(deps) {
   }
   async function perguntarRodada(/** @type {'questions'|'key'|'grade'} */ estagio, /** @type {any} */ contexto, /** @type {number} */ total, /** @type {any[]} */ imagens = []) {
     if (!deps.coletarTutor) throw new Error(MSG.examUnavailable);
-    const bruto = await deps.coletarTutor(contexto, {
-      instrucoes: instrucoesSimulado(idiomaTutor(), estagio), limiteMs: LIMITE_SIMULADO_MS, imagens,
-    });
-    try { return parseRodadaResposta(estagio, bruto, total); }
-    catch { throw new Error(MSG.examUnavailable); }
+    try {
+      const bruto = await deps.coletarTutor(contexto, {
+        instrucoes: instrucoesSimulado(idiomaTutor(), estagio), limiteMs: LIMITE_SIMULADO_MS, imagens,
+      });
+      return parseRodadaResposta(estagio, bruto, total);
+    } catch (erro) {
+      /* Frase marcada do catálogo (sem conta, sem conexão) segue; o resto fala
+         de "sugestão" ou é técnico, e aqui vira a de repetir. */
+      if (String(erro?.message || '').startsWith('\u{E000}')) throw erro;
+      deps.registrarFalhaTutor?.(`simulado (${estagio}): ${erro?.message || erro}`);
+      throw new Error(idiomaUi() === 'en' ? 'The tutor couldn’t respond. Try again.' : 'O tutor não conseguiu responder. Tente de novo.');
+    }
   }
   function diasAteProva(/** @type {any} */ prova) {
     const hoje = new Date(agora());
