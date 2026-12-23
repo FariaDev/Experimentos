@@ -10,6 +10,13 @@
   const p = (l, f) => ordenar(l)[Math.min(l.length - 1, Math.floor(l.length * f))];
   const m = {};
   try {
+    if (CENA === 'parada-livro') {
+      (await ate(() => q('#course-tabs [data-id="/livros"]'))).click();
+      (await ate(() => q('#livros-grid [data-livro-id]'))).click();
+      await ate(() => [...document.querySelectorAll('.livros-leitor canvas, .livros-pagina canvas')].some((c) => c.width > 100 && c.checkVisibility()));
+      window.__medida = m;
+      return;
+    }
     /* A última resposta, com a fórmula montada, já visível. */
     await ate(() => document.querySelectorAll('#messages .message').length > 1 && [...document.querySelectorAll('#messages .message')].at(-1).querySelector('.katex'));
     await pintado();
@@ -28,6 +35,16 @@
       const botao = (id) => q(`#course-tabs [data-id="${id}"]`);
       const materia = [...document.querySelectorAll('#course-tabs [data-id]')].map((e) => e.dataset.id).find((id) => /^(curso|materia)/.test(id));
       /* Até a última mudança na página, com 250 ms sem nenhuma outra. */
+      /* Quadros em que uma folha de PDF à vista estava sem desenho. */
+      let branco = 0, antes = performance.now(), olhando = true;
+      (function ver() {
+        const agora = performance.now();
+        const vazia = [...document.querySelectorAll('.pdf-viewport')].some((v) => v.checkVisibility() && [...v.querySelectorAll('.pdf-page')]
+          .some((e) => e.offsetTop < v.scrollTop + v.clientHeight && e.offsetTop + e.offsetHeight > v.scrollTop && !e.querySelector('canvas')));
+        if (vazia) branco += agora - antes;
+        antes = agora;
+        if (olhando) requestAnimationFrame(ver);
+      })();
       const ir = async (alvo) => {
         let ultima = performance.now();
         const olho = new MutationObserver(() => { ultima = performance.now(); });
@@ -39,13 +56,21 @@
         olho.disconnect();
         return ultima - inicio;
       };
+      /* O Plano é aba no redesenho e quadro sobre a tela na fase 2. */
+      const gatilho = q('.study-plan-trigger') || botao('plan');
+      const ida = [], volta = [];
+      for (let i = 0; i < 6; i += 1) { ida.push(await ir(gatilho)); volta.push(await ir(botao('plan') ? botao(materia) : gatilho)); }
+      m.plano_folha_em_branco_ms = branco; branco = 0;
+      m.plano_primeira_ms = ida[0]; m.plano_ida_ms = p(ida.slice(1), .5); m.plano_volta_ms = p(volta.slice(1), .5);
       for (const [nome, id] of [['caderno', 'review'], ['livros', '/livros']]) {
         if (!botao(id)) throw Error(`sem botão ${id}`);
         const ida = [], volta = [];
         for (let i = 0; i < 6; i += 1) { ida.push(await ir(botao(id))); volta.push(await ir(botao(materia))); }
+        m[`${nome}_folha_em_branco_ms`] = branco; branco = 0;
         m[`${nome}_primeira_ms`] = ida[0];
         m[`${nome}_ida_ms`] = p(ida.slice(1), .5); m[`${nome}_volta_ms`] = p(volta.slice(1), .5);
       }
+      olhando = false;
     }
     if (CENA === 'uso') {
       await w(5000);

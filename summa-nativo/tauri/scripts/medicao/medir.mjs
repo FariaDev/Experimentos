@@ -3,8 +3,8 @@
    isolamento e com material inventado. Uma cena por chamada; o resultado sai
    em linhas `strobe:metric nome=valor`, que o `strobe run` compara.
 
-   node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral */
-import {spawnSync} from 'node:child_process';
+   node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral|parada-coberta|parada-livro */
+import {spawn, spawnSync} from 'node:child_process';
 import {appendFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -14,7 +14,7 @@ import {TELAS} from '../par-telas/index.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..');
-const CENAS = ['abertura', 'uso', 'abas', 'parada', 'parada-lateral', 'sonda'];
+const CENAS = ['abertura', 'uso', 'abas', 'parada', 'parada-lateral', 'parada-coberta', 'parada-livro', 'sonda'];
 const TEMPO_PARADO_S = Number(process.env.MEDIR_PARADO_S || 60);
 const esperar = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -44,7 +44,7 @@ function memoria(/** @type {number} */ pid) {
   return Number(/phys_footprint: (\d+)/.exec(saida)?.[1] || 0) / 1048576;
 }
 
-/** Trinta trocas inventadas, com fórmula, código e lista, no lugar da conversa da semente. */
+/** Trocas inventadas (40, ou `MEDIR_TROCAS`), com fórmula, código e lista, no lugar da conversa da semente. */
 function conversaLonga(/** @type {string} */ runtime) {
   const pasta = path.join(runtime, 'conversations');
   for (const nome of readdirSync(pasta).filter((item) => item.endsWith('.json'))) {
@@ -52,7 +52,7 @@ function conversaLonga(/** @type {string} */ runtime) {
     const texto = readFileSync(arquivo, 'utf8');
     if (!texto.includes('quadrado')) continue;
     const conversa = JSON.parse(texto);
-    conversa.messages = Array.from({length: 40}, (_vazio, i) => {
+    conversa.messages = Array.from({length: Number(process.env.MEDIR_TROCAS || 40)}, (_vazio, i) => {
       const n = i + 1, hora = 1797174002000 + n * 4000;
       return [
         {role: 'user', content: [{type: 'text', text: `E o exercício ${n}?`}], timestamp: hora},
@@ -77,7 +77,7 @@ async function principal() {
     process.exit(2);
   }
   const iso = criarBaseIsolada(`medicao-${cena}`);
-  const materia = semearAbrirRedesenho(iso, /** @type {any} */ (TELAS)['tutor-sessao'], 'claro', 'pt');
+  const materia = semearAbrirRedesenho(iso, /** @type {any} */ (TELAS)[cena === 'parada-livro' ? 'livros-leitura' : 'tutor-sessao'], 'claro', 'pt');
   conferirSementeSintetica(iso.runtimeDir, materia);
   conversaLonga(iso.runtimeDir);
   /* A mesma janela para todas as versões: as novas encolhem a que não cabe na tela. */
@@ -104,6 +104,8 @@ async function principal() {
   /** @type {Record<string, number>} */
   const medidas = {};
   let falha = '';
+  /** @type {import('node:child_process').ChildProcess | null} */
+  let cobertura = null;
   try {
     while (!existsSync(saida)) {
       if (app.exitCode !== null || app.signalCode !== null) throw Error(`o app fechou sozinho (${app.exitCode ?? app.signalCode})`);
@@ -115,6 +117,11 @@ async function principal() {
     if (process.env.MEDIR_BRUTO) console.log(JSON.stringify(pagina));
     if (pagina.pronta) medidas.abertura_ms = pagina.pronta - inicio;
     for (const [nome, valor] of Object.entries(pagina)) if (nome !== 'pronta' && typeof valor === 'number') medidas[nome] = valor;
+    if (cena === 'parada-coberta') {
+      const [, onde] = spawnSync('/usr/bin/swift', [path.join(RAIZ, 'scripts', 'janela.swift'), String(pid)], {encoding: 'utf8'}).stdout.trim().split(' ');
+      const [x, y, l, a] = onde.split(',').map(Number);
+      cobertura = spawn('/usr/bin/swift', [path.join(AQUI, 'cobrir.swift'), String(x - 10), String(y - 10), String(l + 20), String(a + 20)], {stdio: 'ignore'});
+    }
     if (cena.startsWith('parada')) {
       await esperar(20_000);
       const nossos = () => new Map([...processos(pid)].filter(([p]) => p === pid || !antes.has(p)));
@@ -132,6 +139,7 @@ async function principal() {
   } catch (erro) {
     falha = String(/** @type {any} */ (erro)?.message || erro);
   } finally {
+    cobertura?.kill('SIGTERM');
     app.kill('SIGTERM');
     await new Promise((ok) => (app.exitCode === null && app.signalCode === null ? app.once('exit', ok) : ok(null)));
     rmSync(iso.base, {recursive: true, force: true});
