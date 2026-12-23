@@ -697,10 +697,11 @@ fn recuo_reconexao(tentativa: u32) -> Duration {
 /// decisão explícita, não receber o evento por broadcast.
 const ROTULOS_SSE: [&str; 2] = [crate::janela::ROTULO_PRINCIPAL, crate::janela::ROTULO_LATERAL];
 
-fn emitir_sse(app: &AppHandle, evento: &str, carga: serde_json::Value) {
-    for rotulo in ROTULOS_SSE {
-        let _ = app.emit_to(rotulo, evento, carga.clone());
-    }
+fn emitir_sse<R: tauri::Runtime>(app: &AppHandle<R>, evento: &str, carga: serde_json::Value) {
+    /* Um envio só: a escuta da página é global e receberia um por rótulo. */
+    let _ = app.emit_filter(evento, carga, |alvo| matches!(alvo,
+        tauri::EventTarget::AnyLabel {label} | tauri::EventTarget::Window {label} | tauri::EventTarget::Webview {label}
+        | tauri::EventTarget::WebviewWindow {label} if ROTULOS_SSE.contains(&label.as_str())));
 }
 
 fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>) {
@@ -909,6 +910,19 @@ mod test_tutor {
         assert_eq!(String::from_utf8_lossy(&saida), "abc");
         let (saida, consumido) = decodificar_prefixo_chunked(b"a\r\n0123456789\r\n").unwrap();
         assert_eq!(saida.len(), 10); assert_eq!(consumido, 15);
+    }
+
+    /// A escuta da página é global: um envio por janela chegava duas vezes a
+    /// ela, e o texto aparecia dobrado enquanto o tutor escrevia.
+    #[test]
+    fn cada_quadro_do_tutor_chega_uma_vez_a_quem_escuta() {
+        use tauri::Listener;
+        let app = tauri::test::mock_app();
+        let recebidos = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let conta = recebidos.clone();
+        app.listen_any(EVENTO_SSE, move |_| { conta.fetch_add(1, Ordering::SeqCst); });
+        emitir_sse(app.handle(), EVENTO_SSE, serde_json::json!({"type": "session.text.delta"}));
+        assert_eq!(recebidos.load(Ordering::SeqCst), 1);
     }
 
     #[test]
