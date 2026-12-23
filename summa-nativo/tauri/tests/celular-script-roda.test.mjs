@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const rs = fs.readFileSync(new URL('../src-tauri/src/phone/pagina.rs', import.meta.url), 'utf8');
+// O checkout do Windows vem com CRLF; o Rust lê LF nos textos do fonte.
+const rs = fs.readFileSync(new URL('../src-tauri/src/phone/pagina.rs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const cru = (/** @type {string} */ nome) => rs.split(`const ${nome}: &str = r#"`)[1].split('"#;')[0];
 
 test('o script da página do celular carrega e escreve o endereço e os textos certos', () => {
