@@ -226,6 +226,8 @@
     "allow-casca-opencode-fatos",
     "allow-casca-xournal-ultima-pagina",
     "allow-casca-xournal-ultima-json",
-    "allow-casca-opencode-abrir-console"
+    "allow-casca-opencode-abrir-console",
+    "allow-casca-relato-fatos",
+    "allow-casca-relato-abrir"
   ]
 }

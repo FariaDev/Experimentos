@@ -82,6 +82,7 @@ mod promocao_diario;
 mod pending;
 mod phone;
 #[cfg(any(feature = "prova-relogio", debug_assertions))]
+mod relato;
 mod relogio_prova;
 mod remetente;
 #[cfg(test)]
@@ -2967,7 +2968,9 @@ pub fn run() {
             sobre::casca_opencode_fatos,
             sobre::casca_xournal_ultima_pagina,
             sobre::casca_xournal_ultima_json,
-            janela::casca_opencode_abrir_console
+            janela::casca_opencode_abrir_console,
+            relato::casca_relato_fatos,
+            relato::casca_relato_abrir,
         ]))
         .build(contexto)
         .expect("erro ao construir o app Tauri");

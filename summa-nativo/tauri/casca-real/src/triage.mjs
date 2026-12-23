@@ -2,9 +2,8 @@
 import {$,S} from './state.mjs';
 import {t,applyStaticText} from './ui-text.mjs';
 
-/* "Relatar um problema" (#62), na janela: pede o relatório limpo ao main
-   (`triage-report`, montado no `triage-worker.mjs`), mostra para a pessoa ler
-   e oferece as saídas (Claude/Codex, OpenCode e a issue). Copiar só usa a área de transferência; a issue só
+/* "Relatar um problema" (#62), na janela: pede o relatório limpo ao host
+   (`relato-shim.mjs`), mostra para a pessoa ler e oferece as saídas (Claude/Codex, OpenCode e a issue). Copiar só usa a área de transferência; a issue só
    abre no navegador depois do clique, e quem envia é a pessoa, no GitHub. */
 
 const DIALOG='#triage-dialog';
@@ -14,7 +13,7 @@ const DIALOG_HTML=`
   <form method="dialog">
     <h2 id="triage-title" data-i18n="triage.title"></h2>
     <p class="study-muted" data-i18n="triage.lead"></p>
-    <pre id="triage-report" tabindex="0" data-i18n-attr="aria-label=triage.reportAria"></pre>
+    <pre id="triage-report" tabindex="0" data-i18n-attr="aria-label=triage.reportAria" hidden></pre>
     <div class="triage-outputs">
       <div class="triage-output">
         <div><strong data-i18n="triage.out.agent"></strong><p class="study-muted" data-i18n="triage.out.agentHint"></p></div>
@@ -28,12 +27,21 @@ const DIALOG_HTML=`
     <p id="triage-status" class="study-muted" role="status" aria-live="polite" hidden></p>
     <div class="study-footer">
       <button value="cancel" data-i18n="common.close"></button>
+      <button type="button" id="triage-retry" data-i18n="triage.retry" hidden></button>
       <button type="button" id="triage-open-issue" class="primary" data-i18n="triage.openIssue" disabled></button>
     </div>
   </form>`;
 
-/** @type {import('../triage-host.cjs').TriageResult | null} */
+/**
+ * @typedef {{report: string, agentPrompt: string,
+ *   opencode: {command: string, model: string, policyKey: string} | {command: null, reason: string},
+ *   issue: {url: string, truncated: boolean}}} TriageResult
+ */
+
+/** @type {TriageResult | null} */
 let current=null;
+/** Só a resposta do pedido mais novo pinta o diálogo. */
+let request=0;
 
 /** @param {string} text */
 function say(text){
@@ -52,7 +60,7 @@ function currentChoice(){
  return {engine:String(S.engine||''),model};
 }
 
-/** @param {import('../triage-host.cjs').TriageResult['opencode']} opencode */
+/** @param {TriageResult['opencode']} opencode */
 function paintOpencode(opencode){
  const note=$('#triage-opencode-note');
  $('#triage-copy-opencode').hidden=!opencode.command;
@@ -61,10 +69,12 @@ function paintOpencode(opencode){
  note.textContent=t('triage.freeWarning',{model:opencode.model,policy:t(opencode.policyKey).toLowerCase()});
 }
 
-/** @param {import('../triage-host.cjs').TriageResult | null} result */
+/** @param {TriageResult | null} result */
 function paint(result){
  current=result;
  $('#triage-report').textContent=result?.report||'';
+ $('#triage-report').hidden=!result;
+ $('#triage-retry').hidden=true;
  enable($('#triage-copy-agent'),!!result);
  enable($('#triage-open-issue'),!!result);
  if(!result){
@@ -77,23 +87,24 @@ function paint(result){
 
 /**
  * Abre o diálogo e junta o relatório.
- * @example openTriage() // pelo item "Relatar um problema" de Mais opções
+ * @example openTriage() // por Configurações, Sobre
  */
 export async function openTriage(){
  const dialog=/** @type {HTMLDialogElement} */($(DIALOG));
+ const mine=++request;
  paint(null);
  say(t('triage.loading'));
  if(!dialog.open)dialog.showModal();
- const answer=await window.desk.triageReport(currentChoice()).catch(error=>({ok:false,error:String(error?.message||error)}));
- if(!dialog.open)return;
- if(!answer?.ok){say(t('triage.failed',{error:answer?.error||''}));return;}
+ const answer=await window.desk.triageReport(currentChoice()).catch(()=>null);
+ if(!dialog.open||mine!==request)return;
+ if(!answer?.ok||!answer.result?.report){say(t('triage.failed'));$('#triage-retry').hidden=false;return;}
  paint(answer.result);
 }
 
 /** @param {string} text */
 async function copy(text){
  try{await navigator.clipboard.writeText(text);say(t('triage.copied'));}
- catch(error){say(t('triage.failed',{error:String(error?.message||error)}));}
+ catch{say(t('triage.copyFailed'));}
 }
 
 /**
@@ -106,11 +117,12 @@ export function initTriage(){
  dialog.innerHTML=DIALOG_HTML;
  document.body.append(dialog);
  applyStaticText(dialog);
+ $('#triage-retry').addEventListener('click',()=>openTriage());
  $('#triage-copy-agent').addEventListener('click',()=>{if(current)copy(current.agentPrompt);});
  $('#triage-copy-opencode').addEventListener('click',()=>{if(current?.opencode.command)copy(current.opencode.command);});
  $('#triage-open-issue').addEventListener('click',async()=>{
   if(!current)return;
-  const answer=await window.desk.triageOpenIssue(current.issue.url);
-  say(answer?.ok?t('triage.opened'):t('triage.failed',{error:answer?.error||''}));
+  const answer=await window.desk.triageOpenIssue(current.issue.url).catch(()=>null);
+  say(t(answer?.ok?'triage.opened':'triage.openFailed'));
  });
 }

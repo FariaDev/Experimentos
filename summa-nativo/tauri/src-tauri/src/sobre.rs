@@ -199,7 +199,7 @@ fn caminho_alvo_app(alvo: &str) -> String {
 /// Roda um programa de versão com prazo e teto de saída: o texto que saiu
 /// até o prazo vale (como no `readOpenCodeVersionSync` fiel); spawn que
 /// falha devolve vazio. Saída cortada no teto de bytes (4096 na fiel).
-fn rodar_versao_com_prazo(programa: &str, args: &[&str], prazo_ms: u64, teto_bytes: usize) -> String {
+pub(crate) fn rodar_versao_com_prazo(programa: &str, args: &[&str], prazo_ms: u64, teto_bytes: usize) -> String {
     use std::io::Read;
     use std::process::{Command, Stdio};
 

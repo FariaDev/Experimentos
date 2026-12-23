@@ -28,7 +28,8 @@ import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos
 import {aplicarCorrecoesMensagensRolagem} from './mensagens-rolagem-shim.mjs';
 import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './mensagens-largura-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
-import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr} from './tutor-falhas.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr, CATALOGO_DO_LOG} from './tutor-falhas.mjs';
+import {criarRelato} from './relato-shim.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarConversasLivro} from './livro-conversa.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
@@ -4924,6 +4925,25 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/* "Relatar um problema": relatório e abertura da issue (relato-shim.mjs). */
+const metodosRelato = criarRelato({
+  invoke, plataforma: plataformaAtual, catalogo: CATALOGO_DO_LOG,
+  home: () => String(configCasca?.home || ''),
+  tutorBinario: () => String(configCasca?.tutorBinario || ''),
+  contarPdfs: async () => {
+    await metodosConfig.carregarConfig().catch(() => null);
+    return Promise.all(metodosConfig.cursosAtuais().map(async (/** @type {any} */ curso) => (await metodosConfig.bibliotecaCursoConfig(curso.path)).library.length));
+  },
+  gratisAoVivo: async () => {
+    if (!idsZenAoVivoTutor) void atualizarZenAoVivoTutor();
+    await esperarZenAoVivoTutor(3000);
+    return anotarModelos([...(idsZenAoVivoTutor || [])].map((id) => ({provider: 'opencode', id})), {keepFree: true})
+      .filter((/** @type {any} */ modelo) => modelo.free?.is)
+      .map((/** @type {any} */ modelo) => ({id: modelo.id, policy: modelo.free.policy, policyKey: modelo.free.tail[0].slice(1)}));
+  },
+  registrarFalha: (erro) => registrarLogFiel('relato', 'warn', redigirDetalheDoErro(`relatório não montado: ${mensagemDoErroInvoke(erro)}`)),
+});
+
 /** A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`): o estado
  *  salvo (ou o sintético sem arquivo) entra saneado campo a campo antes do
  *  renderer. @param {string | null | undefined} estadoJson */
@@ -5602,6 +5622,7 @@ const deskReal = {
   },
   /* D29: o produtor real das linhas (antes o stub mudo devolvia `{}`). */
   components: componentesAtualizador.components,
+  ...metodosRelato,
   /* Followup R12: stubs sem dono viram método nomeado logado (nunca o
      Proxy silencioso) — openXournal real e phone* no estado fiel sem o
      host (DECISÃO). quadroOpenFromCourse (R9) delega fora deste bloco. */

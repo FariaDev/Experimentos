@@ -7,6 +7,9 @@
 
 import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};
 
+/** O mesmo catálogo, para o relatório reconhecer as frases do app no log. */
+export const CATALOGO_DO_LOG = CATALOGO_LOG_PT_BR;
+
 /** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
  *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
 function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {

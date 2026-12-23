@@ -224,4 +224,6 @@ pub const COMANDOS: &[&str] = &[
     "casca_xournal_ultima_pagina",
     "casca_xournal_ultima_json",
     "casca_opencode_abrir_console",
+    "casca_relato_fatos",
+    "casca_relato_abrir",
 ];

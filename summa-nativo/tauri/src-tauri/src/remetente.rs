@@ -1,7 +1,7 @@
 //! Guarda de remetente dos comandos sensíveis de IPC/ACL (M2, A1–A5 e
 //! M1/M3/M4/M5, equivalente Rust do `trustedMainSender` da 1.5.3,
 //! `desk/main.cjs:105`). O teste estrutural em `mod testes` fecha a cobertura
-//! dos 25 comandos curados: guarda como primeira instrução e assinatura sem
+//! dos 27 comandos curados: guarda como primeira instrução e assinatura sem
 //! parâmetros livres antigos.
 //!
 //! O Tauri 2.13 não expõe `senderFrame` para comandos de app; o que dá para
@@ -244,6 +244,7 @@ mod testes {
             "pacote.rs" => include_str!("pacote.rs"),
             "adocao.rs" => include_str!("adocao.rs"),
             "copia.rs" => include_str!("copia.rs"),
+            "relato.rs" => include_str!("relato.rs"),
             outro => panic!("módulo fora da tabela curada: {outro}"),
         }
     }
@@ -277,7 +278,8 @@ mod testes {
         proibidos_com(extras, true)
     }
 
-    /// Tabela única dos 25 comandos curados das 10 lacunas (A1–A5, M1–M5),
+    /// Tabela única dos 27 comandos curados: os das 10 lacunas (A1–A5, M1–M5),
+    /// os dois do "Relatar um problema" (`relato.rs`),
     /// da guarda correlata `casca_copia_config_gravar` e do legado
     /// `casca_livre_promover_legado`: cada linha traz a assinatura curada
     /// esperada (`obrigatorios`) e os campos livres antigos que não podem
@@ -733,6 +735,22 @@ mod testes {
                 ),
                 f4_f5: true,
             },
+            ComandoCurado {
+                arquivo: "relato.rs",
+                modulo: "relato",
+                comando: "casca_relato_fatos",
+                obrigatorios: vec!["webview: tauri::Webview"],
+                proibidos: proibidos(&["caminho", "parent_dir", "arquivo"]),
+                f4_f5: false,
+            },
+            ComandoCurado {
+                arquivo: "relato.rs",
+                modulo: "relato",
+                comando: "casca_relato_abrir",
+                obrigatorios: vec!["webview: tauri::Webview", "consulta: String"],
+                proibidos: proibidos(&["url", "endereco", "repo", "caminho", "arquivo"]),
+                f4_f5: false,
+            },
         ]
     }
 
@@ -1056,13 +1074,13 @@ mod testes {
     }
 
     #[test]
-    fn tabela_curada_cobre_os_25_comandos_e_lib_registra_todos() {
+    fn tabela_curada_cobre_os_27_comandos_e_lib_registra_todos() {
         let comandos = comandos_curados();
-        assert_eq!(comandos.len(), 25, "tabela deve listar os 25 comandos curados");
+        assert_eq!(comandos.len(), 27, "tabela deve listar os 27 comandos curados");
         let mut nomes: Vec<&str> = comandos.iter().map(|item| item.comando).collect();
         nomes.sort_unstable();
         nomes.dedup();
-        assert_eq!(nomes.len(), 25, "nomes de comando duplicados na tabela");
+        assert_eq!(nomes.len(), 27, "nomes de comando duplicados na tabela");
         assert_eq!(
             comandos.iter().filter(|item| item.f4_f5).count(),
             7,
@@ -1081,7 +1099,7 @@ mod testes {
     #[test]
     fn comandos_curados_das_f1_f2_f3_f6_chamam_guarda_primeiro_e_sem_parametros_livres() {
         let total = validar_grupo(false).expect("contrato curado F1/F2/F3/F6 inválido");
-        assert_eq!(total, 18, "tabela F1/F2/F3/F6 deve cobrir 18 comandos");
+        assert_eq!(total, 20, "tabela F1/F2/F3/F6 e do relato deve cobrir 20 comandos");
     }
 
     #[test]
