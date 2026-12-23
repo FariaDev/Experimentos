@@ -346,7 +346,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
   const paintChrome = () => {
     const set = (selector, text) => { const el = find(selector); if (el) el.textContent = text; };
     set('#mesa-bkp-titulo', t('backup.title'));
-    set('[data-bkp-cancel]', t('backup.cancel'));
+    set('[data-bkp-cancel]', t(state.section === 'backup' ? 'backup.cancel' : 'backup.close'));
     set('[data-bkp-save]', t('backup.saveSettings'));
     const close = find('.dialog-close');
     if (close) { close.setAttribute('aria-label', t('backup.close')); close.setAttribute('title', t('backup.close')); }
@@ -372,10 +372,10 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
     setExportDestination(shareChoice);
     paintImportPreview();
     syncSettingsControls();
-    /* E4 (auditoria rodada 3): a pasta de exportação e "Incluir sessões"
-       valem para a exportação, não para o `backup-config` do main. */
+    /* Restaurar e compartilhar não têm ajuste a salvar: os do backup moram nas
+       Configurações e gravam na hora. */
     const save = find('[data-bkp-save]');
-    if (save) save.hidden = state.section === 'compartilhar';
+    if (save) save.hidden = state.section !== 'backup';
   };
   /* A prévia (#140) é montada com `createElement`/`textContent`: o texto da
      transcrição vem de um pacote de outra pessoa e nunca vira HTML. */
@@ -497,7 +497,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
       const versions = await api.listar();
       state.view = {...state.view, versions: buildBackupPanelView({versions, section: 'restaurar', config: {}}).versions, versionCount: versions.length};
       paint();
-      live(versions.length ? t('backup.msg.versions', {count: versions.length}) : t('backup.msg.noVersions'), versions.length ? 'ok' : 'error');
+      live(versions.length ? t('backup.msg.versions', {count: versions.length}) : t('backup.msg.noVersions'), versions.length ? 'ok' : '');
     } catch (error) {
       live(t('backup.msg.listFail', {error: text(error.message)}), 'error');
     }

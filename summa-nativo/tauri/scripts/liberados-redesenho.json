@@ -248,6 +248,7 @@
    "setup/setup-view.mjs"
   ],
   "fatia 16 (ajustes e superfícies)": [
+   "backup-panel.mjs",
    "focus-ring.mjs",
    "settings/display-path.mjs"
   ],
