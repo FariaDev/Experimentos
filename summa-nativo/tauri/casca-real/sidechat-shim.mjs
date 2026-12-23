@@ -4,7 +4,7 @@ import {
   tituloSessaoServidorTutor, catalogoDoServe, compilarSelecao, selecaoDeMudanca,
 } from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
-import {linhasDoContexto} from './contexto-estudo.mjs';
+import {blocoDeCadernos, linhasDoContexto} from './contexto-estudo.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, atualizarConversaNaVez, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
@@ -53,9 +53,6 @@ const TEXTOS_TUTOR = {
     'sidechatctx.history': '[Chat principal até aqui]',
     'sidechatctx.roleUser': 'você',
     'sidechatctx.roleAssistant': 'assistente',
-    'sidechatctx.notebookHead': '[Cadernos anexados à mensagem]',
-    'sidechatctx.notebook': '- caderno “{name}”, pág. {page}, arquivo {path}; a imagem anexada é esta página (use ler_caderno para reler esta ou outras páginas)',
-    'sidechatctx.notebookExcerpt': '- caderno “{name}”, pág. {page}, trecho x={x} y={y} largura={width} altura={height} pt, arquivo {path} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)',
     'send.imageOnly': 'Responda de acordo com a imagem que mandei.',
     'quiz.sentQuiz': 'Resultado do quiz enviado ao tutor.',
     'quiz.sentAsk': 'Respostas enviadas ao tutor.',
@@ -66,9 +63,6 @@ const TEXTOS_TUTOR = {
     'sidechatctx.history': '[Main chat so far]',
     'sidechatctx.roleUser': 'you',
     'sidechatctx.roleAssistant': 'assistant',
-    'sidechatctx.notebookHead': '[Notebooks attached to the message]',
-    'sidechatctx.notebook': '- notebook “{name}”, p. {page}, file {path}; the attached image is this page (use ler_caderno to reread this or other pages)',
-    'sidechatctx.notebookExcerpt': '- notebook “{name}”, p. {page}, excerpt x={x} y={y} width={width} height={height} pt, file {path} (the attached image is only this excerpt; reread it with ler_caderno only if you need the rest of the page)',
     'send.imageOnly': 'Answer according to the image I sent.',
     'quiz.sentQuiz': 'Quiz result sent to the tutor.',
     'quiz.sentAsk': 'Answers sent to the tutor.',
@@ -1158,34 +1152,8 @@ export function criarLateral(deps) {
   /** O bloco escondido dos cadernos anexados (`notebookNote` fiel). */
   function notaDeCadernos(raw) {
     if (raw === undefined || (Array.isArray(raw) && !raw.length)) return '';
-    if (!Array.isArray(raw) || raw.length > 4) {
-      throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
-    }
-    /** @type {string[]} */
-    const linhas = [];
-    for (const item of /** @type {any[]} */ (raw)) {
-      const caminho = typeof item?.caminho === 'string' ? item.caminho : '';
-      if (!caminho || !deps.xoppPermitido(caminho)) {
-        throw Error(mensagemTutor('err.sidechat.notebookUnknown', {received: caminho.slice(0, 200)}));
-      }
-      const page = Number.isInteger(item.pagina) && item.pagina >= 1 ? item.pagina : 1;
-      const nome = umaLinhaLateral(item.nome).slice(0, 200) || caminho.split(/[/\\]/).pop()?.replace(/\.xopp$/i, '') || '';
-      if (item.recorte !== undefined) {
-        const recorte = ehObjetoLateral(item.recorte) ? item.recorte : {};
-        const numeros = [recorte.x, recorte.y, recorte.largura, recorte.altura].map((valor) => Number(valor));
-        if (numeros.some((numero) => !Number.isFinite(numero) || numero <= 0)) {
-          throw Error(mensagemTutor('err.sidechat.notebookRecorte', {received: JSON.stringify(item.recorte)?.slice(0, 200)}));
-        }
-        linhas.push(t('sidechatctx.notebookExcerpt', {
-          name: nome, page: String(page), path: caminho,
-          x: String(Math.round(numeros[0])), y: String(Math.round(numeros[1])),
-          width: String(Math.round(numeros[2])), height: String(Math.round(numeros[3])),
-        }));
-      } else {
-        linhas.push(t('sidechatctx.notebook', {name: nome, page: String(page), path: caminho}));
-      }
-    }
-    return linhas.length ? [t('sidechatctx.notebookHead'), ...linhas].join('\n') : '';
+    if (!Array.isArray(raw)) throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
+    return blocoDeCadernos(raw, {idioma: idioma(), permitido: deps.xoppPermitido, recusa: mensagemTutor});
   }
 
   /**

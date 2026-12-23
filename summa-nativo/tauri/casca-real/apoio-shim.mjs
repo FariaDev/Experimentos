@@ -10,7 +10,7 @@ import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs'
 import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
-import {contextoDaMensagem} from './contexto-estudo.mjs';
+import {blocoDeCadernos, contextoDaMensagem} from './contexto-estudo.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
@@ -720,7 +720,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
- *   blocoDeMencoes?: any,
+ *   blocoDeMencoes?: any, xoppPermitido?: (caminho: string) => boolean,
  *   estudoDaConversa?: () => {idioma: string, course: string, exercise: string, draft: string, desligado: boolean},
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
@@ -1425,13 +1425,16 @@ export function criarMetodosTutor(deps) {
       }
       const mencoes = payload?.mentions == null ? '' : deps.blocoDeMencoes(payload.mentions);
       const peca = blocoDePeca(payload?.pieceAsk);
+      const cadernos = blocoDeCadernos(payload?.notebooks, {
+        idioma: deps.idiomaTutor?.() || 'pt-BR', permitido: (caminho) => deps.xoppPermitido?.(caminho) === true, recusa: mensagemTutor,
+      });
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
       /* Menções, peça e só então o contexto, como no `tutor-prompt-host.cjs:104-116`. */
       const textoPendente = [textoImagem, mencoes, peca,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
-        pdfs ? `\n\n${pdfs}` : ''].join('');
+        pdfs ? `\n\n${pdfs}` : '', cadernos ? `\n\n${cadernos}` : ''].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
       if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;

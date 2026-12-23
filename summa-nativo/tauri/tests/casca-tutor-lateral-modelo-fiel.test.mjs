@@ -317,13 +317,13 @@ test('erros do lateral carregam a marca do catálogo fiel com os textos pt-BR/en
   await assert.rejects(
     () => comCaderno.lateral.metodos.sidechatPrompt({
       id: abertaCaderno.id, text: 'oi',
-      notebooks: [{caminho: '/curso/caderno.xopp', nome: 'C', pagina: 1, recorte: {x: 0, y: 1, largura: 2, altura: 2}}],
+      notebooks: [{caminho: '/curso/caderno.xopp', nome: 'C', pagina: 1, recorte: {x: -1, y: 1, largura: 2, altura: 2}}],
     }),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {
-        key: 'err.sidechat.notebookRecorte', args: {received: '{"x":0,"y":1,"largura":2,"altura":2}'},
+        key: 'err.sidechat.notebookRecorte', args: {received: '{"x":-1,"y":1,"largura":2,"altura":2}'},
       });
-      assert.equal(texto('en', erro.message), 'The excerpt {"x":0,"y":1,"largura":2,"altura":2} does not have a valid x, y, width and height; send the page again from Ambitus.');
+      assert.equal(texto('en', erro.message), 'The excerpt {"x":-1,"y":1,"largura":2,"altura":2} does not have a valid x, y, width and height; send the page again from Ambitus.');
       return true;
     },
   );

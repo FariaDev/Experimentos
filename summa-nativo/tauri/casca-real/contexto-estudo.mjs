@@ -1,8 +1,8 @@
 // @ts-check
 /* O `[Contexto da Mesa]` que acompanha a fala do aluno (`studycontext.cjs` e
    `core/studycontext.bend` da 1.5.3): matéria, exercício, caderno, referências
-   abertas e a captura. A conversa principal e o resumo do chat lateral tiram
-   os textos daqui. Puro: sem DOM, relógio ou disco. */
+   abertas e a captura; e o bloco dos cadernos anexados (`notebook-note.cjs`).
+   A conversa principal e o chat lateral tiram os textos daqui. Puro: sem DOM, relógio ou disco. */
 
 const TEXTOS_CONTEXTO_ESTUDO = {
   'pt-BR': {
@@ -82,4 +82,53 @@ export function contextoDaMensagem({payload, chaveAnterior, estudo = {}}) {
   const linhas = linhasDoContexto(idioma, {course, exercise, draft, refs});
   if (captura) linhas.push(...(linhas.length ? [] : [textosDoContexto(idioma).header]), captura);
   return {bloco: linhas.join('\n'), chave};
+}
+
+/* As chaves `sidechatctx.*` do catálogo. @type {Record<string, Record<string, string>>} */
+export const TEXTOS_CADERNO_ANEXADO = /** @type {Record<string, Record<string, string>>} */ ({
+  'pt-BR': {
+    notebookHead: '[Cadernos anexados à mensagem]',
+    notebook: '- caderno “{name}”, pág. {page}, arquivo {path}; a imagem anexada é esta página (use ler_caderno para reler esta ou outras páginas)',
+    notebookExcerpt: '- caderno “{name}”, pág. {page}, trecho x={x} y={y} largura={width} altura={height} pt, arquivo {path} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)',
+  },
+  en: {
+    notebookHead: '[Notebooks attached to the message]',
+    notebook: '- notebook “{name}”, p. {page}, file {path}; the attached image is this page (use ler_caderno to reread this or other pages)',
+    notebookExcerpt: '- notebook “{name}”, p. {page}, excerpt x={x} y={y} width={width} height={height} pt, file {path} (the attached image is only this excerpt; reread it with ler_caderno only if you need the rest of the page)',
+  },
+});
+
+/** As medidas do trecho em pontos inteiros; null quando não é trecho (`notebookRecorte`). */
+function medidasDoTrecho(/** @type {any} */ recorte) {
+  const {x, y, largura, altura} = recorte && typeof recorte === 'object' ? recorte : /** @type {any} */ ({});
+  if (![x, y, largura, altura].every((v) => typeof v === 'number' && Number.isFinite(v)) || x < 0 || y < 0 || largura <= 0 || altura <= 0) return null;
+  return {x: Math.round(x), y: Math.round(y), width: Math.round(largura), height: Math.round(altura)};
+}
+
+/**
+ * O bloco escondido dos cadernos anexados (a página que o Ambitus manda), com o
+ * caminho para o `ler_caderno`; vazio sem caderno. Caderno que a Summa não
+ * autorizou, ou trecho torto, recusa o envio inteiro.
+ * @param {unknown} cadernos `[{caminho, pagina, nome, recorte?}]`
+ * @param {{idioma: string, permitido: (caminho: string) => boolean, recusa: (chave: string, args: Record<string, string>) => string}} deps
+ * @returns {string}
+ * @example blocoDeCadernos([{caminho: '/c/L.xopp', pagina: 2, nome: 'L'}], {idioma: 'pt-BR', permitido: () => true, recusa: String})
+ *   // '[Cadernos anexados à mensagem]\n- caderno “L”, pág. 2, arquivo /c/L.xopp; a imagem anexada é esta página (…)'
+ */
+export function blocoDeCadernos(cadernos, {idioma, permitido, recusa}) {
+  const textos = TEXTOS_CADERNO_ANEXADO[idioma === 'en' ? 'en' : 'pt-BR'];
+  const linhas = (Array.isArray(cadernos) ? cadernos : []).slice(0, 4).map((item) => {
+    const path = typeof item?.caminho === 'string' ? item.caminho : '';
+    if (!path || !permitido(path)) throw Error(recusa('err.sidechat.notebookUnknown', {received: path.slice(0, 200)}));
+    const trecho = item.recorte === undefined ? {} : medidasDoTrecho(item.recorte);
+    if (!trecho) throw Error(recusa('err.sidechat.notebookRecorte', {received: String(JSON.stringify(item.recorte)).slice(0, 200)}));
+    const doArquivo = String(path.split(/[/\\]/).pop()).replace(/\.xopp$/i, '');
+    /** @type {Record<string, unknown>} */
+    const valores = {
+      ...trecho, path, page: Number.isInteger(item.pagina) && item.pagina >= 1 ? item.pagina : 1,
+      name: (typeof item.nome === 'string' && item.nome.trim() ? item.nome : doArquivo).replace(/\s+/g, ' ').slice(0, 200),
+    };
+    return (item.recorte === undefined ? textos.notebook : textos.notebookExcerpt).replace(/\{(\w+)\}/g, (_, chave) => String(valores[chave]));
+  });
+  return linhas.length ? [textos.notebookHead, ...linhas].join('\n') : '';
 }

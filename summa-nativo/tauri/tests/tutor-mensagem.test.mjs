@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import * as P from './apoio-tutor-ferramentas.mjs';
-import {contextoDaMensagem} from '../casca-real/contexto-estudo.mjs';
+import {TEXTOS_CADERNO_ANEXADO, contextoDaMensagem} from '../casca-real/contexto-estudo.mjs';
 import {INSTRUCOES_MENCAO, blocoDeMencoes} from '../casca-real/mencoes-tutor.mjs';
+import {attachedNotebooks} from '../casca-real/src/notebook-facts.mjs';
 import {displayUserText} from '../casca-real/text.mjs';
 
 /* O caderno escolhido pela Mesa, com o que o Rust leria dele. */
@@ -75,6 +76,44 @@ test('a conversa principal informa matéria, exercício e caderno, e o caderno a
   const lido = await P.chamar(P.ultimaPasta(), 'ler_caderno', {caminho: XOPP, pagina: 1});
   assert.equal(lido.erro, false, lido.texto);
   assert.match(lido.texto, /rascunho inventado/);
+});
+
+test('o caderno anexado vai com caminho e página, depois dos PDFs, e a bolha só mostra nome e página', async () => {
+  const pdf = {name: 'Lista.pdf', path: '/iso/cursos/calculo/Lista.pdf', pages: 2};
+  P.comandosExtras.casca_chat_pdf_autorizar = (a) => ({pdfs: a.pdfs, ignorados: []});
+  const recorte = {x: 0, y: 286.4, largura: 595, altura: 555};
+  const texto = await P.perguntar(desk, {text: 'e esta página?', pdfs: [pdf], notebooks: [
+    {caminho: XOPP, pagina: 2, nome: 'Lista $& 1'}, {caminho: XOPP, pagina: 3, nome: '', recorte},
+  ]});
+  assert.match(texto, /\[PDFs anexados a esta mensagem\]/);
+  assert.ok(texto.endsWith(['', '', '[Cadernos anexados à mensagem]',
+    `- caderno “Lista $& 1”, pág. 2, arquivo ${XOPP}; a imagem anexada é esta página (use ler_caderno para reler esta ou outras páginas)`,
+    `- caderno “lista 1”, pág. 3, trecho x=0 y=286 largura=595 altura=555 pt, arquivo ${XOPP} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)`,
+  ].join('\n')), texto);
+  assert.equal(displayUserText(texto), 'e esta página?');
+  assert.deepEqual(attachedNotebooks(texto), [{nome: 'Lista $& 1', pagina: 2}, {nome: 'lista 1', pagina: 3}]);
+  assert.doesNotMatch(await P.perguntar(desk, {text: 'oi', notebooks: []}), /Cadernos anexados/);
+});
+
+test('caderno desconhecido ou trecho torto recusa o envio', async () => {
+  const antes = P.envios().length;
+  await assert.rejects(desk.prompt({text: 'oi', attemptId: 'torto', notebooks: [{caminho: '/fora/segredo.xopp', pagina: 1, nome: 'x'}]}), /notebookUnknown|não é um que a Summa conheça/);
+  await assert.rejects(desk.prompt({text: 'oi', attemptId: 'torto', notebooks: [{caminho: XOPP, pagina: 1, nome: 'x', recorte: {x: 0, y: 0, largura: 0, altura: 5}}]}), /notebookRecorte|recorte/);
+  assert.equal(P.envios().length, antes);
+});
+
+test('o chat lateral usa o mesmo bloco, e aceita o trecho que começa na borda da página', async () => {
+  const {id} = await desk.sidechatOpen({fresh: true});
+  await desk.sidechatPrompt({id, text: 'pergunta do lateral', notebooks: [{caminho: XOPP, pagina: 2, nome: 'Lista 1', recorte: {x: 0, y: 0, largura: 595, altura: 300}}]});
+  const texto = await P.ate(() => P.envios().map((/** @type {any} */ e) => String(e.body?.text || '')).find((/** @type {string} */ t) => t.includes('pergunta do lateral')), 'o envio do lateral');
+  assert.match(texto, /\[Cadernos anexados à mensagem\]\n- caderno “Lista 1”, pág\. 2, trecho x=0 y=0 largura=595 altura=300 pt, arquivo \/materias/);
+});
+
+test('os textos do bloco de cadernos são os do catálogo da 1.5.3', () => {
+  for (const idioma of ['pt-BR', 'en']) {
+    const catalogo = JSON.parse(fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'));
+    for (const [chave, texto] of Object.entries(TEXTOS_CADERNO_ANEXADO[idioma])) assert.equal(texto, catalogo[`sidechatctx.${chave}`]);
+  }
 });
 
 test('contexto igual não vai de novo, nem no turno depois de uma captura', async () => {
