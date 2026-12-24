@@ -13,6 +13,8 @@ async function abrir(mesa = criarMesaSimulada()) {
   const {desk} = janela.g;
   return {mesa, tela, S: tela.S, desk, reabrir: () => abrir(mesa)};
 }
+const REF = {name: '', page: 1, path: ''};
+const item = (/** @type {string} */ question) => ({question, attempt: '', difficulty: '', ref: REF});
 
 test('cada conversa da matéria guarda o seu rascunho e o seu exercício', async () => {
   const {mesa, tela, S, desk, reabrir} = await abrir();
@@ -26,4 +28,35 @@ test('cada conversa da matéria guarda o seu rascunho e o seu exercício', async
   assert.equal(dados.state.draft, 'texto pela metade');
   assert.equal(dados.state.study.title, 'Questão 3');
   assert.equal((await reabrir()).S.rascunho, 'texto pela metade');
+});
+
+test('duas gravações juntas no Caderno e na agenda ficam as duas', async () => {
+  const {mesa, desk} = await abrir();
+  const juntas = async (/** @type {Array<() => Promise<any>>} */ ...acoes) => {
+    mesa.segurar('casca_estudo_gravar');
+    const todas = Promise.all(acoes.map((acao) => acao()));
+    await mesa.assentar();
+    mesa.soltar('casca_estudo_gravar');
+    return mesa.esperar(todas);
+  };
+  const salvar = (/** @type {string} */ q) => () => desk.reviewSave({mode: 'add', courseId: 'calculo', item: item(q)});
+  await juntas(salvar('primeira'), salvar('segunda'));
+  const {all} = await mesa.esperar(desk.studyReviewToday());
+  assert.deepEqual(all.map((/** @type {any} */ i) => i.question).sort(), ['primeira', 'segunda']);
+  await juntas(...all.map((/** @type {any} */ i) => () => desk.studyReviewGrade({id: i.id, result: 'bom'})));
+  const depois = await mesa.esperar(desk.studyReviewToday());
+  assert.deepEqual(depois.all.map((/** @type {any} */ i) => i.lastResult), ['bom', 'bom']);
+});
+
+test('duas notas juntas no PDF ficam as duas', async () => {
+  const {mesa, desk} = await abrir();
+  await mesa.esperar(desk.studyNotesRead());
+  mesa.segurar('casca_estudo_gravar');
+  const nota = (/** @type {string} */ note) => desk.studyNotesSave({mode: 'add', item: {kind: 'note', note, quote: '', ref: REF}});
+  const juntas = Promise.all([nota('primeira'), nota('segunda')]);
+  await mesa.assentar();
+  mesa.soltar('casca_estudo_gravar');
+  await mesa.esperar(juntas);
+  const {items} = await mesa.esperar(desk.studyNotesRead());
+  assert.deepEqual(items.map((/** @type {any} */ i) => i.note).sort(), ['primeira', 'segunda']);
 });

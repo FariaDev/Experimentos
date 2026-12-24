@@ -223,6 +223,20 @@ function criarMetodosEstudo(deps) {
     await invoke('casca_estudo_gravar', {nome, texto: `${JSON.stringify(valor, null, 1)}\n`});
   }
 
+  /** @type {Map<string, Promise<unknown>>} */
+  const filasDasLojas = new Map();
+  /**
+   * Ler, mudar e gravar uma loja, uma ação por vez. No host é síncrono; aqui há
+   * esperas no meio, e de duas ações juntas a segunda apagava a primeira.
+   * @template T @param {string} nome @param {() => Promise<T>} acao @returns {Promise<T>}
+   * @example naVezDaLoja('review.json', () => salvar(item))
+   */
+  function naVezDaLoja(nome, acao) {
+    const vez = (filasDasLojas.get(nome) || Promise.resolve()).then(acao);
+    filasDasLojas.set(nome, vez.catch(() => {}));
+    return vez;
+  }
+
   /* ---- anotações do leitor (a tinta): porta de annotations.cjs ---- */
 
   /* Getters preguiçosos: a fábrica também roda antes de os núcleos ESM
@@ -422,7 +436,8 @@ function criarMetodosEstudo(deps) {
     return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
-  async function studyNotesSave(payload = {}) {
+  function studyNotesSave(payload = {}) { return naVezDaLoja('pdf-notes.json', () => studyNotesSaveNaVez(payload)); }
+  async function studyNotesSaveNaVez(payload) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
@@ -471,7 +486,8 @@ function criarMetodosEstudo(deps) {
     return retorno;
   }
 
-  async function studyNotesUndo(token) {
+  function studyNotesUndo(token) { return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token)); }
+  async function studyNotesUndoNaVez(token) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'desfazer');
@@ -579,7 +595,8 @@ function criarMetodosEstudo(deps) {
 
   const mesmoItemReview = (a, b) => reviewCore.sameItem(itemCoreReview(a), itemCoreReview(b));
 
-  async function reviewSaveOp({courseId, mode, item, key} = {}) {
+  function reviewSaveOp(pedido = {}) { return naVezDaLoja('review.json', () => reviewSaveOpNaVez(pedido)); }
+  async function reviewSaveOpNaVez({courseId, mode, item, key}) {
     const atual = await lerItensReview(courseId);
     const source = normalizarItemReview(item);
     const target = normalizarItemReview(key) || source;
@@ -854,7 +871,8 @@ function criarMetodosEstudo(deps) {
      normaliza em memória, mas a loja só é regravada quando algum campo do
      checklist mudou, entrou item novo ou um ativo saiu — o boot com a
      agenda já sincronizada não toca no arquivo. */
-  async function sincronizarAgenda(courseId) {
+  function sincronizarAgenda(courseId) { return naVezDaLoja('review-schedule.json', () => sincronizarAgendaNaVez(courseId)); }
+  async function sincronizarAgendaNaVez(courseId) {
     const store = await lerAgendaStore();
     const key = chaveCurso(courseId);
     const at = agora();
@@ -989,7 +1007,8 @@ function criarMetodosEstudo(deps) {
     return candidatos[0] || '';
   }
 
-  async function studyReviewGrade(payload = {}) {
+  function studyReviewGrade(payload = {}) { return naVezDaLoja('review-schedule.json', () => studyReviewGradeNaVez(payload)); }
+  async function studyReviewGradeNaVez(payload) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     const tag = typeof payload.result === 'string' ? payload.result : '';
     const result = registroResultado(tag);
@@ -1031,7 +1050,8 @@ function criarMetodosEstudo(deps) {
     };
   }
 
-  async function studyReviewKind(payload = {}) {
+  function studyReviewKind(payload = {}) { return naVezDaLoja('review-schedule.json', () => studyReviewKindNaVez(payload)); }
+  async function studyReviewKindNaVez(payload) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     const tag = typeof payload.kind === 'string' ? payload.kind : '';
     if (!TAGS_KIND.includes(tag)) {
@@ -1744,7 +1764,8 @@ function criarMetodosEstudo(deps) {
   }
 
   /** A chave vem de quem começou a ação: a pessoa pode trocar de sessão enquanto o tutor responde. */
-  async function gravarRodada(registro, chave = chaveRodada()) {
+  function gravarRodada(registro, chave = chaveRodada()) { return naVezDaLoja('exam-rounds.json', () => gravarRodadaNaVez(registro, chave)); }
+  async function gravarRodadaNaVez(registro, chave) {
     const mapa = await lerMapaRodadas();
     mapa[chave] = registro;
     await gravarStore('exam-rounds.json', mapa);
