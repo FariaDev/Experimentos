@@ -183,6 +183,19 @@ test('se a conexão caiu no meio da troca, a entrega fica incerta', async () => 
   assert.equal(solto.P.busy, false);
 });
 
+test('abrir a janela solta não mexe na resposta em curso da conversa principal', async () => {
+  const {mesa, tela, soltar} = await mesaComLateral();
+  await mesa.esperar(tela.escrever('da principal'));
+  mesa.tutor.pedaco(mesa.tutor.ocupadas()[0]);
+  await mesa.assentar();
+  const nome = tela.S.conversa.split('/').at(-1);
+  const arquivos = () => [mesa.disco.conversas.get(nome), mesa.disco.conversas.get(`${nome}.turn`)];
+  const antes = arquivos();
+  const {abrir} = await soltar();
+  await abrir();
+  assert.deepEqual(arquivos(), antes);
+});
+
 test('idioma do tutor, busca na web e app do Conferir trocados na principal chegam à janela solta', async () => {
   const {mesa, principal, soltar} = await mesaComLateral();
   const {solto, abrir} = await soltar();

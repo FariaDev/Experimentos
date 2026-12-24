@@ -1146,7 +1146,7 @@ export function criarMetodosTutor(deps) {
     const substitui = doServidor.length > 0
       && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
-    if (substitui && (!aindaAtual || aindaAtual())) {
+    if (substitui && !sessoes.soLeitura && (!aindaAtual || aindaAtual())) {
       try {
         const atualizado = await atualizarConversaNativa(invoke, descricao.id, {
           messages: doServidor,

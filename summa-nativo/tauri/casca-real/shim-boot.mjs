@@ -794,7 +794,7 @@ let estadoEmMemoria = estadoSintetico();
    `conversations/opencode-<uuid>.json` + `session`/`courseStates` do estado
    (equivalente ao `desk.json`), como a fiel 1.5.3. */
 const sessoes = criarLojaDeSessoes({
-  invoke,
+  invoke, soLeitura: chamadoraEhLateral,
   dirCasca: () => String(configCasca?.dir || ''),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
