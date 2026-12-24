@@ -1,13 +1,43 @@
 // @ts-check
 import {foldSearch} from '../pdf/pdf-find.mjs';
 import {t} from '../ui-text.mjs';
+import {WAIT_MS} from '../palette-studies.mjs';
+import searchCore from '../generated/studysearch.core.js';
 
 /* Lista de sessões como a busca de comandos (pedido do Lucas, 2026-12-04): o
    título da sessão abre um painel no meio da janela, com um campo de busca em
    cima. Digitar filtra pelo título, pela prévia e pela data, sem acento; as
    setas andam pela lista e Enter abre. As linhas continuam montadas por
    `course-conversations.mjs#renderConversations`; aqui ficam só a busca, o
-   destaque e o teclado. */
+   destaque e o teclado.
+
+   O filtro responde na hora. Depois de uma espera, a mesma busca da ⌘K procura
+   no que foi dito nas sessões da matéria, e quem só bate ali entra abaixo, com
+   o trecho no lugar da prévia. */
+
+const MIN_QUERY = Number(searchCore.minQueryChars());
+/* O teto de achados do núcleo: a mesma conversa ocupa até três deles. */
+const LIMIT = Number(searchCore.maxLimit());
+
+/** @typedef {{id: string, fileName?: string, title?: string, snippet?: string}} Hit */
+/** @typedef {{search: (payload: {query: string, scope: {sources: string[], courses: string[]}, limit: number}) => Promise<{hits?: Hit[]}>,
+ *   open: (hit: Hit) => any, courseId: () => string, onError?: (error: unknown) => void, waitMs?: number}} SearchHost */
+
+/** @type {SearchHost|null} */
+let host = null;
+/** Melhor achado de cada conversa, pelo nome do arquivo dela. @type {Map<string, Hit>} */
+let hits = new Map();
+let found = '';
+let busy = false;
+let turn = 0;
+/** @type {ReturnType<typeof setTimeout>|undefined} */
+let timer;
+/** @type {WeakMap<HTMLElement, Hit>} */
+const saidIn = new WeakMap();
+
+/** @param {string} path @returns {string} */
+const fileOf = (path) => path.split(/[/\\]/).pop() || '';
+const closed = () => document.getElementById('conversations-pop')?.hidden === true;
 
 /** @returns {HTMLInputElement|null} */
 const field = () => /** @type {HTMLInputElement|null} */ (document.getElementById('conv-search'));
@@ -36,8 +66,8 @@ function marked(text, tokens) {
   return out;
 }
 
-/** @param {HTMLElement|null} active */
-function setActive(active) {
+/** @param {HTMLElement|null} active @param {boolean} [scroll] */
+function setActive(active, scroll = true) {
   const input = field();
   for (const row of rows()) {
     const on = row === active;
@@ -46,23 +76,68 @@ function setActive(active) {
   }
   if (active) {
     input?.setAttribute('aria-activedescendant', active.id);
-    active.scrollIntoView({block: 'nearest'});
+    if (scroll) active.scrollIntoView({block: 'nearest'});
   } else input?.removeAttribute('aria-activedescendant');
 }
 
-function filter() {
+/** O trecho vem com até 48 letras antes da palavra, e a linha só mostra uma:
+ * sem aparar o começo, o destaque ficaria de fora.
+ * @param {string} snippet @param {string[]} tokens @returns {string} */
+function around(snippet, tokens) {
+  const folded = foldSearch(snippet);
+  const spots = tokens.map((token) => folded.indexOf(token)).filter((at) => at >= 0);
+  const at = spots.length ? Math.min(...spots) : 0;
+  if (at <= 24) return snippet;
+  const space = snippet.lastIndexOf(' ', at - 12);
+  return `…${snippet.slice(space > 0 ? space + 1 : at - 12)}`;
+}
+
+/** @param {HTMLElement} row @returns {Hit|null} */
+function hitOf(row) {
+  const typed = (field()?.value || '').trim();
+  const hit = typed.length >= MIN_QUERY ? hits.get(fileOf(row.dataset.id || '')) : undefined;
+  if (!hit) return null;
+  /* Enquanto a resposta nova não chega, só fica o trecho que ainda contém o texto. */
+  return found === typed || foldSearch(`${hit.title || ''} ${hit.snippet || ''}`).includes(foldSearch(typed)) ? hit : null;
+}
+
+/** @param {boolean} [keep] mantém a linha marcada, se ela continuar à vista */
+function filter(keep = false) {
   const tokens = foldSearch(field()?.value || '').split(/\s+/).filter(Boolean);
-  /** @type {HTMLElement|null} */
-  let first = null;
-  for (const row of rows()) {
-    const hit = tokens.every((token) => foldSearch(row.dataset.search || '').includes(token));
-    row.hidden = !hit;
+  const before = rows();
+  const was = before.find((row) => row.classList.contains('active')) || null;
+  /** @type {HTMLElement[]} */
+  const titled = [];
+  /** @type {HTMLElement[]} */
+  const spoken = [];
+  /** @type {HTMLElement[]} */
+  const out = [];
+  for (const row of [...before].sort((a, b) => Number(a.dataset.order || 0) - Number(b.dataset.order || 0))) {
+    row.querySelector('[data-found]')?.remove();
+    saidIn.delete(row);
+    const match = tokens.every((token) => foldSearch(row.dataset.search || '').includes(token));
+    const hit = match ? null : hitOf(row);
+    row.hidden = !match && !hit;
     for (const part of row.querySelectorAll('[data-text]')) part.replaceChildren(...marked(/** @type {HTMLElement} */ (part).dataset.text || '', tokens));
-    if (hit && !first) first = row;
+    (match ? titled : hit ? spoken : out).push(row);
+    if (!hit) continue;
+    saidIn.set(row, hit);
+    let preview = /** @type {HTMLElement|null} */ (row.querySelector('.conv-preview'));
+    if (!preview) {
+      preview = document.createElement('span');
+      preview.className = 'conv-preview';
+      preview.dataset.found = '1';
+      row.append(preview);
+    }
+    preview.replaceChildren(...marked(around(String(hit.snippet || ''), tokens), tokens));
   }
   const list = document.getElementById('conv-list');
+  const ordered = [...titled, ...spoken, ...out];
+  if (list && ordered.some((row, index) => row !== before[index])) list.append(...ordered);
+  const first = titled[0] || spoken[0] || null;
   let none = /** @type {HTMLElement|null} */ (list?.querySelector('.conv-none') || null);
-  if (!first && rows().length && list) {
+  /* "Nenhuma" só depois que a busca no texto terminou. */
+  if (!first && !busy && before.length && list) {
     if (!none) {
       none = document.createElement('p');
       none.className = 'conv-empty conv-none';
@@ -71,7 +146,79 @@ function filter() {
     none.textContent = t('header.sessionsNone');
   } else none?.remove();
   /* Sem busca, a linha marcada é a sessão aberta; com busca, a primeira que bate. */
-  setActive(tokens.length ? first : (shown().find((row) => row.classList.contains('current')) || first));
+  const next = keep && was && !was.hidden ? was
+    : tokens.length ? first : (shown().find((row) => row.classList.contains('current')) || first);
+  /* Achado que chega depois não rola a lista debaixo de quem está lendo. */
+  setActive(next, !(keep && next === was));
+}
+
+function cancel() {
+  clearTimeout(timer);
+  turn++;
+  busy = false;
+}
+
+/** @param {number} mine @param {string} query @param {string} course */
+async function searchText(mine, query, course) {
+  if (!host || mine !== turn || closed()) return;
+  /** @type {Map<string, Hit>|null} */
+  let next = null;
+  try {
+    const result = await host.search({query, scope: {sources: ['conversa'], courses: [course]}, limit: LIMIT});
+    next = new Map();
+    /* Vêm do melhor para o pior. O achado no título (`:t`) só vale se a
+       conversa não tiver uma fala com o texto. */
+    for (const hit of result?.hits || []) {
+      const name = String(hit.fileName || '');
+      const held = next.get(name);
+      if (name && (!held || (held.id.endsWith(':t') && !hit.id.endsWith(':t')))) next.set(name, hit);
+    }
+  } catch (error) {
+    if (mine === turn) host.onError?.(error);
+  }
+  if (mine !== turn || closed() || host.courseId() !== course) return;
+  busy = false;
+  if (next) {
+    hits = next;
+    found = query;
+  }
+  filter(true);
+}
+
+function typed() {
+  cancel();
+  const query = (field()?.value || '').trim();
+  const course = host?.courseId() || '';
+  if (query.length < MIN_QUERY) hits = new Map();
+  else if (host && course) {
+    busy = true;
+    const mine = turn;
+    timer = setTimeout(() => searchText(mine, query, course), host.waitMs ?? WAIT_MS);
+  }
+  filter();
+}
+
+/**
+ * Liga a busca no texto das sessões ao host.
+ * @param {SearchHost} next
+ * @returns {void}
+ * @example connectSessionSearch({search: window.desk.studySearch, open, courseId: () => 'calc'});
+ */
+export function connectSessionSearch(next) {
+  host = next;
+}
+
+/**
+ * Para a linha achada pelo que foi dito: quem abre a sessão no ponto da fala.
+ * `null` nas outras, que abrem a sessão como sempre.
+ * @param {HTMLElement} row
+ * @returns {(() => any)|null}
+ * @example await (foundSpeech(row) || (() => openConversation(id)))();
+ */
+export function foundSpeech(row) {
+  const hit = saidIn.get(row);
+  const opener = host;
+  return hit && opener ? () => opener.open(hit) : null;
 }
 
 /** @param {number} step */
@@ -92,7 +239,10 @@ export function resetSessionSearch() {
   const input = field();
   if (!input) return;
   input.value = '';
+  cancel();
+  hits = new Map();
   rows().forEach((row, index) => {
+    row.dataset.order = String(index);
     if (!row.id) row.id = `conv-row-${index + 1}`;
     row.setAttribute('role', 'option');
   });
@@ -109,7 +259,7 @@ export function initSessionSwitcher() {
   const input = field();
   if (!input || input.dataset.wired) return;
   input.dataset.wired = '1';
-  input.addEventListener('input', filter);
+  input.addEventListener('input', typed);
   input.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     if (event.key === 'ArrowDown') {event.preventDefault(); move(1);}

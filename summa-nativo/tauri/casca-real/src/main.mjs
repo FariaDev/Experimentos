@@ -11,6 +11,7 @@ import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
+import {connectSessionSearch} from './tutor/session-switcher.mjs';
 import {mountPdfNotesBoot,openPdfNotes} from './pdf/pdf-notes-loader.mjs';
 import {mountBackupPanelBoot} from './backup-panel-loader.mjs';
 import {mountFreeStudyBoot,openTutorPdfDialog} from './study/free-study-loader.mjs';
@@ -652,6 +653,13 @@ const paletteStudies=createPaletteStudies({
  courses:()=>getTabsCourses().filter(course=>course?.id&&course.id!=='mesa-free').map(course=>({id:course.id,name:String(course.name||course.id)})),
  currentCourseId:()=>String(S.currentCourseId||''),
  blocked:()=>S.busy||S.connecting||S.switching?t('palette.reason.busy'):'',
+});
+/* A lista de sessões acha pelo texto com a mesma busca da ⌘K e abre pelo mesmo caminho. */
+connectSessionSearch({
+ search:payload=>window.desk.studySearch(payload),
+ open:hit=>openStudyResult(null,hit).catch(error=>toast(error.message)),
+ courseId:()=>String(S.currentCourseId||''),
+ onError:error=>{window.desk.logError?.(`conversations search: ${error?.message||error}`)?.catch?.(()=>{});},
 });
 const paletteOptions={actions:paletteAvailableActions,studies:paletteStudies,canOpen:()=>!document.querySelector('dialog[open]'),onError:error=>{if(error?.message)toast(error.message);}};
 const {open:openPalette,close:closePalette}=mountPalette({loader:createPaletteLoader({options:paletteOptions}),window,document,toast});

@@ -8,6 +8,7 @@ import {setResumeRecord} from './resume.mjs';
 import {t,text as translate,formatDate} from './ui-text.mjs';
 import {shortModelName} from './model-picker.mjs';
 import {closeTutorPops} from './tutor/tutor-header.mjs';
+import {foundSpeech} from './tutor/session-switcher.mjs';
 import {sessionEngine} from './engine-facts.mjs';
 import {createSessionSwitch,leftBehind} from './session-switch.mjs';
 import {displayUserText} from '../text.mjs';
@@ -196,7 +197,7 @@ async function renderConversations(){
    button.append(preview);
   }
   button.dataset.search=[entry.title,String(item.title||''),previewText,meta.textContent].join(' ');
-  button.addEventListener('click',async()=>{closeTutorPops({restoreFocus:true});await openConversation(entry.id);});
+  button.addEventListener('click',async()=>{const speech=foundSpeech(button);closeTutorPops({restoreFocus:true});await (speech?speech():openConversation(entry.id));});
   list.append(button);
  }
 }

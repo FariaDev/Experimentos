@@ -313,6 +313,9 @@
    "key-hints.mjs",
    "tab-drag.mjs",
    "generated/sidedrop.core.js"
+  ],
+  "Busca no texto pela lista de sessões": [
+   "tutor/session-switcher.mjs"
   ]
  }
 }

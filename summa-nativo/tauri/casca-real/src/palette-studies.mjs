@@ -12,7 +12,7 @@ import {foldSearch} from './pdf/pdf-find.mjs';
 
 const MIN_QUERY = Number(searchCore.minQueryChars());
 const MAX_HITS = Number(searchCore.maxHits());
-const WAIT_MS = 180;
+export const WAIT_MS = 180;
 /** @type {Record<string, string>} */
 const SECTION_OF = {conversa: 'sessions', lateral: 'sessions', livre: 'sessions', caderno: 'notes', nota: 'notes', materia: 'pdfs', pdf: 'pdfs'};
 const STUDY_SOURCES = Object.keys(SECTION_OF).filter((source) => source !== 'pdf');
