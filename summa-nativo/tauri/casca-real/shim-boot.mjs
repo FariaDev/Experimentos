@@ -2290,7 +2290,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   }),
   resolverCursoSalvar: async () => {
     await metodosConfig.carregarConfig().catch(() => null);
-    const id = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '');
+    /* Antes da primeira troca de matéria o `activeCourseId` ainda é o sintético:
+       vale a matéria que está na tela. */
+    const {id} = cursoAtualB7();
     if (!id || id === ID_LIVRE) return null;
     /* `free-host.cjs:84`: `courses().find(c=>c.id===courseId())` sobre o
        `live.courses` mesclado (inclui a matéria descoberta no cofre). */

@@ -90,3 +90,12 @@ test('duas mudanças juntas nas opções do backup ficam as duas', async () => {
   await juntas('casca_copia_config_gravar', () => desk.backupConfig({keep: 5}), () => desk.backupConfig({intervalHours: 12}));
   assert.deepEqual(config, {keep: 5, intervalHours: 12});
 });
+
+const GERADO = () => ({ok: true, pdfBase64: Buffer.from('%PDF-1.7 aula').toString('base64'), modelo: 'livre', opcoes: null});
+
+test('a primeira matéria, antes de qualquer troca, guarda o PDF do tutor', async () => {
+  const {mesa, desk} = await abrir();
+  mesa.extras.casca_material_gerar_pdf = GERADO;
+  const {material} = await mesa.esperar(desk.courseSaveMaterial({title: 'Aula', markdown: '# Aula'}));
+  assert.equal(material.path, '/iso/cursos/calculo/Materiais da Mesa/Aula.pdf');
+});
