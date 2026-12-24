@@ -1648,6 +1648,8 @@ Para o Lucas levar à Summa; no porte o comportamento fiel vale já.
   sugerida lá: dividir por `/[\s,]+/` com trim (era o que a B.4 fazia
   no porte antes da regra de paridade). Não perde snapshot; o quadro
   "limpo" do tutor pode ficar com os objetos antigos, igual à 1.5.3.
+  Corrigido no porte em 24/12 (`public/ggb.html`), por quebra de linha
+  ou vírgula; a 1.5.3 segue como estava.
 
 - **Fixture PNG corrompida dos roteiros de captura**: o PNG
   sintético usado nos cenários de captura tinha CRC inválido no

@@ -49,6 +49,9 @@ fn prazo_do_pedido(kind: &str) -> Duration {
         "review-proposal" => PRAZO_REVISAO,
         "pdf-create" => PRAZO_MATERIAL,
         "activity-preview" | "figure-inspect" | "piece-inspect" => PRAZO_IMAGEM,
+        /* A janela dá 25 s para o applet carregar (`GGB_PRAZO_CARGA_MS`); com 15 s
+           aqui o tutor ouvia "não respondeu" antes do erro certo dela. */
+        "geogebra-run" | "geogebra-state" | "geogebra-shot" => PRAZO_IMAGEM,
         _ => PRAZO_RESPOSTA,
     }
 }
@@ -339,7 +342,7 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 if std::time::Instant::now() >= limite {
                     let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-                    responder_http(fluxo, 504, &serde_json::json!({"error": "a casca não respondeu à ponte mesa a tempo"}));
+                    responder_http(fluxo, 504, &serde_json::json!({"error": "O Summa não respondeu a tempo. Tente de novo."}));
                     return;
                 }
                 match fluxo.peek(&mut buf) {
@@ -398,6 +401,7 @@ mod test_mesa {
         assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("piece-inspect"), Duration::from_secs(35));
+        assert_eq!(prazo_do_pedido("geogebra-run"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("card"), Duration::from_secs(15));
     }
 

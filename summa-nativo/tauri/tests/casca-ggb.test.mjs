@@ -149,20 +149,25 @@ test('ponte: pronto e quase-saindo avisam o pai uma vez por evento', async () =>
 });
 
 const CEM_NOMES = Array.from({length: 100}, (_, i) => `P${i}`);
-test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel ao host 1.5.3)', async () => {
+test('ponte real do ggb.html: resumo e limpar separam os nomes da Suíte atual e da antiga', async () => {
   const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'ggb.html'), 'utf8');
   const inicio = html.indexOf('/* Ponte B.4');
   const fim = html.indexOf('</script>', inicio);
   assert.ok(inicio > 0 && fim > inicio, 'o bloco da ponte existe no ggb.html');
   const bloco = html.slice(html.lastIndexOf('<script>', inicio) + '<script>'.length, fim);
-  for (const [referrer, origemPai] of [
-    ['tauri://localhost/casca.html', 'tauri://localhost'],
-    ['http://tauri.localhost/casca.html', 'http://tauri.localhost'],
-  ]) for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf', CEM_NOMES.join('\n')]) {
+  /* O WebKit (Mac e Linux) manda o referrer vazio entre esquemas próprios e só
+     informa o pai em `ancestorOrigins`; o Windows manda os dois. */
+  for (const [referrer, pais, origemPai] of /** @type {Array<[string, string[] | undefined, string]>} */ ([
+    ['', ['tauri://localhost'], 'tauri://localhost'],
+    ['http://tauri.localhost/casca.html', ['http://tauri.localhost'], 'http://tauri.localhost'],
+    ['tauri://localhost/casca.html', undefined, 'tauri://localhost'],
+  ])) for (const nomes of ['A,B,f', 'A B f', 'A\nB\nf', CEM_NOMES.join('\n')]) {
     /** @type {Array<(ev: any) => void>} */
     const ouvintes = [];
     /** @type {any[]} */
     const postadas = [];
+    /** @type {string[]} */
+    const apagados = [];
     const janelaFalsa = {
       __ggbReady: true,
       ggbApplet: {
@@ -170,6 +175,7 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
         getCommandString: () => '',
         getDefinitionString: () => '',
         getValueString: () => '',
+        deleteObject: (/** @type {string} */ nome) => apagados.push(nome),
       },
       addEventListener: (/** @type {string} */ _tipo, /** @type {(ev: any) => void} */ fn) => ouvintes.push(fn),
       parent: {postMessage: (/** @type {any} */ msg) => postadas.push(msg)},
@@ -177,6 +183,7 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
     const contexto = vm.createContext({
       window: janelaFalsa,
       document: {referrer},
+      location: {href: 'mesa-ggb://app/ggb.html', ancestorOrigins: pais},
       URL, setInterval, clearInterval, setTimeout, clearTimeout,
     });
     vm.runInContext(bloco, contexto);
@@ -189,11 +196,11 @@ test('ponte real do ggb.html: resumo separa nomes só por quebra de linha (fiel 
     assert.equal(postadas.some((m) => m.id === 'pedido-de-origem-errada'), false, 'mesma janela com origem errada é ignorada');
     const resposta = postadas.find((m) => m.id === 'pedido-1');
     assert.equal(resposta?.ok, true, `resumo responde para nomes=${JSON.stringify(nomes)}`);
-    // Fiel ao geogebra-host.cjs da 1.5.3: split('\n') — "A,B,f" e "A B f"
-    // contam 1 objeto; só "A\nB\nf" conta 3 (paridade, defeito herdado).
-    const todos = nomes.split('\n'), esperado = todos.slice(0, 80);
+    const todos = nomes.split(/[\n,]/), esperado = todos.slice(0, 80);
     assert.equal(resposta?.resultado?.count, todos.length, `contagem para ${JSON.stringify(nomes)}`);
-    assert.equal(JSON.stringify(resposta?.resultado?.objects?.map((/** @type {any} */ o) => o.name)), JSON.stringify(esperado), 'objetos pelo split fiel (outro realm do vm)');
+    assert.equal(JSON.stringify(resposta?.resultado?.objects?.map((/** @type {any} */ o) => o.name)), JSON.stringify(esperado), 'um objeto por nome (outro realm do vm)');
+    ouvintes.forEach((ouvir) => ouvir({data: {origem: 'summa-ggb-pai', id: 'limpar-1', comando: 'limpar'}, origin: origemPai, source: janelaFalsa.parent}));
+    assert.deepEqual(apagados, todos, 'limpar apaga cada objeto');
   }
 });
 

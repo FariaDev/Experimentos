@@ -34,8 +34,10 @@
     const GGB_REDE_PROTOCOLOS=new Set(['http:','https:','ws:','wss:','ftp:']);
     /* `URL.origin` é `null` para esquema customizado no JS, mas a origem real
        serializada pelo webview carrega esquema+autoridade. O alvo do
-       postMessage sai do referrer do documento que embutiu esta página;
-       sem referrer legível a ponte não posta — nunca cai para `*`. */
+       postMessage é a origem do pai que o próprio webview informa
+       (`ancestorOrigins`): o WebKit do Mac e do Linux manda `referrer` vazio
+       entre esquemas próprios, e a página ficava muda (24/12). O referrer
+       fica de reserva; sem nenhum dos dois a ponte não posta — nunca `*`. */
     function ggbOrigemDeUrlTexto(texto){
       try{
         const u=new URL(String(texto));
@@ -44,7 +46,10 @@
         return achado?achado[1].toLowerCase()+'://'+achado[2].toLowerCase():'';
       }catch(e){return '';}
     }
-    function ggbOrigemDoPai(){return ggbOrigemDeUrlTexto((typeof document!=='undefined'&&document.referrer)||'');}
+    function ggbOrigemDoPai(){
+      const pais=typeof location!=='undefined'?location.ancestorOrigins:null;
+      return ggbOrigemDeUrlTexto(pais&&pais[0])||ggbOrigemDeUrlTexto((typeof document!=='undefined'&&document.referrer)||'');
+    }
     function ggbOrigemPropria(u){
       const host=String(u.hostname||'').toLowerCase();
       if(u.username||u.password||u.port)return false;
@@ -185,21 +190,25 @@
    ggb.html da Summa sem alteração; esta ponte só acrescenta o canal. */
 (function () {
   var ORIGEM_PAGINA = 'summa-ggb';
-  /* Origem-alvo explícita para o pai: a do documento que embutiu esta
-     página (referrer), inclusive quando `URL.origin` devolve `null` para o
-     esquema customizado. Sem referrer legível a mensagem não sai: `*` aqui
-     entregaria comandos e snapshots do quadro para qualquer origem. */
-  var ORIGEM_DO_PAI = (function () {
-    /* Este bloco também é exercido isolado em VM; por isso carrega a sua
-       cópia mínima da serialização em vez de depender do script principal. */
+  /* Origem-alvo explícita para o pai: a que o webview informa em
+     `ancestorOrigins` (o referrer vem vazio no WebKit entre esquemas
+     próprios, e fica de reserva), inclusive quando `URL.origin` devolve
+     `null` para o esquema customizado. Sem origem legível a mensagem não
+     sai: `*` aqui entregaria comandos e snapshots do quadro para qualquer
+     origem. */
+  /* Este bloco também é exercido isolado em VM; por isso carrega a sua
+     cópia mínima da serialização em vez de depender do script principal. */
+  function origemDeTexto(texto) {
     try {
-      var ref = (typeof document !== 'undefined' && document.referrer) || '';
-      var u = new URL(String(ref));
+      var u = new URL(String(texto));
       if (u.origin && u.origin !== 'null') return u.origin;
       var achado = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#]+)/i.exec(u.href);
       return achado ? achado[1].toLowerCase() + '://' + achado[2].toLowerCase() : '';
     } catch (erro) { return ''; }
-  })();
+  }
+  var PAIS = typeof location !== 'undefined' && location ? location.ancestorOrigins : null;
+  var ORIGEM_DO_PAI = origemDeTexto(PAIS && PAIS[0])
+    || origemDeTexto((typeof document !== 'undefined' && document.referrer) || '');
   function postar(mensagem) {
     if (!ORIGEM_DO_PAI) return;
     window.parent.postMessage(Object.assign({origem: ORIGEM_PAGINA}, mensagem), ORIGEM_DO_PAI);
@@ -214,12 +223,11 @@
   /* Resumo do quadro como o ggbSummary do host Electron: nomes com comando,
      definição e valor, até 80 objetos. */
   function nomesDosObjetos(applet) {
-    /* Separador fiel ao host da 1.5.3 (`geogebra-host.cjs`): só quebra
-       de linha, com trim. A Suíte atual devolve "A,B,f" (vírgula), que
-       assim conta 1 objeto — defeito herdado da 1.5.3, repetido por
-       paridade (regra do Duet: defeito visível se repete; correção
-       registrada em fase-1/PARIDADE.md, "Correções para depois"). */
-    return String(applet.getAllObjectNames() || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    /* A Suíte atual devolve uma lista ("A,B,f" como texto) e a antiga separa
+       por quebra de linha. A 1.5.3 só conhecia a segunda: o tutor recebia um
+       objeto "A,B,f" sem valor, e limpar o quadro não apagava nada. Nome de
+       objeto do GeoGebra não leva vírgula. */
+    return String(applet.getAllObjectNames() || '').split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
   }
   function resumo() {
     var applet = api();
@@ -301,7 +309,7 @@
     if (evento.source !== window.parent) return;
     /* `source` sozinho não basta: o mesmo contentWindow continua o mesmo se
        o documento navegar. A origem precisa ser exatamente a do pai real
-       desta plataforma (derivada do referrer, nunca uma literal de macOS). */
+       desta plataforma (informada pelo webview, nunca uma literal de macOS). */
     if (!ORIGEM_DO_PAI || evento.origin !== ORIGEM_DO_PAI) return;
     var dados = evento.data;
     if (!dados || dados.origem !== 'summa-ggb-pai' || typeof dados.id !== 'string') return;
