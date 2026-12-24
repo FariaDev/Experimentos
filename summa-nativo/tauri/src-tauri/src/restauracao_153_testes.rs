@@ -316,3 +316,64 @@ fn backup_do_porte_volta_byte_a_byte() {
     esperado.insert(externo.to_string(), cenario.texto_do_arquivo(externo));
     assert_eq!(retrato(&runtime), esperado);
 }
+
+/* ---- A mesma pasta de backup guarda versões da 1.5.3 e da nova ---- */
+
+/// Mesmo id nas duas pastas: a prévia e a restauração seguem a versão
+/// escolhida, inclusive depois de uma queda no meio.
+#[test]
+fn restaura_a_versao_escolhida_quando_o_id_existe_nas_duas_pastas() {
+    let raiz = tempfile::tempdir().unwrap();
+    let runtime = raiz.path().join("runtime");
+    let destino = raiz.path().join("backups");
+    let id = "snap-20260105T000000000Z-abc153";
+    let antiga = format!("snapshots/{id}");
+    gravar(&runtime, "nota.txt", "viva");
+    gravar(&runtime, "mesa-backup.json", &json!({"destination": destino.to_string_lossy()}).to_string());
+    crate::copiacria::criar_backup_host(
+        &runtime, id.to_string(), "2026-01-05T00:00:00.000Z".to_string(), "manual".to_string(),
+        String::new(), "include".to_string(), Vec::new(),
+    )
+    .unwrap();
+    let texto = "da 1.5.3";
+    let pasta = destino.join("snapshots").join(id);
+    gravar(&pasta, "data/nota.txt", texto);
+    gravar(&pasta, "manifest.json", &json!({
+        "format": 1, "id": id, "created": "2026-01-05T00:00:00.000Z", "deskVersion": "1.5.3",
+        "host": {"node": "22.0.0"}, "runtime": {"path": "/sintetico/runtime"}, "materials": [],
+        "counts": {"entries": 1, "bytes": texto.len()}, "policy": {"binaries": "include"},
+        "entries": [{"path": "nota.txt", "kind": "live", "bytes": texto.len(), "sha256": sha256(texto)}],
+    }).to_string());
+
+    let nota = || fs::read_to_string(runtime.join("nota.txt")).unwrap();
+    let preparar = |referencia: &str, plano: &str| {
+        let feito = preparar_restauracao_host(&runtime, &destino, referencia, plano).unwrap();
+        esquecer_plano_host(plano);
+        assert_eq!(feito["snapshotId"], json!(referencia));
+        ler_plano(&runtime, plano).unwrap().0
+    };
+    for (referencia, plano, esperado) in [
+        (antiga.as_str(), "plan-1700000000001-abc153", "da 1.5.3"),
+        (id, "plan-1700000000002-abc153", "viva"),
+    ] {
+        gravar(&runtime, "nota.txt", "depois do backup");
+        let preparado = preparar(referencia, plano);
+        aplicar_internos(&runtime, &preparado, plano, "auto", false).unwrap();
+        assert_eq!(nota(), esperado, "{referencia}");
+        let guardada = pre_dir(&runtime, plano).join("nota.txt");
+        assert_eq!(fs::read_to_string(guardada).unwrap(), "depois do backup", "cópia de antes de restaurar");
+    }
+
+    gravar(&runtime, "nota.txt", "antes da queda");
+    let plano = "plan-1700000000003-abc153";
+    preparar(&antiga, plano);
+    gravar(&pre_dir(&runtime, plano), "nota.txt", "antes da queda");
+    gravar(&runtime, "nota.txt", texto);
+    let diario = json!({"planId": plano, "snapshotId": antiga, "finished": false,
+        "replaced": [{"path": "nota.txt"}], "created": []});
+    fs::write(diario_arquivo(&runtime, plano), diario.to_string()).unwrap();
+    let guardadas = retrato(&destino);
+    assert_eq!(recuperar_no_boot(&runtime), Ok(1));
+    assert_eq!(nota(), "antes da queda");
+    assert_eq!(retrato(&destino), guardadas, "a queda não mexe em nenhuma das versões");
+}

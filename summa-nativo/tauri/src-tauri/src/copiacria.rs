@@ -410,6 +410,7 @@ pub(crate) fn criar_backup_host(
     assert_destino_fora_runtime(runtime_real, &destino_caminho)?;
     let cursos = cursos_do_host(runtime_real);
     let raiz_versoes = snapshots_root(&destino_caminho);
+    assert_destino_fora_runtime(runtime_real, &raiz_versoes)?;
     let dir_final = raiz_versoes.join(&versao_id);
     if dir_final.exists() {
         return Err(format!(

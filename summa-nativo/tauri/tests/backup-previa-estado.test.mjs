@@ -71,13 +71,13 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
     assert.equal(porte.estado.mesaBackup.destination, '<destino:backup-destino>');
     assert.match(String(fiel.estado.mesaBackup.destinoConteudo), /^[0-9a-f]{64}$/);
     assert.equal(fiel.estado.mesaBackup.destinoConteudo, porte.estado.mesaBackup.destinoConteudo);
-    for (const [lado, montado, destino] of [['fiel', fiel, destinoFiel], ['porte', porte, destinoPorte]]) {
+    for (const [lado, montado, destino, guarda] of [['fiel', fiel, destinoFiel, destinoFiel], ['porte', porte, destinoPorte, path.join(destinoPorte, 'Summa Nativo')]]) {
       assert.equal(conferirEstadoTravado({nome: 'caderno-vazio', lado, raiz: montado.raiz, hashDeclarado: fiel.hash}).ok, true, `${lado}: confere`);
       const config = ler(path.join(montado.raiz, 'mesa-backup.json'));
       assert.equal(config.destination, destino, `${lado}: mesa-backup.json aponta o destino`);
       assert.equal(path.relative(montado.raiz, destino).startsWith('..'), true, `${lado}: destino fora do runtime`);
-      assert.deepEqual(readdirSync(path.join(destino, 'snapshots')).sort(), [SNAP_ANTIGA, SNAP_RECENTE], `${lado}: snapshots`);
-      const ledger = ler(path.join(destino, 'ledger.json'));
+      assert.deepEqual(readdirSync(path.join(guarda, 'snapshots')).sort(), [SNAP_ANTIGA, SNAP_RECENTE], `${lado}: snapshots`);
+      const ledger = ler(path.join(guarda, 'ledger.json'));
       assert.equal(ledger.lastSnapshotId, SNAP_RECENTE);
       assert.equal(ledger.lastBackupAt, '2026-12-14T14:59:00.000Z');
       assert.equal(ledger.lastError, '');
@@ -89,7 +89,7 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
         [SNAP_RECENTE, ENTRADAS_RECENTE, 'manual', '2026-12-14T14:59:00.000Z'],
         [SNAP_ANTIGA, ENTRADAS_ANTIGA, 'auto', '2026-12-13T12:00:00.000Z'],
       ]) {
-        const dir = path.join(destino, 'snapshots', id);
+        const dir = path.join(guarda, 'snapshots', id);
         assert.equal(statSync(dir).isDirectory(), true, `${lado}: snapshot ${id}`);
         const manifesto = ler(path.join(dir, 'manifest.json'));
         assert.equal(manifesto.format, 1);
@@ -129,7 +129,7 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
         assert.deepEqual(ler(path.join(dir, 'excluded.json')), {excluded: [], warnings: []});
         assert.equal(REAIS.exec(readFileSync(path.join(dir, 'manifest.json'), 'utf8')), null, `${lado}: manifesto sem dado real`);
       }
-      const recente = ler(path.join(destino, 'snapshots', SNAP_RECENTE, 'manifest.json'));
+      const recente = ler(path.join(guarda, 'snapshots', SNAP_RECENTE, 'manifest.json'));
       const existentes = recente.entries.filter((entrada) => existsSync(path.join(montado.raiz, ...entrada.path.split('/')))).map((entrada) => entrada.path);
       const novos = recente.entries.filter((entrada) => !existsSync(path.join(montado.raiz, ...entrada.path.split('/')))).map((entrada) => entrada.path);
       assert.deepEqual(existentes, ['config.json', 'mesa-backup.json'], `${lado}: substituidos da previa`);

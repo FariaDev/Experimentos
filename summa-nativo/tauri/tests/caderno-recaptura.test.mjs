@@ -173,7 +173,7 @@ test('semente backupPrevia: material stale no snapshot recente, referencia para 
     const porte = montarEstadoTravado('caderno-vazio', {backupPrevia: true, destinoBackup: destinoPorte, lado: 'porte', raiz: path.join(base, 'runtime-porte'), tema: 'claro', instanteMs: INSTANTE_CONGELADO_MS});
     conferirPar('backup-previa', 'caderno-vazio', fiel, porte);
     assert.equal(fiel.estado.mesaBackup.destinoConteudo, porte.estado.mesaBackup.destinoConteudo, 'destino identico nos dois lados');
-    for (const [lado, montado, destino] of [['fiel', fiel, destinoFiel], ['porte', porte, destinoPorte]]) {
+    for (const [lado, montado, destino] of [['fiel', fiel, destinoFiel], ['porte', porte, path.join(destinoPorte, 'Summa Nativo')]]) {
       const dir = path.join(destino, 'snapshots', recente.id);
       const manifesto = lerJson(path.join(dir, 'manifest.json'));
       assert.equal(manifesto.materials.length, 1, `${lado}: manifesto sem grupo de material`);

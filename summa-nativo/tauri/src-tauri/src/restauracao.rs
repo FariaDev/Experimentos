@@ -5,7 +5,7 @@
 
 use crate::copia::{
     assert_runtime_eh_casca, caminho_absoluto_texto, conferir_versao, dir_versao, eh_id_plano,
-    eh_id_versao, gravar_atomico, ler_json_tolerante, ler_manifesto, runtime_exclusion,
+    gravar_atomico, ler_json_tolerante, ler_manifesto, runtime_exclusion,
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -1226,9 +1226,6 @@ pub async fn casca_copia_preparar(
 
 fn preparar_comando(runtime: String, versao_id: String, plan_id: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    if !eh_id_versao(&versao_id) {
-        return Err(format!("versão inválida: {versao_id}"));
-    }
     let plan_id = assert_plan_id(&plan_id)?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
     // B1: a prévia lê sempre o destino guardado em mesa-backup.json; um
@@ -1249,12 +1246,10 @@ fn preparar_restauracao_host(
     plan_id: &str,
 ) -> Result<Value, String> {
     let plan_id = assert_plan_id(plan_id)?;
-    if !eh_id_versao(versao_id) {
-        return Err(format!("versão inválida: {versao_id}"));
-    }
+    let dir = dir_versao(destino_caminho, versao_id)?;
     let geracao = reservar_plano_host(&plan_id)?;
     let _trava = crate::copia::trava_backup();
-    match preparar_restauracao_apos_reserva(runtime_real, destino_caminho, versao_id, &plan_id) {
+    match preparar_restauracao_apos_reserva(runtime_real, &dir, versao_id, &plan_id) {
         Ok(plano) => {
             let fingerprint = fingerprint_plano(&plano);
             definir_fingerprint_plano_host(&plan_id, geracao, fingerprint);
@@ -1270,19 +1265,18 @@ fn preparar_restauracao_host(
 
 fn preparar_restauracao_apos_reserva(
     runtime_real: &Path,
-    destino_caminho: &Path,
+    dir: &Path,
     versao_id: &str,
     plan_id: &str,
 ) -> Result<Value, String> {
-    let dir = dir_versao(destino_caminho, versao_id)?;
     if !dir.exists() {
         return Err(format!("versão não encontrada: {versao_id}"));
     }
-    let relatorio = conferir_versao(&dir);
+    let relatorio = conferir_versao(dir);
     if !relatorio.okay {
         return Err(format!("versão inválida: {}", relatorio.erros.join("; ")));
     }
-    let manifesto = match ler_manifesto(&dir) {
+    let manifesto = match ler_manifesto(dir) {
         Some(m) => m,
         None => return Err(format!("versão sem manifesto legível: {versao_id}")),
     };
@@ -1292,7 +1286,7 @@ fn preparar_restauracao_apos_reserva(
         .map_err(|e| format!("falha ao preparar a restauração: {e}"))?;
     preparar_internos(
         runtime_real,
-        &dir,
+        dir,
         &manifesto,
         &staging,
         plan_id,
@@ -1336,13 +1330,8 @@ fn preparar_internos(
     let mut externos: Vec<String> = Vec::new();
     let mut pulados: Vec<String> = Vec::new();
     let mut bytes: u64 = 0;
-    /* A 1.5.3 grava a versão do Node em `host.node`; o porte grava vazio. O
-       backup dela entra no layout do porte, o do porte fica como está. */
-    let da_153 = manifesto
-        .get("host")
-        .and_then(|h| h.get("node"))
-        .and_then(Value::as_str)
-        .is_some_and(|n| !n.is_empty());
+    /* O backup da 1.5.3 entra no layout do porte, o do porte fica como está. */
+    let da_153 = crate::copia::manifesto_da_153(manifesto);
     let destino_de = |rel: &str| -> String {
         if da_153 {
             crate::migracao_coleta::mapear_relativo_runtime(Path::new(rel))
