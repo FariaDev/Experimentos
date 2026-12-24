@@ -67,7 +67,7 @@ test('F6a contrato: livre-materiais.mjs usa plano.token e materiais sem path', (
   const fonte = ler('casca-real/livre-materiais.mjs');
   assert.ok(!fonte.includes('tokenPromocao'), 'livre-materiais não gera token');
   assert.ok(fonte.includes('const token = String(plano.token);'), 'token vem do plano do host');
-  const inicio = fonte.indexOf('materiais: tituloAtual.materials.map(');
+  const inicio = fonte.indexOf('materiais: registro.materials.map(');
   assert.ok(inicio >= 0, 'bloco de materiais do preparo presente');
   const fim = fonte.indexOf('})),', inicio);
   assert.ok(fim > inicio, 'fechamento do map de materiais');

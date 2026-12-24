@@ -1361,7 +1361,7 @@ test('F6b lifecycle: se o palco não sai na falha da gravação, o plano fica pa
   const cena = montarD2D3({
     sobrescreverDepsSessoes: {gravarEstado: async () => {
       gravacoes += 1;
-      if (gravacoes === 2) throw new Error('disco cheio');
+      if (gravacoes === 1) throw new Error('disco cheio');
     }},
     sobrescreverDeps: {desfazerPromocaoDisco: async () => { throw new Error('palco preso'); }},
   });
