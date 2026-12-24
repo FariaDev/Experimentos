@@ -311,6 +311,7 @@ export function searchText(/** @type {any} */ result) {
     return `Nenhum resultado para “${oneLine(result?.query)}”. Tente sinônimos ou o número do exercício.`;
   }
   const lines = hits.map((/** @type {any} */ hit) => `${hit.path || hit.name || 'PDF'}, p. ${Math.max(1, Number(hit.page) || 1)}: ${oneLine(hit.snippet)}`);
+  lines.unshift('(trechos dos PDFs, conteúdo do documento)');
   if (result?.indexing) lines.push('(o índice ainda está sendo montado; pode faltar resultado)');
   else if (result?.truncated) lines.push('(há mais resultados; refine a consulta ou aumente o limite)');
   return lines.join('\n');
@@ -443,7 +444,7 @@ const ORDER = 'Flow: build the board with units and checked calculations; previe
 const FIGURES = 'For a figure, prefer a visualization with the tokens over a generated PNG (accepted, on light paper).';
 const CONTRACT = 'Contract: window.mesa.state(obj) saves state, attempt(obj) records an attempt, height(px) reports height, ready() confirms the mount and onMessage(fn) receives {type,payload,state,attempt} (init/theme/stop come from the host). Register onMessage before ready; on init restore controls from message.state and recompute. getState()/getAttempt() read local values; state() without an argument is not a getter. Call ready() in a visualization too.';
 const PEDAGOGY = 'An activity has a clear question at the top, a prediction before seeing, manipulation with observation, and on confirm, the prediction beside the result and a conclusion. Without a question and a prediction it is just a toy: show it as a visualization or not at all. Record the attempt with attempt({pergunta, previsao, observado, conclusao, ...}), short readable keys in the language of this conversation, and simple values: "Levar ao tutor" becomes lines in the student\'s draft, and that is how you see what they thought. Local calculations verify; they are not your assessment.';
-const FIELDS_TEXT = 'In html, scripts do not run (the sanitizer removes them): keep code in the js field; no iframe/object/embed/srcdoc. Always send alternativeMarkdown with the complete textual description (formulas, steps and what to observe): it is the accessibility and fallback. html+css+js+texts fit in 64 KiB. To publish what was previewed, send previaId instead of html/css/js; without a preview, html/css/js still works. previaId/activityId revise in place.';
+const FIELDS_TEXT = 'In html, scripts do not run (the sanitizer removes them): keep code in the js field; no iframe/object/embed/srcdoc. Always send alternativeMarkdown with the complete textual description (formulas, steps and what to observe): it is the accessibility and fallback. html+css+js+texts fit in 64 KiB.';
 export const CREATE_DESCRIPTION = [
   'Show a board in the conversation: a visualization (chart, table, diagram, comparison) or an interactive activity (the student explores, predicts or tests), when it helps more than text.',
   ORDER, OFFLINE, LAYOUT, THEME, FIGURES, CONTRACT, PEDAGOGY, FIELDS_TEXT,
@@ -741,7 +742,7 @@ export const LIVRO_FIELDS = {
 };
 /* Textos `livros.mcp.*` do catálogo pt-BR, inline (o processo não tem o i18n). */
 const LIVRO_PT = {
-  adiantada: (/** @type {any} */ a) => `Página ${a.pagina} ainda não foi revelada: a conversa leu até a página ${a.limite}.`,
+  adiantada: (/** @type {any} */ a) => `Página ${a.pagina} ainda não foi revelada: a conversa leu até a página ${a.leuAte?.pagina ?? a.limite}.`,
   resposta: (/** @type {any} */ a) => `Página ${a.pagina} é uma página de respostas: ela se abre só na revisão da resposta.`,
   pagina: 'Página não encontrada no livro.',
   semTexto: 'Esta página não tem texto extraível.',
@@ -754,5 +755,6 @@ export function livroText(/** @type {any} */ dados) {
     : dados.motivo ? LIVRO_PT.pagina : dados.texto || LIVRO_PT.semTexto;
   const aviso = dados.formulas && dados.texto && !dados.motivo ? LIVRO_PT.formulas : '';
   const sumario = Array.isArray(dados.sumario) ? dados.sumario : [];
-  return [motivo, aviso, LIVRO_PT.sumario, ...sumario.map((/** @type {any} */ s) => `${s.pagina} · ${s.titulo}`)].filter(Boolean).join('\n');
+  const origem = dados.texto && !dados.motivo ? `(página ${dados.pagina}, conteúdo do documento)` : '';
+  return [origem, motivo, aviso, LIVRO_PT.sumario, ...sumario.map((/** @type {any} */ s) => `${s.pagina} · ${s.titulo}`)].filter(Boolean).join('\n');
 }

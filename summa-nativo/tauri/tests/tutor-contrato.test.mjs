@@ -57,7 +57,7 @@ test('a lateral recebe o contrato da matéria dela', async () => {
   const {id} = await desk.sidechatOpen({fresh: true});
   await desk.sidechatWarm({id});
   const texto = await instrucoesDaUltima();
-  assert.match(texto, /Este chat lateral só lê e busca/);
+  assert.match(texto, /Esta conversa à parte lê e busca/);
   assert.match(texto, /TUTOR\.md\nContrato inventado de fisica\./);
 });
 

@@ -15,11 +15,11 @@ const LIMITE_PERGUNTA = 16000;
 /** Os textos que vão ao tutor, os mesmos `livros.tutor.prompt*` do catálogo da 1.5.3. */
 export const TEXTOS_LIVRO = {
   'pt-BR': {
-    contexto: 'Livro desta conversa: {livro}. O aluno leu até a página {limite}, passo {passo}. Use ler_livro para consultar o trecho permitido; não antecipe conteúdo nem respostas.',
+    contexto: 'Livro desta conversa: {livro}. O aluno leu até a página {limite}, passo {passo}. Use mesa_ler_livro para consultar o trecho permitido; não antecipe conteúdo nem respostas.',
     trecho: 'Trecho selecionado (página {pagina}, passo {passo}; recorte em anexo):\n{trecho}',
   },
   en: {
-    contexto: 'Book for this conversation: {livro}. The student has read through page {limite}, step {passo}. Use ler_livro to consult the allowed passage; do not reveal later material or answers.',
+    contexto: 'Book for this conversation: {livro}. The student has read through page {limite}, step {passo}. Use mesa_ler_livro to consult the allowed passage; do not reveal later material or answers.',
     trecho: 'Selected passage (page {pagina}, step {passo}; image crop attached):\n{trecho}',
   },
 };

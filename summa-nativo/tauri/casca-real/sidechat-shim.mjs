@@ -362,7 +362,7 @@ export function criarLateral(deps) {
 
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, idioma: deps.idiomaTutor?.(), ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
@@ -376,7 +376,7 @@ export function criarLateral(deps) {
   async function garantirMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const eraIndisponivel = mcpIndisponivelPorLateral.has(descritor.id);
     const desfecho = await garantirMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, idioma: deps.idiomaTutor?.(), ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     const disponivel = desfecho?.connected === true;

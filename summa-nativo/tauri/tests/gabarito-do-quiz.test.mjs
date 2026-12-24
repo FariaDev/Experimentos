@@ -76,3 +76,12 @@ test('a nota do quiz só aparece depois da resposta', async () => {
   const depois = await desk.cardAnswer({id: antes.id, answer: {selected: [1]}});
   assert.equal(depois.note, 'É a regra da potência.');
 });
+
+test('conjunto com vírgula colada não recusa o cartão certo', async () => {
+  const {motivoDoGabarito} = await import('../src-tauri/src/guia-conferir.mjs');
+  const motivo = (/** @type {string[]} */ rotulos, /** @type {string} */ conta) => motivoDoGabarito({options: rotulos.map((label) => ({label})), correctAnswer: rotulos[0], conferir: {tipo: 'solucao', conta}});
+  assert.equal(motivo(['{-2,2}', '{3}'], 'x^2=4'), '');
+  assert.equal(motivo(['$\\{-2,2\\}$', '$\\{3\\}$'], 'x^2=4'), '');
+  assert.match(motivo(['{3}', '{-2, 2}'], 'x^2=4'), /opção 1/);
+  assert.match(motivo(['x = 2,6', 'x = 2,5'], '2x=5'), /opção 1/);
+});

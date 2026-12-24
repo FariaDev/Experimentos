@@ -29,6 +29,7 @@ fn registro_falso(pasta: &str) -> RegistroMesaHost {
         43123,
         "ses_local_1",
         Papel::Principal,
+        false,
     );
     RegistroMesaHost { config, pasta: pasta.to_string() }
 }
@@ -43,6 +44,7 @@ fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
         40001,
         "e7972879-610a-4ddf-b122-45dc3520cd4d",
         Papel::Principal,
+        false,
     );
     assert_eq!(config.command, vec!["/node", "/casca/mesa-mcp.mjs"]);
     assert_eq!(config.environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
@@ -52,9 +54,16 @@ fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
 }
 
 #[test]
+fn as_ferramentas_respondem_na_lingua_do_tutor() {
+    let config = |ingles| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", Papel::Principal, ingles);
+    assert_eq!(config(true).environment["LEARNING_DESK_TUTOR_LANGUAGE"], "en");
+    assert_eq!(config(false).environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+}
+
+#[test]
 fn conversa_do_livro_so_recebe_as_ferramentas_daquele_livro() {
     let id = "c".repeat(64);
-    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel);
+    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false);
     let livro = config(Papel::Livro(&id));
     assert_eq!(livro.environment["SUMMA_BOOK_ONLY"], "1");
     assert_eq!(livro.environment["SUMMA_BOOK_ID"], id);
@@ -63,7 +72,7 @@ fn conversa_do_livro_so_recebe_as_ferramentas_daquele_livro() {
 
 #[test]
 fn a_lateral_registra_so_leitura_calculo_e_cartao() {
-    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel).environment;
+    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false).environment;
     let (lateral, principal) = (config(Papel::Lateral), config(Papel::Principal));
     assert_eq!(lateral["LEARNING_DESK_PDF_ONLY"], "1");
     for ponte in ["LEARNING_DESK_GGB_BRIDGE", "LEARNING_DESK_MATERIAL_BRIDGE"] {

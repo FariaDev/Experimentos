@@ -6240,7 +6240,7 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
       caminho, registro, '',
       {
         registrarMcp: async (pasta) => {
-          const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+          const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: idiomaTutorAtual(), registrarReal, registrarChamada});
           if (desfecho?.connected !== true) {
             emitirParaOuvintes({
               type: 'desk_warn', conversationId: String(caminho || ''),

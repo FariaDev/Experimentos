@@ -28,3 +28,12 @@ test('quem registra sem pedir o adiamento continua esperando ali mesmo', async (
   assert.ok(await medir(() => registrarMcpMesaNaPasta(d)) >= 200);
   assert.ok(await medir(() => garantirMcpMesaNaPasta(d)) < 150);
 });
+
+test('as ferramentas sobem na língua do tutor', async () => {
+  /** @type {any[]} */ const pedidos = [];
+  const d = {...deps('/tmp/folga-c'), invoke: async (/** @type {string} */ _c, /** @type {any} */ a) => { pedidos.push(a); return {status: 200, connected: true}; }, folgaNoEnvio: true};
+  await registrarMcpMesaNaPasta({...d, idioma: 'en'});
+  await registrarMcpMesaNaPasta({...d, idioma: 'pt-BR'});
+  await registrarMcpMesaNaPasta(d);
+  assert.deepEqual(pedidos.map((a) => a.idioma), ['en', undefined, undefined]);
+});

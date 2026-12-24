@@ -30,7 +30,10 @@ const falaDaMensagem = (mensagem) => (typeof mensagem?.content === 'string' ? me
 function paginasEntregues(parte) {
   if (parte?.type !== 'toolCall' || parte.isError === true || !/ler_pdf$/.test(String(parte.name || ''))) return [];
   const nome = nomeDoPdfCitado(parte.arguments?.caminho).normalize('NFC');
-  return [...String(parte.result || '').matchAll(/^--- p\. (\d+)/gm)].map(([, pagina]) => `${nome}|${pagina}`);
+  /* O texto do PDF pode ter uma linha igual ao cabeçalho: só vale a página que foi pedida. */
+  const de = Number(parte.arguments?.pagina), ate = Number(parte.arguments?.ate) || de;
+  return [...String(parte.result || '').matchAll(/^--- p\. (\d+)/gm)].map(([, pagina]) => pagina)
+    .filter((pagina) => !(de >= 1) || (Number(pagina) >= de && Number(pagina) <= ate)).map((pagina) => `${nome}|${pagina}`);
 }
 
 /**

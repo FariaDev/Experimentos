@@ -36,6 +36,7 @@ const FRASES = {
       errada: 'a opção {n}, marcada como certa, não bate com a conta. {conferencia}', outraCerta: 'A opção {n} bate.', duas: 'a opção {n} também bate com a conta.',
     },
     bate: 'Bate: testado em vários valores, sem diferença.',
+    incompleta: 'Satisfaz a equação, mas não é a única solução.',
     naoBate: 'Não bate.',
     naoDeu: 'Não deu para checar: {motivo}. Diga isso ao aluno em vez de garantir o resultado.',
     exemplo: 'Em {em}, a conta dá {certo} e a resposta dá {recebido}.',
@@ -71,6 +72,7 @@ const FRASES = {
       errada: 'option {n}, marked as correct, does not match the work. {conferencia}', outraCerta: 'Option {n} matches.', duas: 'option {n} also matches the work.',
     },
     bate: 'Match: tested on many values, no difference.',
+    incompleta: 'It satisfies the equation, but it is not the only solution.',
     naoBate: 'No match.',
     naoDeu: 'Could not check: {motivo}. Tell the student that instead of vouching for the result.',
     exemplo: 'At {em}, the work gives {certo} and the answer gives {recebido}.',
@@ -121,7 +123,11 @@ export function textoDaConferencia(desfecho, idioma = 'pt-BR') {
   const avisos = desfecho.avisos.map((aviso) => preencher(/** @type {Record<string, string>} */ (f.avisos)[aviso.codigo], {
     em: aviso.em && lugar(aviso.em), valor: aviso.valor === undefined ? undefined : numero(aviso.valor), trecho: aviso.trecho,
   }));
-  if (desfecho.resultado === 'bate') return [f.bate, ...avisos].join(' ');
+  if (desfecho.resultado === 'bate') {
+    /* "Bate" na frente faria o tutor parar de ler antes da ressalva. */
+    const incompleta = desfecho.avisos.some(({codigo}) => codigo === 'haOutraSolucao');
+    return [incompleta ? f.incompleta : f.bate, ...avisos].join(' ');
+  }
   if (desfecho.resultado === 'nao_deu') {
     const motivo = preencher(/** @type {Record<string, string>} */ (f.motivos)[desfecho.motivo], {trecho: desfecho.trecho});
     return preencher(f.naoDeu, {motivo});
@@ -141,6 +147,26 @@ function lerDominio(texto) {
   if (m && (m[1] || m[3])) return {[m[2]]: [valor(m[1]), valor(m[3])]};
   m = new RegExp(`^([A-Za-z]\\w*)>${n}$`).exec(limpo);
   return m ? {[m[1]]: [valor(m[2]), null]} : null;
+}
+
+/**
+ * As soluções como o modelo as escreve. "x=2; y=1" é uma solução só, com duas letras: lida
+ * como duas, a resposta certa de um sistema saía como errada. Em "x=2; -2", o segundo valor
+ * é da mesma letra.
+ * @param {string} resposta @returns {Array<string | Record<string, string>>}
+ * @example lerSolucoes('x=2; y=1') // [{x: '2', y: '1'}]
+ */
+function lerSolucoes(resposta) {
+  const partes = resposta.split(';').map((parte) => parte.trim()).filter(Boolean);
+  if (!resposta.includes('=')) return partes;
+  const lidas = partes.map((parte) => parte.split(/,(?=\s*[A-Za-z]\w*\s*=)/).map((par) => {
+    const [nome, ...valor] = par.split('=');
+    return valor.length ? [nome.trim(), valor.join('=').trim()] : ['', nome.trim()];
+  }));
+  const nomes = lidas.flat().map(([nome]) => nome).filter(Boolean);
+  const letras = new Set(nomes);
+  if (lidas.every((uma) => uma.length === 1 && uma[0][0]) && letras.size === nomes.length) return [Object.fromEntries(lidas.flat())];
+  return lidas.map((uma) => Object.fromEntries(uma.map(([nome, valor]) => [nome || (letras.size === 1 ? nomes[0] : ''), valor])));
 }
 
 /**
@@ -165,13 +191,7 @@ export function conferirConta(pedido) {
     case 'integral': return de && ate ? conferirIntegral(conta, de, ate, resposta, opcoes) : naoDeu('faltaLimite');
     case 'solucao': {
       const equacoes = conta.split(';').map((parte) => parte.trim()).filter(Boolean);
-      const solucoes = equacoes.length > 1 || /=/.test(resposta)
-        ? resposta.split(';').map((uma) => Object.fromEntries(uma.split(/,(?=\s*[A-Za-z]\w*\s*=)/).map((par) => {
-          const [nome, ...valor] = par.split('=');
-          return [nome.trim(), valor.join('=').trim()];
-        })))
-        : resposta.split(';').map((parte) => parte.trim()).filter(Boolean);
-      return conferirSolucao(equacoes, solucoes, opcoes);
+      return conferirSolucao(equacoes, lerSolucoes(resposta), opcoes);
     }
     default: return naoDeu('semSuporte');
   }
@@ -191,6 +211,8 @@ function respostaDaOpcao(rotulo, {tipo, conta}) {
   const partes = limpo.replace(/^S\s*=\s*/, '').replace(/\\[{}]/g, ' ').replace(/^\s*\{(.*)\}\s*$/, '$1')
     .replace(/\\(?:text|mathrm)\{\s*(ou|e|or|and)\s*\}/g, ' $1 ').replace(/\s(?:ou|e|or|and)\s/g, sistema ? ', ' : ';');
   if (sistema) return partes.trim();
+  /* Em "{-2,2}", a vírgula colada pode ser decimal: sem certeza, não se recusa o cartão. */
+  if (/^S?\s*=?\s*\\?\{[^{}]*\d,[-+\d][^{}]*\}$/.test(limpo) && !/;|,\s/.test(limpo)) return '';
   /* Sem o "x =", o conferidor também procura a solução que ficou faltando. */
   return partes.split(/;|,\s+/).map((parte) => parte.trim().replace(/^[A-Za-z]\w*\s*=\s*/, '')).filter(Boolean).join('; ');
 }

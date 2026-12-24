@@ -915,13 +915,13 @@ export function criarMetodosTutor(deps) {
     });
   }
   async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
-    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada, folgaNoEnvio: true}));
+    const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: deps.idiomaTutor?.(), registrarReal, registrarChamada, folgaNoEnvio: true}));
     if (notificar) avisarMcpFalho(desfecho, conversationId);
     return desfecho;
   }
   async function garantirMcpNaPasta(/** @type {string} */ pasta, /** @type {string} */ conversationId = '') {
     const eraIndisponivel = mcpIndisponivelNaPasta(pasta);
-    const desfecho = anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+    const desfecho = anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: deps.idiomaTutor?.(), registrarReal, registrarChamada}));
     if (!eraIndisponivel) avisarMcpFalho(desfecho, conversationId);
     return desfecho;
   }

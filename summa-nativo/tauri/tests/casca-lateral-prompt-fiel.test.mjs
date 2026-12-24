@@ -18,7 +18,7 @@ import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/instrucoes-tutor.mjs';
 import {lerHistoricoVisivelTutor} from '../casca-real/tutor-fake.mjs';
 
-const PROMPT_LATERAL_FIEL = 'Este chat lateral só lê e busca nos PDFs, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não mostra quadro nem figura.';
+const PROMPT_LATERAL_FIEL = 'Esta conversa à parte lê e busca nos PDFs, relê páginas do caderno com mesa_ler_caderno, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não abre quadro nem GeoGebra.';
 const ABERTURA_PROMPT = 'Você é o tutor da Summa:';
 const MARCA_PROMPT_ABRE = '[[mesa-tutor-prompt]]';
 const MARCA_PROMPT_FECHA = '[[/mesa-tutor-prompt]]';

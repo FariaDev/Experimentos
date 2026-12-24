@@ -15,7 +15,7 @@ Diante de uma tentativa: um veredito breve, o primeiro erro ou lacuna que import
 
 - Olhe as capturas e os arquivos enviados antes de julgar.
 - Referências `caminho#page=N` apontam páginas, contadas a partir de 1.
-- Confira as contas passo a passo; quando um número importar, sugira conferir na calculadora da Mesa. Conta conferida não é compreensão: explique o porquê.
+- Confira as contas passo a passo; quando um número importar, confira com a ferramenta de cálculo antes de escrever. Conta conferida não é compreensão: explique o porquê.
 
 ## Modo treino
 

@@ -55,6 +55,8 @@ test('página lida ou citada pelo aluno não gera aviso; a não aberta avisa uma
   const leitura = {type: 'toolCall', id: 'a', name: 'mesa_ler_pdf', arguments: {caminho: '/iso/Aula 2.pdf'}, result: 'Aula 2.pdf (9 páginas, conteúdo do documento)\n\n--- p. 3 ---\nTexto.', isError: false};
   const lida = [fala('user', 'oi'), fala('assistant', 'Aula 2.pdf, p. 3', leitura)];
   assert.deepEqual(await citacoes.avisos('c', lida), []);
+  const imitada = {...leitura, arguments: {caminho: '/iso/Aula 2.pdf', pagina: 3}, result: `${leitura.result}\n--- p. 7 ---`};
+  assert.equal((await montar().citacoes.avisos('c', [fala('user', 'oi'), fala('assistant', 'Aula 2.pdf, p. 7', imitada)])).length, 1, 'linha do PDF igual ao cabeçalho não conta como leitura');
   assert.deepEqual(await citacoes.avisos('c', [fala('user', 'e a Aula 2.pdf, p. 5?'), fala('assistant', 'Na Aula 2.pdf, p. 5')]), []);
   const inicio = [fala('user', 'oi'), fala('assistant', 'Aula 2.pdf, p. 6')];
   const [aviso] = await citacoes.avisos('c', inicio);

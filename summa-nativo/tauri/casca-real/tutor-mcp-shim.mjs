@@ -176,12 +176,12 @@ export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs
  * lança (falha de MCP não derruba o estudo, como na fiel).
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
- *   replace?: boolean, livro?: string, lateral?: boolean, folgaNoEnvio?: boolean, registrarReal?: (n: string, d: unknown) => void,
+ *   replace?: boolean, livro?: string, lateral?: boolean, idioma?: string, folgaNoEnvio?: boolean, registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}
  */
 export async function registrarMcpMesaNaPasta({
-  invoke, tutorHttp, pasta, replace = false, livro = '', lateral = false,
+  invoke, tutorHttp, pasta, replace = false, livro = '', lateral = false, idioma = 'pt-BR',
   registrarReal = () => {}, registrarChamada = () => {}, timeoutMs, pollMs, folgaNoEnvio = false,
 }) {
   try {
@@ -189,7 +189,7 @@ export async function registrarMcpMesaNaPasta({
        host; este renderer entrega exclusivamente pasta+replace ao comando de
        alto nível. O polling de leitura continua no transporte porque não
        executa nem muta nada além da consulta já permitida. */
-    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace, ...(livro ? {livro} : {}), ...(lateral ? {lateral} : {})});
+    const registro = await invoke('casca_mesa_mcp_registrar', {pasta, replace, ...(livro ? {livro} : {}), ...(lateral ? {lateral} : {}), ...(idioma === 'en' ? {idioma} : {})});
     if (!registro || typeof registro.status !== 'number' || typeof registro.connected !== 'boolean') {
       const recebido = registro && typeof registro === 'object'
         ? {status: typeof registro.status, connected: typeof registro.connected}
@@ -215,7 +215,7 @@ export async function registrarMcpMesaNaPasta({
  * Confere o MCP `mesa` antes do envio e religa pelo comando host com
  * `replace` quando caiu (o `ensureMesaMcp` fiel); nunca lança.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, pasta: string, idioma?: string,
  *   registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void, timeoutMs?: number, pollMs?: number}} deps
  * @returns {Promise<{connected: boolean, status?: string, reason?: string}>}

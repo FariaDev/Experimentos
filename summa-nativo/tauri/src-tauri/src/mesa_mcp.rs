@@ -67,6 +67,7 @@ pub(crate) fn montar_config_mcp_host(
     porta: u16,
     conversa: &str,
     papel: Papel,
+    ingles: bool,
 ) -> ConfigMcpHost {
     let concessao = |sufixo: &str| {
         serde_json::json!({"url": format!("http://127.0.0.1:{porta}{sufixo}"), "token": token}).to_string()
@@ -84,7 +85,7 @@ pub(crate) fn montar_config_mcp_host(
     environment.insert("LEARNING_DESK_ACTIVITY_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), so_principal(concessao("/pdf")));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
-    environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
+    environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), if ingles { "en" } else { "pt-BR" }.to_string());
     /* De qual conversa é este processo: a janela lê a matéria no descritor dela,
        e não na tela, que o aluno pode ter trocado. */
     environment.insert("SUMMA_CONVERSA".to_string(), conversa.to_string());
@@ -169,6 +170,7 @@ pub(crate) fn preparar_registro_mesa_host(
     estado: &EstadoMesa,
     pasta: &str,
     papel: Papel,
+    ingles: bool,
 ) -> Result<RegistroMesaHost, String> {
     if let Papel::Livro(id) = papel {
         if id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
@@ -191,7 +193,7 @@ pub(crate) fn preparar_registro_mesa_host(
     gravar_arquivos_mcp(Path::new(&dir))?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
-        config: com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel)),
+        config: com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel, ingles)),
         pasta: pasta.to_string(),
     })
 }
@@ -205,7 +207,7 @@ pub fn casca_mesa_registro(
     estado: State<'_, EstadoMesa>,
     pasta: String,
 ) -> Result<(), String> {
-    preparar_registro_mesa_host(&app, &estado, &pasta, Papel::Principal).map(|_| ())
+    preparar_registro_mesa_host(&app, &estado, &pasta, Papel::Principal, false).map(|_| ())
 }
 
 pub(crate) fn rota_mcp_da_pasta(pasta: &str) -> String {
@@ -244,8 +246,8 @@ where
     Ok(ResultadoRegistroMcp { status, connected: (200..300).contains(&status) })
 }
 
-/// Registro MCP de alto nível: os únicos dados vindos do renderer são `pasta`
-/// e `replace`. O host valida a pasta, monta o corpo e executa DELETE/PUT.
+/// Registro MCP de alto nível: do renderer vêm `pasta`, `replace`, o papel da
+/// conversa e o `idioma` do tutor (só "en" muda algo; o resto vira pt-BR). O host valida a pasta, monta o corpo e executa DELETE/PUT.
 #[tauri::command]
 pub async fn casca_mesa_mcp_registrar(
     app: AppHandle,
@@ -254,13 +256,14 @@ pub async fn casca_mesa_mcp_registrar(
     replace: Option<bool>,
     livro: Option<String>,
     lateral: Option<bool>,
+    idioma: Option<String>,
 ) -> Result<ResultadoRegistroMcp, String> {
     let papel = match livro.as_deref() {
         Some(id) => Papel::Livro(id),
         None if lateral == Some(true) => Papel::Lateral,
         None => Papel::Principal,
     };
-    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, papel)?;
+    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, papel, idioma.as_deref() == Some("en"))?;
     let substituir = replace.unwrap_or(false);
     let app_http = app.clone();
     tauri::async_runtime::spawn_blocking(move || {

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from './apoio-tutor-ferramentas.mjs';
 import {converterHistoricoTutor, criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
-import {conferirConta} from '../src-tauri/src/guia-conferir.mjs';
+import {conferirConta, textoDaConferencia} from '../src-tauri/src/guia-conferir.mjs';
 
 const {desk} = await P.abrirApp();
 test.after(P.encerrar);
@@ -58,4 +58,21 @@ test('a checagem não aparece no diário da resposta, nem ao vivo nem ao reabrir
     ferramenta('c1', 'mesa_conferir_conta'), ferramenta('c2', 'mesa_calcular'), {type: 'text', text: 'Pronto.'},
   ]}]});
   assert.deepEqual(/** @type {any[]} */ (mensagem.content).map((p) => p.id || p.text), ['c2', 'Pronto.']);
+});
+
+/* Achados da revisão externa de 24/12/2026: o tutor lia "Não bate" numa resposta certa. */
+test('sistema escrito com ponto e vírgula é uma solução só; "x=2; -2" são duas', () => {
+  const solucao = (/** @type {string} */ conta, /** @type {string} */ resposta) => conferirConta({tipo: 'solucao', conta, resposta});
+  assert.equal(solucao('x+y=3; x-y=1', 'x=2; y=1').resultado, 'bate');
+  assert.equal(solucao('x+y=3; x-y=1', 'x=2, y=1').resultado, 'bate');
+  assert.equal(solucao('x+y=3; x-y=1', 'x=2; y=2').resultado, 'nao_bate');
+  assert.equal(solucao('x^2=4', 'x=2; -2').resultado, 'bate');
+  assert.equal(solucao('x^2=4', 'x=2; -3').resultado, 'nao_bate');
+  assert.equal(solucao('x^2+y^2=5; x*y=2', 'x=1, y=2; x=2, y=1').resultado, 'bate');
+});
+
+test('solução que falta vem na primeira frase, sem começar por "Bate"', () => {
+  const falta = conferirConta({tipo: 'solucao', conta: 'x^2=4', resposta: '2'});
+  assert.match(textoDaConferencia(falta), /^Satisfaz a equação, mas não é a única solução\. .*-2/);
+  assert.match(textoDaConferencia(falta, 'en'), /^It satisfies the equation, but/);
 });

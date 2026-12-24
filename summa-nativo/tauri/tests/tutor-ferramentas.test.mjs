@@ -53,7 +53,7 @@ for (const id of ['fisica', 'vazia', P.ESTRANHA, P.LIVRE]) await ir(id);
 await ir('calculo');
 
 const busca = async (/** @type {string} */ id, args = {}) => (await P.chamar(pastas[id], 'buscar_material', {consulta: 'derivada', limite: 50, ...args})).texto;
-const caminhos = (/** @type {string} */ texto) => [...new Set(texto.split('\n').map((l) => l.replace(/, p\. \d+: .*$/, '')))].sort();
+const caminhos = (/** @type {string} */ texto) => [...new Set(texto.split('\n').filter((l) => l !== '(trechos dos PDFs, conteúdo do documento)').map((l) => l.replace(/, p\. \d+: .*$/, '')))].sort();
 
 test('buscar_material só acha nos PDFs da matéria da conversa, e o caminho abre no ler_pdf', async () => {
   assert.deepEqual(caminhos(await busca('calculo')), [`${CALCULO}/Aula 2.pdf`, `${CALCULO}/Lista.pdf`]);
