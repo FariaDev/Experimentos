@@ -490,7 +490,7 @@ fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Valu
         "peca" => texto("pecaId", 200) && dados.get("passo").is_some_and(|v| v.is_number()),
         "guia" => dados.get("secao").and_then(|v| v.as_str()).is_some_and(|v| v.len() <= 40),
         "ferramenta" => texto("id", 200) && dados.get("assumir").is_some_and(|v| v.is_boolean()),
-        "contexto" | "fechar" => dados.is_null(),
+        "contexto" | "voltar" => dados.is_null(),
         _ => false,
     };
     if rotulo != ROTULO_LATERAL || !id_de_pedido(id) || !aceito {
@@ -2586,7 +2586,8 @@ mod testes_janela {
         assert!(pedir("peca", json!({"pecaId": "act-1", "passo": 3})).is_ok());
         assert!(pedir("peca", json!({"pecaId": "act-1"})).is_err());
         assert!(pedir("guia", json!({"secao": "lateral"})).is_ok());
-        assert!(pedir("fechar", json!(null)).is_ok());
+        /* O nome é o que a página manda em "Trazer de volta". */
+        assert!(pedir("voltar", json!(null)).is_ok());
         assert!(pedir("ferramenta", json!({"id": "7", "assumir": true})).is_ok());
         assert!(pedir("ferramenta", json!({"id": "7"})).is_err());
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
