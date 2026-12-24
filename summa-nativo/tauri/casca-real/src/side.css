@@ -7,7 +7,7 @@ body>header{
  background:var(--nav);border-right:1px solid var(--border);
 }
 body>header::-webkit-scrollbar{display:none}
-.header-nav{flex:none;height:52px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
+.header-nav{flex:none;height:52px;padding-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
 body>header .icon-btn{flex:none;width:32px;height:32px;padding:0;color:var(--muted)}
 body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-row{
@@ -81,6 +81,7 @@ body.nav-minimal #pdf-grid{--sheet-gap:1px}
 body.nav-minimal .pdf-divider{background:var(--border)}
 body.nav-minimal .pdf-divider::after{content:"";position:absolute;inset:0 -4px}
 body.nav-minimal #sidebar{padding-top:10px}
+body.nav-minimal #chat .chat-head{padding-top:6px}
 
 /* ---------- larguras ---------- */
 @media (max-width:1180px){:root{--side-w:212px}}
@@ -98,6 +99,8 @@ body.nav-minimal #sidebar{padding-top:10px}
  body>main{grid-template:minmax(0,1.1fr) minmax(0,1fr)/minmax(0,1fr)}
  #references{padding:0 10px 6px}
  body.nav-minimal #references{margin:10px 10px 6px;padding:0}
+ /* O tutor fica embaixo: a barra dele não acompanha a das abas. */
+ body:not(.chat-full) #chat .chat-head{padding-top:0}
  body>main>#divider{display:none}
  body:is(.chat-full,.chat-collapsed)>main{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 }

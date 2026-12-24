@@ -13,13 +13,13 @@
  * primeira aba no Minimal. Na lateral de 62px os três só cabem mais juntos.
  * @param {{largura: number, primeiraVez?: boolean, mini?: boolean, minimal?: boolean, tutorInteiro?: boolean}} janela
  * @returns {PontoDasLuzes}
- * @example pontoDasLuzes({largura: 1440}) // {x: 20, y: 26}
+ * @example pontoDasLuzes({largura: 1440}) // {x: 20, y: 27}
  */
 export function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = false, tutorInteiro = false}) {
   if (primeiraVez) return {x: 20, y: 32};
   if (mini) return {x: 14, y: 23};
-  if (minimal) return tutorInteiro ? {x: 16, y: 33} : {x: 24, y: 36};
-  return largura <= 900 ? {x: 4, y: 22, passo: 20} : {x: 20, y: 26};
+  if (minimal) return {x: tutorInteiro ? 16 : 24, y: 36};
+  return largura <= 900 ? {x: 4, y: 27, passo: 20} : {x: 20, y: 27};
 }
 
 const TRACO_MAXIMIZAR = 'M6 6h12v12H6z';
