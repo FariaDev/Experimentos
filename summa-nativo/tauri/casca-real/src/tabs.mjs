@@ -544,6 +544,7 @@ function paintAddMenu() {
   if (last) {
     const again = menuItem(t('tabs.reopen', {name: faceOf(last.id).name}), 'undo', reopenTab);
     again.title = platformKeyText(t('tabs.reopen.key'));
+    again.dataset.keyAction = 'reopen-tab';
     nodes.push(again, document.createElement('hr'));
   }
   if (others.length) {

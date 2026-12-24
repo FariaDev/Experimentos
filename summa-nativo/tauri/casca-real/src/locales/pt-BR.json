@@ -76,6 +76,7 @@
   "settings.a11y.motion.note": "Desligado, a Summa segue o sistema.",
   "settings.a11y.scale": "Tamanho da interface",
   "settings.a11y.underline": "Sublinhar links",
+  "settings.keys.hints": "Segurar ⌘ mostra os atalhos",
   "update.switch.exe": "Instalar a versão para Windows (.exe)",
   "update.switch.dmg": "Instalar a versão para macOS (DMG)",
   "update.switch.appimage": "Instalar a versão para Linux (AppImage)",

@@ -76,6 +76,7 @@
   "settings.a11y.motion.note": "When off, Summa follows the system.",
   "settings.a11y.scale": "Interface size",
   "settings.a11y.underline": "Underline links",
+  "settings.keys.hints": "Hold ⌘ to show shortcuts",
   "update.switch.exe": "Install the Windows version (.exe)",
   "update.switch.dmg": "Install the macOS version (DMG)",
   "update.switch.appimage": "Install the Linux version (AppImage)",

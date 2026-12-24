@@ -52,6 +52,7 @@ import * as mentions from './composer/mentions.mjs';
 import * as queue from './queue/queue.mjs';
 import {toggleDensity} from './settings/density.mjs';import './settings/composer-settings.mjs';
 import {openEditor as openShortcuts} from './keys.mjs';
+import {initKeyHints} from './key-hints.mjs';
 import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
 import {initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
@@ -671,6 +672,7 @@ function syncPaletteField(){
  });
 }
 syncPaletteField();
+initKeyHints();
 initSideNav({courses:getTabsCourses,selectCourse:selectTab,openSession:openConversation,newSession,openSettings:()=>openSettings(),openHelp:()=>openHelp()});
 /* Menu nativo (root liga `preload.onMenuPalette`) — vale com o WebContentsView
    do GeoGebra focado, quando o keydown do renderer não chega. */
