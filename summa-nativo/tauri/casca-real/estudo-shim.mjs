@@ -15,6 +15,7 @@ import {LIMITE_SIMULADO_MS, TEXTOS_PEDIDO, instrucoesRascunho, instrucoesSimulad
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarAberturaResultadoBusca, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
 import {criarBuscaFontes} from './busca-fontes-shim.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 
 /** @type {any} */
 const sha1Hex = (texto) => {
@@ -223,19 +224,7 @@ function criarMetodosEstudo(deps) {
     await invoke('casca_estudo_gravar', {nome, texto: `${JSON.stringify(valor, null, 1)}\n`});
   }
 
-  /** @type {Map<string, Promise<unknown>>} */
-  const filasDasLojas = new Map();
-  /**
-   * Ler, mudar e gravar uma loja, uma ação por vez. No host é síncrono; aqui há
-   * esperas no meio, e de duas ações juntas a segunda apagava a primeira.
-   * @template T @param {string} nome @param {() => Promise<T>} acao @returns {Promise<T>}
-   * @example naVezDaLoja('review.json', () => salvar(item))
-   */
-  function naVezDaLoja(nome, acao) {
-    const vez = (filasDasLojas.get(nome) || Promise.resolve()).then(acao);
-    filasDasLojas.set(nome, vez.catch(() => {}));
-    return vez;
-  }
+  const naVezDaLoja = criarFilaDeLojas();
 
   /* ---- anotações do leitor (a tinta): porta de annotations.cjs ---- */
 
