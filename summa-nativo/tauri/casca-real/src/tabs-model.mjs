@@ -109,10 +109,22 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
   return {pdfs: placed, order, active: known?.active || (first ? pdfTabId(first) : ''), beside: two};
 }
 
-/** Marca de que lado a tira tem aba cortada. @param {{scrollLeft: number, scrollWidth: number, clientWidth: number, classList: DOMTokenList}} list */
+/* O lugar do sinal de que há mais abas, em cada borda. */
+const MORE_PX = 20;
+
+/** Marca de que lado a tira tem mais abas e quais não cabem inteiras; a aberta nunca some.
+ * @param {{scrollLeft: number, scrollWidth: number, clientWidth: number, classList: DOMTokenList, children?: ArrayLike<Element>, getBoundingClientRect?: () => DOMRect}} list */
 export function markCut(list) {
   list.classList.toggle('cut-start', list.scrollLeft > 1);
   list.classList.toggle('cut-end', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
+  const box = list.getBoundingClientRect?.();
+  if (!box) return;
+  const from = box.left + (list.classList.contains('cut-start') ? MORE_PX : 0) - 1;
+  const to = box.right - (list.classList.contains('cut-end') ? MORE_PX : 0) + 1;
+  for (const tab of Array.from(list.children ?? [])) {
+    const at = tab.getBoundingClientRect();
+    tab.classList.toggle('cut', !tab.classList.contains('on') && (at.left < from || at.right > to));
+  }
 }
 
 /**

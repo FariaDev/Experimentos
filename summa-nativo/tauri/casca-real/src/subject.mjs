@@ -10,9 +10,9 @@ const FIGURES = {
   /* a curva e as barras da soma */
   calc: `<rect class='c barra' style='--n:0' x='7' y='29' width='10' height='13'/><rect class='c barra' style='--n:1' x='19' y='14' width='10' height='28'/><rect class='c barra' style='--n:2' x='31' y='25' width='10' height='17'/><path class='risca' pathLength='1' d='M5 32C14 30 15 9 23 9S33 23 43 23'/>`,
   /* o pêndulo */
-  fis: `<path d='M12 7H36'/><g class='pend'><circle class='c' cx='26' cy='37' r='9'/><path d='M24 7V26'/><circle cx='24' cy='35' r='9'/></g>`,
+  fis: `<g transform='translate(4.6 0)'><path d='M12 7H36'/><g class='pend'><circle class='c' cx='26' cy='37' r='9'/><path d='M24 7V26'/><circle cx='24' cy='35' r='9'/></g></g>`,
   /* o paralelogramo dos vetores */
-  alg: `<g class='cis'><path class='c' d='M12 41L20 14H44L36 41Z'/><path d='M9 39L17 11M9 39H34'/></g>`,
+  alg: `<g transform='translate(-1.6 -1)'><g class='cis'><path class='c' d='M12 41L20 14H44L36 41Z'/><path d='M9 39L17 11M9 39H34'/></g></g>`,
   /* o triângulo no círculo */
   geo: `<circle cx='24' cy='24' r='17'/><path class='c gira' d='M25 9L39 33H11Z'/>`,
   /* os pontos e a reta */
@@ -20,7 +20,7 @@ const FIGURES = {
   /* a árvore */
   comp: `<path d='M24 12L12 36M24 12L36 36'/><circle class='c no' style='--n:0' cx='24' cy='12' r='8'/><circle class='c no' style='--n:1' cx='12' cy='36' r='8'/><circle cx='36' cy='36' r='7' style='fill: var(--bg)'/>`,
   /* a molécula em anel */
-  qui: `<path class='c' d='M26 9L40 17V33L26 41L12 33V17Z'/><path d='M24 6L38 14V30L24 38L10 30V14ZM24 13L32 17.500M32 26.500L24 31M16 17.500V26.500'/>`,
+  qui: `<g transform='translate(0 1.4)'><path class='c' d='M26 9L40 17V33L26 41L12 33V17Z'/><path d='M24 6L38 14V30L24 38L10 30V14ZM24 13L32 17.500M32 26.500L24 31M16 17.500V26.500'/></g>`,
 };
 
 /** As figuras que existem, na ordem do design. */

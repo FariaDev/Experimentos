@@ -10558,7 +10558,7 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
   if (fallback && document.querySelector('#app-menu-button') !== fallback) fallback.remove();
   const caixa = document.querySelector('#summa-caption-controls');
   if (!caixa) return;
-  /* Os botões vão até o alto da janela; só o desenho desce, para o meio da faixa. */
+  /* Os botões vão até o alto da janela; o desenho e o fundo dele descem juntos, para o meio da faixa. */
   caixa.style.height = `${overlayCaptionAtual.top + overlayCaptionAtual.height}px`;
   caixa.querySelectorAll('button').forEach((/** @type {any} */ botao) => {
     botao.style.color = overlayCaptionAtual.symbolColor;
@@ -10696,10 +10696,10 @@ function instalarBotoesCaption() {
     botao.setAttribute('data-acao', acao);
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
-    botao.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
-    botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;border:0;background:transparent;`
+    botao.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
+    botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;padding:0;border:0;background:transparent;background-clip:content-box;`
       + 'display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;'
-      + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;padding:0;' : '');
+      + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;' : '');
     botao.addEventListener('click', () => {
       void invoke('casca_janela_controle', {acao}).catch(() => {});
     });
