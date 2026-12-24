@@ -17,6 +17,7 @@
    do renderer) e só devolve o erro nomeado quando o indexador não está
    ligado. A estante nasce vazia, como a fiel. */
 
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {textoLivro} from './livro-conversa.mjs';
 import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
 import {redigirDetalheDoErro} from './tutor-falhas.mjs';
@@ -289,15 +290,9 @@ function criarMetodosLivros(deps) {
   /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
      o leitor não aguarda o salvamento anterior. A fila por livro evita que
      dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
-     correção de blocos entra na mesma fila porque remapeia esse ponto. */
-  /** @type {Map<string, Promise<unknown>>} */
-  const filaDeLeitura = new Map();
-  /** @param {string} id @param {() => Promise<any>} gravacao @returns {Promise<any>} */
-  function enfileirarNoLivro(id, gravacao) {
-    const vez = (filaDeLeitura.get(id) ?? Promise.resolve()).catch(() => {}).then(gravacao);
-    filaDeLeitura.set(id, vez);
-    return vez;
-  }
+     correção de blocos entra na mesma fila porque remapeia esse ponto, e as
+     marcas, os exercícios e as perguntas têm o mesmo ler e regravar. */
+  const enfileirarNoLivro = criarFilaDeLojas();
 
   /** @param {string} id @param {any} leitura @returns {Promise<any>} */
   function livrosSalvarLeitura(id, leitura) {
@@ -423,7 +418,8 @@ function criarMetodosLivros(deps) {
     return lerMarcas(id, await prepararLivro(id));
   }
 
-  async function livrosMarcar(id, op) {
+  const livrosMarcar = (id, op) => enfileirarNoLivro(id, () => marcarNoLivro(id, op));
+  async function marcarNoLivro(id, op) {
     exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
     const livro = await prepararLivro(id);
@@ -592,8 +588,10 @@ function criarMetodosLivros(deps) {
       }
       /* Relê na gravação, como a fiel (`readJson(file)` no atomicWrite):
          outro exercício concluído durante o tutor não é apagado do arquivo. */
-      const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
-      await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      await enfileirarNoLivro(id, async () => {
+        const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
+        await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      });
       return retornar(atualizacao.status, atualizacao.review ? {review: atualizacao.review} : {});
     } finally {
       exerciciosPendentes.delete(chave);
@@ -677,7 +675,7 @@ function criarMetodosLivros(deps) {
     const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
     if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
     try {
-      const valor = JSON.parse(bruto);
+      const valor = JSON.parse(new TextDecoder().decode(bytesDeB64(bruto)));
       if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
         return {feitas: valor, recuperado: false};
       }
@@ -761,7 +759,10 @@ function criarMetodosLivros(deps) {
       return null;
     }
     const retorno = await concluirQuizOuProva({id, indice: livro.indice, card, pedidoFim: contexto.fim, opcao});
-    await gravarJsonLivro(id, 'quiz-secoes.json', {...feitas, [pagina]: true});
+    /* Relida: outra seção pode ter sido respondida enquanto esta ia ao Caderno. */
+    await enfileirarNoLivro(id, async () => {
+      await gravarJsonLivro(id, 'quiz-secoes.json', {...(await lerQuizFeitas(id)).feitas, [pagina]: true});
+    });
     perguntasQuiz.delete(key);
     return recuperado ? {...retorno, recuperado: true} : retorno;
   }
@@ -859,8 +860,10 @@ function criarMetodosLivros(deps) {
     const total = prova.cartas.length;
     const fim = prova.respondidas.size === total;
     if (fim) {
-      const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
-      await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      await enfileirarNoLivro(id, async () => {
+        const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
+        await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      });
       provasAbertas.delete(key);
     }
     return {...retorno, final: fim ? {certas: prova.certas, total} : null};

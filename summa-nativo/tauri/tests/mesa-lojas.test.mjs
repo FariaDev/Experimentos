@@ -42,3 +42,14 @@ test('mudar uma chave enquanto as Configurações salvam não desfaz a matéria 
     () => desk.saveConfig({...config, courses: [...CURSOS, nova]}), () => desk.setCalculatorVisible(false));
   assert.deepEqual(mesa.disco.config.courses.map((/** @type {any} */ c) => c.id), ['calculo', 'fisica', 'algebra']);
 });
+
+test('a pergunta de seção já respondida no livro não volta', async () => {
+  const {mesa, desk} = await abrir();
+  const id = 'ab'.repeat(32);
+  const b64 = (/** @type {any} */ v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64');
+  mesa.disco.livros.set(`${id}/indice.json`, b64({versao: 99, titulo: 'Cálculo', paginas: 3, secoes: [{titulo: 'Limites', pagina: 1, nivel: 1}], origemSumario: 'marcadores',
+    blocos: [{pagina: 1, passo: 1, tipo: 'texto', texto: 'Limite é aproximação.', caixa: [0, 0, 1, 1]}], paginasRespostas: [], operacoes: []}));
+  mesa.disco.livros.set(`${id}/quiz-secoes.json`, b64({1: true}));
+  assert.equal(await mesa.esperar(desk.livrosQuizAbrir(id, 1)), null);
+  assert.ok(mesa.disco.livros.has(`${id}/quiz-secoes.json`));
+});
