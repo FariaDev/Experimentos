@@ -6,7 +6,7 @@ import {conferirDerivada, conferirIgualdade, conferirIntegral, conferirPrimitiva
 /** @typedef {import('./conferir-conta.mjs').Desfecho} Desfecho */
 
 export const CONFERIR_DESCRIPTION =
-  'Checks algebra and calculus the student or you wrote. Call it before saying a result is right or wrong, and before a quiz answer that comes from a calculation. ' +
+  'Checks algebra and calculus the student or you wrote. Call it before saying a result is right or wrong. ' +
   'Accepts simple LaTeX or plain text with letters. Says "bate", "não bate" (with a value where they differ) or "não deu para checar". ' +
   'It tests many values, it does not prove. When it cannot check, say so to the student. No limits, matrices, series or complex numbers.';
 
@@ -21,8 +21,20 @@ export const CONFERIR_FIELDS = {
   dominio: {type: 'string', max: 40, optional: true, description: 'Values the letter may take, as "0 < x" or "-1 < x < 1".'},
 };
 
+/** O campo `conferir` do quiz: a conta de onde sai a resposta certa, com os campos da ferramenta. */
+export const GABARITO_FIELD = {
+  type: 'object', optional: true,
+  description: 'Send it when the right option is the result of a calculation. The desk checks every option and refuses the card, unseen by the student, if the key is wrong or another option also matches.',
+  fields: (({tipo, conta, variavel, de, ate, dominio}) => ({tipo, conta, variavel, de, ate, dominio}))(CONFERIR_FIELDS),
+};
+
 const FRASES = {
   'pt-BR': {
+    gabarito: {
+      recusa: 'O cartão não foi mostrado ao aluno: {motivo}', refazer: 'Corrija o quiz e mande de novo.',
+      desistir: 'É a segunda recusa seguida: em vez de outro quiz, explique em texto.',
+      errada: 'a opção {n}, marcada como certa, não bate com a conta. {conferencia}', outraCerta: 'A opção {n} bate.', duas: 'a opção {n} também bate com a conta.',
+    },
     bate: 'Bate: testado em vários valores, sem diferença.',
     naoBate: 'Não bate.',
     naoDeu: 'Não deu para checar: {motivo}. Diga isso ao aluno em vez de garantir o resultado.',
@@ -53,6 +65,11 @@ const FRASES = {
     },
   },
   en: {
+    gabarito: {
+      recusa: 'The card was not shown to the student: {motivo}', refazer: 'Fix the quiz and send it again.',
+      desistir: 'This is the second refusal in a row: explain in text instead of sending another quiz.',
+      errada: 'option {n}, marked as correct, does not match the work. {conferencia}', outraCerta: 'Option {n} matches.', duas: 'option {n} also matches the work.',
+    },
     bate: 'Match: tested on many values, no difference.',
     naoBate: 'No match.',
     naoDeu: 'Could not check: {motivo}. Tell the student that instead of vouching for the result.',
@@ -158,4 +175,63 @@ export function conferirConta(pedido) {
     }
     default: return naoDeu('semSuporte');
   }
+}
+
+/* ---- gabarito do quiz ---- */
+
+/**
+ * A opção como a pessoa a escreve ("$f'(x) = 2x$", "x = 2 ou x = -2") no formato
+ * da ferramenta. O que sobrar de prosa ela não lê, e aí não dá para checar.
+ * @param {string} rotulo @param {{tipo?: string, conta?: string}} pedido @returns {string}
+ */
+function respostaDaOpcao(rotulo, {tipo, conta}) {
+  const limpo = String(rotulo ?? '').replace(/\$|\\[()[\]]|\\[,;!]/g, ' ').trim().replace(/\.$/, '');
+  if (tipo !== 'solucao') return limpo;
+  const sistema = String(conta ?? '').includes(';');
+  const partes = limpo.replace(/^S\s*=\s*/, '').replace(/\\[{}]/g, ' ').replace(/^\s*\{(.*)\}\s*$/, '$1')
+    .replace(/\\(?:text|mathrm)\{\s*(ou|e|or|and)\s*\}/g, ' $1 ').replace(/\s(?:ou|e|or|and)\s/g, sistema ? ', ' : ';');
+  if (sistema) return partes.trim();
+  /* Sem o "x =", o conferidor também procura a solução que ficou faltando. */
+  return partes.split(/;|,\s+/).map((parte) => parte.trim().replace(/^[A-Za-z]\w*\s*=\s*/, '')).filter(Boolean).join('; ');
+}
+
+/**
+ * Confere o gabarito antes de o cartão aparecer. Só recusa com certeza: a certa
+ * que não bate, ou outra que bate tanto quanto ela. O que não deu para checar passa.
+ * @param {{options?: Array<{label?: string, value?: string}>, correctAnswer?: string | string[], conferir?: any}} quiz
+ * @param {string} [idioma] @returns {string} o motivo da recusa, ou `''` para mostrar
+ * @example motivoDoGabarito({options: [{label: '2x'}, {label: 'x'}], correctAnswer: 'x', conferir: {tipo: 'derivada', conta: 'x^2'}})
+ *   // 'a opção 2, marcada como certa, não bate com a conta. … A opção 1 bate.'
+ */
+export function motivoDoGabarito({options, correctAnswer, conferir}, idioma = 'pt-BR') {
+  if (!conferir || typeof conferir !== 'object' || !Array.isArray(options)) return '';
+  const f = (idioma === 'en' ? FRASES.en : FRASES['pt-BR']).gabarito;
+  const certas = new Set((Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer]).map((valor) => String(valor ?? '').trim()));
+  const opcoes = options.map((opcao, i) => {
+    const rotulo = String(opcao?.label ?? '').trim();
+    const desfecho = conferirConta({...conferir, resposta: respostaDaOpcao(rotulo, conferir)});
+    /* "2" e "2 e −2" satisfazem x² = 4, mas só a segunda responde: a que bate com
+       ressalva (falta solução, constante, módulo; veio arredondada) vale menos. */
+    const ressalva = desfecho.resultado === 'bate' && desfecho.avisos.some(({codigo}) => codigo !== 'soParaInteiros' && codigo !== 'todasSemProva');
+    return {n: i + 1, certa: certas.has(String(opcao?.value ?? '').trim() || rotulo), desfecho, bate: desfecho.resultado === 'bate' && !ressalva, ressalva};
+  });
+  const marcadas = opcoes.filter(({certa}) => certa);
+  const errada = marcadas.find(({desfecho}) => desfecho.resultado === 'nao_bate');
+  if (errada) {
+    const outra = opcoes.find(({certa, bate}) => !certa && bate);
+    return [preencher(f.errada, {n: errada.n, conferencia: textoDaConferencia(errada.desfecho, idioma)}), outra && preencher(f.outraCerta, {n: outra.n})].filter(Boolean).join(' ');
+  }
+  if (!marcadas.some(({bate, ressalva}) => bate || ressalva)) return '';
+  const comRessalva = marcadas.some(({ressalva}) => ressalva);
+  const sobra = opcoes.find(({certa, bate, ressalva}) => !certa && (bate || (ressalva && comRessalva)));
+  return sobra ? preencher(f.duas, {n: sobra.n}) : '';
+}
+
+/**
+ * O que o tutor lê quando o cartão não foi mostrado.
+ * @param {string} motivo @param {number} seguidas recusas seguidas, contando esta @param {string} [idioma] @returns {string}
+ */
+export function textoDaRecusa(motivo, seguidas, idioma = 'pt-BR') {
+  const f = (idioma === 'en' ? FRASES.en : FRASES['pt-BR']).gabarito;
+  return `${preencher(f.recusa, {motivo})} ${seguidas >= 2 ? f.desistir : f.refazer}`;
 }

@@ -20,7 +20,7 @@ import {
   PDF_DESCRIPTION, PDF_FIELDS, pdfPagesText, PDF_CREATE_DESCRIPTION, PDF_CREATE_FIELDS, pdfCreateText,
   NOTEBOOK_DESCRIPTION, NOTEBOOK_FIELDS, notebookPageText, LIVRO_DESCRIPTION, LIVRO_FIELDS, livroText,
 } from './mesa-guias.mjs';
-import {CONFERIR_DESCRIPTION, CONFERIR_FIELDS, conferirConta, textoDaConferencia} from './guia-conferir.mjs';
+import {CONFERIR_DESCRIPTION, CONFERIR_FIELDS, GABARITO_FIELD, conferirConta, motivoDoGabarito, textoDaConferencia, textoDaRecusa} from './guia-conferir.mjs';
 
 const text = (/** @type {string} */ value, /** @type {{isError?: boolean, details?: any}} */ opcoes = {}) => ({
   content: [{type: 'text', text: value}],
@@ -296,9 +296,15 @@ export function mesaTools(env) {
       } catch (error) { return text(toolErrorText(error, ERROS_PT.notebookReadFailed), {isError: true}); }
     }},
   ];
+  let recusasSeguidas = 0;
   const ferramentasCartao = () => [
-    {name: 'quiz', description: QUIZ_DESCRIPTION, inputSchema: jsonSchemaOf(QUIZ_FIELDS), async call(/** @type {any} */ args) {
-      try { const r = await mostrarCartao(concessaoCartao, 'quiz', args); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
+    {name: 'quiz', description: QUIZ_DESCRIPTION, inputSchema: jsonSchemaOf({...QUIZ_FIELDS, conferir: GABARITO_FIELD}), async call(/** @type {any} */ args) {
+      const {conferir: _conferir, ...cartao} = args || {};
+      /* Recusa não é erro: `isError` poria uma falha à vista do aluno. */
+      const motivo = motivoDoGabarito(args || {}, idioma);
+      recusasSeguidas = motivo ? recusasSeguidas + 1 : 0;
+      if (motivo) return text(textoDaRecusa(motivo, recusasSeguidas, idioma));
+      try { const r = await mostrarCartao(concessaoCartao, 'quiz', cartao); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
       catch (error) { return erroTexto(error); }
     }},
     {name: 'perguntar', description: ASK_DESCRIPTION, inputSchema: jsonSchemaOf(ASK_FIELDS), async call(/** @type {any} */ args) {
