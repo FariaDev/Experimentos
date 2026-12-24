@@ -47,7 +47,7 @@ document.addEventListener('click',event=>{
    cliques (verificar / Release notes / Atualizar e reiniciar). Node e
    Xournal++ são checados só sob demanda (Verificar agora); a checagem
    automática 1×/dia cobre a Mesa e mantém o aviso no cabeçalho. */
-/* A frase "Conferido hoje às 9:40." / "ontem" / "em 12/10" da última checagem,
+/* A frase "Verificado hoje às 9:40." / "ontem" / "em 12/10" da última checagem,
    já como mensagem (o núcleo a entrega como veio). Sem hora, "" (o núcleo cai
    na versão). A hora segue o idioma da interface. */
 function checkedLabel(at){

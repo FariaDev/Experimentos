@@ -124,8 +124,8 @@ body.mac-lights{--lights-w:62px}
 /* Em tela cheia os três botões somem, e o espaço deles também. */
 body.mac-lights.tela-cheia:not(.mini-mode){--lights-w:0px}
 body.mac-lights.nav-minimal:not(.tela-cheia) #tabs-nav{padding-left:82px}
-body.mac-lights.nav-minimal.chat-full:not(.mini-mode) .chat-head{padding-left:calc(var(--lights-w) + var(--space-6))}
-body.mac-lights.mini-mode #mini-head{padding-left:calc(var(--lights-w) + var(--space-6))}
+body.mac-lights.nav-minimal.chat-full:not(.mini-mode) .chat-head{padding-left:calc(var(--lights-w) + var(--space-7) + var(--space-0))}
+body.mac-lights.mini-mode #mini-head{padding-left:calc(var(--lights-w) + var(--space-7) + var(--space-0))}
 body.custom-titlebar.mini-mode #mini-head,body.custom-titlebar .setup-bar,body.custom-titlebar .chat-head{padding-right:calc(var(--space-2) + var(--titlebar-reserve,138px))}
 /* 5px: o ☰ na coluna dos ícones de baixo. */
 #app-menu-button{display:none;flex:none;margin-left:5px;width:32px;height:32px;padding:0;border:0;background:none;box-shadow:none;color:var(--muted)}

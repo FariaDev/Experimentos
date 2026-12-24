@@ -235,7 +235,7 @@ test('validador opencode-provedores: exige painel, role=list, curados openai/xai
     linha('body>dialog:nth-of-type(1)>form>section>div:nth-of-type(3)', 'div', '', {id: 'cfg-opencode-providers'}),
     linha(`${raiz}>div:nth-of-type(1)`, 'div', ''),
     linha(`${raiz}>div:nth-of-type(1)>span`, 'span', 'Entrar com uma conta'),
-    linha(`${raiz}>div:nth-of-type(1)>button`, 'button', 'Conferir de novo'),
+    linha(`${raiz}>div:nth-of-type(1)>button`, 'button', 'Verificar de novo'),
     linha(`${raiz}>p`, 'p', 'As contas ficam no OpenCode, nunca na Summa.'),
     linha(`${raiz}>div:nth-of-type(2)`, 'div', '', {role: 'list'}),
     linha(`${raiz}>div:nth-of-type(2)>div:nth-of-type(1)`, 'div', ''),

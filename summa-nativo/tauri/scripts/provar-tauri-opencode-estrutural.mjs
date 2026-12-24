@@ -179,7 +179,7 @@ function estadoNaAx(textoAx) {
   /* Provedores: a lista do diálogo não aparece na árvore AX (medido:
      0 hits para ChatGPT com o diálogo aberto), então o proxy é o
      connect resolvido (nome no chip) — depois dele o harness clica
-     "Conferir de novo" para buscar a lista já aquecida. */
+     "Verificar de novo" para buscar a lista já aquecida. */
   if (estado === 'provedores') return textoAx.includes(NOME_GRATIS);
   if (estado === 'chip') return textoAx.includes(NOME_GRATIS);
   return textoAx.includes(NOME_GRATIS) && textoAx.includes('Automático (o OpenCode escolhe)');
@@ -458,9 +458,9 @@ try {
       }
       if (estado === 'provedores') {
         /* A 1ª busca da lista, antes do aquecimento, volta vazia e o
-           renderer a guarda; "Conferir de novo" refaz o GET já
+           renderer a guarda; "Verificar de novo" refaz o GET já
            aquecido (AX primeiro; fração medida no diag como reserva). */
-        if (!await pressionarAx(pid, 'Conferir de novo', 6)) {
+        if (!await pressionarAx(pid, 'Verificar de novo', 6)) {
           await gestos(pid, 'click', '0.902', '0.73', 'wait', '25000').catch(() => null);
         } else {
           await esperar(25000);
