@@ -336,7 +336,7 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}
 #course-tabs button[role="tab"]:disabled:not(.active),.composer-actions #check.waiting:disabled{color:var(--muted)}
 #course-tabs button[role="tab"]:disabled:not(.active):hover{background:transparent}
 :focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
-.icon{width:17px;height:17px;flex-shrink:0;stroke-width:1.75}
+.icon{width:16px;height:16px;flex-shrink:0;stroke-width:1.75}
 .icon-btn{
  width:var(--ctl);height:var(--ctl);padding:0;border-radius:var(--r-sm);border-color:transparent;background:transparent;
  color:var(--muted);box-shadow:none;

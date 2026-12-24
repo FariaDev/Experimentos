@@ -24,7 +24,7 @@
 .tab-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab-close{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 7px 0 -8px;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;color:var(--muted)}
 .tab-close:hover{background:var(--selected);color:var(--fg)}
-.tab-close .icon{width:13px;height:13px}
+.tab-close .icon{width:14px;height:14px}
 /* PDF fecha pelo mesmo ×, que só aparece com o mouse ou o foco na aba. */
 .tab:not(.tab-tool)>.tab-close{position:absolute;right:0;margin:0 5px;opacity:0}
 .tab:not(.tab-tool):is(:hover,:focus-within)>.tab-close{opacity:1;background:var(--sheet-hover,var(--hover))}
