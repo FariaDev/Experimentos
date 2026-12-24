@@ -70,7 +70,7 @@ describe('superfície estática (o renderer fiel, sem retoque do porte)', () => 
     const esperado = new Map([
       ['palette-field', {'aria-label': 'Buscar', 'aria-haspopup': 'dialog'}],
       ['settings-trigger', {title: 'Configurações'}],
-      ['side-new-session', {'aria-label': 'Sessão nova'}],
+      ['side-new-session', {'aria-label': 'Nova sessão'}],
       ['side-help', {'aria-label': 'Guia'}],
       ['course-tabs', {role: 'tablist', 'aria-label': 'Matérias'}],
       ['composer-field', {'aria-label': 'Mensagem para o tutor'}],
