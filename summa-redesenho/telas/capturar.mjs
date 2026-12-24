@@ -3,11 +3,12 @@
    para olhar o desenho onde não há janela local. Material inventado, base isolada,
    sem rede e tutor de mentira. A tela que falha fica registrada e não para as outras.
 
-   node summa-redesenho/telas/capturar.mjs <binário> <pasta de saída> <claro|escuro> [--native-driver <caminho>] */
+   node summa-redesenho/telas/capturar.mjs <binário> <pasta de saída> <claro|escuro> */
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from '../../summa-nativo/tauri/scripts/isolamento-captura.mjs';
+import {ClienteCdp} from '../../summa-nativo/tauri/scripts/captura-cdp.mjs';
 import {localizarTauriDriver} from '../../summa-nativo/tauri/scripts/capturar-tauri-webdriver.mjs';
 import {semearAbrirRedesenho} from '../../summa-nativo/tauri/scripts/semente-estado-travado.mjs';
 import {TELAS} from '../../summa-nativo/tauri/scripts/par-telas/index.mjs';
@@ -17,6 +18,21 @@ const PORTA = 4444;
 /* Opcional: `AXE=<caminho do axe.min.js>` confere a acessibilidade de cada tela. */
 const AXE = process.env.AXE ? readFileSync(process.env.AXE, 'utf8') : '';
 const esperar = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/* No Windows, o msedgedriver não acha a porta de um app com janela própria; o
+   WebView2 aceita a depuração por variável de ambiente, e o roteiro fala direto
+   com ele. As funções abaixo têm a mesma forma das do WebDriver. */
+const WINDOWS = process.platform === 'win32';
+/** @type {ClienteCdp | null} */
+let cdp = null;
+/** @returns {Promise<void>} */
+async function conectarCdp() {
+  const alvos = await (await fetch(`http://127.0.0.1:${PORTA}/json`)).json();
+  const alvo = alvos.find((/** @type {any} */ a) => a.type === 'page' && !/^(about|devtools)/.test(a.url));
+  if (!alvo) throw new Error(`sem página: ${JSON.stringify(alvos).slice(0, 200)}`);
+  cdp = new ClienteCdp(alvo.webSocketDebuggerUrl);
+  await cdp.conectar();
+}
 
 /** @param {string} metodo @param {string} caminho @param {unknown} [corpo] @returns {Promise<any>} */
 async function driver(metodo, caminho, corpo) {
@@ -48,7 +64,6 @@ const FECHAR = "for (let i = 0; i < 3; i++) document.activeElement?.dispatchEven
 
 async function principal() {
   const [informado = '', saida = '', tema = ''] = process.argv.slice(2);
-  const indiceNativo = process.argv.indexOf('--native-driver');
   if (!existsSync(informado) || !saida || !['claro', 'escuro'].includes(tema)) {
     console.error(`capturar: recebido ${JSON.stringify(process.argv.slice(2))}; esperado <binário que exista> <pasta> <claro|escuro>`);
     process.exit(2);
@@ -57,11 +72,11 @@ async function principal() {
   const iso = criarBaseIsolada('telas-redesenho');
   const materia = semearAbrirRedesenho(iso, /** @type {any} */ (TELAS)['tutor-sessao'], /** @type {'claro'|'escuro'} */ (tema), 'pt');
   conferirSementeSintetica(iso.runtimeDir, materia);
-  const nativo = indiceNativo > 0 ? ['--native-driver', process.argv[indiceNativo + 1]] : [];
-  const filho = /** @type {import('node:child_process').ChildProcess} */ (lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(PORTA), ...nativo], {
+  const filho = /** @type {import('node:child_process').ChildProcess} */ (lancarAppIsolado(iso, WINDOWS ? path.resolve(informado) : localizarTauriDriver(null), WINDOWS ? [] : ['--port', String(PORTA)], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1', SUMMA_NATIVO_FAKE_OPENCODE: path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
+      ...(WINDOWS ? {WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORTA}`, WEBVIEW2_USER_DATA_FOLDER: path.join(iso.base, 'webview2')} : {}),
       SUMMA_NATIVO_DEBUG: '0', LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     }),
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -69,14 +84,15 @@ async function principal() {
   /** @type {Record<string, unknown>} */
   const relatorio = {tema, sistema: process.platform};
   let sessao = '';
-  const rodar = (/** @type {string} */ script) => driver('POST', `/session/${sessao}/execute/sync`, {script, args: []});
-  const tamanho = (/** @type {number} */ width, /** @type {number} */ height) => driver('POST', `/session/${sessao}/window/rect`, {x: 0, y: 0, width, height});
+  const rodar = (/** @type {string} */ script) => cdp ? cdp.avaliar(`(() => { ${script} })()`) : driver('POST', `/session/${sessao}/execute/sync`, {script, args: []});
+  const tamanho = (/** @type {number} */ width, /** @type {number} */ height) => cdp
+    ? cdp.enviar('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false}) : driver('POST', `/session/${sessao}/window/rect`, {x: 0, y: 0, width, height});
   const foto = async (/** @type {string} */ nome) => {
-    writeFileSync(path.join(saida, `${tema}-${nome}.png`), Buffer.from(await driver('GET', `/session/${sessao}/screenshot`), 'base64'));
+    writeFileSync(path.join(saida, `${tema}-${nome}.png`), Buffer.from(cdp ? (await cdp.enviar('Page.captureScreenshot', {format: 'png', fromSurface: true})).data : await driver('GET', `/session/${sessao}/screenshot`), 'base64'));
     relatorio[nome] = await rodar(MEDIR);
     if (AXE) {
       await rodar(`if (!window.axe) { ${AXE}\n; window.axe = window.axe || axe; } return true;`);
-      relatorio[`${nome}:acessibilidade`] = await driver('POST', `/session/${sessao}/execute/async`, {script: ACESSIVEL, args: []});
+      relatorio[`${nome}:acessibilidade`] = cdp ? await cdp.avaliar(`new Promise((ok) => { (function () { ${ACESSIVEL} })(ok); })`) : await driver('POST', `/session/${sessao}/execute/async`, {script: ACESSIVEL, args: []});
     }
   };
   /** Espera a página cumprir a condição, para não clicar no meio de uma troca. */
@@ -110,9 +126,9 @@ async function principal() {
   };
   try {
     for (let i = 0; ; i++) {
-      try { await driver('GET', '/status'); break; } catch (erro) { if (i > 60 || filho.exitCode !== null) throw erro; await esperar(400); }
+      try { await (WINDOWS ? conectarCdp() : driver('GET', '/status')); break; } catch (erro) { if (i > 60 || filho.exitCode !== null) throw erro; await esperar(400); }
     }
-    sessao = (await driver('POST', '/session', {capabilities: {alwaysMatch: {'tauri:options': {application: path.resolve(informado)}}}})).sessionId;
+    if (!WINDOWS) sessao = (await driver('POST', '/session', {capabilities: {alwaysMatch: {'tauri:options': {application: path.resolve(informado)}}}})).sessionId;
     await tamanho(1440, 900);
     for (let i = 0; ; i++) {
       if (await rodar(`return document.body.innerText.includes(${JSON.stringify(materia)}) && document.querySelectorAll('#messages .message').length > 1 && !!document.querySelector('#messages .katex')`).catch(() => false)) break;
