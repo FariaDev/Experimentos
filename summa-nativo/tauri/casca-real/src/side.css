@@ -77,7 +77,6 @@ body.nav-minimal #tabs>.icon-btn{margin-bottom:0}
 body.nav-minimal #stage{border:0;border-radius:0}
 /* Uma moldura só: as duas folhas encostam, com um fio entre elas. */
 body.nav-minimal #pdf-grid{--sheet-gap:1px}
-body.nav-minimal #pdf-grid:not(.single) .pdf-panel{border:0;border-radius:0}
 body.nav-minimal .pdf-divider{background:var(--border)}
 body.nav-minimal .pdf-divider::after{content:"";position:absolute;inset:0 -4px}
 body.nav-minimal #sidebar{padding-top:10px}
