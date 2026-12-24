@@ -78,12 +78,22 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 /* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
    a página e os menus descem junto. */
 @container leitor (max-width:240px){
- #pdf-grid:not(.single) .pdf-title{height:68px;flex-wrap:wrap;justify-content:flex-end}
- #pdf-grid:not(.single) .pdf-name{flex:0 1 auto;max-width:100%}
- #pdf-grid:not(.single) .pdf-title::before{content:"";order:1;flex:0 0 100%}
- #pdf-grid:not(.single) .pdf-title>:not(.pdf-name){order:2}
+ #pdf-grid:not(.single) .pdf-title{height:68px;padding-top:34px;justify-content:flex-end}
+ #pdf-grid:not(.single) .pdf-name{position:absolute;top:2px;left:2px;max-width:calc(100% - 4px)}
+ #pdf-grid:not(.single) .pdf-title .icon-btn{width:28px}
+ #pdf-grid:not(.single) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+ .pdf-panel>.pdf-find{height:68px;flex-wrap:wrap;justify-content:flex-end}
+ .pdf-find .find-field{flex:1 0 100%;margin-right:0}
  #pdf-grid:not(.single) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
  #pdf-grid:not(.single) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
+}
+/* Mais estreita ainda, buscar e marcas passam para dentro do "…". */
+.pdf-more-pop .narrow-only{display:none}
+@container leitor (max-width:200px){
+ .pdf-title :is(.find-toggle,.marks){display:none}
+ .pdf-more-pop button.narrow-only{display:flex}
+ .pdf-more-pop.chat-pop button{height:auto;min-height:var(--ctl);padding-block:5px;text-align:left}
+ .pdf-more-pop.chat-pop button span{white-space:normal}
 }
 
 .pdf-find{gap:2px}
@@ -97,7 +107,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
 .pdf-pop.chat-pop{top:48px;right:8px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
 .pdf-more-pop.chat-pop{width:276px}
-.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:180px}
+.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:min(180px,calc(100% - 18px))}
 .pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdf-pop hr{flex:none;width:auto;height:1px;margin:5px 8px;border:0;background:var(--border)}
 .pdf-pop.chat-pop .icon-btn{width:32px;height:32px;padding:0;justify-content:center}

@@ -3391,6 +3391,7 @@
   "pdf.marks.ariaOf": "Marks and notes in {label}",
   "pdf.marks.mark": "Mark page {page}",
   "pdf.marks.marked": "Page {page} marked",
+  "pdf.marks.menu": "Marks and annotations",
   "pdf.marks.named": "Mark with a name…",
   "pdf.nav.goToPage": "Go to page",
   "pdf.printed.menu": "Printed page numbers",
