@@ -143,6 +143,16 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 #exam-round p{margin:0;color:var(--muted)}
 #exam-round .round-error{margin-top:8px;color:var(--danger-text)}
 #exam-round h3{margin:22px 0 6px;font-size:var(--fs-xl);font-weight:600}
+.round-times{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-5)}
+.round-times .round-link{max-width:none}
+.round-times [role=timer][hidden]{display:none}
+.round-times>[role=timer]{color:var(--muted);font-variant-numeric:lining-nums tabular-nums}
+.round-numbers{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-0);color:var(--muted)}
+.round-numbers>span{margin-right:var(--space-2)}
+.round-number{width:26px;height:26px;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;color:var(--fg);font-variant-numeric:lining-nums tabular-nums}
+.round-number:hover{background:var(--hover)}
+.round-number[aria-pressed=true]{background:var(--fg);color:var(--surface);font-weight:600}
+.round-clock,.round-clock:is(:hover,:active){padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none}
 .round-clock{font-family:var(--serif);font-weight:600;font-size:var(--fs-clock);line-height:1.1;font-variant-numeric:lining-nums tabular-nums;color:var(--fg)}
 .round-score{font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.2}
 .round-pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}

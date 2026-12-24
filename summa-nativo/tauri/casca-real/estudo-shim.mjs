@@ -166,6 +166,7 @@ function criarMetodosEstudo(deps) {
   const reviewCore = nucleos.review;
   const searchCore = nucleos.studysearch;
   const noHintsCore = nucleos.rodadasemdicas;
+  const tempoCore = nucleos.temposimulado;
   const undoStore = criarUndoStore(nucleos.undoview);
   /* Idioma da UI para os textos de catálogo da abertura. */
   const idiomaUi = () => (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
@@ -1765,9 +1766,12 @@ function criarMetodosEstudo(deps) {
   }
 
   async function lerRodada() {
-    const mapa = await lerMapaRodadas();
+    /* As chaves saem antes da leitura: trocar de sessão durante ela traria a rodada da outra. */
+    const chave = chaveRodada();
     const legado = deps.chaveLegadaCurso?.(deps.cursoAtual?.()?.id);
-    return mapa[chaveRodada()] ?? (legado ? mapa[chaveRodada(legado)] : null) ?? mapa[''] ?? null;
+    const chaveLegada = legado ? chaveRodada(legado) : '';
+    const mapa = await lerMapaRodadas();
+    return mapa[chave] ?? (chaveLegada ? mapa[chaveLegada] : null) ?? mapa[''] ?? null;
   }
 
   /** A chave vem de quem começou a ação: a pessoa pode trocar de sessão enquanto o tutor responde. */
@@ -1854,6 +1858,45 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* Tempo por questão (`provas-bend/temposimulado.bend`). O registro guarda
+     cada toque com a hora, `{question, at}`, e questão 0 é "nenhuma". Fechar o
+     app não é um toque: a questão marcada segue contando, como o relógio do
+     simulado, que também conta desde `startedAt`. Descontar só de um lado faria
+     a soma desmentir o total. */
+  /** @param {any} registro */
+  function linhaDaRodada(registro) {
+    const total = Array.isArray(registro.questions) ? registro.questions.length : 0;
+    if (!total || !Number.isInteger(registro.startedAt) || registro.startedAt <= 0) return null;
+    const nat = (/** @type {unknown} */ valor) => Number.isInteger(valor) && wholeNat(valor) === valor;
+    const marcas = coreList((Array.isArray(registro.marks) ? registro.marks : [])
+      .filter((/** @type {any} */ marca) => nat(marca?.question) && nat(marca?.at))
+      .map((/** @type {any} */ marca) => ({$: 'Marca', questao: marca.question, em: marca.at})));
+    return {total, marcas, fase: {$: `Rodada.${registro.phase}`}, inicio: wholeNat(registro.startedAt)};
+  }
+
+  /** O tempo de cada questão, em ms, e a que está contando (0: nenhuma). @param {any} registro */
+  function temposDaRodada(registro) {
+    const linha = linhaDaRodada(registro);
+    if (!linha || registro.phase === 'Abandonada') return undefined;
+    const at = Number(tempoCore.ate(linha.fase, wholeNat(registro.deliveredAt), wholeNat(agora())));
+    const trechos = tempoCore.trechos(linha.marcas, linha.total, linha.inicio, at);
+    return {
+      at,
+      current: registro.phase === 'Tentando' ? Number(tempoCore.atual(trechos)) : 0,
+      times: Array.from({length: linha.total}, (_, i) => Number(tempoCore.tempo(i + 1, trechos))),
+    };
+  }
+
+  /** @param {any} registro @param {unknown} questao de 1 ao total */
+  function tocarQuestao(registro, questao) {
+    const linha = linhaDaRodada(registro);
+    if (!linha || !Number.isInteger(questao) || Number(questao) < 1 || Number(questao) > linha.total) return registro;
+    /* Relógio do sistema atrasado para antes do começo: a marca vale do começo. */
+    const at = Math.max(linha.inicio, wholeNat(agora()));
+    const marcas = coreArray(tempoCore.tocar(linha.fase, linha.marcas, linha.total, linha.inicio, questao, at));
+    return {...registro, marks: marcas.map(({questao: question, em}) => ({question: Number(question), at: Number(em)}))};
+  }
+
   function visaoRodada(registro) {
     if (!registro) return null;
     if (registro.pdf?.path) deps.concederPdf?.(registro.pdf.path);
@@ -1862,6 +1905,7 @@ function criarMetodosEstudo(deps) {
       phase: registro.phase, exam: registro.exam, pdf: registro.pdf,
       captures: registro.captures, questions: registro.questions,
       startedAt: registro.startedAt, deliveredAt: registro.deliveredAt,
+      timing: temposDaRodada(registro),
       grade: noHintsCore.gabaritoPermitido(tentativa) ? registro.grade : undefined,
     };
   }
@@ -1869,17 +1913,17 @@ function criarMetodosEstudo(deps) {
   /** @type {Set<string>} */
   const rodadasOcupadas = new Set();
 
-  /** Uma ação por vez em cada rodada (`pending` do no-hints-host.cjs). */
-  async function examRound(action) {
+  /** Uma ação por vez em cada rodada (`pending` do no-hints-host.cjs). `questao` só vale em `mark`. */
+  async function examRound(action, questao) {
     const chave = chaveRodada();
     if (action === 'view') return visaoRodada(await lerRodada());
     if (rodadasOcupadas.has(chave)) throw new Error('\u{E000}exam.round.busy');
     rodadasOcupadas.add(chave);
-    try { return await agirNaRodada(action, chave); }
+    try { return await agirNaRodada(action, chave, questao); }
     finally { rodadasOcupadas.delete(chave); }
   }
 
-  async function agirNaRodada(/** @type {string} */ action, /** @type {string} */ chave) {
+  async function agirNaRodada(/** @type {string} */ action, /** @type {string} */ chave, /** @type {unknown} */ questao) {
     const curso = deps.cursoAtual?.() || {};
     let registro = await lerRodada();
     if (!registro && action === 'generate') {
@@ -1914,6 +1958,9 @@ function criarMetodosEstudo(deps) {
       const captures = [...(registro.captures || []), dataUrl];
       registro = {...registro, captures};
       await gravarRodada(registro, chave);
+    } else if (action === 'mark' && registro.phase === 'Tentando') {
+      const marcada = tocarQuestao(registro, questao);
+      if (marcada !== registro) { registro = marcada; await gravarRodada(registro, chave); }
     } else if (action === 'abandon' && registro.phase === 'Tentando') {
       registro = {phase: 'Abandonada', exam: registro.exam};
       await gravarRodada(registro, chave);

@@ -9,7 +9,7 @@ import {openRef} from '../nav-loader.mjs';
    relógio, as páginas enviadas e as duas saídas. A correção chega inteira
    depois da entrega (`rodadasemdicas`), e daí a conversa volta. */
 
-/** @typedef {{phase:string, questions:string[], startedAt?:number, deliveredAt?:number, pdf?:{path:string,name:string}, captures?:string[], grade?:{correct:boolean, feedback:string, errorKind:string}[]}} Round */
+/** @typedef {{phase:string, questions:string[], startedAt?:number, deliveredAt?:number, pdf?:{path:string,name:string}, captures?:string[], timing?:{at:number, current:number, times:number[]}, grade?:{correct:boolean, feedback:string, errorKind:string}[]}} Round */
 /** @type {Round|null} */
 let round = null;
 let scope = '', revision = 0;
@@ -20,6 +20,13 @@ let failure = null;
 /** @type {ReturnType<typeof setInterval>|undefined} */
 let ticking;
 const busy = new Set();
+/** O toque numa questão que ainda está sendo gravado. @type {Promise<void>|null} */
+let marking = null;
+/** Refaz relógio e fileira no lugar, sem trocar os nós: quem está com o foco fica com ele. */
+let drawTiming = () => {};
+const CLOCK_STORE = 'mesa.roundClock';
+let clockShown = true;
+try { clockShown = localStorage.getItem(CLOCK_STORE) !== '0'; } catch {}
 const PAGE_LIMIT = 4;
 /** @param {string} key @param {Record<string, string|number>} [args] */
 const msg = (key, args) => t(`exam.round.${key}`, args);
@@ -39,6 +46,9 @@ export function roundLocked() {
  */
 export async function roundAction(action) {
  const key = identity(), changesRound = action !== 'view';
+ /* O host recusa duas ações juntas; Entregar logo depois de tocar num número espera a marca. */
+ while (marking && changesRound) await marking;
+ if (key !== identity()) return;
  if (busy.has(key) && (changesRound || key === scope)) return;
  if (changesRound) busy.add(key);
  if (changesRound) failure = null;
@@ -65,6 +75,31 @@ export async function roundAction(action) {
  }
  if ((action === 'generate' || action === 'open') && round?.pdf) await showExam(round.pdf);
  if (action === 'submit' && round?.phase === 'Entregue' && !round.grade) await roundAction('grade');
+}
+
+/** Diz em que questão a pessoa está; na que já conta, para. @param {number} question de 1 ao total */
+function markQuestion(question) {
+ const key = identity();
+ const turn = (marking || Promise.resolve()).then(() => sendMark(question, key)).finally(() => {
+  if (marking === turn) marking = null;
+ });
+ marking = turn;
+}
+
+/** @param {number} question @param {string} key */
+async function sendMark(question, key) {
+ if (key !== identity() || key !== scope || busy.has(key)) return;
+ const request = ++revision;
+ try {
+  const next = await window.desk.examRound('mark', question);
+  if (key !== identity()) return;
+  if (request !== revision) {void roundAction('view'); return;}
+  round = next;
+  if (roundLocked()) drawTiming();
+  else paint();
+ } catch (error) {
+  if (key === identity()) toast(error.message);
+ }
 }
 
 /** O simulado abre na folha, em aba própria; recém-criado, ele ainda não está na lista da matéria. @param {{path:string,name:string}} pdf */
@@ -121,6 +156,7 @@ function paint() {
  const panel = $('#exam-round');
  if (!panel) return;
  clearInterval(ticking);
+ drawTiming = () => {};
  const active = round;
  panel.hidden = !active || active.phase === 'Abandonada';
  panel.dataset.phase = panel.hidden || !active ? '' : roundLocked() ? 'trying' : talking ? 'talking' : 'graded';
@@ -131,14 +167,63 @@ function paint() {
  ] : delivered(active)));
 }
 
-/** O relógio conta desde que o simulado ficou pronto. Rodada antiga não guardou a hora: fica sem ele. @param {number|undefined} startedAt */
-function clock(startedAt) {
+/** O relógio conta desde que o simulado ficou pronto. Rodada antiga não guardou a hora: fica sem ele. @param {Round} active @returns {Node[]} */
+function timing({startedAt, questions}) {
  if (!startedAt) return [];
- const time = node('time', 'round-clock', [roundClock(Date.now() - startedAt)]);
+ const clock = button('', () => {
+  clockShown = !clockShown;
+  try {
+   if (clockShown) localStorage.removeItem(CLOCK_STORE);
+   else localStorage.setItem(CLOCK_STORE, '0');
+  } catch {}
+  drawTiming();
+ });
+ clock.disabled = false;
+ const total = timer(), spent = timer();
+ total.id = 'round-total';
+ const numbers = questions.map((_, index) => {
+  const one = button(String(index + 1), () => markQuestion(index + 1), 'round-number');
+  one.title = msg('markQuestion', {n: index + 1});
+  one.setAttribute('aria-label', one.title);
+  return one;
+ });
+ const tick = () => {
+  const now = Date.now(), {at = now, current = 0, times = []} = round?.timing || {};
+  total.textContent = roundClock(now - startedAt);
+  spent.textContent = current ? msg('questionTime', {n: current, time: roundClock(times[current - 1] + Math.max(0, now - at))}) : '';
+ };
+ drawTiming = () => {
+  clearInterval(ticking);
+  const label = msg(clockShown ? 'hideClock' : 'showClock');
+  clock.className = clockShown ? 'round-clock' : 'round-link';
+  clock.title = clockShown ? label : '';
+  clock.setAttribute('aria-label', label);
+  /* O nome diz o que o botão faz; a hora fica na descrição, para quem ouve a tela. */
+  if (clockShown) clock.setAttribute('aria-describedby', total.id);
+  else clock.removeAttribute('aria-describedby');
+  if (!clockShown) clock.textContent = label;
+  else if (total.parentNode !== clock) clock.replaceChildren(total);
+  spent.hidden = !clockShown;
+  numbers.forEach((one, index) => one.setAttribute('aria-pressed', String(index + 1 === round?.timing?.current)));
+  if (!clockShown) return;
+  tick();
+  ticking = setInterval(tick, 1000);
+ };
+ drawTiming();
+ const name = node('span', '', [msg('question')]);
+ name.setAttribute('aria-hidden', 'true');
+ const row = node('div', 'round-numbers', [name, ...numbers]);
+ row.setAttribute('role', 'group');
+ row.setAttribute('aria-label', msg('question'));
+ return [node('div', 'round-times', [clock, spent]), row];
+}
+
+/** O painel é `aria-live`; sem o `off`, o leitor de tela falaria a cada segundo. */
+function timer() {
+ const time = node('time');
  time.setAttribute('role', 'timer');
  time.setAttribute('aria-live', 'off');
- ticking = setInterval(() => {time.textContent = roundClock(Date.now() - startedAt);}, 1000);
- return [time];
+ return time;
 }
 
 /** @param {string} reason */
@@ -174,7 +259,7 @@ function trying(active) {
  const submit = act('submit', 'submit', 'plan-pill primary');
  submit.disabled ||= !captures.length;
  return [
-  ...clock(active.startedAt),
+  ...timing(active),
   node('p', '', [msg('rule')]),
   act('openPdf', 'open', 'round-link'),
   node('h3', '', [msg('pages')]),
@@ -202,6 +287,8 @@ function delivered(active) {
    node('p', '', [result.feedback]),
   ]);
   item.dataset.right = String(result.correct);
+  const spent = active.timing?.times[index] || 0;
+  if (spent >= 1000) item.prepend(node('p', 'round-spent', [roundClock(spent, true)]));
   item.prepend(node('strong', '', [msg(result.correct ? 'right' : 'wrong')]));
   if (!result.correct && active.pdf) item.append(button(msg('review'), () => keep(active, index), 'round-link'));
   return item;

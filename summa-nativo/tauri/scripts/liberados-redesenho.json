@@ -319,6 +319,9 @@
   ],
   "Busca no texto pela lista de sessões": [
    "tutor/session-switcher.mjs"
+  ],
+  "Tempo por questão no simulado": [
+   "generated/temposimulado.core.js"
   ]
  }
 }
