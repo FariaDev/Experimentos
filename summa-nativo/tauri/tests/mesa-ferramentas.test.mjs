@@ -64,3 +64,19 @@ test('construção que não abriu na primeira vez volta antes de o tutor desenha
   tutor('t1', true); await andar();
   assert.deepEqual(salvo('calculo'), ['do-aluno', 't1']);
 });
+
+test('o tutor desenhando enquanto a aba Livre abre não leva para ela o desenho da matéria', async () => {
+  const {mesa, pagina, tutor, abrirQuadro, trocar, andar} = await abrir();
+  await trocar('mesa-free'); await abrirQuadro();
+  pagina.objetos = ['da-livre'];
+  await trocar('calculo'); await abrirQuadro();
+  pagina.objetos = ['do-calculo'];
+  mesa.segurar('casca_atividade_loja_ler_index');
+  const troca = trocar('mesa-free');
+  await andar();
+  tutor('t1'); await andar();
+  mesa.soltar('casca_atividade_loja_ler_index');
+  await troca; await andar();
+  const daLivre = [...mesa.disco.guardadas].filter(([dona]) => dona.startsWith('free-')).flatMap(([, itens]) => itens.map((/** @type {any} */ i) => desenhoDoB64(i.b64)));
+  assert.deepEqual(daLivre, [['da-livre']]);
+});

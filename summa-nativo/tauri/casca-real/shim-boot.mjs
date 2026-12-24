@@ -2804,7 +2804,13 @@ async function aplicarHidratacaoLivre(registro) {
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
-  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
+     hidratação de sessão Livre reseta o quadro como `applyCourse`. Junto do
+     estado novo, sem espera entre os dois (o host é síncrono): um comando do
+     tutor no meio guardaria nesta sessão o desenho da anterior. */
+  resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
   const materiais = await materiaisLivresDisponiveis(registro.materials);
   const chave = `free:${registro.id}`;
   const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
@@ -2819,9 +2825,6 @@ async function aplicarHidratacaoLivre(registro) {
     pdfs,
     quadro: {...(estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {}), [chave]: quadro},
   };
-  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
-     hidratação de sessão Livre reseta o quadro como `applyCourse`. */
-  resetarGgbRestored();
 }
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
@@ -2902,13 +2905,12 @@ async function aplicarCursoDeMateriaFiel(id) {
   const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
-  estadoEmMemoria = {
-    ...estadoEmMemoria,
-    courseId: id,
-    activeCourseId: id,
-    study: await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {}),
-  };
+  estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
+  /* Sem espera entre o estado novo e o aviso ao quadro, como no host: um comando
+     do tutor no meio guardaria nesta matéria o desenho da anterior. */
   resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
 }
 
 /**
