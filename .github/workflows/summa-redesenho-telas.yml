@@ -78,11 +78,12 @@ jobs:
             BIN="$BIN.exe"
           fi
           resultado=0
-          for tema in claro escuro; do
+          for passeio in claro escuro 'claro primeiro' 'escuro primeiro' 'claro escala' 'escuro escala'; do
+            read -r tema modo <<< "$passeio"
             if [ "$RUNNER_OS" = "Linux" ]; then
-              xvfb-run -a -s "-screen 0 1920x1200x24" node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" || resultado=1
+              xvfb-run -a -s "-screen 0 3200x2000x24" node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" "$modo" || resultado=1
             else
-              node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" || resultado=1
+              node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" "$modo" || resultado=1
             fi
           done
           exit $resultado
