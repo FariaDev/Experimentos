@@ -284,17 +284,12 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
    dela. Cada faixa (cabeçalho, busca, estado, atividade, avisos, composer e
    calculadora) mantém a coluna central de `--reading-column` com `max-width` +
    `margin-inline:auto`, e cada filho direto do scroller usa a mesma coluna. O
-   padrão de 720px mora em `--reading-column` (style.css); #106 permite
+   tamanho dela mora em `--reading-column` (style.css); #106 permite
    estreitar ou alargar a leitura. O modo é global e só da execução aberta:
    nada aqui depende da aba. */
 body.chat-full main{grid-template-columns:minmax(0,1fr)}
 body.chat-full #references,body.chat-full #divider{display:none}
 body.chat-full #chat{width:100%;max-width:none;margin:0}
-/* "Larga" na tela inteira (#206): sem os leitores dividindo a janela, a coluna
-   ganha 1100px. Fora do modo ela continua nos 880px de `style.css`, porque a
-   área de apoio ocupa o resto. O valor desce por herança de `body` para as
-   faixas e para os filhos do scroller, que leem `--reading-column`. */
-:root[data-reading-width=wide] body.chat-full{--reading-column:1100px}
 /* A calha nos dois lados deixa a coluna de leitura centrada na janela mesmo
    com a barra de rolagem clássica à direita: sem a calha esquerda, o desconto
    da barra empurrava a bolha ~15px para a esquerda (#192). */
@@ -303,6 +298,16 @@ body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,
  width:100%;max-width:calc(var(--reading-column) + 2 * var(--space-5));margin-inline:auto;
 }
 body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
+/* A caixa de mensagem tem as bordas na mesma linha do texto (14px é o recuo dela). */
+body.chat-full:not(.mini-mode) #composer{max-width:calc(var(--reading-column) + 28px)}
+/* A mensagem ocupa a janela e é o recuo que faz a coluna: assim o bloco que não cabe
+   nela (fórmula, tabela, código, gráfico, quadro) avança para a direita, até
+   `--wide`, sem sair da borda esquerda do texto nem ser cortado. */
+body.chat-full:not(.mini-mode) #messages{--wide:max(0px,(100vw - var(--side-w) - var(--reading-column)) / 2 - 36px)}
+body.chat-full:not(.mini-mode) #messages>.message{box-sizing:border-box;max-width:none;padding-inline:max(0px,(100% - var(--reading-column)) / 2)}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) :is(.katex-display,.codeblock){width:fit-content;min-width:100%;max-width:calc(100% + var(--wide))}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) table{width:max-content;max-width:calc(100% + var(--wide))}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) :is(.plot-figure,.activity-slot){width:max(100%,min(720px,100% + var(--wide)))}
 /* Só há uma coluna: o contorno de "painel ativo" desenharia a janela inteira. */
 /* Com o tutor recolhido sobra a coluna da calculadora: o botão de reabrir
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */

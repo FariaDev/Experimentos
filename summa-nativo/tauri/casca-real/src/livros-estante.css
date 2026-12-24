@@ -48,8 +48,10 @@
 .livros-arxiv button[hidden]{display:none}
 
 .livros-erro{margin:var(--space-2) 0 0;color:var(--danger-text)}
-.livros-vazio{padding-top:18vh}
+/* O título fica na altura do vazio do Caderno, que tem a barra de vistas em cima. */
+.livros-vazio{padding-top:calc(22vh + 34px)}
 .livros-vazio .review-empty{margin-bottom:0}
+@container estante (max-width:576px){.livros-vazio{padding-top:calc(12vh + 34px)}}
 .livros-estante-vazia>:is(.livros-novo,.livros-erro){max-width:480px;margin-inline:auto}
 
 @container estante (max-width:480px){

@@ -190,6 +190,8 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .message.user .body>:last-child{margin-bottom:0}
 .message-files{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-2)}
 .message-file.attachment{display:inline-block;max-width:100%}
+/* O negrito do tutor é o mesmo do resto do app. */
+:is(.message,.sidechat-msg) :is(strong,b,th){font-weight:600}
 .message p{margin:var(--space-1) 0 var(--space-3)}
 /* Títulos na escala do corpo de 15px (#61): sem regra, o h1 do navegador dava
    30px na coluna de 390px. Todos em negrito; o h4 se separa do h3 pela cor. */
@@ -439,8 +441,8 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .step-toggle{display:flex;align-items:flex-start;gap:var(--space-3);width:100%;padding:var(--space-2);border-color:transparent;border-radius:var(--r-sm);background:transparent;box-shadow:none;text-align:left;color:inherit}
 .work-step[data-detail=true] .step-toggle:hover{background:var(--hover)}
 .step-icon{display:inline-flex;color:var(--faint);padding-top:1px}
-.step-icon .icon{width:13px;height:13px}
-.step-icon .thinking-mark{height:13px}
+.step-icon .icon{width:14px;height:14px}
+.step-icon .thinking-mark{height:14px}
 .work-step[data-kind=error] .step-icon{color:var(--danger-text)}
 .step-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
 .step-line{display:flex;align-items:baseline;gap:var(--space-3);min-width:0}
@@ -459,7 +461,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .step-link:hover{text-decoration:underline}
 .step-domain{color:var(--faint);font-size:var(--fs-xs)}
 .step-status{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;color:var(--faint);padding-top:1px}
-.step-status .icon{width:13px;height:13px}
+.step-status .icon{width:14px;height:14px}
 .work-step[data-status=done] .step-status{color:var(--success-text)}
 .work-step[data-status=error] .step-status{color:var(--danger-text)}
 .step-spin{width:11px;height:11px;border:2px solid var(--border-strong);border-top-color:var(--fg);border-radius:var(--r-round);animation:spin calc(var(--t-loop) * 2 / 3) linear infinite}

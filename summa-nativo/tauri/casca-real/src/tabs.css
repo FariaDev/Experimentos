@@ -3,11 +3,14 @@
    a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
 #tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
-#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:28px}
-/* Aba que não cabe some aos poucos na borda, em vez de cortar no meio da letra. */
-#tabs-list:is(.cut-start,.cut-end){mask-image:linear-gradient(to right,transparent,black var(--cut-start,0px),black calc(100% - var(--cut-end,0px)),transparent)}
-#tabs-list.cut-start{--cut-start:28px}
-#tabs-list.cut-end{--cut-end:28px}
+#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:24px;}
+/* A aba que não cabe inteira some; três pontos na borda dizem que há mais daquele lado. */
+#tabs-list::before,#tabs-list::after{content:none;position:sticky;z-index:1;flex:none;width:18px;height:6px;margin:0 -9px;align-self:center;background:radial-gradient(circle,var(--muted) 1.3px,transparent 1.8px) 0 0/6px 6px;pointer-events:none}
+#tabs-list::before{left:0;margin:0 -20px 0 0}
+#tabs-list::after{right:0;margin:0 0 0 -20px}
+#tabs-list.cut-start::before,#tabs-list.cut-end::after{content:""}
+.tab{transition:opacity var(--t-fast) var(--ease-out)}
+.tab.cut{opacity:0;pointer-events:none}
 #tabs-list::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
 .tab:hover{color:var(--fg);background:var(--hover)}
@@ -21,7 +24,7 @@
 .tab-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab-close{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 7px 0 -8px;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;color:var(--muted)}
 .tab-close:hover{background:var(--selected);color:var(--fg)}
-.tab-close .icon{width:13px;height:13px}
+.tab-close .icon{width:14px;height:14px}
 /* PDF fecha pelo mesmo ×, que só aparece com o mouse ou o foco na aba. */
 .tab:not(.tab-tool)>.tab-close{position:absolute;right:0;margin:0 5px;opacity:0}
 .tab:not(.tab-tool):is(:hover,:focus-within)>.tab-close{opacity:1;background:var(--sheet-hover,var(--hover))}

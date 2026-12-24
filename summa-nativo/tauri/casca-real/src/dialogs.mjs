@@ -117,6 +117,7 @@ export function renderAboutLead(version) {
 
 /* ---------- about: linha de atualização + painel de componentes ---------- */
 
+const GLYPH_ICONS = /** @type {Record<string, string>} */ ({'↻': 'rotateCw', '↑': 'arrowUp', '!': 'exclamation'});
 /* A linha do updater vem do núcleo (`aboutUpdateChildren`): o estado é uma
    variante de `UpdateState` (o main.mjs mapeia o IPC) e os cliques
    (CheckUpdate / OpenLink / ApplyUpdate) caem na tabela de handlers do host. */
@@ -125,7 +126,11 @@ export function renderAboutUpdate(state, handlers = {}) {
   if (!box) return;
   delete box.dataset.updatePhase;
   renderChildren(box, dialogsCore.aboutUpdateChildren(state || {$: 'UpdateIdle'}), handlers);
-  /* O selo "ok" vem do núcleo como andaime `data-icon`; aqui vira o SVG de check do app. */
+  /* O núcleo manda ↻, ↑ e ! como texto; aqui viram os ícones do app, como o "ok". */
+  for (const el of box.querySelectorAll('button,.update-icon')) {
+    const name = GLYPH_ICONS[el.textContent.trim()];
+    if (name) { el.textContent = ''; el.setAttribute('data-icon', name); }
+  }
   if (box.querySelector('[data-icon]')) applyIcons(box, icon);
   box.querySelector('#update-cancel')?.classList.add('btn-layer');
 }

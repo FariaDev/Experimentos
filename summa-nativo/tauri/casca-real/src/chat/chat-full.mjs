@@ -9,7 +9,7 @@
 
 const COMBO_KEY = 'e';
 let full = false;
-/** @type {{expandTutor?: () => void} | null} */
+/** @type {{expandTutor?: () => void, keepPlace?: (change: () => void) => void} | null} */
 let surface = null;
 
 /** O main entrega como reabrir a coluna do tutor (o modo não existe recolhido).
@@ -39,7 +39,9 @@ export function setChatFull(value) {
   const next = value === true;
   if (next === full) return full;
   full = next;
-  document.body.classList.toggle('chat-full', full);
+  const change = () => { document.body.classList.toggle('chat-full', full); };
+  if (surface?.keepPlace) surface.keepPlace(change);
+  else change();
   window.dispatchEvent(new CustomEvent('desk-chat-full-changed', {detail: {full}}));
   return full;
 }

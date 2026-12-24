@@ -5,6 +5,7 @@
 import {$, S} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
+import {platformKeyText} from './platform-key-text.mjs';
 import {readNavState, writeNavState} from './side-nav-state.mjs';
 import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
@@ -57,7 +58,7 @@ function paintMinimalBar() {
   }
   const courses = host.courses();
   const current = courses.find((course) => course?.id === S.currentCourseId);
-  const show = iconButton(state.all ? t('nav.show') : t('nav.peek', {course: String(current?.name || '')}), '');
+  const show = iconButton(state.all ? platformKeyText(t('nav.show')) : t('nav.peek', {course: String(current?.name || '')}), '');
   show.id = 'side-show';
   /* Sem dica: a lateral que aparece embaixo já mostra o que ele faz. */
   show.removeAttribute('title');
@@ -135,7 +136,7 @@ function paint() {
   const toggle = $('#side-toggle');
   if (toggle) {
     if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
-    const label = t(isMinimal() ? 'nav.keep' : 'nav.hide');
+    const label = platformKeyText(t(isMinimal() ? 'nav.keep' : 'nav.hide'));
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
   }
