@@ -31,7 +31,10 @@ async function pedir(script) {
   const numero = ++pedidos;
   const codigo = `(() => { try { return JSON.stringify({v: (() => { ${script} })() ?? null}); } catch (e) { return JSON.stringify({erro: String(e)}); } })()`;
   writeFileSync(`${canal}.novo`, `${numero}\n${codigo}`);
-  renameSync(`${canal}.novo`, `${canal}.pedido`);
+  /* O app lê o pedido a cada 60 ms, e o Windows recusa trocar um arquivo aberto. */
+  for (let i = 0; ; i++) {
+    try { renameSync(`${canal}.novo`, `${canal}.pedido`); break; } catch (erro) { if (i > 40) throw erro; await esperar(25); }
+  }
   for (const fim = Date.now() + 15_000; !existsSync(`${canal}.${numero}`);) {
     if (Date.now() > fim) throw new Error('a página não respondeu em 15 s');
     await esperar(40);
