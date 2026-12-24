@@ -461,7 +461,9 @@ async function gravarEstadoDaMesa(persistirGgb = true) {
     const livre = estado.free;
     const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
     const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    avisarPreferenciasALateral();
+    return resposta;
   } catch (erro) {
     /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
     registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
@@ -488,7 +490,7 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
 /**
  * @param {string} canal nome do evento Tauri
  * @param {(carga: any) => void} tratar chamado com o payload do evento
- * @returns {boolean} true quando a escuta foi registrada
+ * @returns {false | Promise<void>} a promessa resolve com a escuta de pé
  */
 function escutarEventoTauri(canal, tratar) {
   const api = /** @type {any} */ (globalThis).__TAURI__?.event;
@@ -496,10 +498,9 @@ function escutarEventoTauri(canal, tratar) {
     registrarChamada('escutaEvento', `STUB sem __TAURI__.event.listen: canal ${canal} nomeado até o boot no Tauri`);
     return false;
   }
-  void api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).catch(
+  return api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).then(() => {}).catch(
     (/** @type {unknown} */ erro) => registrarChamada('escutaEvento', `falha ao escutar ${canal}: ${erro}`),
   );
-  return true;
 }
 
 /* Rótulos do menu nativo nos dois idiomas do catálogo fiel (menu.*): o
@@ -1102,6 +1103,7 @@ const transporteTutor = criarTransporteTutor({
   rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
     || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
   aoSseFim: () => { lateral?.fecharSse(); conversasLivro?.fecharSse(); },
+  aoEscutar: () => lateral?.ouvindoSse(),
 });
 
 /** O leitor da fiel só ouve a sessão dele (`opencode-events.cjs:64-65`); aqui
@@ -1434,6 +1436,8 @@ const depsLateral = {
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   contextoDaPrincipal: chamadoraEhLateral ? () => pedirAPrincipal('contexto') : undefined,
+  /* Já escutando: o que chegar depois da resposta da principal não se perde. */
+  turnoDaPrincipal: chamadoraEhLateral ? async () => { await transporteTutor.escutar(); return pedirAPrincipal('turno'); } : undefined,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
@@ -10045,6 +10049,13 @@ const pedirAPrincipal = ehLateralSoltado
   ? criarPedidosDaLateral({invoke, escutar: escutarEventoTauri})
   : async () => { throw Error('só a janela solta pede à principal'); };
 
+/** O que o clique na janela solta pede. @param {string} acao @param {any} [dados] */
+async function pedirPeloClique(acao, dados) {
+  /* Fechar com a pergunta saindo a deixaria sem resposta conhecida. */
+  if (acao === 'voltar') await lateral.concluirEnvios();
+  return pedirAPrincipal(acao, dados);
+}
+
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
     o texto de `#sidechat-title` do painel ou, sem ele, o rótulo do
@@ -10143,6 +10154,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
+  /* A volta precisa dos quadros do turno que começar lá. */
+  void transporteTutor.escutar();
   const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
     ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
@@ -10180,11 +10193,23 @@ async function devolverLateralAPrincipal() {
   window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
-/** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
+/** @param {'conversa' | 'aparencia' | 'preferencias'} assunto @param {any} dados */
 function avisarLateralSolta(assunto, dados) {
   if (estadoEmMemoria.sidechatDetached !== true) return;
   void invoke('casca_sidechat_avisar', {assunto, dados})
     .catch((erro) => registrarChamada('sidechatAviso', `${assunto}: ${erro}`));
+}
+
+let ultimasPreferencias = '';
+/** O prompt do lateral lê estas escolhas do estado, que na 1.5.3 é um só. */
+function avisarPreferenciasALateral() {
+  if (estadoEmMemoria.sidechatDetached !== true) { ultimasPreferencias = ''; return; }
+  const {tutorLanguage, webSearch, conferirApp} = estadoEmMemoria;
+  const preferencias = {tutorLanguage: String(tutorLanguage || 'follow'), webSearch: webSearch === true, conferirApp: conferirApp ?? null};
+  const chave = JSON.stringify(preferencias);
+  if (chave === ultimasPreferencias) return;
+  ultimasPreferencias = chave;
+  avisarLateralSolta('preferencias', preferencias);
 }
 
 if (!ehLateralSoltado && typeof window !== 'undefined') {
@@ -10217,6 +10242,7 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
+    if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
         estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
@@ -10275,6 +10301,7 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      turno: () => lateral.entregarTurno(),
       ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
@@ -10328,7 +10355,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        idiomas. Roda com o painel no mesmo compasso da pintura. */
     publicarTituloLateralSoltado();
   };
-  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
+  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirPeloClique, registrarChamada), true);
   /* A estrela e o recente marcados aqui entram na lista da principal, que grava. */
   window.addEventListener('desk-model-list', (evento) => {
     void mudarEstadoPelaPrincipal('modeloNaLista', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('modeloNaLista', String(erro?.message || erro)));

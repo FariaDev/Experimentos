@@ -32,10 +32,15 @@ async function empacotarShim() {
   await pacote.close();
   /* `document` nasce ausente e o teste pode pô-lo depois do boot (`porDocumento`):
      com ele desde o começo, o shim tentaria montar a tela inteira. */
-  return `__porDocumento((novo) => { document = novo; });\n${output[0].code.replace(/\bimport\(/g, '__importar(')}`;
+  const codigo = output[0].code.replace(/\bimport\(/g, '__importar(');
+  const soltar = 'async function soltarLateralPorte()';
+  if (!codigo.includes(soltar)) throw Error('a bancada não achou soltarLateralPorte no shim');
+  /* Soltar e trazer de volta nascem de cliques, e aqui não há botões. */
+  return `__porDocumento((novo) => { document = novo; });\n${codigo.replace(soltar, `__porLateral({soltar: () => soltarLateralPorte(),
+    voltar: () => (typeof pedirPeloClique === 'function' ? pedirPeloClique : pedirAPrincipal)('voltar')});\n${soltar}`)}`;
 }
 const GLOBAIS = ['window', 'globalThis', 'document', 'navigator', 'location', 'crypto', 'Date', 'console', 'setTimeout',
-  'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'Event', 'CustomEvent', '__importar', '__porDocumento'];
+  'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'Event', 'CustomEvent', '__importar', '__porDocumento', '__porLateral'];
 const avaliar = new Function(...GLOBAIS, await empacotarShim());
 
 /** Deixa rodar tudo que já pode rodar, sem andar o relógio. */
@@ -89,9 +94,9 @@ function criarTutorFalso(/** @type {{emitir: (canal: string, carga: any) => void
   const estado = {vivo: true, ouvindo: true, envio: /** @type {'ok' | 'recusa' | 'resposta-perdida' | 'sem-chegar'} */ ('ok'), base: 1, seq: 0};
   const sse = (/** @type {string} */ type, /** @type {any} */ sessao, /** @type {any} */ data = {}) => {
     estado.seq += 1;
-    if (estado.vivo && estado.ouvindo) emitir('casca-tutor-sse', {type, data: {sessionID: sessao.id, ...data}, seq: estado.seq});
+    if (estado.vivo && estado.ouvindo) emitir('casca-tutor-sse', {type, data: {sessionID: sessao.id, ...data}, ordem: estado.seq});
   };
-  const abrirTurno = (/** @type {any} */ s, /** @type {string} */ pergunta) => { s.turno = {id: id('msg_a'), pergunta, texto: '', n: 0, comecou: false}; s.respostas.push(s.turno.id); };
+  const abrirTurno = (/** @type {any} */ s, /** @type {string} */ pergunta) => { s.turno = {id: id('msg_a'), pergunta, texto: '', n: 0, comecou: false}; s.respostas.push(s.turno.id); s.partes.push([s.turno.id]); };
   const comecar = (/** @type {any} */ s) => {
     if (s.turno.comecou) return;
     s.turno.comecou = true;
@@ -127,6 +132,17 @@ function criarTutorFalso(/** @type {{emitir: (canal: string, carga: any) => void
       if (steer) { abrirTurno(s, steer); return; }
       s.turno = null;
       sse('session.execution.succeeded', s);
+    },
+    /** A resposta segue em outra mensagem, como depois de uma ferramenta. */
+    passo(/** @type {string} */ sessao) {
+      const s = sessoes.get(sessao);
+      if (!s?.turno || !estado.vivo) return;
+      acoes.pedaco(sessao);
+      sse('session.text.ended', s, {assistantMessageID: s.turno.id, text: s.turno.texto});
+      guardar(s);
+      sse('session.step.ended', s, {assistantMessageID: s.turno.id});
+      s.turno = {...s.turno, id: id('msg_a'), texto: '', n: 0, comecou: false};
+      s.partes.at(-1).push(s.turno.id);
     },
     falhar(/** @type {string} */ sessao) {
       const s = sessoes.get(sessao);
@@ -182,7 +198,7 @@ function criarTutorFalso(/** @type {{emitir: (canal: string, carga: any) => void
     if (rotaNua === '/api/mcp') return ok([{name: 'mesa', status: {status: 'connected'}}]);
     if (rotaNua === '/api/session' && metodo === 'POST') {
       const sid = String(corpo?.id || id('ses_'));
-      if (!sessoes.has(sid)) sessoes.set(sid, {id: sid, model: corpo?.model || null, pasta: corpo?.location?.directory || '', mensagens: [], respostas: [], turno: null, steer: ''});
+      if (!sessoes.has(sid)) sessoes.set(sid, {id: sid, model: corpo?.model || null, pasta: corpo?.location?.directory || '', mensagens: [], respostas: [], /** Por pergunta, as mensagens da resposta. */ partes: [], turno: null, steer: ''});
       return ok({id: sid, model: sessoes.get(sid).model});
     }
     if (rotaNua.startsWith('/api/experimental/')) return metodo === 'GET' ? ok([]) : nada;
@@ -298,6 +314,17 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   const passar = async (nome) => { if (presas.nomes.has(nome)) await new Promise((r) => { presas.fila.push({nome, seguir: () => r(null)}); }); };
   const pendente = (/** @type {string} */ sessao) => disco.pendentes.get(sessao) || {items: [], attachments: [], pdfs: [], notebooks: [], held: false};
 
+  /** A janela solta do lateral. `pedida`: o app a criou, e a página dela ainda não abriu. */
+  const solta = {pedida: false, dona: /** @type {any} */ (null), janela: /** @type {any} */ (null)};
+  /** Fecha a janela solta, pelo pedido da principal ou pelo botão do sistema. */
+  const fecharSolta = () => {
+    if (!solta.pedida) return;
+    solta.pedida = false;
+    solta.janela?.matar();
+    solta.janela = null;
+    if (solta.dona.viva) emitirPara(solta.dona, 'casca-sidechat-fechou', null);
+  };
+
   /** @type {Record<string, (a: any, janela: any) => any>} */
   const comandos = {
     casca_config: () => { if (guardarIlegivel('estado.json', disco.estadoJson)) disco.estadoJson = null; return ({dir: '/iso', platform: plataforma, estadoJson: disco.estadoJson, pdf: null, medir: false, tutorFake: false, tutorReal: true, tutorBinario: '/fake/opencode', capturarDisponivel: true}); },
@@ -337,6 +364,11 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_ggb_cache_ler: (a) => disco.desenhos.get(a.id) ?? '',
     casca_ggb_cache_gravar: (a) => { disco.desenhos.set(a.id, a.valor); return null; },
     casca_ggb_cache_apagar: (a) => { disco.desenhos.delete(a.id); return null; },
+    casca_sidechat_soltar: (_a, janela) => { solta.pedida = true; solta.dona = janela; return true; },
+    casca_sidechat_fechar: () => { fecharSolta(); return true; },
+    casca_sidechat_pedir: (a) => { emitirPara(solta.dona, 'casca-sidechat-pedido', a); return null; },
+    casca_sidechat_responder: (a) => { if (solta.janela?.viva) emitirPara(solta.janela, 'casca-sidechat-resposta', a); return null; },
+    casca_sidechat_avisar: (a) => { if (solta.janela?.viva) emitirPara(solta.janela, 'casca-sidechat-aviso', a); return null; },
     casca_ggb_guardados_ler: (a) => disco.guardadas.get(a.chave) ?? [],
     casca_ggb_guardados_gravar: (a) => { if (a.itens.length) disco.guardadas.set(a.chave, a.itens); else disco.guardadas.delete(a.chave); return null; },
   };
@@ -353,6 +385,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
       const a = JSON.parse(JSON.stringify(args));
       chamadas.push([comando, a]);
       await passar(comando);
+      if (comando === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/prompt')) await passar('prompt');
       if (!janela.viva) return new Promise(() => {});
       const valor = await (extras[comando] ? extras[comando](a, janela)
         : comando.startsWith('casca_atividade_loja_') ? disco.atividades.invoke(comando, a)
@@ -367,7 +400,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     Object.assign(g, {
       innerWidth: 1200, innerHeight: 800, devicePixelRatio: 1,
       addEventListener: alvo.addEventListener.bind(alvo), removeEventListener: alvo.removeEventListener.bind(alvo), dispatchEvent: alvo.dispatchEvent.bind(alvo),
-      __summaB7: {nucleos, ajudantes},
+      __summaB7: {nucleos, ajudantes: {...ajudantes, pdfsAbertos: async () => [], mostrarLateralSalvo: async (/** @type {any} */ dados) => { janela.lateralSalvo?.(dados); }}},
       __TAURI__: {event: {listen: async (/** @type {string} */ canal, /** @type {any} */ fn) => {
         if (!janela.ouvintes.has(canal)) janela.ouvintes.set(canal, new Set());
         janela.ouvintes.get(canal).add(fn);
@@ -388,6 +421,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     definir('requestAnimationFrame', (/** @type {any} */ fn) => relogio.marcar(dono, fn, 16, [], false));
     definir('Event', Event); definir('CustomEvent', CustomEvent);
     definir('__porDocumento', (/** @type {any} */ fn) => { janela.porDocumento = fn; });
+    definir('__porLateral', (/** @type {any} */ gestos) => { janela.gestos = gestos; });
     definir('localStorage', undefined); definir('__importar', async () => ({
       GlobalWorkerOptions: {}, OPS: {},
       getDocument: ({data}) => {
@@ -417,6 +451,9 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   }
 
   return {
+    solta, fecharSolta,
+    /** A página da janela solta abre. */
+    abrirSolta: async () => { solta.janela = await abrirJanela({rotulo: 'mesa-sidechat'}); return solta.janela; },
     disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, emitir, emitirPara, assentar, passar, abrirJanela,
     segurar: (/** @type {string} */ nome) => { presas.nomes.add(nome); },
     /** Solta as chamadas presas, na ordem; sem número, todas. */
@@ -571,5 +608,53 @@ export function criarTela(mesa, janela) {
     async abrirConversa(conversa, {sempre = false} = {}) { if ((S.busy && !sempre) || conversa === S.conversa) return; await trocar(() => desk.openSession(conversa)); },
     /** @param {string} curso @param {{sempre?: boolean}} [o] */
     async trocarCurso(curso, {sempre = false} = {}) { if ((S.busy && !sempre) || curso === S.curso) return; await trocar(() => desk.switchCourse(curso)); },
+  };
+}
+
+/**
+ * O painel do chat lateral de uma janela, no lugar de `sidechat.mjs`: o que a
+ * pessoa vê nele (falas, resposta em curso, ocupado e aviso de incerta).
+ * @param {ReturnType<typeof criarMesaSimulada>} mesa @param {any} janela
+ */
+export function criarPainelLateral(mesa, janela) {
+  const {desk} = janela.g;
+  const P = {
+    id: '', rascunho: '', aoVivo: '', busy: false, incerta: false, enviando: false,
+    /** @type {any[]} */ mensagens: [], /** @type {string[]} */ erros: [],
+  };
+  const adotar = (/** @type {any} */ dados) => {
+    P.id = dados.id; P.mensagens = [...(dados.messages || [])]; P.busy = !!dados.busy; P.incerta = !!dados.uncertain; P.aoVivo = String(dados.live || ''); P.rascunho = String(dados.draft || '');
+  };
+  janela.lateralSalvo = adotar;
+  desk.onSidechatEvent((/** @type {any} */ carga) => {
+    if (!P.id || carga.id !== P.id) return;
+    const e = carga.event;
+    if (e.type === 'agent_start') { P.busy = true; P.aoVivo = ''; }
+    if (e.type === 'message_update' && e.assistantMessageEvent?.type === 'text_delta') P.aoVivo += e.assistantMessageEvent.delta;
+    if (e.type === 'message_end' && textosDe([e.message], 'assistant').length) { P.aoVivo = ''; P.mensagens.push(e.message); }
+    if (e.type === 'agent_settled') {
+      if (P.aoVivo) P.mensagens.push({role: 'assistant', content: [{type: 'text', text: P.aoVivo}]});
+      P.aoVivo = ''; P.busy = false;
+      if (e.uncertain) P.incerta = true;
+    }
+  });
+  return {
+    P, adotar,
+    async abrir(novo = false) { adotar(await desk.sidechatOpen(novo ? {refs: [], fresh: true} : {refs: []})); },
+    /** @param {string} text @returns {Promise<any>} */
+    async perguntar(text) {
+      if (!P.id || P.busy || P.enviando || P.incerta) return null;
+      P.enviando = true; P.busy = true;
+      const minha = {role: 'user', content: [{type: 'text', text}]};
+      P.mensagens.push(minha);
+      const r = await desk.sidechatPrompt({id: P.id, text}).catch((/** @type {any} */ e) => ({sent: false, error: String(e?.message || e)}));
+      P.enviando = false;
+      if (!r.sent) { P.busy = false; P.erros.push(String(r.error)); if (r.uncertain) P.incerta = true; else P.mensagens = P.mensagens.filter((m) => m !== minha); }
+      else if (!r.streaming) P.busy = false;
+      return r;
+    },
+    parar: () => desk.sidechatAbort({id: P.id}),
+    /** Perguntas e respostas à vista, na ordem, com a que está em curso no fim. */
+    texto: () => [...P.mensagens.flatMap((m) => textosDe([m], m.role)), ...(P.aoVivo ? [P.aoVivo] : [])],
   };
 }

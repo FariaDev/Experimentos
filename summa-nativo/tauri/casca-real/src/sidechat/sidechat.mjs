@@ -348,12 +348,14 @@ function pendingPlaceholder(){
  state.uncertain=!!payload.uncertain;
  state.context=payload.context&&typeof payload.context==='object'?payload.context:null;
  state.requests.clear();
- liveText='';liveEl=null;failureNoted=false;
+ /* A resposta em curso que veio da outra janela segue do ponto em que estava. */
+ liveText=String(payload.live||'');liveEl=null;failureNoted=false;
  freeLimit.hide();
  /* O rascunho local é a rede de segurança do input (grava a cada tecla); o do
     host é a fonte quando existe (outro computador/reabertura limpa). */
  restoreDraft(payload.draft,useLocal);
  renderAll();
+ if(liveText){ensureLive();schedulePaint();}
 }
 
 export function resetSidechat(){

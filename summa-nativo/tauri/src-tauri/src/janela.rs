@@ -490,7 +490,7 @@ fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Valu
         "peca" => texto("pecaId", 200) && dados.get("passo").is_some_and(|v| v.is_number()),
         "guia" => dados.get("secao").and_then(|v| v.as_str()).is_some_and(|v| v.len() <= 40),
         "ferramenta" => texto("id", 200) && dados.get("assumir").is_some_and(|v| v.is_boolean()),
-        "contexto" | "voltar" => dados.is_null(),
+        "contexto" | "turno" | "voltar" => dados.is_null(),
         _ => false,
     };
     if rotulo != ROTULO_LATERAL || !id_de_pedido(id) || !aceito {
@@ -525,8 +525,9 @@ pub fn casca_sidechat_responder(webview: tauri::Webview, id: String, ok: bool, v
         .map_err(|e| format!("casca_sidechat_responder: a janela lateral não recebeu a resposta: {e}"))
 }
 
-/// O que a principal conta à janela solta: outra conversa aberta ou outra
-/// aparência (atributos do `<html>` e classes do corpo).
+/// O que a principal conta à janela solta: outra conversa aberta, outra
+/// aparência (atributos do `<html>` e classes do corpo) ou outra escolha do
+/// tutor (idioma, busca na web e app do Conferir).
 fn aviso_a_lateral(assunto: &str, dados: serde_json::Value) -> Result<serde_json::Value, String> {
     let curto = |v: &serde_json::Value| v.as_str().is_some_and(|v| v.len() <= 4096);
     let aceito = match assunto {
@@ -537,11 +538,16 @@ fn aviso_a_lateral(assunto: &str, dados: serde_json::Value) -> Result<serde_json
                     && atributos.iter().all(|(nome, valor)| (nome == "lang" || nome.starts_with("data-")) && curto(valor))
             }) && dados.get("classes").and_then(|v| v.as_array()).is_some_and(|v| v.len() <= 8 && v.iter().all(curto))
         }
+        "preferencias" => {
+            dados.get("tutorLanguage").is_some_and(curto)
+                && dados.get("webSearch").is_some_and(|v| v.is_boolean())
+                && dados.get("conferirApp").is_some_and(|v| v.is_null() || v.is_object())
+        }
         _ => false,
     };
     if !aceito {
         return Err(format!(
-            "casca_sidechat_avisar: recebido {assunto:?}; esperado conversa (path e courseId) ou aparencia (atributos e classes)."
+            "casca_sidechat_avisar: recebido {assunto:?}; esperado conversa (path e courseId), aparencia (atributos e classes) ou preferencias (tutorLanguage, webSearch e conferirApp)."
         ));
     }
     Ok(serde_json::json!({"assunto": assunto, "dados": dados}))
@@ -2588,6 +2594,8 @@ mod testes_janela {
         assert!(pedir("guia", json!({"secao": "lateral"})).is_ok());
         /* O nome é o que a página manda em "Trazer de volta". */
         assert!(pedir("voltar", json!(null)).is_ok());
+        assert!(pedir("turno", json!(null)).is_ok());
+        assert!(pedir("turno", json!({"id": "x"})).is_err());
         assert!(pedir("ferramenta", json!({"id": "7", "assumir": true})).is_ok());
         assert!(pedir("ferramenta", json!({"id": "7"})).is_err());
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
@@ -2596,13 +2604,15 @@ mod testes_janela {
     }
 
     #[test]
-    fn aviso_a_lateral_so_leva_conversa_e_aparencia() {
+    fn aviso_a_lateral_so_leva_conversa_aparencia_e_preferencias() {
         use serde_json::json;
         assert!(aviso_a_lateral("conversa", json!({"path": "a", "courseId": ""})).is_ok());
         assert!(aviso_a_lateral("conversa", json!({"path": "a"})).is_err());
         assert!(aviso_a_lateral("aparencia", json!({"atributos": {"lang": "en", "data-theme": "dark"}, "classes": ["dense"]})).is_ok());
         assert!(aviso_a_lateral("aparencia", json!({"atributos": {"onclick": "x"}, "classes": []})).is_err());
         assert!(aviso_a_lateral("aparencia", json!({"atributos": {}, "classes": [1]})).is_err());
+        assert!(aviso_a_lateral("preferencias", json!({"tutorLanguage": "en", "webSearch": true, "conferirApp": null})).is_ok());
+        assert!(aviso_a_lateral("preferencias", json!({"tutorLanguage": "en", "webSearch": "sim", "conferirApp": null})).is_err());
         assert!(aviso_a_lateral("outro", json!({})).is_err());
     }
 

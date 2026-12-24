@@ -2180,21 +2180,25 @@ export function criarMetodosTutor(deps) {
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
-export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim}) {
-  let escutando = false;
+export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim, aoEscutar = () => {}}) {
+  /** @type {Promise<unknown> | null} */
+  let escutando = null;
 
-  /** Escuta os canais de evento uma única vez. */
+  /** Escuta os canais de evento uma única vez. @returns {Promise<unknown>} resolve com as escutas de pé */
   function escutarEventosSse() {
-    if (escutando) return;
-    escutando = true;
+    escutando ??= abrirEscutas();
+    return escutando;
+  }
+
+  async function abrirEscutas() {
     if (typeof escutaEvento !== 'function') {
       registrarChamada('eventosSse', 'stub: sem a API oficial de eventos nesta sessão');
       return;
     }
     /** @param {string} canal @param {(quadro: any) => void} tratar */
-    const escutar = (canal, tratar) => {
-      escutaEvento(canal, (carga) => tratar(carga));
-    };
+    /** @type {any[]} */
+    const pedidas = [];
+    const escutar = (canal, tratar) => { pedidas.push(escutaEvento(canal, (carga) => tratar(carga))); };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {
         if (typeof aoQuadroSse === 'function') {
@@ -2219,16 +2223,20 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     });
     escutar('casca-tutor-sse-fim', canalFechou);
     escutar('casca-mesa-pedido', (pedido) => aoPedidoMesa(pedido));
+    await Promise.all(pedidas);
+    aoEscutar();
   }
 
   return {
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       const base = await invoke('casca_tutor_subir');
-      escutarEventosSse();
+      void escutarEventosSse();
       await invoke('casca_tutor_sse_abrir');
       return base;
     },
+    /** Só escuta, sem subir nada. */
+    escutar: escutarEventosSse,
   };
 }
 

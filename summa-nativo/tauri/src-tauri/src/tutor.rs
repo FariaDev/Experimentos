@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -759,6 +759,16 @@ fn emitir_sse<R: tauri::Runtime>(app: &AppHandle<R>, evento: &str, carga: serde_
         | tauri::EventTarget::WebviewWindow {label} if ROTULOS_SSE.contains(&label.as_str())));
 }
 
+/// A janela que assume um turno junta o que a outra guardou com o que ela mesma
+/// ouviu; a ordem de saída diz onde uma parte acaba e a outra começa.
+fn numerar_quadro(mut quadro: serde_json::Value) -> serde_json::Value {
+    static ORDEM: AtomicU64 = AtomicU64::new(0);
+    if let Some(campos) = quadro.as_object_mut() {
+        campos.insert("ordem".into(), (ORDEM.fetch_add(1, Ordering::SeqCst) + 1).into());
+    }
+    quadro
+}
+
 fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>) {
     let mut tentativa: u32 = 0;
     while !parar.load(Ordering::SeqCst) {
@@ -766,7 +776,7 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
         let conectou = {
             let mut emitir = move |quadro: serde_json::Value| {
                 app_quadro.state::<EstadoTutor>().1.receber(&quadro);
-                emitir_sse(&app_quadro, EVENTO_SSE, quadro);
+                emitir_sse(&app_quadro, EVENTO_SSE, numerar_quadro(quadro));
             };
             rodar_uma_conexao_sse(&base, &senha, &parar, &mut emitir)
         };
@@ -1025,6 +1035,13 @@ mod test_tutor {
         app.listen_any(EVENTO_SSE, move |_| { conta.fetch_add(1, Ordering::SeqCst); });
         emitir_sse(app.handle(), EVENTO_SSE, serde_json::json!({"type": "session.text.delta"}));
         assert_eq!(recebidos.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn cada_quadro_sai_com_a_ordem_dele() {
+        let ordem = || numerar_quadro(serde_json::json!({"type": "session.idle"}))["ordem"].as_u64().unwrap();
+        let primeira = ordem();
+        assert!(ordem() > primeira);
     }
 
     #[test]

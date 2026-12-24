@@ -268,6 +268,14 @@ export function criarTurnoPrincipal({invoke}) {
       });
     },
 
+    /** Segue um turno que outra janela abriu, sobre as mensagens até a pergunta
+     *  dele. @param {{nomeConversa: string, id: string, importedPrefixLength?: number, preview?: string}} entrada
+     *  @param {Record<string, any>[]} mensagens */
+    assumir(entrada, mensagens) { turno = novoTurno(entrada, mensagens); incerto = null; },
+
+    /** O turno passou a outra janela: esta não grava mais nada dele. */
+    largar() { turno = null; incerto = null; fechado = null; },
+
     /** O turno acabou enquanto o steer era enviado: a resposta à mensagem nova
      *  é outro turno, sobre as mesmas mensagens. */
     reabrir() {
