@@ -155,7 +155,7 @@ const syncDividers=()=>{
  const chat=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));
  if(Number.isFinite(chat))$('#divider')?.setAttribute('aria-valuenow',String(chat));
 };
-bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,innerWidth-e.clientX))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
+bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.round(Math.max(310,Math.min(650,innerWidth-e.clientX)))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
 let replying=false,chatCollapsed=false,lastChatToggle=0;

@@ -155,6 +155,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
 .pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
+/* Em meio pixel, na tela de escala 1, uma das folhas perde a borda: a fixada fica com
+   pixels inteiros e a outra, com o resto. Sem `round()` vale a regra de cima. */
+@supports (width:round(down,1.5px,1px)){
+ .pdf-panel.pinned{flex-basis:round(down,clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px))),1px)}
+}
 #sidebar{position:relative}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
    painel é `tabindex="0"` e estava sem indicador (WCAG 2.4.7). O contorno
