@@ -57,12 +57,21 @@
 #composer-box .composer-actions :is(#attach,#calc-open,#chat-restore){width:36px;height:36px;padding:0;justify-content:center;border-radius:var(--r-round)}
 #composer-box .composer-actions #calc-open[aria-expanded=true]{background:var(--selected);color:var(--fg)}
 #composer-box .composer-actions [hidden]{display:none}
-/* O Conferir é a ação da Summa: sempre à vista, na cor da matéria. */
+/* O Conferir é a ação da Summa: sempre à vista, com a cor da matéria só no ícone.
+   Ao apontar, focar, apertar e enquanto captura, a cor preenche o botão. O ícone
+   escurece um pouco no claro para passar de 3:1 sobre a caixa. */
 #composer-box .composer-actions #check{
+ --check-icon:light-dark(color-mix(in oklab,var(--subject) 92%,black),var(--subject));
  height:36px;margin-left:auto;padding:0 16px 0 13px;gap:var(--space-2);border-radius:var(--r-round);
- background:var(--subject);color:var(--subject-fg);font-size:var(--fs-lg);font-weight:600;
+ background:transparent;color:var(--fg);font-size:var(--fs-lg);font-weight:600;
 }
-#composer-box .composer-actions #check:hover:not(:disabled){background:var(--subject-hover)}
+:root:is(:not([data-subject]),[data-accent=graphite]) #composer-box .composer-actions #check{--check-icon:var(--muted)}
+#composer-box .composer-actions #check .icon{color:var(--check-icon);transition:color var(--t-fast) var(--ease-out)}
+#composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true]):not(:disabled){background:var(--subject);color:var(--subject-fg)}
+#composer-box .composer-actions #check:active:not(:disabled){background:var(--subject-hover)}
+#composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true],:disabled) .icon{color:inherit}
+@media (prefers-reduced-motion:reduce){#composer-box .composer-actions #check,#composer-box .composer-actions #check .icon{transition:none}}
+:root[data-motion=reduce] #composer-box .composer-actions #check,:root[data-motion=reduce] #composer-box .composer-actions #check .icon{transition:none}
 #composer-box .composer-actions #check:disabled{background:var(--selected);color:var(--muted);opacity:1}
 #composer-box .composer-actions #check .label-full{display:none}
 #composer-box .composer-actions #check .label-short{display:inline}

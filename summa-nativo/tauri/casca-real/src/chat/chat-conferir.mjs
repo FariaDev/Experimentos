@@ -30,18 +30,21 @@ function dataUrlFile(dataUrl,name){
    B6: clique duplo engole o segundo clique (uma captura em voo por vez) e a
    matéria/sessão de destino fica FIXADA — se ela mudou durante a captura, a
    imagem é descartada em vez de pousar na conversa de outra matéria. */
+/* O botão fica preenchido enquanto a captura não volta. */
+const checkBusy=on=>$('#check')?.setAttribute('aria-busy',String(on));
 /* `sink` (opcional): o chat lateral recebe a captura na bandeja dele, com a mesma captura e as mesmas travas;
    `{attach(file) → Promise<number>, notebook?(card, dataUrl) → boolean, shutter: Element|null, focus()}`. Sem ele vale a bandeja do tutor.
    Com o Ambitus na ponte a página vem renderizada por ele (`shot.ambitus`): no lateral, caderno salvo entra como cartão
    (`notebook`, com a imagem de miniatura); sem caminho, ou no tutor, entra como imagem. */
 export async function conferir(sink){
- if(!sink&&roundLocked()){await roundAction('capture');return;}
+ if(!sink&&roundLocked()){checkBusy(true);try{await roundAction('capture');}finally{checkBusy(false);}return;}
  if(S.busy&&!sink)return;
  if(S.appConfig.desk?.conferir===false)return;
  const appNow=conferirAppName();
  if(!S.captureOk){toast(uiMessage('check.unavailableToast',{label:uiText(conferirCore.buttonLabel(appNow))}));return;}
  const lock=beginCaptureLock(S);
  if(!lock)return;
+ if(!sink)checkBusy(true);
  /* O exercício anotado é o que estava ativo no momento da captura: se o usuário
     trocar de exercício antes de enviar, o contexto avisa em vez de deixar a
     captura passar por tentativa do exercício de agora. */
@@ -67,5 +70,5 @@ export async function conferir(sink){
   toast(page?uiMessage('check.attached.ambitus'):uiText(conferirCore.attachedText(app)));
   if(sink)sink.focus();else composerField()?.focus();
  }catch(e){toast(e.message);}
- finally{endCaptureLock(S,lock);}
+ finally{endCaptureLock(S,lock);if(!sink)checkBusy(false);}
 }
