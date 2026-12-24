@@ -58,7 +58,7 @@ function pintarMotivo(botao,dica,motivo){
 
 function controles(){
  const leitor=no('section','livros-leitor'),cab=no('div','livros-leitor-cab');
- const voltar=botao('icon-btn livros-voltar','livros.voltar','chevronLeft'),titulo=botao('livros-titulo-livro','livros.sumario');
+ const voltar=botao('icon-btn livros-voltar','livros.voltar','arrowLeft'),titulo=botao('livros-titulo-livro','livros.sumario');
  const anterior=botao('icon-btn','livros.paginaAnterior','chevronLeft');
  const seguinte=botao('icon-btn','livros.paginaSeguinte','chevronRight');
  const numero=no('span','livros-numero');
@@ -233,7 +233,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   function pintar(){
    c.titulo.textContent=secoes[atual()]?.titulo||indice.titulo;
    c.titulo.title=c.titulo.textContent;
-   c.numero.textContent=t('livros.paginaCurta',{n:formatNumber(pagina)});
+   c.numero.textContent=t('pdf.view.pager',{page:formatNumber(pagina),total:formatNumber(indice.paginas)});
    c.numero.title=t('livros.paginaTitulo',{n:formatNumber(pagina),total:formatNumber(indice.paginas)});
    c.anterior.disabled=pagina<=1;c.seguinte.disabled=pagina>=indice.paginas;
    c.ativa.checked=ativa;

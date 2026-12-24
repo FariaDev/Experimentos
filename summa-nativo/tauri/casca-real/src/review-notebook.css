@@ -6,7 +6,7 @@
    inteira ou as notas (notebook-notes.css). Serifa só no que é estudo. */
 #review-bar{flex:none;display:flex;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 0;border:0;background:transparent}
 #review-bar[hidden]{display:none}
-#review-bar .review-pdf-notes{margin-left:auto;height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
+#review-bar .review-pdf-notes{margin:0 -10px 0 auto;height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 #review-bar .review-pdf-notes:hover{background:var(--hover);color:var(--fg)}
 #review-view{container-type:inline-size;container-name:review-main;flex:1;min-height:0;overflow:auto;background:transparent}
 #review-view[hidden]{display:none}

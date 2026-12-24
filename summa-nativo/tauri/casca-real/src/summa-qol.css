@@ -31,6 +31,9 @@
 .palette-check{color:var(--fg)}
 .palette-item kbd,.palette-when{flex:none;padding:0;border:0;background:none;box-shadow:none;font:inherit;font-size:var(--fs-md);color:var(--muted);white-space:nowrap}
 .palette-when{max-width:46%;overflow:hidden;text-overflow:ellipsis}
+/* O motivo do que está indisponível usa o espaço que o nome não usa. */
+.palette-item.disabled .label{flex:1 0 auto;max-width:60%}
+.palette-item.disabled .palette-when{flex:0 1 auto;margin-left:auto;min-width:0;max-width:none}
 .palette-note{flex:none;height:28px;padding:0 12px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;font-size:var(--fs-sm);opacity:0}
 :is(.palette-item:hover,.palette-item.active) .palette-note{opacity:1}
 .palette-empty{margin:18px 12px;color:var(--muted)}
