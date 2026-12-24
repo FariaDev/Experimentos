@@ -31,7 +31,7 @@ import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findT
 import {pageCanvas,exportPageCanvas} from './page-canvas.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
-import {readerFocused,readerLoads} from '../tabs.mjs';
+import {fillFilesMenu,readerFocused,readerLoads} from '../tabs.mjs';
 import {tempoMark} from '../startup-marks.mjs';
 // A moldura do leitor é do aplicador (`pdf-page-view.mjs`, #720/ADR 0003) e o
 // chrome (classes do painel, placeholder, rótulos de página/zoom) do
@@ -107,7 +107,7 @@ if(typeof window!=='undefined')window.addEventListener('focus',()=>{refreshSheet
    botão. O Esc é de camada: `escape-policy.mjs` conta o menu como popover, então
    fechar o menu nunca cancela o turno do tutor. */
 document.addEventListener('click',event=>{
- if(/** @type {Element|null} */ (event.target)?.closest?.('.pdf-pop,.pager,.marks,.more,dialog'))return;
+ if(/** @type {Element|null} */ (event.target)?.closest?.('.pdf-pop,.pdf-name,.pager,.marks,.more,dialog'))return;
  for(const panel of S.panels||[])panel.setPop('');
 });
 document.addEventListener('keydown',event=>{
@@ -122,7 +122,7 @@ const repaintPapers=()=>{for(const panel of S.panels||[])panel.paintPaper();};
 new MutationObserver(repaintPapers).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 systemDark?.addEventListener?.('change',repaintPapers);
 /** Os menus da folha: a caixa e o botão de cada um. @type {Record<string, [string, string]>} */
-const POPS={pages:['.pdf-nav-pop','.pager'],marks:['.pdf-marks-pop','.marks'],more:['.pdf-more-pop','.more']};
+const POPS={files:['.pdf-files-pop','.pdf-name'],pages:['.pdf-nav-pop','.pager'],marks:['.pdf-marks-pop','.marks'],more:['.pdf-more-pop','.more']};
 /* Política de retenção do leitor. A janela de pintura continua a mesma (±1
    viewport acima, +2 abaixo); o descarte só acontece fora de uma janela maior
    (histerese de 1 viewport por ponta), com orçamento para páginas fora da banda —
@@ -158,6 +158,7 @@ export class PdfPanel {
    AskTutor:()=>this.askTutor(),
    ToggleFind:()=>this.setFind(this.q('.pdf-find').hidden),
    PageShot:()=>this.pageShot(),
+   ToggleFiles:()=>this.togglePop('files'),
    TogglePages:()=>this.togglePop('pages'),
    ToggleMarks:()=>this.togglePop('marks'),
    ToggleMore:()=>this.togglePop('more'),
@@ -220,6 +221,8 @@ export class PdfPanel {
      rolagem do viewport: isso não é a pessoa rolando e não pode sobrescrever a
      posição gravada (#98). */
   box.addEventListener('scroll',()=>{if(this._scrollWitness!=null&&Math.abs(this._scrollWitness-box.scrollTop)<1)this._scrollWitness=null;else this._gotoPending=null;if(this._layingOut)return;if(!box.offsetWidth){this._hidden=true;return;}rememberPdfReader(this);this.scrollX=box.scrollLeft;this.scrollY=box.scrollTop;this.updateCurrentPage();this.renderVisible();hideQuoteButton();save();},{passive:true});
+  /* Rolar com a mão põe a folha em foco; a rolagem do próprio app não. */
+  box.addEventListener('wheel',()=>readerFocused(this),{passive:true});
   box.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();this.nudgeZoom(e.deltaY>0?-.2:.2);}},{passive:false});
   /* Sem largura o painel está fora do layout (tela inteira do tutor, painel
      minimizado): não redimensiona nem grava rolagem 0 — só marca que voltou, e
@@ -284,6 +287,7 @@ export class PdfPanel {
   const fail=error=>toast(error.message);
   if(name==='pages'){fillPageMenu(this).catch(fail);this.q('.page-number').focus();this.q('.page-number').select();return;}
   if(name==='marks')fillMarksMenu(this).catch(fail);
+  if(name==='files'){fillFilesMenu(this,this.q('.pdf-files-pop'));(this.q('.pdf-files-pop [aria-checked=true]')||this.popItems(name)[0])?.focus();return;}
   this.popItems(name)[0]?.focus();
  }
  popItems(name){return [...this.q(POPS[name][0]).querySelectorAll('button')].filter(item=>!item.disabled&&item.getClientRects().length);}
@@ -566,7 +570,9 @@ export class PdfPanel {
  }
  nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY=zoomedScrollTop(this.scrollY,this.zoom/before,this._pageHead);this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>this.render(),50);}
  rememberScroll(){Object.assign(this,scrollToRemember(this.q('.pdf-viewport')));}
- async load(path,settings={}){if(!path)return;tempoMark('summa:pdf-request',String(this.index));if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});const id=++this.version;this.cancelRenders();this.textDoc=null;this.textPages=null;this.pageLabels=[];this.pageOffset=null;const memo=Object.prototype.hasOwnProperty.call(settings,'zoom')||Object.prototype.hasOwnProperty.call(settings,'page')?null:pdfMemory.get(path);const use=memo||settings;/* Prioridade da orientação: memo do painel > rotação explícita do snapshot
+ /** Guarda página, zoom, giro e rolagem do PDF aberto, para qualquer folha. */
+ keepPlace(){if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});}
+ async load(path,settings={}){if(!path)return;tempoMark('summa:pdf-request',String(this.index));this.keepPlace();const id=++this.version;this.cancelRenders();this.textDoc=null;this.textPages=null;this.pageLabels=[];this.pageOffset=null;const memo=Object.prototype.hasOwnProperty.call(settings,'zoom')||Object.prototype.hasOwnProperty.call(settings,'page')?null:pdfMemory.get(path);const use=memo||settings;/* Prioridade da orientação: memo do painel > rotação explícita do snapshot
    (0 incluído) > mapa por caminho. O mapa é compartilhado entre leitores; o
    snapshot é de cada painel — com o mesmo PDF nos dois, cada um volta na sua
    orientação. O mapa só decide quando o snapshot é legado (sem o campo). */
@@ -618,7 +624,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  goto(n){if(!this.doc)return;const page=Math.max(1,Math.min(this.doc.numPages,Math.trunc(n)||1));this.page=page;const target=this.pageEls[page-1];if(target&&target._viewport&&target.isConnected&&target.offsetParent){this._gotoPending=null;const box=this.q('.pdf-viewport');box.scrollTo({top:pageLanding(target.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);return;}this.updatePageUI(true);this.renderVisible();save(true);if(target){this._gotoPending=page;measuredViewport(this,page).then(viewport=>{if(!viewport){if(this._gotoPending===page)this._gotoPending=null;return;}if(this.doc&&this._gotoPending===page){this._gotoPending=null;this.page=page;const now=this.pageEls[page-1],box=this.q('.pdf-viewport');if(now&&box&&box.offsetWidth){box.scrollTo({top:pageLanding(now.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);}}}).catch(()=>{if(this._gotoPending===page)this._gotoPending=null;});}}
  /** Fechou a aba e não há outra para o lugar: guarda onde estava e esvazia. */
  clear(){
-  if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});
+  this.keepPlace();
   this.version++;this.cancelRenders();this.clearFind();
   for(const el of this.pageEls)this.releasePageCanvas(el);
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});

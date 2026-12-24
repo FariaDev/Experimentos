@@ -52,7 +52,7 @@ O símbolo é a integral larga que é a própria curva, com quatro barras da som
 
 ## As regras do desenho
 
-1. **A interface é neutra e a matéria dá a cor.** A cor marca só quatro coisas: aba ativa, Conferir, citação e progresso. Nunca é cor de texto; texto sobre ela é `#161616`.
+1. **A interface é neutra e a matéria dá a cor.** A cor marca só quatro coisas: aba ativa, Conferir, citação e progresso. Nunca é cor de texto; texto sobre ela é `#161616`. No Conferir, a cor fica no ícone e só preenche o botão ao usar (mouse, foco, aperto e captura).
 2. **O único desenho do app é a figura da matéria.** Ela se mexe ao passar o mouse e quando o tutor está pensando, e fica parada no resto do tempo.
 3. **Poucas coisas à vista.** O que é raro vai para o menu ⋯ do lugar a que pertence. Só esconda até o mouse passar quando isso liberar espaço, e sempre com caminho pelo teclado.
 4. **Um lugar para cada coisa.** ⋯ da folha é do PDF; ⋯ do tutor é da conversa; o clipe é o que entra na mensagem; "Vai junto" é o que o tutor enxerga; + abre arquivos.

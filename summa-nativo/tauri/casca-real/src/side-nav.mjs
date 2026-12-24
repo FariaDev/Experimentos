@@ -8,6 +8,7 @@ import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {readNavState, writeNavState} from './side-nav-state.mjs';
 import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
+import {createPeek} from './side-peek.mjs';
 import {effortKeyTarget} from './effort-strip.mjs';
 
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
@@ -58,7 +59,9 @@ function paintMinimalBar() {
   const current = courses.find((course) => course?.id === S.currentCourseId);
   const show = iconButton(state.all ? t('nav.show') : t('nav.peek', {course: String(current?.name || '')}), '');
   show.id = 'side-show';
-  show.addEventListener('click', () => (state.all ? setLayout('side') : peek(true)));
+  /* Sem dica: a lateral que aparece embaixo já mostra o que ele faz. */
+  show.removeAttribute('title');
+  show.addEventListener('click', () => setLayout('side'));
   if (state.all) show.innerHTML = icon('sidebar');
   else show.append(courseMark(current));
   mark.replaceChildren(show);
@@ -78,11 +81,46 @@ function paintMinimalBar() {
   mark.append(nav, line);
 }
 
-/** No Minimal, a lateral desliza por cima da folha até o foco ou o mouse sair.
- * @param {boolean} open */
-function peek(open) {
-  document.body.classList.toggle('nav-peek', open);
-  if (open) /** @type {HTMLElement|null} */ (document.querySelector('#course-tabs .here') ?? $('#side-toggle'))?.focus();
+const sideNav = () => /** @type {HTMLElement} */ (document.querySelector('body>header'));
+/** Quem tinha o foco quando a lateral apareceu. @type {Element|null} */
+let focusBefore = null;
+/** Um botão do mouse desceu na lateral e ainda não subiu. */
+let dragging = false;
+
+const peek = createPeek({
+  show(open) {
+    if (open) focusBefore = document.activeElement;
+    document.body.classList.toggle('nav-peek', open);
+  },
+  held: () => dragging || !!sideNav().querySelector(':focus-visible,[aria-expanded=true]') || !!document.querySelector('#update-panel:popover-open'),
+});
+
+/** @param {EventTarget|null} target @returns {import('./side-peek.mjs').PeekZone} */
+function peekZone(target) {
+  if (!isMinimal() || !(target instanceof Element)) return '';
+  if (target.closest('body>header')) return 'bar';
+  return target.closest('#side-show,#side-edge') ? 'trigger' : '';
+}
+
+function wirePeek() {
+  const nav = sideNav();
+  /* No documento: a barra das abas se repinta, e o botão novo não avisa que o
+     mouse já estava nele. Toque não espia. */
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'mouse') peek.enter(peekZone(event.target));
+  });
+  document.documentElement.addEventListener('pointerleave', () => peek.enter(''));
+  nav.addEventListener('pointerdown', () => { dragging = true; });
+  for (const name of ['pointerup', 'dragend', 'blur']) window.addEventListener(name, () => { dragging = false; });
+  /* Esc fecha a lateral espiada antes de qualquer outra camada, menos o menu dela. */
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !peek.isOpen() || nav.querySelector('[aria-expanded=true]') || document.querySelector('#update-panel:popover-open')) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const inside = nav.contains(document.activeElement);
+    peek.dismiss();
+    if (inside) /** @type {HTMLElement|null} */ (focusBefore?.isConnected && focusBefore !== document.body ? focusBefore : $('#side-show'))?.focus();
+  }, true);
 }
 
 /* O ≡ do Windows e do Linux: no topo da lateral ou antes da primeira aba. */
@@ -94,7 +132,6 @@ function placeAppMenu() {
 
 function paint() {
   document.body.classList.toggle('nav-minimal', isMinimal());
-  if (!isMinimal()) document.body.classList.remove('nav-peek');
   const toggle = $('#side-toggle');
   if (toggle) {
     if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
@@ -111,6 +148,7 @@ function paint() {
 /** @param {'side'|'minimal'} layout @returns {void} */
 export function setLayout(layout) {
   state = writeNavState({layout});
+  peek.dismiss();
   paint();
   window.dispatchEvent(new Event('resize'));
 }
@@ -217,21 +255,7 @@ export function initSideNav(actions) {
     const path = event.target instanceof Element && /** @type {HTMLElement|null} */ (event.target.closest('[data-path]'))?.dataset.path;
     if (path && path !== S.currentSession) void host.openSession(path);
   });
-  const nav = /** @type {HTMLElement} */ (document.querySelector('body>header'));
-  nav.addEventListener('focusout', (event) => {
-    if (!nav.contains(/** @type {Node|null} */ (event.relatedTarget))) peek(false);
-  });
-  nav.addEventListener('mouseleave', () => {
-    if (!nav.contains(document.activeElement)) peek(false);
-  });
-  /* Esc fecha a lateral espiada antes de qualquer outra camada. */
-  window.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !document.body.classList.contains('nav-peek')) return;
-    event.stopPropagation();
-    event.preventDefault();
-    peek(false);
-    $('#side-show')?.focus();
-  }, true);
+  wirePeek();
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== '.') return;
     if (document.querySelector('dialog[open]')) return;

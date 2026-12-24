@@ -250,9 +250,11 @@
   "fatia 16 (ajustes e superfícies)": [
    "backup-panel.mjs",
    "chat/chat-assets.mjs",
+   "chat/chat-conferir.mjs",
    "focus-ring.mjs",
    "pdf/pdf-page-hold.mjs",
    "settings/display-path.mjs",
+   "side-peek.mjs",
    "tooltip.mjs"
   ],
   "fatia 16 (limpeza)": [

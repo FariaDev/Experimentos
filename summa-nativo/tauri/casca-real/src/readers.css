@@ -49,6 +49,17 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 .pdf-title .back[hidden]{display:none}
 .pdf-title .marks.on{color:var(--subject)}
 .pdf-title .marks.on .icon{fill:currentColor}
+/* Com duas folhas, cada uma diz o nome à esquerda. A barra passa a ir de ponta a
+   ponta, e o vão entre o nome e os controles deixa passar clique e rolagem. */
+.pdf-name{display:none}
+#pdf-grid:not(.single) .pdf-title{left:8px;pointer-events:none}
+#pdf-grid:not(.single) .pdf-title>*{pointer-events:auto}
+#pdf-grid:not(.single) .pdf-name{
+ display:block;flex:0 1 auto;min-width:0;height:32px;margin-right:auto;padding:0 8px;border:0;border-radius:var(--r-inner);
+ background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:600;text-align:left;
+}
+.pdf-name>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pdf-grid:not(.single) .pdf-name:is(:hover,[aria-expanded=true]){background:var(--hover)}
 .pdf-sep{flex:none;width:1px;height:18px;margin:0 6px;background:var(--border)}
 .pager{
  flex:none;height:32px;padding:0 8px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;
@@ -56,6 +67,16 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 }
 .pager:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--fg)}
 @container leitor (max-width:280px){.pdf-title :is(.prev,.next,.pdf-sep){display:none}}
+/* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
+   a página e os menus descem junto. */
+@container leitor (max-width:240px){
+ #pdf-grid:not(.single) .pdf-title{height:68px;flex-wrap:wrap;justify-content:flex-end}
+ #pdf-grid:not(.single) .pdf-name{flex:0 1 auto;max-width:100%}
+ #pdf-grid:not(.single) .pdf-title::before{content:"";order:1;flex:0 0 100%}
+ #pdf-grid:not(.single) .pdf-title>:not(.pdf-name){order:2}
+ #pdf-grid:not(.single) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
+ #pdf-grid:not(.single) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
+}
 
 .pdf-find{gap:2px}
 .find-field{display:flex;align-items:center;gap:8px;flex:0 1 210px;min-width:60px;height:32px;margin-right:6px;padding:0 10px;border-radius:var(--r-inner);background:var(--raised);color:var(--muted)}
@@ -68,6 +89,8 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
 .pdf-pop.chat-pop{top:48px;right:8px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
 .pdf-more-pop.chat-pop{width:276px}
+.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:180px}
+.pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdf-pop hr{flex:none;width:auto;height:1px;margin:5px 8px;border:0;background:var(--border)}
 .pdf-pop.chat-pop .icon-btn{width:32px;height:32px;padding:0;justify-content:center}
 .pdf-goto{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 10px;font-size:var(--fs-lg)}
@@ -139,6 +162,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
    não cobrir o começo do texto; o `pdf-scroll.mjs` desconta esse espaço. A folha
    é uma só: entre as páginas fica um fio. */
 .pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content;padding-top:46px}
+@container leitor (max-width:240px){#pdf-grid:not(.single) .pdf-document{padding-top:78px}}
 .pdf-document>.pdf-page+.pdf-page{box-shadow:var(--pdf-line)}
 .pdf-viewport.inverted .pdf-page+.pdf-page{box-shadow:var(--pdf-dark-line)}
 /* A folha de prévia dos materiais (`pdf-template.css`) também se chama

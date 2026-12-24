@@ -13,7 +13,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 3 | Menu Estudar junta Caderno, Plano, Estatísticas, Anotações, Backup e Compartilhar | O menu sai. Caderno e Plano ficam na lateral; Estatísticas é uma parte do Plano; Anotações, do Caderno; Compartilhar fica na matéria; Backup, nas Configurações | `desk/src/nav-menus.mjs`, `desk/src/study/` | autonomia |
 | 4 | Paleta de comandos, Buscar estudos e busca nos PDFs são três telas | Uma busca só, ⌘K. "Procurar dentro dos PDFs" é a última linha dela | `desk/src/command-palette.mjs`, `desk/src/study/study-search.mjs` | autonomia |
 | 5 | Peças do Quadro têm abas próprias dentro do painel | Cada peça é uma aba comum | `desk/src/study/quadro/` | autonomia |
-| 6 | Opção "1 ou 2 leitores" | O botão "Lado a lado" põe duas abas juntas. Nas Configurações, "Abrir os dois lado a lado" diz como a matéria abre | `desk/src/settings/layout-readers-count.mjs` | autonomia |
+| 6 | Opção "1 ou 2 leitores" | O botão "Lado a lado" põe duas abas juntas. Nas Configurações, "Abrir os dois lado a lado" diz como a matéria abre. Com duas folhas, cada uma mostra o nome do PDF; clicar nele troca o PDF da folha, e o que já está na outra troca de lado. Só a aba da folha em foco (o último clique, rolagem ou tecla) leva a cor da matéria | `desk/src/settings/layout-readers-count.mjs` | aprovado (23/12) |
 | 7 | Janela mínima de 900 × 650 | Funciona a 720 px de largura, com o tutor embaixo da folha | `desk/main.cjs` (`minWidth`) | autonomia |
 | 8 | O app abre na tela de sempre | Abre na mesma lista e página, com uma linha do tutor sobre onde parou: Continuar ou Sessão nova | `desk/src/resume.mjs` | aprovado (R7) |
 | 9 | Soltar um PDF só é percebido depois | Enquanto arrasta, a folha mostra onde ele vai cair | `desk/src/pdf/pdf-drop.mjs` | autonomia |
@@ -81,6 +81,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 56 | O Guia descreve pílulas, botão Referências, faixa do leitor e menus que saíram | Descreve as telas novas, com a redação do protótipo onde ela existe | `locales/`, `casca.html` | sobra do desenho antigo |
 | 57 | "Gerar simulado" abre o PDF no app do sistema | Abre na folha, em aba, com a prova na coluna do tutor | `study/no-hints-round.mjs` | protótipo; consertos do tutor |
 | 58 | No livro, a resposta do tutor aparece pronta; se falha, a pergunta fica só na conversa | O texto aparece enquanto chega, como no chat; se falha, a pergunta e o trecho voltam ao campo | `livros/tutor-view.mjs`, `livro-conversa.mjs` | consertos do tutor |
+| 59 | Matérias só em abas no topo, sempre à vista | Com a lateral escondida (Minimal), o mouse no botão ou na borda esquerda a mostra por cima da folha, abaixo da linha do topo: abre em 120 ms e fecha 250 ms depois de sair. Menu aberto, arraste ou foco do teclado a seguram; Esc fecha. Clicar no botão a fixa; esconder com um clique não a reabre até o mouse sair e voltar. No toque não há espiar | `side-nav.mjs`, `side-peek.mjs` | aprovado (23/12) |
 
 ## Existe hoje e não tem quadro próprio
 

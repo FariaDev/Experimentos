@@ -1,6 +1,6 @@
 /* A tira de abas e a folha (redesenho, fatia 4): `#tabs` em cima, `#stage`
    embaixo. A aba aberta tem o fundo da folha e a faixa na cor da matéria; ela e
-   a folha se leem como uma peça só. */
+   a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
 #tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:0 6px 0 14px;background:var(--bg)}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:28px}
@@ -12,7 +12,7 @@
 .tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
 .tab:hover{color:var(--fg);background:var(--hover)}
 .tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
-.tab:is(.on,.shown)::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
+.tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
 .tab-open{height:100%;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
 .tab:is(.on,.shown) .tab-open{font-weight:600}
 .tab-open:hover,.tab-open:active{background:none}

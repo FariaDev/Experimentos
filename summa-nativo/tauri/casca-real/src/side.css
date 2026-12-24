@@ -48,18 +48,31 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 #tabs-nav .subject-fig{width:24px;height:24px}
 .tabs-nav-line{width:1px;height:20px;margin:0 var(--space-2);background:var(--border)}
 body.nav-minimal{--side-w:0px}
+/* Abaixo da linha do topo: o botão que a fixa, os da janela e o arrasto ficam livres. */
 body.nav-minimal>header{
- z-index:9;left:8px;top:8px;bottom:8px;width:232px;border:1px solid var(--border);border-radius:var(--r-card);box-shadow:var(--shadow-pop);
- transform:translateX(calc(-100% - 64px));visibility:hidden;transition:transform var(--t-base) var(--ease-out),visibility 0s var(--t-base);
+ z-index:9;left:8px;top:58px;bottom:8px;width:232px;border:1px solid var(--border);border-radius:var(--r-card);box-shadow:var(--shadow-pop);
+ transform:translateX(-24px);opacity:0;visibility:hidden;pointer-events:none;
+ transition:transform var(--t-base) var(--ease-out),opacity var(--t-base) var(--ease-out),visibility 0s var(--t-base);
 }
-body.nav-minimal:is(.nav-peek,:has(#side-edge:hover),:has(>header:hover))>header{transform:none;visibility:visible;transition:transform var(--t-base) var(--ease-out)}
+body.nav-minimal.nav-peek>header{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform var(--t-base) var(--ease-out),opacity var(--t-base) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){body.nav-minimal>header{transform:none}}
+:root:is([data-motion=reduce],[data-effects=light]) body.nav-minimal>header{transform:none}
+/* O botão de cima já fixa a lateral; só com o tutor em tela cheia ele não está à vista. */
+body.nav-minimal>header .header-nav{height:42px}
+body.nav-minimal:not(.chat-full)>header{padding-top:10px}
+body.nav-minimal:not(.chat-full)>header .header-nav{display:none}
+body.nav-minimal>header .side-foot{position:sticky;bottom:0;margin-bottom:-10px;padding-bottom:10px;background:var(--nav)}
+/* A borda chama a lateral; com ela aberta, cobre também o vão até o botão. */
 body.nav-minimal #side-edge{display:block;position:fixed;inset:60px auto 0 0;width:8px;z-index:8}
+body.nav-minimal.nav-peek #side-edge{top:54px;width:248px}
 body.nav-minimal #references{margin:10px 0 10px 10px;padding:0;border-radius:var(--r-md);background:var(--surface);outline:1px solid var(--sheet-edge)}
 body.nav-minimal #tabs{background:none;height:52px;align-items:center;gap:4px;padding:0 10px}
 body.nav-minimal #tabs-list{align-items:center;gap:4px}
 body.nav-minimal .tab{height:34px;border-radius:var(--r-sm)}
 body.nav-minimal .tab:is(.on,.shown){background:var(--selected);border-color:transparent}
-body.nav-minimal .tab:is(.on,.shown)::before{display:none}
+/* Sem a faixa, o fundo mais claro diz qual das duas folhas não está em foco. */
+body.nav-minimal .tab.shown:not(.on){background:var(--hover)}
+body.nav-minimal .tab.on::before{display:none}
 body.nav-minimal #tabs>.icon-btn{margin-bottom:0}
 body.nav-minimal #stage{border:0;border-radius:0}
 /* Uma moldura só: as duas folhas encostam, com um fio entre elas. */

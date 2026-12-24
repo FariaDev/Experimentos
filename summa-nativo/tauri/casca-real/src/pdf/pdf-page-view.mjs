@@ -9,7 +9,7 @@
    do `core/msg.bend`): o `build` do view-host traduz e guarda a origem para
    a troca de idioma, como antes.
    Contrato do smoke (tags/classes/attrs 1:1 com o Electron):
-     section.pdf-panel > .pdf-title (select.pdf-select escondido, .back, .prev,
+     section.pdf-panel > .pdf-title (select.pdf-select escondido, .pdf-name, .back, .prev,
      .pager, .next, .find-toggle, .marks, .more) + .pdf-stage (.pdf-viewport)
      + form.pdf-find + .pdf-nav-pop (.page-number, .pdf-outline)
      + .pdf-marks-pop + .pdf-more-pop
@@ -43,6 +43,8 @@ export const documentAria = (label) => message('pdf.view.docAria', {label});
 export const findAria = (label) => message('pdf.view.findAria', {label});
 /** @param {string} label nome acessível do botão e do menu "Mais opções". @example moreAria('Enunciado') */
 export const moreAria = (label) => message('pdf.view.moreAria', {label});
+/** Nome acessível do menu que troca o PDF da folha. @example filesAria() // PDFs abertos */
+export const filesAria = () => message('pdf.view.filesAria');
 /** Posição real do pager e do campo de página, nunca só o rótulo (#90).
  * @param {number} page @param {number} total @example pageAria(2, 5) // Página 2 de 5 */
 export const pageAria = (page, total) => message('pdf.view.pageAria', {page: String(page), total: String(total)});
@@ -232,6 +234,12 @@ const itemNode = (cls, iconName, text, handler, more = []) => viewEl('button', [
 ], [viewText(text)]);
 const lineNode = () => viewEl('hr', [], []);
 
+/* O nome do PDF, à vista só com duas folhas. O texto e o rótulo são da tira de
+   abas (`tabs.mjs`), que usa o mesmo nome. */
+const nameBtn = () => viewEl('button', [
+  attr('type', 'button'), classAttr('pdf-name'), ...menuBtnAttrs, onAttr('click', 'ToggleFiles'),
+], [viewEl('span', [], [])]);
+
 const pagerBtn = () => viewEl('button', [
   attr('type', 'button'), classAttr('pager'), ariaAttr('label', pageAria(1, 1)), attr('title', message('pdf.nav.button')),
   ...menuBtnAttrs, onAttr('click', 'TogglePages'),
@@ -241,6 +249,7 @@ const titleBar = ({label, options, path, findOpen}) => viewEl('div', [
   classAttr('pdf-title'), attr('role', 'group'), ariaAttr('label', controlsAria(label)),
 ], [
   selectNode(label, options, path),
+  nameBtn(),
   iconBtn('back', 'undo', navBackAria(label), 'NavBack', [attr('hidden', '')]),
   iconBtn('prev', 'chevronLeft', message('pdf.view.prev'), 'Prev'),
   pagerBtn(),
@@ -338,6 +347,7 @@ export function panelShellNode(facts) {
     titleBar(facts),
     stage(),
     findForm(label),
+    popNode('pdf-files-pop', filesAria(), []),
     pagesMenu(label),
     marksMenu(label),
     moreMenu(label, rotation),
