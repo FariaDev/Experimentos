@@ -109,18 +109,6 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
   return {pdfs: placed, order, active: known?.active || (first ? pdfTabId(first) : ''), beside: two};
 }
 
-/** Quantas abas fechadas dá para reabrir, da última para a primeira. */
-const CLOSED_LIMIT = 20;
-/**
- * Guarda a aba fechada no fim da pilha; a mesma aba não fica duas vezes.
- * @param {{id: string, at: number}[]} closed @param {{id: string, at: number}} tab
- * @returns {{id: string, at: number}[]}
- * @example rememberClosed([], {id: 'review', at: 2}) // [{id: 'review', at: 2}]
- */
-export function rememberClosed(closed, tab) {
-  return [...closed.filter((other) => other.id !== tab.id), tab].slice(-CLOSED_LIMIT);
-}
-
 /** Até onde a aba encolhe antes de ir para o menu "mais abas". */
 export const TAB_MIN = 168;
 

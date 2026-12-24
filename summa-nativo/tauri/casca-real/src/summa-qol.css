@@ -56,3 +56,12 @@
 #layout-preset-rename:disabled,
 #layout-preset-delete:disabled{opacity:.5}
 
+
+/* Atalhos à vista enquanto ⌘/Ctrl fica segurado (`key-hints.mjs`). */
+.key-hints{position:fixed;inset:0;z-index:2147483000;pointer-events:none;animation:key-hints-in .12s ease-out}
+.key-hints kbd{position:absolute;box-sizing:border-box;height:20px;padding:0 6px;display:flex;align-items:center;border-radius:var(--r-xs);background:var(--fg);color:var(--bg);box-shadow:0 1px 4px rgb(0 0 0/.28);font:600 12px/1 var(--font-sans);white-space:nowrap}
+@keyframes key-hints-in{from{opacity:0}}
+:root[data-motion=reduce] .key-hints{animation:none}
+@media (prefers-reduced-motion:reduce){.key-hints{animation:none}}
+/* A opção das etiquetas não encosta no primeiro grupo de atalhos. */
+.set-row:has(>#key-hints){margin-bottom:var(--space-4,16px)}

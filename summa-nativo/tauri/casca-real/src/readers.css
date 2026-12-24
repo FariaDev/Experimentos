@@ -221,7 +221,8 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
    template do material redefine --muted aqui para #5c6670, 5,85:1 — os dois
    passam). A opacidade antiga (.65) compunha para 3,23:1 (achado 6 da
    rodada 3 de UI/UX); tests/uiux-r3b-css.test.mjs confere os dois pares. */
-.pdf-page::before{content:attr(data-page);position:absolute;right:var(--space-2);bottom:var(--space-1);font-size:var(--fs-2xs);color:var(--muted)}
+/* A 16 px da borda: mais perto, o número da página de cima escapava por trás da pílula. */
+.pdf-page::before{content:attr(data-page);position:absolute;right:var(--space-4);bottom:var(--space-1);font-size:var(--fs-2xs);color:var(--muted)}
 .pdf-page:not([data-rendered]){overflow:hidden}
 /* Só a página sendo desenhada brilha: as à espera fora da vista animavam sem parar e gastavam CPU com a Mesa parada. */
 .pdf-page[data-rendering]:not([data-rendered],:has(>canvas))::after{

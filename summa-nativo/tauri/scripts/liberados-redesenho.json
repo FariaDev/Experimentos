@@ -305,6 +305,14 @@
   "Treinar para a prova": [
    "generated/treino.core.js",
    "treino.mjs"
+   ],
+  "Abas: reabrir, atalhos à vista e arrastar": [
+   "closed-tabs.mjs",
+   "generated/closedtabs.core.js",
+   "key-hints-model.mjs",
+   "key-hints.mjs",
+   "tab-drag.mjs",
+   "generated/sidedrop.core.js"
   ]
  }
 }

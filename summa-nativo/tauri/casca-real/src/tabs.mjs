@@ -15,9 +15,12 @@ import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {rememberPdfReader} from './pdf/pdf-zoom.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, rememberClosed, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
+import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, roomForTwo, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
+import {forgetClosedTab, nextClosedTab, rememberClosedTab, reopenSlot} from './closed-tabs.mjs';
+import {bindTabDrag} from './tab-drag.mjs';
+import sideCore from './generated/sidedrop.core.js';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
@@ -35,8 +38,8 @@ let free = null;
 /** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
 const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
 let painted = '';
-/** As abas fechadas nesta matéria, a última no fim. @type {{id: string, at: number}[]} */
-let closed = [];
+/** As reaberturas em fila: ⌘⇧T repetido não embaralha as posições. */
+let reopening = Promise.resolve(false);
 /** @type {ReturnType<typeof createMaterialPicker>} */
 let picker = null;
 
@@ -66,7 +69,6 @@ export function activeTab() {
  * @example beginTabs(['pdf:/m/Lista.pdf'], 'pdf:/m/Lista.pdf') */
 export function beginTabs(order, active) {
   strip.order = [...order];
-  closed = [];
   strip.focus = Math.max(0, S.panels.findIndex((panel) => panel.path && pdfTabId(panel.path) === active));
   free = null;
   const tool = host.activeTool();
@@ -211,7 +213,7 @@ export async function closeTab(id) {
   if (id === 'guide' && !(await host.closeGuide())) return;
   const active = activeTab() === id;
   strip.order = strip.order.filter((other) => other !== id);
-  if (!isPiece(id)) closed = rememberClosed(closed, {id, at});
+  if (!isPiece(id)) rememberClosedTab(courseKey(), {id, at, place: placeOf(id)});
   const next = strip.order[at] ?? strip.order[at - 1] ?? '';
   const path = tabPdfPath(id);
   const piece = isPiece(id);
@@ -225,18 +227,41 @@ export async function closeTab(id) {
   save();
 }
 
+const courseKey = () => String(S.currentCourseId || '');
 /** A última aba fechada que ainda pode voltar. */
-const lastClosed = () => closed.findLast((tab) => !strip.order.includes(tab.id));
+const lastClosed = () => nextClosedTab(courseKey(), strip.order);
+
+/** Onde o aluno estava no PDF desta aba. @param {string} id */
+function placeOf(id) {
+  const path = tabPdfPath(id);
+  if (!path) return undefined;
+  S.panels.find((panel) => panel.path === path)?.keepPlace?.();
+  return pdfMemory.get(path);
+}
 
 /** ⌘⇧T: a última aba fechada volta ao lugar dela, na página em que estava.
- * @returns {boolean} false sem aba para reabrir @example reopenTab() */
+ * Repetir volta à anterior; arquivo que sumiu do disco é pulado.
+ * @returns {Promise<boolean>} false sem aba para reabrir @example await reopenTab() */
 export function reopenTab() {
-  const tab = lastClosed();
-  if (!tab) return false;
-  closed = closed.filter((other) => other !== tab);
-  strip.order.splice(Math.min(tab.at, strip.order.length), 0, tab.id);
-  activateTab(tab.id);
-  return true;
+  reopening = reopening.then(reopenNext, reopenNext);
+  return reopening;
+}
+
+async function reopenNext() {
+  const course = courseKey();
+  for (let tab = lastClosed(); tab; tab = lastClosed()) {
+    const path = tabPdfPath(tab.id);
+    const exists = !path || await (window.desk?.pdfExists?.(path) ?? true);
+    /* A matéria trocou enquanto se conferia o disco: a aba fica para depois. */
+    if (course !== courseKey()) return false;
+    forgetClosedTab(course, tab.id);
+    if (!exists) continue;
+    if (path && tab.place) pdfMemory.set(path, tab.place);
+    strip.order.splice(reopenSlot(tab.at, strip.order.length), 0, tab.id);
+    activateTab(tab.id);
+    return true;
+  }
+  return false;
 }
 
 /** Fecha as que não estão à vista. @returns {Promise<void>} */
@@ -275,6 +300,37 @@ function toggleBeside() {
   }
   strip.focus = 0;
   toggleReferencePanel();
+}
+
+/* ---------- arrastar para um lado ---------- */
+
+/** Há outro PDF para ficar ao lado, e a janela comporta os dois.
+ * @param {string} id */
+const canDrop = (id) => !!tabPdfPath(id) && !!S.panels[1] && roomForTwo() && pdfPaths().length > 1;
+
+/**
+ * Põe o PDF da aba num lado da folha, abrindo o lado a lado. Cada PDF volta na
+ * página em que estava; a regra de quem fica onde é do `sidedrop.core.js`.
+ * @param {string} id @param {boolean} toRight @returns {void}
+ * @example dropBeside('pdf:/m/Lista 3.pdf', true)
+ */
+export function dropBeside(id, toRight) {
+  if (!canDrop(id)) return;
+  const [first, second] = S.panels;
+  const two = beside();
+  const paths = pdfPaths().reduceRight((tail, head) => ({$: 'Con', head, tail}), /** @type {any} */ ({$: 'Nil'}));
+  const {left, right} = sideCore.drop(toRight, tabPdfPath(id), first.path || '', two ? second.path || '' : '', paths);
+  if (!left) return;
+  host.leaveTool();
+  if (free?.open) free.select('');
+  first.keepPlace?.();
+  second.keepPlace?.();
+  if (!two) setBeside(true);
+  if (first.path !== left) void first.load(left);
+  if (second.path !== right) void second.load(right);
+  strip.focus = toRight ? 1 : 0;
+  paintTabs();
+  save();
 }
 
 /* ---------- a tira ---------- */
@@ -521,6 +577,7 @@ function paintAddMenu() {
   if (last) {
     const again = menuItem(t('tabs.reopen', {name: faceOf(last.id).name}), 'undo', reopenTab);
     again.title = platformKeyText(t('tabs.reopen.key'));
+    again.dataset.keyAction = 'reopen-tab';
     nodes.push(again, document.createElement('hr'));
   }
   if (others.length) {
@@ -644,6 +701,12 @@ export function connectTabs(actions) {
     if (event.button === 1 && id) void closeTab(id);
   });
   list.addEventListener('keydown', onStripKey);
+  bindTabDrag(list, {
+    canDrag: canDrop,
+    area: () => $('#stage'),
+    face: (id, side) => t(side === 'left' ? 'tabs.drop.left' : 'tabs.drop.right', {name: faceOf(id).name}),
+    drop: (id, side) => dropBeside(id, side),
+  });
   if (typeof ResizeObserver === 'function') {
     /* A folha muda de largura, ou a barra das matérias entra nela: refaz a conta. */
     const resized = new ResizeObserver(fitTabs);

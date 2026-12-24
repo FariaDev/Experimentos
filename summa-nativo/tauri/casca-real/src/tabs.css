@@ -55,3 +55,14 @@
 /* Os leitores continuam montados, na largura certa, atrás de qualquer ferramenta. */
 #references:is(.ggb,.review) #pdf-grid,#stage.panel>#pdf-grid,#stage:has(>#livros-shelf:not([hidden]))>#pdf-grid{visibility:hidden;position:absolute;inset:0}
 #stage.panel>:not(#study-plan-pop,#settings-dialog,#help-dialog,#sidechat-stage,#pdf-grid),#stage:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf,#pdf-grid){display:none!important}
+/* Arrastar a aba de um PDF para um lado (`tab-drag.mjs`): a metade onde vai cair. */
+body.dragging-tab,body.dragging-tab *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.tab.dragging{opacity:.5}
+/* Sobre um quadro (GeoGebra) o ponteiro sumiria da janela. */
+body.dragging-tab iframe{pointer-events:none}
+.tab-drop{position:fixed;z-index:30;box-sizing:border-box;display:grid;place-items:center;padding:var(--space-5);pointer-events:none;border:2px solid var(--subject);border-radius:var(--r-md);background:color-mix(in oklab,var(--subject) 18%,transparent);transition:transform .15s ease-out;animation:tab-drop-in .12s ease-out}
+.tab-drop[data-side=right]{transform:translateX(100%)}
+.tab-drop>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 14px;border-radius:var(--r-inner);background:var(--fg);color:var(--bg);font-size:var(--fs-lg);font-weight:600}
+@keyframes tab-drop-in{from{opacity:0}}
+:root[data-motion=reduce] .tab-drop{transition:none;animation:none}
+@media (prefers-reduced-motion:reduce){.tab-drop{transition:none;animation:none}}
