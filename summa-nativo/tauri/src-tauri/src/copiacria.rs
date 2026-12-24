@@ -312,8 +312,13 @@ fn montar_fontes(
             avisos.push(format!("referência externa repetida, ignorada: {referencia}"));
             continue;
         }
+        /* Restaurar deixa a cópia externa da versão em `<dados>/external/`, que a
+           varredura também acha. O mesmo caminho duas vezes invalidava a versão
+           seguinte ("hash diferente") e ela não restaurava; vale a origem viva. */
+        let rel = format!("external/{referencia}");
+        fontes.retain(|fonte| fonte.rel != rel);
         fontes.push(Fonte {
-            rel: format!("external/{referencia}"),
+            rel,
             origem: abs,
             kind: "external",
             curso_id: None,
@@ -626,6 +631,33 @@ fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), Strin
 mod testes {
     use super::*;
     use crate::copia::fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn versao_criada_depois_de_restaurar_outra_continua_valida() {
+        let runtime = FakeRuntimeBackup::novo();
+        let destino = FakeDestinoBackup::novo();
+        FakeConfigGuardada::gravar(&runtime.caminho(), &destino.caminho());
+        let externa = runtime.caminho().join("external");
+        fs::create_dir_all(&externa).unwrap();
+        fs::write(externa.join("mesa-config.json"), "{\"daVersaoRestaurada\":true}").unwrap();
+        let config = runtime.caminho().join("config-viva.json");
+        fs::write(&config, "{\"viva\":1}").unwrap();
+        let id = "snap-20260101T000000000Z-abc123";
+        criar_backup_host(
+            &runtime.caminho(), id.to_string(), "2026-01-01T00:00:00.000Z".to_string(),
+            "manual".to_string(), String::new(), "include".to_string(),
+            vec![OrigemExterna {
+                abs: config.to_string_lossy().into_owned(),
+                r#ref: "mesa-config.json".to_string(),
+                resume: "preferences".to_string(),
+            }],
+        )
+        .expect("criar");
+        let versao = crate::copia::dir_versao(&destino.caminho(), id).unwrap();
+        let conferida = crate::copia::conferir_versao(&versao);
+        assert!(conferida.okay, "{:?}", conferida.erros);
+        assert_eq!(fs::read_to_string(versao.join("data/external/mesa-config.json")).unwrap(), "{\"viva\":1}");
+    }
 
     #[test]
     fn m9_criar_e_podar_esperam_a_operacao_em_curso() {
