@@ -787,8 +787,9 @@ function escreverSementeBackupPrevia(raiz, destino, lado) {
   const destinoAbs = path.resolve(destino);
   exigirOpcao(destinoAbs !== raizAbs && !destinoAbs.startsWith(raizAbs + path.sep),
     `escreverSementeBackupPrevia: destinoBackup=${JSON.stringify(destino)}; esperado pasta fora do runtime ${JSON.stringify(raiz)}`);
-  rmSync(destinoAbs, {recursive: true, force: true});
   const guarda = lado === 'porte' ? path.join(destinoAbs, PASTA_BACKUP_PORTE) : destinoAbs;
+  /* Os dois lados podem dividir o destino: cada um limpa só o que é dele. */
+  for (const nome of ['snapshots', 'ledger.json']) rmSync(path.join(guarda, nome), {recursive: true, force: true});
   mkdirSync(path.join(guarda, 'snapshots'), {recursive: true});
   const resumos = BACKUP_PREVIA_SNAPSHOTS.map(resumoSnapshotBackupPrevia);
   for (const resumo of resumos) {
