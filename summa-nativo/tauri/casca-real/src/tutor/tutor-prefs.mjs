@@ -13,9 +13,9 @@ export function flipRef(path) {if (!goesOff.delete(path)) goesOff.add(path);}
 /** Todos voltam a ir. @returns {void} @example clearRefs() */
 export function clearRefs() {goesOff.clear();}
 
-/* 390 é o que a 1.5.3 gravava sozinha; 432 e 384 são as larguras do redesenho
-   (janela larga e estreita). Nenhuma é escolha da pessoa. */
-const DEFAULT_WIDTHS = [390, 432, 384];
+/* 390 é o que a 1.5.3 gravava sozinha; 432, 384 e 360 são as larguras do redesenho
+   (janela larga, estreita e lateral só de ícones). Nenhuma é escolha da pessoa. */
+const DEFAULT_WIDTHS = [390, 432, 384, 360];
 /**
  * A largura que a pessoa arrastou, ou `null` quando vale a do CSS.
  * @param {unknown} saved @returns {number | null}

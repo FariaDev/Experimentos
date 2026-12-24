@@ -20,6 +20,8 @@ let slot=null,body=null;
 
 const janelaEstreita=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(max-width:899px)'):null;
 const estreita=()=>!!janelaEstreita?.matches;
+/** Cabem duas folhas? Em janela estreita, não. @returns {boolean} @example roomForTwo() */
+export const roomForTwo=()=>!estreita();
 janelaEstreita?.addEventListener?.('change',()=>apply());
 
 /** O que a 1.5.3 deixou aberto à direita nesta matéria; `null` quando ela nunca

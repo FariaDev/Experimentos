@@ -8,6 +8,7 @@
    aplica caixa nova no documento novo. Quem consome a medida sob demanda é
    o `pdf.mjs` (`goto`, captura da página, pintura visível). */
 import {anchoredScrollTop, pageOffsets, scrollAnchorAt} from './pdf-scroll.mjs';
+import {refold} from './page-fold.mjs';
 
 /** @typedef {{width: number, height: number}} PdfViewport */
 /** @typedef {HTMLElement & {_viewport?: PdfViewport}} PdfPageEl */
@@ -184,6 +185,7 @@ export function applyMeasuredSizes(host, entries) {
     // `width:Npx;height:Npx` sem espaços; `el.style.width` serializaria outro.
     el.setAttribute('style', `width:${viewport.width}px;height:${viewport.height}px`);
     host._pageH[n - 1] = viewport.height;
+    refold(host, el);
   }
   if (visible && anchor) {
     const anchoredTop = anchoredScrollTop(pageOffsets(host._pageH, host._pageGap, host._pageHead), anchor);

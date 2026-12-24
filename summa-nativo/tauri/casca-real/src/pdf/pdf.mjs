@@ -13,6 +13,7 @@ import {panelShellNode,printedRowNode,dropHintNode,viewportNode,dividerNode,rota
 import readerSheet from '../generated/readersheet.core.js';
 import {applyIcons,build,renderInto,renderChildren} from '../view-host.mjs';
 import {holdVisiblePages,showHeldPages} from './pdf-page-hold.mjs';
+import {beforeRelayout,installCanvas,refold,releaseFold,unfold} from './page-fold.mjs';
 import {navBack,fillPageMenu,fillMarksMenu,markPage,markPageNamed} from '../nav-loader.mjs';
 import {openPdfNotes} from './pdf-notes-loader.mjs';
 import {menuStep} from '../menu-roving.mjs';
@@ -580,7 +581,7 @@ export class PdfPanel {
  rememberScroll(){Object.assign(this,scrollToRemember(this.q('.pdf-viewport')));}
  /** Guarda página, zoom, giro e rolagem do PDF aberto, para qualquer folha. */
  keepPlace(){if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});}
- async load(path,settings={}){if(!path)return;tempoMark('summa:pdf-request',String(this.index));this.keepPlace();const id=++this.version;this.cancelRenders();this.textDoc=null;this.textPages=null;this.pageLabels=[];this.pageOffset=null;const memo=Object.prototype.hasOwnProperty.call(settings,'zoom')||Object.prototype.hasOwnProperty.call(settings,'page')?null:pdfMemory.get(path);const use=memo||settings;/* Prioridade da orientação: memo do painel > rotação explícita do snapshot
+ async load(path,settings={}){if(!path)return;tempoMark('summa:pdf-request',String(this.index));this.keepPlace();unfold(this);const id=++this.version;this.cancelRenders();this.textDoc=null;this.textPages=null;this.pageLabels=[];this.pageOffset=null;const memo=Object.prototype.hasOwnProperty.call(settings,'zoom')||Object.prototype.hasOwnProperty.call(settings,'page')?null:pdfMemory.get(path);const use=memo||settings;/* Prioridade da orientação: memo do painel > rotação explícita do snapshot
    (0 incluído) > mapa por caminho. O mapa é compartilhado entre leitores; o
    snapshot é de cada painel — com o mesmo PDF nos dois, cada um volta na sua
    orientação. O mapa só decide quando o snapshot é legado (sem o campo). */
@@ -697,15 +698,15 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   const prevLayout=this._layout;const layout=createPdfMeasurer({doc,available,rotation:this.rotation,zoom:this.zoom,isCurrent:()=>seq===this._renderSeq&&doc===this.doc});this._layout=layout;
   try{const first=firstPaintPages(this.page,doc.numPages);for(const n of first){await layout.measure(n);if(seq!==this._renderSeq||doc!==this.doc)return;}
    const estimate=layout.viewportOf(first[0]);if(!estimate)return;
-   const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
+   beforeRelayout(this);const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
    /* Mesmo documento e mesma volta: a folha à vista espera a nova no lugar dela. */const held=frame&&prevLayout?.doc===doc&&this._heldRotation===this.rotation?holdVisiblePages(box,this.pageEls):new Map();this._heldRotation=this.rotation;if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];showHeldPages(this.pageEls,held);for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
-   this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
+   this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;refold(this);box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
    this.updatePageUI();tempoMark('summa:pdf-layout');this._shown=true;this.renderVisible();requestAnimationFrame(()=>{this._layingOut=false;this.updateCurrentPage();});
    fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});
   }catch(e){this._layingOut=false;const text=prepareFailText(e);if(text&&seq===this._renderSeq&&doc===this.doc){deskLogError(`PDF não preparou: ${causeText(e)}`);if(this._shown){/* Documento já mostrado (resize/zoom): mantém o que está na tela, tenta de novo uma vez e só então avisa no balão; o painel é só da abertura, sem documento utilizável. */if(!retry)await this.render(true);else toast(text);}else{/* Mesmo estado da falha de abertura (#842): a frase mora no painel com o Abrir outro; sem balão duplicando. */this.loading=false;this.failReason=text;this.paintViewport();this.paintPrinted();updateContextSummary();}}}} releasePageCanvas(el){
   // Zera o backing store antes de soltar o canvas (a memória sai agora, não no
   // GC) e sobe a geração: render em voo não instala canvas atrasado na página.
-  el._renderGen=(el._renderGen||0)+1;
+  el._renderGen=(el._renderGen||0)+1;releaseFold(el);
   delete el.dataset.rendering;delete el.dataset.rendered;
   const canvas=el.querySelector(':scope > canvas');
   if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}
@@ -765,13 +766,13 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    if(stale())return;
    const previous=el.querySelector(':scope > canvas');
    if(previous){previous.width=0;previous.height=0;}
-   el.replaceChildren(canvas);installed=true;
+   releaseFold(el);installCanvas(el,canvas);installed=true;
    if(textView){
     if(this.findTerm)highlightLayer(textView,this.findTerm);
     el.append(textView.layer);
     if(this.findOcc?.page===n)this.paintActiveHit();
    }
-   el.dataset.rendered=key;tempoMark('summa:pdf-page-rendered',String(n));
+   refold(this,el);el.dataset.rendered=key;tempoMark('summa:pdf-page-rendered',String(n));
   }catch(e){const text=renderFailText(e,n);if(text&&!stale()){deskLogError(`PDF não renderizou a página ${n}: ${causeText(e)}`);toast(text);}}  finally{
    if(task&&this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(canvas&&!installed){canvas.width=0;canvas.height=0;}

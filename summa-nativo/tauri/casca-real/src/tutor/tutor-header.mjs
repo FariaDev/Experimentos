@@ -130,7 +130,7 @@ function dropBelowHead(el){
    topo da coluna e o ponto onde ele nasce (embaixo, para os menus do cabeçalho;
    em cima do indicador, para o de modelo); passando disso, rola por dentro. */
 function fitPop(el){
- const chat=$('#chat');if(!chat)return;
+ const chat=$('#chat');if(!chat||el.dataset.lifted)return;/* em janela pequena quem mede é o pop-space.mjs */
  el.style.maxHeight='';
  const column=chat.getBoundingClientRect(),at=el.getBoundingClientRect();
  /* O de modelo para no pé do cabeçalho, não no topo da coluna: com a dica de

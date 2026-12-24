@@ -109,6 +109,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .pdf-more-pop.chat-pop{width:276px}
 .pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:min(180px,calc(100% - 18px))}
 .pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf-pop>*{flex-shrink:0}
 .pdf-pop hr{flex:none;width:auto;height:1px;margin:5px 8px;border:0;background:var(--border)}
 .pdf-pop.chat-pop .icon-btn{width:32px;height:32px;padding:0;justify-content:center}
 .pdf-goto{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 10px;font-size:var(--fs-lg)}

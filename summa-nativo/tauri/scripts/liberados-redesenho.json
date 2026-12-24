@@ -275,6 +275,13 @@
    "mascote/trio-art.mjs",
    "provider-icons.mjs",
    "sidechat/sidechat-loader.mjs"
+  ],
+  "Modo compacto, resposta na página e janela pequena": [
+   "pdf/page-fold.mjs",
+   "pdf/pdf-quote.mjs",
+   "tutor/inline-answer.css",
+   "tutor/inline-answer.mjs",
+   "tutor/pop-space.mjs"
   ]
  }
 }

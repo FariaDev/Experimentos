@@ -7,7 +7,7 @@ import {icon} from '../icons.mjs';
 import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,showPdf} from './tabs.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
@@ -57,6 +57,8 @@ import {initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice
 import {initComposerResize} from './composer/composer-resize.mjs';
 import {initSideNav,toggleSideNav} from './side-nav.mjs';
 import {newSession,continueSession,openConversation,renderConversations} from './course-conversations.mjs';
+import {readingInline} from './tutor/inline-answer.mjs';
+import {initPopSpace} from './tutor/pop-space.mjs';
 import {composerField,composerText} from './composer/composer-field.mjs';
 import {composerEnterAction} from './composer/composer-enter.mjs';
 /* "Pedir PDF ao tutor" é da aba Livre (#desempenho); a falha de carga vira toast. */
@@ -147,7 +149,7 @@ window.desk.onMenuStop(()=>{if(S.busy&&!$('#pi-dialog').open){window.dispatchEve
 window.desk.onMenuChatToggle(()=>toggleChat());
 /* A calculadora é view do Bend (`core/calcview.bend` → `desk/src/calc.mjs`) e
    abre por cima da caixa de mensagem. */
-initCalculator();
+initCalculator();initPopSpace();
 initComposerResize({field:composerField(),grip:$('#composer-grip'),column:$('#chat'),save});
 /* Divisor focável anuncia o valor: limites no markup, `now` sincronizado
    na seta, no arrasto e na abertura (#819). */
@@ -191,7 +193,7 @@ $('#chat-restore').onclick=()=>setChatCollapsed(false);
 $('#chat-restore').innerHTML=icon('panelRightClose');
 /* Recolhido, a caixa segue sobre a folha; quando a resposta termina, a conversa
    abre sozinha para a pessoa ler. */
-window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying)setChatCollapsed(false);replying=!!event.detail?.busy;});
+window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying&&!readingInline())setChatCollapsed(false);replying=!!event.detail?.busy;});
 window.addEventListener('desk-ask-pdf',()=>openTutorPdf());
 function typingTarget(el){return el?.closest?.('input,textarea,select')||['INPUT','TEXTAREA','SELECT'].includes(el?.tagName);}
 // Os closers de document (bubble) mudam o DOM antes do handler de window.
@@ -237,8 +239,9 @@ window.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='g'){e.preventDefault();conferirGeogebra();return;}
  if((e.metaKey||e.ctrlKey)&&!e.altKey){
   if(e.key==='Tab'){e.preventDefault();cycleToTab(e.shiftKey?-1:1);return;}
-  if(e.key.toLowerCase()==='t'){e.preventDefault();openSettings();return;}
+  if(!e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();openSettings();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();const panel=S.panels.find(p=>p.el.contains(document.activeElement))||S.panels[0];if(panel&&panel.doc)panel.toggleInvert();return;}
+  if(e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();reopenTab();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='d'){e.preventDefault();toggleDensityMode();return;}
   if(e.key.toLowerCase()==='f'){e.preventDefault();if(document.activeElement?.closest?.('#chat'))openChatSearch();else focusPdfFind();return;}
   if(e.key==='\\'){e.preventDefault();toggleChat();return;}
@@ -353,7 +356,7 @@ function paintComposerLabels(){
  labelBtn($('#stop'),'square');$('#stop')?.setAttribute('aria-label',t('composer.stop'));
  labelBtn($('#send'),'arrowUp');
  labelBtn($('#attach'),'paperclip',t('composer.attach'));
- labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
+ labelBtn($('#ask-here-btn'),'messageSquare',t('inline.button'));labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
 }
 paintComposerLabels();
 window.addEventListener(LANGUAGE_EVENT,paintComposerLabels);
@@ -608,6 +611,7 @@ function paletteAvailableActions(){
   command(`accent-${accent}`,label,'contrast',{search:t('palette.accent.search',{label}),check:S.currentAccent===accent,run:()=>{applyAccent(accent);save(true);toast(`${label}.`);}});
  }
  command('density',t('palette.density'),'unfold',{kbd:paletteKey('density','⌘⇧D'),search:t('palette.density.search'),run:()=>toggleDensityMode()});
+ command('reopen-tab',t('palette.reopenTab'),'undo',{kbd:paletteKey('reopen-tab','⌘⇧T'),run:()=>reopenTab()});
  command('settings',t('menu.settings'),'settings',{kbd:paletteKey('settings','⌘,'),run:()=>openSettings()});
  /* Uma ação só para sessão nova: o host escolhe o motor instalado e a sessão
     atual fica salva. */

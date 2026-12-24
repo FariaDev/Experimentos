@@ -23,7 +23,7 @@ test('desligar um PDF em Vai junto tira só ele, e ligar devolve', () => {
 });
 
 test('largura padrão gravada não vira escolha; a arrastada fica', () => {
-  for (const padrao of [undefined, null, 0, 390, 432, 384, 'x']) assert.equal(chosenChatWidth(padrao), null, String(padrao));
+  for (const padrao of [undefined, null, 0, 390, 432, 384, 360, 'x']) assert.equal(chosenChatWidth(padrao), null, String(padrao));
   assert.equal(chosenChatWidth(520), 520);
 });
 

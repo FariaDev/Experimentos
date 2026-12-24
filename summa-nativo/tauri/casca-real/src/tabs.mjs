@@ -10,12 +10,13 @@
 import {$, S, save, toast} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
+import {platformKeyText} from './platform-key-text.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {rememberPdfReader} from './pdf/pdf-zoom.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
-import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
+import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, rememberClosed, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
+import {formOpen, roomForTwo, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
@@ -34,6 +35,8 @@ let free = null;
 /** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
 const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
 let painted = '';
+/** As abas fechadas nesta matéria, a última no fim. @type {{id: string, at: number}[]} */
+let closed = [];
 /** @type {ReturnType<typeof createMaterialPicker>} */
 let picker = null;
 
@@ -63,6 +66,7 @@ export function activeTab() {
  * @example beginTabs(['pdf:/m/Lista.pdf'], 'pdf:/m/Lista.pdf') */
 export function beginTabs(order, active) {
   strip.order = [...order];
+  closed = [];
   strip.focus = Math.max(0, S.panels.findIndex((panel) => panel.path && pdfTabId(panel.path) === active));
   free = null;
   const tool = host.activeTool();
@@ -207,6 +211,7 @@ export async function closeTab(id) {
   if (id === 'guide' && !(await host.closeGuide())) return;
   const active = activeTab() === id;
   strip.order = strip.order.filter((other) => other !== id);
+  if (!isPiece(id)) closed = rememberClosed(closed, {id, at});
   const next = strip.order[at] ?? strip.order[at - 1] ?? '';
   const path = tabPdfPath(id);
   const piece = isPiece(id);
@@ -218,6 +223,26 @@ export async function closeTab(id) {
   }
   paintTabs();
   save();
+}
+
+/** A última aba fechada que ainda pode voltar. */
+const lastClosed = () => closed.findLast((tab) => !strip.order.includes(tab.id));
+
+/** ⌘⇧T: a última aba fechada volta ao lugar dela, na página em que estava.
+ * @returns {boolean} false sem aba para reabrir @example reopenTab() */
+export function reopenTab() {
+  const tab = lastClosed();
+  if (!tab) return false;
+  closed = closed.filter((other) => other !== tab);
+  strip.order.splice(Math.min(tab.at, strip.order.length), 0, tab.id);
+  activateTab(tab.id);
+  return true;
+}
+
+/** Fecha as que não estão à vista. @returns {Promise<void>} */
+async function closeHiddenTabs() {
+  const keep = new Set([activeTab(), ...(beside() ? S.panels.map((panel) => panel.path && pdfTabId(panel.path)) : [])]);
+  for (const id of strip.order.filter((other) => !keep.has(other))) await closeTab(id);
 }
 
 /** O leitor que mostrava o PDF fechado pega a aba vizinha; sem vizinha, lado a
@@ -268,6 +293,18 @@ function faceOf(id) {
   return {name: free?.pieces.find((piece) => piece.id === id)?.name || '', icon: 'layers'};
 }
 
+/** @param {string} name da aba @returns {HTMLButtonElement} */
+function closeButton(name) {
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'tab-close';
+  close.tabIndex = -1;
+  close.title = t('tabs.close', {name});
+  close.setAttribute('aria-label', close.title);
+  close.innerHTML = icon('close');
+  return close;
+}
+
 /** @param {string} id @param {boolean} active @returns {HTMLElement} */
 function tabNode(id, active, shown) {
   const face = faceOf(id);
@@ -297,13 +334,7 @@ function tabNode(id, active, shown) {
   button.append(label);
   box.append(button);
   if (closable(id)) {
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'tab-close';
-    close.tabIndex = -1;
-    close.setAttribute('aria-label', t('tabs.close', {name: face.name}));
-    close.innerHTML = icon('close');
-    box.append(close);
+    box.append(closeButton(face.name));
   }
   return box;
 }
@@ -343,7 +374,7 @@ export function paintTabs() {
   }
   const pair = $('#tabs-beside');
   if (pair) {
-    pair.hidden = !!tool || !!free?.open || (pdfPaths().length < 2 && !beside());
+    pair.hidden = !roomForTwo() || !!tool || !!free?.open || (pdfPaths().length < 2 && !beside());
     pair.setAttribute('aria-pressed', String(beside()));
   }
   fitTabs();
@@ -361,10 +392,14 @@ function fitTabs() {
   list.classList.add('measuring');
   const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
   const cost = more.offsetWidth + (Number.parseFloat(getComputedStyle($('#tabs')).columnGap) || 0);
-  const sizes = boxes.map((box) => ({width: Math.ceil(box.getBoundingClientRect().width), keep: box.matches('.on,.shown')}));
+  /* A ferramenta aberta tem nome curto: ele aparece inteiro. */
+  const sizes = boxes.map((box) => {
+    const width = Math.ceil(box.getBoundingClientRect().width);
+    return {width, keep: box.matches('.on,.shown'), min: box.matches('.on.tab-tool') ? width : TAB_MIN};
+  });
   const hidden = overflowTabs(sizes, list.clientWidth + cost, cost, gap);
   list.classList.remove('measuring');
-  boxes.forEach((box, index) => { box.style.minWidth = `${Math.min(sizes[index].width, TAB_MIN)}px`; });
+  boxes.forEach((box, index) => { box.style.minWidth = `${Math.min(sizes[index].width, sizes[index].min)}px`; });
   for (const index of hidden) boxes[index].hidden = true;
   more.hidden = !hidden.length;
   if (!hidden.length) return setMoreMenu(false);
@@ -376,10 +411,11 @@ function fitTabs() {
   more.setAttribute('aria-label', label);
 }
 
-/** O menu abre sob o botão sem passar da borda da folha. @param {HTMLElement} pop @param {HTMLElement} button */
+/** O menu abre sob o botão sem passar da borda nem do pé da folha. @param {HTMLElement} pop @param {HTMLElement} button */
 function placeUnder(pop, button) {
   const bar = $('#tabs').getBoundingClientRect(), at = button.getBoundingClientRect();
   pop.style.left = `${Math.max(0, Math.min(at.left - bar.left, bar.width - pop.offsetWidth - 8))}px`;
+  pop.style.maxHeight = `${Math.max(120, Math.min(480, Math.floor($('#references').getBoundingClientRect().bottom - pop.getBoundingClientRect().top - 8)))}px`;
 }
 
 /** @param {boolean} open @param {{focus?: boolean}} [options] */
@@ -387,14 +423,7 @@ function setMoreMenu(open, {focus = false} = {}) {
   const pop = $('#tabs-more-pop'), button = $('#tabs-more');
   if (!pop || !button || pop.hidden === !open) return;
   if (open) {
-    const boxes = /** @type {HTMLElement[]} */ ([...$('#tabs-list').children]);
-    pop.replaceChildren(...boxes.filter((box) => box.hidden).map((box) => {
-      const id = String(box.dataset.tab), face = faceOf(id);
-      return menuItem(face.name, face.icon || 'file', () => {
-        activateTab(id);
-        $('#tabs-list .tab.on .tab-open')?.focus();
-      });
-    }));
+    paintMoreMenu(pop);
   }
   pop.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
@@ -404,13 +433,55 @@ function setMoreMenu(open, {focus = false} = {}) {
   else button.focus();
 }
 
+/** Cada aba que não coube tem o próprio ×, e fechar uma não fecha o menu. @param {HTMLElement} pop */
+function paintMoreMenu(pop) {
+  const boxes = /** @type {HTMLElement[]} */ ([...$('#tabs-list').children]);
+  const rows = boxes.filter((box) => box.hidden).map((box) => {
+    const id = String(box.dataset.tab), face = faceOf(id);
+    const row = document.createElement('div');
+    row.className = 'more-row';
+    row.setAttribute('role', 'presentation');
+    const open = menuItem(face.name, face.icon || 'file', () => {
+      setMoreMenu(false);
+      activateTab(id);
+      $('#tabs-list .tab.on .tab-open')?.focus();
+    });
+    open.title = face.name;
+    row.append(open);
+    if (!closable(id)) return row;
+    const close = closeButton(face.name);
+    /** @param {Event} event */
+    const shut = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const at = menuButtons(pop).indexOf(open);
+      void closeTab(id).then(() => {
+        if (pop.hidden) return;
+        paintMoreMenu(pop);
+        const items = menuButtons(pop);
+        (items[Math.min(at, items.length - 1)] ?? $('#tabs-more')).focus();
+      });
+    };
+    close.addEventListener('click', shut);
+    open.addEventListener('keydown', (event) => {
+      if (event.key === 'Delete' || event.key === 'Backspace') shut(event);
+    });
+    row.append(close);
+    return row;
+  });
+  if (strip.order.filter(closable).length > 2) {
+    rows.push(/** @type {any} */ (document.createElement('hr')), /** @type {any} */ (menuItem(t('tabs.closeOthers'), 'close', () => {
+      setMoreMenu(false);
+      void closeHiddenTabs();
+    })));
+  }
+  pop.replaceChildren(...rows);
+}
+
 function wireMoreMenu() {
   const pop = $('#tabs-more-pop'), button = $('#tabs-more');
   button.innerHTML = `<span></span>${icon('chevronDown')}`;
   button.addEventListener('click', () => setMoreMenu(pop.hidden, {focus: true}));
-  pop.addEventListener('click', (event) => {
-    if (event.target instanceof Element && event.target.closest('button')) setMoreMenu(false);
-  });
   wireMenuKeys(pop, () => setMoreMenu(false));
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element && !event.target.closest('#tabs-more,#tabs-more-pop')) setMoreMenu(false);
@@ -446,7 +517,13 @@ function paintAddMenu() {
   const opened = new Set(pdfPaths());
   const others = S.library.filter((item) => item.path && !opened.has(item.path));
   const nodes = [];
-  if (S.library.length) {
+  const last = lastClosed();
+  if (last) {
+    const again = menuItem(t('tabs.reopen', {name: faceOf(last.id).name}), 'undo', reopenTab);
+    again.title = platformKeyText(t('tabs.reopen.key'));
+    nodes.push(again, document.createElement('hr'));
+  }
+  if (others.length) {
     const title = document.createElement('p');
     title.className = 'menu-title';
     title.textContent = t('tabs.add.of', {course: String(S.activeCourseName || '')});

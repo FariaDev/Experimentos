@@ -337,6 +337,7 @@ export async function send(text,images,options={}){
      que estiver aberto quando o aluno clicar (#582). */
   const turnRefs=options.refs||refs();
   userMessage=message('user',text,attachedImages.map(item=>typeof item==='string'?item:item.dataUrl),null,pdfs,[],0,'','',notebooks);
+  options.onBubble?.(userMessage);
   if(userMessage)/** @type {any} */ (userMessage)._refs=turnRefs.map(ref=>({path:ref.path,page:ref.page}));
   /* A fala do aluno termina aqui: entra na fonte da busca (#122). */
   addChatSearchEntry({text,el:userMessage});
@@ -390,7 +391,7 @@ export async function conferirGeogebra(){
  }catch(e){setBusy(false);toast(e.message);}
 }
 installAttachmentListeners();
-installQuoteListeners();
+installQuoteListeners(send);
 window.addEventListener('desk-review-prompt',event=>markPassivityRedo(/** @type {CustomEvent} */ (event).detail==='redo'));
 /* Fatos que a fila consulta (via `mayAdvanceQueue` em state.mjs): o
    cancelamento é do turno (some no turno novo / no comando do usuário) e a

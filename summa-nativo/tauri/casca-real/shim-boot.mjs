@@ -10935,6 +10935,7 @@ function posicionarLuzes() {
     primeiraVez: document.body.hasAttribute('data-first-run'),
     mini: classes.contains('mini-mode'),
     minimal: classes.contains('nav-minimal'),
+    icones: classes.contains('nav-rail'),
     tutorInteiro: classes.contains('chat-full'),
   });
   const chave = `${ponto.x},${ponto.y},${ponto.passo ?? ''}`;

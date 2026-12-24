@@ -109,13 +109,25 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
   return {pdfs: placed, order, active: known?.active || (first ? pdfTabId(first) : ''), beside: two};
 }
 
+/** Quantas abas fechadas dá para reabrir, da última para a primeira. */
+const CLOSED_LIMIT = 20;
+/**
+ * Guarda a aba fechada no fim da pilha; a mesma aba não fica duas vezes.
+ * @param {{id: string, at: number}[]} closed @param {{id: string, at: number}} tab
+ * @returns {{id: string, at: number}[]}
+ * @example rememberClosed([], {id: 'review', at: 2}) // [{id: 'review', at: 2}]
+ */
+export function rememberClosed(closed, tab) {
+  return [...closed.filter((other) => other.id !== tab.id), tab].slice(-CLOSED_LIMIT);
+}
+
 /** Até onde a aba encolhe antes de ir para o menu "mais abas". */
 export const TAB_MIN = 168;
 
 /**
  * As abas que vão para o menu "mais abas". Cada uma encolhe até `TAB_MIN`; se
  * ainda assim não couber, saem as do fim, e a que está à vista na folha fica.
- * @param {{width: number, keep: boolean}[]} tabs largura natural, na ordem da tira
+ * @param {{width: number, keep: boolean, min?: number}[]} tabs largura natural, na ordem da tira; `min` troca o `TAB_MIN`
  * @param {number} room largura da tira sem o botão do menu
  * @param {number} more largura que o botão do menu ocupa
  * @param {number} gap vão entre duas abas
@@ -123,7 +135,7 @@ export const TAB_MIN = 168;
  * @example overflowTabs([{width: 90, keep: true}, {width: 90, keep: false}], 120, 40, 2) // [1]
  */
 export function overflowTabs(tabs, room, more, gap) {
-  const least = tabs.map(({width}) => Math.min(width, TAB_MIN) + gap);
+  const least = tabs.map(({width, min = TAB_MIN}) => Math.min(width, min) + gap);
   const total = least.reduce((sum, width) => sum + width, -gap);
   if (total <= room) return [];
   let used = tabs.reduce((sum, tab, index) => sum + (tab.keep ? least[index] : 0), more - gap);

@@ -24,7 +24,10 @@ function renderNav(/** @type {boolean} */ focus, ring = true) {
   const tabs = $('#settings-tabs');
   if (!tabs) return;
   preserveFocus(tabs, () => renderChildren(tabs, settingsCore.navChildren(current), HANDLERS));
-  if (focus) focusWithRing(tabs.querySelector('[aria-current="page"]'), ring);
+  const here = tabs.querySelector('[aria-current="page"]');
+  if (focus) focusWithRing(here, ring);
+  /* Em folha baixa as seções são uma linha que rola de lado. */
+  if (here && tabs.scrollWidth > tabs.clientWidth) here.scrollIntoView({block: 'nearest', inline: 'center'});
 }
 
 const panes = () => /** @type {HTMLElement[]} */ ([.../** @type {HTMLElement} */ ($('#settings-body')).querySelectorAll(':scope > [data-sec]')]);

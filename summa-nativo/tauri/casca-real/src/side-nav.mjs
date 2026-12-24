@@ -6,7 +6,7 @@ import {$, S} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {platformKeyText} from './platform-key-text.mjs';
-import {readNavState, writeNavState} from './side-nav-state.mjs';
+import {railShown, readNavState, toggleOf, writeNavState} from './side-nav-state.mjs';
 import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
 import {createPeek} from './side-peek.mjs';
@@ -15,7 +15,8 @@ import {effortKeyTarget} from './effort-strip.mjs';
 
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
 const SIDE_SESSIONS = 12;
-const LAYOUTS = /** @type {const} */ (['side', 'minimal']);
+const LAYOUTS = /** @type {const} */ (['side', 'compact', 'minimal']);
+const TOGGLE_LABEL = {open: 'nav.open', shrink: 'nav.shrink', hide: 'nav.hide', keep: 'nav.keep'};
 
 /** @typedef {{id?: string, name?: string, kind?: string, color?: string, figure?: string}} Course */
 /** @type {{courses: () => Course[], selectCourse: (id: string) => void, openSession: (path: string) => unknown, newSession: () => unknown, openSettings: () => void, openHelp: () => void}} */
@@ -133,12 +134,20 @@ function placeAppMenu() {
   if (button && place && button.parentElement !== place) place.prepend(button);
 }
 
+let rail = false;
+/** A classe também vai no `html`, onde moram as larguras (`--side-w`, `--chat`). */
+function paintRail() {
+  rail = railShown(state, window.innerWidth);
+  for (const root of [document.documentElement, document.body]) root.classList.toggle('nav-rail', rail);
+}
+
 function paint() {
   document.body.classList.toggle('nav-minimal', isMinimal());
+  paintRail();
   const toggle = $('#side-toggle');
   if (toggle) {
     if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
-    const label = platformKeyText(t(isMinimal() ? 'nav.keep' : 'nav.hide'));
+    const label = platformKeyText(t(TOGGLE_LABEL[toggleOf(state, window.innerWidth).act]));
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
   }
@@ -148,17 +157,22 @@ function paint() {
   window.dispatchEvent(new CustomEvent('desk-nav-changed', {detail: {minimal: isMinimal()}}));
 }
 
-/** @param {'side'|'minimal'} layout @returns {void} */
-export function setLayout(layout) {
-  state = writeNavState({layout});
+/** @param {Partial<import('./side-nav-state.mjs').NavState>} patch @returns {void} */
+function change(patch) {
+  state = writeNavState(patch);
   peek.dismiss();
   paint();
   window.dispatchEvent(new Event('resize'));
 }
 
-/** ⌘.: esconde ou mostra a lateral. @returns {void} */
+/** @param {'side'|'compact'|'minimal'} layout @returns {void} */
+export function setLayout(layout) {
+  change({layout});
+}
+
+/** ⌘.: abre, encolhe ou esconde a lateral, conforme a janela. @returns {void} */
 export function toggleSideNav() {
-  setLayout(isMinimal() ? 'side' : 'minimal');
+  change(toggleOf(state, window.innerWidth).patch);
 }
 
 /* ---------- sessões ---------- */
@@ -192,6 +206,7 @@ function paintSessions() {
 const BUBBLES = '<rect x="119" y="72" width="34" height="14" rx="7" class="a"/><rect x="127" y="24" width="26" height="8" rx="4" class="a"/>';
 const LAYOUT_ART = {
   side: `<rect width="44" height="96" class="a"/><circle cx="12" cy="38" r="4" class="k1"/><circle cx="12" cy="51" r="4" class="k2"/><circle cx="12" cy="64" r="4" class="k3"/><rect x="20" y="36" width="16" height="4" rx="2" class="b"/><rect x="20" y="49" width="14" height="4" rx="2" class="c"/><rect x="20" y="62" width="16" height="4" rx="2" class="c"/><rect x="50" y="17" width="62" height="73" rx="5" class="f"/><rect x="54" y="8" width="20" height="12" rx="4" class="f"/><rect x="58" y="11" width="12" height="4" rx="2" class="b"/><rect x="80" y="11" width="14" height="4" rx="2" class="c"/>${BUBBLES}`,
+  compact: `<rect width="18" height="96" class="a"/><circle cx="9" cy="38" r="4" class="k1"/><circle cx="9" cy="51" r="4" class="k2"/><circle cx="9" cy="64" r="4" class="k3"/><rect x="24" y="17" width="92" height="73" rx="5" class="f"/><rect x="28" y="8" width="20" height="12" rx="4" class="f"/><rect x="32" y="11" width="12" height="4" rx="2" class="b"/><rect x="54" y="11" width="14" height="4" rx="2" class="c"/><rect x="123" y="72" width="30" height="14" rx="7" class="a"/><rect x="129" y="24" width="24" height="8" rx="4" class="a"/>`,
   minimal: `<rect x="6" y="6" width="106" height="84" rx="6" class="f"/><circle cx="18" cy="17" r="4" class="k1"/><rect x="56" y="15" width="14" height="4" rx="2" class="b"/><rect x="76" y="15" width="14" height="4" rx="2" class="c"/>${BUBBLES}`,
 };
 
@@ -213,6 +228,11 @@ function paintSettings() {
       return button;
     }));
   }
+  const auto = /** @type {HTMLInputElement|null} */ ($('#nav-auto'));
+  if (auto) {
+    auto.checked = state.auto;
+    /** @type {HTMLElement} */ (auto.closest('label')).hidden = state.layout !== 'side';
+  }
   const all = /** @type {HTMLInputElement|null} */ ($('#nav-all'));
   if (!all) return;
   all.checked = state.all;
@@ -223,7 +243,7 @@ function wireSettings() {
   const box = $('#nav-mode');
   box?.addEventListener('click', (event) => {
     const layout = event.target instanceof Element && /** @type {HTMLElement|null} */ (event.target.closest('[data-level]'))?.dataset.level;
-    if (layout === 'side' || layout === 'minimal') setLayout(layout);
+    if (layout === 'side' || layout === 'compact' || layout === 'minimal') setLayout(layout);
   });
   box?.addEventListener('keydown', (event) => {
     const target = effortKeyTarget(event.key, LAYOUTS.length, LAYOUTS.indexOf(state.layout));
@@ -232,6 +252,7 @@ function wireSettings() {
     setLayout(LAYOUTS[target]);
     /** @type {HTMLElement|null} */ (box.querySelector('[aria-checked=true]'))?.focus();
   });
+  $('#nav-auto')?.addEventListener('change', (event) => change({auto: /** @type {HTMLInputElement} */ (event.target).checked}));
   $('#nav-all')?.addEventListener('change', (event) => {
     state = writeNavState({all: /** @type {HTMLInputElement} */ (event.target).checked});
     paint();
@@ -267,6 +288,9 @@ export function initSideNav(actions) {
     toggleSideNav();
   });
   wireSettings();
+  window.addEventListener('resize', () => {
+    if (rail !== railShown(state, window.innerWidth)) paint();
+  });
   window.addEventListener('desk-sessions-painted', paintSessions);
   window.addEventListener('desk-tab-marked', paintMinimalBar);
   window.addEventListener('desk-courses-painted', paintMinimalBar);

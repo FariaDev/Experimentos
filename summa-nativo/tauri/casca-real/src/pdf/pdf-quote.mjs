@@ -41,3 +41,13 @@ export function cropRect(selection, page, scale, pad = 8) {
   if (right <= left || bottom <= top) return null;
   return {x: Math.round(left * scale), y: Math.round(top * scale), width: Math.round((right - left) * scale), height: Math.round((bottom - top) * scale)};
 }
+
+/**
+ * O que vai ao tutor: o trecho citado e a pergunta.
+ * @param {string} passage @param {string} question @returns {string}
+ * @example inlinePrompt('2. Derive g(x).', 'Por onde começo?') // '> 2. Derive g(x).\n\nPor onde começo?'
+ */
+export function inlinePrompt(passage, question) {
+  if (!passage) return question;
+  return `${passage.split('\n').map((line) => (line ? `> ${line}` : '>')).join('\n')}\n\n${question}`;
+}

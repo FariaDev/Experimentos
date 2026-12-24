@@ -187,6 +187,10 @@ body.chat-collapsed #composer-box .composer-actions #check{margin-left:2px}
 body.chat-collapsed .pdf-viewport{padding-bottom:120px}
 
 @media (max-width:1180px){:root{--chat:384px}}
+/* O menu que sobe por cima da folha (`pop-space.mjs`) passa do cabeçalho e da folha. */
+#sidebar:has([data-lifted]),#sidebar:has([data-lifted]) #composer{z-index:20}
 @media (max-width:900px){
+ /* Embaixo da folha a coluna é baixa: o rascunho rola antes de empurrar o Enviar. */
+ body:not(.chat-full) #composer-box .composer-field:not([style*=height]) .cm-scroller{max-height:min(8lh,max(2lh,calc(50vh - 190px)))}
  body.chat-collapsed #sidebar{width:calc(100vw - var(--side-w) - 20px);bottom:14px}
 }

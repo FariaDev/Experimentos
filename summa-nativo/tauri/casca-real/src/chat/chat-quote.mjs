@@ -5,6 +5,8 @@ import {t} from '../ui-text.mjs';
 import {addAttachments} from './chat-attachments.mjs';
 import {cropRect,formulaLike} from '../pdf/pdf-quote.mjs';
 import {composerField} from '../composer/composer-field.mjs';
+import {unfoldedRect} from '../pdf/page-fold.mjs';
+import {canAskHere,openInlineAnswer} from '../tutor/inline-answer.mjs';
 
 /* Citar seleção (mensagens ou PDF) e inserir texto no rascunho principal
    (extraído de chat.mjs, #29). O botão #quote-btn e o rascunho são do host; o
@@ -58,7 +60,7 @@ function enclosingTex(range){
 function formulaQuote(selection,pdf,file){
  const canvas=pdf.pageEl?.querySelector(':scope > canvas');
  if(!canvas)return null;
- const crop=cropRect(selection.getRangeAt(0).getBoundingClientRect(),canvas.getBoundingClientRect(),1);
+ const crop=cropRect(unfoldedRect(pdf.panel,pdf.page,selection.getRangeAt(0).getBoundingClientRect()),canvas.getBoundingClientRect(),1);
  if(!crop)return null;
  return {text:t('quote.formula',{file,page:pdf.page}),crop:{panel:pdf.panel,page:pdf.page,rect:crop,name:`${file.replace(/\.pdf$/i,'')} p${pdf.page}.png`}};
 }
@@ -73,8 +75,8 @@ function pdfQuote(selection,pdf){
 /* O recorte sai de um render da página em 2× (#252): a tela desenha na escala
    da tela e, em DPR 1, a fórmula chegaria borrada ao tutor. O retângulo vem em
    pixels da tela e cresce na escala do render. */
-/** @param {{panel: import('../pdf/pdf.mjs').PdfPanel, page: number, rect: {x: number, y: number, width: number, height: number}, name: string}} options @param {number} gen */
-async function attachCrop({panel,page,rect,name},gen){
+/** @param {{panel: import('../pdf/pdf.mjs').PdfPanel, page: number, rect: {x: number, y: number, width: number, height: number}, name: string}} options @returns {Promise<Blob>} */
+async function cropBlob({panel,page,rect}){
  const source=await panel.exportCanvas(page);
  if(!source)throw Error(t('image.convertFailed'));
  const out=document.createElement('canvas');
@@ -91,6 +93,11 @@ async function attachCrop({panel,page,rect,name},gen){
   out.width=0;out.height=0;
  }
  if(!blob)throw Error(t('image.convertFailed'));
+ return blob;
+}
+/** @param {Parameters<typeof cropBlob>[0]} crop @param {number} gen */
+async function attachCrop(crop,gen){
+ const blob=await cropBlob(crop),{name}=crop;
  return gen===S.attachGen&&await addAttachments([new File([blob],name,{type:'image/png'})])>0;
 }
 /** A citação da seleção: `{text}` no chat; no PDF, `crop` quando é fórmula. */
@@ -158,6 +165,7 @@ function updateQuoteButton(){
   if(decision.action!=='show'||!rect){hideQuoteButton();return;}
   /* Acima do trecho, centrado nele; sem espaço em cima, embaixo. */
   const pop=$('#quote-pop');
+  $('#ask-here-btn').hidden=!selectionInPdf(selection)||!canAskHere();
   $('#quote-btn').hidden=false;$('#annotate-btn').hidden=!readerSelectionSnapshot(document);pop.hidden=false;
   const width=pop.offsetWidth,height=pop.offsetHeight;
   pop.style.left=`${Math.round(Math.max(8,Math.min(rect.left+rect.width/2-width/2,innerWidth-width-8)))}px`;
@@ -206,8 +214,19 @@ export function insertMainDraft(text,source=''){
  save();
  return true;
 }
+/** @param {Blob} blob @returns {Promise<string>} */
+const dataUrlOf=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);});
+function askHere(send){
+ const selection=window.getSelection(),pdf=selectionInPdf(selection),quote=pdf&&pdfQuote(selection,pdf);
+ hideQuoteButton();
+ if(!selection||!pdf||!quote)return;
+ const range=selection.getRangeAt(0).cloneRange();
+ const passage=async()=>({text:quote.text,images:quote.crop?[{dataUrl:await dataUrlOf(await cropBlob(quote.crop))}]:[]});
+ if(openInlineAnswer({panel:pdf.panel,page:pdf.page,range,passage},send))window.getSelection()?.removeAllRanges();
+}
 /* Os listeners entram na mesma posição em que o chat sempre os registrou. */
-export function installQuoteListeners(){
+/** @param {import('../tutor/inline-answer.mjs').Send} send */
+export function installQuoteListeners(send){
  document.addEventListener('selectionchange',updateQuoteButton);
  $('#messages').addEventListener('scroll',hideQuoteButton,{passive:true});
  /* No modo rolagem quem rola é o #chat (o #messages cresce com o conteúdo):
@@ -216,6 +235,9 @@ export function installQuoteListeners(){
  $('#quote-btn').addEventListener('mousedown',e=>{e.preventDefault();quotePending=selectionQuoteOf(window.getSelection());});
  $('#quote-btn').addEventListener('mouseleave',()=>{quotePending=null;});
  $('#quote-btn').addEventListener('click',()=>insertQuote());
+ /* A resposta entre as linhas: o trecho é o mesmo do Citar. */
+ $('#ask-here-btn').addEventListener('mousedown',e=>e.preventDefault());
+ $('#ask-here-btn').addEventListener('click',()=>askHere(send));
  /** O trecho sai da seleção no apertar: o diálogo que abre a desfaz. */
  let note=null;
  $('#annotate-btn')?.addEventListener('mousedown',e=>{e.preventDefault();note=readerSelectionSnapshot(document);});

@@ -39,6 +39,7 @@ const CATALOG=[
  {id:'help',label:'keys.action.help',group:'keys.group.help',combo:'Mod+/',menu:true,keydown:true},
  {id:'settings',label:'keys.action.settings',group:'keys.group.help',combo:'Mod+,',menu:true,keydown:true},
  {id:'new-course',label:'keys.action.new-course',group:'keys.group.file',combo:'Mod+T',keydown:true},
+ {id:'reopen-tab',label:'keys.action.reopen-tab',group:'keys.group.file',combo:'Mod+Shift+T',keydown:true},
  {id:'send',label:'keys.action.send',group:'keys.group.tutor',combo:null,fixed:true,note:'⏎'},
  {id:'steer',label:'keys.action.steer',group:'keys.group.tutor',combo:'Mod+Enter',fixed:true},
  {id:'queue',label:'keys.action.queue',group:'keys.group.tutor',combo:null,fixed:true,note:'⏎'},

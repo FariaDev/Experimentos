@@ -22,6 +22,10 @@ body:not(.chat-collapsed) #toast{
  bottom:calc(anchor(--composer top, 0px) + var(--space-3));
  max-width:calc(var(--chat) - 2 * var(--pad));
 }
+/* Janela estreita e baixa: não sobra vão acima da caixa; o aviso vai para o alto. */
+@media (max-width:900px) and (max-height:700px){body:not(.mini-mode) #toast{top:58px;bottom:auto}}
+/* Com um menu da caixa aberto, o aviso cobriria um item dele. */
+body:not(.mini-mode):has(#attach-pop:not([hidden]),#model-pop:not([hidden]),#context-dock:not([hidden]),#calculator:not(.collapsed)) #toast{top:58px;bottom:auto}
 .toast-item{
  display:flex;align-items:center;min-height:48px;background:var(--fg);color:var(--bg);padding:var(--space-3) 20px;border-radius:var(--r-toast);font-size:var(--fs-md);
  max-width:100%;overflow-wrap:anywhere;box-shadow:var(--shadow-pop);text-align:center;
