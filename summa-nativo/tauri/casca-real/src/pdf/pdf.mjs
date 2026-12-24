@@ -1,7 +1,7 @@
 // @ts-check
 import {bindPointerDrag} from '../pointer-drag.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from './pdfjs-loader.mjs';
-import {currentPageAt,pageLanding,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
+import {currentPageAt,pageLanding,pdfKeyScroll,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
 import {createPdfMeasurer,fillPdfLayout,firstPaintPages,measuredViewport,pageBoxes,reestimate} from './pdf-layout.mjs';
 import {icon} from '../../icons.mjs';
 import {$,S,toast,save,updateContextSummary,updateWindowTitle,layoutSnapshot,loadCourse,deskLogError} from '../state.mjs';
@@ -186,6 +186,13 @@ export class PdfPanel {
   iconize(this.el);
   this.el.addEventListener('pointerdown',()=>{rememberPdfReader(this);readerFocused(this);});
   this.el.addEventListener('focusin',()=>readerFocused(this));
+  /* Quem recebe o foco é a folha, e quem rola é o miolo dela. */
+  this.el.addEventListener('keydown',event=>{
+   if(event.target!==this.el||event.ctrlKey||event.metaKey||event.altKey)return;
+   const view=this.q('.pdf-viewport'),top=pdfKeyScroll(event.key,event.shiftKey,view);
+   if(top===null)return;
+   event.preventDefault();view.scrollTop=top;
+  });
   $('#pdf-grid').append(this.el);this.q=s=>this.el.querySelector(s);
   this.q('.pdf-find input').addEventListener('input',()=>this.clearFind());
   // Shift+Enter recua uma ocorrência; o submit não diz a tecla (TASK-179).
@@ -773,11 +780,14 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  }
 }
 export function pdfSplitValue(){const raw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pdf-left'));return Number.isFinite(raw)?Math.round(raw*1000)/100000:0.5;}
-export function setPdfSplitPct(value){document.documentElement.style.setProperty('--pdf-left',`${Math.round(Math.max(.2,Math.min(.8,value))*1000)/10}%`);}
+export function setPdfSplitPct(value){document.documentElement.style.setProperty('--pdf-left',`${Math.round(Math.max(.2,Math.min(.8,value))*1000)/10}%`);sayPdfSplit(S.pdfDivider);}
+/* O separador com foco diz ao leitor de tela quanto da largura é da primeira folha. */
+function sayPdfSplit(div){div?.setAttribute('aria-valuenow',String(Math.round(pdfSplitValue()*100)));}
 export function makePdfDivider(){
  const div=build(dividerNode(),{});
  const first=$('#pdf-grid').firstElementChild;
  if(first)first.after(div);else $('#pdf-grid').append(div);
+ sayPdfSplit(div);
  bindPointerDrag(div,e=>{const grid=$('#pdf-grid').getBoundingClientRect();setPdfSplitPct((e.clientX-grid.left)/grid.width);},save);
  div.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();setPdfSplitPct(pdfSplitValue()+(e.key==='ArrowLeft'?-.02:.02));save();});
  return div;

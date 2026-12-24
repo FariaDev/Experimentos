@@ -11,8 +11,9 @@ import {history, historyKeymap, standardKeymap} from '@codemirror/commands';
 import {composerMathExtension} from './composer-math-view.mjs';
 
 /* Atributos que a Mesa põe no campo (i18n, menu `/`, menções) e que valem no
-   nó editável, onde o leitor de tela e o foco estão. */
-const MIRRORED=['aria-label','aria-describedby','aria-expanded','aria-controls','aria-activedescendant','aria-autocomplete','aria-haspopup','aria-owns'];
+   nó editável, onde o leitor de tela e o foco estão. `aria-expanded` fica só no
+   campo: `textbox` não o aceita, e `aria-activedescendant` já diz a opção. */
+const MIRRORED=['aria-label','aria-describedby','aria-controls','aria-activedescendant','aria-autocomplete','aria-haspopup','aria-owns'];
 /* O ⏎ fica com a Mesa (enviar, fila, menus); sem atalho aqui, o ⇧⏎ quebra a
    linha pelo caminho nativo, que o CodeMirror lê do DOM. */
 const KEYS=[...standardKeymap.filter(binding=>binding.key!=='Enter'),...historyKeymap];
