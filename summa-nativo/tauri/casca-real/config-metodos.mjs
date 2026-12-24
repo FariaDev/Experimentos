@@ -560,49 +560,49 @@ export function criarMetodosConfig(deps) {
       /* `assertIdle(err.idle.settings)` (`boot-ipc-host.mts:128`). */
       await deps.afirmarRepouso?.();
       const {efetiva, mudouOpenCode, plataforma} = await naVezDaLoja('config.json', async () => {
-      let gravadaConfig;
-      const normalizada = normalizarConfig(recebida, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
-        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
-      });
-      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
-         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
-         A lista anterior é `live.courses` (já mesclada com a descoberta): a
-         matéria descoberta que o aluno tira do formulário entra nas ocultas. */
-      const plataforma = plataformaConfig();
-      const visiveisAnteriores = cursosVivos;
-      const comOcultas = withHiddenCourses(
-        visiveisAnteriores,
-        configGuardada?.hiddenCourses || [],
-        normalizada,
-        (area, linha) => registrarLogFiel(area, 'info', linha),
-        configGuardada?.courses || [],
-        plataforma,
-      );
-      const salva = normalizarConfig(comOcultas, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-      });
-      try {
-        gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
-      } catch (erro) {
-        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
-           mensagem da tela continua a mesma (o Rust manda {message, code}). */
-        const mensagem = mensagemDoErroInvoke(erro);
-        const code = String(erro?.code || erro?.name || 'Error');
-        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
-        deps.registrarChamada('saveConfigFalha', mensagem);
-        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
-      }
-      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
-      registrarLogFiel('config', 'info', 'configurações salvas');
-      const anterior = configGuardada;
-      const efetiva = configGravadaEfetiva(gravadaConfig, salva);
-      const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
-      configGuardada = efetiva;
-      return {efetiva, mudouOpenCode, plataforma};
+        let gravadaConfig;
+        const normalizada = normalizarConfig(recebida, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+          /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+          aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+        });
+        /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+           recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
+           A lista anterior é `live.courses` (já mesclada com a descoberta): a
+           matéria descoberta que o aluno tira do formulário entra nas ocultas. */
+        const plataforma = plataformaConfig();
+        const visiveisAnteriores = cursosVivos;
+        const comOcultas = withHiddenCourses(
+          visiveisAnteriores,
+          configGuardada?.hiddenCourses || [],
+          normalizada,
+          (area, linha) => registrarLogFiel(area, 'info', linha),
+          configGuardada?.courses || [],
+          plataforma,
+        );
+        const salva = normalizarConfig(comOcultas, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+        });
+        try {
+          gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
+        } catch (erro) {
+          /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+             mensagem da tela continua a mesma (o Rust manda {message, code}). */
+          const mensagem = mensagemDoErroInvoke(erro);
+          const code = String(erro?.code || erro?.name || 'Error');
+          registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+          deps.registrarChamada('saveConfigFalha', mensagem);
+          throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
+        }
+        /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+        registrarLogFiel('config', 'info', 'configurações salvas');
+        const anterior = configGuardada;
+        const efetiva = configGravadaEfetiva(gravadaConfig, salva);
+        const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
+        configGuardada = efetiva;
+        return {efetiva, mudouOpenCode, plataforma};
       });
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
