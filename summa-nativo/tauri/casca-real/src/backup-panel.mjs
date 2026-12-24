@@ -16,7 +16,7 @@
    Contrato do `ipc` (nomes dos canais na ponte `desk.*` em parênteses):
 
      status()                      → (backup-status)  {available, destination, auto, lastError, last, versions[]}
-     listar()                      → (backup-list)    [{snapshotId, created, bytes, entries, valid, label}]
+     listar()                      → (backup-list)    [{snapshotId, created, bytes, entries, valid, label, appVersion}]
      escolherPasta()               → (backup-pick-folder) caminho
      definirConfig(patch)          → (backup-config)  a config gravada (inclui `destination`)
      rodar({reason,label})         → (backup-run)     resultado do snapshot (com `pruned`)
@@ -150,6 +150,7 @@ export function buildBackupPanelView({status = {}, versions = [], course = {}, c
     reason: reasonLabel(item.reason || (last && last.id === item.snapshotId ? last.reason : '')),
     size: formatBytes(item.bytes),
     entries: Number(item.entries) || 0,
+    app: item.appVersion ? ` · Summa ${item.appVersion}` : '',
     valid: item.valid !== false,
   }));
   return {
@@ -234,7 +235,7 @@ export function renderBackupPanelView(view, defaultExportDestination = view?.des
     <ul class="mesa-bkp-list" data-bkp-versions aria-label="${t('backup.restore.versionsAria')}">
       ${v.versions.length ? v.versions.map((item) => `
       <li>
-        <span class="mesa-bkp-meta"><b>${escapeHtml(item.when)}</b><span>${t('backup.restore.meta', {reason: escapeHtml(item.reason), count: item.entries, size: escapeHtml(item.size)})}${item.valid ? '' : t('backup.restore.invalidSuffix')}</span></span>
+        <span class="mesa-bkp-meta"><b>${escapeHtml(item.when)}</b><span>${t('backup.restore.meta', {reason: escapeHtml(item.reason), count: item.entries, size: escapeHtml(item.size)})}${escapeHtml(item.app)}${item.valid ? '' : t('backup.restore.invalidSuffix')}</span></span>
         <button type="button" data-bkp-act="verificar" data-bkp-id="${escapeHtml(item.id)}">${t('backup.restore.check')}</button>
         <button type="button" data-bkp-act="previa" data-bkp-id="${escapeHtml(item.id)}" ${item.valid ? '' : 'disabled'}>${t('backup.restore.preview')}</button>
       </li>`).join('') : `<li><span class="mesa-bkp-meta"><b>${t('backup.restore.noneTitle')}</b><span>${t('backup.restore.noneHint')}</span></span></li>`}

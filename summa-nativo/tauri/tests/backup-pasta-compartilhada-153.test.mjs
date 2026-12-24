@@ -58,3 +58,10 @@ test('mesmo id nas duas pastas: a tela confere e prepara a versão clicada', asy
   const pedidas = chamadas.filter(([c]) => c === 'casca_copia_conferir' || c === 'casca_copia_preparar').map(([, a]) => a.versaoId);
   assert.deepEqual(pedidas, [ID, ID, `snapshots/${ID}`, `snapshots/${ID}`]);
 });
+
+test('a linha da versão diz quando ela veio da 1.5.3', () => {
+  const linha = (/** @type {any} */ v) => renderBackupPanelView(buildBackupPanelView({versions: [v], section: 'restaurar'})).sections
+    .split('data-bkp-versions')[1].split('</li>')[0];
+  assert.match(linha(DA_153), /10 B · Summa 1\.5\.3</);
+  assert.doesNotMatch(linha(versao({})), /Summa/);
+});
