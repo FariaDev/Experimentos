@@ -6,7 +6,7 @@
 // O que cada invariante protege, do lado do aluno, contando só o que a tela confirmou:
 //   - materia-continua: a matéria criada está na configuração, com o nome, a cor e a
 //     pasta que o aluno deu, uma vez só, mesmo com a pasta fora do lugar;
-//   - materia-tirada-nao-volta: a que ele tirou não reaparece;
+//   - materia-tirada-nao-volta: a que ele tirou não reaparece, nem a achada no cofre;
 //   - ajuste-continua: calculadora, contexto, layout, favorito e tema ficam como ele pôs;
 //   - materia-aberta-existe: a matéria na tela é uma das que existem;
 //   - ilegivel-vira-copia: o `config.json` ilegível vai para a cópia, nunca some;
@@ -34,13 +34,19 @@ interface App {
   /** A fila de `settings-save.mjs`: uma gravação de cada vez. */
   fila: Promise<unknown>;
   foraDoLugar: Set<string>;
+  /** A lista que as Configurações mostram: as da config mais as achadas no cofre, menos as escondidas. */
+  visiveis: any[];
   presas: Set<string>;
   emCurso: number;
   estragos: number;
+  /** As Configurações pediram a config e ainda não a têm. */
+  lendo: boolean;
   falhas: { regra: string; que: string }[];
 }
 
 const PRESAS = ["casca_config_gravar", "casca_config_ler", "casca_gravar_estado", "casca_bookmarks_gravar", "casca_cursos_descobrir", "casca_listar_pdfs"];
+/** Matérias que existem só como pasta no cofre: tirar uma é escondê-la. */
+const COFRE = "/iso/cofre", NO_COFRE = ["Quimica", "Geometria"];
 const LIXO = '{"courses": [';
 
 function olhar(app: App) {
@@ -55,7 +61,8 @@ function olhar(app: App) {
   const cursos = disco.config.courses as any[];
   const estado = JSON.parse(disco.estadoJson || "{}");
   for (const m of app.materias.filter((x) => x.certa)) {
-    const las = cursos.filter((c) => c.id === m.id);
+    const vistas = app.visiveis.filter((c) => c.id === m.id);
+    const las = m.tirada || !cursos.some((c) => c.id === m.id) ? vistas : cursos.filter((c) => c.id === m.id);
     if (m.tirada) { if (las.length) falha("materia-tirada-nao-volta", m.name); continue; }
     if (las.length !== 1) falha("materia-continua", `${m.name} aparece ${las.length} vez(es)`);
     else for (const campo of ["name", "path", "color"] as const) if (m[campo] && las[0][campo] !== m[campo]) falha("materia-continua", `${campo} "${las[0][campo]}", era "${m[campo]}"`);
@@ -68,7 +75,7 @@ function olhar(app: App) {
       : nome.startsWith("layout ") ? JSON.stringify(estado.layoutPresets ?? "").includes(nome) : agora[nome];
     if (la !== valor) falha("ajuste-continua", `${nome} é ${la}, ficou ${valor}`);
   }
-  if (S.curso !== LIVRE && !cursos.some((c) => c.id === S.curso)) falha("materia-aberta-existe", `${S.curso} aberta, há [${cursos.map((c) => c.id)}]`);
+  if (S.curso !== LIVRE && ![...cursos, ...app.visiveis].some((c) => c.id === S.curso)) falha("materia-aberta-existe", `${S.curso} aberta, há [${cursos.map((c) => c.id)}]`);
   return { falhas };
 }
 
@@ -77,11 +84,14 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
     const mesa = criarMesaSimulada();
     const app = {
       mesa, serie: 0, materias: CURSOS.map((c) => ({ ...c, tirada: false, certa: true })), ajustes: new Map(), fila: Promise.resolve(),
-      foraDoLugar: new Set(), presas: new Set(), emCurso: 0, estragos: 0, falhas: [],
+      foraDoLugar: new Set(), visiveis: [], presas: new Set(), emCurso: 0, estragos: 0, lendo: false, falhas: [],
     } as unknown as App;
     const { disco } = mesa;
+    disco.config = { ...disco.config, vaultPath: COFRE };
+    app.materias.push(...reler(app).filter((m) => m.path.startsWith(COFRE)));
+    mesa.extras.casca_cursos_descobrir = () => ({ cursos: disco.config.vaultPath && !disco.configCru ? NO_COFRE : [], erro: "" });
     mesa.extras.casca_config_ler = () => ({
-      existe: !disco.configCru, vault_existe: false, config: disco.configCru ? null : disco.config,
+      existe: !disco.configCru, vault_existe: true, config: disco.configCru ? null : disco.config,
       caminhos_cursos_existentes: disco.config.courses.map((c: any) => c.path).filter((p: string) => !app.foraDoLugar.has(p)),
     });
     mesa.extras.casca_config_gravar = ({ configJson }: any) => {
@@ -101,7 +111,8 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
     const guardar = (m: Materia[], mudar: (cursos: any[]) => any[], deu: () => void) => {
       for (const x of m) x.certa = false;
       emFila(async () => {
-        const { config, visibleCourses } = await desk.getConfig();
+        app.lendo = true;
+        const { config, visibleCourses } = await desk.getConfig().finally(() => { app.lendo = false; });
         let foi = false;
         await tela.trocarPor(async () => { const dados = await desk.saveConfig({ ...config, courses: mudar(visibleCourses ?? config.courses) }); foi = true; return dados; });
         if (foi) deu();
@@ -114,6 +125,9 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
     const trocarCampo = (campo: "name" | "color" | "path", valor: string) => {
       if (alvo) guardar([alvo], (cursos) => cursos.map((c) => (c.id === alvo.id ? { ...c, [campo]: valor } : c)), () => { alvo[campo] = valor; });
     };
+    /* Entre ler a config e mandá-la de volta, um interruptor mudado se perde, também
+       na 1.5.3: as duas pontas são uma chamada cada, e a tela não deixa ninguém clicar
+       no meio. */
     /** Um ajuste só conta depois de confirmado, e a confirmação mais nova vale. Os
      *  interruptores não falham na tela quando o disco recusa: aí não contam. */
     const ajustar = (nome: string, valor: unknown, p: () => Promise<unknown>) => {
@@ -130,11 +144,13 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
       } break;
       case "nome": if (quieto) trocarCampo("name", novo("Nome")); break;
       case "cor": if (quieto) trocarCampo("color", ["azul", "verde", "rosa"][(app.serie += 1) % 3]); break;
-      case "pasta": if (quieto) trocarCampo("path", `/iso/cursos/mudada${(app.serie += 1)}`); break;
+      /* A do cofre mudada de pasta volta à original quando a nova some e algo é salvo:
+         o mesmo na 1.5.3 (`mergeCourses` acha a pasta do cofre com o mesmo id). */
+      case "pasta": if (quieto && !NO_COFRE.includes(alvo?.id ?? "")) trocarCampo("path", `/iso/cursos/mudada${(app.serie += 1)}`); break;
       case "tirar": if (quieto && alvo) guardar([alvo], (cursos) => cursos.filter((c) => c.id !== alvo.id), () => { alvo.tirada = true; }); break;
       case "reordenar": if (quieto) guardar([], (cursos) => [...cursos].reverse(), () => {}); break;
       case "desligarPasta": if (alvo) app.foraDoLugar.add(alvo.path); break;
-      case "calculadora": { const v = (app.serie += 1) % 2 === 0; ajustar("calculadora", v, () => desk.setCalculatorVisible(v)); break; }
+      case "calculadora": if (!app.lendo) { const v = (app.serie += 1) % 2 === 0; ajustar("calculadora", v, () => desk.setCalculatorVisible(v)); } break;
       case "contexto": { const v = (app.serie += 1) % 2 === 0; app.ajustes.delete("contexto"); emFila(async () => { await desk.saveDesk({ studyContext: v }); app.ajustes.set("contexto", v); }); break; }
       case "layout": { const nome = novo("layout"); ajustar(nome, true, () => desk.layoutPresetsSave({ action: "save", name: nome, layout: { chatWidth: 400 } })); break; }
       case "tema": { const v = (app.serie += 1) % 2 ? "dark" : "light"; S.tema = v; ajustar("tema", v, () => desk.save({ draft: "", theme: v, study: {}, pdfs: [] })); break; }
@@ -151,9 +167,9 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
         for (const j of [...mesa.janelas]) j.matar();
         mesa.presas.nomes.clear(); mesa.presas.fila.length = 0; app.presas.clear(); mesa.falhas.clear();
         mesa.tutor.cair();
-        app.emCurso = 0; app.fila = Promise.resolve(); app.foraDoLugar.clear();
+        app.emCurso = 0; app.lendo = false; app.fila = Promise.resolve(); app.foraDoLugar.clear();
         if (a.op === "estragar") {
-          mesa.disco.configCru = LIXO; mesa.disco.config = { ...mesa.disco.config, courses: [], desk: {} };
+          mesa.disco.configCru = LIXO; mesa.disco.config = { ...mesa.disco.config, vaultPath: "", courses: [], hiddenCourses: [], desk: {} };
           app.estragos += 1; app.materias = []; app.ajustes.delete("calculadora"); app.ajustes.delete("contexto");
         }
         /* O que não foi confirmado antes de fechar vale como estiver no disco. */
@@ -169,12 +185,19 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
   observe: async (app) => {
     if (!app.presas.size) await app.mesa.relogio.andar(1000);
     for (let i = 0; i < 60 && !app.presas.size && (app.emCurso || app.tela.S.trocando); i += 1) await app.mesa.relogio.andar(500);
+    if (!app.presas.size && !app.emCurso && !app.tela.S.trocando) app.visiveis = (await app.mesa.esperar(app.desk.getConfig())).visibleCourses;
     return olhar(app);
   },
   close: async (app) => { for (const j of [...app.mesa.janelas]) j.matar(); },
 });
 
-const reler = (app: App): Materia[] => app.mesa.disco.config.courses.map((c: any) => ({ id: c.id, name: c.name, path: c.path, color: c.color, tirada: false, certa: true }));
+/** As matérias que o disco diz que existem. */
+function reler(app: App): Materia[] {
+  const { courses, hiddenCourses, vaultPath } = app.mesa.disco.config;
+  const doCofre = vaultPath ? NO_COFRE.filter((id) => ![...courses, ...hiddenCourses].some((c: any) => c.id === id)) : [];
+  return [...courses, ...doCofre.map((id) => ({ id, name: id, path: `${COFRE}/Courses/${id}` }))]
+    .map((c: any) => ({ id: c.id, name: c.name, path: c.path, color: c.color, tirada: false, certa: true }));
+}
 
 async function abrir(app: App) {
   const { mesa } = app;

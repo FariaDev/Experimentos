@@ -29,7 +29,7 @@ type Act =
   | { op: "andar"; ms: number };
 
 interface Conversa {
-  chave: string; curso: string; /** `null`: a gravação falhou ou não voltou, e vale qualquer dos dois. */ rascunho: string | null; anexos: string[]; fila: string[]; materiais: string[]; desenho: string;
+  chave: string; curso: string; /** `null`: a gravação falhou ou não voltou, e vale qualquer dos dois. */ rascunho: string | null; anexos: string[]; /** Os que a tela mostra, confirmados ou não. */ bandeja: string[]; fila: string[]; materiais: string[]; desenho: string;
   nome: string; /** `false` enquanto uma ação sobre ela não terminou. */ certa: boolean;
 }
 interface App {
@@ -47,6 +47,8 @@ interface App {
   escolhe: boolean;
   pdf: string;
   recusado: boolean;
+  /** Quantas recusas do disco são de antes desta abertura. */
+  recusadasAntes: number;
   falhas: { regra: string; que: string }[];
 }
 
@@ -70,7 +72,7 @@ function atual(app: App): Conversa | undefined {
   const { S } = app.tela;
   if (!S.conversa) return undefined;
   let c = app.conversas.find((x) => x.chave === S.conversa);
-  if (!c) app.conversas.push(c = { chave: S.conversa, curso: S.curso, rascunho: S.rascunho, anexos: [], fila: [], materiais: [], desenho: "", nome: "", certa: true });
+  if (!c) app.conversas.push(c = { chave: S.conversa, curso: S.curso, rascunho: S.rascunho, anexos: [], bandeja: [], fila: [], materiais: [], desenho: "", nome: "", certa: true });
   return c;
 }
 
@@ -95,7 +97,10 @@ function olhar(app: App) {
     const curso = cursos.find((x) => x.id === r.promotion?.courseId);
     if (promovida ? donas.join() !== r.promotion.courseId : donas.length) falha("um-lugar-so", `${c.nome || nomeDe(c.chave)} promovida=${promovida} em [${donas}]`);
     if (promovida && (!curso || !disco.pastas.has(r.promotion.folderPath) || curso.path !== r.promotion.folderPath)) falha("promocao-inteira", `${c.nome}: matéria ${!!curso}, pasta ${disco.pastas.has(r.promotion.folderPath)}`);
-    if (!promovida && r.promotion) falha("promocao-inteira", `${c.nome}: ficou em ${r.promotion.status}`);
+    /* Recusados o commit e, em seguida, o próprio desfazer, a conversa espera a próxima
+       abertura para sair de `committing`, também na 1.5.3. */
+    const desfazerRecusado = r.promotion?.status === "committing" && mesa.recusadas.includes("casca_gravar_estado", app.recusadasAntes);
+    if (!promovida && r.promotion && !desfazerRecusado) falha("promocao-inteira", `${c.nome}: ficou em ${r.promotion.status}`);
     if (!c.certa) continue;
     if (c.nome && r.title !== c.nome) falha("nome-continua", `"${r.title}", dado "${c.nome}"`);
     const pend = disco.pendentes.get(c.chave) || { items: [], pdfs: [] };
@@ -134,7 +139,7 @@ function olhar(app: App) {
 const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
   open: async () => {
     const mesa = criarMesaSimulada();
-    const app = { mesa, serie: 0, conversas: [], escritas: [], respostas: [], presas: new Set(), emCurso: 0, escolhe: true, falhas: [] } as unknown as App;
+    const app = { mesa, serie: 0, conversas: [], escritas: [], respostas: [], presas: new Set(), emCurso: 0, escolhe: true, recusadasAntes: 0, falhas: [] } as unknown as App;
     mesa.extras.casca_escolher = async ({ tipo }: any) => (tipo === "pdf" ? { caminho: `/iso/baixados/${app.pdf}` } : app.escolhe ? { caminho: "/iso/novas" } : null);
     mesa.extras.ler_pdf = ({ caminho }: any) => Buffer.from(`%PDF-1.7 ${caminho}`).toString("base64");
     await abrir(app);
@@ -167,7 +172,8 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
       case "rascunho": if (c && !S.trocando) { const texto = novo("rascunho"); S.rascunho = texto; c.rascunho = null; comConta(salvar().then(() => { if (S.rascunho === texto) c.rascunho = texto; })); } break;
       case "anexar": if (c && livre) {
         const caminho = `/iso/baixados/${novo("anexo")}.pdf`;
-        const pdfs = [...c.anexos, caminho].map((path) => ({ path, name: path.split("/").pop(), pages: [1] }));
+        c.bandeja.push(caminho);
+        const pdfs = c.bandeja.map((path) => ({ path, name: path.split("/").pop(), pages: [1] }));
         comConta(desk.traySave({ images: [], pdfs, notebooks: [] }).then(() => { c.anexos.push(caminho); }));
         break;
       } break;
@@ -190,7 +196,10 @@ const mesaHost = host<App, Act, unknown, { falhas: App["falhas"] }>({
         for (const j of [...mesa.janelas]) j.matar();
         mesa.presas.nomes.clear(); mesa.presas.fila.length = 0; app.presas.clear(); mesa.falhas.clear();
         mesa.tutor.cair();
-        app.emCurso = 0;
+        app.emCurso = 0; app.recusadasAntes = mesa.recusadas.length;
+        /* O que o disco recusou e não foi salvo de novo se perde com o app, com o aviso na tela. */
+        if (app.recusado && c) c.rascunho = null;
+        app.recusado = false;
         await abrir(app);
         break;
       }
