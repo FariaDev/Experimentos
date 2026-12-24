@@ -174,12 +174,25 @@ func digitar(_ texto: String) {
         let baixo = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)
         var chars = [UniChar](String(caractere).utf16)
         baixo?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &chars)
+        baixo?.flags = []
         baixo?.post(tap: .cghidEventTap)
         let cima = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
         cima?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &chars)
         cima?.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.03)
     }
+}
+
+/* Um atalho postado deixa ⌘/⇧ valendo na sessão: a tecla seguinte, inclusive a
+   de quem usa o Mac, viraria atalho (medido em 23/12). Só solta, nunca aperta. */
+func soltarModificadores() {
+    for tecla: CGKeyCode in [55, 54, 56, 60, 58, 61, 59, 62] {
+        let solta = CGEvent(keyboardEventSource: nil, virtualKey: tecla, keyDown: false)
+        solta?.type = .flagsChanged
+        solta?.flags = []
+        solta?.post(tap: .cghidEventTap)
+    }
+    Thread.sleep(forTimeInterval: 0.05)
 }
 
 let args = CommandLine.arguments
@@ -286,6 +299,7 @@ while i < args.count {
         let cimaCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmd, keyDown: false)
         cimaCmd?.flags = .maskCommand
         cimaCmd?.post(tap: .cghidEventTap)
+        soltarModificadores()
         i += 2
     case "ctrlcmd":
         // Ctrl+Cmd+<virtualKeyCode> (ex.: 3 = F, o ⌃⌘F de tela cheia do SO).
@@ -297,6 +311,7 @@ while i < args.count {
         let cimaCtrlCmd = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrlCmd, keyDown: false)
         cimaCtrlCmd?.flags = [.maskControl, .maskCommand]
         cimaCtrlCmd?.post(tap: .cghidEventTap)
+        soltarModificadores()
         i += 2
     case "cmdshift":
         // Cmd+Shift+<virtualKeyCode> (ex.: 45 = N, o ⌘⇧N das anotações do leitor).
@@ -308,6 +323,7 @@ while i < args.count {
         let cimaCmdShift = CGEvent(keyboardEventSource: nil, virtualKey: codigoCmdShift, keyDown: false)
         cimaCmdShift?.flags = [.maskCommand, .maskShift]
         cimaCmdShift?.post(tap: .cghidEventTap)
+        soltarModificadores()
         i += 2
     case "scroll":
         let rx = Double(args[i + 1])!, ry = Double(args[i + 2])!, delta = Int32(args[i + 3])!
@@ -333,6 +349,7 @@ while i < args.count {
         let cimaCtrl = CGEvent(keyboardEventSource: nil, virtualKey: codigoCtrl, keyDown: false)
         cimaCtrl?.flags = .maskControl
         cimaCtrl?.post(tap: .cghidEventTap)
+        soltarModificadores()
         i += 2
     case "wait":
         Thread.sleep(forTimeInterval: Double(args[i + 1])! / 1000.0)
