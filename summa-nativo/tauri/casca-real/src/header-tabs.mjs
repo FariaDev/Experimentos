@@ -133,7 +133,9 @@ function arrangeSide(box){
  if(free){const name=document.createElement('span');name.textContent=free.textContent;free.replaceChildren(name);free.insertAdjacentHTML('afterbegin',icon('pencil'));}
  if(fresh){fresh.innerHTML=icon('plus');const name=document.createElement('span');name.textContent=t('nav.newCourse');fresh.append(name);}
  box.querySelector('.tab-sep')?.remove();
- box.prepend(...[review,pick('geogebra'),pick(LIVROS_TAB_ID),planRow,title].filter(node=>!!node));
+ const tools=document.createElement('div');tools.className='side-tools';tools.setAttribute('role','presentation');
+ tools.append(...[review,pick('geogebra'),pick(LIVROS_TAB_ID),planRow].filter(node=>!!node));
+ box.prepend(tools,title);
  if(free)box.append(free);
  /* Nova matéria é ação, não aba: fica logo depois da lista. */
  if(fresh){fresh.classList.add('side-row');fresh.title||=fresh.textContent;box.after(fresh);}
@@ -157,7 +159,7 @@ function renderTabsView(){
  /* A trava re-renderiza as abas (#42): a aba que tinha o foco (setas do
     tablist) continua com ele, se ainda puder recebê-lo. */
  const focused=box.contains(document.activeElement)?/** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.id||'':'';
- $('header>#new-tab')?.remove();
+ $('header #new-tab')?.remove();
  renderChildren(box,tabsCore.courseTabsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,busy,String(renderedReviewCount),toolTabsFacts(S.appConfig.desk,t('free.tab'))),tabsHandlers);
  iconize(box);
  drawSubjects(box);

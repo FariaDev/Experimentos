@@ -241,7 +241,8 @@ function openReleaseDialog(notes) {
   const head = make('div', 'help-head');
   const heading = make('h2', '', t('menu.releaseNotes'));
   heading.id = 'release-notes-title';
-  const dismiss = /** @type {HTMLButtonElement} */ (make('button', 'icon-btn dialog-close', '×'));
+  const dismiss = /** @type {HTMLButtonElement} */ (make('button', 'icon-btn dialog-close'));
+  dismiss.innerHTML = icon('close');
   dismiss.type = 'button';
   dismiss.id = 'release-dismiss';
   dismiss.title = t('common.close');

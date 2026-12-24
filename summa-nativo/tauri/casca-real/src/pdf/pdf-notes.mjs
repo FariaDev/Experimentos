@@ -3,6 +3,7 @@ import notesCore from '../generated/studyannotations.core.js';
 import {showUndoNotice, cancelUndoNotice} from '../undo-deletion.mjs';
 import {t, text, LANGUAGE_EVENT} from '../ui-text.mjs';
 import {toNat, wholeNat} from '../bend-nat.mjs';
+import {icon} from '../../icons.mjs';
 import {readerSelectionSnapshot} from './reader-selection.mjs';
 
 /* ---------------------------------------------------------------------------
@@ -63,6 +64,7 @@ const element = (tag, props = {}, children = []) => {
     if (value === undefined || value === null || value === false) continue;
     if (key === 'class') el.className = value;
     else if (key === 'text') el.textContent = value;
+    else if (key === 'icon') el.innerHTML = icon(value);
     else if (key === 'dataset') Object.assign(el.dataset, value);
     else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
     else el.setAttribute(key, value === true ? '' : String(value));
@@ -422,7 +424,7 @@ function ensureDialog() {
   }}, [
     element('div', {class: 'study-head'}, [
       element('h2', {id: 'study-notes-title', text: text(notesCore.panelTitle())}),
-      element('button', {type: 'button', id: 'study-notes-close', class: 'icon-btn dialog-close', title: text(notesCore.closeLabel()), 'aria-label': text(notesCore.closeLabel()), text: '×', onclick: () => closePdfNotes()}),
+      element('button', {type: 'button', id: 'study-notes-close', class: 'icon-btn dialog-close', title: text(notesCore.closeLabel()), 'aria-label': text(notesCore.closeLabel()), icon: 'close', onclick: () => closePdfNotes()}),
     ]),
     element('div', {class: 'study-notes-bar'}, [
       status,

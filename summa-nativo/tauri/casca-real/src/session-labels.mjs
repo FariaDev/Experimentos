@@ -4,6 +4,7 @@ import tutorHeaderCore from './generated/tutorheader.core.js';
 import {t,text as translate,formatDate} from './ui-text.mjs';
 import {displayFreeTitle} from './study/free-names.mjs';
 import {sessionEngine} from './engine-facts.mjs';
+import {readableMath} from './readable-math.mjs';
 
 /* Rótulos de sessão do cabeçalho e da lista (#722: saíram de state.mjs,
    que reexporta o bloco). O import de volta de state.mjs só é lido dentro
@@ -48,7 +49,7 @@ export function sessionNameParts(session){
     texto do aluno e cortaria um "[Desk context]" no meio da fala. */
  const subject=bare.replace(DATE_PREFIX,'').trim().replace(/\s+/g,' ').trim();
  /* Sem data e sem assunto o título já é "Sessão"; ele próprio vira o assunto. */
- const shown=subject===STORED_CONFERIR_LABEL?t('conferir.sessionLabel'):subject;
+ const shown=subject===STORED_CONFERIR_LABEL?t('conferir.sessionLabel'):readableMath(subject);
  const text=translate(tutorHeaderCore.sessionName(shown||(when?'':t('session.untitled')),when));
  return {name:text,subject:!!subject,when};
 }

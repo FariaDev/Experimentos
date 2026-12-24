@@ -10,6 +10,7 @@ import {readNavState, writeNavState} from './side-nav-state.mjs';
 import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
 import {createPeek} from './side-peek.mjs';
+import {initSideScroll, revealCurrent} from './side-scroll.mjs';
 import {effortKeyTarget} from './effort-strip.mjs';
 
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
@@ -92,6 +93,7 @@ const peek = createPeek({
   show(open) {
     if (open) focusBefore = document.activeElement;
     document.body.classList.toggle('nav-peek', open);
+    if (open) revealCurrent();
   },
   held: () => dragging || !!sideNav().querySelector(':focus-visible,[aria-expanded=true]') || !!document.querySelector('#update-panel:popover-open'),
 });
@@ -257,6 +259,7 @@ export function initSideNav(actions) {
     if (path && path !== S.currentSession) void host.openSession(path);
   });
   wirePeek();
+  initSideScroll();
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== '.') return;
     if (document.querySelector('dialog[open]')) return;
