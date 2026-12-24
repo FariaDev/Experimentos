@@ -49,6 +49,18 @@ test('diário da promoção que ficou no disco não devolve a matéria ao que er
   assert.deepEqual([...m.mesa.disco.desenhos.values()].flatMap(desenhoDoB64), ['A']);
 });
 
+test('diário que ficou no disco não tira o aluno da matéria em que ele estava', async () => {
+  const m = await naLivre();
+  m.mesa.falhar('casca_livre_diario_concluir');
+  await m.promover();
+  await m.mesa.esperar(m.tela.trocarCurso('fisica'));
+  await m.salvar('rascunho de física');
+  m.janela.matar();
+  await m.abrir();
+  assert.deepEqual([m.tela.S.curso, m.tela.S.rascunho], ['fisica', 'rascunho de física']);
+  assert.equal(m.mesa.disco.diarios.size, 0);
+});
+
 test('esconder a calculadora enquanto a matéria é criada não some com ela', async () => {
   const m = await naLivre();
   m.mesa.segurar('casca_livre_promover_commit');

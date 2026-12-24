@@ -114,6 +114,11 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     const desk = await deps.lerDesk();
     if (!ehMapaDoDiario(desk)) return false;
     const estados = ehMapaDoDiario(desk.courseStates) ? desk.courseStates : {};
+    /* A matéria e a troca para ela entram no estado na mesma gravação: se ela já
+       está lá, a mesa aberta agora é outra porque o aluno mudou. A 1.5.3 o traz de
+       volta (e tem o rascunho da outra em `courseStates` a cada save); aqui o campo
+       que estava na tela passaria para a matéria errada. */
+    if (ehMapaDoDiario(estados[registro.courseId]) && desk.courseId && desk.courseId !== registro.activeCourseId) return false;
     /** @type {Record<string, any>} */
     const falta = {};
     if (!ehMapaDoDiario(estados[registro.courseId])) falta.courseStates = {...estados, [registro.courseId]: registro.courseState};
