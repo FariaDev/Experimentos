@@ -7,7 +7,10 @@ import pdfnavCore from './generated/pdfnav.core.js';
 import {t} from './ui-text.mjs';
 import {message} from './i18n.mjs';
 import {wholeNat} from './bend-nat.mjs';
-import {activeTab,showPdf} from './tabs.mjs';import {tabPdfPath} from './tabs-model.mjs';
+import {showPdf} from './tabs.mjs';
+import {offerBack,placeOf,restorePlace,takeBack} from './pdf/back-point.mjs';
+import {measuredViewport} from './pdf/pdf-layout.mjs';
+import {pdfMemory} from './pdf/pdf-memory.mjs';
 
 /* Navegação entre a resposta e o material (pedido 5): a citação que o "Citar"
    escreve (`Limites.pdf, p. 7`) — e qualquer citação parecida que o Pi devolva
@@ -15,37 +18,16 @@ import {activeTab,showPdf} from './tabs.mjs';import {tabPdfPath} from './tabs-mo
    nome e a página; aqui ficam a biblioteca da matéria, o DOM e a pilha de
    Voltar.
 
-   A pilha é POR PAINEL (máx. 20): seguir uma citação guarda onde o leitor
-   estava e o botão `.back` da cabeça do leitor desfaz. Trocar o arquivo pelo
-   select da cabeça ou de matéria limpa a pilha — voltar para um documento que
-   não está mais ali confundiria.
+   Seguir uma citação guarda onde o leitor estava e o botão `.back` da cabeça
+   dele desfaz; o ponto e as regras de quando ele some são do
+   `pdf/back-point.mjs`.
 
    Aqui também se enchem os menus da folha: o sumário (`panel.outline()`), os
    favoritos nomeados da matéria (`runtime/bookmarks.json` pelo IPC, a lista
    inteira em `S.bookmarks`) e as anotações do PDF aberto. As linhas são do
    núcleo (`core/pdfnav.bend`); as caixas, do `pdf-page-view.mjs`. */
 
-const MAX_BACK=20;
-const stacks=new Map();
-
 const navigationState=S;
-
-function stackOf(panel){
- let stack=stacks.get(panel);
- if(!stack){stack=[];stacks.set(panel,stack);}
- return stack;
-}
-
-function backButton(panel){
- return panel?.el?.querySelector?.('.pdf-title button.back')||null;
-}
-
-function updateBack(panel){
- const button=backButton(panel);
- if(!button)return;
- const has=stackOf(panel).length>0;
- button.hidden=!has;
-}
 
 function entryFor(name,path){
  const library=navigationState.library||[];
@@ -58,35 +40,26 @@ export function openRef(name,page,path){
  const hit=entryFor(name,path);
  if(!hit){toast(message('pdf.nav.missing',{name:name||path}));return false;}
  const target=Math.max(1,Math.trunc(Number(page)||1));
- /* De onde se saiu: o PDF da aba aberta, ou o do primeiro leitor. A página
-    citada abre na aba do arquivo, que nasce se ainda não existia. */
- const panels=navigationState.panels;
- const from=panels.find(p=>p.path&&p.path===tabPdfPath(activeTab()))||panels[0];
- const origin=from?.path?{path:from.path,page:from.page||1}:null;
+ /* A volta é ao que o leitor mostrava antes: quem vai recebê-la só se sabe
+    depois, então os lugares são anotados antes. */
+ const before=new Map(navigationState.panels.map(p=>[p,placeOf(p)]));
  const panel=showPdf(hit.path,{page:target});
  if(!panel){toast(message('pdf.nav.noReader'));return false;}
- if(origin&&(origin.path!==hit.path||origin.page!==target)){
-  const stack=stackOf(panel);
-  if(stack.length<MAX_BACK)stack.push(origin);
- }
- updateBack(panel);
+ offerBack(panel,before.get(panel)??null,{path:hit.path,page:target});
  return true;
 }
 
-export function navBack(panel){
- if(!panel)return;
- const stack=stackOf(panel);
- let last=stack.pop();
- // Entrada de outro curso (a biblioteca mudou): não há mais onde voltar.
- while(last&&!entryFor('',last.path))last=stack.pop();
- if(!last)return;
- showPdf(last.path,{page:last.page});
- updateBack(panel);
-}
-
-export function clearNavStacks(){
- stacks.clear();
- for(const panel of S.panels||[])updateBack(panel);
+export async function navBack(panel){
+ const place=takeBack(panel);
+ // Arquivo de outra matéria (a biblioteca mudou): não há mais onde voltar.
+ if(!place||!entryFor('',place.path))return;
+ /* O botão some: o foco volta para a folha, não para o corpo da janela. */
+ panel.el.focus?.({preventScroll:true});
+ if(panel.path===place.path)return restorePlace(panel,place,measuredViewport);
+ /* Outro arquivo: o `load` do leitor já abre no lugar que está na memória. */
+ const {page:at,zoom,scrollX,scrollY,rotation}=place;
+ pdfMemory.set(place.path,{page:at,zoom,scrollX,scrollY,rotation});
+ showPdf(place.path);
 }
 
 /* ---------- menus da folha ---------- */
@@ -244,9 +217,3 @@ const navHandlers={
 
 /* Clique na citação: o handler delegado fica no `nav-loader.mjs` (estático),
    porque este módulo só carrega no primeiro uso — ali ele vale desde o boot. */
-
-/* Trocar o arquivo pelo select da cabeça do leitor invalida a pilha daquele
-   leitor (o curso novo carrega os arquivos dele pelo mesmo select). */
-document.addEventListener('change',event=>{
- if(/** @type {HTMLElement} */ (event.target)?.classList?.contains('pdf-select'))clearNavStacks();
-},true);

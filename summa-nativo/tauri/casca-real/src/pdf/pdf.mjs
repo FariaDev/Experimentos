@@ -32,6 +32,8 @@ import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findT
 import {pageCanvas,exportPageCanvas} from './page-canvas.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
+import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
+import {backPageSeen,backPanelLoads,dismissBack} from './back-point.mjs';
 import {fillFilesMenu,readerFocused,readerLoads} from '../tabs.mjs';
 import {tempoMark} from '../startup-marks.mjs';
 // A moldura do leitor é do aplicador (`pdf-page-view.mjs`, #720/ADR 0003) e o
@@ -120,6 +122,16 @@ document.addEventListener('keydown',event=>{
 const systemDark=window.matchMedia?.('(prefers-color-scheme: dark)');
 const darkTheme=()=>(document.documentElement.dataset.theme||(systemDark?.matches?'dark':'light'))==='dark';
 const repaintPapers=()=>{for(const panel of S.panels||[])panel.paintPaper();};
+/* Prévia da citação (`cite-peek.mjs`): o mesmo documento, giro e papel do leitor. */
+bindCitePeek({doc:document,win:window,
+ resolve:ref=>{
+  const path=ref.dataset.path||(S.library||[]).find(item=>item.name===ref.dataset.name)?.path;
+  const page=Number(ref.dataset.page)||1;
+  if(!path)return null;
+  return {path,page,key:`${path}#${page}#${pdfRotationFor(path)}`,dark:pdfPaperDark(path,darkTheme()),
+   label:uiT('pdf.peek.aria',{name:String(ref.dataset.name||''),page:String(page)})};
+ },
+ load:async({path,page})=>renderPeekPage((await cachedPdf(path)).doc,page,pdfRotationFor(path),window.devicePixelRatio)});
 new MutationObserver(repaintPapers).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 systemDark?.addEventListener?.('change',repaintPapers);
 /** Os menus da folha: a caixa e o botão de cada um. @type {Record<string, [string, string]>} */
@@ -170,8 +182,9 @@ export class PdfPanel {
    Rotate:()=>this.toggleRotation(),
    Prev:()=>this.goto(this.page-1),
    Next:()=>this.goto(this.page+1),
-   // Voltar da citação seguida (a pilha é de nav.mjs, por painel).
+   // Voltar da citação seguida (`back-point.mjs`), e dispensar a volta.
    NavBack:()=>navBack(this).catch(error=>toast(error.message)),
+   BackDismiss:()=>{dismissBack();this.el.focus({preventScroll:true});},
    ZoomOut:()=>this.nudgeZoom(-.2),
    ZoomIn:()=>this.nudgeZoom(.2),
    Fit:()=>this.fitWidth(),
@@ -585,7 +598,7 @@ export class PdfPanel {
    (0 incluído) > mapa por caminho. O mapa é compartilhado entre leitores; o
    snapshot é de cada painel — com o mesmo PDF nos dois, cada um volta na sua
    orientação. O mapa só decide quando o snapshot é legado (sem o campo). */
-const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation');const previous=this.path;this.loading=true;this.failReason='';this.path=path;readerLoads(this,previous);
+const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation');const previous=this.path;this.loading=true;this.failReason='';this.path=path;backPanelLoads(this,path);readerLoads(this,previous);
   if(this.index===0&&inFreeSpace())window.dispatchEvent(new Event('desk-free-reader'));
   this.page=Math.max(1,use.page||1);this.zoom=use.zoom||1;this.rotation=normalizeRotation(memo?memo.rotation:explicitRotation?settings.rotation:pdfRotationFor(path));this.scrollX=use.scrollX||0;this.scrollY=use.scrollY||0;this.findTerm='';this.findPages=[];this.findTotal=0;this.findActive=0;this.findOcc=null;this._revealHit=false;this._gotoPending=null;this.q('.pdf-select').value=path;this.updateFindCount();this.paintPaper();this.paintRotationBtn();this.paintPrinted();this.paintViewport();this.loadPageOffset(path,id);try{const {doc}=await cachedPdf(path);if(id!==this.version)return false;this.doc=doc;this._shown=false;this.failReason='';this.page=Math.max(1,Math.min(doc.numPages,this.page));this.capturePageLabels(doc,id);await this.render();tempoMark('summa:pdf-loaded',String(this.index));this.loading=false;updateWindowTitle();save();return true;}catch(e){
    /* Falha ao ler/abrir: o leitor sai do estado de carregamento e mostra o
@@ -633,7 +646,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  goto(n){if(!this.doc)return;const page=Math.max(1,Math.min(this.doc.numPages,Math.trunc(n)||1));this.page=page;const target=this.pageEls[page-1];if(target&&target._viewport&&target.isConnected&&target.offsetParent){this._gotoPending=null;const box=this.q('.pdf-viewport');box.scrollTo({top:pageLanding(target.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);return;}this.updatePageUI(true);this.renderVisible();save(true);if(target){this._gotoPending=page;measuredViewport(this,page).then(viewport=>{if(!viewport){if(this._gotoPending===page)this._gotoPending=null;return;}if(this.doc&&this._gotoPending===page){this._gotoPending=null;this.page=page;const now=this.pageEls[page-1],box=this.q('.pdf-viewport');if(now&&box&&box.offsetWidth){box.scrollTo({top:pageLanding(now.offsetTop,this._pageHead),left:0,behavior:'auto'});this.scrollY=box.scrollTop;this.updatePageUI(true);this.renderVisible();save(true);}}}).catch(()=>{if(this._gotoPending===page)this._gotoPending=null;});}}
  /** Fechou a aba e não há outra para o lugar: guarda onde estava e esvazia. */
  clear(){
-  this.keepPlace();
+  this.keepPlace();backPanelLoads(this,null);
   this.version++;this.cancelRenders();this.clearFind();
   for(const el of this.pageEls)this.releasePageCanvas(el);
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});
@@ -656,7 +669,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.paintMark();
   renderInto(this.q('.zoom-label'),pdfView.zoomLabel(roundNat(this.zoom*100)));
   this.paintPrinted();
-  this.updateFindCount();updateContextSummary();updateWindowTitle();
+  this.updateFindCount();updateContextSummary();updateWindowTitle();backPageSeen(this);
  }
  findAnchor(){return findAnchorPage(this.q('.pdf-viewport'),this.pageEls,this.findOcc,this.page);}
  updateFindCount(){

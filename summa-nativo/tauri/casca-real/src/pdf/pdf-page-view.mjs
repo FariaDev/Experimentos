@@ -250,7 +250,14 @@ const titleBar = ({label, options, path, findOpen}) => viewEl('div', [
 ], [
   selectNode(label, options, path),
   nameBtn(),
-  iconBtn('back', 'undo', navBackAria(label), 'NavBack', [attr('hidden', '')]),
+  viewEl('span', [classAttr('back-slot'), attr('hidden', '')], [
+    viewEl('button', [attr('type', 'button'), classAttr('back'), ariaAttr('label', navBackAria(label)), onAttr('click', 'NavBack')], [
+      viewEl('i', [ariaAttr('hidden', 'true'), dataAttr('icon', 'undo')], []),
+      viewEl('span', [classAttr('back-full')], []),
+      viewEl('span', [classAttr('back-short')], []),
+    ]),
+    iconBtn('back-dismiss', 'close', message('pdf.back.dismiss'), 'BackDismiss'),
+  ]),
   iconBtn('prev', 'chevronLeft', message('pdf.view.prev'), 'Prev'),
   pagerBtn(),
   iconBtn('next', 'chevronRight', message('pdf.view.next'), 'Next'),

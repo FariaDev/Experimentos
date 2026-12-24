@@ -9,6 +9,7 @@ import {captureFileName} from '../capture-name.mjs';
 import {playShutter} from '../icon-motion.mjs';
 import {beginCaptureLock,captureLockValid,endCaptureLock} from '../capture-lock.mjs';
 import {addAttachments} from './chat-attachments.mjs';
+import {flyCapture} from './capture-fly.mjs';
 import {roundAction,roundLocked} from '../study/no-hints-round.mjs';
 import {composerField} from '../composer/composer-field.mjs';
 /* dataURL → File sem `fetch` (o CSP do index.html não deixa `connect-src data:`):
@@ -67,6 +68,7 @@ export async function conferir(sink){
    :sink?await sink.attach(file):await addAttachments([file],{capturedAt:Date.now(),exercise:exerciseAtCapture,app});
   if(!added)return;
   playShutter(sink?sink.shutter:$('#attach'));
+  void flyCapture(sink?{tray:'#sidechat-attachments'}:{tray:'#attachments',src:S.attachments.at(-1)?.dataUrl});
   toast(page?uiMessage('check.attached.ambitus'):uiText(conferirCore.attachedText(app)));
   if(sink)sink.focus();else composerField()?.focus();
  }catch(e){toast(e.message);}

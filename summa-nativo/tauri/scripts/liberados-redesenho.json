@@ -292,6 +292,11 @@
    "materials/pdf-models.css",
    "materials/template-page.mjs",
    "materials/template.mjs"
+  ],
+  "Toques especiais": [
+   "chat/capture-fly.mjs",
+   "pdf/back-point.mjs",
+   "pdf/cite-peek.mjs"
   ]
  }
 }
