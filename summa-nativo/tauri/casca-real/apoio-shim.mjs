@@ -1456,7 +1456,10 @@ export function criarMetodosTutor(deps) {
          não conta como turno dele (`sendText` fiel, `tutor-prompt-host.cjs:138`). */
       const contextoAnterior = contextosEnviados.get(serverId) || '';
       const contexto = donaDoCartao !== undefined ? {bloco: '', chave: contextoAnterior}
-        : contextoDaMensagem({payload, chaveAnterior: contextoAnterior, estudo: deps.estudoDaConversa?.()});
+        : contextoDaMensagem({
+          payload, chaveAnterior: contextoAnterior, estudo: deps.estudoDaConversa?.(),
+          avisos: await deps.avisosDeCitacao?.(conversaDoTurno, registro?.messages, deps.idiomaTutor?.()) || [],
+        });
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
          erro sobe), concedido sumido fica no log e sai do bloco. Sem a

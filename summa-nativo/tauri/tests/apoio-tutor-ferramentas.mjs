@@ -44,7 +44,7 @@ const MODELOS = [{
   variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000},
 }];
 export const serve = await createFakeOpencodeServe({
-  models: MODELOS, stream: {deltas: 60, delayMs: 50}, reply: () => 'Resposta inventada.',
+  models: MODELOS, stream: {deltas: 60, delayMs: 50}, reply: () => estado.resposta,
 });
 
 /** @type {Map<string, string>} */ export const conversas = new Map();
@@ -59,7 +59,7 @@ export const registrarPasta = (/** @type {string} */ pasta) => { mcpPorPasta.set
 /** PDFs que o "Rust" autorizou a ler. @type {Set<string>} */ export const concedidos = new Set();
 /** Todos os `invoke`, na ordem. @type {Array<[string, any]>} */ export const chamadas = [];
 /** Extras de um teste: o comando → função. @type {Record<string, (a: any) => any>} */ export const comandosExtras = {};
-export const estado = {salvo: /** @type {any} */ (null), caiuMcp: new Set()};
+export const estado = {resposta: 'Resposta inventada.', salvo: /** @type {any} */ (null), caiuMcp: new Set()};
 /** Os quadros e as peças guardados, por conversa. */ export const atividades = criarLojaAtividadesFake({runtime: '/iso'});
 
 const b64 = (/** @type {any} */ valor) => Buffer.from(JSON.stringify(valor)).toString('base64');

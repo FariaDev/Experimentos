@@ -59,6 +59,7 @@ export const TEXTOS_TUTOR_MATERIA = {
  *   caderno: (curso: MateriaTutor) => Promise<any>, idioma: () => string, caminhoDaConversa: (uuid: string) => string}} deps
  * @returns {{dona: (uuid: unknown) => Promise<DonaDaConversa>, lugar: (uuid: unknown) => Promise<LugarDaConversa>,
  *   erro: (chave: string, args?: Record<string, unknown>) => Error, buscar: (pedido: any) => Promise<any>,
+ *   pdfs: (conversa: unknown) => Promise<Array<{name: string, path: string}>>,
  *   listar: (pedido: any) => Promise<any>, progresso: (pedido: any) => Promise<any>}}
  * @example await criarTutorMateria(deps).listar({conversa: 'e7972879-610a-4ddf-b122-45dc3520cd4d'})
  */
@@ -159,6 +160,14 @@ export function criarTutorMateria(deps) {
     };
   }
 
+  /** Os PDFs da matéria da conversa, com o nome e o caminho que a tela usa. @param {unknown} conversa @returns {Promise<Array<{name: string, path: string}>>} */
+  async function pdfs(conversa) {
+    const {curso, livre} = await dona(conversa);
+    const achados = livre ? await deps.materiaisLivres(livre.materials || [])
+      : await deps.biblioteca(curso, deps.cursoNaTela().id === curso.id);
+    return achados.map(({name, path}) => ({name: String(name || ''), path})).filter(({name}) => name);
+  }
+
   /** `listar_materiais`: os PDFs que `ler_pdf` abre, por nome e caminho. @param {any} pedido */
   async function listar(pedido) {
     const {curso, livre} = await dona(pedido?.conversa);
@@ -194,5 +203,5 @@ export function criarTutorMateria(deps) {
     };
   }
 
-  return {dona, lugar, erro, buscar, listar, progresso};
+  return {dona, lugar, erro, buscar, pdfs, listar, progresso};
 }

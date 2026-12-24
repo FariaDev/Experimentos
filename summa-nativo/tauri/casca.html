@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo=' 'wasm-unsafe-eval' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo=' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qg3KEj78UJWfmF+geifQ/ngHMkTI3iK5KmQlUXkKsd4=' 'wasm-unsafe-eval' 'sha256-Qg3KEj78UJWfmF+geifQ/ngHMkTI3iK5KmQlUXkKsd4=' 'sha256-Qg3KEj78UJWfmF+geifQ/ngHMkTI3iK5KmQlUXkKsd4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -21472,7 +21472,13 @@ function criarLeitorPaginasPdf(deps) {
     }
   }
 
-  return {ler};
+  /** Quantas páginas o arquivo tem, do mesmo documento aberto que o `ler` usa. @param {string} file @returns {Promise<number>} */
+  async function contar(file) {
+    const entry = await abrirPdf(file);
+    try { return entry.doc.numPages; } finally { entry.pins -= 1; }
+  }
+
+  return {ler, contar};
 }
 
 /* `ler_caderno` do tutor (B.11 fatia 12, DECISÃO nº 10): porta de
@@ -27836,12 +27842,13 @@ function linhaDaCaptura(/** @type {string} */ idioma, /** @type {any} */ imagem,
  * O bloco do turno (`buildStudyContext`). Contexto igual ao do último envio não
  * volta: o histórico já o tem. A captura sempre leva o bloco, mas não entra na
  * chave; se entrasse, o turno seguinte o repetiria à toa.
- * @param {{payload: any, chaveAnterior: string, estudo?: {idioma?: string, course?: string, exercise?: string, draft?: string, desligado?: boolean}}} pedido
+ * @param {{payload: any, chaveAnterior: string, avisos?: string[], estudo?: {idioma?: string, course?: string, exercise?: string, draft?: string, desligado?: boolean}}} pedido
+ * `avisos`: fatos só para o tutor (`citacoes-tutor.mjs`); como a captura, não entram na chave.
  * @returns {{bloco: string, chave: string}}
  * @example contextoDaMensagem({payload: {refs: []}, chaveAnterior: '', estudo: {course: 'Cálculo'}}).bloco
  *   // '[Contexto da Mesa]\n- matéria: Cálculo'
  */
-function contextoDaMensagem({payload, chaveAnterior, estudo = {}}) {
+function contextoDaMensagem({payload, chaveAnterior, avisos = [], estudo = {}}) {
   const idioma = estudo.idioma === 'en' ? 'en' : 'pt-BR';
   const desligado = estudo.desligado === true;
   const [course, exercise, draft] = desligado ? ['', '', ''] : [estudo.course, estudo.exercise, estudo.draft].map(numaLinha);
@@ -27852,9 +27859,12 @@ function contextoDaMensagem({payload, chaveAnterior, estudo = {}}) {
     .find((/** @type {any} */ uma) => uma && typeof uma.capturedAt === 'number');
   const captura = imagem ? linhaDaCaptura(idioma, imagem, exercise, desligado) : '';
   const chave = JSON.stringify([course, exercise, draft, refs]);
-  if (!captura && chave === chaveAnterior) return {bloco: '', chave};
+  const doTurno = [...(captura ? [captura] : []), ...avisos];
+  if (!captura && chave === chaveAnterior) {
+    return {bloco: avisos.length ? [textosDoContexto(idioma).header, ...avisos].join('\n') : '', chave};
+  }
   const linhas = linhasDoContexto(idioma, {course, exercise, draft, refs});
-  if (captura) linhas.push(...(linhas.length ? [] : [textosDoContexto(idioma).header]), captura);
+  if (doTurno.length) linhas.push(...(linhas.length ? [] : [textosDoContexto(idioma).header]), ...doTurno);
   return {bloco: linhas.join('\n'), chave};
 }
 
@@ -30215,6 +30225,7 @@ const TEXTOS_TUTOR_MATERIA = {
  *   caderno: (curso: MateriaTutor) => Promise<any>, idioma: () => string, caminhoDaConversa: (uuid: string) => string}} deps
  * @returns {{dona: (uuid: unknown) => Promise<DonaDaConversa>, lugar: (uuid: unknown) => Promise<LugarDaConversa>,
  *   erro: (chave: string, args?: Record<string, unknown>) => Error, buscar: (pedido: any) => Promise<any>,
+ *   pdfs: (conversa: unknown) => Promise<Array<{name: string, path: string}>>,
  *   listar: (pedido: any) => Promise<any>, progresso: (pedido: any) => Promise<any>}}
  * @example await criarTutorMateria(deps).listar({conversa: 'e7972879-610a-4ddf-b122-45dc3520cd4d'})
  */
@@ -30315,6 +30326,14 @@ function criarTutorMateria(deps) {
     };
   }
 
+  /** Os PDFs da matéria da conversa, com o nome e o caminho que a tela usa. @param {unknown} conversa @returns {Promise<Array<{name: string, path: string}>>} */
+  async function pdfs(conversa) {
+    const {curso, livre} = await dona(conversa);
+    const achados = livre ? await deps.materiaisLivres(livre.materials || [])
+      : await deps.biblioteca(curso, deps.cursoNaTela().id === curso.id);
+    return achados.map(({name, path}) => ({name: String(name || ''), path})).filter(({name}) => name);
+  }
+
   /** `listar_materiais`: os PDFs que `ler_pdf` abre, por nome e caminho. @param {any} pedido */
   async function listar(pedido) {
     const {curso, livre} = await dona(pedido?.conversa);
@@ -30350,7 +30369,126 @@ function criarTutorMateria(deps) {
     };
   }
 
-  return {dona, lugar, erro, buscar, listar, progresso};
+  return {dona, lugar, erro, buscar, pdfs, listar, progresso};
+}
+
+/* As citações do tutor conferidas contra os arquivos. Página que não existe fica
+   sem link, e o tutor sabe disso na mensagem seguinte; página que existe mas que
+   ele não abriu nesta conversa ganha um aviso só. O que ele leu sai do próprio
+   histórico, então vale também para a conversa reaberta. O aluno não vê nada
+   disto: os avisos vão no `[Contexto da Mesa]`, que a tela não mostra. */
+
+const TEXTOS_CITACAO = {
+  'pt-BR': {
+    semPagina: '- citação sem link na sua última resposta: {name} tem {total} páginas; a p. {page} não existe',
+    naoAberta: '- páginas que você citou sem abrir nesta conversa (confira antes de citar de novo): {lista}',
+  },
+  en: {
+    semPagina: '- citation without a link in your last reply: {name} has {total} pages; p. {page} does not exist',
+    naoAberta: '- pages you cited without opening them in this conversation (check before citing them again): {lista}',
+  },
+};
+const MAX_CITACOES_AVISADAS = 5;
+const ESPERA_DA_CONTA_MS = 1500;
+
+/** @param {unknown} caminho */
+const nomeDoPdfCitado = (caminho) => String(caminho || '').split(/[\\/]/).pop() || '';
+/** @param {any} mensagem */
+const partesDaMensagem = (mensagem) => (Array.isArray(mensagem?.content) ? mensagem.content : []);
+/** @param {any} mensagem */
+const falaDaMensagem = (mensagem) => (typeof mensagem?.content === 'string' ? mensagem.content
+  : partesDaMensagem(mensagem).filter((/** @type {any} */ p) => p?.type === 'text').map((/** @type {any} */ p) => String(p.text || '')).join('\n\n'));
+
+/** As páginas que uma chamada de `ler_pdf` entregou, pelo cabeçalho de cada uma. @param {any} parte @returns {string[]} `nome|página` */
+function paginasEntregues(parte) {
+  if (parte?.type !== 'toolCall' || parte.isError === true || !/ler_pdf$/.test(String(parte.name || ''))) return [];
+  const nome = nomeDoPdfCitado(parte.arguments?.caminho).normalize('NFC');
+  return [...String(parte.result || '').matchAll(/^--- p\. (\d+)/gm)].map(([, pagina]) => `${nome}|${pagina}`);
+}
+
+/**
+ * @param {{
+ *   achar: (texto: string, nomes: string[]) => Array<{name: string, page: number}>,
+ *   biblioteca: (conversa: string) => Promise<Array<{name: string, path: string}>>,
+ *   contar: (caminho: string) => Promise<number>,
+ *   publicar: (fato: {path: string, total: number}) => void}} deps
+ *   `achar`: o `findRefs` da conversa (`ref-find.mjs`); `biblioteca`: os PDFs da matéria da conversa; `publicar`: conta à tela quantas páginas o arquivo tem.
+ */
+function criarCitacoesTutor({achar, biblioteca, contar, publicar}) {
+  /** @type {Map<string, number>} */
+  const totais = new Map();
+
+  /** @param {string} path @param {unknown} total */
+  function anotarTotal(path, total) {
+    const paginas = Number(total);
+    if (!path || !Number.isInteger(paginas) || paginas < 1 || totais.get(path) === paginas) return;
+    totais.set(path, paginas);
+    publicar({path, total: paginas});
+  }
+
+  /** @param {string} conversa @param {string} texto */
+  async function citadas(conversa, texto) {
+    if (!/\.pdf/i.test(texto)) return [];
+    const pdfs = await biblioteca(conversa);
+    /* Nome repetido na matéria: o link também abre o primeiro. */
+    return achar(texto, pdfs.map(({name}) => name)).map(({name, page}) => ({name, page, path: pdfs.find((um) => um.name === name)?.path || ''}));
+  }
+
+  /** @param {Array<{path: string, page: number}>} lista */
+  async function contarCitadas(lista) {
+    /** @type {Map<string, number>} */
+    const maiores = new Map();
+    for (const {path, page} of lista) maiores.set(path, Math.max(page, maiores.get(path) || 1));
+    for (const [path, page] of maiores) {
+      if (page > (totais.get(path) || 1)) anotarTotal(path, await contar(path).catch(() => 0));
+    }
+  }
+
+  return {
+    anotarTotal,
+
+    /**
+     * Confere a resposta que acabou. Só abre o arquivo quando a página citada
+     * passa do que já se sabe dele; a página 1 todo PDF tem.
+     * @param {string} conversa @param {any} mensagem @returns {Promise<void>}
+     */
+    async conferir(conversa, mensagem) {
+      await contarCitadas(await citadas(conversa, falaDaMensagem(mensagem)));
+    },
+
+    /**
+     * As linhas para o tutor sobre a última resposta dele.
+     * @param {string} conversa @param {unknown} mensagens as do descritor, na ordem @param {string} [idioma]
+     * @returns {Promise<string[]>}
+     */
+    async avisos(conversa, mensagens, idioma = 'pt-BR') {
+      const lista = Array.isArray(mensagens) ? mensagens : [];
+      const resposta = lista.slice(lista.findLastIndex((m) => m?.role === 'user') + 1).filter((m) => m?.role === 'assistant');
+      const unicas = new Map((await citadas(conversa, resposta.map(falaDaMensagem).join('\n\n'))).map((uma) => [`${uma.name.normalize('NFC')}|${uma.page}`, uma]));
+      if (!unicas.size) return [];
+      /* Conversa reaberta: ninguém contou ainda. O envio não espera um PDF lento;
+         sem a conta, a página vale como existente. */
+      let relogio;
+      const pressa = new Promise((resolver) => { relogio = setTimeout(resolver, ESPERA_DA_CONTA_MS); });
+      await Promise.race([contarCitadas([...unicas.values()]), pressa]);
+      clearTimeout(relogio);
+      const textos = TEXTOS_CITACAO[idioma === 'en' ? 'en' : 'pt-BR'];
+      const preencher = (/** @type {string} */ texto, /** @type {Record<string, unknown>} */ valores) => texto.replace(/\{(\w+)\}/g, (_, nome) => String(valores[nome]));
+      /* O que o aluno citou ele tem na mão; e o aviso já dado, por estar numa
+         mensagem de aluno, entra aqui e não se repete. */
+      const conhecidas = new Set([
+        ...lista.flatMap((m) => partesDaMensagem(m).flatMap(paginasEntregues)),
+        ...(await citadas(conversa, lista.filter((m) => m?.role === 'user').map(falaDaMensagem).join('\n\n'))).map(({name, page}) => `${name.normalize('NFC')}|${page}`),
+      ]);
+      const existe = (/** @type {{path: string, page: number}} */ {path, page}) => page <= (totais.get(path) ?? Infinity);
+      const semPagina = [...unicas.values()].filter((uma) => !existe(uma)).slice(0, MAX_CITACOES_AVISADAS);
+      const naoAbertas = [...unicas].filter(([chave, uma]) => existe(uma) && !conhecidas.has(chave)).map(([, uma]) => uma).slice(0, MAX_CITACOES_AVISADAS);
+      return [
+        ...semPagina.map(({name, page, path}) => preencher(textos.semPagina, {name, page, total: totais.get(path)})),
+        ...(naoAbertas.length ? [preencher(textos.naoAberta, {lista: naoAbertas.map(({name, page}) => `${name}, p. ${page}`).join('; ')})] : []),
+      ];
+    },
+  };
 }
 
 /* A janela solta do chat lateral age na página principal. Na 1.5.3 ela é filha
@@ -33850,7 +33988,10 @@ function criarMetodosTutor(deps) {
          não conta como turno dele (`sendText` fiel, `tutor-prompt-host.cjs:138`). */
       const contextoAnterior = contextosEnviados.get(serverId) || '';
       const contexto = donaDoCartao !== undefined ? {bloco: '', chave: contextoAnterior}
-        : contextoDaMensagem({payload, chaveAnterior: contextoAnterior, estudo: deps.estudoDaConversa?.()});
+        : contextoDaMensagem({
+          payload, chaveAnterior: contextoAnterior, estudo: deps.estudoDaConversa?.(),
+          avisos: await deps.avisosDeCitacao?.(conversaDoTurno, registro?.messages, deps.idiomaTutor?.()) || [],
+        });
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
          erro sobe), concedido sumido fica no log e sai do bloco. Sem a
@@ -44045,6 +44186,7 @@ function emitirParaOuvintes(evento) {
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   const turnoGravado = turnoPrincipal.aoEvento(evento);
+  if (evento.type === 'message_end') conferirCitacoesDaMensagem(evento);
   if (turnoGravado) void turnoGravado.catch((erro) => registrarChamada('turnoPrincipal', `${sessaoAtualVar.id}: ${erro}`));
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
@@ -46519,6 +46661,27 @@ function obterTutorMateria() {
   });
 }
 
+/* As citações da conversa principal; a página que não existe perde o link pelo
+   canal `onPdfPages` (`chat-refs.mjs`). */
+const citacoesTutor = criarCitacoesTutor({
+  achar: (texto, nomes) => nucleosB7().ajudantes.findRefs(texto, nomes),
+  biblioteca: (conversa) => obterTutorMateria().pdfs(uuidDoCaminhoConversa(conversa)),
+  contar: async (caminho) => {
+    const resolvido = await invoke('casca_pdf_resolver', {caminho, sessao: sessaoB7()});
+    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    return obterLeitorPdf12().contar(resolvido.caminho);
+  },
+  publicar: (fato) => dispararOuvintes('onPdfPages', fato),
+});
+
+/** @param {Record<string, any>} evento o `message_end` do turno principal */
+function conferirCitacoesDaMensagem(evento) {
+  if (evento.message?.role !== 'assistant') return;
+  const conversa = String(evento.conversationId || sessaoAtualVar.path || '');
+  void citacoesTutor.conferir(conversa, evento.message)
+    .catch((erro) => registrarChamada('citacoesTutor', String(erro)));
+}
+
 /** O caminho com que a conversa aparece nas listas: é ele a chave dos cartões e dos quadros dela.
  * @param {string} uuid @returns {string} */
 function caminhoDaConversaGuardada(uuid) {
@@ -47113,6 +47276,7 @@ async function executarPedidoMesa(pedido) {
       first: plano.first, last: plano.last, imagem: plano.imagem,
       girar: plano.girar, recorte: plano.recorte, ampliar: plano.ampliar, marcas: plano.marcas,
     });
+    citacoesTutor.anotarTotal(String(plano.path || ''), lido.total);
     return {read: true, ...lido};
   }
   if (pedido.kind === 'material-search') return obterTutorMateria().buscar(pedido);
@@ -48748,6 +48912,8 @@ const deskReal = {
        explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
        indisponível usa `tutorT`, não o idioma da tela. */
     idiomaTutor: () => idiomaTutorAtual(),
+    avisosDeCitacao: (conversa, mensagens, lingua) => citacoesTutor.avisos(conversa, mensagens, lingua)
+      .catch((/** @type {unknown} */ erro) => { registrarChamada('citacoesTutor', String(erro)); return []; }),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -49648,7 +49814,7 @@ escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
     controlador.abort();
   }
 });
-for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
+for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor', 'onPdfPages']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
 /* B.5/B.9: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara

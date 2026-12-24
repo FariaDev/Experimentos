@@ -25,6 +25,7 @@ import {ajustarBlocos, indiceCorrigido, remapearPonto} from './src/livros/blocos
 import {VERSAO_INDICE} from './src/livros/indice-versao.mjs';
 import {eSecaoSemProva, abreCapitulo, derivarSecoes} from './src/livros/secao-capitulo.mjs';
 import {blocoDeMencoes} from './mencoes-tutor.mjs';
+import {findRefs} from './src/chat/ref-find.mjs';
 import {localDoLivro, turnoDoLivro, falaDoLivro} from './src/livros/tutor-contexto.mjs';
 import {normalizarRespostaDoQuiz, extrairObjeto, QuizDoModeloError} from './src/livros/quiz-resposta.mts';
 import {pontoExibido, blocosPorPagina, trilha, paginaDoQuiz, ateFimDaTela} from './src/livros/leitura-dados.mjs';
@@ -121,6 +122,7 @@ async function mostrarAviso(texto) {
 /** @type {any} */
 const ajudantes = {
   blocoDeMencoes,
+  findRefs,
   mostrarAviso,
   trocarIdiomaDaPagina,
   pdfsAbertos,
