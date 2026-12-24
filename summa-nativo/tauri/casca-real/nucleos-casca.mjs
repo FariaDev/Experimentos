@@ -15,6 +15,7 @@ import reviewCore from './src/generated/review.core.js';
 import livrosCore from './src/generated/livros.core.js';
 import studysearchCore from './src/generated/studysearch.core.js';
 import rodadasemdicasCore from './src/generated/rodadasemdicas.core.js';
+import temposimuladoCore from './src/generated/temposimulado.core.js';
 import quizcardCore from './src/generated/quizcard.core.js';
 /* B.11 fatia 19: o núcleo dos workspaces da aba Livre (mesma publicação). */
 import freeworkspacesCore from './src/generated/freeworkspaces.core.js';
@@ -57,6 +58,7 @@ const nucleos = {
   livros: livrosCore,
   studysearch: studysearchCore,
   rodadasemdicas: rodadasemdicasCore,
+  temposimulado: temposimuladoCore,
   quizcard: quizcardCore,
   notesuggestion: notesuggestionCore,
   tutornotes: tutornotesCore,

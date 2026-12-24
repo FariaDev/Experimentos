@@ -313,6 +313,9 @@
    "key-hints.mjs",
    "tab-drag.mjs",
    "generated/sidedrop.core.js"
+  ],
+  "Tempo por questão no simulado": [
+   "generated/temposimulado.core.js"
   ]
  }
 }
