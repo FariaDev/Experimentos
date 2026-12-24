@@ -42,13 +42,15 @@
 <header aria-label="Lateral" data-i18n-attr="aria-label=nav.aria">
   <div class="header-nav"><button type="button" id="side-toggle" class="icon-btn"></button></div>
   <button type="button" id="palette-field" class="side-row" aria-haspopup="dialog" title="Buscar PDFs, sessões, notas e ações" aria-label="Buscar" data-i18n-attr="title=chrome.palette.title;aria-label=chrome.palette.aria"><span class="palette-field-text" data-i18n="nav.search">Buscar</span><kbd id="palette-field-kbd" hidden>⌘K</kbd></button>
-  <div id="course-tabs" role="tablist" aria-orientation="vertical" aria-label="Matérias" data-i18n-attr="aria-label=chrome.courses"></div>
-  <div class="side-row-host" id="study-plan-menu" hidden>
-    <button type="button" class="side-row study-plan-trigger" data-id="plan" role="tab" aria-controls="study-plan-pop" tabindex="-1"><span class="study-plan-icon" aria-hidden="true"></span><span data-i18n="plan.trigger">Plano</span><span class="study-plan-now"></span></button>
+  <div id="side-scroll">
+    <div id="course-tabs" role="tablist" aria-orientation="vertical" aria-label="Matérias" data-i18n-attr="aria-label=chrome.courses"></div>
+    <div class="side-row-host" id="study-plan-menu" hidden>
+      <button type="button" class="side-row study-plan-trigger" data-id="plan" role="tab" aria-controls="study-plan-pop" tabindex="-1"><span class="study-plan-icon" aria-hidden="true"></span><span data-i18n="plan.trigger">Plano</span><span class="study-plan-now"></span></button>
+    </div>
+    <div class="side-head" id="side-sessions-head"><span class="side-title" data-i18n="nav.sessions">Sessões</span><button type="button" id="side-new-session" class="icon-btn" title="Nova sessão" aria-label="Nova sessão" data-i18n-attr="title=header.newSession;aria-label=header.newSessionAria"></button></div>
+    <div id="side-sessions"></div>
+    <span class="side-gap"></span>
   </div>
-  <div class="side-head" id="side-sessions-head"><span class="side-title" data-i18n="nav.sessions">Sessões</span><button type="button" id="side-new-session" class="icon-btn" title="Nova sessão" aria-label="Nova sessão" data-i18n-attr="title=header.newSession;aria-label=header.newSessionAria"></button></div>
-  <div id="side-sessions"></div>
-  <span class="side-gap"></span>
   <button type="button" id="update-notice" class="side-row" hidden aria-haspopup="dialog" title="Ver atualização e o que mudou" data-i18n-attr="title=chrome.update.title"></button>
   <div class="side-foot">
     <button type="button" id="settings-trigger" class="side-row" title="Configurações" data-i18n-attr="title=chrome.settings"><span data-i18n="chrome.settings">Configurações</span></button>
@@ -500,7 +502,7 @@
   <form method="dialog">
     <div class="help-head">
       <h2 id="image-title" data-i18n="dialogs.image.fallback">Imagem</h2>
-      <button value="cancel" class="icon-btn dialog-close" aria-label="Fechar a imagem" data-i18n-attr="aria-label=dialogs.image.close">×</button>
+      <button value="cancel" class="icon-btn dialog-close" aria-label="Fechar a imagem" data-i18n-attr="aria-label=dialogs.image.close"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="image-body"><div class="image-frame"><img id="image-preview" alt="Visualização da imagem" data-i18n-attr="alt=dialogs.image.alt"></div></div>
     <div class="image-copy-status" role="status"></div>

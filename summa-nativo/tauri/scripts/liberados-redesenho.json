@@ -261,6 +261,7 @@
    "platform-key-text.mjs",
    "settings/display-path.mjs",
    "side-peek.mjs",
+   "side-scroll.mjs",
    "tooltip.mjs"
   ],
   "fatia 16 (limpeza)": [

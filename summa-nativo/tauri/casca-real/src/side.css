@@ -3,10 +3,18 @@
 :root{--sheet-edge:light-dark(var(--border),transparent)}
 body>header{
  position:fixed;inset:0 auto 0 0;z-index:8;width:var(--side-w);box-sizing:border-box;
- display:flex;flex-direction:column;padding:0 10px 10px;overflow:hidden auto;scrollbar-width:none;
+ display:flex;flex-direction:column;padding:0 10px 10px;overflow:hidden;
  background:var(--nav);border-right:1px solid var(--border);
 }
-body>header::-webkit-scrollbar{display:none}
+/* Só as matérias e as sessões rolam: busca e ferramentas ficam no alto, e o aviso
+   de atualização e as Configurações, embaixo. O que segue além da borda se apaga
+   nela (`side-scroll.mjs`); `--pin` é a altura das ferramentas fixas. */
+#side-scroll{--fade:28px;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 -10px;padding:0 10px;overflow:hidden auto;scrollbar-width:none;scroll-padding:calc(var(--pin,0px) + 32px) 0 32px}
+#side-scroll::-webkit-scrollbar{display:none}
+#side-scroll:is(.more-up,.more-down){mask-image:linear-gradient(to bottom,black var(--pin,0px),var(--up,black) var(--pin,0px),black calc(var(--pin,0px) + var(--fade)),black calc(100% - var(--fade)),var(--down,black))}
+#side-scroll.more-up{--up:transparent}
+#side-scroll.more-down{--down:transparent}
+.side-tools{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-direction:column;background:var(--nav)}
 .header-nav{flex:none;height:52px;padding-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
 body>header .icon-btn{flex:none;width:32px;height:32px;padding:0;color:var(--muted)}
 body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
@@ -25,7 +33,8 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .study-plan-icon{flex:none;display:inline-flex}
 .side-row .study-plan-now{display:none}
 #palette-field kbd{display:none}
-#course-tabs{flex:none;display:flex;flex-direction:column}
+/* Sem caixa própria, para as ferramentas ficarem fixas até o fim das sessões. */
+#course-tabs{display:contents}
 #course-tabs button:disabled{opacity:1;color:var(--muted)}
 #review-count{margin-left:auto;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 #review-tab:not(.has-items) #review-count{display:none}
@@ -62,7 +71,6 @@ body.nav-minimal.nav-peek>header{transform:none;opacity:1;visibility:visible;poi
 body.nav-minimal>header .header-nav{height:42px}
 body.nav-minimal:not(.chat-full)>header{padding-top:10px}
 body.nav-minimal:not(.chat-full)>header .header-nav{display:none}
-body.nav-minimal>header .side-foot{position:sticky;bottom:0;margin-bottom:-10px;padding-bottom:10px;background:var(--nav)}
 /* A borda chama a lateral; com ela aberta, cobre também o vão até o botão. */
 body.nav-minimal #side-edge{display:block;position:fixed;inset:60px auto 0 0;width:8px;z-index:8}
 body.nav-minimal.nav-peek #side-edge{top:54px;width:248px}
@@ -84,6 +92,8 @@ body.nav-minimal #sidebar{padding-top:10px}
 body.nav-minimal #chat .chat-head{padding-top:6px}
 
 /* ---------- larguras ---------- */
+/* Muito baixa (zoom alto), as ferramentas rolam junto. */
+@media (max-height:520px){.side-tools{position:static}}
 @media (max-width:1180px){:root{--side-w:212px}}
 @media (max-width:900px){
  :root{--side-w:62px}
