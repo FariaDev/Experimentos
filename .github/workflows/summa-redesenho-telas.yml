@@ -80,6 +80,9 @@ jobs:
           resultado=0
           for passeio in claro escuro 'claro primeiro' 'escuro primeiro' 'claro escala' 'escuro escala'; do
             read -r tema modo <<< "$passeio"
+            if [ "$RUNNER_OS" = "Windows" ] && [ "$passeio" = "claro escala" ]; then
+              powershell -NoProfile -ExecutionPolicy Bypass -File summa-redesenho/telas/janela.ps1 0 escala 1 || echo "a escala do monitor não mudou"
+            fi
             if [ "$RUNNER_OS" = "Linux" ]; then
               xvfb-run -a -s "-screen 0 3200x2000x24" node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" "$modo" || resultado=1
             else

@@ -144,7 +144,7 @@ async function principal() {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir, SUMMA_NATIVO_TEMA: tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1', SUMMA_NATIVO_FAKE_OPENCODE: path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs'),
       ...(WINDOWS ? {SUMMA_NATIVO_MEDIR_ROTEIRO: roteiro, SUMMA_NATIVO_MEDIR_SAIDA: canal, SUMMA_NATIVO_MEDIR_PEDIDOS: '1'} : {}),
-      ...(modo === 'escala' ? {WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--force-device-scale-factor=1.25', GDK_SCALE: '2'} : {}),
+      ...(modo === 'escala' ? {GDK_SCALE: '2'} : {}),
       SUMMA_NATIVO_DEBUG: '0', LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     }),
     stdio: ['ignore', 'inherit', 'inherit'],
