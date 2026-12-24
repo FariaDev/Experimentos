@@ -59,7 +59,9 @@ body.nav-minimal #tabs{background:none;height:52px;align-items:center;gap:4px;pa
 body.nav-minimal #tabs-list{align-items:center;gap:4px}
 body.nav-minimal .tab{height:34px;border-radius:var(--r-sm)}
 body.nav-minimal .tab:is(.on,.shown){background:var(--selected);border-color:transparent}
-body.nav-minimal .tab:is(.on,.shown)::before{display:none}
+/* Sem a faixa, o fundo mais claro diz qual das duas folhas não está em foco. */
+body.nav-minimal .tab.shown:not(.on){background:var(--hover)}
+body.nav-minimal .tab.on::before{display:none}
 body.nav-minimal #tabs>.icon-btn{margin-bottom:0}
 body.nav-minimal #stage{border:0;border-radius:0}
 /* Uma moldura só: as duas folhas encostam, com um fio entre elas. */
