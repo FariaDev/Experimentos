@@ -60,12 +60,16 @@ jobs:
         if: steps.app.outputs.cache-hit != 'true'
         working-directory: summa-nativo/tauri
         shell: bash
-        run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness --no-bundle
+        run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness,prova-medicao --no-bundle
       - name: axe-core
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/axe" && (cd "$RUNNER_TEMP/axe" && npm init -y >/dev/null && npm install --no-save --ignore-scripts axe-core@4)
           echo "AXE=$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+      - name: Tela maior no Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Fotografar
         shell: bash
         run: |

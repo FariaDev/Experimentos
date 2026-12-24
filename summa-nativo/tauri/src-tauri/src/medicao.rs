@@ -29,6 +29,23 @@ pub(crate) fn ligar(app: &tauri::AppHandle) {
         while avaliar(instalar.clone()).as_deref() != Some("1") {
             std::thread::sleep(Duration::from_millis(15));
         }
+        /* Só na branch das fotos: pedidos em `<saida>.pedido` (`<número>\n<código>`),
+           respondidos em `<saida>.<número>`, para o passeio pelas telas no Windows. */
+        if std::env::var("SUMMA_NATIVO_MEDIR_PEDIDOS").is_ok() {
+            let mut feito = String::new();
+            loop {
+                std::thread::sleep(Duration::from_millis(60));
+                let Ok(pedido) = std::fs::read_to_string(format!("{saida}.pedido")) else { continue };
+                let Some((numero, codigo)) = pedido.split_once('\n') else { continue };
+                if numero == feito {
+                    continue;
+                }
+                let resposta = avaliar(codigo.to_string()).unwrap_or_else(|| "\"{\\\"erro\\\":\\\"sem resposta\\\"}\"".into());
+                let _ = std::fs::write(format!("{saida}.parcial"), resposta);
+                let _ = std::fs::rename(format!("{saida}.parcial"), format!("{saida}.{numero}"));
+                feito = numero.to_string();
+            }
+        }
         loop {
             std::thread::sleep(Duration::from_millis(500));
             let Some(valor) = avaliar("window.__medida?JSON.stringify(window.__medida):''".into()) else { continue };
