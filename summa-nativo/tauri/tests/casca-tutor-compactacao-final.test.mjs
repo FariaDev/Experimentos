@@ -155,7 +155,7 @@ test('compact: mensagens de perda, recusa, incerteza, ocupada e falha traduzem e
   assert.equal(texto('en', PERDIDA), 'The connection to OpenCode dropped during compaction.');
   assert.equal(texto('pt-BR', MSG_COMPACTACAO_OCUPADA), 'O OpenCode já está compactando esta sessão.');
   assert.equal(texto('en', MSG_COMPACTACAO_OCUPADA), 'OpenCode is already compacting this session.');
-  assert.equal(texto('pt-BR', MSG_COMPACTACAO_FALHOU), 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.');
+  assert.equal(texto('pt-BR', MSG_COMPACTACAO_FALHOU), 'O OpenCode não conseguiu compactar o contexto. Abra uma nova sessão para continuar.');
   assert.equal(texto('en', MSG_COMPACTACAO_FALHOU), 'OpenCode could not compact the context. Start a new session to continue.');
   assert.equal(texto('pt-BR', MSG_COMPACTADA), 'A sessão foi resumida para caber no contexto.');
   assert.equal(texto('en', MSG_COMPACTADA), 'The session was summarized to fit the context.');

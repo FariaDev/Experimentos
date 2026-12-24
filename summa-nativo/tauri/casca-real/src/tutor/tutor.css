@@ -4,7 +4,9 @@
 
 /* ---------- cabeçalho ---------- */
 #divider{background:transparent}
-:where(#chat) .chat-head{height:46px;border:0;padding:0 10px 0 var(--space-5)}
+/* O recuo de cima põe o título e os botões na linha do texto das abas, que se
+   apoiam na folha; os botões da janela e o da lateral seguem a mesma linha. */
+:where(#chat) .chat-head{height:46px;border:0;padding:8px 10px 0 var(--space-5)}
 #chat .chat-head-actions{margin-right:0}
 #chat .chat-head .icon-btn{width:var(--ctl);height:var(--ctl);border-radius:var(--r-sm);color:var(--muted)}
 #chat .chat-head .icon-btn:hover{color:var(--fg)}

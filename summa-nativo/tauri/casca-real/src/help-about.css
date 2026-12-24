@@ -8,7 +8,7 @@
 .about-origin-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);color:var(--muted)}
 .about-update{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:52px;margin:0 0 var(--space-3);padding:var(--space-3) 14px;border-radius:var(--r-lg);background:var(--raised)}
 .about-update:empty{display:none}
-.update-icon{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:var(--r-round);font-size:var(--fs-sm);font-weight:700;line-height:1;background:var(--selected);color:var(--muted)}
+.update-icon{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:var(--r-round);font-size:var(--fs-sm);font-weight:600;line-height:1;background:var(--selected);color:var(--muted)}
 .update-icon[data-state="ok"]{background:color-mix(in oklab,var(--success) 22%,transparent);color:var(--success-text)}
 .update-icon .icon{width:12px;height:12px;display:block}
 .update-icon[data-state="new"]{background:var(--accent-fill);color:var(--accent-fg)}

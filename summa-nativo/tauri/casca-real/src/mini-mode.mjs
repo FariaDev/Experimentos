@@ -13,7 +13,7 @@ import {isChatFull, setChatFull} from './chat/chat-full.mjs';
      o CSS (`mini-mode.css`) tira o cabeçalho da Mesa, o cabeçalho do tutor, a
      calculadora e o chat lateral preso, e mostra o cabeçalho mini;
    - o cabeçalho mini: título da conversa (a matéria em cinza), o alfinete
-     "Sempre por cima" e "Voltar à Mesa";
+     "Sempre por cima" e "Voltar à Summa";
    - o atalho Ctrl/⌘+Shift+M e o item do ⋯ do tutor.
 
    Voltar restaura o chat na tela inteira SE ele já estava assim antes. O fluxo
@@ -172,7 +172,7 @@ function toggleFold() {
   flow.fold(height).catch(fail);
 }
 
-/** @returns {HTMLElement} o cabeçalho mini: título, alfinete e "Voltar à Mesa" (o CSS o mostra só no modo) */
+/** @returns {HTMLElement} o cabeçalho mini: título, alfinete e "Voltar à Summa" (o CSS o mostra só no modo) */
 function buildHeader() {
   const el = document.createElement('div');
   el.id = 'mini-head';

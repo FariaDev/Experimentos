@@ -2,7 +2,7 @@
    embaixo. A aba aberta tem o fundo da folha e a faixa na cor da matéria; ela e
    a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
-#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:0 6px 0 14px;background:var(--bg)}
+#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:28px}
 /* Aba que não cabe some aos poucos na borda, em vez de cortar no meio da letra. */
 #tabs-list:is(.cut-start,.cut-end){mask-image:linear-gradient(to right,transparent,black var(--cut-start,0px),black calc(100% - var(--cut-end,0px)),transparent)}

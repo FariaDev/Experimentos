@@ -7,7 +7,7 @@ body>header{
  background:var(--nav);border-right:1px solid var(--border);
 }
 body>header::-webkit-scrollbar{display:none}
-.header-nav{flex:none;height:52px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
+.header-nav{flex:none;height:52px;padding-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
 body>header .icon-btn{flex:none;width:32px;height:32px;padding:0;color:var(--muted)}
 body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-row{
@@ -18,9 +18,10 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-row:hover{background:var(--hover)}
 .side-row:is(.here,[aria-current=true]){background:var(--selected);font-weight:600}
 .side-row>.icon,.side-row .study-plan-icon .icon{flex:none;width:18px;height:18px;margin:0 2px;color:var(--muted)}
-.side-row>.subject-fig{width:23px;height:23px;margin:0 -3px 0 -2px}
+/* Ícone, figura e letra ocupam a mesma coluna de 22px, com o mesmo centro. */
+.side-row>.subject-fig{width:24px;height:24px;margin:0 -1px}
 .side-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.subject-initial{flex:none;width:18px;font-weight:600;text-align:center;color:var(--muted)}
+.subject-initial{flex:none;width:22px;font-weight:600;text-align:center;color:var(--muted)}
 .study-plan-icon{flex:none;display:inline-flex}
 .side-row .study-plan-now{display:none}
 #palette-field kbd{display:none}
@@ -33,7 +34,7 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-head .side-title{margin:0 0 0 10px}
 #side-sessions{flex:none;display:flex;flex-direction:column}
 .side-gap{flex:1;min-height:var(--space-5)}
-#update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 5px;border-radius:var(--r-round);background:var(--subject)}
+#update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 7px;border-radius:var(--r-round);background:var(--subject)}
 .side-foot{flex:none;display:flex;align-items:center;gap:var(--space-1)}
 .side-foot .side-row{width:auto;flex:1;min-width:0}
 
@@ -80,6 +81,7 @@ body.nav-minimal #pdf-grid{--sheet-gap:1px}
 body.nav-minimal .pdf-divider{background:var(--border)}
 body.nav-minimal .pdf-divider::after{content:"";position:absolute;inset:0 -4px}
 body.nav-minimal #sidebar{padding-top:10px}
+body.nav-minimal #chat .chat-head{padding-top:6px}
 
 /* ---------- larguras ---------- */
 @media (max-width:1180px){:root{--side-w:212px}}
@@ -97,6 +99,8 @@ body.nav-minimal #sidebar{padding-top:10px}
  body>main{grid-template:minmax(0,1.1fr) minmax(0,1fr)/minmax(0,1fr)}
  #references{padding:0 10px 6px}
  body.nav-minimal #references{margin:10px 10px 6px;padding:0}
+ /* O tutor fica embaixo: a barra dele não acompanha a das abas. */
+ body:not(.chat-full) #chat .chat-head{padding-top:0}
  body>main>#divider{display:none}
  body:is(.chat-full,.chat-collapsed)>main{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 }
@@ -107,7 +111,9 @@ body.nav-minimal #sidebar{padding-top:10px}
    botões ficam no fim da barra e o tutor abre espaço para eles. */
 :root{--lights-w:0px}
 body.mac-lights{--lights-w:62px}
-body.mac-lights.nav-minimal #tabs-nav{padding-left:82px}
+/* Em tela cheia os três botões somem, e o espaço deles também. */
+body.mac-lights.tela-cheia:not(.mini-mode){--lights-w:0px}
+body.mac-lights.nav-minimal:not(.tela-cheia) #tabs-nav{padding-left:82px}
 body.mac-lights.nav-minimal.chat-full:not(.mini-mode) .chat-head{padding-left:calc(var(--lights-w) + var(--space-6))}
 body.mac-lights.mini-mode #mini-head{padding-left:calc(var(--lights-w) + var(--space-6))}
 body.custom-titlebar.mini-mode #mini-head,body.custom-titlebar .setup-bar,body.custom-titlebar .chat-head{padding-right:calc(var(--space-2) + var(--titlebar-reserve,138px))}

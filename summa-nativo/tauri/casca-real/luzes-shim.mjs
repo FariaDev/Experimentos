@@ -1,5 +1,6 @@
 // @ts-check
-/* Onde ficam os três botões da janela no macOS (redesenho, fatia 5). */
+/* Os três botões da janela: onde ficam no macOS (redesenho, fatia 5) e o que os
+   do Windows e do Linux mostram conforme o estado dela. */
 
 /**
  * @typedef {{x: number, y: number, passo?: number}} PontoDasLuzes
@@ -12,11 +13,36 @@
  * primeira aba no Minimal. Na lateral de 62px os três só cabem mais juntos.
  * @param {{largura: number, primeiraVez?: boolean, mini?: boolean, minimal?: boolean, tutorInteiro?: boolean}} janela
  * @returns {PontoDasLuzes}
- * @example pontoDasLuzes({largura: 1440}) // {x: 20, y: 26}
+ * @example pontoDasLuzes({largura: 1440}) // {x: 20, y: 27}
  */
 export function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = false, tutorInteiro = false}) {
   if (primeiraVez) return {x: 20, y: 32};
   if (mini) return {x: 14, y: 23};
-  if (minimal) return tutorInteiro ? {x: 16, y: 33} : {x: 24, y: 36};
-  return largura <= 900 ? {x: 4, y: 22, passo: 20} : {x: 20, y: 26};
+  if (minimal) return {x: tutorInteiro ? 16 : 24, y: 36};
+  return largura <= 900 ? {x: 4, y: 27, passo: 20} : {x: 20, y: 27};
+}
+
+const TRACO_MAXIMIZAR = 'M6 6h12v12H6z';
+const TRACO_RESTAURAR = 'M9 9V5h10v10h-4M5 9h10v10H5z';
+
+/**
+ * Pinta o estado da janela: em tela cheia o macOS esconde os três botões dele, e
+ * a classe solta o espaço que os esperava; nos botões próprios, o do meio vira
+ * "Restaurar" com a janela maximizada, e os três se apagam sem o foco.
+ * @param {Document} doc
+ * @param {{maximizada: boolean, telaCheia: boolean, focada: boolean}} estado
+ * @param {{maximizar: string, restaurar: string}} rotulos
+ * @example pintarEstadoDaJanela(document, {maximizada: true, telaCheia: false, focada: true}, rotulos);
+ */
+export function pintarEstadoDaJanela(doc, {maximizada, telaCheia, focada}, rotulos) {
+  doc.body?.classList.toggle('tela-cheia', telaCheia);
+  const caixa = /** @type {HTMLElement|null} */ (doc.querySelector('#summa-caption-controls'));
+  if (!caixa) return;
+  caixa.style.opacity = focada ? '' : '.45';
+  const botao = /** @type {HTMLElement|null} */ (caixa.querySelector('[data-acao=maximizar]'));
+  if (!botao) return;
+  const nome = maximizada ? rotulos.restaurar : rotulos.maximizar;
+  botao.title = nome;
+  botao.setAttribute('aria-label', nome);
+  botao.querySelector('path')?.setAttribute('d', maximizada ? TRACO_RESTAURAR : TRACO_MAXIMIZAR);
 }

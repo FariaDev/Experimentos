@@ -52,7 +52,7 @@
    itens (ícone + respiro), com peso mais leve que o dos menus antigos. */
 #new-session-pop{top:calc(var(--bar) + var(--space-2))}
 #new-session-pop .conv-head{margin:0;padding:var(--space-2) var(--space-2) var(--space-1) calc(var(--space-1) + var(--space-2) + 12px + var(--space-3))}
-#new-session-pop .conv-head strong{font-size:var(--fs-sm);font-weight:500;color:var(--muted)}
+#new-session-pop .conv-head strong{font-size:var(--fs-sm);font-weight:400;color:var(--muted)}
 /* O item usa o corpo de 14px do menu do mock (--text-14 vira --fs-lg); a
    sessão nova e o Mais opções compartilham o mesmo tamanho. */
 .chat-pop button{
