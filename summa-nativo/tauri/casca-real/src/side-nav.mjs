@@ -5,10 +5,12 @@
 import {$, S} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
+import {platformKeyText} from './platform-key-text.mjs';
 import {readNavState, writeNavState} from './side-nav-state.mjs';
 import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
 import {createPeek} from './side-peek.mjs';
+import {initSideScroll, revealCurrent} from './side-scroll.mjs';
 import {effortKeyTarget} from './effort-strip.mjs';
 
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
@@ -57,7 +59,7 @@ function paintMinimalBar() {
   }
   const courses = host.courses();
   const current = courses.find((course) => course?.id === S.currentCourseId);
-  const show = iconButton(state.all ? t('nav.show') : t('nav.peek', {course: String(current?.name || '')}), '');
+  const show = iconButton(state.all ? platformKeyText(t('nav.show')) : t('nav.peek', {course: String(current?.name || '')}), '');
   show.id = 'side-show';
   /* Sem dica: a lateral que aparece embaixo já mostra o que ele faz. */
   show.removeAttribute('title');
@@ -91,6 +93,7 @@ const peek = createPeek({
   show(open) {
     if (open) focusBefore = document.activeElement;
     document.body.classList.toggle('nav-peek', open);
+    if (open) revealCurrent();
   },
   held: () => dragging || !!sideNav().querySelector(':focus-visible,[aria-expanded=true]') || !!document.querySelector('#update-panel:popover-open'),
 });
@@ -135,7 +138,7 @@ function paint() {
   const toggle = $('#side-toggle');
   if (toggle) {
     if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
-    const label = t(isMinimal() ? 'nav.keep' : 'nav.hide');
+    const label = platformKeyText(t(isMinimal() ? 'nav.keep' : 'nav.hide'));
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
   }
@@ -256,6 +259,7 @@ export function initSideNav(actions) {
     if (path && path !== S.currentSession) void host.openSession(path);
   });
   wirePeek();
+  initSideScroll();
   window.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key !== '.') return;
     if (document.querySelector('dialog[open]')) return;

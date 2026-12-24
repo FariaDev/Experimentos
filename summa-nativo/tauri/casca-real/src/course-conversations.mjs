@@ -1,5 +1,6 @@
 // @ts-check
 import * as queue from './queue/queue.mjs';
+import {readableMath} from './readable-math.mjs';
 import {$,S,toast,toastFailure,connectionState,layoutSnapshot,fillSessions,sessionNameParts,applyStudy,connect,invalidateConnect,loadCourse} from './state.mjs';
 import {setLegacySession,visibleEngines} from './visible-engines-ui.mjs';
 import {resetAttachments,restoreAttachments,showHistory} from './chat/chat.mjs';
@@ -163,7 +164,7 @@ async function renderConversations(){
   const name=sessionNameParts({label:String(item.title||item.label||'')});
   /* O preview guardado é a mensagem enviada ao motor (com `[Contexto da
      Mesa]`); a lista mostra a fala do aluno (#165). */
-  const entry={...item,id:String(item.id||item.path||''),title:name.name,named:name.subject||!name.when,preview:displayUserText(String(item.preview||'')),engine:item.engine||S.engine,at:Number(item.at||item.started||0)};
+  const entry={...item,id:String(item.id||item.path||''),title:name.name,named:name.subject||!name.when,preview:readableMath(displayUserText(String(item.preview||''))),engine:item.engine||S.engine,at:Number(item.at||item.started||0)};
   const button=document.createElement('button');
   button.type='button';button.className='conv-row'+(entry.id===S.currentSession?' current':'');
   button.dataset.id=entry.id;
@@ -194,7 +195,7 @@ async function renderConversations(){
    const preview=document.createElement('span');preview.className='conv-preview';preview.textContent=previewText;preview.dataset.text=previewText;
    button.append(preview);
   }
-  button.dataset.search=[entry.title,previewText,meta.textContent].join(' ');
+  button.dataset.search=[entry.title,String(item.title||''),previewText,meta.textContent].join(' ');
   button.addEventListener('click',async()=>{closeTutorPops({restoreFocus:true});await openConversation(entry.id);});
   list.append(button);
  }

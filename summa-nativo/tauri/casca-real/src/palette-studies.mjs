@@ -4,6 +4,7 @@
    uma matéria só quando ela pede, porque ler PDF demora. Quem lê e autoriza é o
    host (`studySearch`); aqui só entram a espera, a ordem das respostas e as
    linhas. */
+import {readableMath} from './readable-math.mjs';
 import searchCore from './generated/studysearch.core.js';
 import {currentLanguage, t, text} from './ui-text.mjs';
 import {displayCourseName} from './study/free-names.mjs';
@@ -58,7 +59,7 @@ export function hitRow(hit, currentCourseId) {
     hit.page ? t('palette.page', {page: hit.page}) : '',
     hit.source === 'pdf' || material ? '' : dayOf(hit.when),
   ];
-  const label = pdfLabel(material ? hit.snippet : hit.source === 'pdf' || hit.source === 'nota' ? hit.fileName || hit.title : hit.title || hit.fileName) || fallback;
+  const label = pdfLabel(material ? hit.snippet : hit.source === 'pdf' || hit.source === 'nota' ? hit.fileName || hit.title : readableMath(hit.title || '') || hit.fileName) || fallback;
   /* Achado pelo título: o trecho seria o próprio título de novo. */
   const sub = material || foldSearch(hit.snippet) === foldSearch(label) ? '' : String(hit.snippet || '');
   return {

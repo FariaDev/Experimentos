@@ -1,5 +1,6 @@
 // @ts-check
 import {$,S,toast,toastFailure,activity,applyChatScroll,revealInChat,distanceFromEnd,messageScroller,refs,save,layoutSnapshot,setBusy,connect,cancelConnect,supportsCapability,syncChatScrollMode,paintComposerSend} from '../state.mjs';
+import {platformKeyText} from '../platform-key-text.mjs';
 import {t as uiT,text as uiText,tutorText} from '../ui-text.mjs';
 import {message as uiMessage} from '../i18n.mjs';
 import {createWorkLogView} from '../worklog/worklog-view.mjs';
@@ -292,7 +293,7 @@ export async function send(text,images,options={}){
     é recusado: quem enfileira é o `queue.mjs`/o `#prompt` do main — a Mesa
     nunca finge interromper e reenviar. */
  const steer=options.steer===true&&supportsCapability('steer');
- if(options.steer===true&&!steer&&S.busy){toast(uiMessage('send.noSteer'));return false;}
+ if(options.steer===true&&!steer&&S.busy){toast(platformKeyText(uiT('send.noSteer')));return false;}
  if(S.busy&&!steer)return false;
  const fromComposer=images===undefined;
  const pending=fromComposer?S.attachments.slice():images;

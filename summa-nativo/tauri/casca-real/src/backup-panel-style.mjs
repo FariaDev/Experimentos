@@ -14,6 +14,8 @@ export const BACKUP_PANEL_CSS = `
 .mesa-bkp .mesa-bkp-head{display:flex;align-items:center;gap:var(--space-4,10px);padding:18px 28px;border-bottom:1px solid var(--border,#dadada);flex-shrink:0}
 .mesa-bkp .mesa-bkp-head h2{margin:0;font-size:var(--fs-2xl,20px);font-weight:600;color:var(--fg-strong,#181818);flex:1}
 .mesa-bkp .mesa-bkp-body{display:flex;gap:var(--space-6,16px);min-height:0;padding:20px 28px 24px;overflow:auto}
+/* O miolo ocupa a largura toda; sem isso ela seguia o texto mais comprido. */
+.mesa-bkp .mesa-bkp-content{flex:1;min-width:0;display:flex}
 /* Cada porta das Configurações abre a sua parte: o painel não troca de seção. */
 .mesa-bkp .mesa-bkp-nav{display:none}
 .mesa-bkp .mesa-bkp-sec{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-5,12px)}

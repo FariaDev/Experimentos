@@ -73,7 +73,7 @@
 /* ---------- a janela solta: barra de 46px, conversa e caixa ---------- */
 body.sidechat-window #sidechat{--sidechat-col:760px;background:var(--side)}
 body.sidechat-window .sidechat-head{position:static;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:2px;height:46px;padding:0 var(--space-3) 0 var(--space-5);user-select:none}
-body.sidechat-window.mac-lights .sidechat-head{padding-left:82px}
+body.sidechat-window.mac-lights:not(.tela-cheia) .sidechat-head{padding-left:82px}
 body.sidechat-window .sidechat-head-title{display:block;flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-lg);font-weight:600;color:var(--fg)}
 body.sidechat-window .sidechat-head-actions{margin:0;gap:2px}
 body.sidechat-window .sidechat-head :is(#sidechat-always-on-top,#sidechat-return){display:inline-flex}

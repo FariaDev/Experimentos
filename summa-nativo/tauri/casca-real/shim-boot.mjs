@@ -121,7 +121,7 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
    shim só recorta keydown/keyup/clique; quem decide/aplica é o Rust,
    casca_menu_alt e a máquina AltMenu). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
-import {pontoDasLuzes} from './luzes-shim.mjs';
+import {pintarEstadoDaJanela, pontoDasLuzes} from './luzes-shim.mjs';
 /* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
@@ -264,8 +264,8 @@ function plataformaAtual() {
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
-/* O CSS precisa saber só do Linux: ali o papel escuro do PDF não mistura. */
-if (typeof document !== 'undefined' && plataformaAtual() === 'linux') document.documentElement?.setAttribute?.('data-platform', 'linux');
+/* Para o CSS: no Linux o papel escuro do PDF não mistura; no Windows a barra de rolagem tem setas. */
+if (typeof document !== 'undefined' && ['linux', 'win32'].includes(plataformaAtual())) document.documentElement?.setAttribute?.('data-platform', plataformaAtual());
 
 /* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
 const ponteMedicao = criarPonteDeMedicao(invoke);
@@ -10732,13 +10732,34 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
   if (fallback && document.querySelector('#app-menu-button') !== fallback) fallback.remove();
   const caixa = document.querySelector('#summa-caption-controls');
   if (!caixa) return;
-  /* Os botões vão até o alto da janela; só o desenho desce, para o meio da faixa. */
+  /* Os botões vão até o alto da janela; o desenho e o fundo dele descem juntos, para o meio da faixa. */
   caixa.style.height = `${overlayCaptionAtual.top + overlayCaptionAtual.height}px`;
   caixa.querySelectorAll('button').forEach((/** @type {any} */ botao) => {
     botao.style.color = overlayCaptionAtual.symbolColor;
     botao.style.boxSizing = 'border-box';
     botao.style.paddingTop = `${overlayCaptionAtual.top}px`;
   });
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+
+/* O Rust avisa quando a janela maximiza, entra em tela cheia ou troca de foco. A
+   primeira resposta diz também o nome desta janela: a escuta recebe os avisos das
+   duas. No fim de um redimensionamento o estado é lido de novo, porque há sistema
+   que muda o tamanho antes de marcar a janela como maximizada. */
+let estadoDaJanela = {janela: '', maximizada: false, telaCheia: false, focada: true};
+function receberEstadoDaJanela(/** @type {any} */ estado) {
+  if (!estado || (estadoDaJanela.janela && estado.janela !== estadoDaJanela.janela)) return;
+  estadoDaJanela = estado;
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+function seguirEstadoDaJanela() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const ler = () => void invoke('casca_janela_estado').then(receberEstadoDaJanela).catch(() => {});
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let espera;
+  escutarEventoTauri('casca-janela-estado', (carga) => { if (estadoDaJanela.janela) receberEstadoDaJanela(carga); });
+  window.addEventListener?.('resize', () => { clearTimeout(espera); espera = setTimeout(ler, 200); });
+  ler();
 }
 
 /** Rótulos acessíveis da barra própria no idioma da UI (B.11 fatia 16):
@@ -10748,8 +10769,8 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
 function rotulosBarraPropria() {
   const en = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
   return en
-    ? {minimizar: 'Minimize', maximizar: 'Maximize or restore', fechar: 'Close', menu: 'Menu'}
-    : {minimizar: 'Minimizar', maximizar: 'Maximizar ou restaurar', fechar: 'Fechar', menu: 'Menu'};
+    ? {minimizar: 'Minimize', maximizar: 'Maximize', restaurar: 'Restore', fechar: 'Close', menu: 'Menu'}
+    : {minimizar: 'Minimizar', maximizar: 'Maximizar', restaurar: 'Restaurar', fechar: 'Fechar', menu: 'Menu'};
 }
 
 function garantirBotaoMenuBarra() {
@@ -10846,12 +10867,13 @@ function instalarBotoesCaption() {
   for (const {acao, traco, titulo} of botoes) {
     const botao = document.createElement('button');
     botao.type = 'button';
+    botao.setAttribute('data-acao', acao);
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
-    botao.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
-    botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;border:0;background:transparent;`
+    botao.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
+    botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;padding:0;border:0;background:transparent;background-clip:content-box;`
       + 'display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;'
-      + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;padding:0;' : '');
+      + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;' : '');
     botao.addEventListener('click', () => {
       void invoke('casca_janela_controle', {acao}).catch(() => {});
     });
@@ -10932,6 +10954,7 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
   } catch { /* a barra é decorativa: o SO segue mandando */ }
 }
 
+seguirEstadoDaJanela();
 void invoke('casca_barra_modo').then((/** @type {any} */ modo) => {
   if (modo === 'overlay' || modo === 'system') {
     deskReal.titleBarMode = modo;

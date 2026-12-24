@@ -37,6 +37,7 @@
 
 import {t, text, formatDate, LANGUAGE_EVENT} from './ui-text.mjs';
 import {ensureStyles} from './backup-panel-style.mjs';
+import {icon} from '../icons.mjs';
 export {ensureStyles};
 import {displayCourseName} from './study/free-names.mjs';
 
@@ -306,7 +307,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
     <form method="dialog" data-bkp-form>
       <div class="mesa-bkp-head">
         <h2 id="mesa-bkp-titulo"></h2>
-        <button type="button" class="icon-btn dialog-close" data-bkp-act="fechar">×</button>
+        <button type="button" class="icon-btn dialog-close" data-bkp-act="fechar">${icon('close')}</button>
       </div>
       <div class="mesa-bkp-body">
         <nav class="mesa-bkp-nav"></nav>

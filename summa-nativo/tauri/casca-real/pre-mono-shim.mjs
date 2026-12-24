@@ -329,6 +329,8 @@ function instalarObservadorTamanhoPre(documento, plataforma, registrarReal) {
   };
   const observador = new Observador(() => { void recalcular(); });
   observador.observe(raiz, {attributes: true, attributeFilter: ['data-reading-size', 'data-code-size']});
+  /* O tutor em tela cheia tem outro tamanho de letra. */
+  janela?.addEventListener?.('desk-chat-full-changed', () => { void recalcular(); });
 }
 
 /**

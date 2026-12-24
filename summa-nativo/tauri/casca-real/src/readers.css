@@ -78,12 +78,22 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 /* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
    a página e os menus descem junto. */
 @container leitor (max-width:240px){
- #pdf-grid:not(.single) .pdf-title{height:68px;flex-wrap:wrap;justify-content:flex-end}
- #pdf-grid:not(.single) .pdf-name{flex:0 1 auto;max-width:100%}
- #pdf-grid:not(.single) .pdf-title::before{content:"";order:1;flex:0 0 100%}
- #pdf-grid:not(.single) .pdf-title>:not(.pdf-name){order:2}
+ #pdf-grid:not(.single) .pdf-title{height:68px;padding-top:34px;justify-content:flex-end}
+ #pdf-grid:not(.single) .pdf-name{position:absolute;top:2px;left:2px;max-width:calc(100% - 4px)}
+ #pdf-grid:not(.single) .pdf-title .icon-btn{width:28px}
+ #pdf-grid:not(.single) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+ .pdf-panel>.pdf-find{height:68px;flex-wrap:wrap;justify-content:flex-end}
+ .pdf-find .find-field{flex:1 0 100%;margin-right:0}
  #pdf-grid:not(.single) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
  #pdf-grid:not(.single) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
+}
+/* Mais estreita ainda, buscar e marcas passam para dentro do "…". */
+.pdf-more-pop .narrow-only{display:none}
+@container leitor (max-width:200px){
+ .pdf-title :is(.find-toggle,.marks){display:none}
+ .pdf-more-pop button.narrow-only{display:flex}
+ .pdf-more-pop.chat-pop button{height:auto;min-height:var(--ctl);padding-block:5px;text-align:left}
+ .pdf-more-pop.chat-pop button span{white-space:normal}
 }
 
 .pdf-find{gap:2px}
@@ -97,7 +107,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
 .pdf-pop.chat-pop{top:48px;right:8px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
 .pdf-more-pop.chat-pop{width:276px}
-.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:180px}
+.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:min(180px,calc(100% - 18px))}
 .pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdf-pop hr{flex:none;width:auto;height:1px;margin:5px 8px;border:0;background:var(--border)}
 .pdf-pop.chat-pop .icon-btn{width:32px;height:32px;padding:0;justify-content:center}
@@ -145,6 +155,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
 .pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
+/* Em meio pixel, na tela de escala 1, uma das folhas perde a borda: a fixada fica com
+   pixels inteiros e a outra, com o resto. Sem `round()` vale a regra de cima. */
+@supports (width:round(down,1.5px,1px)){
+ .pdf-panel.pinned{flex-basis:round(down,clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px))),1px)}
+}
 #sidebar{position:relative}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
    painel é `tabindex="0"` e estava sem indicador (WCAG 2.4.7). O contorno
@@ -255,7 +270,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
  min-height:clamp(120px,34cqw,210px);padding:clamp(14px,4.2cqw,22px) var(--space-5);text-align:center;
  border:1px dashed var(--sheet-line);border-radius:var(--r-sm);color:var(--sheet-soft);
 }
-.reader-sheet .sheet-drop strong{font-family:var(--font-sans);font-size:var(--reading-size);font-weight:500;color:var(--sheet-ink)}
+.reader-sheet .sheet-drop strong{font-family:var(--font-sans);font-size:var(--reading-size);font-weight:600;color:var(--sheet-ink)}
 .reader-sheet .sheet-drop small{font-size:var(--fs-sm)}
 .reader-sheet .sheet-drop-icon{display:inline-flex;color:var(--sheet-soft)}
 .reader-sheet .sheet-drop-icon .icon{width:22px;height:22px}
@@ -269,17 +284,12 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
    dela. Cada faixa (cabeçalho, busca, estado, atividade, avisos, composer e
    calculadora) mantém a coluna central de `--reading-column` com `max-width` +
    `margin-inline:auto`, e cada filho direto do scroller usa a mesma coluna. O
-   padrão de 720px mora em `--reading-column` (style.css); #106 permite
+   tamanho dela mora em `--reading-column` (style.css); #106 permite
    estreitar ou alargar a leitura. O modo é global e só da execução aberta:
    nada aqui depende da aba. */
 body.chat-full main{grid-template-columns:minmax(0,1fr)}
 body.chat-full #references,body.chat-full #divider{display:none}
 body.chat-full #chat{width:100%;max-width:none;margin:0}
-/* "Larga" na tela inteira (#206): sem os leitores dividindo a janela, a coluna
-   ganha 1100px. Fora do modo ela continua nos 880px de `style.css`, porque a
-   área de apoio ocupa o resto. O valor desce por herança de `body` para as
-   faixas e para os filhos do scroller, que leem `--reading-column`. */
-:root[data-reading-width=wide] body.chat-full{--reading-column:1100px}
 /* A calha nos dois lados deixa a coluna de leitura centrada na janela mesmo
    com a barra de rolagem clássica à direita: sem a calha esquerda, o desconto
    da barra empurrava a bolha ~15px para a esquerda (#192). */
@@ -288,10 +298,20 @@ body.chat-full :is(.chat-top,#chat-find,#tutor-state,#activity,#free-limit-note,
  width:100%;max-width:calc(var(--reading-column) + 2 * var(--space-5));margin-inline:auto;
 }
 body.chat-full #messages>*{max-width:var(--reading-column);margin-inline:auto}
+/* A caixa de mensagem tem as bordas na mesma linha do texto (14px é o recuo dela). */
+body.chat-full:not(.mini-mode) #composer{max-width:calc(var(--reading-column) + 28px)}
+/* A mensagem ocupa a janela e é o recuo que faz a coluna: assim o bloco que não cabe
+   nela (fórmula, tabela, código, gráfico, quadro) avança para a direita, até
+   `--wide`, sem sair da borda esquerda do texto nem ser cortado. */
+body.chat-full:not(.mini-mode) #messages{--wide:max(0px,(100vw - var(--side-w) - var(--reading-column)) / 2 - 36px)}
+body.chat-full:not(.mini-mode) #messages>.message{box-sizing:border-box;max-width:none;padding-inline:max(0px,(100% - var(--reading-column)) / 2)}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) :is(.katex-display,.codeblock){width:fit-content;min-width:100%;max-width:calc(100% + var(--wide))}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) table{width:max-content;max-width:calc(100% + var(--wide))}
+body.chat-full:not(.mini-mode) #messages .message:not(.user) :is(.plot-figure,.activity-slot){width:max(100%,min(720px,100% + var(--wide)))}
 /* Só há uma coluna: o contorno de "painel ativo" desenharia a janela inteira. */
 /* Com o tutor recolhido sobra a coluna da calculadora: o botão de reabrir
    mora no pé dela, onde o tutor volta, sem cobrir barra nenhuma. */
 /* Mesa afinada (carbon-r3, A): o cabeçalho do leitor lê como "rótulo e
    arquivo" num bloco só. O arquivo pesa mais que o rótulo, e o número da página
    fica numa pastilha, para se ler como o campo que ele vira no clique. */
-.pdf-panel>.pdf-title .pdf-select{font-weight:500}
+.pdf-panel>.pdf-title .pdf-select{font-weight:600}

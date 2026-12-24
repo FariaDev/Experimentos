@@ -9,7 +9,8 @@
 
 /* ---------- lateral ---------- */
 
-.settings-nav{flex:none;width:196px;height:100%;overflow:auto;padding:26px 0 20px 14px;display:flex;flex-direction:column;gap:var(--space-4)}
+/* Os 4px à direita são do anel de foco, que a rolagem cortava. */
+.settings-nav{flex:none;width:200px;height:100%;overflow:auto;padding:26px 4px 20px 14px;display:flex;flex-direction:column;gap:var(--space-4)}
 .settings-search{position:relative;display:block;margin:0}
 .settings-search .icon{position:absolute;left:11px;top:50%;width:16px;height:16px;color:var(--muted);transform:translateY(-50%);pointer-events:none}
 .folha-guia .settings-search input{width:100%;height:36px;padding:0 var(--space-3) 0 34px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-lg)}
@@ -25,7 +26,7 @@
 
 /* ---------- corpo ---------- */
 
-.folha-guia .settings-body{flex:1;min-width:0;height:100%;max-height:none;overflow:auto;padding:30px 32px 56px;border:0;background:none}
+.folha-guia .settings-body{flex:1;min-width:0;height:100%;max-height:none;overflow:auto;padding:30px 32px 56px 28px;border:0;background:none}
 .settings-body>*{max-width:556px}
 .settings-body h3{margin:0 0 22px;font-size:var(--fs-3xl);font-weight:600;line-height:1.3;letter-spacing:0;text-transform:none;color:var(--fg-strong)}
 .settings-body h3:focus{outline:none}
@@ -119,9 +120,11 @@
 .set-cards .a{fill:var(--raised)}.set-cards .f{fill:var(--selected)}.set-cards .b{fill:var(--fg)}.set-cards .c{fill:var(--muted)}
 .set-cards .k1{fill:var(--sub-calc)}.set-cards .k2{fill:var(--sub-fis)}.set-cards .k3{fill:var(--sub-alg)}
 .set-pills{display:flex;flex-wrap:wrap;gap:var(--space-3)}
-.settings-body .set-pills button{height:38px;padding:0 var(--space-6);border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-xl);font-weight:400}
-.settings-body .set-pills button:hover{background:var(--selected)}
-.settings-body .set-pills button[aria-pressed=true]{background:var(--fg);color:var(--surface);font-weight:600}
+/* Ligada tem fundo e a marca; desligada, só o contorno. */
+.settings-body .set-pills button{height:38px;padding:0 var(--space-6);border:1px solid var(--border-strong);border-radius:var(--r-round);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);font-weight:400}
+.settings-body .set-pills button:hover{background:var(--hover)}
+.settings-body .set-pills button[aria-pressed=true]{border-color:transparent;background:var(--selected);font-weight:600}
+.settings-body .set-pills button[aria-pressed=true]::before{content:"";flex:none;width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
 
 /* ---------- Matérias ---------- */
 
@@ -177,7 +180,8 @@
 .settings-body .cfg-opencode-providers .op-title{display:none}
 .cfg-free-models .set-row{border-top:0}
 .set-field{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-4)}
-.settings-body .set-field input{flex:1;width:auto;min-width:0}
+.settings-body .set-field input{flex:1;width:auto;min-width:0;height:38px}
+.settings-body .set-field .set-btn{height:38px}
 
 /* ---------- Sobre ---------- */
 

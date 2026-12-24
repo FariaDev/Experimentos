@@ -45,7 +45,7 @@ import {localizeFreeCourse} from './study/free-names.mjs';
 import {initTutorHeader,closeTutorPops,syncTutorMenus} from './tutor/tutor-header.mjs';
 import {initPhonePhoto,closePhonePop} from './phone/phone-photo.mjs';
 import {preparePlanStats} from './study/study-plan-view.mjs';
-import {initChatFull,setChatFull,isChatFull,toggleChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
+import {keepReadingPlace} from './chat/chat-scroll-view.mjs';import {initChatFull,setChatFull,isChatFull,toggleChatFull} from './chat/chat-full.mjs';import {initMiniMode,isMiniMode,toggleMiniMode} from './mini-mode.mjs';import {attachTutorNotebook,setTutorNotebookThumb} from './tutor/tutor-notebooks.mjs';
 import {clearEndDay,renderAboutLead,renderEndDay} from './dialogs.mjs';
 import * as slash from './composer/slash.mjs';
 import * as mentions from './composer/mentions.mjs';
@@ -155,7 +155,7 @@ const syncDividers=()=>{
  const chat=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));
  if(Number.isFinite(chat))$('#divider')?.setAttribute('aria-valuenow',String(chat));
 };
-bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,innerWidth-e.clientX))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
+bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.round(Math.max(310,Math.min(650,innerWidth-e.clientX)))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
 let replying=false,chatCollapsed=false,lastChatToggle=0;
@@ -171,7 +171,7 @@ function setChatCollapsed(value){
 }
 function toggleChat(){const now=Date.now();if(now-lastChatToggle<150)return;lastChatToggle=now;setChatCollapsed(!chatCollapsed);}
 /* #98: estado global da execução, sem persistir; a tecla mora no módulo. */
-initChatFull({expandTutor:()=>setChatCollapsed(false)});
+initChatFull({expandTutor:()=>setChatCollapsed(false),keepPlace:keepReadingPlace});
 initMiniMode({expandTutor:()=>{closeLivrosTab();setChatCollapsed(false);},prepare:()=>{closeTutorPops();closeConferirNote();closePhonePop();},onError:toastFailure});
 function visiblePdfPanels(){return S.panels.filter(p=>p.el.getClientRects().length>0&&getComputedStyle(p.el).visibility!=='hidden');}
 function focusPdfFind(){const v=visiblePdfPanels();(v.find(p=>p.el.contains(document.activeElement))||v.find(p=>p.doc)||v[0])?.setFind(true);}
@@ -636,7 +636,7 @@ function paletteAvailableActions(){
  for(const session of S.sessions){
   if(!session.path||session.path===S.currentSession)continue;
   const title=sessionNameOf(session);
-  actions.push({id:`session-${session.path}`,label:title,recent:recent++<3,section:'sessions',search:`${title} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
+  actions.push({id:`session-${session.path}`,label:title,recent:recent++<3,section:'sessions',search:`${title} ${session.label||''} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
  }
  return actions;
 }

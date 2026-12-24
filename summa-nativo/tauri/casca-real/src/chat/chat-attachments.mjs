@@ -221,7 +221,8 @@ function placeAttachMenu(){
  if(!host)return;
  const box=host.getBoundingClientRect(),at=button.getBoundingClientRect();
  pop.style.bottom=`${Math.round(box.bottom-at.top+4)}px`;
- pop.style.left=`${Math.max(8,Math.round(at.left-box.left))}px`;
+ /* A borda é a da caixa de mensagem, não a do clipe. */
+ pop.style.left=`${Math.max(8,Math.round((button.closest('#composer-box')??button).getBoundingClientRect().left-box.left))}px`;
 }
 /** @param {{restoreFocus?: boolean}} [options] */
 function closeAttachMenu({restoreFocus=false}={}){

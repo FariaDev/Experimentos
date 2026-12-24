@@ -26,7 +26,7 @@
  --mono:var(--mesa-chart-1,var(--accent-text));
  display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;border-radius:var(--r-xs);
  background:color-mix(in oklab,var(--mono) 16%,transparent);color:var(--mono);
- font-size:var(--fs-2xs);font-weight:700;line-height:1;letter-spacing:-.02em;
+ font-size:var(--fs-2xs);font-weight:600;line-height:1;letter-spacing:-.02em;
 }
 .provider-mono[data-slot="2"]{--mono:var(--mesa-chart-2,var(--accent-text))}
 .provider-mono[data-slot="3"]{--mono:var(--mesa-chart-3,var(--accent-text))}
@@ -49,7 +49,8 @@
 .model-empty{order:2;margin:0;padding:10px 12px;font-size:var(--fs-md);color:var(--muted);overflow-wrap:anywhere}
 .model-empty[hidden],.model-connect[hidden]{display:none}
 .model-empty-text{margin-right:var(--space-1)}
-button.model-connect.model-connect{width:auto;height:auto;padding:0;border:0;background:transparent;box-shadow:none;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer}
+/* A área clicável tem 24px; a margem devolve o que o recuo somaria ao texto. */
+button.model-connect.model-connect{width:auto;height:auto;min-height:24px;margin-block:-3px;padding:3px 0;border:0;background:transparent;box-shadow:none;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer}
 .model-group-title{padding:10px 12px 4px;font-size:var(--fs-sm);color:var(--muted)}
 .model-section-title{padding:8px 12px 2px;font-size:var(--fs-sm);font-weight:600;color:var(--fg)}
 /* 48px por linha: são centenas, e as fora da vista não entram no layout

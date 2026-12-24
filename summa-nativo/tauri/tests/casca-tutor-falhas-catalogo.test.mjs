@@ -47,7 +47,7 @@ test('falhas: frases antigas são marcadas do catálogo fiel e traduzem em pt-BR
     [MSG_MODELO_INDISPONIVEL, 'Modelo indisponível.', 'Model unavailable.'],
     [MSG_MODELO_TROCADO, 'Modelo indisponível; troquei para o padrão. Envie de novo.', 'Model unavailable; I switched to the default. Send again.'],
     [MSG_MODELO_ESCOLHA, 'Modelo indisponível; escolha outro.', 'Model unavailable; choose another.'],
-    [MSG_COMPACTACAO_FALHOU, 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.', 'OpenCode could not compact the context. Start a new session to continue.'],
+    [MSG_COMPACTACAO_FALHOU, 'O OpenCode não conseguiu compactar o contexto. Abra uma nova sessão para continuar.', 'OpenCode could not compact the context. Start a new session to continue.'],
     [MSG_COMPACTADA, 'A sessão foi resumida para caber no contexto.', 'The session was summarized to fit the context.'],
   ];
   for (const [mensagem, pt, en] of casos) {

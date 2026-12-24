@@ -6,13 +6,13 @@
 /* Sessões da matéria: o menu preso ao título. A busca em cima, uma linha por
    sessão e "Organizar sessões…" no pé. */
 #conversations-pop{
- position:absolute;z-index:12;top:42px;left:10px;display:flex;flex-direction:column;
+ position:absolute;z-index:12;top:42px;left:6px;display:flex;flex-direction:column;
  width:min(320px,calc(100% - 20px));max-height:min(460px,70vh);overflow:hidden;padding:6px;
 }
 #conversations-pop[hidden]{display:none}
 .conv-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-1)}
 .conv-head strong{font-size:var(--fs-sm)}
-.conv-search{flex:none;height:36px;margin:0 0 var(--space-1);padding:0 12px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-lg)}
+.conv-search{flex:none;height:36px;margin:0 0 var(--space-1);padding:0 9px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-lg)}
 .conv-search::placeholder{color:var(--muted)}
 .conv-search:focus-visible{outline:none;border-color:var(--ring)}
 .conv-search::-webkit-search-cancel-button{display:none}
@@ -35,7 +35,7 @@
 /* A prévia só aparece na busca: é ela que explica por que a sessão bateu. */
 #conv-search:placeholder-shown~#conv-list .conv-preview{display:none}
 .conv-preview{grid-column:1 / -1;font-size:var(--fs-sm);color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow-wrap:anywhere}
-.conv-row mark{background:transparent;color:var(--fg-strong);font-weight:700;text-decoration:underline;text-decoration-color:var(--subject);text-underline-offset:2px}
+.conv-row mark{background:transparent;color:var(--fg-strong);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-underline-offset:2px}
 .conv-empty{margin:var(--space-3);font-size:var(--fs-sm);color:var(--faint)}
 .conv-foot{margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
 .conv-library{display:flex;align-items:center;justify-content:flex-start;width:100%;height:36px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400}

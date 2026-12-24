@@ -318,7 +318,7 @@ test('win32 overlay: continua 138px (3×46) e não sobrescreve windowControlsOve
     'position:fixed;top:0;right:0;display:flex;z-index:9999;-webkit-app-region:no-drag;',
     'o container do Windows fica byte a byte como estava',
   );
-  const cssBotaoWindows = 'width:46px;height:100%;border:0;background:transparent;display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;';
+  const cssBotaoWindows = 'width:46px;height:100%;padding:0;border:0;background:transparent;background-clip:content-box;display:grid;place-items:center;border-radius:0;box-shadow:none;cursor:pointer;-webkit-app-region:no-drag;';
   assert.deepEqual(cena.caixa.children.map((botao) => botao.style.cssText), [cssBotaoWindows, cssBotaoWindows, cssBotaoWindows]);
   assert.equal(cena.propriedades.get('--titlebar-reserve'), '138px');
   assert.equal(Object.prototype.hasOwnProperty.call(cena.navigator, 'windowControlsOverlay'), false, 'sem overlay artificial no Windows');

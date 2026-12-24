@@ -1,4 +1,5 @@
 // @ts-check
+import {platformKeyText} from '../platform-key-text.mjs';
 import {t} from '../ui-text.mjs';
 import {ajustarBlocos,linhaDoCorte} from './blocos-ajustes.mjs';
 
@@ -36,7 +37,7 @@ export function montarInspetor({pagina,base,folha,salvar}){
 
  function atualizar(){
   const n=escolhidos.size;
-  selecao.textContent=n>1?t('livros.blocos.varios',{count:n}):n?t('livros.blocos.um'):t('livros.blocos.ajuda');
+  selecao.textContent=n>1?t('livros.blocos.varios',{count:n}):n?t('livros.blocos.um'):platformKeyText(t('livros.blocos.ajuda'));
   juntar.hidden=n<2;juntar.disabled=new Set([...escolhidos].map(i=>blocos[i].passo)).size<2;
   separar.hidden=n!==1;separar.disabled=linha===undefined;
   tirar.hidden=n===0;desfazer.disabled=!historico.length;
