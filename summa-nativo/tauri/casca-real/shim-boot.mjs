@@ -5256,6 +5256,8 @@ const deskReal = {
     registrarReal('pdfPageLabelsSave', pedido.path);
     return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
   },
+  /* ⌘⇧T pula a aba cujo arquivo sumiu. */
+  pdfExists: (/** @type {string} */ caminho) => painelPdfExiste(caminho),
   courseLibrary: async () => {
     /* Na Livre o host fiel devolve biblioteca vazia e nada concede
        (`course-library` do pdf-host: curso livre ou sem curso). */

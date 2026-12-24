@@ -301,6 +301,10 @@
   "Citação só de página que existe": [
    "chat/chat-refs.mjs",
    "chat/ref-find.mjs"
+  ],
+  "Abas: reabrir, atalhos à vista e arrastar": [
+   "closed-tabs.mjs",
+   "generated/closedtabs.core.js"
   ]
  }
 }

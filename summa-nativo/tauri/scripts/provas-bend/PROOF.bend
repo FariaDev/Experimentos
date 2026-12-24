@@ -78,6 +78,7 @@ import ./proofs/quizcard.bend as QuizCard
 import ./proofs/studystats.bend as StudyStats
 import ./proofs/reviewschedule.bend as ReviewSchedule
 import ./proofs/errorkind.bend as ErrorKind
+import ./proofs/closedtabs.bend as ClosedTabs
 import ./proofs/passivity.bend as Passivity
 import ./proofs/guideview.bend as GuideView
 import ./proofs/activityview.bend as ActivityView

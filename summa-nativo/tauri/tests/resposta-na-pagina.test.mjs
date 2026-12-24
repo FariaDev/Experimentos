@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {blankRow, foldShift, lineRects} from '../casca-real/src/pdf/page-fold.mjs';
 import {inlinePrompt} from '../casca-real/src/pdf/pdf-quote.mjs';
 import {popPlace} from '../casca-real/src/tutor/pop-space.mjs';
-import {overflowTabs, rememberClosed} from '../casca-real/src/tabs-model.mjs';
+import {overflowTabs} from '../casca-real/src/tabs-model.mjs';
 
 /** Uma faixa de pixels em que cada letra é uma linha: `x` com tinta, `.` em branco. */
 const faixa = (/** @type {string} */ linhas) => new Uint8ClampedArray([...linhas].flatMap((linha) => Array.from({length: 4}, (_, i) => (linha === 'x' && i === 2 ? [0, 0, 0, 255] : [255, 255, 255, 255])).flat()));
@@ -39,13 +39,6 @@ test('em janela pequena o menu cabe inteiro na janela', () => {
   assert.deepEqual(popPlace({left: 74, bottom: 350, width: 262}, {width: 480, height: 433}), {left: 74, bottom: 83, width: 262, maxHeight: 342});
   assert.equal(popPlace({left: 300, bottom: 350, width: 330}, {width: 480, height: 433}).left, 142);
   assert.equal(popPlace({left: 0, bottom: 350, width: 600}, {width: 480, height: 433}).width, 464);
-});
-
-test('reabrir segue a ordem em que as abas fecharam, sem repetir', () => {
-  const pilha = ['a', 'b', 'a'].reduce((lista, id, at) => rememberClosed(lista, {id, at}), /** @type {{id: string, at: number}[]} */ ([]));
-  assert.deepEqual(pilha, [{id: 'b', at: 1}, {id: 'a', at: 2}]);
-  const muitas = Array.from({length: 30}, (_, at) => ({id: String(at), at})).reduce(rememberClosed, /** @type {{id: string, at: number}[]} */ ([]));
-  assert.deepEqual([muitas.length, muitas[0].id], [20, '10']);
 });
 
 test('a ferramenta aberta guarda o nome inteiro ao encolher as abas', () => {

@@ -15,9 +15,10 @@ import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {rememberPdfReader} from './pdf/pdf-zoom.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, rememberClosed, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
+import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, roomForTwo, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
+import {forgetClosedTab, nextClosedTab, rememberClosedTab, reopenSlot} from './closed-tabs.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
@@ -35,8 +36,8 @@ let free = null;
 /** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
 const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
 let painted = '';
-/** As abas fechadas nesta matéria, a última no fim. @type {{id: string, at: number}[]} */
-let closed = [];
+/** As reaberturas em fila: ⌘⇧T repetido não embaralha as posições. */
+let reopening = Promise.resolve(false);
 /** @type {ReturnType<typeof createMaterialPicker>} */
 let picker = null;
 
@@ -66,7 +67,6 @@ export function activeTab() {
  * @example beginTabs(['pdf:/m/Lista.pdf'], 'pdf:/m/Lista.pdf') */
 export function beginTabs(order, active) {
   strip.order = [...order];
-  closed = [];
   strip.focus = Math.max(0, S.panels.findIndex((panel) => panel.path && pdfTabId(panel.path) === active));
   free = null;
   const tool = host.activeTool();
@@ -211,7 +211,7 @@ export async function closeTab(id) {
   if (id === 'guide' && !(await host.closeGuide())) return;
   const active = activeTab() === id;
   strip.order = strip.order.filter((other) => other !== id);
-  if (!isPiece(id)) closed = rememberClosed(closed, {id, at});
+  if (!isPiece(id)) rememberClosedTab(courseKey(), {id, at, place: placeOf(id)});
   const next = strip.order[at] ?? strip.order[at - 1] ?? '';
   const path = tabPdfPath(id);
   const piece = isPiece(id);
@@ -225,18 +225,41 @@ export async function closeTab(id) {
   save();
 }
 
+const courseKey = () => String(S.currentCourseId || '');
 /** A última aba fechada que ainda pode voltar. */
-const lastClosed = () => closed.findLast((tab) => !strip.order.includes(tab.id));
+const lastClosed = () => nextClosedTab(courseKey(), strip.order);
+
+/** Onde o aluno estava no PDF desta aba. @param {string} id */
+function placeOf(id) {
+  const path = tabPdfPath(id);
+  if (!path) return undefined;
+  S.panels.find((panel) => panel.path === path)?.keepPlace?.();
+  return pdfMemory.get(path);
+}
 
 /** ⌘⇧T: a última aba fechada volta ao lugar dela, na página em que estava.
- * @returns {boolean} false sem aba para reabrir @example reopenTab() */
+ * Repetir volta à anterior; arquivo que sumiu do disco é pulado.
+ * @returns {Promise<boolean>} false sem aba para reabrir @example await reopenTab() */
 export function reopenTab() {
-  const tab = lastClosed();
-  if (!tab) return false;
-  closed = closed.filter((other) => other !== tab);
-  strip.order.splice(Math.min(tab.at, strip.order.length), 0, tab.id);
-  activateTab(tab.id);
-  return true;
+  reopening = reopening.then(reopenNext, reopenNext);
+  return reopening;
+}
+
+async function reopenNext() {
+  const course = courseKey();
+  for (let tab = lastClosed(); tab; tab = lastClosed()) {
+    const path = tabPdfPath(tab.id);
+    const exists = !path || await (window.desk?.pdfExists?.(path) ?? true);
+    /* A matéria trocou enquanto se conferia o disco: a aba fica para depois. */
+    if (course !== courseKey()) return false;
+    forgetClosedTab(course, tab.id);
+    if (!exists) continue;
+    if (path && tab.place) pdfMemory.set(path, tab.place);
+    strip.order.splice(reopenSlot(tab.at, strip.order.length), 0, tab.id);
+    activateTab(tab.id);
+    return true;
+  }
+  return false;
 }
 
 /** Fecha as que não estão à vista. @returns {Promise<void>} */
