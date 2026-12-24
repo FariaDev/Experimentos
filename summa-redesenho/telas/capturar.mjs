@@ -74,6 +74,48 @@ const MEDIR = `
   return {deMac, barras, pequenos, janela: [innerWidth, innerHeight, devicePixelRatio], motor: navigator.userAgent, fonte: getComputedStyle(document.body).fontFamily,
     fontes: [...document.fonts].filter((f) => f.status !== 'loaded' && f.status !== 'unloaded').map((f) => f.family), cortados, fora};`;
 
+/* Desalinhos que o olho perde: ícone fora do centro do botão, vizinhos de linha
+   com centros diferentes e listas com o começo do texto torto. Em px, com 1 casa. */
+const ALINHAMENTO = `
+  const nome = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
+  const f1 = (n) => Math.round(n * 10) / 10;
+  const vis = (e) => { if (!e.checkVisibility || !e.checkVisibility({opacityProperty: true, visibilityProperty: true})) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight; };
+  const texto = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+  const icones = [], linhas = [], colunas = [], alturas = [];
+  for (const b of document.querySelectorAll('button,[role=tab],[role=menuitem],a.button,summary')) {
+    if (!vis(b)) continue;
+    const svg = b.querySelector('svg'), r = b.getBoundingClientRect();
+    if (!svg || !vis(svg)) continue;
+    const i = svg.getBoundingClientRect(), so = !b.textContent.trim();
+    const dy = f1((i.top + i.bottom - r.top - r.bottom) / 2), dx = f1((i.left + i.right - r.left - r.right) / 2);
+    if (Math.abs(dy) >= 1 || (so && Math.abs(dx) >= 1)) icones.push(nome(b) + ' dx ' + (so ? dx : '-') + ' dy ' + dy + ' (' + f1(r.width) + 'x' + f1(r.height) + ')');
+  }
+  for (const p of document.querySelectorAll('body *')) {
+    if (!vis(p)) continue;
+    const c = getComputedStyle(p), filhos = [...p.children].filter((e) => vis(e) && !['absolute', 'fixed'].includes(getComputedStyle(e).position));
+    if (filhos.length < 2) continue;
+    const flex = c.display.includes('flex') && !c.flexDirection.startsWith('column');
+    if (flex && c.flexWrap === 'nowrap' && filhos.length < 12) {
+      const pontos = filhos.map((e) => { const r = e.getBoundingClientRect(); return {e, m: (r.top + r.bottom) / 2, h: r.height}; });
+      const baixos = pontos.filter((x) => x.h < 60);
+      if (baixos.length > 1) { const ms = baixos.map((x) => x.m), d = Math.max(...ms) - Math.min(...ms); if (d >= 1 && d < 14) linhas.push(nome(p) + ' desvio ' + f1(d) + ': ' + baixos.map((x) => nome(x.e) + '@' + f1(x.m)).join(' ').slice(0, 220)); }
+      const bs = pontos.filter((x) => x.e.matches('button,input,select') && x.h < 60).map((x) => f1(x.h));
+      if (new Set(bs).size > 1 && Math.max(...bs) - Math.min(...bs) < 10) alturas.push(nome(p) + ': ' + pontos.filter((x) => x.e.matches('button,input,select')).map((x) => nome(x.e) + '=' + f1(x.h)).join(' ').slice(0, 220));
+    }
+    if ((c.display === 'block' || c.display.includes('grid') || c.flexDirection.startsWith('column')) && filhos.length > 2) {
+      const xs = filhos.filter((e) => e.textContent.trim() && getComputedStyle(e).textAlign !== 'center').map((e) => ({e, x: f1(texto(e).left)}));
+      const conta = {}; for (const {x} of xs) conta[x] = (conta[x] || 0) + 1;
+      const [certo, n] = Object.entries(conta).sort((a, b) => b[1] - a[1])[0] || [];
+      if (n > 1) for (const {e, x} of xs) { const d = Math.abs(x - Number(certo)); if (d >= 1 && d <= 9) colunas.push(nome(p) + ' > ' + nome(e) + ' começa ' + f1(x - Number(certo)) + 'px: ' + e.textContent.trim().slice(0, 30)); }
+    }
+  }
+  const conta = (lista) => Object.fromEntries(Object.entries(lista.reduce((o, v) => { o[v] = (o[v] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 14));
+  const todos = [...document.querySelectorAll('body *')].filter(vis);
+  const comTexto = todos.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('.katex,.textLayer,.pdf-viewport'));
+  return {icones: icones.slice(0, 30), linhas: linhas.slice(0, 30), colunas: colunas.slice(0, 30), alturas: alturas.slice(0, 20),
+    letras: conta(comTexto.map((e) => getComputedStyle(e).fontSize + '/' + getComputedStyle(e).fontWeight)), cantos: conta(todos.filter((e) => e.matches('button,input,[role=tab],[role=menu],dialog,section')).map((e) => getComputedStyle(e).borderTopLeftRadius)),
+    svg: conta(todos.filter((e) => e.tagName === 'svg').map((e) => { const r = e.getBoundingClientRect(); return f1(r.width) + 'x' + f1(r.height); }))};`;
+
 /* Só as regras que o axe consegue julgar sozinho; o que ele marca como dúvida fica de fora. */
 const ACESSIVEL = `const pronto = arguments[arguments.length - 1];
   axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']})
@@ -118,6 +160,7 @@ async function principal() {
     if (WINDOWS) janela(Number(filho.pid), 'foto', arquivo);
     else writeFileSync(arquivo, Buffer.from(await driver('GET', `/session/${sessao}/screenshot`), 'base64'));
     relatorio[nome] = await rodar(MEDIR);
+    relatorio[`${nome}:alinhamento`] = await rodar(ALINHAMENTO);
     if (AXE) {
       await rodar(`if (!window.axe) { ${AXE}\n; window.axe = window.axe || axe; } return true;`);
       if (WINDOWS) {
