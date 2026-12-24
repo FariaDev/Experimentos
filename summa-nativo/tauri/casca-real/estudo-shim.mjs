@@ -160,6 +160,7 @@ function criarMetodosEstudo(deps) {
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
   const annotCore = nucleos.studyannotations;
   const scheduleCore = nucleos.reviewschedule;
+  const treinoCore = nucleos.treino;
   const kindCore = nucleos.errorkind;
   const statsCore = nucleos.studystats;
   const reviewCore = nucleos.review;
@@ -1056,6 +1057,23 @@ function criarMetodosEstudo(deps) {
     await gravarAgendaStore(store);
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
     return visaoItem(item, agora(), autorizados);
+  }
+
+  /** "Rever amanhã" no fim do treino: a única gravação do treino, e só a data
+   *  deste item (`provas-bend/treino.bend`). As notas do treino não chegam aqui.
+   *  @param {{id?: string}} payload */
+  function studyReviewTomorrow(payload = {}) { return naVezDaLoja('review-schedule.json', () => studyReviewTomorrowNaVez(payload)); }
+  async function studyReviewTomorrowNaVez(payload) {
+    const id = typeof payload.id === 'string' ? payload.id : '';
+    const key = await escopoDoId(id);
+    const store = await lerAgendaStore();
+    const item = store.courses[key]?.items.find((one) => one.id === id);
+    if (!item) throw new Error(MSG.searchUnknown);
+    const at = agora();
+    const registro = {$: 'Registro', agenda: paraCoreState(item), historico: coreList([])};
+    item.due = Number(treinoCore.depois(wholeNat(diaLocalDe(at)), registro, {$: 'Gesto.ReverAmanha'}).agenda.due);
+    await gravarAgendaStore(store);
+    return visaoItem(item, at, new Set(deps.caminhosAutorizados?.() || []));
   }
 
   /* ---- rascunho e proposta (review-draft.cjs, sobre o fake) ---- */
@@ -2002,6 +2020,7 @@ function criarMetodosEstudo(deps) {
     studyReviewToday,
     studyReviewGrade,
     studyReviewKind,
+    studyReviewTomorrow,
     /* R12: a remoção fiel responde {items, undoToken, undoExpiresAt} para o
        renderer mostrar o Desfazer (review.mjs/saveReview); os demais modos
        seguem devolvendo o array, como o host fiel. */
@@ -2076,7 +2095,7 @@ function criarMetodosEstudo(deps) {
       void registrarChamada;
       for (const nome of [
         'studyNotesRead', 'studyNotesSave', 'studyNotesUndo',
-        'studyReviewToday', 'studyReviewGrade', 'studyReviewKind',
+        'studyReviewToday', 'studyReviewGrade', 'studyReviewKind', 'studyReviewTomorrow',
         'reviewSave', 'reviewDraft', 'reviewDraftCancel', 'reviewProposalRespond',
         'reviewRemove', 'reviewUndoRemoved', 'reviewUndo',
         'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',

@@ -10,6 +10,6 @@ export function gradeForKey(event,view){
  if(event.defaultPrevented||event.repeat||event.isComposing||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||!/^[1-4]$/.test(event.key))return null;
  const target=/** @type {Element|null} */ (event.target);
  if(target?.closest?.('input,textarea,select,[contenteditable],summa-composer,[role=menu]')||document.querySelector('dialog[open]'))return null;
- const button=/** @type {HTMLButtonElement|null} */ (view?.querySelector(`.review-grade[data-key="${event.key}"]`)??null);
+ const button=/** @type {HTMLButtonElement|null} */ (view?.querySelector(`.review-grade[data-key~="${event.key}"]`)??null);
  return button?.getClientRects().length?button:null;
 }

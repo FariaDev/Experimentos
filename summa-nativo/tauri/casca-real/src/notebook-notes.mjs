@@ -358,5 +358,6 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   showReview: () => switchView('review'),
   showAll: () => switchView('all'),
   all: () => all,
+  shownView: () => (notes ? 'notes' : all ? 'all' : 'review'),
  };
 }
