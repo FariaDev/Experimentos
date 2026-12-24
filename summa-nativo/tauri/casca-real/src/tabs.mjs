@@ -14,7 +14,7 @@ import {pdfMemory} from './pdf/pdf-memory.mjs';
 import {rememberPdfReader} from './pdf/pdf-zoom.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
-import {clickOutsideMenu, isToolTab, markCut, pdfTabId, tabPdfPath} from './tabs-model.mjs';
+import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, splitTabName, TAB_MIN, tabPdfPath} from './tabs-model.mjs';
 import {formOpen, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
@@ -289,7 +289,11 @@ function tabNode(id, active, shown) {
   button.title = face.name;
   if (face.icon) button.innerHTML = icon(face.icon);
   const label = document.createElement('span');
-  label.textContent = face.name;
+  const [head, tail] = splitTabName(face.name);
+  if (tail) {
+    label.className = 'tab-name';
+    for (const part of [head, tail]) label.append(Object.assign(document.createElement('span'), {textContent: part}));
+  } else label.textContent = face.name;
   button.append(label);
   box.append(button);
   if (closable(id)) {
@@ -335,8 +339,6 @@ export function paintTabs() {
     if (!list.querySelector('[tabindex="0"]')) list.querySelector('.tab-open')?.setAttribute('tabindex', '0');
     const current = list.querySelector('.tab.on');
     if (focused) (current ?? list).querySelector('.tab-open')?.focus();
-    current?.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    markCut(list);
     window.dispatchEvent(new Event('desk-tabs-painted'));
   }
   const pair = $('#tabs-beside');
@@ -344,6 +346,78 @@ export function paintTabs() {
     pair.hidden = !!tool || !!free?.open || (pdfPaths().length < 2 && !beside());
     pair.setAttribute('aria-pressed', String(beside()));
   }
+  fitTabs();
+}
+
+/* ---------- abas que não cabem ---------- */
+
+/** Mede a tira e manda para o menu "mais abas" as que não cabem nem encolhidas. */
+function fitTabs() {
+  const list = $('#tabs-list'), more = $('#tabs-more');
+  if (!list || !more || !list.getClientRects().length) return;
+  const boxes = /** @type {HTMLElement[]} */ ([...list.children]);
+  for (const box of boxes) box.hidden = false;
+  more.hidden = false;
+  list.classList.add('measuring');
+  const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+  const cost = more.offsetWidth + (Number.parseFloat(getComputedStyle($('#tabs')).columnGap) || 0);
+  const sizes = boxes.map((box) => ({width: Math.ceil(box.getBoundingClientRect().width), keep: box.matches('.on,.shown')}));
+  const hidden = overflowTabs(sizes, list.clientWidth + cost, cost, gap);
+  list.classList.remove('measuring');
+  boxes.forEach((box, index) => { box.style.minWidth = `${Math.min(sizes[index].width, TAB_MIN)}px`; });
+  for (const index of hidden) boxes[index].hidden = true;
+  more.hidden = !hidden.length;
+  if (!hidden.length) return setMoreMenu(false);
+  /* Folha tão estreita que só cabe a aberta: ela encolhe além do mínimo. */
+  if (list.scrollWidth > list.clientWidth) for (const box of boxes) box.style.minWidth = '0';
+  more.querySelector('span').textContent = String(hidden.length);
+  const label = t(hidden.length === 1 ? 'tabs.more.one' : 'tabs.more.other', {count: hidden.length});
+  more.title = label;
+  more.setAttribute('aria-label', label);
+}
+
+/** O menu abre sob o botão sem passar da borda da folha. @param {HTMLElement} pop @param {HTMLElement} button */
+function placeUnder(pop, button) {
+  const bar = $('#tabs').getBoundingClientRect(), at = button.getBoundingClientRect();
+  pop.style.left = `${Math.max(0, Math.min(at.left - bar.left, bar.width - pop.offsetWidth - 8))}px`;
+}
+
+/** @param {boolean} open @param {{focus?: boolean}} [options] */
+function setMoreMenu(open, {focus = false} = {}) {
+  const pop = $('#tabs-more-pop'), button = $('#tabs-more');
+  if (!pop || !button || pop.hidden === !open) return;
+  if (open) {
+    const boxes = /** @type {HTMLElement[]} */ ([...$('#tabs-list').children]);
+    pop.replaceChildren(...boxes.filter((box) => box.hidden).map((box) => {
+      const id = String(box.dataset.tab), face = faceOf(id);
+      return menuItem(face.name, face.icon || 'file', () => {
+        activateTab(id);
+        $('#tabs-list .tab.on .tab-open')?.focus();
+      });
+    }));
+  }
+  pop.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (open) placeUnder(pop, button);
+  if (!focus) return;
+  if (open) menuButtons(pop)[0]?.focus();
+  else button.focus();
+}
+
+function wireMoreMenu() {
+  const pop = $('#tabs-more-pop'), button = $('#tabs-more');
+  button.innerHTML = `<span></span>${icon('chevronDown')}`;
+  button.addEventListener('click', () => setMoreMenu(pop.hidden, {focus: true}));
+  pop.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('button')) setMoreMenu(false);
+  });
+  wireMenuKeys(pop, () => setMoreMenu(false));
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && !event.target.closest('#tabs-more,#tabs-more-pop')) setMoreMenu(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !pop.hidden) setMoreMenu(false, {focus: true});
+  });
 }
 
 /* ---------- menu + ---------- */
@@ -396,19 +470,27 @@ function setAddMenu(open, {focus = false} = {}) {
   if (open) paintAddMenu();
   pop.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  if (open) {
-    /* A tira rola; o menu abre sob o + sem passar da borda do palco. */
-    const bar = $('#tabs').getBoundingClientRect(), at = button.getBoundingClientRect();
-    pop.style.left = `${Math.max(0, Math.min(at.left - bar.left, bar.width - pop.offsetWidth - 8))}px`;
-  }
+  if (open) placeUnder(pop, button);
   if (!focus) return;
-  if (open) addItems()[0]?.focus();
+  if (open) menuButtons(pop)[0]?.focus();
   else button.focus();
 }
 
-/** @returns {HTMLButtonElement[]} */
-function addItems() {
-  return [...$('#tabs-add-pop').querySelectorAll('button[role=menuitem]')].filter((item) => !item.disabled && item.getClientRects().length);
+/** @param {HTMLElement} pop @returns {HTMLButtonElement[]} */
+function menuButtons(pop) {
+  return /** @type {HTMLButtonElement[]} */ ([...pop.querySelectorAll('button[role=menuitem]')]).filter((item) => !item.disabled && item.getClientRects().length);
+}
+
+/** Setas, Home e End andam no menu; Tab o fecha. @param {HTMLElement} pop @param {() => void} close */
+function wireMenuKeys(pop, close) {
+  pop.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') return close();
+    const items = menuButtons(pop);
+    const next = menuStep(event.key, items.indexOf(/** @type {any} */ (document.activeElement)), items.length);
+    if (next === null) return;
+    event.preventDefault();
+    items[next].focus();
+  });
 }
 
 function wireAddMenu() {
@@ -420,14 +502,7 @@ function wireAddMenu() {
   pop.addEventListener('click', (event) => {
     if (event.target instanceof Element && event.target.closest('button')) setAddMenu(false, {focus: true});
   }, true);
-  pop.addEventListener('keydown', (event) => {
-    if (event.key === 'Tab') return setAddMenu(false);
-    const items = addItems();
-    const next = menuStep(event.key, items.indexOf(/** @type {any} */ (document.activeElement)), items.length);
-    if (next === null) return;
-    event.preventDefault();
-    items[next].focus();
-  });
+  wireMenuKeys(pop, () => setAddMenu(false));
   document.addEventListener('click', (event) => {
     if (event.target instanceof Element && !event.target.closest('#tabs-add,#tabs-add-pop')) setAddMenu(false);
     if (clickOutsideMenu(event, pop)) picker?.closeOutside(event.target);
@@ -492,20 +567,18 @@ export function connectTabs(actions) {
     if (event.button === 1 && id) void closeTab(id);
   });
   list.addEventListener('keydown', onStripKey);
-  /* A roda do mouse anda na tira quando há mais abas do que cabem. */
-  list.addEventListener('wheel', (event) => {
-    if (list.scrollWidth <= list.clientWidth || event.deltaX) return;
-    list.scrollLeft += event.deltaY;
-  }, {passive: true});
-  list.addEventListener('scroll', () => markCut(list), {passive: true});
   if (typeof ResizeObserver === 'function') {
-    /* A tira encolhe ao trocar a disposição: a aba aberta continua à vista. */
-    new ResizeObserver(() => { list.querySelector('.tab.on')?.scrollIntoView({block: 'nearest', inline: 'nearest'}); markCut(list); }).observe(list);
+    /* A folha muda de largura, ou a barra das matérias entra nela: refaz a conta. */
+    const resized = new ResizeObserver(fitTabs);
+    for (const box of [$('#tabs'), $('#tabs-nav')]) if (box) resized.observe(box);
   }
+  /* A letra do app chega depois da primeira pintura e muda a largura dos nomes. */
+  void document.fonts?.ready?.then(fitTabs);
   const pair = $('#tabs-beside');
   pair.innerHTML = icon('columns');
   pair.addEventListener('click', toggleBeside);
   wireAddMenu();
+  wireMoreMenu();
   window.addEventListener('desk-tab-marked', (event) => {
     const {id} = /** @type {CustomEvent<{id: string}>} */ (event).detail ?? {id: ''};
     if (isToolTab(id)) keepTab(id);

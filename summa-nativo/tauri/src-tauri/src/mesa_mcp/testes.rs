@@ -173,3 +173,17 @@ fn symlink_dentro_de_workspaces_nao_escapa_da_raiz_canonica() {
     let erro = validar_pasta_mcp_no_runtime(&runtime, &link.to_string_lossy()).unwrap_err();
     assert!(erro.contains("filha direta canonicalizada"), "{erro}");
 }
+
+#[test]
+fn sem_node_as_ferramentas_sobem_pelo_opencode() {
+    let node = escolher_motor(Some("/node".into()), || panic!("com Node não procura o OpenCode"));
+    assert_eq!(node, Some(Motor::Node("/node".into())));
+    let opencode = escolher_motor(None, || Some("/o/opencode".into())).unwrap();
+    assert_eq!(opencode, Motor::OpenCode("/o/opencode".into()));
+    assert_eq!(escolher_motor(None, || Some("/o/opencode.CMD".into())), None);
+    assert_eq!(escolher_motor(None, || None), None);
+
+    let base = registro_falso("/p").config;
+    assert!(!com_motor(&node.unwrap(), base.clone()).environment.contains_key("BUN_BE_BUN"));
+    assert_eq!(com_motor(&opencode, base).environment["BUN_BE_BUN"], "1");
+}

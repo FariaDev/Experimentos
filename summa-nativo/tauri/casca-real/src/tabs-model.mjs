@@ -109,22 +109,48 @@ export function restoreTabs({pdfs = [], tabs = null, preferred = [], secondVisib
   return {pdfs: placed, order, active: known?.active || (first ? pdfTabId(first) : ''), beside: two};
 }
 
-/* O lugar do sinal de que há mais abas, em cada borda. */
-const MORE_PX = 20;
+/** Até onde a aba encolhe antes de ir para o menu "mais abas". */
+export const TAB_MIN = 168;
 
-/** Marca de que lado a tira tem mais abas e quais não cabem inteiras; a aberta nunca some.
- * @param {{scrollLeft: number, scrollWidth: number, clientWidth: number, classList: DOMTokenList, children?: ArrayLike<Element>, getBoundingClientRect?: () => DOMRect}} list */
-export function markCut(list) {
-  list.classList.toggle('cut-start', list.scrollLeft > 1);
-  list.classList.toggle('cut-end', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
-  const box = list.getBoundingClientRect?.();
-  if (!box) return;
-  const from = box.left + (list.classList.contains('cut-start') ? MORE_PX : 0) - 1;
-  const to = box.right - (list.classList.contains('cut-end') ? MORE_PX : 0) + 1;
-  for (const tab of Array.from(list.children ?? [])) {
-    const at = tab.getBoundingClientRect();
-    tab.classList.toggle('cut', !tab.classList.contains('on') && (at.left < from || at.right > to));
-  }
+/**
+ * As abas que vão para o menu "mais abas". Cada uma encolhe até `TAB_MIN`; se
+ * ainda assim não couber, saem as do fim, e a que está à vista na folha fica.
+ * @param {{width: number, keep: boolean}[]} tabs largura natural, na ordem da tira
+ * @param {number} room largura da tira sem o botão do menu
+ * @param {number} more largura que o botão do menu ocupa
+ * @param {number} gap vão entre duas abas
+ * @returns {number[]} os índices escondidos
+ * @example overflowTabs([{width: 90, keep: true}, {width: 90, keep: false}], 120, 40, 2) // [1]
+ */
+export function overflowTabs(tabs, room, more, gap) {
+  const least = tabs.map(({width}) => Math.min(width, TAB_MIN) + gap);
+  const total = least.reduce((sum, width) => sum + width, -gap);
+  if (total <= room) return [];
+  let used = tabs.reduce((sum, tab, index) => sum + (tab.keep ? least[index] : 0), more - gap);
+  let full = false;
+  return tabs.flatMap((tab, index) => {
+    if (tab.keep) return [];
+    full ||= used + least[index] > room;
+    if (full) return [index];
+    used += least[index];
+    return [];
+  });
+}
+
+/**
+ * Parte o nome para as reticências caírem no meio: provas da mesma matéria só
+ * diferem no fim ("1a avaliação de M003-A 2018-2" e "… M003-B 2019-2").
+ * @param {string} name
+ * @returns {[string, string]} o começo, que encolhe, e o fim, que fica
+ * @example splitTabName('1a avaliação de M003-A 2018-2') // ['1a avaliação de', ' M003-A 2018-2']
+ */
+export function splitTabName(name) {
+  const chars = [...name];
+  if (chars.length < 20) return [name, ''];
+  const from = chars.length - 14;
+  const space = chars.findIndex((char, index) => index >= from && index <= chars.length - 5 && char === ' ');
+  const at = space < 0 ? chars.length - 7 : space;
+  return [chars.slice(0, at).join(''), chars.slice(at).join('')];
 }
 
 /**

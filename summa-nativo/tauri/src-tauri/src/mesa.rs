@@ -127,9 +127,31 @@ fn token_da_ponte() -> Result<String, getrandom::Error> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// O `node` do PATH (o comando que sobe o MCP no registro); `None` sem Node.
+/// O `node` que sobe o MCP no registro: o do PATH ou o das pastas comuns;
+/// `None` sem Node.
 pub(crate) fn encontrar_node() -> Option<String> {
-    encontrar_node_no_path(&std::env::var_os("PATH")?)
+    let home = std::env::home_dir().unwrap_or_default();
+    encontrar_node_em(
+        &std::env::var_os("PATH").unwrap_or_default(),
+        &pastas_comuns_do_node(&home, std::env::var_os("ProgramFiles").as_deref()),
+    )
+}
+
+/// App aberto pelo Finder (ou pelo menu do Linux) recebe um PATH mínimo, sem o
+/// Homebrew nem as pastas do usuário: só com ele o tutor ficava sem ferramentas.
+fn pastas_comuns_do_node(home: &std::path::Path, program_files: Option<&OsStr>) -> Vec<std::path::PathBuf> {
+    if cfg!(windows) {
+        return program_files.map(|p| std::path::Path::new(p).join("nodejs")).into_iter().collect();
+    }
+    let mut pastas: Vec<std::path::PathBuf> =
+        ["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"].map(Into::into).into();
+    pastas.extend([".local/bin", ".volta/bin", ".local/share/mise/shims", ".asdf/shims"].map(|sub| home.join(sub)));
+    pastas
+}
+
+fn encontrar_node_em(caminho: &OsStr, comuns: &[std::path::PathBuf]) -> Option<String> {
+    encontrar_node_no_path(caminho)
+        .or_else(|| encontrar_node_no_path(&std::env::join_paths(comuns).ok()?))
 }
 
 fn encontrar_node_no_path(caminho: &OsStr) -> Option<String> {
@@ -493,6 +515,30 @@ mod test_mesa {
             encontrar_node_no_path(&caminho).as_deref(),
             Some(node.to_str().unwrap())
         );
+    }
+
+    /// Regressão de 24/12: pelo Finder o PATH vem sem o Homebrew.
+    #[test]
+    fn encontra_node_nas_pastas_comuns_quando_o_path_e_minimo() {
+        let pasta = tempfile::tempdir().unwrap();
+        let (minimo, comum) = (pasta.path().join("minimo"), pasta.path().join("comum"));
+        std::fs::create_dir(&minimo).unwrap();
+        std::fs::create_dir(&comum).unwrap();
+        let node = comum.join(if cfg!(windows) { "node.exe" } else { "node" });
+        std::fs::write(&node, []).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let caminho = std::env::join_paths([&minimo]).unwrap();
+        assert_eq!(encontrar_node_em(&caminho, &[comum]).as_deref(), node.to_str());
+        assert_eq!(encontrar_node_em(&caminho, &[]), None);
+        #[cfg(target_os = "macos")]
+        assert!(pastas_comuns_do_node(pasta.path(), None).contains(&"/opt/homebrew/bin".into()));
+        #[cfg(windows)]
+        assert_eq!(pastas_comuns_do_node(pasta.path(), Some(OsStr::new(r"C:\Program Files"))),
+            vec![std::path::PathBuf::from(r"C:\Program Files\nodejs")]);
     }
 
     #[test]

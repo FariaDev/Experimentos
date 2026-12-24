@@ -3,36 +3,42 @@
    a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);container:folha/inline-size}
 #tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
-#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:24px;}
-/* A aba que não cabe inteira some; três pontos na borda dizem que há mais daquele lado. */
-#tabs-list::before,#tabs-list::after{content:none;position:sticky;z-index:1;flex:none;width:18px;height:6px;margin:0 -9px;align-self:center;background:radial-gradient(circle,var(--muted) 1.3px,transparent 1.8px) 0 0/6px 6px;pointer-events:none}
-#tabs-list::before{left:0;margin:0 -20px 0 0}
-#tabs-list::after{right:0;margin:0 0 0 -20px}
-#tabs-list.cut-start::before,#tabs-list.cut-end::after{content:""}
-.tab{transition:opacity var(--t-fast) var(--ease-out)}
-.tab.cut{opacity:0;pointer-events:none}
-#tabs-list::-webkit-scrollbar{display:none}
-.tab{position:relative;flex:none;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
+#tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0}
+/* As abas encolhem até 168px (`TAB_MIN`); daí em diante vão para o menu `#tabs-more`. */
+#tabs-list.measuring{flex:1 1 0}
+#tabs-list.measuring>.tab{flex:none}
+.tab{position:relative;flex:0 1 auto;min-width:0;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
+.tab[hidden]{display:none}
 .tab:hover{color:var(--fg);background:var(--hover)}
 .tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
 .tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
-.tab-open{height:100%;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
+.tab-open{height:100%;flex:0 1 auto;min-width:0;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
 .tab:is(.on,.shown) .tab-open{font-weight:600}
 .tab-open:hover,.tab-open:active{background:none}
 .tab-open:focus-visible{outline-offset:-3px}
 .tab-open .icon{flex:none;width:16px;height:16px}
 .tab-open>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* O nome encolhe pelo meio: o fim é o que diferencia duas provas. */
+.tab-open>.tab-name{display:flex;white-space:pre}
+.tab-name>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tab-name>:first-child{flex-shrink:9999}
 .tab-close{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 7px 0 -8px;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;color:var(--muted)}
 .tab-close:hover{background:var(--selected);color:var(--fg)}
 .tab-close .icon{width:14px;height:14px}
-/* PDF fecha pelo mesmo ×, que só aparece com o mouse ou o foco na aba. */
-.tab:not(.tab-tool)>.tab-close{position:absolute;right:0;margin:0 5px;opacity:0}
-.tab:not(.tab-tool):is(:hover,:focus-within)>.tab-close{opacity:1;background:var(--sheet-hover,var(--hover))}
-.tab:not(.tab-tool):is(:hover,:focus-within):has(>.tab-close) .tab-open>span{mask-image:linear-gradient(to left,transparent 14px,black 34px)}
+/* O × tem lugar próprio em toda aba e nunca cobre o nome; fora da aberta, só
+   aparece com o mouse ou o foco. */
+.tab:not(.tab-tool)>.tab-close{margin:0 5px 0 -10px}
+.tab:not(.tab-tool,.on)>.tab-close{opacity:0}
+.tab:is(:hover,:focus-within)>.tab-close{opacity:1}
 #tabs>.icon-btn{flex:none;width:32px;height:32px;margin-bottom:3px;padding:0;color:var(--muted)}
 #tabs>.icon-btn:is(:hover,[aria-expanded=true],[aria-pressed=true]){background:var(--hover);color:var(--fg)}
+#tabs>#tabs-more{width:auto;min-width:32px;gap:2px;padding:0 6px 0 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+#tabs-more[hidden]{display:none}
+#tabs-more .icon{width:14px;height:14px}
 #tabs-beside{margin-left:auto}
-#tabs-add-pop{top:42px;right:auto;width:264px}
+#tabs :is(#tabs-add-pop,#tabs-more-pop){top:42px;right:auto;width:264px}
+#tabs-more-pop{max-height:min(60vh,420px);overflow-y:auto}
+#tabs-more-pop button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tabs-add-pop .menu-title{margin:0;padding:6px 10px 4px;font-size:var(--fs-sm);color:var(--muted)}
 #tabs-add-pop hr{width:auto;margin:5px 10px;border:0;border-top:1px solid var(--border)}
 #tabs-add-pop :is(#tabs-add-course,#free-bar):not([hidden]){display:flex;flex-direction:column}

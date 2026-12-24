@@ -89,6 +89,7 @@
 #composer-foot>#context-line{flex:0 1 auto;padding:0;color:var(--muted);font-size:var(--fs-sm)}
 #composer-foot>#context-line:hover,#composer-foot>#context-line[aria-expanded=true]{color:var(--fg)}
 #context-line .goes-line-lead::after{content:":"}
+.goes-bare #context-line .goes-line-lead::after,#composer-foot.goes-bare #context-summary{display:none}
 #composer-foot>.model-indicator{margin-left:auto;padding:0;font-size:var(--fs-sm)}
 #composer-foot>.model-indicator:hover{background:transparent}
 /* O ponto só aparece quando há o que dizer: chamando, com erro ou desligado. */

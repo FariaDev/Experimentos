@@ -97,6 +97,34 @@ pub(crate) fn montar_config_mcp_host(
     ConfigMcpHost { command: vec![node, script], environment }
 }
 
+/// Quem executa o `mesa-mcp.mjs`: o Node ou, sem ele, o Bun que vem dentro do
+/// binário do OpenCode (`BUN_BE_BUN=1`). O tutor já exige o OpenCode, então as
+/// ferramentas não dependem de a pessoa ter instalado o Node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Motor {
+    Node(String),
+    OpenCode(String),
+}
+
+/// O OpenCode do npm no Windows é um `.cmd`, que não repassa `BUN_BE_BUN`.
+pub(crate) fn escolher_motor(node: Option<String>, opencode: impl FnOnce() -> Option<PathBuf>) -> Option<Motor> {
+    if let Some(node) = node {
+        return Some(Motor::Node(node));
+    }
+    let binario = opencode()?;
+    let script_do_windows = binario.extension().and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
+    if script_do_windows { return None; }
+    binario.into_os_string().into_string().ok().map(Motor::OpenCode)
+}
+
+pub(crate) fn com_motor(motor: &Motor, mut config: ConfigMcpHost) -> ConfigMcpHost {
+    if matches!(motor, Motor::OpenCode(_)) {
+        config.environment.insert("BUN_BE_BUN".to_string(), "1".to_string());
+    }
+    config
+}
+
 fn porta_e_token_da_ponte(ponte: &str) -> Result<(u16, String), String> {
     let texto = std::fs::read_to_string(ponte).map_err(|e| format!(
         "casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado JSON com porta e token."
@@ -139,9 +167,13 @@ pub(crate) fn preparar_registro_mesa_host(
     let (dir, runtime) = runtime_da_casca();
     let real = validar_pasta_mcp_no_runtime(&runtime, pasta)?;
     let conversa = real.file_name().and_then(|nome| nome.to_str()).unwrap_or_default();
-    let node = crate::mesa::encontrar_node().ok_or_else(|| {
-        "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
+    let motor = escolher_motor(
+        crate::mesa::encontrar_node(),
+        || crate::opencode_processo::detectar(Path::new(&dir)),
+    ).ok_or_else(|| {
+        "casca_mesa_registro: recebido computador sem Node e sem o binário do OpenCode; esperado um dos dois para subir o servidor MCP mesa.".to_string()
     })?;
+    let (Motor::Node(executavel) | Motor::OpenCode(executavel)) = motor.clone();
     let ponte = format!("{dir}/mesa-ponte.json");
     let script = format!("{dir}/mesa-mcp.mjs");
     let guias = format!("{dir}/mesa-guias.mjs");
@@ -149,7 +181,7 @@ pub(crate) fn preparar_registro_mesa_host(
     gravar_arquivos_mcp(&script, &guias)?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
-        config: montar_config_mcp_host(node, script, ponte, &token, porta, conversa, papel),
+        config: com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel)),
         pasta: pasta.to_string(),
     })
 }

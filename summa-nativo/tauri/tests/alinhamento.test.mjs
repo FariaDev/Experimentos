@@ -1,34 +1,31 @@
 // @ts-check
-/* Acertos de alinhamento que têm lógica: a aba que não cabe some por inteiro, e os
+/* Acertos de alinhamento que têm lógica: a aba que não cabe vai para o menu, e os
    sinais do Sobre viram ícones do app. O resto se confere nas capturas. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {markCut} from '../casca-real/src/tabs-model.mjs';
+import {overflowTabs, splitTabName, TAB_MIN} from '../casca-real/src/tabs-model.mjs';
 
-/** @param {string[]} iniciais */
-function classes(iniciais = []) {
-  const tem = new Set(iniciais);
-  return {tem, contains: (/** @type {string} */ c) => tem.has(c), toggle: (/** @type {string} */ c, /** @type {boolean} */ v) => { if (v) tem.add(c); else tem.delete(c); return v; }};
-}
-/** @param {number} rolagem @param {[number, number, string?][]} abas */
-function tira(rolagem, abas) {
-  const filhos = abas.map(([de, ate, on]) => ({classList: classes(on ? ['on'] : []), getBoundingClientRect: () => ({left: de - rolagem, right: ate - rolagem})}));
-  const lista = {scrollLeft: rolagem, clientWidth: 200, scrollWidth: abas.at(-1)?.[1] ?? 0, classList: classes(), children: filhos, getBoundingClientRect: () => ({left: 0, right: 200})};
-  markCut(/** @type {any} */ (lista));
-  return {lista, cortadas: filhos.map((f) => f.classList.tem.has('cut'))};
-}
+/** @param {string} nomes @param {number} [aberta] */
+const abas = (nomes, aberta = 0) => nomes.split(' ').map((largura, i) => ({width: Number(largura), keep: i === aberta}));
 
-test('sem rolagem, nenhuma aba some', () => {
-  assert.deepEqual(tira(0, [[0, 90], [90, 180, 'on']]).cortadas, [false, false]);
+test('com espaço, nenhuma aba vai para o menu', () => {
+  assert.deepEqual(overflowTabs(abas('200 200 100'), 504, 40, 2), []);
 });
-test('a aba cortada na borda some por inteiro, e a borda guarda o sinal', () => {
-  const {lista, cortadas} = tira(60, [[0, 90], [90, 180], [180, 238, 'on'], [238, 330]]);
-  assert.deepEqual(cortadas, [true, false, false, true]);
-  assert.ok(lista.classList.tem.has('cut-start') && lista.classList.tem.has('cut-end'));
+test('as abas encolhem antes de alguma sair da tira', () => {
+  assert.deepEqual(overflowTabs(abas('240 240 240'), 3 * TAB_MIN + 4, 40, 2), []);
 });
-test('a aba que cai embaixo do sinal também some', () => {
-  assert.deepEqual(tira(10, [[0, 8], [15, 100], [100, 210, 'on']]).cortadas, [true, true, false]);
+test('as que não cabem saem do fim, e sobra lugar para o botão do menu', () => {
+  assert.deepEqual(overflowTabs(abas('240 240 240 240'), 3 * TAB_MIN + 4, 40, 2), [2, 3]);
 });
-test('a aberta nunca some, mesmo larga demais', () => {
-  assert.deepEqual(tira(30, [[0, 260, 'on'], [260, 300]]).cortadas, [false, true]);
+test('a aba aberta nunca sai, nem no fim da tira nem larga demais', () => {
+  assert.deepEqual(overflowTabs(abas('240 240 240 240', 3), 3 * TAB_MIN + 4, 40, 2), [1, 2]);
+  assert.deepEqual(overflowTabs(abas('240 90', 0), 60, 40, 2), [1]);
+});
+test('depois da primeira que sai, nenhuma mais estreita fura a ordem', () => {
+  assert.deepEqual(overflowTabs(abas('140 140 60'), 240, 40, 2), [1, 2]);
+});
+test('o nome encolhe pelo meio e guarda o fim, que diferencia as provas', () => {
+  assert.deepEqual(splitTabName('1a avaliação de M003-A 2018-2'), ['1a avaliação de', ' M003-A 2018-2']);
+  assert.deepEqual(splitTabName('Lista 3'), ['Lista 3', '']);
+  for (const nome of ['Apostilacompletadecálculo', 'Resolução da lista 12 de exercícios 😀😀']) assert.equal(splitTabName(nome).join(''), nome);
 });

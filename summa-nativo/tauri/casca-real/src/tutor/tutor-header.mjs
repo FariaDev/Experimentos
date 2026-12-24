@@ -181,10 +181,14 @@ function rowFits(row,floor){
 export function fitIndicator(){
  const button=$('#model-indicator'),row=button?.parentElement;
  if(!button||!row||!row.getClientRects().length)return;
+ row.classList.remove('goes-bare');
  const floor=Number.parseFloat(getComputedStyle(button).getPropertyValue('--mi-model-floor'))||0;
  const at=(fit,least)=>{row.dataset.fit=fit;return rowFits(row,least);};
  const full=at('',Infinity),model=at('model',floor);
  row.dataset.fit=String(boxCore.rowFit(full,model));
+ /* Sem lugar nem para o começo do resumo, "Vai junto:" ficava sem nada depois. */
+ const summary=/** @type {HTMLElement|null} */(row.querySelector('#context-summary'));
+ if(summary)row.classList.toggle('goes-bare',!!summary.textContent&&summary.clientWidth<32);
 }
 
 function focusModelField(){

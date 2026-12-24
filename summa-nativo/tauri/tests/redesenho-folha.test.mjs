@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import {currentPageAt, pageOffsets, pageLanding, pdfKeyScroll, restoredScrollTop, scrollToRemember, scrollAnchorAt, zoomedScrollTop} from '../casca-real/src/pdf/pdf-scroll.mjs';
 import {applyMeasuredSizes} from '../casca-real/src/pdf/pdf-layout.mjs';
 import {panelShellNode} from '../casca-real/src/pdf/pdf-page-view.mjs';
-import {markCut} from '../casca-real/src/tabs-model.mjs';
 import {pontoDasLuzes} from '../casca-real/luzes-shim.mjs';
 
 test('ir para uma página para abaixo da pílula; a primeira volta ao alto da folha', () => {
@@ -72,21 +71,6 @@ test('menu do PDF: uma ação só devolve a página à largura da folha', () => 
   const casca = JSON.stringify(panelShellNode({label: 'A', options: [], path: '', findOpen: false, rotation: 0}));
   assert.equal(casca.split('"Fit"').length - 1, 1);
   assert.doesNotMatch(casca, /100\s*%/);
-});
-
-test('a tira marca só o lado em que há aba cortada', () => {
-  const lados = (/** @type {number} */ scrollLeft, /** @type {number} */ scrollWidth) => {
-    /** @type {string[]} */
-    const classes = [];
-    markCut(/** @type {any} */ ({scrollLeft, scrollWidth, clientWidth: 300, classList: {
-      toggle: (/** @type {string} */ nome, /** @type {boolean} */ liga) => { if (liga) classes.push(nome); },
-    }}));
-    return classes.join(' ');
-  };
-  assert.equal(lados(0, 300), '');
-  assert.equal(lados(0, 420), 'cut-end');
-  assert.equal(lados(60, 420), 'cut-start cut-end');
-  assert.equal(lados(120, 420), 'cut-start');
 });
 
 test('na lateral de 62 px os três botões da janela cabem antes do fio', () => {
