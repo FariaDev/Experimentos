@@ -144,7 +144,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 #exam-round .round-error{margin-top:8px;color:var(--danger-text)}
 #exam-round h3{margin:22px 0 6px;font-size:var(--fs-xl);font-weight:600}
 .round-times{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-5)}
-.round-times .round-link{max-width:none}
+#exam-round .round-link{max-width:100%;text-align:start}
 .round-times [role=timer][hidden]{display:none}
 .round-times>[role=timer]{color:var(--muted);font-variant-numeric:lining-nums tabular-nums}
 .round-numbers{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-0);color:var(--muted)}

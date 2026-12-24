@@ -20,7 +20,7 @@ import {livroAberto} from './livros/aberto.mjs';
 import {toNat} from './bend-nat.mjs';
 import {abrirLivroDoCaderno} from './livros-estante.mjs';
 import {coreRef,coreItem,coreItemPlain,entryOf} from './review-entry.mjs';
-import {ensureMath,hydrateMathIn,markup} from './markdown.mjs';
+import {paintMathText} from './math-text.mjs';
 import {subjectFigure} from './subject.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {createTreino} from './treino.mjs';
@@ -156,22 +156,11 @@ function dressBoard(view){
  const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
  const figure=course&&subjectFigure(course);
  if(figure)view.querySelector('.review-done')?.prepend(figure);
- paintMath(view);
+ /* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
+ paintMathText(view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title'));
  /* Como nas abas, o material aparece sem a extensão; `data-name` guarda o nome inteiro. */
  for(const node of view.querySelectorAll('.review-ref,.review-row-src'))node.textContent=(node.textContent||'').replace(/\.pdf(?=,)/i,'');
  for(const kid of view.querySelectorAll('.review-card .review-question'))kid.tabIndex=-1;
-}
-
-/* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
-function paintMath(view){
- for(const node of view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title')){
-  const source=node.textContent||'';
-  if(!/\$|\\[([]/.test(source))continue;
-  node.innerHTML=markup(source,false);
-  const only=node.children.length===1&&node.firstElementChild?.tagName==='P'?node.firstElementChild:null;
-  if(only)node.replaceChildren(...only.childNodes);
-  void ensureMath().then(()=>hydrateMathIn(node));
- }
 }
 
 async function refresh(){

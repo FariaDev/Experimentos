@@ -80,6 +80,7 @@
   "5 lateral": [
    "keys.mjs",
    "mini-mode.mjs",
+   "math-text.mjs",
    "review.mjs",
    "session-labels.mjs",
    "side-nav-state.mjs",

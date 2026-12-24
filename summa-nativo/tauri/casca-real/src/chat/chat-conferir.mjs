@@ -59,7 +59,7 @@ export async function conferir(sink){
      com a frase do motivo e a pessoa escolhe de propósito. */
   if(shot?.absent){window.dispatchEvent(new CustomEvent('desk-conferir-absent',{detail:shot}));return;}
   const app=String(shot?.app||'').trim()||conferirCore.defaultApp();
-  /* Pela ponte (Ambitus) a imagem é a página renderizada, nomeada "<caderno> — pág. N"; o caminho do caderno só vale se o caderno foi salvo. */
+  /* Pela ponte (Ambitus) a imagem é a página renderizada, nomeada "<caderno> · p. N"; o caminho do caderno só vale se o caderno foi salvo. */
   const page=shot?.ambitus;
   const file=dataUrlFile(shot?.dataUrl,page?uiText(String(shot.title||app)):captureFileName(app));
   if(!file){toast(uiMessage('capture.invalid'));return;}

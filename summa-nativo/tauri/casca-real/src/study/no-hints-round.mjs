@@ -4,6 +4,7 @@ import {icon} from '../../icons.mjs';
 import {t, text} from '../ui-text.mjs';
 import {newSession} from '../course-conversations.mjs';
 import {openRef} from '../nav-loader.mjs';
+import {paintMathText} from '../math-text.mjs';
 
 /* A rodada sem dicas ocupa a coluna do tutor: enquanto a pessoa tenta, só o
    relógio, as páginas enviadas e as duas saídas. A correção chega inteira
@@ -286,6 +287,7 @@ function delivered(active) {
    node('p', 'round-question', [active.questions?.[index] || '']),
    node('p', '', [result.feedback]),
   ]);
+  paintMathText(item.children);
   item.dataset.right = String(result.correct);
   const spent = active.timing?.times[index] || 0;
   if (spent >= 1000) item.prepend(node('p', 'round-spent', [roundClock(spent, true)]));

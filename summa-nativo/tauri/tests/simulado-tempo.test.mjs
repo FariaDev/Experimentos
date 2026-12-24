@@ -265,3 +265,19 @@ test('tela: Conferir logo depois do toque espera a marca; a correção mostra s�
   assert.equal(itens.length, 3);
   assert.deepEqual(itens.map((/** @type {any} */ li) => li.querySelector('.round-spent')?.textContent), [undefined, '4 min 10 s', undefined]);
 });
+
+test('tela: a correção desenha a fórmula do enunciado e do comentário, sem o $ cru', async () => {
+  const m = await tela();
+  const r = m.registro();
+  m.semear({...r, phase: 'Entregue', deliveredAt: INICIO + MIN, questions: ['Derive $x^2$.', 'Sem fórmula.', 'Fim.'],
+    grade: r.questions.map((_, i) => ({correct: true, feedback: i ? 'Confere.' : 'Dá $2x$.', errorKind: 'none'}))});
+  const {roundAction} = await import('../casca-real/src/study/no-hints-round.mjs');
+  await roundAction('view');
+  await assentar();
+  const [primeira, segunda] = m.painel.querySelector('.round-grade').children;
+  const trocados = [...primeira.children].map((no) => no.innerHTML || '').filter((html) => html.includes('data-tex='));
+  assert.equal(trocados.length, 2, 'enunciado e comentário');
+  assert.match(trocados[0], /x\^2/);
+  assert.match(trocados[1], /2x/);
+  assert.equal(segunda.querySelector('.round-question').textContent, 'Sem fórmula.');
+});

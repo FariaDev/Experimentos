@@ -161,7 +161,7 @@ test('Conferir pelo Ambitus: poll do produtor → resposta → página Ambitus, 
   assert.deepEqual(resposta, {status: 200, corpoJson: {ok: true}});
   const pagina = await conferir;
   assert.deepEqual(pagina, {
-    title: 'Caderno Sintético — pág. 3',
+    title: 'Caderno Sintético · p. 3',
     dataUrl: `data:image/png;base64,${PNG_1X1_RGB_B64}`,
     app: 'Ambitus',
     ambitus: {caminho: CAMINHO_FAKE, pagina: 3, nome: 'Caderno Sintético', recorte},

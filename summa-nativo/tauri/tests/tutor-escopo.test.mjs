@@ -261,7 +261,7 @@ test('lateral: o cartão fica nela mesmo com o tutor principal ocupado, e é rec
   await ir('fisica');
   const fora = await P.chamar(lateral, 'quiz', quiz('Atrasado'));
   assert.ok(fora.erro);
-  assert.match(fora.texto, /Este chat lateral não pertence à sessão atual\./);
+  assert.match(fora.texto, /Esta conversa à parte não pertence à sessão atual\./);
   assert.deepEqual(cartoes()[id], ['Da lateral']);
 });
 
