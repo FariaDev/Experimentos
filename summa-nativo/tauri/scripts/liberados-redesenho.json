@@ -251,6 +251,8 @@
    "backup-panel.mjs",
    "chat/chat-assets.mjs",
    "chat/chat-conferir.mjs",
+   "chat/chat-full.mjs",
+   "chat/chat-scroll-view.mjs",
    "chat/chat.mjs",
    "composer/composer-field-element.mjs",
    "focus-ring.mjs",

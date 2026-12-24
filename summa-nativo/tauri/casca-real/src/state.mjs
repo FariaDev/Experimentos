@@ -626,7 +626,7 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  if(chatWidth===null)document.documentElement.style.removeProperty('--chat');
  else document.documentElement.style.setProperty('--chat',chatWidth+'px');
  document.documentElement.style.setProperty('--calc',(data.state.calcHeight||220)+'px');
- applyComposerHeight(composerField(),$('#chat'),chosenComposerHeight(data.state.composerHeight,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reading-size'))));
+ applyComposerHeight(composerField(),$('#chat'),chosenComposerHeight(data.state.composerHeight,LEGACY_READING_PX[String(S.readingSize)]||15));
  window.dispatchEvent(new CustomEvent('desk-layout-ready',{detail:{layout:data.state.viewLayout??null}}));
  save();
  return true;

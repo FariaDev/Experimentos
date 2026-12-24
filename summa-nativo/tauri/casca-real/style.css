@@ -152,8 +152,8 @@
  --reading-size:var(--fs-xl);
  /* Leitura do chat (#106): o padrão resolve nos mesmos 15px/720px de antes e os
     degraus só trocam `--reading-size`/`--reading-column`; a tabela e os títulos
-    acompanham pela conta abaixo. `--reading-column` também é a coluna da tela
-    inteira (#98), que continua em 720px no padrão. Código e fórmulas têm degrau
+    acompanham pela conta abaixo. A tela inteira (#98) tem coluna própria, mais
+    abaixo. Código e fórmulas têm degrau
     próprio (#206): o padrão é "igual ao texto" — o código usa o tamanho do
     texto e a fórmula mantém a proporção 1.21 do KaTeX. */
  --reading-column:720px;
@@ -186,6 +186,15 @@ body[data-first-run] #setup{
 :root[data-reading-size=larger]{--reading-size:17px}
 :root[data-reading-width=narrow]{--reading-column:560px}
 :root[data-reading-width=wide]{--reading-column:880px}
+/* Tutor em tela cheia: a letra padrão sobe um degrau e a coluna se mede pela letra,
+   para a linha ter umas 66, 80 ou 100 letras em qualquer tamanho (Wix Madefor em
+   português: perto de meio em por letra). O modo mini fica como era. */
+:root:has(>body.chat-full:not(.mini-mode)){--reading-size:16px;--reading-column:calc(var(--reading-size) * 40)}
+:root[data-reading-size=small]:has(>body.chat-full:not(.mini-mode)){--reading-size:14px}
+:root[data-reading-size=large]:has(>body.chat-full:not(.mini-mode)){--reading-size:17px}
+:root[data-reading-size=larger]:has(>body.chat-full:not(.mini-mode)){--reading-size:18px}
+:root[data-reading-width=narrow]:has(>body.chat-full:not(.mini-mode)){--reading-column:calc(var(--reading-size) * 33)}
+:root[data-reading-width=wide]:has(>body.chat-full:not(.mini-mode)){--reading-column:calc(var(--reading-size) * 50)}
 /* Código e fórmulas (#206): o degrau é próprio, mas o padrão acompanha o
    texto; "menor" e "maior" desviam 2px e a fórmula escala junto. */
 :root[data-code-size=small]{--reading-code-size:calc(var(--reading-size) - 2px);--reading-math-size:1.09em}

@@ -66,6 +66,44 @@ export function revealInChat(el){
      muda o seguir (hunt-chat "diary-selection"). */
   if(scroller.scrollTop!==before)chatFollow=chatFollowDecision({intent:'scroll',distanceFromEnd:distanceFromEnd(),following:chatFollow,userScroll:true}).following;
 }
+/* O trecho no alto da vista: o bloco e quanto dele já passou. */
+function readingPlace(scroller){
+ const top=scroller.getBoundingClientRect().top;
+ for(const row of document.querySelectorAll('#messages>*')){
+  if(row.getBoundingClientRect().bottom<=top)continue;
+  const blocks=[...row.querySelectorAll('.body>*')];
+  const el=blocks.find(block=>block.getBoundingClientRect().bottom>top)||row;
+  const box=el.getBoundingClientRect();
+  return {el,passed:box.top<top&&box.height?(top-box.top)/box.height:0,below:Math.max(0,box.top-top)};
+ }
+ return null;
+}
+/**
+ * Muda a largura da conversa sem perder o ponto: quem seguia o fim continua nele, e
+ * quem lia um trecho fica com o mesmo trecho no alto. As medidas das mensagens fora
+ * da vista só saem nos quadros seguintes, então o ponto é reposto até lá.
+ * @param {() => void} change
+ * @returns {void}
+ * @example keepReadingPlace(() => document.body.classList.toggle('chat-full'))
+ */
+export function keepReadingPlace(change){
+ const scroller=messageScroller(),place=scroller&&!chatFollow?readingPlace(scroller):null;
+ change();
+ if(chatFollow){followBottom(true);return;}
+ if(!place)return;
+ const epoch=chatScrollEpoch;let frames=3;
+ const restore=()=>{
+  const now=messageScroller();
+  if(!now||!place.el.isConnected||chatScrollEpoch!==epoch||isChatUserScroll()&&frames<3)return;
+  guardChatScroll(()=>{
+   const box=place.el.getBoundingClientRect(),delta=box.top+place.passed*box.height-place.below-now.getBoundingClientRect().top;
+   if(Math.abs(delta)<1)return;
+   now.scrollTop+=delta;noteOwnScroll(now.scrollTop);
+  });
+  if(frames--)requestAnimationFrame(restore);
+ };
+ restore();
+}
 /* Seguir o fim é escolha do aluno: sobe, para; volta ao fim, segue de novo.
    Só gesto real desliga — roda, toque, teclado de rolagem, arrastar a barra.
    Rolagem de layout, âncora nativa, clamp por encolhimento e `followBottom`
