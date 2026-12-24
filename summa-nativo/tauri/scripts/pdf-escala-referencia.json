@@ -41,11 +41,11 @@
   "notaTitulos": "Caixas dos títulos da sonda medidas pelo medidor (união bbox da linha). A sonda usa o título da matéria 'Aula de óptica' e o template desloca todo heading Markdown em +1 nível (`template.mjs`: depth + 1): o título é o único <h1> real (`h1Titulo`, 'Aula de óptica'), o `# Aula de prova: óptica geométrica` do Markdown vira o <h2> real (`h2`) e o `## Parte N` vira o <h3> real (`h3`). As chaves antigas h1/h2Parte mediam exatamente esses <h2>/<h3>; foram renomeadas para h2/h3 com os mesmos valores medidos (sem mudar número nem baseline): no topo valem os números da fiel (poppler sobre o PDF do Chromium 1.5.3; h1Titulo 131,03x31,45 medido na fiel e 131,71x31,44 no Linux run 50642411821). As larguras são comparáveis entre produtores/extratores; as alturas não: dependem do produtor do PDF e do extrator (poppler no macOS/Linux, pdfminer no Windows) — por isso macOS (run 50642411821 para h1Titulo, 49557575217 para h2/h3) e Windows têm seção própria com a baseline real medida.",
   "porSO": {
     "macos": {
-      "origem": "Porte macOS release do CI principal (run 49428007019, build assinado) — o caminho macOS não recebe o atributo do Linux nem a fonte 10,64pt. Suprimir a barra de rolagem do WKWebView estabilizou a margem esquerda em 45,47 pt; alinhar a origem X em 60 px CSS na captura iguala os 45,00 pt da 1.5.3. Os duplicados nas bordas são do fatiador WKWebView pré-existente (no build debug local saíam 16/34/51; o release fatia 17/34/52).",
+      "origem": "Porte macOS release do CI principal (run 49428007019, build assinado) — o caminho macOS não recebe o atributo do Linux nem a fonte 10,64pt. Suprimir a barra de rolagem do WKWebView estabilizou a margem esquerda em 45,47 pt; alinhar a origem X em 60 px CSS na captura iguala os 45,00 pt da 1.5.3. Os duplicados nas bordas são do fatiador WKWebView pré-existente (no build debug local saíam 16/34/51; o release fatia 17/34/52). Desde 75aafd2b os cortes saem de `material-folhas.mjs`, que não deixa título sozinho no pé da folha: 'Parte 2' desce para a folha 2 com o texto dela e as quebras passam a 17/33/51 (run 51645798215, nenhum parágrafo faltando).",
       "ultimoPorFolha": [
         17,
-        34,
-        52,
+        33,
+        51,
         109,
         112
       ],
@@ -71,10 +71,11 @@
         15,
         16,
         17,
+        32,
         33,
-        34,
+        50,
         51,
-        52,
+        108,
         109
       ],
       "titulosPt": {
@@ -94,8 +95,8 @@
       "toleranciaTituloRelativa": 0.02,
       "quebrasDos60": [
         17,
-        34,
-        52,
+        33,
+        51,
         60
       ]
     },
