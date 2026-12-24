@@ -34,6 +34,21 @@ test('duas mudanças juntas nas Configurações ficam as duas', async () => {
   assert.equal(mesa.disco.config.desk.calculator, false);
 });
 
+test('Configurações lidas durante uma gravação já trazem o que ela muda', async () => {
+  const {mesa, desk} = await abrir();
+  mesa.segurar('casca_listar_pdfs');
+  const lida = desk.getConfig();
+  await mesa.assentar();
+  mesa.segurar('casca_config_gravar');
+  const calculadora = desk.setCalculatorVisible(false);
+  await mesa.assentar();
+  mesa.soltar('casca_listar_pdfs');
+  await mesa.assentar();
+  mesa.soltar('casca_config_gravar');
+  await mesa.esperar(calculadora);
+  assert.equal((await mesa.esperar(lida)).config.desk.calculator, false);
+});
+
 test('mudar uma chave enquanto as Configurações salvam não desfaz a matéria nova', async () => {
   const {mesa, desk, juntas} = await abrir();
   const nova = {id: 'algebra', name: 'Álgebra', path: '/iso/cursos/algebra'};

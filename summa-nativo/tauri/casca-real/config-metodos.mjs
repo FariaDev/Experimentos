@@ -354,6 +354,16 @@ export function criarMetodosConfig(deps) {
     return cursoAtivoConfig(estado)?.path || '';
   }
 
+  /** O `config` do payload de tela. */
+  const configDaTela = (cfg = /** @type {Record<string, any>} */ (configGuardada)) => ({
+    vaultPath: cfg.vaultPath,
+    runtimePath: cfg.runtimePath || deps.dirCasca(),
+    piPath: cfg.piPath, claudePath: cfg.claudePath,
+    xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
+    courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
+    desk: cfg.desk, platform: plataformaConfig(),
+  });
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -404,14 +414,7 @@ export function criarMetodosConfig(deps) {
       preferred,
       bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
       state: estado,
-      config: {
-        vaultPath: cfg.vaultPath,
-        runtimePath: cfg.runtimePath || deps.dirCasca(),
-        piPath: cfg.piPath, claudePath: cfg.claudePath,
-        xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
-        courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
-        desk: cfg.desk, platform: plataforma,
-      },
+      config: configDaTela(cfg),
       engine: 'opencode',
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
@@ -548,6 +551,11 @@ export function criarMetodosConfig(deps) {
   const metodos = {
     getConfig: async () => {
       const dados = await construirDadosIniciais();
+      /* As Configurações mandam de volta a config inteira que leem aqui. Montar o
+         resto demora (lista os PDFs da pasta): vale a config do fim, com a
+         gravação em curso, ou salvar outra coisa a desfaria. */
+      await naVezDaLoja('config.json', async () => {});
+      if (modo === 'config') { dados.config = configDaTela(); dados.visibleCourses = cursosVivos; }
       deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
       return dados;
     },
