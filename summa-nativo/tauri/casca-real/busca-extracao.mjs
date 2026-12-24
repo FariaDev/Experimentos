@@ -64,7 +64,12 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
         }
       }
       if (!body.trim()) continue;
-      if (role === 'user') body = stripContextEnvelope(body);
+      /* A fala guardada leva junto o contexto (matéria, PDFs abertos). Sem tirar,
+         o nome de um PDF aberto achava toda fala da conversa. */
+      if (role === 'user') {
+        body = stripContextEnvelope(body);
+        body = deps.falaVisivel?.(body) ?? body;
+      }
       if (body.length > MAX_DOC_CHARS) partial = true;
       docs.push({
         i: docs.length,

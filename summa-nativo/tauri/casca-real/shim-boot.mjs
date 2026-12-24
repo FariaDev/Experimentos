@@ -3385,6 +3385,7 @@ function obterEstudoB7() {
     dirCasca: () => configCasca?.dir || '',
     /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do
        main, main.cjs:269), biblioteca da matéria, sessões Livre e texto de PDF. */
+    falaVisivel: (/** @type {string} */ texto) => nucleosB7().ajudantes.falaVisivel?.(texto) ?? texto,
     cursosBusca: async () => {
       const cfg = metodosConfig.configGuardadaAtual();
       /* O `live.courses` mesclado: a matéria só descoberta no cofre também é buscada. */

@@ -132,3 +132,18 @@ test('conversa: pi JSONL sintético no corpus não é indexado nem lido (Pi anti
   assert.equal(casca.chamadasComArgs.some(({comando, args}) => (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64')
     && String(args?.relativo || '').includes('pi-1700000099999.jsonl')), false, 'busca não lê o .jsonl pi antigo');
 });
+
+test('conversa: o contexto que vai junto com a fala não entra na busca', async (t) => {
+  const fx = montarFixtureBusca();
+  t.after(() => fx.limpar());
+  const arquivo = path.join(fx.runtime, 'conversations', 'claude-22222222-2222-4222-8222-222222222222.json');
+  const descritor = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+  descritor.messages.push({role: 'user', content: [{type: 'text', text: 'O bloco desce o plano?\n\n[Contexto da Mesa]\n- matéria: Física I\n- leitor 1: Formulário-inventado.pdf, p. 2'}]});
+  fs.writeFileSync(arquivo, JSON.stringify(descritor));
+  const casca = await subirCascaBusca(fx, 'conversa-contexto');
+  await casca.desk.init();
+  const buscar = async (/** @type {string} */ query) => (await casca.desk.studySearch({query, scope: {sources: ['conversa']}, limit: 20})).hits;
+  assert.deepEqual(await buscar('Formulário-inventado'), []);
+  const [fala] = await buscar('bloco desce');
+  assert.equal(fala.snippet.includes('Contexto da Mesa'), false);
+});

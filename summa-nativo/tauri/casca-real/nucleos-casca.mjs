@@ -35,6 +35,7 @@ import {rasterizarPagina} from './src/livros/indice-canvas.mjs';
 import {loadPdfjs, pdfjsDataUrls, sharedPdfWorker} from './src/pdf/pdfjs-loader.mjs';
 import {normalizeQuiz, normalizeAsk, normalizeQuizAnswer, normalizeAskAnswer, dobrarTextoDaAlternativa, chaveDoRotuloDaAlternativa} from './src/cards/input.mjs';
 import {publicCard, resultText, correctIndicesOf} from './src/cards/result.mjs';
+import {displayUserText} from './text.mjs';
 import {documentThemeCss} from './src/activity-view.mjs';
 import {text as textoBend} from './src/ui-text.mjs';
 /* B.11 fatia 11 (#60): os ajudantes puros da figura para o executor da mesa
@@ -155,6 +156,7 @@ const ajudantes = {
   dobrarTextoDaAlternativa,
   chaveDoRotuloDaAlternativa,
   publicCard,
+  falaVisivel: displayUserText,
   resultText,
   correctIndicesOf,
   documentThemeCss,
