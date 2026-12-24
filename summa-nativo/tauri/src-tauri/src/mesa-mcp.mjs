@@ -328,7 +328,7 @@ export function mesaTools(env) {
       try {
         const data = await chamarGeogebra(arquivoGG, action, {command, continuar: args?.continuar === true});
         if (action === 'screenshot') return {content: [{type: 'image', data: String(data.png || ''), mimeType: 'image/png'}, {type: 'text', text: guiaGG.shotText}]};
-        return text(action === 'run' ? guiaGG.runText(data) : guiaGG.stateText(data));
+        return text(action === 'run' ? guiaGG.runText(data, command) : guiaGG.stateText(data));
       } catch (error) {
         const fechada = /** @type {any} */ (error)?.code === 'BRIDGE_CLOSED';
         return text(guiaGG.unavailableText(fechada ? guiaGG.bridgeClosed : String(/** @type {any} */ (error)?.message || error)), {isError: true});
