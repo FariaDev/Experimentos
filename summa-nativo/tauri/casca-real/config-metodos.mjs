@@ -952,5 +952,7 @@ export function criarMetodosConfig(deps) {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
+    /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */
+    naVezDaConfig: (acao) => naVezDaLoja('config.json', acao),
   };
 }

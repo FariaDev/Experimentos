@@ -2430,6 +2430,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
     estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
+  naVezDaConfig: (/** @type {() => Promise<any>} */ acao) => metodosConfig.naVezDaConfig(acao),
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {token}),
   listarDiarios: () => invoke('casca_livre_diarios_listar'),
   adotarPromocao: async (/** @type {any} */ alvo) => {

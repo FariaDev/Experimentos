@@ -48,3 +48,17 @@ test('diário da promoção que ficou no disco não devolve a matéria ao que er
   assert.equal(m.mesa.disco.diarios.size, 0);
   assert.deepEqual([...m.mesa.disco.desenhos.values()].flatMap(desenhoDoB64), ['A']);
 });
+
+test('esconder a calculadora enquanto a matéria é criada não some com ela', async () => {
+  const m = await naLivre();
+  m.mesa.segurar('casca_livre_promover_commit');
+  const criada = m.desk().freePromote({name: 'Óptica'});
+  await m.mesa.assentar();
+  const chave = m.desk().setCalculatorVisible(false);
+  await m.mesa.assentar();
+  m.mesa.soltar('casca_livre_promover_commit');
+  await m.mesa.esperar(Promise.all([criada, chave]));
+  const {courses, desk} = m.mesa.disco.config;
+  assert.deepEqual(courses.map((/** @type {any} */ c) => c.name), ['Cálculo', 'Física', 'Óptica']);
+  assert.equal(desk.calculator, false);
+});
