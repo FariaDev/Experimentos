@@ -263,6 +263,9 @@ function plataformaAtual() {
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
+/* O CSS precisa saber só do Linux: ali o papel escuro do PDF não mistura. */
+if (typeof document !== 'undefined' && plataformaAtual() === 'linux') document.documentElement?.setAttribute?.('data-platform', 'linux');
+
 /* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
 const ponteMedicao = criarPonteDeMedicao(invoke);
 

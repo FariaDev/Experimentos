@@ -190,7 +190,17 @@ body[data-first-run] #setup{
    texto; "menor" e "maior" desviam 2px e a fórmula escala junto. */
 :root[data-code-size=small]{--reading-code-size:calc(var(--reading-size) - 2px);--reading-math-size:1.09em}
 :root[data-code-size=large]{--reading-code-size:calc(var(--reading-size) + 2px);--reading-math-size:1.33em}
+/* No WebKit do Linux o `lighten` não mistura e o papel sairia preto: ali o próprio
+   filtro leva o branco à cor do fundo e o preto à do texto. `invert(a)` dá 1-a e
+   a; o brilho põe os dois no lugar. O recorte do exercício fica sobre --raised. */
+:root[data-platform=linux]{
+ --pdf-dark-filter:invert(.8854) hue-rotate(180deg) brightness(1.1294);--formula-dark-filter:var(--pdf-dark-filter);
+ --exercise-dark-filter:invert(.8586) hue-rotate(180deg) brightness(1.1647);
+}
 :root[data-pdf-dark=soft]{--pdf-dark-filter:invert(.85) hue-rotate(180deg) brightness(.92);--pdf-dark-paper:#232323}
+:root[data-platform=linux][data-pdf-dark=soft]{
+ --formula-dark-filter:invert(.8854) hue-rotate(180deg) brightness(1.1294);--exercise-dark-filter:invert(.826) hue-rotate(180deg) brightness(.9467);
+}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 /* Primeira pintura (#836): com o idioma inicial em inglês, o script inline do

@@ -152,9 +152,9 @@
 .livros-texto-vazio{color:var(--muted);font-style:italic}
 /* O branco do recorte some no fundo: escurecer no claro, clarear no escuro (invertido). */
 .livros-texto-formula img{mix-blend-mode:darken}
-:root[data-theme="dark"] .livros-texto-formula img{filter:invert(1) hue-rotate(180deg);mix-blend-mode:lighten}
+:root[data-theme="dark"] .livros-texto-formula img{filter:var(--formula-dark-filter,invert(1) hue-rotate(180deg));mix-blend-mode:lighten}
 @media(prefers-color-scheme:dark){
- :root:not([data-theme]) .livros-texto-formula img{filter:invert(1) hue-rotate(180deg);mix-blend-mode:lighten}
+ :root:not([data-theme]) .livros-texto-formula img{filter:var(--formula-dark-filter,invert(1) hue-rotate(180deg));mix-blend-mode:lighten}
 }
 @media(prefers-reduced-motion:reduce){
  .livros-velo.is-revealed{transition:none}
@@ -237,8 +237,8 @@ body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;orde
 .livros-exercicio-head span:last-child{margin-inline-start:auto}
 .livros-exercicio-pergunta{margin:10px 0 14px;font:1.1em/1.55 var(--serif);overflow-wrap:anywhere}
 .livros-exercicio-pergunta img{display:block;max-width:100%;mix-blend-mode:multiply}
-:root[data-theme="dark"] .livros-exercicio-pergunta img{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}
-@media(prefers-color-scheme:dark){:root:not([data-theme]) .livros-exercicio-pergunta img{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}}
+:root[data-theme="dark"] .livros-exercicio-pergunta img{filter:var(--exercise-dark-filter,var(--pdf-dark-filter));mix-blend-mode:lighten}
+@media(prefers-color-scheme:dark){:root:not([data-theme]) .livros-exercicio-pergunta img{filter:var(--exercise-dark-filter,var(--pdf-dark-filter));mix-blend-mode:lighten}}
 .livros-exercicio-linha{display:flex;flex-direction:column;margin:0 0 12px;overflow-wrap:anywhere}
 .livros-exercicio-linha b{color:var(--muted);font-weight:400;font-size:var(--fs-lg)}
 .livros-exercicio-linha.is-correct b{color:var(--grade-good);font-weight:600}
