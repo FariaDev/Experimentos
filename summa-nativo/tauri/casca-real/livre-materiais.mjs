@@ -542,12 +542,6 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('PROMOTION_PREPARED', 'Já há uma promoção em andamento para esta sessão.');
       }
       sessoes.assertAberto(registro);
-      /* O titulo novo entra no registro antes do palco, como o
-         `updateTitle` fiel — escrita direta, sem a mutação do renomear. */
-      const comTitulo = sessoes.buscar(registro.id) || registro;
-      sessoes.gravarRegistro(comTitulo, {title: nome.slice(0, tetoTituloLivre())}, comTitulo.rev);
-      await sessoes.persistir();
-      const tituloAtual = sessoes.buscar(registro.id) || comTitulo;
       const parentDir = await deps.escolherPastaPromocao();
       if (!parentDir) return {cancelled: true};
       const cursoId = String(deps.novoCursoId());
@@ -555,7 +549,7 @@ function criarMateriaisLivres(sessoes, deps) {
         sessaoId: registro.id,
         parentDir: String(parentDir),
         nomePastaBase: slugPastaLivre(nome),
-        materiais: tituloAtual.materials.map((/** @type {any} */ material) => ({
+        materiais: registro.materials.map((/** @type {any} */ material) => ({
           name: material.name, bytes: material.bytes, sha256: material.sha256,
         })),
       });
@@ -568,7 +562,7 @@ function criarMateriaisLivres(sessoes, deps) {
         if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
       });
       /** @type {Record<string, any>} */
-      const fresco = sessoes.buscar(registro.id) || tituloAtual;
+      const fresco = sessoes.buscar(registro.id) || registro;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
       plano.at = deps.agoraIso();
       try {

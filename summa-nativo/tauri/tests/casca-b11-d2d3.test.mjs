@@ -473,7 +473,7 @@ test('D3: promover cria a pasta, a config, o desk e o recibo, e adota a matéria
   assert.equal(registro.promotion.status, 'promoted');
   assert.equal(registro.promotion.courseId, 'curso-novo-1');
   assert.equal(registro.promotion.folderName, 'Física-Nova');
-  assert.equal(registro.title, 'Física Nova');
+  assert.equal(registro.title, 'Sessão livre', 'o nome é o da matéria; a conversa fica com o dela');
   assert.ok(disco.ordem.indexOf('diario:applying') < disco.ordem.indexOf('commit'), disco.ordem.join(','));
 });
 

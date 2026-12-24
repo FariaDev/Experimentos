@@ -14,6 +14,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {gravarCartaoFake} from './apoio-cartoes.mjs';
+import {criarLivreFalso} from './apoio-livre-falso.mjs';
 
 /* `MESA_CASCA` aponta outra cópia da casca: serve para provar que um teste novo
    falha no código de antes do conserto. */
@@ -310,6 +311,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   const tutor = criarTutorFalso({emitir, id, agora: relogio.agora});
   /** Chamadas que o teste segura: `segurar(nome)` faz as próximas esperarem o `soltar`. */
   const presas = {nomes: /** @type {Set<string>} */ (new Set()), fila: /** @type {Array<{nome: string, seguir: () => void}>} */ ([])};
+  /** Comandos cuja próxima chamada o disco recusa. @type {Set<string>} */ const falhas = new Set();
   /** Pedidos de ferramenta respondidos. @type {Map<string, any>} */ const respostas = new Map();
   /** @type {Record<string, (a: any, janela: any) => any>} */ const extras = {};
   /** @type {Array<[string, any]>} */ const chamadas = [];
@@ -342,7 +344,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_listar_pdfs: (a) => [...disco.pdfs.keys()].filter((p) => p.startsWith(`${a.dir}/`)).map((p) => ({name: path.basename(p), path: p, folder: ''})),
     casca_pdf_resolver: (a) => ({caminho: a.caminho, mtimeMs: 1, tamanho: 10}),
     ler_pdf: (a) => Buffer.from(JSON.stringify(disco.pdfs.get(a.caminho) || [])).toString('base64'),
-    casca_stat_simples: (a) => (disco.pdfs.has(a.caminho) ? {ehArquivo: true, tamanho: 10, mtimeMs: 1} : null),
+    casca_stat_simples: (a) => (disco.pdfs.has(a.caminho) || disco.arquivos.has(a.caminho) ? {ehArquivo: true, tamanho: 10, mtimeMs: 1} : null),
     casca_caminho_real: (a) => a.caminho,
     casca_xopp_canonico: (a) => (/\.xopp$/.test(a.caminho) ? a.caminho : null),
     casca_retomada_ler: () => null,
@@ -373,6 +375,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_sidechat_pedir: (a) => { emitirPara(solta.dona, 'casca-sidechat-pedido', a); return null; },
     casca_sidechat_responder: (a) => { if (solta.janela?.viva) emitirPara(solta.janela, 'casca-sidechat-resposta', a); return null; },
     casca_sidechat_avisar: (a) => { if (solta.janela?.viva) emitirPara(solta.janela, 'casca-sidechat-aviso', a); return null; },
+    ...criarLivreFalso(disco),
     casca_ggb_guardados_ler: (a) => disco.guardadas.get(a.chave) ?? [],
     casca_ggb_guardados_gravar: (a) => { if (a.itens.length) disco.guardadas.set(a.chave, a.itens); else disco.guardadas.delete(a.chave); return null; },
   };
@@ -391,6 +394,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
       await passar(comando);
       if (comando === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/prompt')) await passar('prompt');
       if (!janela.viva) return new Promise(() => {});
+      if (falhas.delete(comando)) throw `${comando}: o disco recusou`;
       const valor = await (extras[comando] ? extras[comando](a, janela)
         : comando.startsWith('casca_atividade_loja_') ? disco.atividades.invoke(comando, a)
           : comando.startsWith('casca_lateral_') ? tratarComandoLateral(comando, a, {mapa: disco.laterais, base: '/iso'})
@@ -458,7 +462,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     solta, fecharSolta,
     /** A página da janela solta abre. */
     abrirSolta: async () => { solta.janela = await abrirJanela({rotulo: 'mesa-sidechat'}); return solta.janela; },
-    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, emitir, emitirPara, assentar, passar, abrirJanela,
+    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, falhas,
+    falhar: (/** @type {string} */ nome) => { falhas.add(nome); }, emitir, emitirPara, assentar, passar, abrirJanela,
     segurar: (/** @type {string} */ nome) => { presas.nomes.add(nome); },
     /** Solta as chamadas presas, na ordem; sem número, todas. */
     soltar: (/** @type {string} */ nome, n = Infinity) => {
@@ -584,12 +589,15 @@ export function criarTela(mesa, janela) {
     S.trocando = true;
     try {
       const dados = await chamar();
+      if (!dados) return;
       adotar(dados);
       await ligar();
     } catch (erro) { S.erros.push(String(/** @type {any} */ (erro)?.message || erro)); } finally { S.trocando = false; }
   };
   return {
     S,
+    /** Um gesto que devolve a mesa inteira, como promover ou abrir um PDF; `null` não troca nada. */
+    trocarPor: trocar,
     async abrir() { adotar(await desk.init()); await ligar().catch(() => {}); },
     ligar: () => ligar().catch((/** @type {any} */ e) => { S.erros.push(String(e?.message || e)); }),
     /** ⏎: ocupado, guarda na fila; livre, solta a fila segurada e envia. @param {string} text */
