@@ -307,6 +307,7 @@ function createPanel(root,variant){
 
  function rowNode(provider){
   const row=el('div','op-provider');
+  row.setAttribute('role','listitem');
   row.dataset.provider=provider.id;
   row.dataset.state=provider.status;
   const body=el('div','op-body');

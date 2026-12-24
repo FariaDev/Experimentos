@@ -263,6 +263,9 @@ function plataformaAtual() {
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
+/* O CSS precisa saber só do Linux: ali o papel escuro do PDF não mistura. */
+if (typeof document !== 'undefined' && plataformaAtual() === 'linux') document.documentElement?.setAttribute?.('data-platform', 'linux');
+
 /* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
 const ponteMedicao = criarPonteDeMedicao(invoke);
 
@@ -10524,8 +10527,8 @@ void lerConfigCasca().then((cfg) => { if (cfg?.debug) instalarEspelhoCasca(); })
    faixa para arrastar a janela (`data-tauri-drag-region`) e confirma
    o modo com o Rust — que decide decorações e o escape
    `SUMMA_SYSTEM_TITLEBAR=1` que o JS não lê. */
-/** @type {{color: string, symbolColor: string, height: number}} */
-let overlayCaptionAtual = {color: '#f7f7f7', symbolColor: '#1f1f1f', height: 44};
+/** @type {{color: string, symbolColor: string, height: number, top: number}} */
+let overlayCaptionAtual = {color: '#f7f7f7', symbolColor: '#1f1f1f', height: 44, top: 0};
 /** @type {ReturnType<typeof setInterval> | null} */
 let sondagemCaption = null;
 
@@ -10547,6 +10550,7 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
       color: overlay.color,
       symbolColor: typeof overlay.symbolColor === 'string' ? overlay.symbolColor : overlayCaptionAtual.symbolColor,
       height: Number(overlay.height) || overlayCaptionAtual.height,
+      top: Number(overlay.top) || 0,
     };
   }
   if (typeof document === 'undefined') return;
@@ -10554,9 +10558,12 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
   if (fallback && document.querySelector('#app-menu-button') !== fallback) fallback.remove();
   const caixa = document.querySelector('#summa-caption-controls');
   if (!caixa) return;
-  caixa.style.height = `${overlayCaptionAtual.height}px`;
+  /* Os botões vão até o alto da janela; só o desenho desce, para o meio da faixa. */
+  caixa.style.height = `${overlayCaptionAtual.top + overlayCaptionAtual.height}px`;
   caixa.querySelectorAll('button').forEach((/** @type {any} */ botao) => {
     botao.style.color = overlayCaptionAtual.symbolColor;
+    botao.style.boxSizing = 'border-box';
+    botao.style.paddingTop = `${overlayCaptionAtual.top}px`;
   });
 }
 

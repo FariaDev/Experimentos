@@ -134,7 +134,9 @@ function arrangeSide(box){
  if(fresh){fresh.innerHTML=icon('plus');const name=document.createElement('span');name.textContent=t('nav.newCourse');fresh.append(name);}
  box.querySelector('.tab-sep')?.remove();
  box.prepend(...[review,pick('geogebra'),pick(LIVROS_TAB_ID),planRow,title].filter(node=>!!node));
- box.append(...[free,fresh].filter(node=>!!node));
+ if(free)box.append(free);
+ /* Nova matéria é ação, não aba: fica logo depois da lista. */
+ if(fresh){fresh.classList.add('side-row');fresh.title||=fresh.textContent;box.after(fresh);}
  planRow?.querySelector('button')?.classList.toggle('active',S.stagePanel==='plan');
  for(const button of box.querySelectorAll('button')){
   button.classList.add('side-row');
@@ -155,6 +157,7 @@ function renderTabsView(){
  /* A trava re-renderiza as abas (#42): a aba que tinha o foco (setas do
     tablist) continua com ele, se ainda puder recebê-lo. */
  const focused=box.contains(document.activeElement)?/** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.id||'':'';
+ $('header>#new-tab')?.remove();
  renderChildren(box,tabsCore.courseTabsAt(toCoreCourses(courseTabsOnly(tabsCourses)),activeTabId(),String(S.currentCourseId||''),!!S.ggbActive,busy,String(renderedReviewCount),toolTabsFacts(S.appConfig.desk,t('free.tab'))),tabsHandlers);
  iconize(box);
  drawSubjects(box);

@@ -22,7 +22,15 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
 /* Lado a lado são duas folhas, com 10px entre elas: a borda e o canto passam do
    palco para cada uma. */
 .pdf-divider{cursor:col-resize;position:relative;flex:0 0 var(--sheet-gap);z-index:5}
-#pdf-grid:not(.single) .pdf-panel{border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
+/* A linha é pintada por cima da página, num vão de 1px: com meia largura de pixel
+   (escala 1), o conteúdo arredonda para fora e cobriria uma borda comum. Os
+   controles descontam o vão. */
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel{padding:1px;border-radius:var(--r-md)}
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel::before{
+ content:"";position:absolute;inset:0;z-index:5;border:1px solid var(--sheet-edge);border-radius:inherit;pointer-events:none;
+}
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel>:is(.pdf-title,.pdf-find,.pdf-pop){margin:1px;max-width:calc(100% - 18px)}
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-width:min(240px,calc(100% - var(--space-5) - 2px))}
 #references:not(.ggb,.review) #stage:not(.panel):not(:has(>#livros-shelf:not([hidden]))):has(>#pdf-grid:not(.single)){border-color:transparent;border-radius:0;background:none}
 
 .pdf-panel{
@@ -143,6 +151,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:m
    discreto de 1px só aparece no `:focus-visible` — Tab até o painel mostra,
    clique com o mouse não. */
 .pdf-panel:focus-visible::after{content:"";position:absolute;inset:0;z-index:7;border:1px solid var(--ring);pointer-events:none}
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{inset:1px}
 .pdf-stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 /* As barras nativas saem (`.over-scroll`): a página vai de borda a borda e mede o
    mesmo com mouse ou trackpad. */

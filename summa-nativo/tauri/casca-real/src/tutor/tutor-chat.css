@@ -221,7 +221,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
  padding:var(--space-5);font-size:var(--reading-code-size);line-height:1.55;
 }
 .code-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--ctl);padding:0 var(--space-2) 0 var(--space-5);border-bottom:1px solid var(--border)}
-.code-lang{min-width:0;font-size:var(--fs-2xs);letter-spacing:.08em;color:var(--faint);pointer-events:none;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.code-lang{min-width:0;font-size:var(--fs-2xs);letter-spacing:.08em;color:var(--faint);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Copiar do bloco (#release OpenCode): botão-ícone discreto no canto direito do
    cabeçalho, sem inverter para branco e sem mexer no tamanho ao confirmar. */
 .code-copy{

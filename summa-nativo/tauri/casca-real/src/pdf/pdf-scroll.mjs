@@ -110,6 +110,21 @@ export function restoredScrollTop(pages, page, box, head) {
 }
 
 /**
+ * Para onde a tecla rola a folha em foco; null quando a tecla não rola. As setas
+ * para os lados trocam de página e não passam por aqui.
+ * @param {string} key @param {boolean} shift
+ * @param {{scrollTop: number, clientHeight: number, scrollHeight: number}} box
+ * @returns {number|null}
+ * @example pdfKeyScroll('End', false, {scrollTop: 0, clientHeight: 600, scrollHeight: 2000}) // 1400
+ */
+export function pdfKeyScroll(key, shift, box) {
+  const screen = box.clientHeight * 0.9;
+  const end = Math.max(0, box.scrollHeight - box.clientHeight);
+  const step = /** @type {Record<string, number>} */ ({ArrowDown: 40, ArrowUp: -40, PageDown: screen, PageUp: -screen, ' ': shift ? -screen : screen, Home: -Infinity, End: Infinity})[key];
+  return step === undefined ? null : Math.max(0, Math.min(end, box.scrollTop + step));
+}
+
+/**
  * `scrollTop` depois de mudar o zoom: só as páginas crescem, o espaço do alto não.
  * @param {number} scrollTop @param {number} ratio zoom novo sobre o antigo
  * @param {number} head espaço reservado antes da primeira página

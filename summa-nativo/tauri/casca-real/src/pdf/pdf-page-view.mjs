@@ -358,6 +358,7 @@ export function panelShellNode(facts) {
  * @example dividerNode() */
 export const dividerNode = () => viewEl('div', [
   classAttr('pdf-divider'), attr('tabindex', '0'), attr('role', 'separator'), ariaAttr('label', dividerAria()),
+  ariaAttr('valuemin', '20'), ariaAttr('valuemax', '80'), ariaAttr('valuenow', '50'),
 ], []);
 
 /* ---------- miolo do leitor por estado (a caixa de cada página é do host) ---------- */

@@ -3,7 +3,7 @@
    das fatias 4 a 7). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {currentPageAt, pageOffsets, pageLanding, restoredScrollTop, scrollToRemember, scrollAnchorAt, zoomedScrollTop} from '../casca-real/src/pdf/pdf-scroll.mjs';
+import {currentPageAt, pageOffsets, pageLanding, pdfKeyScroll, restoredScrollTop, scrollToRemember, scrollAnchorAt, zoomedScrollTop} from '../casca-real/src/pdf/pdf-scroll.mjs';
 import {applyMeasuredSizes} from '../casca-real/src/pdf/pdf-layout.mjs';
 import {panelShellNode} from '../casca-real/src/pdf/pdf-page-view.mjs';
 import {markCut} from '../casca-real/src/tabs-model.mjs';
@@ -96,4 +96,12 @@ test('na lateral de 62 px os três botões da janela cabem antes do fio', () => 
   assert.equal(pontoDasLuzes({largura: 1440}).passo, undefined);
   assert.deepEqual(pontoDasLuzes({largura: 1440, primeiraVez: true}), {x: 20, y: 32}, 'no meio da barra de 64 px da configuração inicial');
   assert.deepEqual(pontoDasLuzes({largura: 720, minimal: true}), {x: 24, y: 36});
+});
+
+test('com o foco na folha, o teclado rola a página sem passar das pontas', () => {
+  const folha = {scrollTop: 100, clientHeight: 600, scrollHeight: 2000};
+  const tecla = (/** @type {string} */ key, shift = false) => pdfKeyScroll(key, shift, folha);
+  assert.deepEqual(['ArrowDown', 'ArrowUp', 'PageDown', ' ', 'Home', 'End'].map((key) => tecla(key)), [140, 60, 640, 640, 0, 1400]);
+  assert.equal(tecla(' ', true), 0);
+  assert.deepEqual(['ArrowLeft', 'ArrowRight', 'a', 'Tab'].map((key) => tecla(key)), [null, null, null, null], 'trocar de página e o resto não mudam');
 });
