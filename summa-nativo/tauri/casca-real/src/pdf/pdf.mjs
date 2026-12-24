@@ -286,7 +286,8 @@ export class PdfPanel {
    this.q(pop).hidden=key!==name;
    this.q(button).setAttribute('aria-expanded',String(key===name));
   }
-  if(focus&&before&&!name)this.q(POPS[before][1]).focus();
+  /* Na folha estreita o botão das marcas mora no "…", que recebe o foco por ele. */
+  if(focus&&before&&!name){const button=this.q(POPS[before][1]);(button.getClientRects().length?button:this.q('.more')).focus();}
  }
  togglePop(name){
   if(this.openPop===name)return this.setPop('',{focus:true});

@@ -260,6 +260,15 @@ html.i18n-pending svg text{fill:transparent}
    escondem a barra) valerem por cima; a cor herda da raiz. */
 :root{scrollbar-color:light-dark(#c4c4c4,#4a4a4a) transparent}
 :where(*){scrollbar-width:thin}
+/* No Windows, `scrollbar-width` e `scrollbar-color` trazem a barra clássica, com
+   setas. Sem os dois valem os pseudo-elementos: os mesmos 11px de calha, só com o
+   traço fino. Quem esconde a barra usa `::-webkit-scrollbar{display:none}`. */
+:root[data-platform=win32],:root[data-platform=win32] *{scrollbar-width:auto!important;scrollbar-color:auto!important}
+:root[data-platform=win32] ::-webkit-scrollbar{width:11px;height:11px}
+:root[data-platform=win32] ::-webkit-scrollbar-button{display:none}
+:root[data-platform=win32] ::-webkit-scrollbar-track,:root[data-platform=win32] ::-webkit-scrollbar-corner{background:transparent}
+:root[data-platform=win32] ::-webkit-scrollbar-thumb{min-height:32px;border:3px solid transparent;border-radius:var(--r-round);background:light-dark(#c4c4c4,#4a4a4a) content-box}
+:root[data-platform=win32] ::-webkit-scrollbar-thumb:hover{background-color:var(--border-strong)}
 /* Seção que abre e fecha (<details>): o triângulo cheio do sistema dava cara
    de página antiga (pedido do Lucas, 2026-12-04). No lugar, o mesmo chevron
    fino que gira ao abrir, como no "Mais opções" da primeira abertura. Quem

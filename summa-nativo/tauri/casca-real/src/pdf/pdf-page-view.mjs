@@ -310,6 +310,9 @@ const moreMenu = (label, rotation) => popNode('pdf-more-pop', moreAria(label), [
   ], [viewText(invertMenuLabel())]),
   rotateBtnNode(label, rotation),
   lineNode(),
+  /* Só à vista na folha estreita, no lugar dos dois botões da barra (readers.css). */
+  itemNode('narrow-only', 'search', findTitle(), 'ToggleFind'),
+  itemNode('narrow-only', 'bookmark', message('pdf.marks.menu'), 'ToggleMarks'),
   itemNode('page-shot', 'pageImage', shotMenuLabel(), 'PageShot', [attr('title', shotTitle())]),
   itemNode('printed', 'printedNumber', message('pdf.printed.menu'), 'TogglePrinted'),
 ]);

@@ -3391,6 +3391,7 @@
   "pdf.marks.ariaOf": "Marcas e anotações de {label}",
   "pdf.marks.mark": "Marcar a página {page}",
   "pdf.marks.marked": "Página {page} marcada",
+  "pdf.marks.menu": "Marcas e anotações",
   "pdf.marks.named": "Marcar com um nome…",
   "pdf.nav.goToPage": "Ir para a página",
   "pdf.printed.menu": "Numeração impressa",
