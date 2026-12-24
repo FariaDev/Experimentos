@@ -35,7 +35,9 @@ export function montarMetodosBackup(ctx) {
     const versions = destino
       ? await invoke('casca_copia_listar', {runtime}).catch(() => [])
       : [];
-    const ultimaVersao = versions[0] || null;
+    /* A pasta também traz as versões da 1.5.3. Elas não guardam o que foi feito
+       aqui, então não valem como "último backup". */
+    const ultimaVersao = versions.find((/** @type {any} */ versao) => versao.daNova !== false) || null;
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
     const last = ultimaVersao
       ? {

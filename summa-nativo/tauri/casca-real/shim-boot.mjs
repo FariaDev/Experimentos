@@ -4960,6 +4960,10 @@ function hidratarEstadoSalvo(estadoJson) {
   /* O tema da URL (captura claro/escuro) vence o estado salvo. */
   if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
   estadoEmMemoria = {...estadoSintetico(), ...carregado};
+  /* O estado recém-lido ainda não tem a construção do GeoGebra, que vem do
+     cache mais adiante no boot. Sem esquecer o que já foi gravado, um save
+     nesse meio leria o vazio como "a pessoa apagou". */
+  ggbCache.clear();
 }
 
 /** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do

@@ -116,7 +116,9 @@ export function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   return {
     persist,
     read,
-    remember: (id, value) => { written.set(id, value); },
+    /* Vazio lembrado é "nada carregado", não um desenho apagado pela pessoa:
+       marcá-lo como gravado fazia o save seguinte remover o arquivo. */
+    remember: (id, value) => { if (value) written.set(id, value); else written.delete(id); },
     clear: () => { written.clear(); },
   };
 }

@@ -259,6 +259,36 @@ test('cache ggb: remember deduplica, clear limpa só a memória e apagar segue a
   assert.equal(arquivos.get('materia-c'), 'T0xE', 'valor vazio sem written.has(id) não apaga, como a fiel');
 });
 
+test('cache ggb: vazio lembrado na inicialização não apaga a construção; o apagamento pedido apaga', async () => {
+  const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
+  const fake = new CacheGgbRustFake();
+  const cache = criarCacheGgb({invoke: fake.invoke.bind(fake)});
+  await cache.persist('materia-a', 'QUJD');
+
+  cache.remember('materia-a', '');
+  await cache.persist('materia-a', '');
+  assert.equal(fake.arquivos.get('materia-a.b64'), 'QUJD', 'o vazio veio da carga, não da pessoa');
+
+  await cache.persist('materia-a', 'R0dC');
+  await cache.persist('materia-a', '');
+  assert.equal(fake.arquivos.has('materia-a.b64'), false, 'vazio depois de um desenho gravado nesta sessão apaga');
+});
+
+test('init() chamado de novo não apaga a construção guardada', async () => {
+  const {desk, cache, comandos} = await subirCasca({
+    sufixo: 'segundo-init',
+    estadoInicial: {courseId: CURSO_A.id, activeCourseId: CURSO_A.id, draft: 'rascunho'},
+    cacheInicial: {[CURSO_A.id]: 'REVTQkhP'},
+  });
+  await desk.init();
+  await desk.save({draft: 'novo'});
+  const segundo = desk.init();
+  await desk.save({draft: 'durante a carga'});
+  assert.equal((await segundo).state.ggbBase64, 'REVTQkhP');
+  assert.equal(cache.get(CURSO_A.id), 'REVTQkhP');
+  assert.deepEqual(comandos.filter(([c]) => c === 'casca_ggb_cache_apagar'), []);
+});
+
 test('cache ggb: aceita ids reais da 1.5.3 como "Cálculo I" e "."/".." no nome', async () => {
   const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
   const fake = new CacheGgbRustFake();

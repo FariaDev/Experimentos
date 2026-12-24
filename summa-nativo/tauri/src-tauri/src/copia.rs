@@ -13,6 +13,11 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 pub const SNAPSHOTS_DIR: &str = "snapshots";
+/// Subpasta do destino onde a nova guarda as versões e o status dela. A 1.5.3
+/// usa o mesmo destino, conta e apaga tudo que estiver em `<destino>/snapshots`
+/// e não olha mais nada: dividir a pasta fazia a poda de uma levar as da outra.
+pub const PASTA_DA_NOVA: &str = "Summa Nativo";
+const PREFIXO_DA_153: &str = "snapshots/";
 pub const MANIFEST_NAME: &str = "manifest.json";
 pub const EXCLUDED_NAME: &str = "excluded.json";
 pub const FORMATO_VERSAO: u64 = 1;
@@ -134,15 +139,36 @@ pub(crate) async fn fora_da_principal<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-pub fn snapshots_root(raiz: &Path) -> PathBuf {
-    raiz.join(SNAPSHOTS_DIR)
+fn pasta_da_nova(destino: &Path) -> PathBuf {
+    destino.join(PASTA_DA_NOVA)
 }
 
-pub fn dir_versao(raiz: &Path, id: &str) -> Result<PathBuf, String> {
+/// Onde a nova cria e poda: só as versões dela.
+pub fn snapshots_root(destino: &Path) -> PathBuf {
+    pasta_da_nova(destino).join(SNAPSHOTS_DIR)
+}
+
+/// Pasta de uma versão listada. O id puro é da nova; `snapshots/<id>` é da
+/// pasta da 1.5.3, onde também estão as das compilações de teste da nova. O
+/// mesmo id pode existir nas duas, então a referência carrega a pasta.
+pub fn dir_versao(destino: &Path, referencia: &str) -> Result<PathBuf, String> {
+    let (raiz, id) = match referencia.strip_prefix(PREFIXO_DA_153) {
+        Some(id) => (destino.join(SNAPSHOTS_DIR), id),
+        None => (snapshots_root(destino), referencia),
+    };
     if !eh_id_versao(id) {
-        return Err(format!("versão inválida: {id}"));
+        return Err(format!("versão inválida: {referencia}"));
     }
-    Ok(snapshots_root(raiz).join(id))
+    Ok(raiz.join(id))
+}
+
+/// A 1.5.3 grava a versão do Node em `host.node`; a nova grava vazio.
+pub fn manifesto_da_153(manifesto: &Value) -> bool {
+    manifesto
+        .get("host")
+        .and_then(|h| h.get("node"))
+        .and_then(Value::as_str)
+        .is_some_and(|n| !n.is_empty())
 }
 
 // --- I/O tolerante/atômico confinado ---
@@ -344,13 +370,28 @@ pub fn eh_binario_rel(rel: &str) -> bool {
 
 // --- listagem, verificação, poda (backup-snapshot fiel) ---
 
-pub fn listar_versoes(raiz: &Path) -> Vec<Value> {
-    let raiz_versoes = snapshots_root(raiz);
+/// As versões das duas pastas, da mais nova para a mais antiga.
+pub fn listar_versoes(destino: &Path) -> Vec<Value> {
+    let mut saida = listar_pasta(&snapshots_root(destino), "");
+    saida.extend(listar_pasta(&destino.join(SNAPSHOTS_DIR), PREFIXO_DA_153));
+    ordenar_da_mais_nova(&mut saida);
+    saida
+}
+
+fn ordenar_da_mais_nova(versoes: &mut [Value]) {
+    let id = |v: &Value| {
+        let referencia = v.get("snapshotId").and_then(Value::as_str).unwrap_or("");
+        referencia.trim_start_matches(PREFIXO_DA_153).to_string()
+    };
+    versoes.sort_by_key(|v| std::cmp::Reverse(id(v)));
+}
+
+fn listar_pasta(raiz_versoes: &Path, prefixo: &str) -> Vec<Value> {
     if !raiz_versoes.is_dir() {
         return Vec::new();
     }
     let mut saida: Vec<Value> = Vec::new();
-    let Ok(leituras) = fs::read_dir(&raiz_versoes) else {
+    let Ok(leituras) = fs::read_dir(raiz_versoes) else {
         return Vec::new();
     };
     for entrada in leituras.flatten() {
@@ -378,8 +419,16 @@ pub fn listar_versoes(raiz: &Path) -> Vec<Value> {
             });
         let contagens = manifesto.as_ref().and_then(|m| m.get("counts"));
         let politica = manifesto.as_ref().and_then(|m| m.get("policy"));
+        let na_pasta_da_153 = !prefixo.is_empty();
+        let da_153 = na_pasta_da_153 && manifesto.as_ref().is_some_and(manifesto_da_153);
+        let versao_do_app = manifesto
+            .as_ref()
+            .filter(|_| da_153)
+            .and_then(|m| m.get("deskVersion").and_then(Value::as_str));
         saida.push(json!({
-            "snapshotId": nome,
+            "snapshotId": format!("{prefixo}{nome}"),
+            "daNova": !na_pasta_da_153 || (manifesto.is_some() && !da_153),
+            "appVersion": versao_do_app.unwrap_or(""),
             "path": dir.to_string_lossy(),
             "created": criado,
             "reason": manifesto.as_ref().and_then(|m| m.get("reason").and_then(Value::as_str)).unwrap_or("desconhecido"),
@@ -391,11 +440,6 @@ pub fn listar_versoes(raiz: &Path) -> Vec<Value> {
             "binaries": politica.and_then(|p| p.get("binaries").and_then(Value::as_str)).unwrap_or(""),
         }));
     }
-    saida.sort_by(|a, b| {
-        let ida = a.get("snapshotId").and_then(Value::as_str).unwrap_or("");
-        let idb = b.get("snapshotId").and_then(Value::as_str).unwrap_or("");
-        idb.cmp(ida)
-    });
     saida
 }
 
@@ -498,8 +542,11 @@ pub fn conferir_versao(dir_versao: &Path) -> RelatorioVerificacao {
     }
 }
 
-pub fn podar_versoes(raiz: &Path, keep: u64, proteger: &[String]) -> Vec<String> {
-    let todas = listar_versoes(raiz);
+/// Mantém as `keep` versões mais novas da nova. As da pasta da 1.5.3 não
+/// contam nem saem, inclusive as que uma compilação de teste deixou lá.
+pub fn podar_versoes(destino: &Path, keep: u64, proteger: &[String]) -> Vec<String> {
+    let mut todas = listar_pasta(&snapshots_root(destino), "");
+    ordenar_da_mais_nova(&mut todas);
     let mut protegidos: HashSet<String> = HashSet::new();
     if keep > 0 {
         for item in todas.iter().take(keep as usize) {
@@ -511,6 +558,9 @@ pub fn podar_versoes(raiz: &Path, keep: u64, proteger: &[String]) -> Vec<String>
     for id in proteger {
         protegidos.insert(id.clone());
     }
+    /* Confina pelo caminho real: um atalho em qualquer ponto de
+       `Summa Nativo/snapshots/<id>` levaria a poda para fora da pasta da nova. */
+    let raiz_real = snapshots_root(&realpath_tolerante(destino));
     let mut removidas: Vec<String> = Vec::new();
     for item in &todas {
         let Some(id) = item.get("snapshotId").and_then(Value::as_str) else {
@@ -519,16 +569,10 @@ pub fn podar_versoes(raiz: &Path, keep: u64, proteger: &[String]) -> Vec<String>
         if protegidos.contains(id) {
             continue;
         }
-        if let Some(caminho) = item.get("path").and_then(Value::as_str) {
-            let destino = PathBuf::from(caminho);
-            // Confina: só remove dentro de `<raiz>/snapshots/<id válido>`.
-            if let Ok(esperado) = dir_versao(raiz, id) {
-                if realpath_tolerante(&destino) == realpath_tolerante(&esperado) {
-                    let _ = fs::remove_dir_all(&destino);
-                }
-            }
+        let Ok(dir) = dir_versao(destino, id) else { continue };
+        if realpath_tolerante(&dir) == raiz_real.join(id) && fs::remove_dir_all(&dir).is_ok() {
+            removidas.push(id.to_string());
         }
-        removidas.push(id.to_string());
     }
     removidas
 }
@@ -622,9 +666,6 @@ fn conferir_host(runtime: String, versao_id: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
     let destino_caminho = destino_backup_host(&runtime_real)?;
-    if !eh_id_versao(&versao_id) {
-        return Err(format!("versão inválida: {versao_id}"));
-    }
     let dir = dir_versao(&destino_caminho, &versao_id)?;
     let _trava = trava_backup();
     if !dir.exists() {
@@ -678,7 +719,7 @@ pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
 // --- destino guardado, status e config do backup (B.11 R3) ---
 
 /// Raízes do app para as guardas: as passadas pelo renderer ou, sem elas,
-/// os ancestrais do executável (o renderer não conhece o caminho do exe).
+/// a pasta do app (o renderer não conhece o caminho do exe).
 /// Vazias, relativas e a raiz do sistema (`/` ou `C:\`) nunca entram: sem
 /// isso qualquer destino colidiria com a raiz e seria recusado (M1).
 pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
@@ -694,26 +735,25 @@ pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
     if !dadas.is_empty() {
         return dadas;
     }
-    let mut saida: Vec<String> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        let mut atual = exe.parent().map(Path::to_path_buf);
-        for _ in 0..6 {
-            match atual {
-                Some(dir) => {
-                    if dir.parent().is_none() {
-                        break;
-                    }
-                    let texto = dir.to_string_lossy().into_owned();
-                    if !texto.trim().is_empty() && !saida.contains(&texto) {
-                        saida.push(texto);
-                    }
-                    atual = dir.parent().map(Path::to_path_buf);
-                }
-                None => break,
-            }
-        }
-    }
-    saida
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| pasta_do_app(&exe))
+        .map(|pasta| pasta.to_string_lossy().into_owned())
+        .into_iter()
+        .collect()
+}
+
+/// A pasta que é do próprio app: o pacote `.app` no macOS, a do executável nos
+/// outros. É o que a 1.5.3 protege (`backup-services.cjs:133`). Subir além
+/// disso recusava a pasta pessoal inteira a quem instala em `~/Applications`
+/// ou, no Windows, em `AppData\Local`.
+fn pasta_do_app(exe: &Path) -> Option<PathBuf> {
+    let pasta = exe.parent()?;
+    let pacote = pasta
+        .ancestors()
+        .find(|dir| dir.extension().is_some_and(|extensao| extensao == "app"));
+    let raiz = pacote.unwrap_or(pasta);
+    raiz.parent().is_some().then(|| raiz.to_path_buf())
 }
 
 fn caminho_config_backup(runtime: &Path) -> PathBuf {
@@ -897,10 +937,16 @@ fn status_base_backup() -> Value {
     })
 }
 
+/// O status fica na pasta da nova: no `ledger.json` da raiz, o backup de uma
+/// versão adiava o automático da outra, que ficava sem proteção no período.
+fn caminho_status_backup(destino: &Path) -> PathBuf {
+    pasta_da_nova(destino).join("ledger.json")
+}
+
 pub(crate) fn ler_status_backup_host(runtime_real: &Path) -> Result<Value, String> {
     let destino_caminho = destino_backup_host(runtime_real)?;
     let base = status_base_backup();
-    let Some(ledger) = ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024)
+    let Some(ledger) = ler_json_tolerante(&caminho_status_backup(&destino_caminho), 4 * 1024 * 1024)
     else {
         return Ok(base);
     };
@@ -946,7 +992,7 @@ pub(crate) fn gravar_status_backup_host(runtime_real: &Path, patch: Value) -> Re
             destino_caminho.display()
         ));
     }
-    let mut proximo = match ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024) {
+    let mut proximo = match ler_json_tolerante(&caminho_status_backup(&destino_caminho), 4 * 1024 * 1024) {
         Some(v @ Value::Object(_)) => v,
         _ => json!({}),
     };
@@ -956,7 +1002,7 @@ pub(crate) fn gravar_status_backup_host(runtime_real: &Path, patch: Value) -> Re
         }
     }
     gravar_atomico(
-        &destino_caminho.join("ledger.json"),
+        &caminho_status_backup(&destino_caminho),
         &format!("{}\n", serde_json::to_string_pretty(&proximo).unwrap_or_default()),
         4 * 1024 * 1024,
     )?;
@@ -1259,6 +1305,10 @@ pub(crate) mod fakes_backup {
 }
 
 #[cfg(test)]
+#[path = "copia_convivencia_testes.rs"]
+mod testes_convivencia;
+
+#[cfg(test)]
 mod testes {
     use super::*;
     use fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
@@ -1353,6 +1403,22 @@ mod testes {
             assert!(caminho.is_absolute(), "raiz derivada é absoluta: {raiz}");
             assert!(caminho.parent().is_some(), "raiz do sistema nunca entra: {raiz}");
             assert!(raiz != "/" && raiz != "C:\\", "raiz do sistema filtrada: {raiz}");
+        }
+    }
+
+    #[test]
+    fn app_instalado_na_pasta_pessoal_deixa_o_resto_dela_livre_para_o_backup() {
+        let raiz = std::env::temp_dir();
+        let casa = raiz.join("ana");
+        let destino = casa.join("Documentos").join("Backups");
+        for (exe, esperado) in [
+            (casa.join("Applications/Summa.app/Contents/MacOS/summa"), casa.join("Applications/Summa.app")),
+            (casa.join("AppData/Local/Summa/summa.exe"), casa.join("AppData/Local/Summa")),
+        ] {
+            let pasta = pasta_do_app(&exe).expect("todo executável instalado tem pasta");
+            assert_eq!(pasta, esperado);
+            assert!(!relacao_caminho(&destino, &pasta), "{} fica livre", destino.display());
+            assert!(relacao_caminho(&pasta.join("copias"), &pasta), "dentro do app continua recusado");
         }
     }
 

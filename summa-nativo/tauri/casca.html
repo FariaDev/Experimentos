@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pVC1E9QbTfhHD+ESftNI99Ewh60FRmMODoUtSmVUERo=' 'wasm-unsafe-eval' 'sha256-pVC1E9QbTfhHD+ESftNI99Ewh60FRmMODoUtSmVUERo=' 'sha256-pVC1E9QbTfhHD+ESftNI99Ewh60FRmMODoUtSmVUERo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6NRfxmW3f15/pD4Fez7cZsLwcZ1Qy694JNABwmcmdkI=' 'wasm-unsafe-eval' 'sha256-6NRfxmW3f15/pD4Fez7cZsLwcZ1Qy694JNABwmcmdkI=' 'sha256-6NRfxmW3f15/pD4Fez7cZsLwcZ1Qy694JNABwmcmdkI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3495,7 +3495,9 @@ function montarMetodosBackup(ctx) {
     const versions = destino
       ? await invoke('casca_copia_listar', {runtime}).catch(() => [])
       : [];
-    const ultimaVersao = versions[0] || null;
+    /* A pasta também traz as versões da 1.5.3. Elas não guardam o que foi feito
+       aqui, então não valem como "último backup". */
+    const ultimaVersao = versions.find((/** @type {any} */ versao) => versao.daNova !== false) || null;
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
     const last = ultimaVersao
       ? {
@@ -7730,7 +7732,9 @@ function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   return {
     persist,
     read,
-    remember: (id, value) => { written.set(id, value); },
+    /* Vazio lembrado é "nada carregado", não um desenho apagado pela pessoa:
+       marcá-lo como gravado fazia o save seguinte remover o arquivo. */
+    remember: (id, value) => { if (value) written.set(id, value); else written.delete(id); },
     clear: () => { written.clear(); },
   };
 }
@@ -27093,9 +27097,42 @@ function validarIndiceLateral(texto) {
 }
 
 /**
+ * O caminho, na pasta deste app, da conversa que a 1.5.3 guardava em outra
+ * pasta; '' quando ela não veio junto.
+ * @param {string} antigo @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} dirCasca @returns {Promise<string>}
+ */
+async function conversaTrazidaDaPastaAntiga(antigo, invoke, dirCasca) {
+  const uuid = uuidDoCaminhoConversa(antigo);
+  if (!uuid) return '';
+  const nome = nomeDoCaminhoConversa(antigo);
+  try {
+    if (typeof await invoke('casca_conversa_ler', {nome}) !== 'string') return '';
+  } catch { return ''; }
+  return caminhoDoDescritorConversa(dirCasca, uuid, nome.split('-')[0]);
+}
+
+/**
+ * Lateral da 1.5.3 cuja conversa principal veio na migração: a principal já
+ * abre pelo caminho novo, então a lateral passa a apontar para ele. Sem isso
+ * o painel não a achava e abria uma vazia. Só em memória, como a adoção: o
+ * arquivo muda na primeira mudança de verdade.
+ * @param {Record<string, any>} descritor @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} dirCasca @returns {Promise<Record<string, any> | null>} `null` fica para o leitor legado
+ */
+async function lateralNaPastaNova(descritor, invoke, dirCasca) {
+  if (!dirCasca || descritor.engine !== 'opencode') return null;
+  const mainSession = await conversaTrazidaDaPastaAntiga(descritor.mainSession, invoke, dirCasca);
+  const nativePath = mainSession ? await conversaTrazidaDaPastaAntiga(descritor.nativePath, invoke, dirCasca) : '';
+  if (!nativePath) return null;
+  return {...descritor, mainSession, nativePath, context: {...descritor.context, mainSession}};
+}
+
+/**
  * Lê a loja fiel em `sidechats/`: índice + todos os `sc-<uuid>.json` válidos.
  * Descritor corrompido é pulado como o `readDescriptorRaw` fiel; descritor
- * legado da 1.5.3 (caminho absoluto antigo em `mainSession`) fica para o
+ * legado da 1.5.3 (caminho absoluto antigo em `mainSession`) entra pelo
+ * caminho novo quando as conversas dele vieram na migração; senão fica para o
  * leitor legado somente-leitura.
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @returns {Promise<{mapping: Record<string, string>, descriptors: Record<string, any>, temIndice: boolean}>}
@@ -27140,7 +27177,16 @@ async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
     if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
     const descritor = analisarDescritorLateral(texto, id);
     if (!descritor) continue;
-    if (await mainSessionLegadoAbsoluto(descritor.mainSession, invoke, dirCasca)) continue;
+    if (await mainSessionLegadoAbsoluto(descritor.mainSession, invoke, dirCasca)) {
+      const trazido = await lateralNaPastaNova(descritor, invoke, dirCasca);
+      if (!trazido) continue;
+      descriptors[id] = trazido;
+      if (mapping[descritor.mainSession] === id) {
+        delete mapping[descritor.mainSession];
+        mapping[trazido.mainSession] ??= id;
+      }
+      continue;
+    }
     descriptors[id] = descritor;
   }
   return {mapping, descriptors, temIndice};
@@ -35356,8 +35402,8 @@ function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
    em `conversations/`, a mesma fonte de `autorizadasBiblioteca` em
    shim-boot.mjs) e do índice livre (`indice()` de livre-metodos.mjs); a
    identidade é `chat-<sha256([cursoId, sessão])[:32]>` sobre o caminho do
-   descritor da sessão (o id continua opaco e estável, e o renderer nunca vê
-   o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
+   descritor relativo à pasta de dados, como na 1.5.3 (o id continua opaco e
+   estável, e o renderer nunca vê o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
    `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
    chamador: gravar falhou, nada de toast de sucesso fingido. */
 
@@ -35368,6 +35414,8 @@ const MAX_TITULO = 160;
 const MAX_ASSUNTO = 80;
 const MAX_ID_BIBLIOTECA = 40;
 const RE_ID_BIBLIOTECA = /^chat-[a-f0-9]{32}$/;
+/* O descritor da conversa dentro da pasta de dados, seja ela qual for. */
+const RE_CONVERSA_NA_PASTA = /^(?:\/|[A-Za-z]:[\\/]|\\\\).*[\\/]conversations[\\/]((?:claude|opencode)-[0-9a-f-]{36}\.json)$/;
 
 /* Os textos `err.chatlib.*`/`err.preload.session|change` fiéis
    (desk/src/locales/pt-BR.json e en.json), nos dois idiomas da casca. */
@@ -35429,12 +35477,26 @@ async function sha256HexBiblioteca(texto) {
 
 /**
  * A identidade de uma autorizada, espelho do `identity` fiel: chave
- * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela.
- * @param {string} cursoId @param {string} sessao @returns {Promise<{id: string, key: string}>}
+ * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela. A
+ * sessão entra relativa à pasta de dados (`chat-library.cjs:16-18`): com o
+ * caminho completo, os rótulos trazidos da 1.5.3 sumiam. `keyCompleta` é a
+ * chave que o porte gravava antes, ainda lida.
+ * @param {string} cursoId @param {string} sessao
+ * @returns {Promise<{id: string, key: string, keyCompleta: string}>}
  */
 async function identidadeBiblioteca(cursoId, sessao) {
-  const key = JSON.stringify([cursoId, sessao]);
-  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key};
+  const naPasta = RE_CONVERSA_NA_PASTA.exec(sessao);
+  const key = JSON.stringify([cursoId, naPasta ? `conversations/${naPasta[1]}` : sessao]);
+  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key, keyCompleta: JSON.stringify([cursoId, sessao])};
+}
+
+/**
+ * O registro de rótulos de uma identidade. O da chave completa vence: só
+ * existe se foi editado no porte, depois do que veio da 1.5.3.
+ * @param {{items: Record<string, any>}} loja @param {{key: string, keyCompleta: string}} identidade
+ */
+function registroDeRotulos(loja, identidade) {
+  return Object.hasOwn(loja.items, identidade.keyCompleta) ? loja.items[identidade.keyCompleta] : loja.items[identidade.key];
 }
 
 /**
@@ -35519,7 +35581,7 @@ async function montarLinhasBiblioteca(autorizadas, loja, textos) {
     if (vistos.has(chavePar)) continue;
     vistos.add(chavePar);
     const identidade = await identidadeBiblioteca(String(entrada.courseId), sessao);
-    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(loja.items[identidade.key]), textos));
+    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(registroDeRotulos(loja, identidade)), textos));
   }
   return linhas.sort((a, b) => Number(b.favorite) - Number(a.favorite)
     || b.at - a.at || a.title.localeCompare(b.title, 'pt-BR'));
@@ -35590,7 +35652,9 @@ function criarBiblioteca(deps) {
       const sessao = entrada.session || entrada.path || '';
       if (typeof sessao !== 'string' || !sessao) continue;
       const identidade = await identidadeBiblioteca(String(entrada.courseId || ''), sessao);
-      if (identidade.id === idBruto) return {...entrada, session: sessao, id: identidade.id, key: identidade.key};
+      const pelaCompleta = identidade.key !== identidade.keyCompleta
+        && `chat-${(await sha256HexBiblioteca(identidade.keyCompleta)).slice(0, 32)}` === idBruto;
+      if (identidade.id === idBruto || pelaCompleta) return {...entrada, session: sessao, ...identidade};
     }
     throw new Error(tt.sessaoSumiu);
   }
@@ -35626,11 +35690,13 @@ function criarBiblioteca(deps) {
       const alvo = await resolver(bruto.id);
       validarPatchBiblioteca(bruto.patch, tt);
       const loja = await lerLoja();
-      if (!Object.hasOwn(loja.items, alvo.key) && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
+      const guardado = registroDeRotulos(loja, alvo);
+      if (!guardado && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
         throw new Error(tt.limiteRotulos);
       }
       const patch = /** @type {Record<string, any>} */ (bruto.patch);
-      loja.items[alvo.key] = {...rotulosDe(loja.items[alvo.key]), ...patch};
+      delete loja.items[alvo.keyCompleta];
+      loja.items[alvo.key] = {...rotulosDe(guardado), ...patch};
       loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
       loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
       const texto = JSON.stringify(loja);
@@ -46961,6 +47027,10 @@ function hidratarEstadoSalvo(estadoJson) {
   /* O tema da URL (captura claro/escuro) vence o estado salvo. */
   if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
   estadoEmMemoria = {...estadoSintetico(), ...carregado};
+  /* O estado recém-lido ainda não tem a construção do GeoGebra, que vem do
+     cache mais adiante no boot. Sem esquecer o que já foi gravado, um save
+     nesse meio leria o vazio como "a pessoa apagou". */
+  ggbCache.clear();
 }
 
 /** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do

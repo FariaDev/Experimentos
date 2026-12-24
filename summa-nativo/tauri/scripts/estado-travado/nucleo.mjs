@@ -20,7 +20,7 @@ import {
   projetarCofreCursos, projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
   projetarConversasFiel, projetarConversasPorte, projetarEstudoFiel, projetarEstudoPorte,
   projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
-  projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
+  PASTA_BACKUP_PORTE, projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
@@ -590,7 +590,7 @@ function projetarPorte(raiz) {
     chatLibrary: projetarChatLibraryPorte(raiz),
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
-    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
+    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz, PASTA_BACKUP_PORTE), ggb: projetarGgbPorte(raiz),
     cofre: projetarCofreCursos(config),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
@@ -781,16 +781,18 @@ export function resumoSnapshotBackupPrevia(snapshot) {
   const materials = (Array.isArray(snapshot.materials) ? snapshot.materials : []).map((item) => ({...item}));
   return {id: snapshot.id, created: snapshot.created, reason: snapshot.reason, label: snapshot.label || '', entries: entradas, count: entradas.length, bytes: total, materials};
 }
-function escreverSementeBackupPrevia(raiz, destino) {
+/* Cada lado lê as próprias versões: a 1.5.3 na raiz do destino, o porte na subpasta dele. */
+function escreverSementeBackupPrevia(raiz, destino, lado) {
   const raizAbs = path.resolve(raiz);
   const destinoAbs = path.resolve(destino);
   exigirOpcao(destinoAbs !== raizAbs && !destinoAbs.startsWith(raizAbs + path.sep),
     `escreverSementeBackupPrevia: destinoBackup=${JSON.stringify(destino)}; esperado pasta fora do runtime ${JSON.stringify(raiz)}`);
   rmSync(destinoAbs, {recursive: true, force: true});
-  mkdirSync(path.join(destinoAbs, 'snapshots'), {recursive: true});
+  const guarda = lado === 'porte' ? path.join(destinoAbs, PASTA_BACKUP_PORTE) : destinoAbs;
+  mkdirSync(path.join(guarda, 'snapshots'), {recursive: true});
   const resumos = BACKUP_PREVIA_SNAPSHOTS.map(resumoSnapshotBackupPrevia);
   for (const resumo of resumos) {
-    const dir = path.join(destinoAbs, 'snapshots', resumo.id);
+    const dir = path.join(guarda, 'snapshots', resumo.id);
     mkdirSync(path.join(dir, 'data'), {recursive: true});
     for (const entrada of resumo.entries) {
       const arquivo = path.join(dir, 'data', ...entrada.path.split('/'));
@@ -814,7 +816,7 @@ function escreverSementeBackupPrevia(raiz, destino) {
     lastResult: {snapshotId: recente.id, created: recente.created, entries: recente.count, bytes: recente.bytes, excluded: 0, skippedBinary: 0, warnings: [], ms: 12},
     auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
   };
-  writeFileSync(path.join(destinoAbs, 'ledger.json'), `${JSON.stringify(ledger, null, 2)}\n`);
+  writeFileSync(path.join(guarda, 'ledger.json'), `${JSON.stringify(ledger, null, 2)}\n`);
   writeFileSync(path.join(raizAbs, 'mesa-backup.json'), `${JSON.stringify({destination: destinoAbs}, null, 2)}\n`);
   return {destino: destinoAbs, snapshots: resumos};
 }
@@ -1280,7 +1282,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
     const destino = typeof opcoes.destinoBackup === 'string' && opcoes.destinoBackup !== ''
       ? opcoes.destinoBackup
       : path.join(path.dirname(raiz), 'backup-destino');
-    escreverSementeBackupPrevia(raiz, destino);
+    escreverSementeBackupPrevia(raiz, destino, opcoes.lado);
   }
   if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
   if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);

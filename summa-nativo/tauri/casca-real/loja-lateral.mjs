@@ -9,6 +9,7 @@
 
 import {analisarDescritorLateral} from './leitor-legado.mjs';
 import {lateralParaDisco} from './conversa-lateral.mjs';
+import {caminhoDoDescritorConversa, nomeDoCaminhoConversa, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 
 const LOJA_LATERAL_ID_RE = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LOJA_LATERAL_NOME_INDICE = 'index.json';
@@ -54,9 +55,42 @@ export function validarIndiceLateral(texto) {
 }
 
 /**
+ * O caminho, na pasta deste app, da conversa que a 1.5.3 guardava em outra
+ * pasta; '' quando ela não veio junto.
+ * @param {string} antigo @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} dirCasca @returns {Promise<string>}
+ */
+async function conversaTrazidaDaPastaAntiga(antigo, invoke, dirCasca) {
+  const uuid = uuidDoCaminhoConversa(antigo);
+  if (!uuid) return '';
+  const nome = nomeDoCaminhoConversa(antigo);
+  try {
+    if (typeof await invoke('casca_conversa_ler', {nome}) !== 'string') return '';
+  } catch { return ''; }
+  return caminhoDoDescritorConversa(dirCasca, uuid, nome.split('-')[0]);
+}
+
+/**
+ * Lateral da 1.5.3 cuja conversa principal veio na migração: a principal já
+ * abre pelo caminho novo, então a lateral passa a apontar para ele. Sem isso
+ * o painel não a achava e abria uma vazia. Só em memória, como a adoção: o
+ * arquivo muda na primeira mudança de verdade.
+ * @param {Record<string, any>} descritor @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} dirCasca @returns {Promise<Record<string, any> | null>} `null` fica para o leitor legado
+ */
+async function lateralNaPastaNova(descritor, invoke, dirCasca) {
+  if (!dirCasca || descritor.engine !== 'opencode') return null;
+  const mainSession = await conversaTrazidaDaPastaAntiga(descritor.mainSession, invoke, dirCasca);
+  const nativePath = mainSession ? await conversaTrazidaDaPastaAntiga(descritor.nativePath, invoke, dirCasca) : '';
+  if (!nativePath) return null;
+  return {...descritor, mainSession, nativePath, context: {...descritor.context, mainSession}};
+}
+
+/**
  * Lê a loja fiel em `sidechats/`: índice + todos os `sc-<uuid>.json` válidos.
  * Descritor corrompido é pulado como o `readDescriptorRaw` fiel; descritor
- * legado da 1.5.3 (caminho absoluto antigo em `mainSession`) fica para o
+ * legado da 1.5.3 (caminho absoluto antigo em `mainSession`) entra pelo
+ * caminho novo quando as conversas dele vieram na migração; senão fica para o
  * leitor legado somente-leitura.
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @returns {Promise<{mapping: Record<string, string>, descriptors: Record<string, any>, temIndice: boolean}>}
@@ -101,7 +135,16 @@ export async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
     if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
     const descritor = analisarDescritorLateral(texto, id);
     if (!descritor) continue;
-    if (await mainSessionLegadoAbsoluto(descritor.mainSession, invoke, dirCasca)) continue;
+    if (await mainSessionLegadoAbsoluto(descritor.mainSession, invoke, dirCasca)) {
+      const trazido = await lateralNaPastaNova(descritor, invoke, dirCasca);
+      if (!trazido) continue;
+      descriptors[id] = trazido;
+      if (mapping[descritor.mainSession] === id) {
+        delete mapping[descritor.mainSession];
+        mapping[trazido.mainSession] ??= id;
+      }
+      continue;
+    }
     descriptors[id] = descritor;
   }
   return {mapping, descriptors, temIndice};

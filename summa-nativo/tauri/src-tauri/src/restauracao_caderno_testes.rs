@@ -338,7 +338,7 @@ fn fluxo_real_no_filho() {
         }]),
     ))
     .expect("casca_copia_criar");
-    let dir_versao = destino_backup.join("snapshots").join(ver);
+    let dir_versao = destino_backup.join("Summa Nativo/snapshots").join(ver);
     let manifesto = ler_json(&dir_versao.join("manifest.json"));
     assert_eq!(
         manifesto["materials"].as_array().unwrap().len(),
