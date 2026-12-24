@@ -21,6 +21,8 @@ const destino = path.join(RAIZ, 'casca.html');
 
 /** Módulos irmãos embutidos antes do shim, na ordem das dependências. */
 const MODULOS_EMBUTIDOS = [
+  'fila-lojas.mjs',
+  'turno-entre-janelas.mjs',
   'corte-git-backup.mjs',
   'backup-textos.mjs',
   'backup-regras.mjs',
@@ -234,6 +236,18 @@ const CORES_EMBUTIDOS = {
   coursesCore: 'src/generated/courses.core.js',
   sessionsCore: 'src/generated/sessions.core.js',
 };
+
+/* Os imports somem do corpo embutido: um módulo novo fora da lista só falhava ao
+   abrir o app, com "is not defined" (`turno-entre-janelas.mjs`, 23/12). */
+for (const relativo of [...MODULOS_EMBUTIDOS, 'shim-boot.mjs']) {
+  const texto = lerNormalizado(path.join(RAIZ, 'casca-real', relativo));
+  for (const [, origem] of texto.matchAll(/^import [^;]*? from '(\.[^']+)';/gm)) {
+    const alvo = path.posix.normalize(path.posix.join(path.posix.dirname(relativo), origem));
+    const conhecido = MODULOS_EMBUTIDOS.includes(alvo) || MODULOS_EM_ESCOPO.some((modulo) => modulo.relativo === alvo)
+      || Object.values(CORES_EMBUTIDOS).includes(alvo);
+    if (!conhecido) throw new Error(`gerar-shim-casca: ${relativo} importa ${alvo}, que não está em MODULOS_EMBUTIDOS; acrescente-o antes de quem o usa.`);
+  }
+}
 
 const prefixos = [
   ...Object.entries(CORES_EMBUTIDOS).map(([nome, relativo]) => `const ${nome} = (() => {\n${corpoCoreEmbutivel(relativo)}\n})();`),

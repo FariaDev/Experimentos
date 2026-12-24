@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BFp5jWA+XIwzTDzOOxAK5oY2LHa/kTqGdi4fIGo5FQM=' 'wasm-unsafe-eval' 'sha256-BFp5jWA+XIwzTDzOOxAK5oY2LHa/kTqGdi4fIGo5FQM=' 'sha256-BFp5jWA+XIwzTDzOOxAK5oY2LHa/kTqGdi4fIGo5FQM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kBQjTfqn2VpCuvnBfnPsRWJANwlk4mmxLBPkhSm+NJk=' 'wasm-unsafe-eval' 'sha256-kBQjTfqn2VpCuvnBfnPsRWJANwlk4mmxLBPkhSm+NJk=' 'sha256-kBQjTfqn2VpCuvnBfnPsRWJANwlk4mmxLBPkhSm+NJk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2850,6 +2850,128 @@ var sessions_default = {
 };
 return sessions_default;
 })();
+/**
+ * Ler, mudar e gravar um arquivo, uma ação por vez. Na 1.5.3 isso é síncrono;
+ * aqui há esperas no meio, e de duas ações juntas a segunda apagava a primeira.
+ * A ação não pode pedir a vez da própria loja: esperaria por si mesma.
+ * @returns {<T>(loja: string, acao: () => Promise<T>) => Promise<T>}
+ * @example
+ * const naVez = criarFilaDeLojas();
+ * naVez('bookmarks.json', async () => gravar(mudar(await ler())));
+ */
+function criarFilaDeLojas() {
+  /** @type {Map<string, Promise<unknown>>} */
+  const filas = new Map();
+  return (loja, acao) => {
+    const vez = (filas.get(loja) || Promise.resolve()).then(acao);
+    filas.set(loja, vez.catch(() => {}));
+    return vez;
+  };
+}
+
+/* A resposta do chat lateral continua quando ele muda de janela. Na 1.5.3 a
+   janela solta é filha da principal e o motor é um só; aqui cada janela tem o seu
+   tradutor. Cada uma guarda os quadros crus do turno em curso, e a que assume os
+   refaz: mostra o que já chegou e segue, sem mandar a pergunta outra vez. */
+
+const FIM = new Set([
+  'session.execution.succeeded', 'session.execution.interrupted', 'session.execution.failed', 'session.error', 'session.idle',
+]);
+const COMECO = /^session\.(execution\.started|step\.started|text\.|reasoning\.|tool\.)/;
+const MAX_QUADROS = 50000;
+const MAX_SESSOES = 8;
+
+/** @typedef {{quadros: any[], fimEm: number | null}} TurnoGravado */
+
+/**
+ * @param {{agora: () => number}} deps
+ * @example
+ * const gravador = criarGravadorDeTurnos({agora: Date.now});
+ * gravador.ouvindo();
+ * gravador.receber({type: 'session.text.delta', data: {sessionID: 'ses_1', delta: 'oi'}, ordem: 7});
+ * gravador.quadrosDe({status: 'accepted', at: Date.now()}, 'ses_1'); // [o quadro]
+ */
+function criarGravadorDeTurnos({agora}) {
+  /** @type {Map<string, TurnoGravado>} */
+  let sessoes = new Map();
+  /** Desde quando nenhum quadro se perdeu; infinito enquanto ninguém escuta. */
+  let desde = Infinity;
+  let ate = 0;
+  let perdeu = false;
+
+  function limpar() {
+    sessoes.clear();
+    if (desde === Infinity) return;
+    desde = agora() + 1;
+    perdeu = true;
+  }
+
+  /** @param {any} quadro */
+  function guardar(quadro) {
+    const sessao = String(quadro.data.sessionID);
+    const terminou = FIM.has(quadro.type);
+    let turno = sessoes.get(sessao);
+    if (turno && turno.fimEm !== null) {
+      if (!COMECO.test(quadro.type)) return;
+      turno = undefined;
+    }
+    if (!turno) {
+      turno = {quadros: [], fimEm: null};
+      sessoes.delete(sessao);
+      sessoes.set(sessao, turno);
+      if (sessoes.size > MAX_SESSOES) sessoes.delete(/** @type {string} */ (sessoes.keys().next().value));
+    }
+    turno.quadros.push(quadro);
+    if (terminou) turno.fimEm = agora();
+    if (turno.quadros.length > MAX_QUADROS) limpar();
+  }
+
+  return {
+    /** A escuta começou. */
+    ouvindo() { if (desde === Infinity) desde = agora(); },
+    /** Quadros se perderam (a conexão caiu) ou os guardados não valem mais. */
+    limpar,
+    /** O turno desta sessão acabou e já está no disco. @param {string} sessao */
+    esquecer(sessao) { sessoes.delete(sessao); },
+    /** @param {any} quadro */
+    receber(quadro) {
+      if (desde === Infinity) return;
+      ate = Math.max(ate, Number(quadro.ordem) || 0);
+      guardar(quadro);
+    },
+    /** O que a outra janela precisa para assumir; `null` se nada foi ouvido. */
+    exportar() { return desde === Infinity ? null : {desde, ate, sessoes: [...sessoes]}; },
+    /** Junta o que a outra janela guardou com o que esta já ouviu. @param {any} herdado */
+    juntar(herdado) {
+      if (!herdado || perdeu || desde === Infinity) return;
+      const meus = [...sessoes.values()].flatMap((turno) => turno.quadros)
+        .filter((quadro) => quadro.ordem > herdado.ate).sort((a, b) => a.ordem - b.ordem);
+      sessoes = new Map(herdado.sessoes);
+      desde = herdado.desde;
+      ate = Math.max(ate, herdado.ate);
+      for (const quadro of meus) guardar(quadro);
+    },
+    /**
+     * Os quadros da resposta à última pergunta aceita, ou `null` se algum pode
+     * ter se perdido (a entrega fica incerta).
+     * @param {{status?: string, at?: number} | null | undefined} entrega
+     * @param {string} sessao
+     * @param {Set<string>} [anteriores] ids das respostas de antes da pergunta
+     * @returns {any[] | null}
+     */
+    quadrosDe(entrega, sessao, anteriores = new Set()) {
+      const at = Number(entrega?.at);
+      if (entrega?.status !== 'accepted' || !(desde <= at)) return null;
+      const turno = sessoes.get(sessao);
+      if (!turno) return [];
+      const ids = turno.quadros.filter((q) => q.type === 'session.text.delta').map((q) => String(q.data?.assistantMessageID || ''));
+      /* O turno guardado pode ser o de antes, quando deste ainda não veio nada. */
+      const deAntes = ids.some((id) => anteriores.has(id)) || (turno.fimEm !== null && turno.fimEm < at && !ids.length);
+      return deAntes ? [] : turno.quadros;
+    },
+  };
+}
+
 /* Corte #6 parcial (Lucas, 18/12): "Versionar no Git" do Backup sai do
    porte; o painel de `casca-real/src/backup-panel.mjs` é vendorizado e segue
    emitindo os controles de Git, então o shim os esconde por CSS e os remove

@@ -343,7 +343,8 @@ export function projetarGgbFiel(raiz) {
 export function projetarGgbPorte(raiz) {
   return projetarGgbFiel(raiz);
 }
-function digestPastaBackup(raiz) {
+/** @param {string} raiz @param {string} [ignorar] subpasta da outra versão, que esta não olha */
+function digestPastaBackup(raiz, ignorar = '') {
   if (typeof raiz !== 'string' || raiz === '' || !existsSync(raiz) || !statSync(raiz).isDirectory()) return null;
   const arquivos = [];
   const pilha = [raiz];
@@ -353,7 +354,7 @@ function digestPastaBackup(raiz) {
     try { entradas = readdirSync(atual, {withFileTypes: true}); } catch { continue; }
     for (const entrada of entradas.sort((a, b) => a.name.localeCompare(b.name))) {
       const abs = path.join(atual, entrada.name);
-      if (entrada.isDirectory()) pilha.push(abs);
+      if (entrada.isDirectory()) { if (!(ignorar && atual === raiz && entrada.name === ignorar)) pilha.push(abs); }
       else if (entrada.isFile()) arquivos.push(path.relative(raiz, abs).split(path.sep).join('/'));
     }
   }
@@ -374,7 +375,7 @@ export function projetarMesaBackup(raiz, subpasta = '') {
   const destino = typeof bruto.destination === 'string' && bruto.destination ? path.resolve(bruto.destination) : '';
   if (!destino) return bruto;
   const guarda = existsSync(path.join(destino, subpasta)) ? path.join(destino, subpasta) : destino;
-  return {...bruto, destination: `<destino:${path.basename(destino)}>`, destinoConteudo: digestPastaBackup(guarda)};
+  return {...bruto, destination: `<destino:${path.basename(destino)}>`, destinoConteudo: digestPastaBackup(guarda, guarda === destino ? PASTA_BACKUP_PORTE : '')};
 }
 function normalizarOrigem(origem) {
   if (origem == null) return 'mesa';
