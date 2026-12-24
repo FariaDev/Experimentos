@@ -23,6 +23,8 @@ const TEXTOS_CONTEXTO_ESTUDO = {
 
 /** @param {string} idioma */
 const textosDoContexto = (idioma) => TEXTOS_CONTEXTO_ESTUDO[idioma === 'en' ? 'en' : 'pt-BR'];
+/** O começo da linha da captura, que as instruções do tutor citam. @param {string} idioma @returns {string} */
+export const rotuloDaCaptura = (idioma) => textosDoContexto(idioma).capture.split(':')[0];
 /* Função no `replace`: `$&` no nome de um arquivo não é padrão. */
 const comValor = (/** @type {string} */ texto, /** @type {string} */ valor, chave = 'valor') => texto.replace(`{${chave}}`, () => valor);
 const numaLinha = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor.replace(/[\r\n\u2028\u2029]+/g, ' ').trim() : '');
@@ -62,12 +64,13 @@ function linhaDaCaptura(/** @type {string} */ idioma, /** @type {any} */ imagem,
  * O bloco do turno (`buildStudyContext`). Contexto igual ao do último envio não
  * volta: o histórico já o tem. A captura sempre leva o bloco, mas não entra na
  * chave; se entrasse, o turno seguinte o repetiria à toa.
- * @param {{payload: any, chaveAnterior: string, estudo?: {idioma?: string, course?: string, exercise?: string, draft?: string, desligado?: boolean}}} pedido
+ * @param {{payload: any, chaveAnterior: string, avisos?: string[], estudo?: {idioma?: string, course?: string, exercise?: string, draft?: string, desligado?: boolean}}} pedido
+ * `avisos`: fatos só para o tutor (`citacoes-tutor.mjs`); como a captura, não entram na chave.
  * @returns {{bloco: string, chave: string}}
  * @example contextoDaMensagem({payload: {refs: []}, chaveAnterior: '', estudo: {course: 'Cálculo'}}).bloco
  *   // '[Contexto da Mesa]\n- matéria: Cálculo'
  */
-export function contextoDaMensagem({payload, chaveAnterior, estudo = {}}) {
+export function contextoDaMensagem({payload, chaveAnterior, avisos = [], estudo = {}}) {
   const idioma = estudo.idioma === 'en' ? 'en' : 'pt-BR';
   const desligado = estudo.desligado === true;
   const [course, exercise, draft] = desligado ? ['', '', ''] : [estudo.course, estudo.exercise, estudo.draft].map(numaLinha);
@@ -78,9 +81,12 @@ export function contextoDaMensagem({payload, chaveAnterior, estudo = {}}) {
     .find((/** @type {any} */ uma) => uma && typeof uma.capturedAt === 'number');
   const captura = imagem ? linhaDaCaptura(idioma, imagem, exercise, desligado) : '';
   const chave = JSON.stringify([course, exercise, draft, refs]);
-  if (!captura && chave === chaveAnterior) return {bloco: '', chave};
+  const doTurno = [...(captura ? [captura] : []), ...avisos];
+  if (!captura && chave === chaveAnterior) {
+    return {bloco: avisos.length ? [textosDoContexto(idioma).header, ...avisos].join('\n') : '', chave};
+  }
   const linhas = linhasDoContexto(idioma, {course, exercise, draft, refs});
-  if (captura) linhas.push(...(linhas.length ? [] : [textosDoContexto(idioma).header]), captura);
+  if (doTurno.length) linhas.push(...(linhas.length ? [] : [textosDoContexto(idioma).header]), ...doTurno);
   return {bloco: linhas.join('\n'), chave};
 }
 

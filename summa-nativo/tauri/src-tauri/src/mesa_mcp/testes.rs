@@ -187,3 +187,21 @@ fn sem_node_as_ferramentas_sobem_pelo_opencode() {
     assert!(!com_motor(&node.unwrap(), base.clone()).environment.contains_key("BUN_BE_BUN"));
     assert_eq!(com_motor(&opencode, base).environment["BUN_BE_BUN"], "1");
 }
+
+#[test]
+fn o_mcp_copiado_leva_tudo_que_importa() {
+    let dir = std::env::temp_dir().join(format!("summa-mcp-copia-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    gravar_arquivos_mcp(&dir).unwrap();
+    let mut importados = 0;
+    for (nome, _) in ARQUIVOS_MCP {
+        let codigo = std::fs::read_to_string(dir.join(nome)).unwrap();
+        for resto in codigo.split("from './").skip(1) {
+            let alvo = resto.split('\'').next().unwrap();
+            assert!(dir.join(alvo).is_file(), "{nome} importa {alvo}, que o Rust não copia");
+            importados += 1;
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(importados >= 5, "{importados} importações vistas");
+}

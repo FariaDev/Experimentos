@@ -32,6 +32,7 @@ import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_F
 import {criarRelato} from './relato-shim.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarTutorMateria} from './tutor-materia.mjs';
+import {criarCitacoesTutor} from './citacoes-tutor.mjs';
 import {criarConversasLivro} from './livro-conversa.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -984,6 +985,7 @@ function emitirParaOuvintes(evento) {
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   const turnoGravado = turnoPrincipal.aoEvento(evento);
+  if (evento.type === 'message_end') conferirCitacoesDaMensagem(evento);
   if (turnoGravado) void turnoGravado.catch((erro) => registrarChamada('turnoPrincipal', `${sessaoAtualVar.id}: ${erro}`));
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
@@ -3458,6 +3460,27 @@ function obterTutorMateria() {
   });
 }
 
+/* As citações da conversa principal; a página que não existe perde o link pelo
+   canal `onPdfPages` (`chat-refs.mjs`). */
+const citacoesTutor = criarCitacoesTutor({
+  achar: (texto, nomes) => nucleosB7().ajudantes.findRefs(texto, nomes),
+  biblioteca: (conversa) => obterTutorMateria().pdfs(uuidDoCaminhoConversa(conversa)),
+  contar: async (caminho) => {
+    const resolvido = await invoke('casca_pdf_resolver', {caminho, sessao: sessaoB7()});
+    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    return obterLeitorPdf12().contar(resolvido.caminho);
+  },
+  publicar: (fato) => dispararOuvintes('onPdfPages', fato),
+});
+
+/** @param {Record<string, any>} evento o `message_end` do turno principal */
+function conferirCitacoesDaMensagem(evento) {
+  if (evento.message?.role !== 'assistant') return;
+  const conversa = String(evento.conversationId || sessaoAtualVar.path || '');
+  void citacoesTutor.conferir(conversa, evento.message)
+    .catch((erro) => registrarChamada('citacoesTutor', String(erro)));
+}
+
 /** O caminho com que a conversa aparece nas listas: é ele a chave dos cartões e dos quadros dela.
  * @param {string} uuid @returns {string} */
 function caminhoDaConversaGuardada(uuid) {
@@ -4052,6 +4075,7 @@ async function executarPedidoMesa(pedido) {
       first: plano.first, last: plano.last, imagem: plano.imagem,
       girar: plano.girar, recorte: plano.recorte, ampliar: plano.ampliar, marcas: plano.marcas,
     });
+    citacoesTutor.anotarTotal(String(plano.path || ''), lido.total);
     return {read: true, ...lido};
   }
   if (pedido.kind === 'material-search') return obterTutorMateria().buscar(pedido);
@@ -5687,6 +5711,8 @@ const deskReal = {
        explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
        indisponível usa `tutorT`, não o idioma da tela. */
     idiomaTutor: () => idiomaTutorAtual(),
+    avisosDeCitacao: (conversa, mensagens, lingua) => citacoesTutor.avisos(conversa, mensagens, lingua)
+      .catch((/** @type {unknown} */ erro) => { registrarChamada('citacoesTutor', String(erro)); return []; }),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -6587,7 +6613,7 @@ escutarEventoTauri('casca-mesa-cancelar', (/** @type {any} */ carga) => {
     controlador.abort();
   }
 });
-for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor']) {
+for (const canal of ['onGgbOpen', 'onGgbBoard', 'onGgbReady', 'onGgbLoading', 'onMenuCheck', 'onLivrosTutor', 'onPdfPages']) {
   deskReal[canal] = registrarOuvinteReal(canal);
 }
 /* B.5/B.9: o atalho global ⌘⇧C do Rust (evento `casca-menu-check`) dispara

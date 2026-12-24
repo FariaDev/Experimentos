@@ -7,6 +7,8 @@
    palavra por palavra. Fontes citadas em cada constante; a cerca `plot`
    entra pela regra da figura (`FIGURE_RULES`), como na base fiel. */
 
+import {rotuloDaCaptura} from './contexto-estudo.mjs';
+
 /* desk-prompts.cjs:18-22 e a linha das descrições em inglês (:28). */
 const LINHAS_IDIOMA_TUTOR = {
   follow: 'Responda na língua da última mensagem do aluno, porque é a que ele está usando agora; PDFs e anexos em outra língua não mudam isso.',
@@ -37,6 +39,11 @@ function nomeDoProgramaDeEscrita(valor) {
   return valor.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, 60);
 }
 
+/* A leitura da letra vem antes da correção: um engano aparece antes de virar
+   "está errado". O rótulo é o da linha que `contexto-estudo.mjs` põe na captura,
+   nas duas línguas em que ela sai. */
+const LEITURA_DA_ESCRITA = `Quando a mensagem trouxer em imagem o que o aluno escreveu à mão (a linha "${rotuloDaCaptura('pt-BR')}" ou "${rotuloDaCaptura('en')}" marca a do Conferir), comece com uma linha curta dizendo o que você leu, como "Li: g′ = sen x", ou "I read: g′ = sin x" em inglês; se um trecho não deu para ler, diga qual.`;
+
 /* desk-prompts.cjs:69-92 (`deskBasePrompt`), com a frase das regras da figura. */
 /** @param {string} [idiomaTutor] @param {string} [programaEscrita] @param {boolean} [livro] */
 function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '', livro = false) {
@@ -54,6 +61,7 @@ function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '', livro = f
     'Trate os PDFs e os materiais do curso como somente leitura: são a fonte do aluno.',
     'Linhas que começam com > citam um trecho desta conversa.',
     'Se não conseguir ler um arquivo ou imagem, diga o que falta em vez de supor.',
+    ...(livro ? [] : [LEITURA_DA_ESCRITA]),
   ].join(' ') + '\n\n' + REGRA_DA_FIGURA;
 }
 
@@ -68,7 +76,7 @@ const PROMPT_DO_CHAT_LATERAL = 'Este chat lateral só lê e busca nos PDFs, list
 
 /* A 1.5.3 dá ao livro o texto do chat lateral, que manda usar ferramentas que o
    MCP do livro não registra; o tutor errava a chamada. */
-const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura e mesa_calcular. '
+const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura, mesa_calcular e mesa_conferir_conta. '
   + 'Quando a resposta depender de uma página do livro, use mesa_ler_livro. Não há busca, outros PDFs, quadro nem cartão de pergunta.';
 
 /* desk-prompts.cjs:108-122 (citação e ofertas da sessão principal). */
@@ -84,6 +92,7 @@ function ofertasDaSessaoPrincipal({pdf = true, review = true} = {}) {
     '- um quiz ou uma pergunta (quiz/perguntar), para checar a ideia; o resultado chega depois;',
     ...(review ? ['- propor_revisao uma vez por momento importante, nunca em toda resposta; não peça "Guardar para revisar".'] : []),
     '- calcular, para conferir uma conta antes de escrever o resultado;',
+    '- conferir_conta, antes de dizer que uma conta com letras está certa ou errada; se ela veio na letra do aluno, mande o que você leu;',
     '- listar_materiais, para ver os PDFs da matéria;',
     '- salvar_nota, para sugerir uma nota em Notas/;',
   ];

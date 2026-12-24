@@ -397,6 +397,10 @@ function textoDeConteudo(conteudo) {
   return aninhado || (typeof conteudo.error === 'string' ? conteudo.error : '');
 }
 
+/** A `conferir_conta` é do tutor, não do aluno: não entra no diário da resposta,
+ * nem ao vivo nem ao reabrir. @param {unknown} nome @returns {boolean} */
+const checagemInvisivel = (nome) => /^(?:mcp__mesa__|mesa_)?conferir_conta$/.test(String(nome || ''));
+
 /** O resultado em texto de `session.tool.success/failed` (o `toolResult`). */
 function resultadoDeFerramenta(dados) {
   return textoDeConteudo(dados.content) || textoDeConteudo(dados.output) || textoDeConteudo(dados.error) || textoDeConteudo(dados);
@@ -610,6 +614,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (!id) return;
     const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
     nomesFerramentas.set(id, nome);
+    if (checagemInvisivel(nome)) return;
     const entrada = ehObjeto(dados.input) ? dados.input : {};
     entradasFerramentas.set(id, /** @type {Record<string, unknown>} */ (entrada));
     emitirPi({type: 'tool_execution_start', toolCallId: id, toolName: nome, args: dados.input});
@@ -626,6 +631,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     const id = String(dados.id || '');
     if (!id) return;
     const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
+    if (checagemInvisivel(nome)) return;
     const resultado = resultadoDeFerramenta(dados);
     const peca = pecasFerramentas.get(id);
     if (peca) {
@@ -1100,6 +1106,7 @@ export function converterHistoricoTutor(payload) {
       } else if (parte.type === 'thinking' && typeof parte.thinking === 'string' && parte.thinking) {
         conteudo.push({type: 'thinking', thinking: parte.thinking});
       } else if (parte.type === 'tool' && typeof parte.id === 'string') {
+        if (checagemInvisivel(parte.name)) continue;
         const estado = ehObjeto(parte.state) ? parte.state : {};
         conteudo.push({
           type: 'toolCall', id: parte.id, name: typeof parte.name === 'string' ? parte.name : 'tool',

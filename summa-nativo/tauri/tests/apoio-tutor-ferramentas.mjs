@@ -16,6 +16,7 @@ import {createFakeOpencodeServe} from '../testes-fakes/fake-opencode.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {gravarCartaoFake} from './apoio-cartoes.mjs';
+import {copiarMcp} from './apoio-arquivos-mcp.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-ferramentas-'));
@@ -43,7 +44,7 @@ const MODELOS = [{
   variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000},
 }];
 export const serve = await createFakeOpencodeServe({
-  models: MODELOS, stream: {deltas: 60, delayMs: 50}, reply: () => 'Resposta inventada.',
+  models: MODELOS, stream: {deltas: 60, delayMs: 50}, reply: () => estado.resposta,
 });
 
 /** @type {Map<string, string>} */ export const conversas = new Map();
@@ -58,7 +59,7 @@ export const registrarPasta = (/** @type {string} */ pasta) => { mcpPorPasta.set
 /** PDFs que o "Rust" autorizou a ler. @type {Set<string>} */ export const concedidos = new Set();
 /** Todos os `invoke`, na ordem. @type {Array<[string, any]>} */ export const chamadas = [];
 /** Extras de um teste: o comando → função. @type {Record<string, (a: any) => any>} */ export const comandosExtras = {};
-export const estado = {salvo: /** @type {any} */ (null), caiuMcp: new Set()};
+export const estado = {resposta: 'Resposta inventada.', salvo: /** @type {any} */ (null), caiuMcp: new Set()};
 /** Os quadros e as peças guardados, por conversa. */ export const atividades = criarLojaAtividadesFake({runtime: '/iso'});
 
 const b64 = (/** @type {any} */ valor) => Buffer.from(JSON.stringify(valor)).toString('base64');
@@ -124,7 +125,7 @@ await new Promise((resolve) => { ponte.listen(0, '127.0.0.1', () => resolve(null
 const porta = /** @type {any} */ (ponte.address()).port;
 const arquivoPonte = path.join(TMP, 'mesa-ponte.json');
 fs.writeFileSync(arquivoPonte, JSON.stringify({port: porta, token: TOKEN}));
-for (const nome of ['mesa-mcp.mjs', 'mesa-guias.mjs']) fs.copyFileSync(path.join(RAIZ, 'src-tauri/src', nome), path.join(TMP, nome));
+copiarMcp(TMP);
 
 /** O ambiente que `montar_config_mcp_host` (`mesa_mcp.rs`) dá ao processo; o teste Rust vigia a fonte. */
 export function ambienteMcp(/** @type {{pasta: string, livro?: string, lateral?: boolean}} */ registro) {

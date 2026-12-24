@@ -23,7 +23,7 @@ function mount({reduce = false} = {}) {
 test('parte dentro da janela e chega na miniatura', () => {
   const {from, end} = flightPath({width: 1000, height: 800}, {left: 900, top: 700, width: 54, height: 54}, 1.6);
   const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} != ${b}`);
-  near(from.left, 50); near(from.width, 900); near(from.height, 562.5);
+  near(from.left, 275); near(from.width, 450); near(from.height, 281.25);
   const [x, y, scale] = /** @type {RegExpMatchArray} */ (end.match(/-?[\d.]+/g)).map(Number);
   near(from.left + x, 900);
   near(from.top + y, 700 + (54 - 54 / 1.6) / 2);

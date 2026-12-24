@@ -296,5 +296,5 @@ test('sem saber de quem é o pedido, nada é gravado; o livro nem tem estas ferr
   assert.deepEqual([JSON.stringify(cartoes()), quadros(calculo).length, telaPdf.length], antes);
   await desk.livrosTutorAbrir(P.LIVRO);
   await desk.livrosTutorEnviar(P.LIVRO, {text: 'oi', ponto: null});
-  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'ler_livro', 'ver_figura']);
+  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'conferir_conta', 'ler_livro', 'ver_figura']);
 });

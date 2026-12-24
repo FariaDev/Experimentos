@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from './apoio-tutor-ferramentas.mjs';
+import {conselhoGeogebra} from '../src-tauri/src/mesa-guias.mjs';
 
 const {desk} = await P.abrirApp();
 test.after(P.encerrar);
@@ -60,8 +61,23 @@ test('o comando aceito volta com os objetos do quadro', async () => {
 test('a recusa volta como recusa, com o motivo quando há um e o quadro como está', async () => {
   const seco = await ggb({action: 'run', command: 'Nada(1)'});
   assert.equal(seco.erro, false);
-  assert.equal(seco.texto, 'O GeoGebra recusou o comando: erro desconhecido.\n\nObjetos atuais:\nf: x^2 = f = x^2');
-  assert.match((await ggb({action: 'run', command: 'Quebra()'})).texto, /^O GeoGebra recusou o comando: Nome desconhecido\./);
+  assert.equal(seco.texto, 'O GeoGebra recusou "Nada(1)": use o nome do comando em inglês, com parênteses e vírgulas, como Intersect(f, g).\n\nObjetos atuais:\nf: x^2 = f = x^2');
+  assert.match((await ggb({action: 'run', command: 'Quebra()'})).texto, /^O GeoGebra recusou "Quebra\(\)" \(Nome desconhecido\): use o nome/);
+});
+
+test('a recusa ensina o formato do comando, com um exemplo', async () => {
+  const conselho = async (/** @type {string} */ command) => (await ggb({action: 'run', command})).texto.split('\n')[0].replace(/^O GeoGebra recusou ".*?": /, '');
+  assert.equal(await conselho('Raiz(f, 0)'), 'use Root(f, início, fim), como Root(f, 0, 5).');
+  assert.equal(await conselho('Interseção[f]'), 'use Intersect(objeto, objeto), como Intersect(f, g).');
+  assert.equal(await conselho('Circumference((0,0),2)'), 'use Circle(centro, raio), como Circle((0, 0), 2).');
+  assert.equal(await conselho('Root(g, 0, 5)'), 'g não está no quadro; crie antes.');
+  assert.equal(await conselho('Root(f, 0, 5, 9)'), 'use Root(f, início, fim), como Root(f, 0, 5).', 'f está no quadro');
+  assert.equal(conselhoGeogebra('Root(f, 0)', false, 'f(x): x^2 = x²'), 'use Root(f, início, fim), como Root(f, 0, 5).');
+  assert.equal(await conselho('Derivative(f'), 'os parênteses não fecham.');
+  assert.equal(await conselho('\\frac{1}{x}'), 'escreva sem LaTeX, como f(x) = sqrt(x) / 2.');
+  assert.equal(conselhoGeogebra('Raiz(f, 0)', true), 'use Root(f, start, end), as in Root(f, 0, 5).');
+  const longo = `Nada(${'1'.repeat(1500)})`;
+  assert.ok((await conselho(longo)).length < 400, 'o comando longo volta cortado');
 });
 
 test('o comando vai inteiro: ponto e vírgula é coordenada polar', async () => {

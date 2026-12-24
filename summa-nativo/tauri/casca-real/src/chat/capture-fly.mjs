@@ -6,8 +6,8 @@ import {reducedMotion} from '../settings/accessibility-preferences.mjs';
 
 export const FLY_MS = 300;
 const EASE = 'cubic-bezier(.2,0,.1,1)';
-/** Quanto da janela a imagem ocupa na partida. */
-const START = 0.9;
+/** Quanto da janela a imagem ocupa na partida: maior que isto, o papel branco vira um clarão no tema escuro. */
+const START = 0.45;
 /** O que interrompe: a pessoa agindo, a conversa mudando ou a janela mudando. */
 const STOPPERS = ['pointerdown', 'keydown', 'wheel', 'resize', 'desk-conversation-changed', 'desk-busy'];
 
@@ -76,6 +76,6 @@ export async function flyCapture({tray, src, doc = document, win = window}) {
   for (const [key, value] of Object.entries(from)) ghost.style[/** @type {'left'} */ (key)] = `${value}px`;
   doc.body.append(ghost);
   slot.style.visibility = 'hidden';
-  motion = ghost.animate([{transform: 'none', opacity: 0.6}, {opacity: 1, offset: 0.35}, {transform: arrival, opacity: 1}], {duration: FLY_MS, easing: EASE, fill: 'forwards'});
+  motion = ghost.animate([{transform: 'none', opacity: 0}, {opacity: 1, offset: 0.4}, {transform: arrival, opacity: 1}], {duration: FLY_MS, easing: EASE, fill: 'forwards'});
   motion.onfinish = end;
 }

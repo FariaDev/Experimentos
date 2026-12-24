@@ -101,12 +101,95 @@ export function calcularExpressao(source, degrees = false) {
 
 /* ---- geogebra (mesa-geogebra/guide.mjs) ---- */
 
+/* O GeoGebra recusa sem dizer por quê (`evalCommand` só devolve `false`). A
+   Mesa responde com o formato do comando, para o tutor acertar na próxima.
+   Nome em inglês → [formato em português, formato em inglês, exemplo, nomes em português]. */
+/** @type {Record<string, [string, string, string, string?]>} */
+const COMANDOS_GEOGEBRA = {
+  Root: ['f, início, fim', 'f, start, end', 'f, 0, 5', 'raiz raizes'],
+  Intersect: ['objeto, objeto', 'object, object', 'f, g', 'intersecao intersect'],
+  Derivative: ['f, ordem', 'f, order', 'f, 2', 'derivada'],
+  Integral: ['f, início, fim', 'f, start, end', 'f, 0, 2'],
+  IntegralBetween: ['f, g, início, fim', 'f, g, start, end', 'f, g, 0, 2', 'integralentre'],
+  Solve: ['equação', 'equation', 'x^2 = 4', 'resolver'],
+  Extremum: ['f, início, fim', 'f, start, end', 'f, -3, 3', 'extremo extremos'],
+  InflectionPoint: ['polinômio', 'polynomial', 'f', 'pontodeinflexao'],
+  Asymptote: ['f', 'f', 'f', 'assintota'],
+  Limit: ['f, valor', 'f, value', 'f, 0', 'limite'],
+  Tangent: ['x do ponto, f', 'x of the point, f', '1, f', 'tangente'],
+  Function: ['f, início, fim', 'f, start, end', 'x^2, 0, 3', 'funcao'],
+  TaylorPolynomial: ['f, x central, ordem', 'f, center x, order', 'f, 0, 3', 'polinomiodetaylor'],
+  Curve: ['x(t), y(t), t, início, fim', 'x(t), y(t), t, start, end', 'cos(t), sin(t), t, 0, 2 pi', 'curva'],
+  Sequence: ['expressão, letra, de, até', 'expression, letter, from, to', '(k, k^2), k, 1, 5', 'sequencia'],
+  Slider: ['mínimo, máximo, passo', 'min, max, step', '-5, 5, 0.1', 'controledeslizante'],
+  Circle: ['centro, raio', 'center, radius', '(0, 0), 2', 'circulo circunferencia circumference'],
+  Segment: ['ponto, ponto', 'point, point', '(0, 0), (2, 1)', 'segmento'],
+  Line: ['ponto, ponto', 'point, point', '(0, 0), (2, 1)', 'reta'],
+  Ray: ['ponto, ponto', 'point, point', '(0, 0), (2, 1)', 'semirreta'],
+  Vector: ['origem, ponta', 'start, end', '(0, 0), (2, 1)', 'vetor'],
+  Polygon: ['ponto, ponto, ponto', 'point, point, point', '(0, 0), (3, 0), (0, 2)', 'poligono triangle triangulo'],
+  Midpoint: ['ponto, ponto', 'point, point', '(0, 0), (2, 1)', 'pontomedio'],
+  PerpendicularLine: ['ponto, reta', 'point, line', '(1, 2), r', 'retaperpendicular perpendicular'],
+  Angle: ['ponto, vértice, ponto', 'point, vertex, point', '(1, 0), (0, 0), (0, 1)', 'angulo'],
+};
+const semAcento = (/** @type {string} */ nome) => nome.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** @type {Map<string, string>} */
+const COMANDO_POR_NOME = new Map(Object.entries(COMANDOS_GEOGEBRA)
+  .flatMap(([ingles, [, , , outros = '']]) => [ingles, ...outros.split(' ')].filter(Boolean).map((nome) => [semAcento(nome), ingles])));
+
+/** Fecha o que abre? @param {string} comando */
+function parentesesBatem(comando) {
+  let abertos = 0;
+  for (const letra of comando) {
+    if (letra === '(') abertos += 1;
+    if (letra === ')' && (abertos -= 1) < 0) return false;
+  }
+  return abertos === 0;
+}
+
+/** O primeiro argumento que é só um nome e não está no quadro. @param {string} argumentos @param {string} objetos */
+function nomeQueFalta(argumentos, objetos) {
+  const noQuadro = new Set(objetos.split('\n').map((linha) => linha.split(':')[0].split('=')[0].replace(/\(.*/, '').trim()));
+  let fundo = 0;
+  const partes = [''];
+  for (const letra of argumentos) {
+    if (letra === '(') fundo += 1;
+    if (letra === ')' && (fundo -= 1) < 0) break;
+    if (letra === ',' && !fundo) partes.push(''); else partes[partes.length - 1] += letra;
+  }
+  return partes.map((parte) => parte.trim()).find((parte) => /^[A-Za-z]\w*$/.test(parte) && !/^(?:x|y|z|e|i|pi)$/.test(parte) && !noQuadro.has(parte)) || '';
+}
+
+/**
+ * O que fazer com o comando recusado: o defeito que se vê nele ou o formato certo.
+ * @param {string} comando @param {boolean} en
+ * @param {string | null} [objetos] as linhas do quadro (`nome: comando = valor`), quando se sabe quais são
+ * @returns {string}
+ * @example conselhoGeogebra('Raiz(f, 0)', false) // 'use Root(f, início, fim), como Root(f, 0, 5).'
+ */
+export function conselhoGeogebra(comando, en, objetos = null) {
+  if (/[\r\n]/.test(comando)) return en ? 'send one command per call.' : 'mande um comando por chamada.';
+  if (/\\[A-Za-z]/.test(comando)) return en ? 'write it without LaTeX, as in f(x) = sqrt(x) / 2.' : 'escreva sem LaTeX, como f(x) = sqrt(x) / 2.';
+  if (!parentesesBatem(comando)) return en ? 'the parentheses do not match.' : 'os parênteses não fecham.';
+  /* Em `Intersect(f, Line(A, B))` o de dentro também conta: vale o primeiro que a tabela conhece. */
+  for (const achado of comando.matchAll(/([\p{L}]+)\s*[([]/gu)) {
+    const ingles = COMANDO_POR_NOME.get(semAcento(achado[1]));
+    if (!ingles) continue;
+    /* Sequence e Curve criam a própria letra; nos outros, nome fora do quadro é o erro mais provável. */
+    const falta = objetos === null || ingles === 'Sequence' || ingles === 'Curve' ? '' : nomeQueFalta(comando.slice(achado.index + achado[0].length), objetos);
+    if (falta && achado[1] === ingles) return en ? `${falta} is not on the board; create it first.` : `${falta} não está no quadro; crie antes.`;
+    const [pt, emIngles, exemplo] = COMANDOS_GEOGEBRA[ingles];
+    return en ? `use ${ingles}(${emIngles}), as in ${ingles}(${exemplo}).` : `use ${ingles}(${pt}), como ${ingles}(${exemplo}).`;
+  }
+  return en ? 'use the command name in English, with parentheses and commas, as in Intersect(f, g).' : 'use o nome do comando em inglês, com parênteses e vírgulas, como Intersect(f, g).';
+}
+
 export function guiaGeogebra(language = 'pt-BR') {
   const en = language === 'en';
   const texto = en ? {
     emptyBoard: '(the construction is empty)', boardStudent: "the student's construction", boardTutor: 'your previous construction',
     boardNote: (/** @type {string} */ whose) => `The board started empty for this reply: ${whose} was saved and the student can go back to it.`,
-    refused: (/** @type {string} */ error) => `GeoGebra rejected the command: ${error || 'unknown error'}.`,
+    refused: (/** @type {string} */ command, /** @type {string} */ reason) => `GeoGebra rejected "${command}"${reason}: `,
     accepted: 'Command accepted by GeoGebra.', objects: 'Current objects:', stateLead: 'Current objects in GeoGebra:',
     moreObjects: (/** @type {number} */ count) => `(showing 80 of ${count} objects)`, shot: 'Capture of the GeoGebra applet.',
     missingCommand: 'Provide the command (GeoGebra syntax).', bridgeClosed: 'the desk has no GeoGebra bridge open',
@@ -114,7 +197,7 @@ export function guiaGeogebra(language = 'pt-BR') {
   } : {
     emptyBoard: '(a construção está vazia)', boardStudent: 'a construção do aluno', boardTutor: 'a sua construção anterior',
     boardNote: (/** @type {string} */ whose) => `O quadro começou vazio para esta resposta: ${whose} ficou guardada e o aluno pode voltar a ela.`,
-    refused: (/** @type {string} */ error) => `O GeoGebra recusou o comando: ${error || 'erro desconhecido'}.`,
+    refused: (/** @type {string} */ command, /** @type {string} */ reason) => `O GeoGebra recusou "${command}"${reason}: `,
     accepted: 'Comando aceito pelo GeoGebra.', objects: 'Objetos atuais:', stateLead: 'Objetos atuais no GeoGebra:',
     moreObjects: (/** @type {number} */ count) => `(mostrando 80 de ${count} objetos)`, shot: 'Captura do applet GeoGebra.',
     missingCommand: 'Informe o command (sintaxe GeoGebra).', bridgeClosed: 'a Mesa não está com a ponte do GeoGebra aberta',
@@ -125,6 +208,12 @@ export function guiaGeogebra(language = 'pt-BR') {
     const count = Number(state?.count) || 0;
     const capped = count > 80 ? texto.moreObjects(count) : '';
     return [objects || texto.emptyBoard, capped].filter(Boolean).join('\n');
+  };
+  const refusedText = (/** @type {string} */ command, /** @type {unknown} */ error, /** @type {any} */ state) => {
+    const comando = command.trim();
+    const motivo = String(error || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').slice(0, 300);
+    return texto.refused(comando.length > 200 ? `${comando.slice(0, 200)}…` : comando, motivo && ` (${motivo})`) 
+      + conselhoGeogebra(comando, en, typeof state?.objects === 'string' && !(Number(state.count) > 80) ? state.objects : null);
   };
   const boardNote = (/** @type {any} */ board) => {
     if (!board || board.cleared !== true) return '';
@@ -144,7 +233,7 @@ export function guiaGeogebra(language = 'pt-BR') {
       command: {type: 'string', max: 2000, optional: true, description: 'Command in GeoGebra syntax; required for "run".'},
       continuar: {type: 'boolean', optional: true, description: 'On "run": keeps the construction already on the board instead of starting empty.'},
     },
-    runText: (/** @type {any} */ data) => `${boardNote(data?.board) ? `${boardNote(data?.board)}\n\n` : ''}${data?.ok === false ? texto.refused(data.error) : texto.accepted}\n\n${texto.objects}\n${objectsText(data?.state)}`,
+    runText: (/** @type {any} */ data, /** @type {string} */ command = '') => `${boardNote(data?.board) ? `${boardNote(data?.board)}\n\n` : ''}${data?.ok === false ? refusedText(command, data.error, data.state) : texto.accepted}\n\n${texto.objects}\n${objectsText(data?.state)}`,
     stateText: (/** @type {any} */ data) => `${texto.stateLead}\n${objectsText(data?.state)}`,
     shotText: texto.shot, missingCommandText: texto.missingCommand, bridgeClosed: texto.bridgeClosed,
     unavailableText: (/** @type {string} */ reason) => texto.unavailable(reason),

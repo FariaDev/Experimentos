@@ -24,6 +24,16 @@ const GERADO = path.resolve(opcao('--gerado') ?? path.join(RAIZ, 'casca-real', '
 const CONFERIR = process.argv.includes('--conferir');
 /** Fontes que não viram artefato: índices das provas e leis só usadas por outras. */
 const SEM_ARTEFATO = new Set(['LAWS', 'PROOF', 'fold', 'search']);
+/** Lei usada pelo servidor MCP, que o Rust copia para a pasta da casca: sai ao
+ * lado dele, em `.mjs`, porque naquela pasta não há `package.json` que diga que é módulo. */
+const NO_MCP = new Set(['contaconferida']);
+
+/** @param {string} modulo @returns {{destino: string, nome: string}} */
+function destinoDe(modulo) {
+  return NO_MCP.has(modulo) && !opcao('--gerado')
+    ? {destino: path.join(RAIZ, 'src-tauri', 'src', `${modulo}.core.mjs`), nome: `src-tauri/src/${modulo}.core.mjs`}
+    : {destino: path.join(GERADO, `${modulo}.core.js`), nome: `generated/${modulo}.core.js`};
+}
 
 /** @param {string} nome @returns {string | undefined} */
 function opcao(nome) {
@@ -88,18 +98,18 @@ async function principal() {
   if (!modulos.length) reprovar(`nenhuma fonte .bend em ${PROVAS}`);
   const diferentes = [];
   for (const modulo of modulos) {
-    const destino = path.join(GERADO, `${modulo}.core.js`);
+    const {destino, nome} = destinoDe(modulo);
     const novo = await compilar(plugin, modulo);
     const atual = fs.existsSync(destino) ? fs.readFileSync(destino, 'utf8') : null;
     if (novo === atual) continue;
-    diferentes.push(`generated/${modulo}.core.js`);
+    diferentes.push(nome);
     if (!CONFERIR) fs.writeFileSync(destino, novo);
   }
   if (CONFERIR && diferentes.length) {
     reprovar(`${diferentes.length} artefato(s) não batem com a fonte: ${diferentes.join(', ')}. Rode npm run leis:gerar.`);
   }
   console.log(`leis: ok — ${modulos.length} módulos, ${diferentes.length ? `gravados: ${diferentes.join(', ')}` : 'gerado e fonte batem'}.`);
-  if (diferentes.length) console.log('leis: falta liberar esses arquivos em scripts/liberados-redesenho.json, rodar node scripts/gerar-shim-casca.mjs e npm run test:proof.');
+  if (diferentes.some((nome) => nome.startsWith('generated/'))) console.log('leis: falta liberar esses arquivos em scripts/liberados-redesenho.json, rodar node scripts/gerar-shim-casca.mjs e npm run test:proof.');
 }
 
 if (process.versions.bun) await principal();

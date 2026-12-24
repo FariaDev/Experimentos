@@ -648,5 +648,11 @@ export function criarLeitorPaginasPdf(deps) {
     }
   }
 
-  return {ler};
+  /** Quantas páginas o arquivo tem, do mesmo documento aberto que o `ler` usa. @param {string} file @returns {Promise<number>} */
+  async function contar(file) {
+    const entry = await abrirPdf(file);
+    try { return entry.doc.numPages; } finally { entry.pins -= 1; }
+  }
+
+  return {ler, contar};
 }

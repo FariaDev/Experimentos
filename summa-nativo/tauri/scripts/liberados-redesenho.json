@@ -297,6 +297,10 @@
    "chat/capture-fly.mjs",
    "pdf/back-point.mjs",
    "pdf/cite-peek.mjs"
+  ],
+  "Citação só de página que existe": [
+   "chat/chat-refs.mjs",
+   "chat/ref-find.mjs"
   ]
  }
 }
