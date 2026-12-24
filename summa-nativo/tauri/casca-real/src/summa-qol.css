@@ -63,3 +63,5 @@
 @keyframes key-hints-in{from{opacity:0}}
 :root[data-motion=reduce] .key-hints{animation:none}
 @media (prefers-reduced-motion:reduce){.key-hints{animation:none}}
+/* A opção das etiquetas não encosta no primeiro grupo de atalhos. */
+.set-row:has(>#key-hints){margin-bottom:var(--space-4,16px)}

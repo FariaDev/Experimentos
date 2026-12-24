@@ -306,7 +306,9 @@
    "closed-tabs.mjs",
    "generated/closedtabs.core.js",
    "key-hints-model.mjs",
-   "key-hints.mjs"
+   "key-hints.mjs",
+   "tab-drag.mjs",
+   "generated/sidedrop.core.js"
   ]
  }
 }

@@ -19,6 +19,8 @@ import {clickOutsideMenu, isToolTab, overflowTabs, pdfTabId, splitTabName, TAB_M
 import {formOpen, roomForTwo, toggleReferencePanel, setOpen as setBeside} from './support.mjs';
 import {menuStep} from './menu-roving.mjs';
 import {forgetClosedTab, nextClosedTab, rememberClosedTab, reopenSlot} from './closed-tabs.mjs';
+import {bindTabDrag} from './tab-drag.mjs';
+import sideCore from './generated/sidedrop.core.js';
 import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
@@ -298,6 +300,37 @@ function toggleBeside() {
   }
   strip.focus = 0;
   toggleReferencePanel();
+}
+
+/* ---------- arrastar para um lado ---------- */
+
+/** Há outro PDF para ficar ao lado, e a janela comporta os dois.
+ * @param {string} id */
+const canDrop = (id) => !!tabPdfPath(id) && !!S.panels[1] && roomForTwo() && pdfPaths().length > 1;
+
+/**
+ * Põe o PDF da aba num lado da folha, abrindo o lado a lado. Cada PDF volta na
+ * página em que estava; a regra de quem fica onde é do `sidedrop.core.js`.
+ * @param {string} id @param {boolean} toRight @returns {void}
+ * @example dropBeside('pdf:/m/Lista 3.pdf', true)
+ */
+export function dropBeside(id, toRight) {
+  if (!canDrop(id)) return;
+  const [first, second] = S.panels;
+  const two = beside();
+  const paths = pdfPaths().reduceRight((tail, head) => ({$: 'Con', head, tail}), /** @type {any} */ ({$: 'Nil'}));
+  const {left, right} = sideCore.drop(toRight, tabPdfPath(id), first.path || '', two ? second.path || '' : '', paths);
+  if (!left) return;
+  host.leaveTool();
+  if (free?.open) free.select('');
+  first.keepPlace?.();
+  second.keepPlace?.();
+  if (!two) setBeside(true);
+  if (first.path !== left) void first.load(left);
+  if (second.path !== right) void second.load(right);
+  strip.focus = toRight ? 1 : 0;
+  paintTabs();
+  save();
 }
 
 /* ---------- a tira ---------- */
@@ -668,6 +701,12 @@ export function connectTabs(actions) {
     if (event.button === 1 && id) void closeTab(id);
   });
   list.addEventListener('keydown', onStripKey);
+  bindTabDrag(list, {
+    canDrag: canDrop,
+    area: () => $('#stage'),
+    face: (id, side) => t(side === 'left' ? 'tabs.drop.left' : 'tabs.drop.right', {name: faceOf(id).name}),
+    drop: (id, side) => dropBeside(id, side),
+  });
   if (typeof ResizeObserver === 'function') {
     /* A folha muda de largura, ou a barra das matérias entra nela: refaz a conta. */
     const resized = new ResizeObserver(fitTabs);
