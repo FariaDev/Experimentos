@@ -168,7 +168,7 @@ export function createTreino({course, items, tomorrow, changed}) {
     const item = itemOf(id) || {};
     const offers = treinoCore.ofereceAmanha(toNat(localDayOf()), wholeNat(item.due));
     const source = item.ref?.path ? reviewCore.refLine(String(item.ref.name || ''), wholeNat(item.ref.page, 1)) : '';
-    return el('div', {class: 'treino-missed'}, [
+    return [
       el('button', {type: 'button', class: 'review-row', 'data-id': id}, [
         el('span', {class: 'review-row-title'}, [String(item.question || '')]),
         el('span', {class: 'review-row-meta'}, [
@@ -177,7 +177,7 @@ export function createTreino({course, items, tomorrow, changed}) {
         ]),
       ]),
       offers && button('treino-tomorrow', 'review.training.tomorrow', {'data-id': id}),
-    ]);
+    ];
   }
 
   function end() {
@@ -191,7 +191,7 @@ export function createTreino({course, items, tomorrow, changed}) {
       el('p', {class: 'treino-rule'}, [message('review.training.rule')]),
       el('div', {class: 'review-group'}, [
         el('h4', {class: 'review-group-title'}, [message('review.training.missedTitle')]),
-        ...missed.map(missedRow),
+        el('div', {class: 'treino-missed'}, missed.flatMap(missedRow)),
       ]),
       done,
     ];

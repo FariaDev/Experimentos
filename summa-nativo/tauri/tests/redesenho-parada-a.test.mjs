@@ -24,7 +24,7 @@ test('1 a 4 escolhem a nota Ã  vista, fora de campo, sem modificador nem repetiÃ
   const antes = globalThis.document;
   globalThis.document = /** @type {any} */ ({querySelector: () => (dialogo ? {} : null)});
   try {
-    const vista = /** @type {any} */ ({querySelector: (/** @type {string} */ s) => ({tecla: /data-key="(.)"/.exec(s)?.[1], getClientRects: () => (visivel ? [1] : [])})});
+    const vista = /** @type {any} */ ({querySelector: (/** @type {string} */ s) => ({tecla: /data-key~="(.)"/.exec(s)?.[1], getClientRects: () => (visivel ? [1] : [])})});
     const tecla = (/** @type {string} */ key, resto = {}, campo = false) => /** @type {any} */ (gradeForKey(/** @type {any} */ ({key, target: {closest: () => (campo ? {} : null)}, ...resto}), vista))?.tecla;
     assert.deepEqual(['1', '2', '3', '4', '5', 'a'].map((k) => tecla(k)), ['1', '2', '3', '4', undefined, undefined]);
     assert.equal(tecla('1', {metaKey: true}), undefined);
