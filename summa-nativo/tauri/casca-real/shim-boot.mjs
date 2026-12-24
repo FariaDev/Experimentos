@@ -5376,7 +5376,10 @@ const deskReal = {
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
     estadoEmMemoria = {...estadoEmMemoria, ...camposSanados};
     /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    const study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* Só depois da espera se sabe qual é o objeto do estado: outra gravação o
+       troca, e o estudo ficava no que saiu. Mesa trocada no meio não o recebe. */
+    if (estadoEmMemoria.courseId === antesDoSave.courseId && estadoEmMemoria.session === antesDoSave.session) estadoEmMemoria.study = study;
     /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
     const selecaoQuadro = estado?.quadroPiece;
     const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;

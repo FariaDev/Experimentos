@@ -93,6 +93,18 @@ test('duas mudanças juntas nas opções do backup ficam as duas', async () => {
 
 const estadoDaMesa = (/** @type {Record<string, any>} */ mais = {}) => ({draft: '', theme: 'light', study: {title: '', xopp: ''}, pdfs: [], ...mais});
 
+test('o estudo salvo enquanto o caderno era conferido fica com o nome', async () => {
+  const {mesa, desk} = await abrir();
+  mesa.segurar('casca_xopp_canonico');
+  const salvo = desk.save(estadoDaMesa({study: {title: 'Lista 3', xopp: '/iso/a.xopp'}}));
+  await mesa.assentar();
+  const topo = desk.sidechatAlwaysOnTop(true);
+  await mesa.assentar();
+  mesa.soltar('casca_xopp_canonico');
+  await mesa.esperar(Promise.all([salvo, topo]));
+  assert.equal(JSON.parse(String(mesa.disco.estadoJson)).study.title, 'Lista 3');
+});
+
 const GERADO = () => ({ok: true, pdfBase64: Buffer.from('%PDF-1.7 aula').toString('base64'), modelo: 'livre', opcoes: null});
 
 test('a primeira matéria, antes de qualquer troca, guarda o PDF do tutor', async () => {
