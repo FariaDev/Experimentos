@@ -134,6 +134,18 @@ function criarTutorFalso(/** @type {{emitir: (canal: string, carga: any) => void
       s.turno = null;
       sse('session.execution.succeeded', s);
     },
+    /** Responde com este texto e termina: é o que um pedido isolado (exercício, pergunta de seção) espera. */
+    responder(/** @type {string} */ sessao, /** @type {string} */ texto) {
+      const s = sessoes.get(sessao);
+      if (!s?.turno || !estado.vivo) return;
+      comecar(s);
+      s.turno.texto = texto;
+      sse('session.text.ended', s, {assistantMessageID: s.turno.id, text: texto});
+      guardar(s);
+      sse('session.step.ended', s, {assistantMessageID: s.turno.id});
+      s.turno = null;
+      sse('session.execution.succeeded', s);
+    },
     /** A resposta segue em outra mensagem, como depois de uma ferramenta. */
     passo(/** @type {string} */ sessao) {
       const s = sessoes.get(sessao);
@@ -289,6 +301,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     configCru: '',
     /** @type {Record<string, any[]>} */ favoritos: {},
     conversas: /** @type {Map<string, string>} */ (new Map()), estudo: /** @type {Map<string, string>} */ (new Map()),
+    /** As imagens que saem do JSON da conversa. */ anexos: /** @type {Map<string, string>} */ (new Map()),
     laterais: /** @type {Map<string, string>} */ (new Map()), pendentes: /** @type {Map<string, any>} */ (new Map()),
     /** O desenho atual do GeoGebra por matéria, e as construções guardadas. */
     desenhos: /** @type {Map<string, string>} */ (new Map()), guardadas: /** @type {Map<string, any[]>} */ (new Map()),
@@ -362,6 +375,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_conversa_turno_ler: (a) => disco.conversas.get(`${a.nome}.turn`) ?? null,
     casca_conversa_turno_gravar: (a) => { disco.conversas.set(`${a.nome}.turn`, a.texto); return null; },
     casca_conversa_turno_remover: (a) => disco.conversas.delete(`${a.nome}.turn`),
+    casca_conversa_anexo_gravar: (a) => { const nome = `conversations/attachments/${a.nome.replace(/\.json$/, '')}/${a.anexo}`; disco.anexos.set(nome, a.base64); return `/iso/${nome}`; },
+    casca_legado_ler_base64: (a) => disco.anexos.get(a.relativo) ?? null,
     casca_promocao_diarios_listar: () => [],
     casca_legado_listar: (a) => (a.pasta === 'conversations' ? [...disco.conversas.keys()].filter((n) => n.endsWith('.json')).map((n) => `conversations/${n}`) : []),
     casca_estudo_ler: (a) => disco.estudo.get(a.nome) ?? null,
