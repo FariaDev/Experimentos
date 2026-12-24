@@ -378,7 +378,6 @@ function criarMateriaisLivres(sessoes, deps) {
       if (!curso || typeof curso.path !== 'string' || !curso.path) {
         throw new ErroLivre('err.course.notFound', 'A matéria aberta não tem pasta para guardar o PDF.');
       }
-      const atual = await deps.lerDesk();
       const titulo = tituloDoPdf(payload?.title, String(curso.name || 'Material'));
       const gerado = await gerarBytesPdf({
         title: titulo, markdown,
@@ -388,6 +387,9 @@ function criarMateriaisLivres(sessoes, deps) {
       const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo), gerado.bytes);
       const entradaEstado = {id: `Materiais da Mesa/${gravado.nome}`, path: `Materiais da Mesa/${gravado.nome}`, page: 1, zoom: 1};
       try {
+        /* Lido depois de gerar: o PDF demora, e a cópia de antes desfazia o que
+           mudou na mesa enquanto isso. */
+        const atual = await deps.lerDesk();
         const estadoCurso = (atual.courseStates && atual.courseStates[curso.id]) || {};
         const pdfs = [entradaEstado, ...((estadoCurso.pdfs || []).filter((/** @type {any} */ pdf) => pdf.path !== entradaEstado.path))];
         await deps.gravarDesk({

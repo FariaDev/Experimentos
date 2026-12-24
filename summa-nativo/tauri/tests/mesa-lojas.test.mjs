@@ -91,6 +91,8 @@ test('duas mudanças juntas nas opções do backup ficam as duas', async () => {
   assert.deepEqual(config, {keep: 5, intervalHours: 12});
 });
 
+const estadoDaMesa = (/** @type {Record<string, any>} */ mais = {}) => ({draft: '', theme: 'light', study: {title: '', xopp: ''}, pdfs: [], ...mais});
+
 const GERADO = () => ({ok: true, pdfBase64: Buffer.from('%PDF-1.7 aula').toString('base64'), modelo: 'livre', opcoes: null});
 
 test('a primeira matéria, antes de qualquer troca, guarda o PDF do tutor', async () => {
@@ -98,4 +100,17 @@ test('a primeira matéria, antes de qualquer troca, guarda o PDF do tutor', asyn
   mesa.extras.casca_material_gerar_pdf = GERADO;
   const {material} = await mesa.esperar(desk.courseSaveMaterial({title: 'Aula', markdown: '# Aula'}));
   assert.equal(material.path, '/iso/cursos/calculo/Materiais da Mesa/Aula.pdf');
+});
+
+test('o que muda enquanto o PDF da matéria é gerado não volta atrás', async () => {
+  const {mesa, desk} = await abrir();
+  mesa.extras.casca_material_gerar_pdf = GERADO;
+  mesa.segurar('casca_material_gerar_pdf');
+  const pdf = desk.courseSaveMaterial({title: 'Aula', markdown: '# Aula'});
+  await mesa.assentar();
+  await mesa.esperar(desk.save(estadoDaMesa({draft: 'escrito durante', theme: 'dark'})));
+  mesa.soltar('casca_material_gerar_pdf');
+  await mesa.esperar(pdf);
+  const {draft, theme} = JSON.parse(String(mesa.disco.estadoJson));
+  assert.deepEqual({draft, theme}, {draft: 'escrito durante', theme: 'dark'});
 });
