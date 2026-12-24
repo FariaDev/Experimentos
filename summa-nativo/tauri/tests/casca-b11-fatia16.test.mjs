@@ -431,10 +431,10 @@ describe('costuras do porte achadas na auditoria', () => {
       return fab();
     };
     assert.deepEqual(bind({uiLanguage: ''}, 'pt-BR'), {
-      minimizar: 'Minimizar', maximizar: 'Maximizar ou restaurar', fechar: 'Fechar', menu: 'Menu',
+      minimizar: 'Minimizar', maximizar: 'Maximizar', restaurar: 'Restaurar', fechar: 'Fechar', menu: 'Menu',
     });
     assert.deepEqual(bind({uiLanguage: 'en'}, 'pt-BR'), {
-      minimizar: 'Minimize', maximizar: 'Maximize or restore', fechar: 'Close', menu: 'Menu',
+      minimizar: 'Minimize', maximizar: 'Maximize', restaurar: 'Restore', fechar: 'Close', menu: 'Menu',
     });
     // Os botões da barra consomem a tabela (não há literal pt-BR neles).
     assert.match(shimBoot, /titulo: rotulos\.minimizar/);

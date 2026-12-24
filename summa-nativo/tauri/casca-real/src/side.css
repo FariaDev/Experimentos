@@ -107,7 +107,9 @@ body.nav-minimal #sidebar{padding-top:10px}
    botões ficam no fim da barra e o tutor abre espaço para eles. */
 :root{--lights-w:0px}
 body.mac-lights{--lights-w:62px}
-body.mac-lights.nav-minimal #tabs-nav{padding-left:82px}
+/* Em tela cheia os três botões somem, e o espaço deles também. */
+body.mac-lights.tela-cheia:not(.mini-mode){--lights-w:0px}
+body.mac-lights.nav-minimal:not(.tela-cheia) #tabs-nav{padding-left:82px}
 body.mac-lights.nav-minimal.chat-full:not(.mini-mode) .chat-head{padding-left:calc(var(--lights-w) + var(--space-6))}
 body.mac-lights.mini-mode #mini-head{padding-left:calc(var(--lights-w) + var(--space-6))}
 body.custom-titlebar.mini-mode #mini-head,body.custom-titlebar .setup-bar,body.custom-titlebar .chat-head{padding-right:calc(var(--space-2) + var(--titlebar-reserve,138px))}

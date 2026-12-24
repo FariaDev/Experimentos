@@ -2468,6 +2468,11 @@ pub fn run() {
             if matches!(evento, WindowEvent::Resized(_) | WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_)) {
                 barra_titulo::repor_luzes(janela);
             }
+            match evento {
+                WindowEvent::Resized(_) => barra_titulo::avisar_estado(janela, None),
+                WindowEvent::Focused(foco) => barra_titulo::avisar_estado(janela, Some(*foco)),
+                _ => {}
+            }
             use tauri::{Emitter, WindowEvent};
             if boot_recusado::recusado() {
                 return;
@@ -2916,6 +2921,7 @@ pub fn run() {
             barra_titulo::casca_barra_menu,
             barra_titulo::casca_luzes,
             barra_titulo::casca_janela_controle,
+            barra_titulo::casca_janela_estado,
             notificacao::casca_notificar,
             desklog::casca_desk_log,
             desklog::casca_abrir_log,

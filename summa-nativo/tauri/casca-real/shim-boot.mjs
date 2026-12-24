@@ -120,7 +120,7 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
    shim só recorta keydown/keyup/clique; quem decide/aplica é o Rust,
    casca_menu_alt e a máquina AltMenu). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
-import {pontoDasLuzes} from './luzes-shim.mjs';
+import {pintarEstadoDaJanela, pontoDasLuzes} from './luzes-shim.mjs';
 /* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
@@ -10565,6 +10565,27 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
     botao.style.boxSizing = 'border-box';
     botao.style.paddingTop = `${overlayCaptionAtual.top}px`;
   });
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+
+/* O Rust avisa quando a janela maximiza, entra em tela cheia ou troca de foco. A
+   primeira resposta diz também o nome desta janela: a escuta recebe os avisos das
+   duas. No fim de um redimensionamento o estado é lido de novo, porque há sistema
+   que muda o tamanho antes de marcar a janela como maximizada. */
+let estadoDaJanela = {janela: '', maximizada: false, telaCheia: false, focada: true};
+function receberEstadoDaJanela(/** @type {any} */ estado) {
+  if (!estado || (estadoDaJanela.janela && estado.janela !== estadoDaJanela.janela)) return;
+  estadoDaJanela = estado;
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+function seguirEstadoDaJanela() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const ler = () => void invoke('casca_janela_estado').then(receberEstadoDaJanela).catch(() => {});
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let espera;
+  escutarEventoTauri('casca-janela-estado', (carga) => { if (estadoDaJanela.janela) receberEstadoDaJanela(carga); });
+  window.addEventListener?.('resize', () => { clearTimeout(espera); espera = setTimeout(ler, 200); });
+  ler();
 }
 
 /** Rótulos acessíveis da barra própria no idioma da UI (B.11 fatia 16):
@@ -10574,8 +10595,8 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
 function rotulosBarraPropria() {
   const en = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
   return en
-    ? {minimizar: 'Minimize', maximizar: 'Maximize or restore', fechar: 'Close', menu: 'Menu'}
-    : {minimizar: 'Minimizar', maximizar: 'Maximizar ou restaurar', fechar: 'Fechar', menu: 'Menu'};
+    ? {minimizar: 'Minimize', maximizar: 'Maximize', restaurar: 'Restore', fechar: 'Close', menu: 'Menu'}
+    : {minimizar: 'Minimizar', maximizar: 'Maximizar', restaurar: 'Restaurar', fechar: 'Fechar', menu: 'Menu'};
 }
 
 function garantirBotaoMenuBarra() {
@@ -10672,6 +10693,7 @@ function instalarBotoesCaption() {
   for (const {acao, traco, titulo} of botoes) {
     const botao = document.createElement('button');
     botao.type = 'button';
+    botao.setAttribute('data-acao', acao);
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
     botao.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
@@ -10758,6 +10780,7 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
   } catch { /* a barra é decorativa: o SO segue mandando */ }
 }
 
+seguirEstadoDaJanela();
 void invoke('casca_barra_modo').then((/** @type {any} */ modo) => {
   if (modo === 'overlay' || modo === 'system') {
     deskReal.titleBarMode = modo;

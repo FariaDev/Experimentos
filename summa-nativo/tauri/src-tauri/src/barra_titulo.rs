@@ -451,6 +451,59 @@ pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBa
     Ok(ValorBarra { ok: true })
 }
 
+/// O que a barra própria mostra do estado da janela. `janela` diz de qual delas
+/// se trata: a escuta do renderer recebe os avisos das duas.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EstadoJanela {
+    pub janela: String,
+    pub maximizada: bool,
+    pub tela_cheia: bool,
+    pub focada: bool,
+}
+
+/// O último estado avisado de cada janela, para não repetir o aviso a cada
+/// passo de um redimensionamento.
+static ESTADOS: Mutex<Vec<EstadoJanela>> = Mutex::new(Vec::new());
+
+/// Guarda o estado e diz se ele mudou desde o último aviso da mesma janela.
+fn estado_mudou(guardados: &mut Vec<EstadoJanela>, novo: &EstadoJanela) -> bool {
+    if guardados.contains(novo) {
+        return false;
+    }
+    guardados.retain(|antigo| antigo.janela != novo.janela);
+    guardados.push(novo.clone());
+    true
+}
+
+/// Avisa o renderer quando a janela maximiza, entra em tela cheia ou troca de
+/// foco, venha isso do botão, de um atalho ou do arraste até a borda.
+pub fn avisar_estado(janela: &tauri::Window, foco: Option<bool>) {
+    use tauri::Emitter;
+    let estado = EstadoJanela {
+        janela: janela.label().to_string(),
+        maximizada: janela.is_maximized().unwrap_or(false),
+        tela_cheia: janela.is_fullscreen().unwrap_or(false),
+        focada: foco.unwrap_or_else(|| janela.is_focused().unwrap_or(true)),
+    };
+    let mudou = ESTADOS.lock().map(|mut guardados| estado_mudou(&mut guardados, &estado)).unwrap_or(true);
+    if mudou {
+        let _ = janela.emit_to(janela.label(), "casca-janela-estado", estado);
+    }
+}
+
+/// O estado de agora: no começo, e no fim de um redimensionamento, porque há
+/// sistema que avisa o tamanho antes de marcar a janela como maximizada.
+#[tauri::command]
+pub fn casca_janela_estado(janela: tauri::Window) -> EstadoJanela {
+    EstadoJanela {
+        janela: janela.label().to_string(),
+        maximizada: janela.is_maximized().unwrap_or(false),
+        tela_cheia: janela.is_fullscreen().unwrap_or(false),
+        focada: janela.is_focused().unwrap_or(true),
+    }
+}
+
 /// Os três botões da barra própria (o SO os desenhava no overlay
 /// fiel). `fechar` pede o fechamento normal — o `CloseRequested`
 /// dispara o flush da UI antes, como o botão do SO.
@@ -496,6 +549,20 @@ mod testes_barra_titulo {
         assert!(!usa_overlay("macos", false));
         assert!(!usa_overlay("linux", true));
         assert!(!usa_overlay("windows", true));
+    }
+
+    #[test]
+    fn estado_so_avisa_quando_muda_e_cada_janela_tem_o_seu() {
+        let estado = |janela: &str, maximizada| EstadoJanela {
+            janela: janela.into(), maximizada, tela_cheia: false, focada: true,
+        };
+        let mut guardados = Vec::new();
+        assert!(estado_mudou(&mut guardados, &estado("principal", false)));
+        assert!(!estado_mudou(&mut guardados, &estado("principal", false)));
+        assert!(estado_mudou(&mut guardados, &estado("sidechat", false)));
+        assert!(estado_mudou(&mut guardados, &estado("principal", true)));
+        assert!(!estado_mudou(&mut guardados, &estado("sidechat", false)));
+        assert!(estado_mudou(&mut guardados, &estado("principal", false)));
     }
 
     #[test]

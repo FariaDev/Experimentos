@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NcsNlabejJCpl7lbXph9F5PI00YxxaFtXtJAVZPYaoU=' 'wasm-unsafe-eval' 'sha256-NcsNlabejJCpl7lbXph9F5PI00YxxaFtXtJAVZPYaoU=' 'sha256-NcsNlabejJCpl7lbXph9F5PI00YxxaFtXtJAVZPYaoU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7r1a/ydN7//A1glWr3RibN49lQX+wYYOYON4CZEbzgM=' 'wasm-unsafe-eval' 'sha256-7r1a/ydN7//A1glWr3RibN49lQX+wYYOYON4CZEbzgM=' 'sha256-7r1a/ydN7//A1glWr3RibN49lQX+wYYOYON4CZEbzgM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -34269,7 +34269,8 @@ function aplicarCorrecaoFocoEnvioWebKit(documento, plataforma, registrarReal = (
   return true;
 }
 
-/* Onde ficam os três botões da janela no macOS (redesenho, fatia 5). */
+/* Os três botões da janela: onde ficam no macOS (redesenho, fatia 5) e o que os
+   do Windows e do Linux mostram conforme o estado dela. */
 
 /**
  * @typedef {{x: number, y: number, passo?: number}} PontoDasLuzes
@@ -34289,6 +34290,31 @@ function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = fa
   if (mini) return {x: 14, y: 23};
   if (minimal) return tutorInteiro ? {x: 16, y: 33} : {x: 24, y: 36};
   return largura <= 900 ? {x: 4, y: 22, passo: 20} : {x: 20, y: 26};
+}
+
+const TRACO_MAXIMIZAR = 'M6 6h12v12H6z';
+const TRACO_RESTAURAR = 'M9 9V5h10v10h-4M5 9h10v10H5z';
+
+/**
+ * Pinta o estado da janela: em tela cheia o macOS esconde os três botões dele, e
+ * a classe solta o espaço que os esperava; nos botões próprios, o do meio vira
+ * "Restaurar" com a janela maximizada, e os três se apagam sem o foco.
+ * @param {Document} doc
+ * @param {{maximizada: boolean, telaCheia: boolean, focada: boolean}} estado
+ * @param {{maximizar: string, restaurar: string}} rotulos
+ * @example pintarEstadoDaJanela(document, {maximizada: true, telaCheia: false, focada: true}, rotulos);
+ */
+function pintarEstadoDaJanela(doc, {maximizada, telaCheia, focada}, rotulos) {
+  doc.body?.classList.toggle('tela-cheia', telaCheia);
+  const caixa = /** @type {HTMLElement|null} */ (doc.querySelector('#summa-caption-controls'));
+  if (!caixa) return;
+  caixa.style.opacity = focada ? '' : '.45';
+  const botao = /** @type {HTMLElement|null} */ (caixa.querySelector('[data-acao=maximizar]'));
+  if (!botao) return;
+  const nome = maximizada ? rotulos.restaurar : rotulos.maximizar;
+  botao.title = nome;
+  botao.setAttribute('aria-label', nome);
+  botao.querySelector('path')?.setAttribute('d', maximizada ? TRACO_RESTAURAR : TRACO_MAXIMIZAR);
 }
 
 /* Correções do popover de modelos (fatia opencode-popover-rolagem) que só
@@ -52566,6 +52592,27 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
     botao.style.boxSizing = 'border-box';
     botao.style.paddingTop = `${overlayCaptionAtual.top}px`;
   });
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+
+/* O Rust avisa quando a janela maximiza, entra em tela cheia ou troca de foco. A
+   primeira resposta diz também o nome desta janela: a escuta recebe os avisos das
+   duas. No fim de um redimensionamento o estado é lido de novo, porque há sistema
+   que muda o tamanho antes de marcar a janela como maximizada. */
+let estadoDaJanela = {janela: '', maximizada: false, telaCheia: false, focada: true};
+function receberEstadoDaJanela(/** @type {any} */ estado) {
+  if (!estado || (estadoDaJanela.janela && estado.janela !== estadoDaJanela.janela)) return;
+  estadoDaJanela = estado;
+  pintarEstadoDaJanela(document, estadoDaJanela, rotulosBarraPropria());
+}
+function seguirEstadoDaJanela() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const ler = () => void invoke('casca_janela_estado').then(receberEstadoDaJanela).catch(() => {});
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let espera;
+  escutarEventoTauri('casca-janela-estado', (carga) => { if (estadoDaJanela.janela) receberEstadoDaJanela(carga); });
+  window.addEventListener?.('resize', () => { clearTimeout(espera); espera = setTimeout(ler, 200); });
+  ler();
 }
 
 /** Rótulos acessíveis da barra própria no idioma da UI (B.11 fatia 16):
@@ -52575,8 +52622,8 @@ function aplicarOverlayCaption(/** @type {any} */ overlay) {
 function rotulosBarraPropria() {
   const en = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
   return en
-    ? {minimizar: 'Minimize', maximizar: 'Maximize or restore', fechar: 'Close', menu: 'Menu'}
-    : {minimizar: 'Minimizar', maximizar: 'Maximizar ou restaurar', fechar: 'Fechar', menu: 'Menu'};
+    ? {minimizar: 'Minimize', maximizar: 'Maximize', restaurar: 'Restore', fechar: 'Close', menu: 'Menu'}
+    : {minimizar: 'Minimizar', maximizar: 'Maximizar', restaurar: 'Restaurar', fechar: 'Fechar', menu: 'Menu'};
 }
 
 function garantirBotaoMenuBarra() {
@@ -52673,6 +52720,7 @@ function instalarBotoesCaption() {
   for (const {acao, traco, titulo} of botoes) {
     const botao = document.createElement('button');
     botao.type = 'button';
+    botao.setAttribute('data-acao', acao);
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
     botao.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${traco}"/></svg>`;
@@ -52759,6 +52807,7 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
   } catch { /* a barra é decorativa: o SO segue mandando */ }
 }
 
+seguirEstadoDaJanela();
 void invoke('casca_barra_modo').then((/** @type {any} */ modo) => {
   if (modo === 'overlay' || modo === 'system') {
     deskReal.titleBarMode = modo;
