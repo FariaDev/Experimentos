@@ -30,10 +30,12 @@ async function empacotarShim() {
   const pacote = await rolldown({input: path.join(CASCA, 'shim-boot.mjs'), platform: 'browser', treeshake: false, logLevel: 'silent'});
   const {output} = await pacote.generate({format: 'iife', name: 'casca', codeSplitting: false});
   await pacote.close();
-  return output[0].code.replace(/\bimport\(/g, '__importar(');
+  /* `document` nasce ausente e o teste pode pô-lo depois do boot (`porDocumento`):
+     com ele desde o começo, o shim tentaria montar a tela inteira. */
+  return `__porDocumento((novo) => { document = novo; });\n${output[0].code.replace(/\bimport\(/g, '__importar(')}`;
 }
 const GLOBAIS = ['window', 'globalThis', 'document', 'navigator', 'location', 'crypto', 'Date', 'console', 'setTimeout',
-  'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'Event', 'CustomEvent', '__importar'];
+  'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'requestAnimationFrame', 'Event', 'CustomEvent', '__importar', '__porDocumento'];
 const avaliar = new Function(...GLOBAIS, await empacotarShim());
 
 /** Deixa rodar tudo que já pode rodar, sem andar o relógio. */
@@ -197,6 +199,54 @@ function criarTutorFalso(/** @type {{emitir: (canal: string, carga: any) => void
 }
 
 /**
+ * A página do applet do GeoGebra (`public/ggb.html`) atrás do iframe: uma lista
+ * de nomes de objeto. O desenho "salvo" é a lista em base64.
+ * @param {{passar: (nome: string) => Promise<void>}} deps
+ */
+function criarPaginaGgb({passar}) {
+  const pagina = {
+    /** @type {string[]} */ objetos: [], epoca: /** @type {number | undefined} */ (undefined),
+    /** O próximo pedido com este nome falha, uma vez. */ falhar: '',
+    /** @type {(evento: any) => void} */ aoReceber: () => {},
+  };
+  const acoes = /** @type {Record<string, (a: any) => any>} */ ({
+    estado: () => ({pronto: true}),
+    base64: ({epoca}) => { pagina.epoca ??= epoca; return {data: b64DoDesenho(pagina.objetos) || null, epoch: pagina.epoca}; },
+    restaurar: ({b64, epoca}) => { if (typeof epoca === 'number') pagina.epoca = epoca; pagina.objetos = desenhoDoB64(b64); return {ok: true}; },
+    epoca: ({epoca}) => { pagina.epoca = epoca; return {ok: true}; },
+    comando: ({comando}) => {
+      const [nome, valor] = String(comando).split('=');
+      if (!valor) return {ok: false};
+      if (!pagina.objetos.includes(nome)) pagina.objetos.push(nome);
+      return {ok: true};
+    },
+    resumo: () => ({objects: pagina.objetos.map((name) => ({name, command: '', definition: '', value: name})), count: pagina.objetos.length}),
+    limpar: () => { pagina.objetos = []; return {ok: true}; },
+  });
+  /* As mensagens chegam na ordem em que saíram, mesmo com uma delas presa, e a
+     resposta vem noutra tarefa: é outro documento. */
+  let vez = Promise.resolve();
+  const contentWindow = {postMessage: (/** @type {any} */ m) => {
+    vez = vez.then(async () => {
+      await passar(`ggb:${m.comando}`);
+      await new Promise((seguir) => setImmediate(seguir));
+      let resposta;
+      const falha = pagina.falhar === m.comando;
+      if (falha) pagina.falhar = '';
+      try { if (falha) throw Error('applet ocupado'); resposta = {ok: true, resultado: acoes[m.comando]?.(m.argumentos || {}) ?? null}; } catch (erro) { resposta = {ok: false, erro: String(erro)}; }
+      pagina.aoReceber({origin: 'mesa-ggb://app', source: contentWindow, data: {origem: 'summa-ggb', tipo: 'summa-ggb-resposta', id: m.id, ...resposta}});
+    });
+  }};
+  const quadro = {style: {}, contentWindow, src: '', addEventListener: (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { if (tipo === 'load') queueMicrotask(fn); }};
+  const corpo = {appendChild: () => {}};
+  return {pagina, documento: {createElement: () => quadro, querySelector: () => null, querySelectorAll: () => [], body: corpo, documentElement: corpo}};
+}
+/** @param {string[]} nomes */
+export const b64DoDesenho = (nomes) => Buffer.from(nomes.join()).toString('base64');
+/** @param {unknown} b64 @returns {string[]} */
+export const desenhoDoB64 = (b64) => Buffer.from(String(b64 || ''), 'base64').toString().split(',').filter(Boolean);
+
+/**
  * Uma Mesa inventada: disco, tutor e relógio, e quantas janelas o teste abrir.
  * @param {{plataforma?: string}} [opcoes]
  */
@@ -218,6 +268,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     estadoJson: /** @type {string | null} */ (null),
     conversas: /** @type {Map<string, string>} */ (new Map()), estudo: /** @type {Map<string, string>} */ (new Map()),
     laterais: /** @type {Map<string, string>} */ (new Map()), pendentes: /** @type {Map<string, any>} */ (new Map()),
+    /** O desenho atual do GeoGebra por matéria, e as construções guardadas. */
+    desenhos: /** @type {Map<string, string>} */ (new Map()), guardadas: /** @type {Map<string, any[]>} */ (new Map()),
     livros: /** @type {Map<string, string>} */ (new Map()), copias: /** @type {Array<{nome: string, texto: string}>} */ ([]),
     atividades: criarLojaAtividadesFake({runtime: '/iso'}),
     pdfs: /** @type {Map<string, string[]>} */ (new Map([
@@ -236,6 +288,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   /** Pedidos de ferramenta respondidos. @type {Map<string, any>} */ const respostas = new Map();
   /** @type {Record<string, (a: any, janela: any) => any>} */ const extras = {};
   /** @type {Array<[string, any]>} */ const chamadas = [];
+  /** Espera se o teste segurou esta etapa. @param {string} nome */
+  const passar = async (nome) => { if (presas.nomes.has(nome)) await new Promise((r) => { presas.fila.push({nome, seguir: () => r(null)}); }); };
   const pendente = (/** @type {string} */ sessao) => disco.pendentes.get(sessao) || {items: [], attachments: [], pdfs: [], notebooks: [], held: false};
 
   /** @type {Record<string, (a: any, janela: any) => any>} */
@@ -274,9 +328,14 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_livros_listar: () => [],
     casca_livro_ler: (a) => disco.livros.get(`${a.id}/${a.nome}`) ?? null,
     casca_livro_gravar: (a) => { disco.livros.set(`${a.id}/${a.nome}`, a.base64); return null; },
+    casca_ggb_cache_ler: (a) => disco.desenhos.get(a.id) ?? '',
+    casca_ggb_cache_gravar: (a) => { disco.desenhos.set(a.id, a.valor); return null; },
+    casca_ggb_cache_apagar: (a) => { disco.desenhos.delete(a.id); return null; },
+    casca_ggb_guardados_ler: (a) => disco.guardadas.get(a.chave) ?? [],
+    casca_ggb_guardados_gravar: (a) => { if (a.itens.length) disco.guardadas.set(a.chave, a.itens); else disco.guardadas.delete(a.chave); return null; },
   };
 
-  /** Abre uma janela nova sobre o disco. @param {{rotulo?: string, medidor?: any}} [opcoes] */
+  /** Abre uma janela nova sobre o disco. @param {{rotulo?: string}} [opcoes] */
   async function abrirJanela({rotulo = 'principal'} = {}) {
     const alvo = new EventTarget();
     /** @type {any} */
@@ -287,7 +346,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
       /* O Tauri serializa: o objeto do shim nunca é o do disco. */
       const a = JSON.parse(JSON.stringify(args));
       chamadas.push([comando, a]);
-      if (presas.nomes.has(comando)) await new Promise((r) => { presas.fila.push({nome: comando, seguir: () => r(null)}); });
+      await passar(comando);
       if (!janela.viva) return new Promise(() => {});
       const valor = await (extras[comando] ? extras[comando](a, janela)
         : comando.startsWith('casca_atividade_loja_') ? disco.atividades.invoke(comando, a)
@@ -322,6 +381,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     definir('performance', {now: () => relogio.agora() - INICIO, timeOrigin: INICIO});
     definir('requestAnimationFrame', (/** @type {any} */ fn) => relogio.marcar(dono, fn, 16, [], false));
     definir('Event', Event); definir('CustomEvent', CustomEvent);
+    definir('__porDocumento', (/** @type {any} */ fn) => { janela.porDocumento = fn; });
     definir('localStorage', undefined); definir('__importar', async () => ({
       GlobalWorkerOptions: {}, OPS: {},
       getDocument: ({data}) => {
@@ -337,6 +397,13 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     janela.g = g;
     /* O `desk` é um Proxy com `then`: nunca sai solto de uma função async. */
     janela.desk = () => g.desk;
+    /** Dá à janela um GeoGebra; devolve a página do applet. */
+    janela.abrirGgb = () => {
+      const {pagina, documento} = criarPaginaGgb({passar});
+      g.addEventListener = (/** @type {string} */ tipo, /** @type {any} */ fn) => { if (tipo === 'message') pagina.aoReceber = fn; else alvo.addEventListener(tipo, fn); };
+      janela.porDocumento(documento);
+      return pagina;
+    };
     /** Mata a janela agora: nada mais dela chega ao disco. */
     janela.matar = () => { janela.viva = false; janelas.delete(janela); relogio.esquecer(dono); janela.ouvintes.clear(); };
     await assentar();
@@ -344,7 +411,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   }
 
   return {
-    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, emitir, emitirPara, assentar, abrirJanela,
+    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, emitir, emitirPara, assentar, passar, abrirJanela,
     segurar: (/** @type {string} */ nome) => { presas.nomes.add(nome); },
     /** Solta as chamadas presas, na ordem; sem número, todas. */
     soltar: (/** @type {string} */ nome, n = Infinity) => {

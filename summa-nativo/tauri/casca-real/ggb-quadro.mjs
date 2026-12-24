@@ -396,16 +396,18 @@ export function criarMetodosGgbQuadro(deps) {
 
     /**
      * "Voltar à construção anterior" (`ggbRestore` do host): garante o
-     * quadro aberto, volta, e captura o resultado como snapshot.
+     * quadro aberto, volta, e captura o resultado como snapshot. Na fila dos
+     * pedidos do tutor, como o `serial` do host: os dois ao mesmo tempo leem e
+     * regravam as mesmas guardadas, e um apagaria a construção do outro.
      */
-    ggbRestore: async () => {
+    ggbRestore: () => umPorVez(async () => {
       registrarReal('ggbRestore', 'início');
       await esperarPronto();
       const resultado = await quadroGuardado.voltar();
       registrarReal('ggbRestore', `restaurado=${resultado.restored} guardadas=${resultado.kept}`);
       await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       return resultado;
-    },
+    }),
 
     /** Recarrega o documento do applet (o "Recarregar" do estado de falha). */
     ggbRetry: async () => {
