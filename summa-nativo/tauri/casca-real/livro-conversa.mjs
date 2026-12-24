@@ -206,6 +206,10 @@ export function criarConversasLivro(deps) {
     const curso = `livro:${livro}`;
     const id = `sc-${registro.id}`;
     const recuperado = await recuperarConversaNativa(deps.invoke, registro.id) || registro;
+    /* Voltar ao livro com a pergunta saindo abre a mesma conversa duas vezes: a
+       segunda tomaria a tela, e a resposta chegaria à primeira. */
+    const chegou = correntes.get(livro);
+    if (chegou?.registro === registro.id) return chegou;
     /** @type {any} */
     const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
       falhou: false, inicio: 0, pediuParar: false, parou: null, paradas: new Map()};
@@ -314,7 +318,10 @@ export function criarConversasLivro(deps) {
         /* O Parar que chegou antes do aceite não achou turno para interromper. */
         if (envio.cancelado) conversa.pediuParar = true;
         if (envio.cancelado) await conversa.lateral.metodos.sidechatAbort({id: conversa.id});
-        return await proximoEstado(conversa);
+        const novo = await proximoEstado(conversa);
+        /* Quem perguntou pode ter fechado e reaberto o livro: a tela de agora também precisa saber. */
+        if (correntes.get(livro) === conversa) deps.emitir(livro, novo);
+        return novo;
       } catch (erro) {
         throw Error(frase(erro));
       } finally {
