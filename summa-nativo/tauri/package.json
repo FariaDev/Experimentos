@@ -20,7 +20,7 @@
     "leis:conferir": "node scripts/gerar-leis-bend.mjs --conferir",
     "test:proof": "node scripts/verificar-provas-bend.mjs",
     "test:parity": "node tests/parity.mjs",
-    "test:tear": "tear test tests/tear-conversa.tear.ts tests/tear-ferramentas.tear.ts tests/tear-reabrir.tear.ts tests/tear-lateral.tear.ts --runs 220",
+    "test:tear": "tear test tests/tear-conversa.tear.ts tests/tear-ferramentas.tear.ts tests/tear-reabrir.tear.ts tests/tear-lateral.tear.ts tests/tear-livre.tear.ts tests/tear-config.tear.ts tests/tear-livros.tear.ts --runs 200",
     "check": "node scripts/verificar-sintaxe.mjs && node scripts/guarda-sementes.mjs",
     "prova:nota-markdown": "node scripts/provar-tauri-nota-markdown.mjs"
   },
