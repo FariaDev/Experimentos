@@ -49,8 +49,8 @@ test('a lateral nova também; a conversa principal segue com dezessete e o livro
   const {id} = await desk.sidechatOpen({fresh: true});
   await desk.sidechatWarm({id});
   assert.deepEqual(await P.ferramentas(P.ultimaPasta()), DA_LATERAL);
-  assert.equal((await P.ferramentas(pastaDe(PRINCIPAL))).length, 17);
+  assert.equal((await P.ferramentas(pastaDe(PRINCIPAL))).length, 18);
   await desk.livrosTutorAbrir(P.LIVRO);
   await desk.livrosTutorEnviar(P.LIVRO, {text: 'oi', ponto: null});
-  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'ler_livro', 'ver_figura']);
+  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'conferir_conta', 'ler_livro', 'ver_figura']);
 });

@@ -177,7 +177,7 @@ test('sem saber a matéria, o tutor recebe um erro claro, e não a matéria da t
 test('a conversa do livro não tem estas ferramentas', async () => {
   await desk.livrosTutorAbrir(P.LIVRO);
   await desk.livrosTutorEnviar(P.LIVRO, {text: 'oi', ponto: null});
-  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'ler_livro', 'ver_figura']);
+  assert.deepEqual(await P.ferramentas(P.ultimaPasta()), ['calcular', 'conferir_conta', 'ler_livro', 'ver_figura']);
 });
 
 test('as frases de recusa da busca são as do catálogo da 1.5.3', () => {
