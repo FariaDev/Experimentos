@@ -40,6 +40,7 @@ import {loadStudyPlan,studyPlanSnapshot} from './study/study-plan.mjs';
 import {applyComposerHeight,composerHeightToSave} from './composer/composer-resize.mjs';import {chosenComposerHeight} from './composer/composer-height.mjs';import {composerField,composerText,setComposerText} from './composer/composer-field.mjs';
 import {tutorNotebookCount} from './tutor/tutor-notebooks.mjs';
 import {tempoMark} from './startup-marks.mjs';
+import {platformKeyText} from './platform-key-text.mjs';
 
 /* Quem chama sabe o tipo do elemento (input, select, dialog...), por isso `any`. */
 /** @param {string} s @returns {any} */
@@ -303,7 +304,9 @@ export function applyCaptureAvailability(data){
  updateCheckButton();
  window.dispatchEvent(new Event('desk-capture-availability'));
 }
-export function conferirShortcut(){return `${IS_MAC?'⌘':'Ctrl+'}⇧C`;}
+/* A letra de cada degrau na 1.5.3, que gravava a altura padrão da caixa como escolhida. */
+const LEGACY_READING_PX=/** @type {Record<string,number>} */({small:14,large:16,larger:17});
+export function conferirShortcut(){return platformKeyText('⌘⇧C');}
 function paintCheckLabel(el,app){
  const paintedAs=`${currentLanguage()}|${app}`;
  if(el.dataset.app===paintedAs&&el.querySelector('.label-full'))return;
@@ -344,7 +347,6 @@ function setTabsDisabled(value){
  for(const control of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('#session-title,#new-session')))control.disabled=!!value;
  window.dispatchEvent(new Event('desk-tabs-lock'));
 }
-const IS_MAC=typeof navigator!=='undefined'&&navigator.userAgent.includes('Mac');
 function updateSettings(result){
  if(result?.engine)applyEngineData(result);
  if(Array.isArray(result?.models))S.modelCatalog=result.models;

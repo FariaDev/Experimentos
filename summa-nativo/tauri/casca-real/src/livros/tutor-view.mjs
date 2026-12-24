@@ -86,7 +86,7 @@ function historico(chat,mensagens){
  */
 export function montarTutorLivro(coluna,id,titulo,signal){
  const tutor=no('section','livros-tutor'),head=no('header','livros-tutor-head');
- const recolher=botao(t('more.collapse.hide'),'panelRightClose'),expandir=botao(t('more.collapse.show'),'panelRightClose','icon-btn livros-tutor-mostrar');
+ const recolher=botao(platformKeyText(t('more.collapse.hide')),'panelRightClose'),expandir=botao(platformKeyText(t('more.collapse.show')),'panelRightClose','icon-btn livros-tutor-mostrar');
  const caixa=no('div','livros-tutor-caixa'),pe=no('div','livros-tutor-pe'),junto=no('span','livros-tutor-junto');
  const chat=no('div','livros-tutor-chat'),form=no('form','livros-tutor-form'),mensagens=no('div');
  const pop=no('div','livros-pop livros-tutor-pop'),linha=no('div','livros-tutor-chips');

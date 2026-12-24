@@ -251,9 +251,12 @@
    "backup-panel.mjs",
    "chat/chat-assets.mjs",
    "chat/chat-conferir.mjs",
+   "chat/chat.mjs",
    "composer/composer-field-element.mjs",
    "focus-ring.mjs",
+   "livros/blocos-view.mjs",
    "pdf/pdf-page-hold.mjs",
+   "platform-key-text.mjs",
    "settings/display-path.mjs",
    "side-peek.mjs",
    "tooltip.mjs"
