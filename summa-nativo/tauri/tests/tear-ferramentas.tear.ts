@@ -50,6 +50,7 @@ interface App {
   quadroAberto: boolean;
   temLateral: boolean;
   trocasDeQuadro: number;
+  voltando: number;
   gesto: Promise<unknown>;
   /** Objeto do GeoGebra → as matérias em que ele pode estar. */
   donasDoObjeto: Map<string, Set<string>>;
@@ -181,7 +182,7 @@ const mesaHost = host<App, Act, unknown, Snap>({
     const pagina = janela.abrirGgb();
     const app: App = {
       mesa, tela, desk, pagina, conversas: [], pedidos: [], previas: new Map(), propostas: [], aprovadas: new Set(), presas: new Set(),
-      telaErrada: [], quadroAberto: false, temLateral: false, trocasDeQuadro: 0, gesto: Promise.resolve(), donasDoObjeto: new Map(), doAluno: [], podados: new Set(), emCurso: 0, serie: 0,
+      telaErrada: [], quadroAberto: false, temLateral: false, trocasDeQuadro: 0, voltando: 0, gesto: Promise.resolve(), donasDoObjeto: new Map(), doAluno: [], podados: new Set(), emCurso: 0, serie: 0,
     };
     /* O que o renderer faz com cada aviso, no que interessa aqui. */
     const conferirTela = (marca: string) => {
@@ -218,8 +219,11 @@ const mesaHost = host<App, Act, unknown, Snap>({
        resposta em curso, e o pedido que passa depois de um Parar reabre o quadro no
        meio dela e o deixa com o desenho de antes, também na 1.5.3 (`resetRestored`
        não restaura o quadro aberto). */
+    /* O mesmo vale para o "Voltar" e a troca no mesmo instante: a construção que volta
+       cai no quadro da conversa nova, também na 1.5.3 (`ggb-restore` salva para quem
+       estiver aberta no fim). */
     const trocarDesenho = (fazer: () => Promise<unknown>) => {
-      if (ggbPendente()) return;
+      if (ggbPendente() || app.voltando) return;
       app.trocasDeQuadro += 1;
       sair();
       trocar(fazer().finally(() => { app.trocasDeQuadro -= 1; }));
@@ -286,7 +290,7 @@ const mesaHost = host<App, Act, unknown, Snap>({
         app.pagina.objetos.push(nome);
         break;
       }
-      case "voltar": if (app.quadroAberto && !tela.S.trocando) comConta(desk.ggbRestore()); break;
+      case "voltar": if (app.quadroAberto && !tela.S.trocando && !app.trocasDeQuadro) { app.voltando += 1; comConta(desk.ggbRestore().finally(() => { app.voltando -= 1; })); } break;
       case "escrever": if (!tela.S.trocando && !tela.S.busy) void tela.escrever(`pergunta-${(app.serie += 1)}`); break;
       case "terminar": for (const s of mesa.tutor.ocupadas()) mesa.tutor.terminar(s); break;
       case "parar": void tela.parar(); break;
