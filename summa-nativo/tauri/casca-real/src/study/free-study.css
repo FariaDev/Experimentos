@@ -28,7 +28,8 @@ body.free-blank.chat-full:not(.mini-mode) #chat:not(:has(#messages>.message)){
  #composer{flex:none}
  #composer-box{padding:12px}
  #prompt{min-height:112px;padding:10px 0;font-size:var(--fs-field);line-height:1.5}
- .free-start-actions{display:flex;flex-wrap:wrap;gap:4px;width:100%;max-width:calc(var(--reading-column) + 28px);margin:10px auto 0;padding-inline:14px}
+ .free-start-actions{display:flex;flex-wrap:wrap;gap:4px;width:100%;max-width:calc(var(--reading-column) + 28px);margin:10px auto 0;padding-inline:27px}
+ #composer-foot{padding-inline:23px 22px}
  .free-start-actions>button{height:40px;padding:0 14px 0 10px;border:0;border-radius:var(--r-round);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-xl)}
  .free-start-actions>button:hover{background:var(--hover);color:var(--fg)}
  &::before{content:"";flex:1 0 0}

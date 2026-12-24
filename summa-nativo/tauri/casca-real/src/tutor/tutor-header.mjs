@@ -90,16 +90,19 @@ function openPop(selector){
  syncMore();
  el.hidden=false;
  $(entry.trigger)?.setAttribute('aria-expanded','true');
- /* A lista de sessões abre no meio da janela, como a busca de comandos: o
-    tamanho e o lugar são do CSS. */
- if(entry.center){if(selector==='#conversations-pop')resetSessionSearch();return;}
+ /* A lista de sessões nasce na borda esquerda do título; o resto é do CSS. */
+ if(entry.center){
+  const host=el.offsetParent?.getBoundingClientRect(),at=$(entry.trigger)?.getBoundingClientRect();
+  if(host&&at)el.style.left=`${Math.max(6,Math.round(at.left-host.left))}px`;
+  if(selector==='#conversations-pop')resetSessionSearch();return;
+ }
  if(entry.anchor)anchorPop(el,$(entry.trigger));
  else dropBelowHead(el);
  fitPop(el);
  if(selector==='#model-pop')resetModelSearch();/* depois de visível: a linha em uso precisa de layout para rolar até ela */
 }
 /* O popover de modelo mora no `#composer` e abre PARA CIMA do indicador (#42),
-   com a borda direita alinhada à dele, sem sair da caixa; os menus do
+   com a borda direita na da caixa de mensagem; os menus do
    cabeçalho seguem presos à borda de cima. No Campo o indicador fica embaixo
    da caixa: o popover nasce acima da caixa, para não cobrir o campo nem o
    Enviar; em janela baixa, onde não há pelo menos 400px acima da caixa
@@ -112,10 +115,10 @@ function anchorPop(el,trigger){
  el.style.maxHeight='';
  const row=field?.querySelector('.composer-actions');
  const base=field?(field.getBoundingClientRect().top-ceiling-12>=400?field:row||trigger):trigger;
- const box=host.getBoundingClientRect(),at=trigger.getBoundingClientRect(),gutter=8;
+ const box=host.getBoundingClientRect(),gutter=8;
  el.style.top='auto';el.style.right='auto';
  el.style.bottom=`${Math.round(box.bottom-base.getBoundingClientRect().top+4)}px`;
- const left=Math.min(at.right-box.left-el.offsetWidth,box.width-el.offsetWidth-gutter);
+ const left=Math.min((field||trigger).getBoundingClientRect().right-box.left-el.offsetWidth,box.width-el.offsetWidth-gutter);
  el.style.left=`${Math.max(gutter,Math.round(left))}px`;
 }
 /* O menu nasce no pé do cabeçalho medido, não numa borda fixa de `--bar` (r2). */

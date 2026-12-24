@@ -74,7 +74,7 @@
 #composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true],:disabled) .icon{color:inherit}
 @media (prefers-reduced-motion:reduce){#composer-box .composer-actions #check,#composer-box .composer-actions #check .icon{transition:none}}
 :root[data-motion=reduce] #composer-box .composer-actions #check,:root[data-motion=reduce] #composer-box .composer-actions #check .icon{transition:none}
-#composer-box .composer-actions #check:disabled{background:var(--selected);color:var(--muted);opacity:1}
+#composer-box .composer-actions #check:disabled{background:transparent;color:var(--faint);opacity:1}
 #composer-box .composer-actions #check .label-full{display:none}
 #composer-box .composer-actions #check .label-short{display:inline}
 #composer-box .composer-actions #check[hidden]~#stop:not([hidden]),
@@ -83,8 +83,9 @@
 #composer-box .composer-actions :is(#send,#stop):hover:not(:disabled){background:var(--fg);opacity:.88}
 
 /* ---------- linha de baixo: Vai junto e modelo ---------- */
-#composer>#composer-foot{height:32px;margin:0;padding:0 12px;gap:12px;justify-content:space-between;position:static}
-#composer-foot>#context-line{flex:0 1 auto;color:var(--muted);font-size:var(--fs-sm)}
+/* As duas pontas ficam na coluna do texto da caixa. */
+#composer>#composer-foot{height:32px;margin:0;padding:0 14px 0 15px;gap:12px;justify-content:space-between;position:static}
+#composer-foot>#context-line{flex:0 1 auto;padding:0;color:var(--muted);font-size:var(--fs-sm)}
 #composer-foot>#context-line:hover,#composer-foot>#context-line[aria-expanded=true]{color:var(--fg)}
 #context-line .goes-line-lead::after{content:":"}
 #composer-foot>.model-indicator{margin-left:auto;padding:0;font-size:var(--fs-sm)}
