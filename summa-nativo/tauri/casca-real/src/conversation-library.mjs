@@ -1,6 +1,7 @@
 // @ts-check
 import {readableMath} from './readable-math.mjs';
 import view from './generated/chatlibraryview.core.js';
+import {icon} from '../icons.mjs';
 import {build} from './view-host.mjs';
 import {S,toast} from './state.mjs';
 import {t,text as translated,formatDate,currentLanguage,LANGUAGE_EVENT} from './ui-text.mjs';
@@ -39,7 +40,7 @@ export function initConversationLibrary({resume}){
   const status=node('p','','study-muted');status.id='chat-library-status';status.setAttribute('role','status');
   const list=node('div','','chat-library-list');list.id='chat-library-list';
   const editor=node('div','','study-card');editor.id='chat-library-editor';editor.hidden=true;
-  const close=node('button','×','icon-btn dialog-close');close.type='button';close.title=t('common.close');close.setAttribute('aria-label',t('common.close'));close.onclick=()=>dialog.close();
+  const close=node('button','','icon-btn dialog-close');close.innerHTML=icon('close');close.type='button';close.title=t('common.close');close.setAttribute('aria-label',t('common.close'));close.onclick=()=>dialog.close();
   const head=node('div','','study-head');head.append(title,close);
   dialog.append(head,filters,status,list,editor);document.body.append(dialog);
   for(const input of [query,courses,topics,favorites])input.addEventListener(input===query?'input':'change',draw);
