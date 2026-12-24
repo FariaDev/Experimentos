@@ -155,8 +155,8 @@ test('D29: OpenCode pela versão injetada — 2.x em dia, 1.x avisa o corte nos 
   assert.equal(linhaNova.note, '');
 
   for (const [idioma, nota] of [
-    ['pt-BR', 'abaixo da 2.x — o tutor exige o OpenCode 2.x ou mais novo'],
-    ['en', 'below 2.x — the tutor needs OpenCode 2.x or newer'],
+    ['pt-BR', 'abaixo da 2.x (o tutor exige OpenCode 2.x ou mais novo)'],
+    ['en', 'below 2.x (the tutor needs OpenCode 2.x or newer)'],
   ]) {
     const velha = await coletarComponentes(depsMinimas({idioma, opencodeVersion: '1.19.5', opencodeFound: true}));
     const linhaVelha = velha.rows.find((r) => r.id === 'opencode');
@@ -199,7 +199,7 @@ test('D29: Node medido pela costura do sistema e o corte 22.19 do núcleo', asyn
 
   const antigo = await coletarComponentes(depsMinimas({nodeVersionFact: {version: '22.18.0', source: 'system'}}));
   assert.equal(antigo.rows.find((r) => r.id === 'node').state, 'warn');
-  assert.equal(antigo.rows.find((r) => r.id === 'node').note, 'abaixo de 22.19 — o programa exige Node 22.19+');
+  assert.equal(antigo.rows.find((r) => r.id === 'node').note, 'abaixo de 22.19 (exige Node 22.19+)');
   const limite = await coletarComponentes(depsMinimas({nodeVersionFact: {version: '22.19.0', source: 'system'}}));
   assert.equal(limite.rows.find((r) => r.id === 'node').state, 'ok');
 });

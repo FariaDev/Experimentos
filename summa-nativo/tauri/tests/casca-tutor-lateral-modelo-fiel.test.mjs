@@ -220,7 +220,7 @@ test('sidechatSetModel: incerta recusa antes de subir canal e ocupada recusa ant
     () => incerta.lateral.metodos.sidechatSetModel({id, model: {provider: 'xai', id: 'grok-4.7'}}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.uncertain', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'A entrega anterior está incerta; abra um novo chat lateral para continuar sem repetir a mensagem.');
+      assert.equal(texto('pt-BR', erro.message), 'A entrega anterior está incerta; abra uma nova conversa à parte para continuar sem repetir a mensagem.');
       assert.equal(texto('en', erro.message), 'The previous delivery is uncertain; open a new side chat to continue without repeating the message.');
       return true;
     },
@@ -236,8 +236,8 @@ test('sidechatSetModel: incerta recusa antes de subir canal e ocupada recusa ant
     () => ocupada.lateral.metodos.sidechatSetModel({id: aberta.id, model: {provider: 'xai', id: 'grok-4.7'}}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.waitTurn', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Aguarde o turno atual antes de enviar outra mensagem.');
-      assert.equal(texto('en', erro.message), 'Wait for the current turn before sending another message.');
+      assert.equal(texto('pt-BR', erro.message), 'Espere o tutor terminar antes de enviar outra mensagem.');
+      assert.equal(texto('en', erro.message), 'Wait for the current reply to finish before sending another message.');
       return true;
     },
   );
@@ -253,7 +253,7 @@ test('erros do lateral carregam a marca do catálogo fiel com os textos pt-BR/en
     () => ambiente.lateral.metodos.sidechatRead({id: 'sc-33333333-3333-4333-8333-333333333333'}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.notFound', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Chat lateral não encontrado.');
+      assert.equal(texto('pt-BR', erro.message), 'Conversa à parte não encontrada.');
       assert.equal(texto('en', erro.message), 'Side chat not found.');
       return true;
     },
@@ -264,7 +264,7 @@ test('erros do lateral carregam a marca do catálogo fiel com os textos pt-BR/en
     () => ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'x'.repeat(100001)}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.tooLong', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Mensagem grande demais para o chat lateral.');
+      assert.equal(texto('pt-BR', erro.message), 'Mensagem grande demais para a conversa à parte.');
       assert.equal(texto('en', erro.message), 'Message too long for the side chat.');
       return true;
     },
@@ -299,7 +299,7 @@ test('erros do lateral carregam a marca do catálogo fiel com os textos pt-BR/en
     () => ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'oi', images: 'nao-array'}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.attachInvalid', args: {received: '"nao-array"'}});
-      assert.equal(texto('pt-BR', erro.message), 'Anexos inválidos no chat lateral: recebi "nao-array"; esperava até 4 imagens e até 4 cadernos.');
+      assert.equal(texto('pt-BR', erro.message), 'Anexos inválidos na conversa à parte: recebi "nao-array"; esperava até 4 imagens e até 4 cadernos.');
       return true;
     },
   );
@@ -332,7 +332,7 @@ test('erros do lateral carregam a marca do catálogo fiel com os textos pt-BR/en
     () => ambiente.lateral.metodos.sidechatRespond({id: aberta.id, response: {id: 'r1'}}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.noPending', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Nenhum pedido pendente neste chat lateral.');
+      assert.equal(texto('pt-BR', erro.message), 'Nenhum pedido pendente nesta conversa à parte.');
       return true;
     },
   );

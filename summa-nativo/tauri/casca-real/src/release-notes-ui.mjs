@@ -217,7 +217,7 @@ function groupBlock(group) {
 function noteBlock(note) {
   const block = make('article', 'release-note');
   block.dataset.version = note.version;
-  block.append(make('h2', '', t(note.title)), make('p', 'help-lead', t(note.lead)));
+  block.append(make('h2', '', t(note.title)), ...(note.lead ? [make('p', 'help-lead', t(note.lead))] : []));
   if (note.opencodeSetup) block.append(setupBlock());
   for (const group of note.groups) block.append(groupBlock(group));
   return block;

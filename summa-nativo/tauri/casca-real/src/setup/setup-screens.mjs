@@ -84,7 +84,7 @@ export function describeScreen(state, facts, t) {
       return folderScreen();
     case 'tutor':
       return make({
-        title: say('tutor.title'), body: say('tutor.body'),
+        title: say('tutor.title'),
         choices: [
           {action: 'account', arg: 'free', title: say('tutor.free'), note: say('tutor.freeNote')},
           {action: 'account', arg: 'openai', title: 'ChatGPT', note: say('tutor.browserNote')},

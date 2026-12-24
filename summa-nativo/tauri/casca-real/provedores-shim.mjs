@@ -40,7 +40,7 @@ const URL_CONSOLE_PROVEDORES = 'https://opencode.ai/auth';
  *  fixa do host fiel (`••••••••`, opencode-host.cjs:236). */
 const TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES = {
   'pt-BR': {
-    remover: {titulo: 'Remover a chave do OpenCode?', detalhe: 'A chave •••••••• sai do cofre da Summa e o modelo padrão volta ao grátis.', confirmar: 'Remover chave'},
+    remover: {titulo: 'Apagar a chave do OpenCode?', detalhe: 'A chave •••••••• sai do cofre da Summa e o modelo padrão volta ao grátis.', confirmar: 'Apagar chave'},
     usarArquivo: {titulo: 'Usar a chave do arquivo do OpenCode?', detalheComArquivo: (/** @type {string} */ arquivo) => `A Summa vai ler ${arquivo} e guardar a chave dele no cofre.`, confirmar: 'Usar esta chave'},
     cancelar: 'Cancelar',
   },

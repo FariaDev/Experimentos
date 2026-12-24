@@ -734,7 +734,7 @@ test('descritor lateral sem mainSession depois da busca falha com err.studyhost.
   delete semMain.mainSession;
   laterais.set(SIDECHAT_ARQUIVO, JSON.stringify(semMain));
   const antes = JSON.stringify(casca.estadoAtual());
-  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'Este chat lateral está ilegível; o arquivo foi preservado.', 'sideUnreadable');
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'Esta conversa à parte está ilegível; o arquivo foi preservado.', 'sideUnreadable');
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'estado intacto');
 });
 
@@ -852,7 +852,7 @@ test('conversa não autorizada na matéria falha com err.studyhost.sessionGone s
 
 test('lerAlvoLateral fiel: descritor ausente ou torto vira err.studyhost.sideUnreadable', async () => {
   const ler = criarLeitorAlvoLateral(async () => '{torto', () => 'pt-BR');
-  await rejeitaCom(ler('/sintetico/sidechats/sc-x.json'), 'Este chat lateral está ilegível; o arquivo foi preservado.', 'descritor torto');
+  await rejeitaCom(ler('/sintetico/sidechats/sc-x.json'), 'Esta conversa à parte está ilegível; o arquivo foi preservado.', 'descritor torto');
   const lerSemCampo = criarLeitorAlvoLateral(async () => JSON.stringify({id: 'sc-1', courseId: 'curso-b1'}), () => 'en');
   await rejeitaCom(lerSemCampo('/sintetico/sidechats/sc-x.json'), 'This side chat is unreadable; the file was preserved.', 'descritor sem mainSession');
 });

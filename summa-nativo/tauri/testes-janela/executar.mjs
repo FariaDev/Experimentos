@@ -639,7 +639,7 @@ const CASOS = [
       await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online');
       await enviarPrompt(s, 'Responda apenas ok.');
       const turno = await s.aguardar((x) => /Turno interrompido/.test(x.espelhoTurno.title || '')
-        && String(x.espelhoTurno.text || '').includes('Modelo indisponível; troquei para o padrão. Envie de novo.') ? x.espelhoTurno : null,
+        && String(x.espelhoTurno.text || '').includes('Modelo indisponível; voltou para o padrão. Envie de novo.') ? x.espelhoTurno : null,
       60000, 'turno recusado com a frase do modelo indisponível');
       await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
       const dir = join(SAIDA, 'modelo-recusado-run');

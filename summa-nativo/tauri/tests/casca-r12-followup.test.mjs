@@ -174,7 +174,7 @@ test('S1/D21: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen devolv
     () => desk.sidechatRespond({id: aberto.id, response: {id: 'r1'}}),
     (/** @type {Error} */ e) => {
       assert.deepEqual(parseMessage(e.message), {key: 'err.sidechat.noPending', args: {}});
-      assert.equal(i18nPt.text(e.message), 'Nenhum pedido pendente neste chat lateral.');
+      assert.equal(i18nPt.text(e.message), 'Nenhum pedido pendente nesta conversa à parte.');
       return true;
     },
   );

@@ -20,7 +20,7 @@ const TEXTOS = {
     'err.studyhost.freePdfGone': 'O PDF saiu da biblioteca do Livre.',
     'err.studyhost.pdfUnauthorized': 'O PDF saiu da biblioteca autorizada.',
     'err.studyhost.sessionGone': 'A sessão não está disponível nesta matéria.',
-    'err.studyhost.sideUnreadable': 'Este chat lateral está ilegível; o arquivo foi preservado.',
+    'err.studyhost.sideUnreadable': 'Esta conversa à parte está ilegível; o arquivo foi preservado.',
   },
   en: {
     'err.session.promotedMissing': 'This session was already promoted to a course that is not set up.',

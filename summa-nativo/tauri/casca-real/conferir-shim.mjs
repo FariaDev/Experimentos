@@ -30,7 +30,7 @@
  */
 
 /** Textos do catálogo pt-BR da 1.5.3, os mesmos que o host fiel lançava. */
-export const ERRO_PERMISSAO_CONFERIR = 'Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.';
+export const ERRO_PERMISSAO_CONFERIR = 'Autorize Gravação de Tela para a Summa em Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.';
 export const ERRO_NAO_PNG_CONFERIR = 'A captura não produziu uma imagem PNG válida.';
 export const ERRO_LISTA_CONFERIR = 'Não foi possível listar as janelas abertas.';
 export const ERRO_JANELA_SUMIU_CONFERIR = 'Essa janela não está mais aberta. Atualize a lista e escolha de novo.';
@@ -63,7 +63,7 @@ export function textosConferir(idioma) {
       ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR_EN,
       ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR_EN,
       tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
-        ? `${nome} — p. ${pagina}` : `Untitled notebook — p. ${pagina}`,
+        ? `${nome} · p. ${pagina}` : `Untitled notebook · p. ${pagina}`,
     };
   }
   return {
@@ -74,7 +74,7 @@ export function textosConferir(idioma) {
     ambitusSemPagina: ERRO_AMBITUS_SEM_PAGINA_CONFERIR,
     ambitusSemResposta: ERRO_AMBITUS_SEM_RESPOSTA_CONFERIR,
     tituloAmbitus: (/** @type {string} */ nome, /** @type {number} */ pagina) => nome
-      ? `${nome} — pág. ${pagina}` : `Caderno sem título — pág. ${pagina}`,
+      ? `${nome} · p. ${pagina}` : `Caderno sem título · p. ${pagina}`,
   };
 }
 /** O atalho do host fiel (`conferir-global-shortcut.cjs`). */

@@ -764,7 +764,7 @@ fn com_a_base_fixa(limites: geometria::Limites, altura: f64) -> geometria::Limit
     geometria::Limites { y: limites.y + limites.height - altura, height: altura, ..limites }
 }
 
-/// "Recolher a conversa" no mini: a janela fica do tamanho do cabeçalho e da
+/// "Recolher a sessão" no mini: a janela fica do tamanho do cabeçalho e da
 /// caixa, presa pela borda de baixo; pedir 0 a devolve à altura de antes.
 fn recolher_mini(alvo: &tauri::WebviewWindow, estado: &EstadoMini, pedida: f64) -> Result<(), String> {
     let rotulo = alvo.label().to_string();

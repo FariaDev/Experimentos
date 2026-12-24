@@ -7,14 +7,13 @@
 
 /** @typedef {{icon: string, title: string, body: string}} ReleaseCard */
 /** @typedef {{title: string, cards: ReleaseCard[]}} ReleaseGroup */
-/** @typedef {{version: string, title: string, lead: string, opencodeSetup?: boolean, groups: ReleaseGroup[]}} ReleaseNote */
+/** @typedef {{version: string, title: string, lead?: string, opencodeSetup?: boolean, groups: ReleaseGroup[]}} ReleaseNote */
 
 /** @type {readonly ReleaseNote[]} */
 export const RELEASE_NOTES = Object.freeze([
   {
     version: '1.5.0',
     title: 'releaseNotes.study.title',
-    lead: 'releaseNotes.study.lead',
     groups: [
       {title: 'releaseNotes.study.also', cards: [
         {icon: 'book', title: 'releaseNotes.study.books', body: 'releaseNotes.study.booksBody'},

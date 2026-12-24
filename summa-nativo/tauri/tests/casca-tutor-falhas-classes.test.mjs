@@ -26,7 +26,7 @@ const SEM_REDE = {message: 'fetch failed', cause: {code: 'EAI_AGAIN', message: '
 test('falhas: free-tier, free-limit, rede e inalcançável têm a classe e a frase do catálogo fiel', () => {
   assert.equal(catalogo['opencode.event.freeTier'], 'O OpenCode Zen recusou o modelo grátis nesta sessão. Comece uma nova sessão ou escolha um modelo da sua conta.');
   assert.equal(catalogo['opencode.event.freeLimit'], 'O modelo grátis não respondeu aqui. Entre numa conta ou use uma chave.');
-  assert.equal(catalogo['opencode.event.network'], 'Sem conexão para alcançar o modelo. Confira sua internet e envie de novo — sua mensagem continua na sessão.');
+  assert.equal(catalogo['opencode.event.network'], 'Sem conexão para alcançar o modelo. Confira sua internet e envie de novo; sua mensagem continua na sessão.');
   assert.equal(catalogo['opencode.event.providerUnreachable'], 'Não foi possível falar com o serviço. Se ele for local, suba o serviço e tente de novo; se for remoto, confira o endereço e o certificado.');
   assert.equal(MSG_GRATIS_RECUSADO, '\uE000opencode.event.freeTier');
   assert.equal(MSG_GRATIS_LIMITE, '\uE000opencode.event.freeLimit');

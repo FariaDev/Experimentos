@@ -105,9 +105,9 @@ pub fn textos_reinicio(idioma: &str, target: &str) -> TextosConfirmacao {
 /// interpolados exatamente como na 1.5.3.
 pub fn erro_nao_mais_nova(idioma: &str, announced: &str, installed: &str) -> String {
     if idioma == "en" {
-        format!("The known version (v{announced}) is not newer than the installed one (v{installed}) — update refused.")
+        format!("The known version (v{announced}) is not newer than the installed one (v{installed}). Update refused.")
     } else {
-        format!("A versão conhecida (v{announced}) não é mais nova que a instalada (v{installed}) — atualização recusada.")
+        format!("A versão conhecida (v{announced}) não é mais nova que a instalada (v{installed}). Atualização recusada.")
     }
 }
 

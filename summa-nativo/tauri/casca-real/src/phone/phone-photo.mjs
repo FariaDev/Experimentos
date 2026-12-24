@@ -174,7 +174,6 @@ function paintLabels(){
  const button=$('#phone-photo');
  button.innerHTML=`${icon('phone')} <span>${t('phone.button')}</span>`;
  button.setAttribute('aria-label',t('phone.button'));
- button.title=t('phone.buttonTitle');
  paint();
 }
 

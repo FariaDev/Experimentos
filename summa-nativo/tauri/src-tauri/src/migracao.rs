@@ -108,7 +108,7 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
         let bytes = std::fs::read(&caminho_config).map_err(|e| format!(
             "ler {} da Summa 1.5.3; esperado config.json legível: {e}", caminho_config.display()))?;
         let valor: Value = serde_json::from_slice(sem_bom_bytes(&bytes)).map_err(|e| format!(
-            "interpretar {} da Summa 1.5.3 ({e}); esperado JSON válido — nada foi copiado, \
+            "interpretar {} da Summa 1.5.3 ({e}); esperado JSON válido. Nada foi copiado; \
              corrija o arquivo e abra de novo", caminho_config.display()))?;
         let obj = valor.as_object().ok_or_else(|| format!(
             "interpretar {}; esperado um objeto JSON no topo", caminho_config.display()))?;
@@ -138,7 +138,7 @@ fn erro_runtime_ausente(runtime: &Path) -> String {
     format!(
         "a pasta de runtime da Summa 1.5.3 não existe em {}; esperado o runtimePath \
          do config.json apontando para uma pasta existente, ou Mesa de Estudos/runtime. \
-         Nada foi copiado — corrija o caminho e abra de novo", runtime.display())
+         Nada foi copiado; corrija o caminho e abra de novo", runtime.display())
 }
 
 /// Preserva a data de modificação da origem na cópia.

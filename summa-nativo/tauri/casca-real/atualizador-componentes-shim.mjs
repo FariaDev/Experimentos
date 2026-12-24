@@ -18,8 +18,8 @@ const TEXTOS_COMPONENTE_PT = {
   'component.hint.opencodeUnset': 'Não está instalado.',
   'component.hint.xournalUnset': 'Não configurado (Summa → Configurações).',
   'component.openSite': 'Abrir o site',
-  'component.opencodeTooOld': 'abaixo da 2.x — o tutor exige o OpenCode 2.x ou mais novo',
-  'component.nodeTooOld': 'abaixo de 22.19 — o programa exige Node 22.19+',
+  'component.opencodeTooOld': 'abaixo da 2.x (o tutor exige OpenCode 2.x ou mais novo)',
+  'component.nodeTooOld': 'abaixo de 22.19 (exige Node 22.19+)',
 };
 const TEXTOS_COMPONENTE_EN = {
   'component.node.system': 'Node (system)',
@@ -28,8 +28,8 @@ const TEXTOS_COMPONENTE_EN = {
   'component.hint.opencodeUnset': 'Not installed.',
   'component.hint.xournalUnset': 'Not set (Summa → Settings).',
   'component.openSite': 'Open the website',
-  'component.opencodeTooOld': 'below 2.x — the tutor needs OpenCode 2.x or newer',
-  'component.nodeTooOld': 'below 22.19 — the engine requires Node 22.19+',
+  'component.opencodeTooOld': 'below 2.x (the tutor needs OpenCode 2.x or newer)',
+  'component.nodeTooOld': 'below 22.19 (requires Node 22.19+)',
 };
 
 /** Texto do produtor no idioma da UI (a fiel resolve no `message` do host). @param {string} idioma @param {string} chave @returns {string} */

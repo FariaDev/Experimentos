@@ -19,7 +19,7 @@ const UUID_CONVERSA_TUTOR = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const TEXTOS_TUTOR_MATERIA = {
   'pt-BR': {
     'err.note.sessionChanged': 'A sessão mudou; salve a nota na sessão atual.',
-    'err.sidechat.wrongSession': 'Este chat lateral não pertence à sessão atual.',
+    'err.sidechat.wrongSession': 'Esta conversa à parte não pertence à sessão atual.',
     'err.searchTool.course': 'Busca no material: a matéria {received} não está autorizada nesta sessão.',
     'err.searchTool.limit': 'Busca no material: `limite` recebeu {received}; esperado um inteiro de {min} a {max}.',
     'err.searchTool.queryLong': 'Busca no material: a consulta tem {length} caracteres; o máximo é {max}.',

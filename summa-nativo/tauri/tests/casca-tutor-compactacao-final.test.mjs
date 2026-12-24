@@ -226,7 +226,7 @@ test('falhas: mensagens antigas e aviso de permissão recusada saem marcadas e t
 
   const modelos = [
     [MSG_MODELO_INDISPONIVEL, 'Modelo indisponível.', 'Model unavailable.'],
-    [MSG_MODELO_TROCADO, 'Modelo indisponível; troquei para o padrão. Envie de novo.', 'Model unavailable; I switched to the default. Send again.'],
+    [MSG_MODELO_TROCADO, 'Modelo indisponível; voltou para o padrão. Envie de novo.', 'Model unavailable; switched to the default. Send again.'],
     [MSG_MODELO_ESCOLHA, 'Modelo indisponível; escolha outro.', 'Model unavailable; choose another.'],
   ];
   for (const [mensagem, pt, en] of modelos) {

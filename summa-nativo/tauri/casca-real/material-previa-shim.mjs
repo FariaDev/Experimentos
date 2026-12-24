@@ -17,7 +17,7 @@ const TEXTOS_PREVIA = {
   en: {
     invalid: 'Invalid preview: {field} received {received}; expected {expected}.',
     sessionChanged: 'The session changed.',
-    cancelled: 'Preview cancelled; generate it again.',
+    cancelled: 'Preview canceled; generate it again.',
   },
 };
 

@@ -279,8 +279,8 @@ test('R3: guardas de ocupado — operação e lateral barram fiéis antes do Rus
   await assert.rejects(backup.metodos.backupRun({}), (/** @type {any} */ erro) => {
     /* Fiel `main.cjs:270` (`message('err.sidechat.busy')`), `pt-BR.json:1028` / `en.json:1028`. */
     assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.busy', args: {}});
-    assert.equal(textoBackup('pt-BR', erro.message), 'Pare a resposta do chat lateral antes desta operação.');
-    assert.equal(textoBackup('en', erro.message), 'Stop the side chat reply before this operation.');
+    assert.equal(textoBackup('pt-BR', erro.message), 'Pare a resposta da conversa à parte antes de fazer isso.');
+    assert.equal(textoBackup('en', erro.message), 'Stop the side chat reply first.');
     return true;
   });
   ocupadoAtual = false;

@@ -983,7 +983,7 @@ export function criarLateral(deps) {
   /** Resolve o id ao descritor vivo, com o escopo do núcleo conferido. */
   async function resolverEntrada(input) {
     const id = typeof input === 'string' ? input : input?.id;
-    if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error('Chat lateral inválido.');
+    if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error('Conversa à parte inválida.');
     await carregarLoja();
     let descritor = loja?.descriptors[id];
     if (!descritor) {

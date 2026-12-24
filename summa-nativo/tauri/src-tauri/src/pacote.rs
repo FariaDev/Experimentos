@@ -749,7 +749,7 @@ pub(crate) fn preparar_pacote_em(
         concessoes,
         pasta_destino,
         comando,
-        "Escolha onde a matéria nova vai morar.",
+        "Escolha a pasta onde a matéria nova vai ficar.",
     )?;
     let buffer = ler_pacote_do_disco(&arquivo_real)?;
     let aberto = abrir_pacote(&buffer)?;
@@ -1583,7 +1583,7 @@ pub(crate) fn importar_pacote_em(
         concessoes,
         pasta_destino,
         comando,
-        "Escolha onde a matéria nova vai morar.",
+        "Escolha a pasta onde a matéria nova vai ficar.",
     )?;
     let buffer = ler_pacote_do_disco(&arquivo_real)?;
     let aberto = abrir_pacote(&buffer)?;

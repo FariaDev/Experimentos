@@ -16,7 +16,7 @@ use tauri::State;
 
 /// Textos do catálogo pt-BR da 1.5.3 (`desk/src/locales/pt-BR.json`), os
 /// mesmos que o host fiel lançava — o toast do renderer mostra a mensagem.
-pub const ERRO_PERMISSAO: &str = "Autorize Gravação de Tela para a Summa em Ajustes > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.";
+pub const ERRO_PERMISSAO: &str = "Autorize Gravação de Tela para a Summa em Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela. Depois reabra o aplicativo.";
 pub const ERRO_NAO_PNG: &str = "A captura não produziu uma imagem PNG válida.";
 pub const ERRO_LISTA: &str = "Não foi possível listar as janelas abertas.";
 /* Texto fiel restaurado quando a captura Windows foi portada (fatia
@@ -25,7 +25,7 @@ pub const ERRO_PLATAFORMA: &str = "Conferir está disponível no macOS e no Wind
 pub const ERRO_JANELA_SUMIU: &str = "Essa janela não está mais aberta. Atualize a lista e escolha de novo.";
 /// `err.capture.minimized` / `err.capture.renderFail` / `err.capture.openFirst`
 /// do catálogo fiel (`{app}` interpolado na hora, como o `uiMsg` fiel).
-pub const ERRO_MINIMIZADA: &str = "A janela do {app} parece minimizada — restaure-a e tente de novo.";
+pub const ERRO_MINIMIZADA: &str = "A janela do {app} está minimizada. Restaure e tente de novo.";
 pub const ERRO_RENDER: &str = "Não foi possível capturar {app}: a janela não desenhou o próprio conteúdo. Nenhum pixel da tela foi capturado. Restaure ou reabra a janela e tente de novo.";
 pub const ERRO_ABRIR_PRIMEIRO: &str = "Abra o {app} primeiro: a janela dele não foi encontrada para a captura.";
 /// Adendo B5#7: os mesmos textos no catálogo EN fiel (`en.json`,
@@ -36,9 +36,9 @@ pub const ERRO_NAO_PNG_EN: &str = "The capture did not produce a valid PNG image
 pub const ERRO_LISTA_EN: &str = "Could not list the open windows.";
 pub const ERRO_PLATAFORMA_EN: &str = "Check is available on macOS and Windows.";
 pub const ERRO_JANELA_SUMIU_EN: &str = "That window is no longer open. Refresh the list and pick again.";
-pub const ERRO_MINIMIZADA_EN: &str = "The {app} window looks minimized — restore it and try again.";
+pub const ERRO_MINIMIZADA_EN: &str = "The {app} window is minimized. Restore it and try again.";
 pub const ERRO_RENDER_EN: &str = "Could not capture {app}: the window did not draw its contents. No screen pixels were captured. Restore or reopen the window and try again.";
-pub const ERRO_ABRIR_PRIMEIRO_EN: &str = "Open {app} first — its window was not found to capture.";
+pub const ERRO_ABRIR_PRIMEIRO_EN: &str = "Open {app} first: its window was not found to capture.";
 pub const ACELERADOR_GLOBAL: &str = "CommandOrControl+Shift+C";
 
 /// Os textos de erro do Conferir no idioma da interface guardada

@@ -115,7 +115,7 @@ test('fiel: Node embutido antigo junta rótulo, dica e aviso do corte 22.19', as
   const node = rows.find((r) => r.id === 'node');
   assert.equal(node.label, 'Node (embutido)');
   assert.equal(node.state, 'warn');
-  assert.equal(node.note, 'abaixo de 22.19 — o programa exige Node 22.19+');
+  assert.equal(node.note, 'abaixo de 22.19 (exige Node 22.19+)');
   assert.equal(node.hint, 'Sem node do sistema; usando o node embutido no Electron.');
 });
 

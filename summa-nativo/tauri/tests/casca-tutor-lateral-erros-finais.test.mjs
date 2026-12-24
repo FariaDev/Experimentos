@@ -146,7 +146,7 @@ test('recordMissing: registro persistido ausente barra prompt e setModel antes d
   assert.equal(envio.retryable, true);
   /* Fiel `sidechat-manager.cjs:281` (ensureChannel) + `pt-BR.json:1041` / `en.json:1041`. */
   assert.deepEqual(chaveDoErro(envio.error), {key: 'err.sidechat.recordMissing', args: {}});
-  assert.equal(texto('pt-BR', envio.error), 'O registro desta sessão está indisponível. O arquivo foi preservado; abra um novo chat lateral.');
+  assert.equal(texto('pt-BR', envio.error), 'O registro desta sessão está indisponível. O arquivo foi preservado; abra uma nova conversa à parte.');
   assert.equal(texto('en', envio.error), 'The record of this session is unavailable. The file was kept; open a new side chat.');
   assert.equal(ambiente.http.filter((c) => c.metodo === 'POST' && c.rota === '/api/session').length, 0, 'não sobe canal sem registro');
 
@@ -154,7 +154,7 @@ test('recordMissing: registro persistido ausente barra prompt e setModel antes d
     () => ambiente.lateral.metodos.sidechatSetModel({id: aberta.id, model: {provider: 'xai', id: 'grok-4.7'}}),
     (/** @type {any} */ erro) => {
       assert.deepEqual(chaveDoErro(erro.message), {key: 'err.sidechat.recordMissing', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'O registro desta sessão está indisponível. O arquivo foi preservado; abra um novo chat lateral.');
+      assert.equal(texto('pt-BR', erro.message), 'O registro desta sessão está indisponível. O arquivo foi preservado; abra uma nova conversa à parte.');
       assert.equal(texto('en', erro.message), 'The record of this session is unavailable. The file was kept; open a new side chat.');
       return true;
     },
@@ -280,7 +280,7 @@ test('createFail: id de lateral fora do formato recusa a abertura com a chave fi
     (/** @type {any} */ erro) => {
       /* Fiel `sidechat-manager.cjs:453` (`validDescriptor`) + `pt-BR.json:1031` / `en.json:1031`. */
       assert.deepEqual(chaveDoErro(erro.message), {key: 'err.sidechat.createFail', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Não foi possível criar o chat lateral.');
+      assert.equal(texto('pt-BR', erro.message), 'Não foi possível criar a conversa à parte.');
       assert.equal(texto('en', erro.message), 'Could not create the side chat.');
       return true;
     },
@@ -299,8 +299,8 @@ test('engineChanged: descritor de outro motor recusa a resolução com a chave f
     (/** @type {any} */ erro) => {
       /* Fiel `sidechat-manager.cjs:151` + `pt-BR.json:1032` / `en.json:1032`. */
       assert.deepEqual(chaveDoErro(erro.message), {key: 'err.sidechat.engineChanged', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'O programa do tutor desta sessão mudou; abra um novo chat lateral.');
-      assert.equal(texto('en', erro.message), 'This session’s engine changed; open a new side chat.');
+      assert.equal(texto('pt-BR', erro.message), 'O tutor desta sessão mudou. Abra uma nova conversa à parte.');
+      assert.equal(texto('en', erro.message), 'This session’s tutor changed. Open a new side chat.');
       return true;
     },
   );
@@ -315,7 +315,7 @@ test('noDialog: resposta com canal pronto e id sem pedido pendente recusa com a 
     (/** @type {any} */ erro) => {
       /* Fiel `sidechat-manager.cjs:717` + `pt-BR.json:1035` / `en.json:1035`. */
       assert.deepEqual(chaveDoErro(erro.message), {key: 'err.sidechat.noDialog', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'Não há diálogo pendente para esta resposta neste chat lateral.');
+      assert.equal(texto('pt-BR', erro.message), 'Não há diálogo pendente para esta resposta nesta conversa à parte.');
       assert.equal(texto('en', erro.message), 'There is no pending dialog for this answer in this side chat.');
       return true;
     },
