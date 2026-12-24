@@ -23,6 +23,8 @@ const TEXTOS_CONTEXTO_ESTUDO = {
 
 /** @param {string} idioma */
 const textosDoContexto = (idioma) => TEXTOS_CONTEXTO_ESTUDO[idioma === 'en' ? 'en' : 'pt-BR'];
+/** O começo da linha da captura, que as instruções do tutor citam. @param {string} idioma @returns {string} */
+export const rotuloDaCaptura = (idioma) => textosDoContexto(idioma).capture.split(':')[0];
 /* Função no `replace`: `$&` no nome de um arquivo não é padrão. */
 const comValor = (/** @type {string} */ texto, /** @type {string} */ valor, chave = 'valor') => texto.replace(`{${chave}}`, () => valor);
 const numaLinha = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor.replace(/[\r\n\u2028\u2029]+/g, ' ').trim() : '');

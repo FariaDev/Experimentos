@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg=' 'wasm-unsafe-eval' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg=' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo=' 'wasm-unsafe-eval' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo=' 'sha256-ZR38uqGGRwAd8F+PbxImJTzTCQd5DmkUxN/ClnCe1wo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -27795,6 +27795,8 @@ const TEXTOS_CONTEXTO_ESTUDO = {
 
 /** @param {string} idioma */
 const textosDoContexto = (idioma) => TEXTOS_CONTEXTO_ESTUDO[idioma === 'en' ? 'en' : 'pt-BR'];
+/** O começo da linha da captura, que as instruções do tutor citam. @param {string} idioma @returns {string} */
+const rotuloDaCaptura = (idioma) => textosDoContexto(idioma).capture.split(':')[0];
 /* Função no `replace`: `$&` no nome de um arquivo não é padrão. */
 const comValor = (/** @type {string} */ texto, /** @type {string} */ valor, chave = 'valor') => texto.replace(`{${chave}}`, () => valor);
 const numaLinha = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor.replace(/[\r\n\u2028\u2029]+/g, ' ').trim() : '');
@@ -32256,6 +32258,7 @@ function criarHostPreviaMaterial(deps) {
    palavra por palavra. Fontes citadas em cada constante; a cerca `plot`
    entra pela regra da figura (`FIGURE_RULES`), como na base fiel. */
 
+
 /* desk-prompts.cjs:18-22 e a linha das descrições em inglês (:28). */
 const LINHAS_IDIOMA_TUTOR = {
   follow: 'Responda na língua da última mensagem do aluno, porque é a que ele está usando agora; PDFs e anexos em outra língua não mudam isso.',
@@ -32286,6 +32289,11 @@ function nomeDoProgramaDeEscrita(valor) {
   return valor.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, 60);
 }
 
+/* A leitura da letra vem antes da correção: um engano aparece antes de virar
+   "está errado". O rótulo é o da linha que `contexto-estudo.mjs` põe na captura,
+   nas duas línguas em que ela sai. */
+const LEITURA_DA_ESCRITA = `Quando a mensagem trouxer em imagem o que o aluno escreveu à mão (a linha "${rotuloDaCaptura('pt-BR')}" ou "${rotuloDaCaptura('en')}" marca a do Conferir), comece com uma linha curta dizendo o que você leu, como "Li: g′ = sen x", ou "I read: g′ = sin x" em inglês; se um trecho não deu para ler, diga qual.`;
+
 /* desk-prompts.cjs:69-92 (`deskBasePrompt`), com a frase das regras da figura. */
 /** @param {string} [idiomaTutor] @param {string} [programaEscrita] @param {boolean} [livro] */
 function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '', livro = false) {
@@ -32303,6 +32311,7 @@ function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '', livro = f
     'Trate os PDFs e os materiais do curso como somente leitura: são a fonte do aluno.',
     'Linhas que começam com > citam um trecho desta conversa.',
     'Se não conseguir ler um arquivo ou imagem, diga o que falta em vez de supor.',
+    ...(livro ? [] : [LEITURA_DA_ESCRITA]),
   ].join(' ') + '\n\n' + REGRA_DA_FIGURA;
 }
 
@@ -32333,7 +32342,7 @@ function ofertasDaSessaoPrincipal({pdf = true, review = true} = {}) {
     '- um quiz ou uma pergunta (quiz/perguntar), para checar a ideia; o resultado chega depois;',
     ...(review ? ['- propor_revisao uma vez por momento importante, nunca em toda resposta; não peça "Guardar para revisar".'] : []),
     '- calcular, para conferir uma conta antes de escrever o resultado;',
-    '- conferir_conta, antes de dizer que uma conta com letras está certa ou errada;',
+    '- conferir_conta, antes de dizer que uma conta com letras está certa ou errada; se ela veio na letra do aluno, mande o que você leu;',
     '- listar_materiais, para ver os PDFs da matéria;',
     '- salvar_nota, para sugerir uma nota em Notas/;',
   ];
