@@ -81,6 +81,7 @@ O desenho está no canvas (rodadas 1 a 10) e em [`README.md`](README.md). Aqui f
 | 56 | O Guia descreve pílulas, botão Referências, faixa do leitor e menus que saíram | Descreve as telas novas, com a redação do protótipo onde ela existe | `locales/`, `casca.html` | sobra do desenho antigo |
 | 57 | "Gerar simulado" abre o PDF no app do sistema | Abre na folha, em aba, com a prova na coluna do tutor | `study/no-hints-round.mjs` | protótipo; consertos do tutor |
 | 58 | No livro, a resposta do tutor aparece pronta; se falha, a pergunta fica só na conversa | O texto aparece enquanto chega, como no chat; se falha, a pergunta e o trecho voltam ao campo | `livros/tutor-view.mjs`, `livro-conversa.mjs` | consertos do tutor |
+| 59 | Matérias só em abas no topo, sempre à vista | Com a lateral escondida (Minimal), o mouse no botão ou na borda esquerda a mostra por cima da folha, abaixo da linha do topo: abre em 120 ms e fecha 250 ms depois de sair. Menu aberto, arraste ou foco do teclado a seguram; Esc fecha. Clicar no botão a fixa; esconder com um clique não a reabre até o mouse sair e voltar. No toque não há espiar | `side-nav.mjs`, `side-peek.mjs` | aprovado (23/12) |
 
 ## Existe hoje e não tem quadro próprio
 

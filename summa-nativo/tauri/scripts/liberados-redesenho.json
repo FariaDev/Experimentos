@@ -254,6 +254,7 @@
    "focus-ring.mjs",
    "pdf/pdf-page-hold.mjs",
    "settings/display-path.mjs",
+   "side-peek.mjs",
    "tooltip.mjs"
   ],
   "fatia 16 (limpeza)": [
