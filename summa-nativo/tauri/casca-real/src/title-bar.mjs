@@ -48,8 +48,9 @@ export function topBarOf(doc) {
  * Cor, cor dos botões e altura para o `setTitleBarOverlay`, lidas da faixa.
  * @param {HTMLElement} bar
  * @param {(el: Element) => CSSStyleDeclaration} styleOf
- * @returns {{color: string, symbolColor: string, height: number}|null}
- * @example overlayOf(header, getComputedStyle); // {color:'#f7f7f7', symbolColor:'#1f1f1f', height:44}
+ * @returns {{color: string, symbolColor: string, height: number, top: number}|null} `top`: o
+ *   vão acima da faixa (no Minimal ela começa 10 px abaixo do alto da janela)
+ * @example overlayOf(header, getComputedStyle); // {color:'#f7f7f7', symbolColor:'#1f1f1f', height:44, top:0}
  */
 export function overlayOf(bar, styleOf) {
   const style = styleOf(bar);
@@ -57,7 +58,7 @@ export function overlayOf(bar, styleOf) {
   const symbolColor = cssColorToHex(style.color);
   if (!color || !symbolColor) return null;
   /* `clientHeight` deixa de fora a borda de baixo: com a altura inteira os botões cobriam a linha. */
-  return {color, symbolColor, height: Math.round(bar.clientHeight)};
+  return {color, symbolColor, height: Math.round(bar.clientHeight), top: Math.max(0, Math.round(bar.getBoundingClientRect?.().top || 0))};
 }
 
 /** Quanto da direita os botões do sistema ocupam, em px. */

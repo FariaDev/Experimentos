@@ -862,11 +862,11 @@ export function criarMetodosConfig(deps) {
     // fiéis) e guarda o overlay; o shim pinta os próprios botões com
     // ele. Com a barra do sistema o Rust devolve {ok:false}.
     titleBarOverlay: async (/** @type {any} */ overlay) => {
-      const {color, symbolColor, height} = overlay || {};
+      const {color, symbolColor, height, top = 0} = overlay || {};
       deps.registrarReal('titleBarOverlay', `${color}/${symbolColor}/${height}`);
       const resultado = await deps.invoke('casca_barra_overlay', {color, symbolColor, height});
       if (resultado?.ok === true && typeof deps.aplicarOverlayBarra === 'function') {
-        deps.aplicarOverlayBarra({color, symbolColor, height});
+        deps.aplicarOverlayBarra({color, symbolColor, height, top});
       }
       return resultado;
     },
