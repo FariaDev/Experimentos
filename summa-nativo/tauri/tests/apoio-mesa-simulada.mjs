@@ -285,6 +285,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     estadoJson: /** @type {string | null} */ (null),
     /** O `config.json`. @type {any} */
     config: {vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '', courses: CURSOS, hiddenCourses: [], desk: {panels: {}}},
+    /** O texto de um `config.json` ilegível; vazio quando `config` vale. */
+    configCru: '',
     /** @type {Record<string, any[]>} */ favoritos: {},
     conversas: /** @type {Map<string, string>} */ (new Map()), estudo: /** @type {Map<string, string>} */ (new Map()),
     laterais: /** @type {Map<string, string>} */ (new Map()), pendentes: /** @type {Map<string, any>} */ (new Map()),
@@ -312,6 +314,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   /** Chamadas que o teste segura: `segurar(nome)` faz as próximas esperarem o `soltar`. */
   const presas = {nomes: /** @type {Set<string>} */ (new Set()), fila: /** @type {Array<{nome: string, seguir: () => void}>} */ ([])};
   /** Comandos cuja próxima chamada o disco recusa. @type {Set<string>} */ const falhas = new Set();
+  /** As que ele já recusou. @type {string[]} */ const recusadas = [];
   /** Pedidos de ferramenta respondidos. @type {Map<string, any>} */ const respostas = new Map();
   /** @type {Record<string, (a: any, janela: any) => any>} */ const extras = {};
   /** @type {Array<[string, any]>} */ const chamadas = [];
@@ -394,7 +397,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
       await passar(comando);
       if (comando === 'casca_tutor_http' && a.metodo === 'POST' && a.rota.endsWith('/prompt')) await passar('prompt');
       if (!janela.viva) return new Promise(() => {});
-      if (falhas.delete(comando)) throw `${comando}: o disco recusou`;
+      if (falhas.delete(comando)) { recusadas.push(comando); throw `${comando}: o disco recusou`; }
       const valor = await (extras[comando] ? extras[comando](a, janela)
         : comando.startsWith('casca_atividade_loja_') ? disco.atividades.invoke(comando, a)
           : comando.startsWith('casca_lateral_') ? tratarComandoLateral(comando, a, {mapa: disco.laterais, base: '/iso'})
@@ -462,7 +465,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     solta, fecharSolta,
     /** A página da janela solta abre. */
     abrirSolta: async () => { solta.janela = await abrirJanela({rotulo: 'mesa-sidechat'}); return solta.janela; },
-    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, falhas,
+    disco, tutor, relogio, janelas, respostas, extras, chamadas, presas, falhas, recusadas,
     falhar: (/** @type {string} */ nome) => { falhas.add(nome); }, emitir, emitirPara, assentar, passar, abrirJanela,
     segurar: (/** @type {string} */ nome) => { presas.nomes.add(nome); },
     /** Solta as chamadas presas, na ordem; sem número, todas. */
