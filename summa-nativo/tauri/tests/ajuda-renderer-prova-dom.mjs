@@ -128,6 +128,12 @@ class NoFalso {
     pai.insertBefore(this._comoNo(no), this);
     pai._soltar(this);
   }
+  /** @param {...any} nos */
+  after(...nos) {
+    const irmaos = this.parentNode?.childNodes || [];
+    const seguinte = irmaos[irmaos.indexOf(this) + 1] || null;
+    for (const no of nos) this.parentNode?.insertBefore(no, seguinte);
+  }
   /** @param {NoFalso} no */
   contains(no) {
     let atual = no;

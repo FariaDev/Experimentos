@@ -275,3 +275,19 @@ test('pintar a barra de novo não conta como mudança: a janela solta observa e 
   assert.equal(atributos.get('data-tauri-drag-region'), '');
   assert.equal(gravacoes, 1);
 });
+
+test('o painel que recebe uma resposta em curso mostra o que já chegou e o resto', async () => {
+  const painel = await import('../casca-real/src/sidechat/sidechat.mjs');
+  /** @type {(carga: any) => void} */
+  let emitir = () => {};
+  painel.setSidechatBridge({onSidechatEvent: (/** @type {any} */ fn) => { emitir = fn; }});
+  painel.mountSidechat(documento.body);
+  const id = 'sc-00000000-0000-4000-8000-000000000001';
+  painel.openSavedSidechat({id, engine: 'opencode', messages: [{role: 'user', content: [{type: 'text', text: 'e agora?'}]}], busy: true, live: 'começo da '});
+  await espera(120);
+  const mostrado = () => [...painel.sidechatElement().querySelectorAll('.sidechat-body')].at(-1).innerHTML;
+  assert.match(mostrado(), /começo da/);
+  emitir({id, event: {type: 'message_update', assistantMessageEvent: {type: 'text_delta', delta: 'resposta'}}});
+  await espera(120);
+  assert.match(mostrado(), /começo da resposta/);
+});
