@@ -68,7 +68,7 @@ const PROMPT_DO_CHAT_LATERAL = 'Este chat lateral só lê e busca nos PDFs, list
 
 /* A 1.5.3 dá ao livro o texto do chat lateral, que manda usar ferramentas que o
    MCP do livro não registra; o tutor errava a chamada. */
-const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura e mesa_calcular. '
+const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura, mesa_calcular e mesa_conferir_conta. '
   + 'Quando a resposta depender de uma página do livro, use mesa_ler_livro. Não há busca, outros PDFs, quadro nem cartão de pergunta.';
 
 /* desk-prompts.cjs:108-122 (citação e ofertas da sessão principal). */
@@ -84,6 +84,7 @@ function ofertasDaSessaoPrincipal({pdf = true, review = true} = {}) {
     '- um quiz ou uma pergunta (quiz/perguntar), para checar a ideia; o resultado chega depois;',
     ...(review ? ['- propor_revisao uma vez por momento importante, nunca em toda resposta; não peça "Guardar para revisar".'] : []),
     '- calcular, para conferir uma conta antes de escrever o resultado;',
+    '- conferir_conta, antes de dizer que uma conta com letras está certa ou errada;',
     '- listar_materiais, para ver os PDFs da matéria;',
     '- salvar_nota, para sugerir uma nota em Notas/;',
   ];

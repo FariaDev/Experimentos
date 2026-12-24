@@ -20,6 +20,7 @@ import {
   PDF_DESCRIPTION, PDF_FIELDS, pdfPagesText, PDF_CREATE_DESCRIPTION, PDF_CREATE_FIELDS, pdfCreateText,
   NOTEBOOK_DESCRIPTION, NOTEBOOK_FIELDS, notebookPageText, LIVRO_DESCRIPTION, LIVRO_FIELDS, livroText,
 } from './mesa-guias.mjs';
+import {CONFERIR_DESCRIPTION, CONFERIR_FIELDS, conferirConta, textoDaConferencia} from './guia-conferir.mjs';
 
 const text = (/** @type {string} */ value, /** @type {{isError?: boolean, details?: any}} */ opcoes = {}) => ({
   content: [{type: 'text', text: value}],
@@ -235,7 +236,8 @@ async function chamarGeogebra(/** @type {string} */ arquivo, /** @type {string} 
 
 /** @param {Record<string, string|undefined>} env */
 export function mesaTools(env) {
-  const guiaGG = guiaGeogebra(env.LEARNING_DESK_TUTOR_LANGUAGE === 'en' ? 'en' : 'pt-BR');
+  const idioma = env.LEARNING_DESK_TUTOR_LANGUAGE === 'en' ? 'en' : 'pt-BR';
+  const guiaGG = guiaGeogebra(idioma);
   const tools = [{
     name: 'calcular', description: CALC_DESCRIPTION, inputSchema: jsonSchemaOf(CALC_FIELDS),
     async call(/** @type {any} */ args) {
@@ -249,6 +251,14 @@ export function mesaTools(env) {
   };
   const concessaoAtividade = lerConcessao(env.LEARNING_DESK_ACTIVITY_BRIDGE);
   const grant = urlAtividade(concessaoAtividade) ? concessaoAtividade : null;
+  /* Só na conversa da matéria e na do livro: a lateral tem a lista curta dela. */
+  if (grant && env.LEARNING_DESK_PDF_ONLY !== '1') tools.push({
+    name: 'conferir_conta', description: CONFERIR_DESCRIPTION, inputSchema: jsonSchemaOf(CONFERIR_FIELDS),
+    async call(/** @type {any} */ args) {
+      try { return text(textoDaConferencia(conferirConta(args), idioma)); }
+      catch (error) { return erroTexto(error); }
+    },
+  });
   if (env.SUMMA_BOOK_ONLY === '1') {
     if (grant) tools.push(
       {name: 'ler_livro', description: LIVRO_DESCRIPTION, inputSchema: jsonSchemaOf(LIVRO_FIELDS), async call(/** @type {any} */ args) {

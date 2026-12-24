@@ -16,6 +16,7 @@ import {createFakeOpencodeServe} from '../testes-fakes/fake-opencode.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {gravarCartaoFake} from './apoio-cartoes.mjs';
+import {copiarMcp} from './apoio-arquivos-mcp.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-ferramentas-'));
@@ -124,7 +125,7 @@ await new Promise((resolve) => { ponte.listen(0, '127.0.0.1', () => resolve(null
 const porta = /** @type {any} */ (ponte.address()).port;
 const arquivoPonte = path.join(TMP, 'mesa-ponte.json');
 fs.writeFileSync(arquivoPonte, JSON.stringify({port: porta, token: TOKEN}));
-for (const nome of ['mesa-mcp.mjs', 'mesa-guias.mjs']) fs.copyFileSync(path.join(RAIZ, 'src-tauri/src', nome), path.join(TMP, nome));
+copiarMcp(TMP);
 
 /** O ambiente que `montar_config_mcp_host` (`mesa_mcp.rs`) dá ao processo; o teste Rust vigia a fonte. */
 export function ambienteMcp(/** @type {{pasta: string, livro?: string, lateral?: boolean}} */ registro) {

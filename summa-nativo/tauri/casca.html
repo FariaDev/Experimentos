@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zqoQDRi1ijmmzk4dXRHdvHM9FMlurI4S/PGCOQ3SIyQ=' 'wasm-unsafe-eval' 'sha256-zqoQDRi1ijmmzk4dXRHdvHM9FMlurI4S/PGCOQ3SIyQ=' 'sha256-zqoQDRi1ijmmzk4dXRHdvHM9FMlurI4S/PGCOQ3SIyQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg=' 'wasm-unsafe-eval' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg=' 'sha256-gP5TI50FchKRXiq1ic+1IAq+RdRDzk6gGZmjexytDJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -6336,6 +6336,10 @@ function textoDeConteudo(conteudo) {
   return aninhado || (typeof conteudo.error === 'string' ? conteudo.error : '');
 }
 
+/** A `conferir_conta` é do tutor, não do aluno: não entra no diário da resposta,
+ * nem ao vivo nem ao reabrir. @param {unknown} nome @returns {boolean} */
+const checagemInvisivel = (nome) => /^(?:mcp__mesa__|mesa_)?conferir_conta$/.test(String(nome || ''));
+
 /** O resultado em texto de `session.tool.success/failed` (o `toolResult`). */
 function resultadoDeFerramenta(dados) {
   return textoDeConteudo(dados.content) || textoDeConteudo(dados.output) || textoDeConteudo(dados.error) || textoDeConteudo(dados);
@@ -6549,6 +6553,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (!id) return;
     const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
     nomesFerramentas.set(id, nome);
+    if (checagemInvisivel(nome)) return;
     const entrada = ehObjeto(dados.input) ? dados.input : {};
     entradasFerramentas.set(id, /** @type {Record<string, unknown>} */ (entrada));
     emitirPi({type: 'tool_execution_start', toolCallId: id, toolName: nome, args: dados.input});
@@ -6565,6 +6570,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     const id = String(dados.id || '');
     if (!id) return;
     const nome = String(dados.name || nomesFerramentas.get(id) || 'tool');
+    if (checagemInvisivel(nome)) return;
     const resultado = resultadoDeFerramenta(dados);
     const peca = pecasFerramentas.get(id);
     if (peca) {
@@ -7039,6 +7045,7 @@ function converterHistoricoTutor(payload) {
       } else if (parte.type === 'thinking' && typeof parte.thinking === 'string' && parte.thinking) {
         conteudo.push({type: 'thinking', thinking: parte.thinking});
       } else if (parte.type === 'tool' && typeof parte.id === 'string') {
+        if (checagemInvisivel(parte.name)) continue;
         const estado = ehObjeto(parte.state) ? parte.state : {};
         conteudo.push({
           type: 'toolCall', id: parte.id, name: typeof parte.name === 'string' ? parte.name : 'tool',
@@ -32310,7 +32317,7 @@ const PROMPT_DO_CHAT_LATERAL = 'Este chat lateral só lê e busca nos PDFs, list
 
 /* A 1.5.3 dá ao livro o texto do chat lateral, que manda usar ferramentas que o
    MCP do livro não registra; o tutor errava a chamada. */
-const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura e mesa_calcular. '
+const PROMPT_DO_LIVRO = 'Nesta conversa você tem mesa_ler_livro, mesa_ver_figura, mesa_calcular e mesa_conferir_conta. '
   + 'Quando a resposta depender de uma página do livro, use mesa_ler_livro. Não há busca, outros PDFs, quadro nem cartão de pergunta.';
 
 /* desk-prompts.cjs:108-122 (citação e ofertas da sessão principal). */
@@ -32326,6 +32333,7 @@ function ofertasDaSessaoPrincipal({pdf = true, review = true} = {}) {
     '- um quiz ou uma pergunta (quiz/perguntar), para checar a ideia; o resultado chega depois;',
     ...(review ? ['- propor_revisao uma vez por momento importante, nunca em toda resposta; não peça "Guardar para revisar".'] : []),
     '- calcular, para conferir uma conta antes de escrever o resultado;',
+    '- conferir_conta, antes de dizer que uma conta com letras está certa ou errada;',
     '- listar_materiais, para ver os PDFs da matéria;',
     '- salvar_nota, para sugerir uma nota em Notas/;',
   ];

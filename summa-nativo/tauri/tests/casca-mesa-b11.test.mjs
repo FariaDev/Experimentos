@@ -7,15 +7,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtempSync, copyFileSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createServer} from 'node:http';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {pathToFileURL} from 'node:url';
+import {copiarMcp} from './apoio-arquivos-mcp.mjs';
 
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** A ordem da 1.5.3, com a `conferir_conta` do porte ao lado da `calcular`. */
 const ORDEM_FIEL = [
-  'calcular', 'quiz', 'perguntar', 'geogebra',
+  'calcular', 'conferir_conta', 'quiz', 'perguntar', 'geogebra',
   'previsualizar_atividade', 'criar_atividade', 'criar_peca', 'ver_peca',
   'ver_figura', 'propor_revisao', 'ler_pdf', 'buscar_material',
   'listar_materiais', 'ver_progresso', 'ler_caderno', 'criar_pdf', 'salvar_nota',
@@ -23,8 +24,7 @@ const ORDEM_FIEL = [
 
 function prepararCopia() {
   const dir = mkdtempSync(path.join(tmpdir(), 'mesa-b11-'));
-  copyFileSync(path.join(RAIZ, 'src-tauri/src/mesa-mcp.mjs'), path.join(dir, 'mesa-mcp.mjs'));
-  copyFileSync(path.join(RAIZ, 'src-tauri/src/mesa-guias.mjs'), path.join(dir, 'mesa-guias.mjs'));
+  copiarMcp(dir);
   return dir;
 }
 
@@ -85,7 +85,7 @@ const textoDe = (/** @type {any} */ resultado) =>
 const imagemDe = (/** @type {any} */ resultado) =>
   (resultado?.content || []).find((/** @type {any} */ parte) => parte.type === 'image');
 
-test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem) e cada ferramenta responde', async () => {
+test('B8#9: catálogo registrado é o da 1.5.3 (17 nomes, mesma ordem, mais a conferir_conta) e cada ferramenta responde', async () => {
   const dir = prepararCopia();
   const {server, porta} = await subirFake();
   const ponteGg = path.join(dir, 'mesa-ponte.json');
@@ -174,7 +174,7 @@ test('B8#9: gating por concessão espelha mesaTools (livro, pdf-only, nada)', as
     LEARNING_DESK_TUTOR_LANGUAGE: 'pt-BR',
   };
   assert.deepEqual(nomes(principal), ORDEM_FIEL);
-  assert.deepEqual(nomes({...principal, SUMMA_BOOK_ONLY: '1'}), ['calcular', 'ler_livro', 'ver_figura']);
+  assert.deepEqual(nomes({...principal, SUMMA_BOOK_ONLY: '1'}), ['calcular', 'conferir_conta', 'ler_livro', 'ver_figura']);
   assert.deepEqual(
     nomes({...principal, LEARNING_DESK_PDF_ONLY: '1'}),
     ['calcular', 'ler_pdf', 'buscar_material', 'listar_materiais', 'ler_caderno', 'quiz', 'perguntar'],

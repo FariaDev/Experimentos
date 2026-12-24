@@ -142,11 +142,22 @@ fn porta_e_token_da_ponte(ponte: &str) -> Result<(u16, String), String> {
     }
 }
 
-fn gravar_arquivos_mcp(script: &str, guias: &str) -> Result<(), String> {
-    crate::config::gravar_atomico(Path::new(script), include_str!("mesa-mcp.mjs").as_bytes())
-        .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
-    crate::config::gravar_atomico(Path::new(guias), include_str!("mesa-guias.mjs").as_bytes())
-        .map_err(|e| format!("casca_mesa_registro: recebido guias do MCP {guias:?} ({e}); esperado escrita na pasta da casca."))?;
+/// O servidor MCP e tudo que ele importa, copiado para a pasta da casca. O
+/// `mesa-mcp.mjs` vai por último: quando ele chega, o resto já está lá.
+const ARQUIVOS_MCP: [(&str, &str); 6] = [
+    ("expressao.mjs", include_str!("expressao.mjs")),
+    ("contaconferida.core.mjs", include_str!("contaconferida.core.mjs")),
+    ("conferir-conta.mjs", include_str!("conferir-conta.mjs")),
+    ("guia-conferir.mjs", include_str!("guia-conferir.mjs")),
+    ("mesa-guias.mjs", include_str!("mesa-guias.mjs")),
+    ("mesa-mcp.mjs", include_str!("mesa-mcp.mjs")),
+];
+
+fn gravar_arquivos_mcp(dir: &Path) -> Result<(), String> {
+    for (nome, conteudo) in ARQUIVOS_MCP {
+        crate::config::gravar_atomico(&dir.join(nome), conteudo.as_bytes())
+            .map_err(|e| format!("casca_mesa_registro: recebido arquivo do MCP {nome:?} ({e}); esperado escrita na pasta da casca."))?;
+    }
     Ok(())
 }
 
@@ -176,9 +187,8 @@ pub(crate) fn preparar_registro_mesa_host(
     let (Motor::Node(executavel) | Motor::OpenCode(executavel)) = motor.clone();
     let ponte = format!("{dir}/mesa-ponte.json");
     let script = format!("{dir}/mesa-mcp.mjs");
-    let guias = format!("{dir}/mesa-guias.mjs");
     estado.iniciar_ponte(app, &ponte)?;
-    gravar_arquivos_mcp(&script, &guias)?;
+    gravar_arquivos_mcp(Path::new(&dir))?;
     let (porta, token) = porta_e_token_da_ponte(&ponte)?;
     Ok(RegistroMesaHost {
         config: com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel)),
