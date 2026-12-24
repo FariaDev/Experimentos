@@ -70,3 +70,23 @@ test('o rascunho atrasado de uma escolha não apaga a resposta do cartão', asyn
     () => desk.cardAnswer({id: card.id, answer: {selected: [2]}}), () => desk.cardDraft({id: card.id, draft: {selected: [1]}}));
   assert.equal((await mesa.esperar(guardado())).answered, true);
 });
+
+test('dois nomes dados juntos na biblioteca de conversas ficam os dois', async () => {
+  const {mesa, desk, juntas} = await abrir();
+  await mesa.esperar(desk.connect());
+  await mesa.esperar(desk.newSession(null));
+  const lista = await mesa.esperar(desk.libraryChats());
+  assert.ok(lista.length >= 2);
+  await juntas('casca_estudo_gravar', ...lista.slice(0, 2).map((/** @type {any} */ x, /** @type {number} */ i) => () => desk.libraryChatUpdate({id: x.id, patch: {title: `nome ${i}`}})));
+  const titulos = (await mesa.esperar(desk.libraryChats())).map((/** @type {any} */ x) => x.title);
+  assert.deepEqual(titulos.filter((/** @type {string} */ t) => t.startsWith('nome')).sort(), ['nome 0', 'nome 1']);
+});
+
+test('duas mudanças juntas nas opções do backup ficam as duas', async () => {
+  const {mesa, desk, juntas} = await abrir();
+  /** @type {any} */ let config = {};
+  mesa.extras.casca_copia_config_ler = () => config;
+  mesa.extras.casca_copia_config_gravar = (a) => { config = JSON.parse(a.texto); return config; };
+  await juntas('casca_copia_config_gravar', () => desk.backupConfig({keep: 5}), () => desk.backupConfig({intervalHours: 12}));
+  assert.deepEqual(config, {keep: 5, intervalHours: 12});
+});

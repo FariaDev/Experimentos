@@ -10,6 +10,7 @@
 import {resolverConfigBackup, decidirAutoBackup, stampId, ehObjetoSimples} from './backup-regras.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 import {montarMetodosBackup} from './backup-metodos-shim.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {mensagemTutor} from './tutor-fake.mjs';
 
 /**
@@ -122,11 +123,14 @@ export function criarBackupShim(deps) {
     return ajustesDe(await lerConfigBruto());
   }
 
+  const naVezDaLoja = criarFilaDeLojas();
   /** @param {Record<string, unknown>} limpo */
   async function gravarConfigLimpo(limpo) {
-    const bruto = await lerConfigBruto();
-    const fundido = {...(ehObjetoSimples(bruto) ? bruto : {}), ...limpo};
-    return invoke('casca_copia_config_gravar', {runtime, texto: JSON.stringify(fundido, null, 2)});
+    return naVezDaLoja('mesa-backup.json', async () => {
+      const bruto = await lerConfigBruto();
+      const fundido = {...(ehObjetoSimples(bruto) ? bruto : {}), ...limpo};
+      return invoke('casca_copia_config_gravar', {runtime, texto: JSON.stringify(fundido, null, 2)});
+    });
   }
 
   /**
