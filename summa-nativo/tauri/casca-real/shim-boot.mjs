@@ -2453,7 +2453,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
       activeFreePdf: null,
       courseStates,
     };
-    await ggbCache.persist(idPromovido, salvo.ggbBase64);
+    await ggbCache.persist(idPromovido, ggbPromovido);
     resetarGgbRestored();
     await persistirMesa();
   },

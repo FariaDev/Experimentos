@@ -30,3 +30,21 @@ test('cancelar a pasta da matéria nova não renomeia a conversa', async () => {
   const {workspaces} = JSON.parse(m.mesa.disco.estadoJson).free;
   assert.deepEqual(Object.values(workspaces).map((/** @type {any} */ w) => w.title), ['Meu nome']);
 });
+
+test('diário da promoção que ficou no disco não devolve a matéria ao que era', async () => {
+  const m = await naLivre();
+  const pagina = m.janela.abrirGgb();
+  m.mesa.falhar('casca_livre_diario_concluir');
+  await m.promover();
+  assert.equal(m.mesa.disco.diarios.size, 1);
+  await m.salvar('escrito depois');
+  await m.mesa.esperar(m.desk().ggbShow({visible: true, covered: false, rect: {x: 0, y: 0, width: 400, height: 300}}));
+  await m.mesa.relogio.andar(2000);
+  pagina.objetos.push('A');
+  await m.mesa.esperar(m.desk().ggbSnapshot());
+  m.janela.matar();
+  await m.abrir();
+  assert.equal(m.tela.S.rascunho, 'escrito depois');
+  assert.equal(m.mesa.disco.diarios.size, 0);
+  assert.deepEqual([...m.mesa.disco.desenhos.values()].flatMap(desenhoDoB64), ['A']);
+});
