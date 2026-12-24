@@ -51,3 +51,16 @@ test('"Voltar" ao mesmo tempo que o tutor usa o GeoGebra não apaga a construç�
   const lugares = [pagina.objetos, ...guardadas('calculo')].flat();
   for (const desenho of ['primeira', 'segunda']) assert.ok(lugares.includes(desenho), `${desenho} sumiu: ${JSON.stringify(lugares)}`);
 });
+
+test('construção que não abriu na primeira vez volta antes de o tutor desenhar', async () => {
+  const {pagina, tutor, abrirQuadro, trocar, andar, salvo} = await abrir();
+  await abrirQuadro();
+  pagina.objetos.push('do-aluno');
+  await trocar('fisica');
+  await trocar('calculo');
+  pagina.objetos = [];
+  pagina.falhar = 'restaurar';
+  await abrirQuadro();
+  tutor('t1', true); await andar();
+  assert.deepEqual(salvo('calculo'), ['do-aluno', 't1']);
+});

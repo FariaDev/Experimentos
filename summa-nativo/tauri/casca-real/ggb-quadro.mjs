@@ -292,15 +292,20 @@ export function criarMetodosGgbQuadro(deps) {
     return quadroEl;
   }
 
-  /** @returns {Promise<void>} espera o pronto até o prazo (o `ensureReady` do host) */
+  /**
+   * Espera o pronto até o prazo e a construção da matéria aberta (o
+   * `ensureReady` do host). Com o applet já pronto o restauro também vem antes:
+   * depois de uma troca, a página ainda tem o desenho da matéria anterior.
+   * @returns {Promise<void>}
+   */
   async function esperarPronto() {
-    if (pronto) return;
-    garantirQuadro();
-    if (pronto) return;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
-      esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
-    });
+    if (!pronto) garantirQuadro();
+    if (!pronto) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
+        esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
+      });
+    }
     await restauro.restaurarConstrucao();
   }
 
