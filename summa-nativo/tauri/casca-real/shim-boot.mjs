@@ -263,8 +263,8 @@ function plataformaAtual() {
 /** @type {Promise<any> | null} */
 let promessaConfigCasca = null;
 
-/* O CSS precisa saber só do Linux: ali o papel escuro do PDF não mistura. */
-if (typeof document !== 'undefined' && plataformaAtual() === 'linux') document.documentElement?.setAttribute?.('data-platform', 'linux');
+/* Para o CSS: no Linux o papel escuro do PDF não mistura; no Windows a barra de rolagem tem setas. */
+if (typeof document !== 'undefined' && ['linux', 'win32'].includes(plataformaAtual())) document.documentElement?.setAttribute?.('data-platform', plataformaAtual());
 
 /* Ponte do contrato de medição (B.2), em apoio-shim.mjs. */
 const ponteMedicao = criarPonteDeMedicao(invoke);
