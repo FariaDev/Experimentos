@@ -67,7 +67,8 @@ async function carregarSessionLabelsReal() {
     .replace("'./generated/tutorheader.core.js'", JSON.stringify(urlTutorHeader))
     .replace("'./ui-text.mjs'", JSON.stringify(stubUiText))
     .replace("'./study/free-names.mjs'", JSON.stringify(stubVazio))
-    .replace("'./engine-facts.mjs'", JSON.stringify(stubVazio));
+    .replace("'./engine-facts.mjs'", JSON.stringify(stubVazio))
+    .replace("'./readable-math.mjs'", JSON.stringify(pathToFileURL(path.join(dirSrc, 'readable-math.mjs')).href));
   const modulo = await import('data:text/javascript;base64,' + Buffer.from(reescrita, 'utf8').toString('base64'));
   return {...modulo, i18n};
 }
