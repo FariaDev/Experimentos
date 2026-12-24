@@ -11,6 +11,7 @@ import {$, S, save, toast} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
+import {rememberPdfReader} from './pdf/pdf-zoom.mjs';
 import {pdfPaperChosenDark} from './pdf/pdf-papers.mjs';
 import {createMaterialPicker} from './material-picker-ui.mjs';
 import {clickOutsideMenu, isToolTab, markCut, pdfTabId, tabPdfPath} from './tabs-model.mjs';
@@ -109,6 +110,33 @@ export function readerFocused(panel) {
   paintTabs();
 }
 
+/** Põe um PDF numa folha escolhida, pelo nome dela. O que já está na outra troca
+ * de lado com o desta, cada um na página em que estava.
+ * @param {PdfPanel} panel @param {string} path @returns {void}
+ * @example showInReader(S.panels[1], '/m/Lista 3.pdf') */
+export function showInReader(panel, path) {
+  strip.focus = Math.max(0, S.panels.indexOf(panel));
+  if (path && path !== panel.path) {
+    S.panels.find((reader) => reader !== panel && reader.path === path)?.keepPlace();
+    void panel.load(path);
+  }
+  paintTabs();
+  save();
+}
+
+/** O menu do nome da folha: os PDFs com aba, o desta folha marcado.
+ * @param {PdfPanel} panel @param {HTMLElement} box @returns {void} */
+export function fillFilesMenu(panel, box) {
+  box.replaceChildren(...pdfPaths().map((path) => {
+    const {name} = faceOf(pdfTabId(path));
+    const item = menuItem(name, path === panel.path ? 'check' : 'file', () => showInReader(panel, path));
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(path === panel.path));
+    item.title = name;
+    return item;
+  }));
+}
+
 /** Os materiais e as peças da sessão Livre são as abas dela; `null` na matéria.
  * @param {FreeFacts|null} facts @returns {void} */
 export function setFreeTabs(facts) {
@@ -138,6 +166,7 @@ export function showPdf(path, {page} = {}) {
   const panel = shown ?? focusedReader();
   if (!panel) return undefined;
   strip.focus = S.panels.indexOf(panel);
+  rememberPdfReader(panel);
   if (!shown) void panel.load(path, page ? {...pdfMemory.get(path), page, scrollY: 0} : {});
   else if (page) panel.goto(page);
   paintTabs();
@@ -245,7 +274,7 @@ function tabNode(id, active, shown) {
   const box = document.createElement('div');
   box.className = 'tab';
   box.classList.toggle('on', active);
-  /* A folha ao lado também está à vista: a aba dela sobe junto. */
+  /* A folha ao lado também está à vista: a aba dela sobe junto, sem a cor. */
   box.classList.toggle('shown', shown);
   box.classList.toggle('tab-tool', !!face.icon);
   box.setAttribute('role', 'presentation');
@@ -275,10 +304,25 @@ function tabNode(id, active, shown) {
   return box;
 }
 
+/** O nome do PDF na barra de cada folha, o mesmo da aba. */
+function paintSheetNames() {
+  for (const panel of S.panels) {
+    const button = panel.q?.('.pdf-name');
+    if (!button) continue;
+    const name = panel.path ? faceOf(pdfTabId(panel.path)).name : '';
+    const label = t('pdf.view.swap', {name});
+    if (button.getAttribute('aria-label') === label) continue;
+    button.querySelector('span').textContent = name;
+    button.setAttribute('aria-label', label);
+    button.title = name;
+  }
+}
+
 /** Repinta a tira; sem mudança, não troca nó nenhum (o foco e o hover ficam). */
 export function paintTabs() {
   const list = $('#tabs-list');
   if (!list) return;
+  paintSheetNames();
   const active = activeTab();
   const tool = host.activeTool();
   const inSheet = beside() && !tool ? S.panels.map((panel) => panel.path).filter(Boolean) : [];
