@@ -4,7 +4,7 @@
    sem rede e tutor de mentira. A tela que falha fica registrada e não para as outras.
 
    node summa-redesenho/telas/capturar.mjs <binário> <pasta de saída> <claro|escuro> [--native-driver <caminho>] */
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from '../../summa-nativo/tauri/scripts/isolamento-captura.mjs';
@@ -14,6 +14,8 @@ import {TELAS} from '../../summa-nativo/tauri/scripts/par-telas/index.mjs';
 
 const RAIZ_TAURI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'summa-nativo', 'tauri');
 const PORTA = 4444;
+/* Opcional: `AXE=<caminho do axe.min.js>` confere a acessibilidade de cada tela. */
+const AXE = process.env.AXE ? readFileSync(process.env.AXE, 'utf8') : '';
 const esperar = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** @param {string} metodo @param {string} caminho @param {unknown} [corpo] @returns {Promise<any>} */
@@ -34,6 +36,11 @@ const MEDIR = `
   const fora = visiveis.filter((e) => { const r = e.getBoundingClientRect(); return e.matches('button,input,textarea,[role=tab]') && r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).slice(0, 12).map(nome);
   return {janela: [innerWidth, innerHeight, devicePixelRatio], motor: navigator.userAgent, fonte: getComputedStyle(document.body).fontFamily,
     fontes: [...document.fonts].filter((f) => f.status !== 'loaded' && f.status !== 'unloaded').map((f) => f.family), cortados, fora};`;
+
+/* Só as regras que o axe consegue julgar sozinho; o que ele marca como dúvida fica de fora. */
+const ACESSIVEL = `const pronto = arguments[arguments.length - 1];
+  axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], resultTypes: ['violations']})
+    .then((r) => pronto(r.violations.map((v) => ({regra: v.id, impacto: v.impact, ajuda: v.help, onde: v.nodes.slice(0, 4).map((n) => n.target.join(' ') + ' | ' + n.html.slice(0, 120)), total: v.nodes.length}))), (e) => pronto({erro: String(e)}));`;
 
 /* Cada passo é código de página que devolve true quando a tela está pronta para a foto. */
 const CLICAR = (/** @type {string} */ s) => `const e = document.querySelector(${JSON.stringify(s)}); if (!e) throw Error('sem ' + ${JSON.stringify(s)}); e.click(); return true;`;
@@ -67,6 +74,26 @@ async function principal() {
   const foto = async (/** @type {string} */ nome) => {
     writeFileSync(path.join(saida, `${tema}-${nome}.png`), Buffer.from(await driver('GET', `/session/${sessao}/screenshot`), 'base64'));
     relatorio[nome] = await rodar(MEDIR);
+    if (AXE) {
+      await rodar(`if (!window.axe) { ${AXE}\n; window.axe = window.axe || axe; } return true;`);
+      relatorio[`${nome}:acessibilidade`] = await driver('POST', `/session/${sessao}/execute/async`, {script: ACESSIVEL, args: []});
+    }
+  };
+  /** Espera a página cumprir a condição, para não clicar no meio de uma troca. */
+  const ate = async (/** @type {string} */ condicao, limite = 20_000) => {
+    for (const fim = Date.now() + limite; ;) {
+      if (await rodar(`return Boolean(${condicao})`)) return;
+      if (Date.now() > fim) throw new Error(`não aconteceu em ${limite / 1000} s: ${condicao}`);
+      await esperar(250);
+    }
+  };
+  const LIVRE_PARA_TROCAR = "document.querySelector('#course-tabs [data-id^=\"curso\"]') && !document.querySelector('#course-tabs [data-id^=\"curso\"]').disabled && document.querySelector('#course-tabs [data-id^=\"curso\"]').getAttribute('aria-disabled') !== 'true'";
+  const materiaAberta = async () => {
+    await ate(LIVRE_PARA_TROCAR);
+    await rodar("document.querySelector('#course-tabs [data-id^=\"curso\"]').click(); return true;");
+    await ate("document.querySelector('#messages .katex')");
+    await ate(LIVRE_PARA_TROCAR);
+    await esperar(1500);
   };
   let falhas = 0;
   const tela = async (/** @type {string} */ nome, /** @type {string[]} */ passos, espera = 1200) => {
@@ -101,7 +128,8 @@ async function principal() {
     await tela('lateral-chat', [FECHAR, "window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {}})); return true;"], 2000);
     await tela('livros', [FECHAR, CLICAR('#course-tabs [data-id="/livros"]')], 2000);
     await tela('livre', ["const e = [...document.querySelectorAll('#course-tabs [data-id]')].find((x) => /livre/i.test(x.dataset.id + x.textContent)); if (!e) throw Error('sem Livre'); e.click(); return true;"], 2000);
-    await tela('mesa-volta', ["const e = [...document.querySelectorAll('#course-tabs [data-id]')].find((x) => /^(curso|materia)/.test(x.dataset.id)); if (!e) throw Error('sem matéria'); e.click(); return true;"], 2000);
+    await materiaAberta().catch((erro) => { falhas += 1; relatorio.volta = String(erro); console.log(`FALHOU ${tema}-volta: ${erro}`); });
+    await tela('mesa-volta', []);
     for (const [nome, texto] of [['caderno', '^Caderno'], ['plano', '^Plano']]) {
       await tela(nome, [`const e = [...document.querySelectorAll('button,[role=tab]')].find((x) => x.checkVisibility() && new RegExp(${JSON.stringify(texto)}).test(x.textContent.trim())); if (!e) throw Error('sem ' + ${JSON.stringify(nome)}); e.click(); return true;`], 2000);
     }
@@ -110,7 +138,10 @@ async function principal() {
     await rodar(FECHAR);
     await tamanho(1024, 700);
     await esperar(1500);
-    await tela('estreita', ["const e = [...document.querySelectorAll('#course-tabs [data-id]')].find((x) => /^(curso|materia)/.test(x.dataset.id)); e?.click(); return true;"], 1500);
+    await tela('estreita-config', []);
+    await tela('estreita', ["const e = document.querySelector('#tabs-list .tab-open'); if (!e) throw Error('sem aba de PDF'); e.click(); return true;"], 2000);
+    await tamanho(1440, 900);
+    await tela('minimal', ["document.querySelector('#side-toggle, .side-toggle').click(); return true;"], 1500);
   } catch (erro) {
     falhas += 1;
     relatorio.erro = String(erro);

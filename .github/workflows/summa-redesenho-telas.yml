@@ -60,12 +60,29 @@ jobs:
         working-directory: summa-nativo/tauri
         shell: bash
         run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness --no-bundle
+      - name: axe-core
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/axe" && (cd "$RUNNER_TEMP/axe" && npm init -y >/dev/null && npm install --no-save --ignore-scripts axe-core@4)
+          echo "AXE=$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+      # O tauri-driver do Windows pede o msedgedriver da mesma versão do WebView2.
+      - name: msedgedriver
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $chaves = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $versao = ($chaves | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ } | Select-Object -First 1)
+          "WebView2: $versao"
+          $pasta = "$env:RUNNER_TEMP\edgedriver"; New-Item -ItemType Directory -Force $pasta | Out-Null
+          Invoke-WebRequest "https://msedgedriver.microsoft.com/$versao/edgedriver_win64.zip" -OutFile "$pasta\d.zip"
+          Expand-Archive "$pasta\d.zip" $pasta -Force
+          "EDGE_DRIVER=$pasta\msedgedriver.exe" >> $env:GITHUB_ENV
       - name: Fotografar
         shell: bash
         run: |
           BIN="$CARGO_TARGET_DIR/debug/summa-nativo-tauri"; EXTRA=()
           if [ "$RUNNER_OS" = "Windows" ]; then
-            BIN="$BIN.exe"; EXTRA=(--native-driver "$EDGEWEBDRIVER/msedgedriver.exe")
+            BIN="$BIN.exe"; EXTRA=(--native-driver "$EDGE_DRIVER")
           fi
           resultado=0
           for tema in claro escuro; do
