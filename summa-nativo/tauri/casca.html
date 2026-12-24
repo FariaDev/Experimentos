@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OfFe8EvC+HYWS0LIOSw5zVPJ2MKJUEuooPE8RLiqFyU=' 'wasm-unsafe-eval' 'sha256-OfFe8EvC+HYWS0LIOSw5zVPJ2MKJUEuooPE8RLiqFyU=' 'sha256-OfFe8EvC+HYWS0LIOSw5zVPJ2MKJUEuooPE8RLiqFyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/1SS4LQrbNdXxwd3+/+yJgHeER70N+zCayGHNZGxojw=' 'wasm-unsafe-eval' 'sha256-/1SS4LQrbNdXxwd3+/+yJgHeER70N+zCayGHNZGxojw=' 'sha256-/1SS4LQrbNdXxwd3+/+yJgHeER70N+zCayGHNZGxojw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -35356,8 +35356,8 @@ function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
    em `conversations/`, a mesma fonte de `autorizadasBiblioteca` em
    shim-boot.mjs) e do índice livre (`indice()` de livre-metodos.mjs); a
    identidade é `chat-<sha256([cursoId, sessão])[:32]>` sobre o caminho do
-   descritor da sessão (o id continua opaco e estável, e o renderer nunca vê
-   o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
+   descritor relativo à pasta de dados, como na 1.5.3 (o id continua opaco e
+   estável, e o renderer nunca vê o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
    `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
    chamador: gravar falhou, nada de toast de sucesso fingido. */
 
@@ -35368,6 +35368,8 @@ const MAX_TITULO = 160;
 const MAX_ASSUNTO = 80;
 const MAX_ID_BIBLIOTECA = 40;
 const RE_ID_BIBLIOTECA = /^chat-[a-f0-9]{32}$/;
+/* O descritor da conversa dentro da pasta de dados, seja ela qual for. */
+const RE_CONVERSA_NA_PASTA = /^(?:\/|[A-Za-z]:[\\/]|\\\\).*[\\/]conversations[\\/]((?:claude|opencode)-[0-9a-f-]{36}\.json)$/;
 
 /* Os textos `err.chatlib.*`/`err.preload.session|change` fiéis
    (desk/src/locales/pt-BR.json e en.json), nos dois idiomas da casca. */
@@ -35429,12 +35431,26 @@ async function sha256HexBiblioteca(texto) {
 
 /**
  * A identidade de uma autorizada, espelho do `identity` fiel: chave
- * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela.
- * @param {string} cursoId @param {string} sessao @returns {Promise<{id: string, key: string}>}
+ * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela. A
+ * sessão entra relativa à pasta de dados (`chat-library.cjs:16-18`): com o
+ * caminho completo, os rótulos trazidos da 1.5.3 sumiam. `keyCompleta` é a
+ * chave que o porte gravava antes, ainda lida.
+ * @param {string} cursoId @param {string} sessao
+ * @returns {Promise<{id: string, key: string, keyCompleta: string}>}
  */
 async function identidadeBiblioteca(cursoId, sessao) {
-  const key = JSON.stringify([cursoId, sessao]);
-  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key};
+  const naPasta = RE_CONVERSA_NA_PASTA.exec(sessao);
+  const key = JSON.stringify([cursoId, naPasta ? `conversations/${naPasta[1]}` : sessao]);
+  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key, keyCompleta: JSON.stringify([cursoId, sessao])};
+}
+
+/**
+ * O registro de rótulos de uma identidade. O da chave completa vence: só
+ * existe se foi editado no porte, depois do que veio da 1.5.3.
+ * @param {{items: Record<string, any>}} loja @param {{key: string, keyCompleta: string}} identidade
+ */
+function registroDeRotulos(loja, identidade) {
+  return Object.hasOwn(loja.items, identidade.keyCompleta) ? loja.items[identidade.keyCompleta] : loja.items[identidade.key];
 }
 
 /**
@@ -35519,7 +35535,7 @@ async function montarLinhasBiblioteca(autorizadas, loja, textos) {
     if (vistos.has(chavePar)) continue;
     vistos.add(chavePar);
     const identidade = await identidadeBiblioteca(String(entrada.courseId), sessao);
-    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(loja.items[identidade.key]), textos));
+    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(registroDeRotulos(loja, identidade)), textos));
   }
   return linhas.sort((a, b) => Number(b.favorite) - Number(a.favorite)
     || b.at - a.at || a.title.localeCompare(b.title, 'pt-BR'));
@@ -35590,7 +35606,9 @@ function criarBiblioteca(deps) {
       const sessao = entrada.session || entrada.path || '';
       if (typeof sessao !== 'string' || !sessao) continue;
       const identidade = await identidadeBiblioteca(String(entrada.courseId || ''), sessao);
-      if (identidade.id === idBruto) return {...entrada, session: sessao, id: identidade.id, key: identidade.key};
+      const pelaCompleta = identidade.key !== identidade.keyCompleta
+        && `chat-${(await sha256HexBiblioteca(identidade.keyCompleta)).slice(0, 32)}` === idBruto;
+      if (identidade.id === idBruto || pelaCompleta) return {...entrada, session: sessao, ...identidade};
     }
     throw new Error(tt.sessaoSumiu);
   }
@@ -35626,11 +35644,13 @@ function criarBiblioteca(deps) {
       const alvo = await resolver(bruto.id);
       validarPatchBiblioteca(bruto.patch, tt);
       const loja = await lerLoja();
-      if (!Object.hasOwn(loja.items, alvo.key) && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
+      const guardado = registroDeRotulos(loja, alvo);
+      if (!guardado && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
         throw new Error(tt.limiteRotulos);
       }
       const patch = /** @type {Record<string, any>} */ (bruto.patch);
-      loja.items[alvo.key] = {...rotulosDe(loja.items[alvo.key]), ...patch};
+      delete loja.items[alvo.keyCompleta];
+      loja.items[alvo.key] = {...rotulosDe(guardado), ...patch};
       loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
       loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
       const texto = JSON.stringify(loja);

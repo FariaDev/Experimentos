@@ -12,8 +12,8 @@
    em `conversations/`, a mesma fonte de `autorizadasBiblioteca` em
    shim-boot.mjs) e do índice livre (`indice()` de livre-metodos.mjs); a
    identidade é `chat-<sha256([cursoId, sessão])[:32]>` sobre o caminho do
-   descritor da sessão (o id continua opaco e estável, e o renderer nunca vê
-   o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
+   descritor relativo à pasta de dados, como na 1.5.3 (o id continua opaco e
+   estável, e o renderer nunca vê o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
    `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
    chamador: gravar falhou, nada de toast de sucesso fingido. */
 
@@ -24,6 +24,8 @@ const MAX_TITULO = 160;
 const MAX_ASSUNTO = 80;
 const MAX_ID_BIBLIOTECA = 40;
 const RE_ID_BIBLIOTECA = /^chat-[a-f0-9]{32}$/;
+/* O descritor da conversa dentro da pasta de dados, seja ela qual for. */
+const RE_CONVERSA_NA_PASTA = /^(?:\/|[A-Za-z]:[\\/]|\\\\).*[\\/]conversations[\\/]((?:claude|opencode)-[0-9a-f-]{36}\.json)$/;
 
 /* Os textos `err.chatlib.*`/`err.preload.session|change` fiéis
    (desk/src/locales/pt-BR.json e en.json), nos dois idiomas da casca. */
@@ -85,12 +87,26 @@ async function sha256HexBiblioteca(texto) {
 
 /**
  * A identidade de uma autorizada, espelho do `identity` fiel: chave
- * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela.
- * @param {string} cursoId @param {string} sessao @returns {Promise<{id: string, key: string}>}
+ * `[cursoId, sessão]` em JSON e id `chat-` + 32 hex do SHA-256 dela. A
+ * sessão entra relativa à pasta de dados (`chat-library.cjs:16-18`): com o
+ * caminho completo, os rótulos trazidos da 1.5.3 sumiam. `keyCompleta` é a
+ * chave que o porte gravava antes, ainda lida.
+ * @param {string} cursoId @param {string} sessao
+ * @returns {Promise<{id: string, key: string, keyCompleta: string}>}
  */
 async function identidadeBiblioteca(cursoId, sessao) {
-  const key = JSON.stringify([cursoId, sessao]);
-  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key};
+  const naPasta = RE_CONVERSA_NA_PASTA.exec(sessao);
+  const key = JSON.stringify([cursoId, naPasta ? `conversations/${naPasta[1]}` : sessao]);
+  return {id: `chat-${(await sha256HexBiblioteca(key)).slice(0, 32)}`, key, keyCompleta: JSON.stringify([cursoId, sessao])};
+}
+
+/**
+ * O registro de rótulos de uma identidade. O da chave completa vence: só
+ * existe se foi editado no porte, depois do que veio da 1.5.3.
+ * @param {{items: Record<string, any>}} loja @param {{key: string, keyCompleta: string}} identidade
+ */
+function registroDeRotulos(loja, identidade) {
+  return Object.hasOwn(loja.items, identidade.keyCompleta) ? loja.items[identidade.keyCompleta] : loja.items[identidade.key];
 }
 
 /**
@@ -175,7 +191,7 @@ async function montarLinhasBiblioteca(autorizadas, loja, textos) {
     if (vistos.has(chavePar)) continue;
     vistos.add(chavePar);
     const identidade = await identidadeBiblioteca(String(entrada.courseId), sessao);
-    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(loja.items[identidade.key]), textos));
+    linhas.push(fileiraBiblioteca(entrada, identidade, rotulosDe(registroDeRotulos(loja, identidade)), textos));
   }
   return linhas.sort((a, b) => Number(b.favorite) - Number(a.favorite)
     || b.at - a.at || a.title.localeCompare(b.title, 'pt-BR'));
@@ -246,7 +262,9 @@ function criarBiblioteca(deps) {
       const sessao = entrada.session || entrada.path || '';
       if (typeof sessao !== 'string' || !sessao) continue;
       const identidade = await identidadeBiblioteca(String(entrada.courseId || ''), sessao);
-      if (identidade.id === idBruto) return {...entrada, session: sessao, id: identidade.id, key: identidade.key};
+      const pelaCompleta = identidade.key !== identidade.keyCompleta
+        && `chat-${(await sha256HexBiblioteca(identidade.keyCompleta)).slice(0, 32)}` === idBruto;
+      if (identidade.id === idBruto || pelaCompleta) return {...entrada, session: sessao, ...identidade};
     }
     throw new Error(tt.sessaoSumiu);
   }
@@ -282,11 +300,13 @@ function criarBiblioteca(deps) {
       const alvo = await resolver(bruto.id);
       validarPatchBiblioteca(bruto.patch, tt);
       const loja = await lerLoja();
-      if (!Object.hasOwn(loja.items, alvo.key) && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
+      const guardado = registroDeRotulos(loja, alvo);
+      if (!guardado && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
         throw new Error(tt.limiteRotulos);
       }
       const patch = /** @type {Record<string, any>} */ (bruto.patch);
-      loja.items[alvo.key] = {...rotulosDe(loja.items[alvo.key]), ...patch};
+      delete loja.items[alvo.keyCompleta];
+      loja.items[alvo.key] = {...rotulosDe(guardado), ...patch};
       loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
       loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
       const texto = JSON.stringify(loja);
