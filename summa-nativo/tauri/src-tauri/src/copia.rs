@@ -678,7 +678,7 @@ pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
 // --- destino guardado, status e config do backup (B.11 R3) ---
 
 /// Raízes do app para as guardas: as passadas pelo renderer ou, sem elas,
-/// os ancestrais do executável (o renderer não conhece o caminho do exe).
+/// a pasta do app (o renderer não conhece o caminho do exe).
 /// Vazias, relativas e a raiz do sistema (`/` ou `C:\`) nunca entram: sem
 /// isso qualquer destino colidiria com a raiz e seria recusado (M1).
 pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
@@ -694,26 +694,25 @@ pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
     if !dadas.is_empty() {
         return dadas;
     }
-    let mut saida: Vec<String> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        let mut atual = exe.parent().map(Path::to_path_buf);
-        for _ in 0..6 {
-            match atual {
-                Some(dir) => {
-                    if dir.parent().is_none() {
-                        break;
-                    }
-                    let texto = dir.to_string_lossy().into_owned();
-                    if !texto.trim().is_empty() && !saida.contains(&texto) {
-                        saida.push(texto);
-                    }
-                    atual = dir.parent().map(Path::to_path_buf);
-                }
-                None => break,
-            }
-        }
-    }
-    saida
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| pasta_do_app(&exe))
+        .map(|pasta| pasta.to_string_lossy().into_owned())
+        .into_iter()
+        .collect()
+}
+
+/// A pasta que é do próprio app: o pacote `.app` no macOS, a do executável nos
+/// outros. É o que a 1.5.3 protege (`backup-services.cjs:133`). Subir além
+/// disso recusava a pasta pessoal inteira a quem instala em `~/Applications`
+/// ou, no Windows, em `AppData\Local`.
+fn pasta_do_app(exe: &Path) -> Option<PathBuf> {
+    let pasta = exe.parent()?;
+    let pacote = pasta
+        .ancestors()
+        .find(|dir| dir.extension().is_some_and(|extensao| extensao == "app"));
+    let raiz = pacote.unwrap_or(pasta);
+    raiz.parent().is_some().then(|| raiz.to_path_buf())
 }
 
 fn caminho_config_backup(runtime: &Path) -> PathBuf {
@@ -1353,6 +1352,22 @@ mod testes {
             assert!(caminho.is_absolute(), "raiz derivada é absoluta: {raiz}");
             assert!(caminho.parent().is_some(), "raiz do sistema nunca entra: {raiz}");
             assert!(raiz != "/" && raiz != "C:\\", "raiz do sistema filtrada: {raiz}");
+        }
+    }
+
+    #[test]
+    fn app_instalado_na_pasta_pessoal_deixa_o_resto_dela_livre_para_o_backup() {
+        let raiz = std::env::temp_dir();
+        let casa = raiz.join("ana");
+        let destino = casa.join("Documentos").join("Backups");
+        for (exe, esperado) in [
+            (casa.join("Applications/Summa.app/Contents/MacOS/summa"), casa.join("Applications/Summa.app")),
+            (casa.join("AppData/Local/Summa/summa.exe"), casa.join("AppData/Local/Summa")),
+        ] {
+            let pasta = pasta_do_app(&exe).expect("todo executável instalado tem pasta");
+            assert_eq!(pasta, esperado);
+            assert!(!relacao_caminho(&destino, &pasta), "{} fica livre", destino.display());
+            assert!(relacao_caminho(&pasta.join("copias"), &pasta), "dentro do app continua recusado");
         }
     }
 
