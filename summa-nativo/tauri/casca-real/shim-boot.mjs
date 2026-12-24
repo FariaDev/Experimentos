@@ -3293,6 +3293,26 @@ let estudoB7Pronto = false;
 let livrosB7 = null;
 let livrosB7Pronto = false;
 let cartaoB7 = null;
+/* Quem a tela inscreveu mora aqui, não na fábrica: ela nasce de novo quando os
+   núcleos são publicados, e a tela só se inscreve uma vez, antes disso (o quiz
+   do tutor era guardado e nunca aparecia; ensaio de 24/12). */
+/** @type {Set<(carga: any) => void>} */ const ouvintesCartaoDaTela = new Set();
+/** @type {Set<(carga: any) => void>} */ const ouvintesAtividadeDaTela = new Set();
+/** Um ouvinte com defeito vai ao log e não cala os outros nem derruba quem emitiu.
+ * @param {Set<(carga: any) => void>} ouvintes @param {string} canal
+ * @returns {(carga: any) => void} @example repassarParaATela(ouvintesCartaoDaTela, 'onCard')({type: 'shown'}) */
+const repassarParaATela = (ouvintes, canal) => (carga) => {
+  for (const ouvinte of ouvintes) {
+    try { ouvinte(carga); }
+    catch (erro) { registrarLogFiel('renderer', 'warn', `${canal}: a tela falhou ao receber: ${/** @type {any} */ (erro)?.message || erro}`); }
+  }
+};
+/** @param {Set<(carga: any) => void>} ouvintes @param {any} fn @returns {() => void} */
+const inscreverNaTela = (ouvintes, fn) => {
+  if (typeof fn !== 'function') return () => {};
+  ouvintes.add(fn);
+  return () => { ouvintes.delete(fn); };
+};
 let cartaoB7Pronto = false;
 
 function obterEstudoB7() {
@@ -4625,6 +4645,8 @@ function obterCartaoB7() {
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
+  cartaoB7.assinarCartao(repassarParaATela(ouvintesCartaoDaTela, 'onCard'));
+  cartaoB7.assinarAtividade(repassarParaATela(ouvintesAtividadeDaTela, 'onActivity'));
   cartaoB7Pronto = pronto;
   return cartaoB7;
 }
@@ -5723,11 +5745,11 @@ const deskReal = {
   ...delegadosCartaoB7,
   onActivity: (/** @type {any} */ fn) => {
     registrarReal('onActivity', 'ouvindo (B.7)');
-    return typeof fn === 'function' ? obterCartaoB7().assinarAtividade(fn) : () => {};
+    return inscreverNaTela(ouvintesAtividadeDaTela, fn);
   },
   onCard: (/** @type {any} */ fn) => {
     registrarReal('onCard', 'ouvindo (B.7)');
-    return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
+    return inscreverNaTela(ouvintesCartaoDaTela, fn);
   },
   /* D29: o produtor real das linhas (antes o stub mudo devolvia `{}`). */
   components: componentesAtualizador.components,

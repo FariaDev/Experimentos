@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SwIsR/Exe9c5yi9X2W4KOlge5jOhRJxZHNLsQK70B4w=' 'wasm-unsafe-eval' 'sha256-SwIsR/Exe9c5yi9X2W4KOlge5jOhRJxZHNLsQK70B4w=' 'sha256-SwIsR/Exe9c5yi9X2W4KOlge5jOhRJxZHNLsQK70B4w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7tO4AQll+Wmbby682ljkXsOY7Dv5XxhXNLKZzGqSicw=' 'wasm-unsafe-eval' 'sha256-7tO4AQll+Wmbby682ljkXsOY7Dv5XxhXNLKZzGqSicw=' 'sha256-7tO4AQll+Wmbby682ljkXsOY7Dv5XxhXNLKZzGqSicw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -46293,6 +46293,26 @@ let estudoB7Pronto = false;
 let livrosB7 = null;
 let livrosB7Pronto = false;
 let cartaoB7 = null;
+/* Quem a tela inscreveu mora aqui, não na fábrica: ela nasce de novo quando os
+   núcleos são publicados, e a tela só se inscreve uma vez, antes disso (o quiz
+   do tutor era guardado e nunca aparecia; ensaio de 24/12). */
+/** @type {Set<(carga: any) => void>} */ const ouvintesCartaoDaTela = new Set();
+/** @type {Set<(carga: any) => void>} */ const ouvintesAtividadeDaTela = new Set();
+/** Um ouvinte com defeito vai ao log e não cala os outros nem derruba quem emitiu.
+ * @param {Set<(carga: any) => void>} ouvintes @param {string} canal
+ * @returns {(carga: any) => void} @example repassarParaATela(ouvintesCartaoDaTela, 'onCard')({type: 'shown'}) */
+const repassarParaATela = (ouvintes, canal) => (carga) => {
+  for (const ouvinte of ouvintes) {
+    try { ouvinte(carga); }
+    catch (erro) { registrarLogFiel('renderer', 'warn', `${canal}: a tela falhou ao receber: ${/** @type {any} */ (erro)?.message || erro}`); }
+  }
+};
+/** @param {Set<(carga: any) => void>} ouvintes @param {any} fn @returns {() => void} */
+const inscreverNaTela = (ouvintes, fn) => {
+  if (typeof fn !== 'function') return () => {};
+  ouvintes.add(fn);
+  return () => { ouvintes.delete(fn); };
+};
 let cartaoB7Pronto = false;
 
 function obterEstudoB7() {
@@ -47625,6 +47645,8 @@ function obterCartaoB7() {
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
+  cartaoB7.assinarCartao(repassarParaATela(ouvintesCartaoDaTela, 'onCard'));
+  cartaoB7.assinarAtividade(repassarParaATela(ouvintesAtividadeDaTela, 'onActivity'));
   cartaoB7Pronto = pronto;
   return cartaoB7;
 }
@@ -48723,11 +48745,11 @@ const deskReal = {
   ...delegadosCartaoB7,
   onActivity: (/** @type {any} */ fn) => {
     registrarReal('onActivity', 'ouvindo (B.7)');
-    return typeof fn === 'function' ? obterCartaoB7().assinarAtividade(fn) : () => {};
+    return inscreverNaTela(ouvintesAtividadeDaTela, fn);
   },
   onCard: (/** @type {any} */ fn) => {
     registrarReal('onCard', 'ouvindo (B.7)');
-    return typeof fn === 'function' ? obterCartaoB7().assinarCartao(fn) : () => {};
+    return inscreverNaTela(ouvintesCartaoDaTela, fn);
   },
   /* D29: o produtor real das linhas (antes o stub mudo devolvia `{}`). */
   components: componentesAtualizador.components,

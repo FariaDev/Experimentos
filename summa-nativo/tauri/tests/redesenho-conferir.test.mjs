@@ -61,3 +61,9 @@ test('o ícone na cor da matéria passa de 3:1 sobre a caixa, no claro e no escu
     assert.ok((luminance(escuro) + 0.05) / (caixaEscura + 0.05) >= 3, `escuro ${escuro}`);
   }
 });
+
+test('o botão de parar mostra só o desenho; o nome fica no rótulo de acessibilidade', () => {
+  const raiz = new URL('../casca-real/', import.meta.url);
+  const main = readFileSync(new URL('src/main.mjs', raiz), 'utf8');
+  assert.match(main, /labelBtn\(\$\('#stop'\),'square'\);\$\('#stop'\)\?\.setAttribute\('aria-label',t\('composer\.stop'\)\)/, 'texto num botão redondo de 36 px sai cortado');
+});

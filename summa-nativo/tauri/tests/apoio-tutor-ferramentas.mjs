@@ -262,11 +262,18 @@ export async function perguntar(/** @type {any} */ desk, /** @type {any} */ carg
 }
 
 /** Uma janela nova sobre o mesmo disco, como o app reaberto. O `desk` vem embrulhado: ele é um Proxy com `then`.
+ * `antesDosNucleos` roda como a tela do app: com a casca pronta e os núcleos ainda não publicados.
+ * @param {string} [vez] @param {{antesDosNucleos?: (desk: any) => void}} [opcoes]
  * @returns {Promise<{desk: any}>} */
-export async function abrirApp(/** @type {string} */ vez = 'um') {
+export async function abrirApp(vez = 'um', {antesDosNucleos} = {}) {
   delete (/** @type {any} */ (globalThis).document);
+  if (antesDosNucleos) delete (/** @type {any} */ (globalThis).__summaB7);
   await import(`../casca-real/shim-boot.mjs?${vez}`);
   const {desk} = /** @type {any} */ (globalThis).window;
+  if (antesDosNucleos) {
+    antesDosNucleos(desk);
+    /** @type {any} */ (globalThis).__summaB7 = {ajudantes, nucleos};
+  }
   await desk.init();
   desk.onEvent((/** @type {any} */ evento) => { if (evento?.type === 'agent_settled') turnosFeitos += 1; });
   await desk.connect();

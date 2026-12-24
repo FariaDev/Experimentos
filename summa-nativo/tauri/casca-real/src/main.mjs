@@ -349,7 +349,8 @@ initFreeLimitNote({currentModel:()=>S.choice.model});
 mountFreeModelsBoot({window, toast});mountReviewBoot({desk:window.desk, toast});
 /* Rótulos que a Mesa escreve com ícone: refeitos na troca de idioma (#41). */
 function paintComposerLabels(){
- labelBtn($('#stop'),'square',t('composer.stop'));
+ /* Só o desenho cabe no botão redondo; o nome vai ao leitor de tela. */
+ labelBtn($('#stop'),'square');$('#stop')?.setAttribute('aria-label',t('composer.stop'));
  labelBtn($('#send'),'arrowUp');
  labelBtn($('#attach'),'paperclip',t('composer.attach'));
  labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));

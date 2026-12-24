@@ -81,6 +81,7 @@
 #composer-box .composer-actions #check[hidden]~#stop[hidden]~#send{margin-left:auto}
 #composer-box .composer-actions :is(#send,#stop){width:36px;height:36px;margin-left:var(--space-1);padding:0;justify-content:center;border-radius:var(--r-round);background:var(--fg);color:var(--bg)}
 #composer-box .composer-actions :is(#send,#stop):hover:not(:disabled){background:var(--fg);opacity:.88}
+#composer-box .composer-actions #stop .icon{width:14px;height:14px;fill:currentColor}
 
 /* ---------- linha de baixo: Vai junto e modelo ---------- */
 /* As duas pontas ficam na coluna do texto da caixa. */
