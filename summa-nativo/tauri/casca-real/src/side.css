@@ -18,9 +18,10 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-row:hover{background:var(--hover)}
 .side-row:is(.here,[aria-current=true]){background:var(--selected);font-weight:600}
 .side-row>.icon,.side-row .study-plan-icon .icon{flex:none;width:18px;height:18px;margin:0 2px;color:var(--muted)}
-.side-row>.subject-fig{width:23px;height:23px;margin:0 -3px 0 -2px}
+/* Ícone, figura e letra ocupam a mesma coluna de 22px, com o mesmo centro. */
+.side-row>.subject-fig{width:24px;height:24px;margin:0 -1px}
 .side-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.subject-initial{flex:none;width:18px;font-weight:600;text-align:center;color:var(--muted)}
+.subject-initial{flex:none;width:22px;font-weight:600;text-align:center;color:var(--muted)}
 .study-plan-icon{flex:none;display:inline-flex}
 .side-row .study-plan-now{display:none}
 #palette-field kbd{display:none}
@@ -33,7 +34,7 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-head .side-title{margin:0 0 0 10px}
 #side-sessions{flex:none;display:flex;flex-direction:column}
 .side-gap{flex:1;min-height:var(--space-5)}
-#update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 5px;border-radius:var(--r-round);background:var(--subject)}
+#update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 7px;border-radius:var(--r-round);background:var(--subject)}
 .side-foot{flex:none;display:flex;align-items:center;gap:var(--space-1)}
 .side-foot .side-row{width:auto;flex:1;min-width:0}
 
