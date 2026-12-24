@@ -282,6 +282,9 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   /** O disco, que sobrevive às janelas. */
   const disco = {
     estadoJson: /** @type {string | null} */ (null),
+    /** O `config.json`. @type {any} */
+    config: {vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '', courses: CURSOS, hiddenCourses: [], desk: {panels: {}}},
+    /** @type {Record<string, any[]>} */ favoritos: {},
     conversas: /** @type {Map<string, string>} */ (new Map()), estudo: /** @type {Map<string, string>} */ (new Map()),
     laterais: /** @type {Map<string, string>} */ (new Map()), pendentes: /** @type {Map<string, any>} */ (new Map()),
     /** O desenho atual do GeoGebra por matéria, e as construções guardadas. */
@@ -328,9 +331,10 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
   /** @type {Record<string, (a: any, janela: any) => any>} */
   const comandos = {
     casca_config: () => { if (guardarIlegivel('estado.json', disco.estadoJson)) disco.estadoJson = null; return ({dir: '/iso', platform: plataforma, estadoJson: disco.estadoJson, pdf: null, medir: false, tutorFake: false, tutorReal: true, tutorBinario: '/fake/opencode', capturarDisponivel: true}); },
-    casca_config_ler: () => ({existe: true, vault_existe: false, config: {
-      vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '', courses: CURSOS, hiddenCourses: [], desk: {panels: {}},
-    }}),
+    casca_config_ler: () => ({existe: true, vault_existe: false, config: disco.config}),
+    casca_config_gravar: (a) => { disco.config = JSON.parse(a.configJson); return disco.config; },
+    casca_bookmarks_ler: () => disco.favoritos,
+    casca_bookmarks_gravar: (a) => { disco.favoritos = JSON.parse(a.storeJson); return null; },
     casca_gravar_estado: (a) => { disco.estadoJson = a.estadoJson; return null; },
     casca_pending_ler: (a, janela) => ({...structuredClone(pendente(a.sessao)), live: janela.tocadas.has(a.sessao)}),
     casca_fila_gravar: (a, janela) => { janela.tocadas.add(a.sessao); disco.pendentes.set(a.sessao, {...pendente(a.sessao), items: a.items, held: a.held === true}); return {...pendente(a.sessao), live: true}; },

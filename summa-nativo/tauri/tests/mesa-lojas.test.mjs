@@ -1,0 +1,44 @@
+// @ts-check
+/* Lojas pequenas do porte: duas ações juntas com o disco lento, e o arquivo que
+   não se lê. Na 1.5.3 ler, mudar e gravar é uma coisa só. */
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {CURSOS, criarMesaSimulada, criarTela} from './apoio-mesa-simulada.mjs';
+
+async function abrir() {
+  const mesa = criarMesaSimulada();
+  const janela = await mesa.abrirJanela();
+  await mesa.esperar(criarTela(mesa, janela).abrir());
+  /** As ações chegam juntas e a gravação `comando` demora. */
+  const juntas = async (/** @type {string} */ comando, /** @type {Array<() => Promise<any>>} */ ...acoes) => {
+    mesa.segurar(comando);
+    const todas = Promise.all(acoes.map((acao) => acao()));
+    await mesa.assentar();
+    mesa.soltar(comando);
+    return mesa.esperar(todas);
+  };
+  return {mesa, desk: janela.g.desk, juntas};
+}
+const marca = (/** @type {string} */ name) => ({mode: 'add', courseId: 'calculo', item: {name, path: '/iso/cursos/calculo/Lista.pdf', page: 1}});
+
+test('dois favoritos guardados juntos ficam os dois', async () => {
+  const {mesa, desk, juntas} = await abrir();
+  await juntas('casca_bookmarks_gravar', () => desk.bookmarksSave(marca('um')), () => desk.bookmarksSave(marca('dois')));
+  assert.deepEqual(mesa.disco.favoritos.calculo.map((/** @type {any} */ f) => f.name).sort(), ['dois', 'um']);
+});
+
+test('duas mudanças juntas nas Configurações ficam as duas', async () => {
+  const {mesa, desk, juntas} = await abrir();
+  await juntas('casca_config_gravar', () => desk.saveDesk({studyContext: false}), () => desk.setCalculatorVisible(false));
+  assert.equal(mesa.disco.config.desk.studyContext, false);
+  assert.equal(mesa.disco.config.desk.calculator, false);
+});
+
+test('mudar uma chave enquanto as Configurações salvam não desfaz a matéria nova', async () => {
+  const {mesa, desk, juntas} = await abrir();
+  const nova = {id: 'algebra', name: 'Álgebra', path: '/iso/cursos/algebra'};
+  const {config} = await mesa.esperar(desk.getConfig());
+  await juntas('casca_config_gravar',
+    () => desk.saveConfig({...config, courses: [...CURSOS, nova]}), () => desk.setCalculatorVisible(false));
+  assert.deepEqual(mesa.disco.config.courses.map((/** @type {any} */ c) => c.id), ['calculo', 'fisica', 'algebra']);
+});

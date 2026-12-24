@@ -12,6 +12,7 @@ import {
   resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig, withHiddenCourses,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 
 /** A versão que a tela Sobre e o relatório de problema mostram. */
@@ -79,6 +80,7 @@ export function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  const naVezDaLoja = criarFilaDeLojas();
   /** O `live.courses` fiel: matérias visíveis (config explícito existente +
    *  cofre descoberto − ocultas), snapshot atualizado no boot, Salvar,
    *  promoção da Livre, restauração e adoção — nunca só por ler. @type {any[]} */
@@ -557,6 +559,7 @@ export function criarMetodosConfig(deps) {
       }
       /* `assertIdle(err.idle.settings)` (`boot-ipc-host.mts:128`). */
       await deps.afirmarRepouso?.();
+      const {efetiva, mudouOpenCode, plataforma} = await naVezDaLoja('config.json', async () => {
       let gravadaConfig;
       const normalizada = normalizarConfig(recebida, {
         guardada: configGuardada,
@@ -599,6 +602,8 @@ export function criarMetodosConfig(deps) {
       const efetiva = configGravadaEfetiva(gravadaConfig, salva);
       const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
       configGuardada = efetiva;
+      return {efetiva, mudouOpenCode, plataforma};
+      });
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
          depois de gravar. */
@@ -670,7 +675,7 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('webSearchPreference', ligado ? 'ligado' : 'desligado');
       await deps.aplicarEstado({webSearch: ligado});
     },
-    bookmarksSave: async (/** @type {any} */ payload) => {
+    bookmarksSave: async (/** @type {any} */ payload) => naVezDaLoja('bookmarks.json', async () => {
       deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
       /** @type {Record<string, any>} */
       let loja = {};
@@ -689,7 +694,7 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('bookmarksSaveFalha', String(erro));
       }
       return lista;
-    },
+    }),
     firstRunDefaults: async () => {
       deps.registrarReal('firstRunDefaults', 'pasta de dados');
       try {
@@ -790,7 +795,7 @@ export function criarMetodosConfig(deps) {
     },
     /* Chaves da mesa trocadas nas Configurações (redesenho nº 22): grava só o
        `desk`, sem parar o tutor nem reler a matéria. O erro sobe para a linha. */
-    saveDesk: async (/** @type {any} */ mudanca) => {
+    saveDesk: async (/** @type {any} */ mudanca) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('saveDesk', Object.keys(mudanca || {}).join(','));
       await carregarConfig();
       if (modo === 'legado') return {...mudanca};
@@ -808,8 +813,8 @@ export function criarMetodosConfig(deps) {
       configGuardada = configGravadaEfetiva(gravada, normalizada);
       if (typeof deps.aoSalvarMesa === 'function') await deps.aoSalvarMesa();
       return configGuardada.desk;
-    },
-    setCalculatorVisible: async (/** @type {any} */ visivel) => {
+    }),
+    setCalculatorVisible: async (/** @type {any} */ visivel) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
       await carregarConfig();
       if (modo === 'legado') return;
@@ -826,7 +831,7 @@ export function criarMetodosConfig(deps) {
         return;
       }
       configGuardada = configGravadaEfetiva(gravada, normalizada);
-    },
+    }),
     badge: async (/** @type {any} */ total) => {
       deps.registrarReal('badge', String(total));
       try {
@@ -923,7 +928,7 @@ export function criarMetodosConfig(deps) {
      `err.course.importExists` antes de qualquer gravação; depois de gravar com
      sucesso, entra no config e `cursos = mergeCourses(config, appendLog)`.
      Falha ao gravar sobe e não troca `configGuardada` nem `cursosVivos`. */
-  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+  const adotarCursoImportado = (/** @type {any} */ curso) => naVezDaLoja('config.json', async () => {
     await verificarCursoImportado(curso);
     if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
@@ -934,7 +939,7 @@ export function criarMetodosConfig(deps) {
     await atualizarVaultExiste();
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
-  };
+  });
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
