@@ -18,6 +18,16 @@ use std::sync::Mutex;
 /// está com a semente na mão, então nada se grava até reabrir o app.
 static SEM_LEITURA: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
+/// Uma janela abre o estado fora da thread principal enquanto outra o grava
+/// nela: sem a vez, quem leu o arquivo ilegível mandava para a cópia o estado
+/// bom, recém-gravado por cima, e a pasta ficava sem `estado.json`.
+static TRAVA_ESTADO: Mutex<()> = Mutex::new(());
+
+/// A vez do `estado.json`, da leitura até a gravação que parte dela.
+pub(crate) fn trava_estado() -> std::sync::MutexGuard<'static, ()> {
+    TRAVA_ESTADO.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 const CAMPOS_TEXTO: [&str; 6] =
     ["vaultPath", "runtimePath", "piPath", "claudePath", "xournalPath", "opencodePath"];
 const CAMPOS_LISTA: [&str; 2] = ["courses", "hiddenCourses"];
@@ -104,9 +114,23 @@ pub(crate) fn preservar_ilegivel(dir: &Path, caminho: &Path) -> Result<(), Strin
     }
 }
 
-/// O `estado.json` atual para quem vai lê-lo ou regravá-lo: vazio sem arquivo
-/// ou com o ilegível já guardado na cópia; `Err` quando gravar destruiria dado.
-pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
+/// Regrava o `estado.json`: `mudar` recebe o atual (vazio sem arquivo ou com o
+/// ilegível já guardado) e devolve o texto novo.
+pub(crate) fn regravar_estado(dir: &str, mudar: impl FnOnce(&str) -> Result<String, String>) -> Result<(), String> {
+    let _vez = trava_estado();
+    let texto = mudar(&estado_atual(dir)?)?;
+    crate::config::gravar_atomico(&Path::new(dir).join("estado.json"), texto.as_bytes())
+        .map_err(|erro| format!("escrita falhou: {erro}"))
+}
+
+/// O `estado.json` atual para uma janela que só o lê: vazio sem arquivo ou com
+/// o ilegível já guardado na cópia; `Err` quando gravar destruiria dado.
+pub(crate) fn estado_para_ler(dir: &str) -> Result<String, String> {
+    let _vez = trava_estado();
+    estado_atual(dir)
+}
+
+fn estado_atual(dir: &str) -> Result<String, String> {
     let caminho = Path::new(dir).join("estado.json");
     let chave = caminho.to_string_lossy().into_owned();
     if sem_leitura(&chave) {
@@ -137,7 +161,7 @@ pub(crate) fn estado_para_gravar(dir: &str) -> Result<String, String> {
 /// gravar esse vazio apagaria o disco: os saves param até reabrir. Num save que
 /// não lê o anterior o estado bom está na memória: só aquele é recusado.
 pub(crate) fn estado_para_abrir(dir: &str) -> Result<String, String> {
-    estado_para_gravar(dir).inspect_err(|_| {
+    estado_para_ler(dir).inspect_err(|_| {
         marcar_sem_leitura(&Path::new(dir).join("estado.json").to_string_lossy());
     })
 }

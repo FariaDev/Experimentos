@@ -217,28 +217,28 @@ test('na janela solta, "Como funciona", Trazer de volta e os avisos viram pedido
 });
 
 test('com a janela solta, cada ferramenta do tutor é executada uma vez, na janela certa', async () => {
-  /** @param {{turnoVivo?: boolean, ocupada?: boolean, muda?: boolean}} caso @param {any} pedido */
-  const rodar = async ({turnoVivo = false, ocupada = false, muda = false}, pedido) => {
+  /** @param {{minha?: boolean, daPrincipal?: boolean, muda?: boolean}} caso @param {any} pedido */
+  const rodar = async ({minha = false, daPrincipal = false, muda = false}, pedido) => {
     /** @type {string[]} */
     const feitos = [];
     const arbitro = criarArbitroDeFerramentas({
-      executar: () => feitos.push('principal'), lateralSolta: () => true, principalOcupada: () => ocupada, prazoMs: 40,
+      executar: () => feitos.push('principal'), lateralSolta: () => true, daPrincipal: () => daPrincipal, prazoMs: 40,
     });
     const {pedir, registrarChamada} = ligar({ferramenta: (/** @type {any} */ dados) => arbitro.decidir(dados) || !dados.assumir});
     arbitro.receber(pedido);
     if (!muda) {
-      await ferramentaNaLateralSolta(pedido, {pedir, turnoVivo: () => turnoVivo, executar: () => feitos.push('lateral'), registrarChamada});
+      await ferramentaNaLateralSolta(pedido, {pedir, minha: () => minha, executar: () => feitos.push('lateral'), registrarChamada});
     }
     await espera(80);
     return feitos;
   };
   const quiz = {id: 'p1', kind: 'card', cardKind: 'quiz'};
-  assert.deepEqual(await rodar({turnoVivo: true}, quiz), ['lateral']);
-  assert.deepEqual(await rodar({turnoVivo: false}, quiz), ['principal']);
-  assert.deepEqual(await rodar({turnoVivo: true, ocupada: true}, quiz), ['principal']);
+  assert.deepEqual(await rodar({minha: true}, quiz), ['lateral']);
+  assert.deepEqual(await rodar({minha: false}, quiz), ['principal']);
+  assert.deepEqual(await rodar({minha: true, daPrincipal: true}, quiz), ['principal']);
   assert.deepEqual(await rodar({muda: true}, quiz), ['principal'], 'lateral que não responde não perde o cartão');
-  assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p2', kind: 'card', cardKind: 'note'}), ['principal']);
-  assert.deepEqual(await rodar({turnoVivo: true}, {id: 'p3', kind: 'geogebra-run'}), ['principal']);
+  assert.deepEqual(await rodar({minha: true}, {id: 'p2', kind: 'card', cardKind: 'note'}), ['principal']);
+  assert.deepEqual(await rodar({minha: true}, {id: 'p3', kind: 'geogebra-run'}), ['principal']);
 });
 
 test('o turno de um lateral criado na janela solta não cai na conversa principal', async () => {
@@ -274,4 +274,20 @@ test('pintar a barra de novo não conta como mudança: a janela solta observa e 
   } finally { documento.querySelectorAll = todos; }
   assert.equal(atributos.get('data-tauri-drag-region'), '');
   assert.equal(gravacoes, 1);
+});
+
+test('o painel que recebe uma resposta em curso mostra o que já chegou e o resto', async () => {
+  const painel = await import('../casca-real/src/sidechat/sidechat.mjs');
+  /** @type {(carga: any) => void} */
+  let emitir = () => {};
+  painel.setSidechatBridge({onSidechatEvent: (/** @type {any} */ fn) => { emitir = fn; }});
+  painel.mountSidechat(documento.body);
+  const id = 'sc-00000000-0000-4000-8000-000000000001';
+  painel.openSavedSidechat({id, engine: 'opencode', messages: [{role: 'user', content: [{type: 'text', text: 'e agora?'}]}], busy: true, live: 'começo da '});
+  await espera(120);
+  const mostrado = () => [...painel.sidechatElement().querySelectorAll('.sidechat-body')].at(-1).innerHTML;
+  assert.match(mostrado(), /começo da/);
+  emitir({id, event: {type: 'message_update', assistantMessageEvent: {type: 'text_delta', delta: 'resposta'}}});
+  await espera(120);
+  assert.match(mostrado(), /começo da resposta/);
 });

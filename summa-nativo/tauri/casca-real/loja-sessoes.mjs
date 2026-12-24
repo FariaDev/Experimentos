@@ -181,7 +181,9 @@ export function criarLojaDeSessoes(deps) {
     const alvo = alvoDeDescritor(String(caminhoOuId || ''));
     if (!alvo) return null;
     try {
-      return recuperar
+      /* Recuperar é de quem abre a Mesa: na janela solta, o turno em curso é da
+         principal, e marcá-lo como incerto regravaria o arquivo dela. */
+      return recuperar && deps.soLeitura !== true
         ? await recuperarConversaNativa(invoke, alvo)
         : await lerConversaNativa(invoke, alvo);
     } catch (erro) {
@@ -478,6 +480,7 @@ export function criarLojaDeSessoes(deps) {
   }
 
   return {
+    soLeitura: deps.soLeitura === true,
     estado: () => deps.lerEstado() || {},
     cursoAtualId, sessaoSalvaDoCurso, caminhoAtualDoCurso, estadoDoCurso,
     listaDoCurso, lembrarSessaoAtual, gravarSessaoAtual, definirCorrenteDoCurso,

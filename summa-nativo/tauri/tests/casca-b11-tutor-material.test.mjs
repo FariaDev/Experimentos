@@ -15,6 +15,7 @@ import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {criarProdutorTutorMaterial} from '../casca-real/tutor-material-shim.mjs';
 import {ID_LIVRE} from '../casca-real/livre-shim.mjs';
 import {draftModel, normalizeOptions} from '../casca-real/src/materials/model.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 const HASH_TEMPLATE = 'material-2026-11-05.1';
 const MD = '# Resumo\n\n$$x+1=2$$';
@@ -305,7 +306,7 @@ async function subirShimIntegracao({prefixo, estadoInicial, conversas = new Map(
   async function despachar(pedido) {
     respostas.delete(pedido.id);
     assert.ok(ouvintePedido, 'o shim escutou casca-mesa-pedido no boot');
-    ouvintePedido({payload: pedido});
+    ouvintePedido({payload: await daTela(desk, pedido)});
     return esperarResposta(pedido.id);
   }
   return {
@@ -388,7 +389,7 @@ test('shim: criar_pdf (matéria) dispara onTutorMaterial REAL, responde preparad
   const pendente = new Promise((resolver) => { liberar = () => resolver({markdown: MD, diagnostics: [], blocking: [], message: '', templateHash: HASH_TEMPLATE}); });
   boot.mudarConferidor(() => pendente);
   boot.respostas.delete('pdf-cancel');
-  boot.ouvintePedido({payload: {id: 'pdf-cancel', kind: 'pdf-create', title: 'Demorado', markdown: MD}});
+  boot.ouvintePedido({payload: await daTela(boot.desk, {id: 'pdf-cancel', kind: 'pdf-create', title: 'Demorado', markdown: MD})});
   await new Promise((resolver) => setTimeout(resolver, 20));
   assert.equal(boot.eventos.length, 2);
   boot.ouvinteCancelar({payload: {id: 'pdf-cancel'}});

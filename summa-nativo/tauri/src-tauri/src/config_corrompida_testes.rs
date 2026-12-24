@@ -111,10 +111,10 @@ fn recuperacao_descarta_tipos_errados_e_o_que_nao_fechou() {
 fn m3_estado_ilegivel_vira_copia_antes_de_gravar() {
     let (_tmp, dir) = pasta(None);
     let caminho = Path::new(&dir).join("estado.json");
-    assert_eq!(estado_para_gravar(&dir), Ok(String::new()), "sem arquivo não há cópia");
+    assert_eq!(estado_para_ler(&dir), Ok(String::new()), "sem arquivo não há cópia");
 
     fs::write(&caminho, r#"{"free":{"a":1}"#).unwrap();
-    assert_eq!(estado_para_gravar(&dir), Ok(String::new()));
+    assert_eq!(estado_para_ler(&dir), Ok(String::new()));
     let base = format!("estado.json.corrompido-{}", hoje_utc());
     assert_eq!(fs::read_to_string(Path::new(&dir).join(&base)).unwrap(), r#"{"free":{"a":1}"#);
     assert!(!caminho.exists());
@@ -123,11 +123,11 @@ fn m3_estado_ilegivel_vira_copia_antes_de_gravar() {
 
     /* O segundo do mesmo dia não cai em cima do primeiro. */
     fs::write(&caminho, b"\xff\xfe").unwrap();
-    assert_eq!(estado_para_gravar(&dir), Ok(String::new()));
+    assert_eq!(estado_para_ler(&dir), Ok(String::new()));
     assert_eq!(fs::read(Path::new(&dir).join(format!("{base}-2"))).unwrap(), b"\xff\xfe");
 
     fs::write(&caminho, r#"{"theme":"dark"}"#).unwrap();
-    assert_eq!(estado_para_gravar(&dir), Ok(r#"{"theme":"dark"}"#.to_string()));
+    assert_eq!(estado_para_ler(&dir), Ok(r#"{"theme":"dark"}"#.to_string()));
     assert!(caminho.exists());
 }
 
@@ -137,18 +137,18 @@ fn m3_leitura_falha_nao_vira_copia_nem_libera_gravacao() {
     let caminho = Path::new(&dir).join("estado.json");
     /* Uma pasta no lugar do arquivo: erro de leitura que não é "não existe". */
     fs::create_dir(&caminho).unwrap();
-    assert!(estado_para_gravar(&dir).is_err());
+    assert!(estado_para_ler(&dir).is_err());
     assert!(caminho.is_dir(), "nada é movido");
     fs::remove_dir(&caminho).unwrap();
     fs::write(&caminho, r#"{"free":{}}"#).unwrap();
-    assert!(estado_para_gravar(&dir).is_ok(), "a falha de um save não impede o seguinte");
+    assert!(estado_para_ler(&dir).is_ok(), "a falha de um save não impede o seguinte");
 
     fs::remove_file(&caminho).unwrap();
     fs::create_dir(&caminho).unwrap();
     assert!(estado_para_abrir(&dir).is_err());
     fs::remove_dir(&caminho).unwrap();
     fs::write(&caminho, r#"{"free":{}}"#).unwrap();
-    assert!(estado_para_gravar(&dir).is_err(), "quem abriu vazio segue sem gravar até reabrir");
+    assert!(estado_para_ler(&dir).is_err(), "quem abriu vazio segue sem gravar até reabrir");
 }
 
 #[test]
@@ -158,7 +158,55 @@ fn estado_com_emoji_cortado_ao_meio_abre_e_grava() {
     /* `b` é uma barra escapada seguida de texto, não um emoji cortado. */
     let cru = r#"{"a":"fim \ud83d","b":"\\ud83d","c":"\ud83d\ude00 \ude00x","d":"ação \\"}"#;
     fs::write(&caminho, cru).unwrap();
-    let lido: Value = serde_json::from_str(&estado_para_gravar(&dir).unwrap()).unwrap();
+    let lido: Value = serde_json::from_str(&estado_para_ler(&dir).unwrap()).unwrap();
     assert_eq!(lido, serde_json::json!({"a": "fim \u{fffd}", "b": "\\ud83d", "c": "\u{1f600} \u{fffd}x", "d": "ação \\"}));
     assert!(caminho.exists(), "o original não é posto de lado");
+}
+
+/* Duas janelas ao mesmo tempo: uma abre (fora da thread principal) e a outra
+   salva, sobre um arquivo que ficou ilegível. */
+#[test]
+fn abrir_enquanto_outra_janela_salva_nao_leva_o_estado_bom_para_a_copia() {
+    let lixo = format!("{{\"draft\":\"{}", "x".repeat(200_000));
+    for volta in 0..150 {
+        let (_tmp, dir) = pasta(None);
+        let arquivo = Path::new(&dir).join("estado.json");
+        fs::write(&arquivo, &lixo).unwrap();
+        let salvo = format!(r#"{{"theme":"dark","volta":{volta}}}"#);
+        let largada = std::sync::Barrier::new(3);
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| {
+                    largada.wait();
+                    estado_para_abrir(&dir).unwrap();
+                });
+            }
+            s.spawn(|| {
+                largada.wait();
+                regravar_estado(&dir, |_| Ok(salvo.clone())).unwrap();
+            });
+        });
+        assert_eq!(fs::read_to_string(&arquivo).ok().as_deref(), Some(salvo.as_str()), "volta {volta}");
+        let copias: Vec<_> = fs::read_dir(&dir).unwrap().flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains("corrompido")).collect();
+        assert_eq!(copias.len(), 1, "volta {volta}");
+        assert_eq!(fs::read_to_string(copias[0].path()).unwrap(), lixo, "volta {volta}");
+    }
+}
+
+#[test]
+fn quem_abre_durante_um_save_recebe_o_estado_salvo_e_nao_o_vazio() {
+    let (_tmp, dir) = pasta(None);
+    fs::write(Path::new(&dir).join("estado.json"), "{cortado").unwrap();
+    let salvo = r#"{"theme":"dark"}"#.to_string();
+    let mut leitor = None;
+    regravar_estado(&dir, |anterior| {
+        assert_eq!(anterior, "", "o ilegível já foi para a cópia");
+        let pasta = dir.clone();
+        leitor = Some(std::thread::spawn(move || estado_para_abrir(&pasta)));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        Ok(salvo.clone())
+    })
+    .unwrap();
+    assert_eq!(leitor.unwrap().join().unwrap(), Ok(salvo));
 }

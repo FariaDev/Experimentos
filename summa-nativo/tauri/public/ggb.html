@@ -223,8 +223,8 @@
   }
   function resumo() {
     var applet = api();
-    var nomes = nomesDosObjetos(applet).slice(0, 80);
-    var objetos = nomes.map(function (nome) {
+    var nomes = nomesDosObjetos(applet);
+    var objetos = nomes.slice(0, 80).map(function (nome) {
       return {
         name: nome,
         command: String(applet.getCommandString(nome) || ''),
@@ -232,7 +232,8 @@
         value: String(applet.getValueString(nome) || ''),
       };
     });
-    return {objects: objetos, count: objetos.length};
+    /* A contagem é a do quadro todo: é dela que sai "mostrando 80 de N". */
+    return {objects: objetos, count: nomes.length};
   }
   /* Maior canvas visível do quadro: a captura do botão da barra. */
   function captura() {

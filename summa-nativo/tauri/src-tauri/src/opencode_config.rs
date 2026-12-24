@@ -129,17 +129,40 @@ fn config_pessoal_isolado(home: &Path) -> Value {
     config
 }
 
-fn aplicar_permissoes(config: &mut Value) {
+/* A ordem das regras importa: a última que casa decide. */
+fn aplicar_permissoes(config: &mut Value, busca_web: bool) {
     config["permission"] = json!({
         "*": "deny", "mesa_*": "allow", "bash": "deny", "shell": "deny", "edit": "deny",
         "write": "deny", "read": {"*": "deny", "/mesa-nada-existe/*": "allow"}
     });
+    if busca_web {
+        /* A ferramenta só entra na lista com o provedor escolhido e a ação
+           liberada (`serveConfig`, opencode-serve-config.cjs:66-84). O
+           `webfetch` segue negado: o tutor não abre página por URL. */
+        config["websearch"] = json!({"provider": "exa"});
+        config["permission"]["websearch"] = json!("allow");
+    }
 }
 
-fn config_do_servidor() -> Value {
+fn config_do_servidor(busca_web: bool) -> Value {
     let mut config = json!({"$schema": "https://opencode.ai/config.json"});
-    aplicar_permissoes(&mut config);
+    aplicar_permissoes(&mut config, busca_web);
     config
+}
+
+/// A pessoal com a trava da Mesa por cima, que vence sempre.
+fn com_a_trava(mut pessoal: Value, servidor: &Value) -> Value {
+    for (chave, valor) in servidor.as_object().into_iter().flatten() {
+        pessoal[chave.as_str()] = valor.clone();
+    }
+    pessoal
+}
+
+/// "Busca na web do tutor" no estado gravado; sem ele, ou ilegível, desligada.
+pub(crate) fn busca_na_web(dir: &Path) -> bool {
+    crate::config::ler_texto_com_retry(&dir.join("estado.json")).ok()
+        .and_then(|texto| serde_json::from_str::<Value>(&texto).ok())
+        .is_some_and(|estado| estado["webSearch"] == json!(true))
 }
 
 pub(crate) fn configurar(comando: &mut Command, dir: &Path, runtime: &Path) -> Result<(), String> {
@@ -153,7 +176,7 @@ pub(crate) fn configurar(comando: &mut Command, dir: &Path, runtime: &Path) -> R
     }
     let pessoal = config_pessoal_isolado(&home);
     let tem_pessoal = pessoal.as_object().is_some_and(|objeto| !objeto.is_empty());
-    let servidor = config_do_servidor();
+    let servidor = config_do_servidor(busca_na_web(dir));
     /* Igual ao `serveEnv` fiel (opencode-serve-config.cjs): o servidor lê o
        `OPENCODE_CONFIG_DIR` da Mesa (só a trava de permissões) e deixa de ler
        o config global da pessoa direto; o pessoal sanitizado (provider/model)
@@ -175,14 +198,9 @@ pub(crate) fn configurar(comando: &mut Command, dir: &Path, runtime: &Path) -> R
         .env_remove("OPENCODE_CLI_CONFIG_CONTENT")
         .env("OPENCODE_DISABLE_PROJECT_CONFIG", "1").env("OPENCODE_DISABLE_CLAUDE_CODE", "1");
     if escrito.is_ok() {
-        let mut merged = if tem_pessoal { pessoal } else { json!({}) };
-        if tem_pessoal {
-            merged["$schema"] = servidor["$schema"].clone();
-            merged["permission"] = servidor["permission"].clone();
-        }
         comando.env("OPENCODE_CONFIG_DIR", &dir_config);
         if tem_pessoal {
-            comando.env("OPENCODE_CONFIG_CONTENT", merged.to_string());
+            comando.env("OPENCODE_CONFIG_CONTENT", com_a_trava(pessoal, &servidor).to_string());
         } else {
             comando.env_remove("OPENCODE_CONFIG_CONTENT");
         }
@@ -236,12 +254,39 @@ mod testes {
             "mcp":{"de-fora":{}}
         }"#).unwrap();
         let mut config = config_pessoal(bruto);
-        aplicar_permissoes(&mut config);
+        aplicar_permissoes(&mut config, false);
         assert_eq!(config["provider"]["local"]["options"], json!({"baseURL":"http://127.0.0.1:1234/v1"}));
         assert!(config["provider"].get("fora").is_none());
         assert_eq!(config["model"], "local/pequeno");
         assert_eq!(config["permission"]["shell"], "deny");
         assert_eq!(config["permission"].as_object().unwrap().keys().next().unwrap(), "*");
         assert!(config.get("mcp").is_none());
+    }
+
+    #[test]
+    fn busca_na_web_libera_so_o_websearch_e_nasce_desligada() {
+        let pasta = tempfile::tempdir().unwrap();
+        let gravar = |texto: &str| std::fs::write(pasta.path().join("estado.json"), texto).unwrap();
+        assert!(!busca_na_web(pasta.path()), "sem estado gravado");
+        for desligada in ["{}", r#"{"webSearch":false}"#, r#"{"webSearch":"true"}"#, "{ruim"] {
+            gravar(desligada);
+            assert!(!busca_na_web(pasta.path()), "{desligada}");
+        }
+        gravar(r#"{"webSearch":true}"#);
+        assert!(busca_na_web(pasta.path()));
+
+        let (sem, mut com) = (config_do_servidor(false), config_do_servidor(true));
+        assert!(sem.get("websearch").is_none() && sem["permission"].get("websearch").is_none());
+        /* Com a config pessoal, a mesma trava vence o que a pessoa escreveu. */
+        let pessoal = json!({"model": "local/x", "permission": {"webfetch": "allow"}, "websearch": {"provider": "outro"}});
+        let misturada = com_a_trava(pessoal, &com);
+        assert_eq!(misturada["permission"], com["permission"]);
+        assert_eq!(misturada["websearch"], json!({"provider": "exa"}));
+        assert_eq!(misturada["model"], "local/x");
+        /* A única diferença entre as duas é a busca, e a regra dela vem depois do `*`. */
+        assert_eq!(com["permission"].as_object().unwrap().keys().next().unwrap(), "*");
+        assert_eq!(com["permission"].as_object_mut().unwrap().remove("websearch"), Some(json!("allow")));
+        assert_eq!(com.as_object_mut().unwrap().remove("websearch"), Some(json!({"provider": "exa"})));
+        assert_eq!(com, sem);
     }
 }

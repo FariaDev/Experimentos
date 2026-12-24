@@ -16,6 +16,7 @@ import vm from 'node:vm';
 import {plotFigure} from '../casca-real/src/figures/plot-figure.mjs';
 import {contagensDoCorpo, descreverRecebido, nomesDeHtml, validarPedidoFigura, CSS_FIGURA} from '../casca-real/figura-shim.mjs';
 import {criarHostRevisao, criarLojaTurnosAluno} from '../casca-real/revisao-shim.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 /* O timer do prazo do host de revisão é `unref` como no fiel
    (review-proposal-host.cjs:203): aguardar só ele drena o loop e o
@@ -171,7 +172,7 @@ async function despacharPedidoMesa(pedido) {
   const ouvinte = ouvintesTauri.get('casca-mesa-pedido');
   assert.ok(ouvinte, 'o executor escutou casca-mesa-pedido no boot');
   respostasMesa.delete(pedido.id);
-  ouvinte({payload: pedido});
+  ouvinte({payload: await daTela(/** @type {any} */ (globalThis).window.desk, pedido)});
   const inicio = Date.now();
   while (Date.now() - inicio < 5000) {
     if (respostasMesa.has(pedido.id)) return respostasMesa.get(pedido.id);
@@ -353,7 +354,7 @@ async function abrirDialogoPeloExecutor(pedido) {
   assert.ok(ouvinte);
   dialogosAbertos.length = 0;
   respostasMesa.delete(pedido.id);
-  ouvinte({payload: pedido});
+  ouvinte({payload: await daTela(/** @type {any} */ (globalThis).window.desk, pedido)});
   const inicio = Date.now();
   while (!dialogosAbertos.length && Date.now() - inicio < 5000) {
     await new Promise((resolver) => setTimeout(resolver, 10));

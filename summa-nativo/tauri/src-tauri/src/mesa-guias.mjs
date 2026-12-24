@@ -134,7 +134,7 @@ export function guiaGeogebra(language = 'pt-BR') {
     description: [
       'Control the GeoGebra applet embedded in the study desk (same as the web app).',
       'The desk opens the tab when closed and waits for the applet: do not ask the student to open it.',
-      'actions: "run" executes a GeoGebra command (e.g. f(x)=x^2-2, Solve(f), Derivative(f), Root(f,0,5), Circumference((0,0),2), Intersect(f,g)); "state" lists current objects with command/definition and value; "screenshot" captures the applet as an image for you.',
+      'actions: "run" executes a GeoGebra command (e.g. f(x)=x^2-2, Solve(f), Derivative(f), Root(f,0,5), Circle((0,0),2), Intersect(f,g)); "state" lists current objects with command/definition and value; "screenshot" captures the applet as an image for you.',
       'Each reply starts with an empty board: the first "run" saves the construction that was there (the student\'s too) and clears the board; the student can restore it with a button. "state" and "screenshot" never clear, so use them to read what the student built.',
       'If the student asked to work on what is already on the board, send "continuar": true on the first "run" to keep it.',
       '"run" already returns the state with the objects created: use "state" only to reread without changing and "screenshot" when you need the visual (curves, figures, intersections).',
@@ -350,7 +350,7 @@ const OFFLINE = 'The board is isolated and offline: no network, CDN, files, eval
 const LAYOUT = 'The board sits at the bottom of the column, aligned with the text, with no card, border or title; full screen only on hover. Leave html, body and the outer element without background, card, border or horizontal padding, with fluid width. A box with a background gets 16px padding and var(--mesa-radius) corners. Charts get a fixed height in px; never 100vh or height:100% on html or body: the board grows to its content (48 to 1200 px) and fixed heights make it grow.';
 const TOKEN_SUMMARY = '--mesa-bg/fg/muted/card/border/input/ring, --mesa-accent, --mesa-accent-fg, --mesa-accent-text, --mesa-good/warn/bad (with -surface), --mesa-code-bg/fg, --mesa-radius, --mesa-font-sans/serif/mono';
 const THEME = `Use the :root tokens (they follow the live theme and accent): ${TOKEN_SUMMARY}; --mesa-chart-1 … --mesa-chart-6 are the chart series in order (1 is the accent). MCP Apps names (--color-background-primary, --color-text-primary, --color-border-primary, --color-ring-primary, --font-sans…) also work. In Chart.js or canvas, read the color at draw time: getComputedStyle(document.documentElement).getPropertyValue("--mesa-chart-1").trim(). On theme or accent change the desk fires window "mesa-theme": recolor what is yours; the embedded Chart.js follows text, grid and font. Use a plain <table> and the base styles (buttons, fields, sliders, selects, tables, headings, paragraphs) without restyling; button.primary (or data-primary) highlights the action and button.ghost the quiet one.`;
-const ORDER = 'Flow: build the board with units and checked calculations; preview it. A clean preview publishes itself at the call; one with an error is not shown, so fix and preview again. To fix a published preview, call criar_atividade with activityId (corrected content) or previaId, revising the SAME board. Do not announce or repeat it; add only what it does not say.';
+const ORDER = 'Flow: build the board with units and checked calculations; preview it. A clean preview publishes itself at the call; one with an error is not shown, so fix and preview again. To fix a published preview, call criar_atividade with activityId and the corrected content, revising the SAME board; previaId alone keeps the content. Do not announce or repeat it; add only what it does not say.';
 const FIGURES = 'For a figure, prefer a visualization with the tokens over a generated PNG (accepted, on light paper).';
 const CONTRACT = 'Contract: window.mesa.state(obj) saves state, attempt(obj) records an attempt, height(px) reports height, ready() confirms the mount and onMessage(fn) receives {type,payload,state,attempt} (init/theme/stop come from the host). Register onMessage before ready; on init restore controls from message.state and recompute. getState()/getAttempt() read local values; state() without an argument is not a getter. Call ready() in a visualization too.';
 const PEDAGOGY = 'An activity has a clear question at the top, a prediction before seeing, manipulation with observation, and on confirm, the prediction beside the result and a conclusion. Without a question and a prediction it is just a toy: show it as a visualization or not at all. Record the attempt with attempt({pergunta, previsao, observado, conclusao, ...}), short readable keys in the language of this conversation, and simple values: "Levar ao tutor" becomes lines in the student\'s draft, and that is how you see what they thought. Local calculations verify; they are not your assessment.';
@@ -361,7 +361,7 @@ export const CREATE_DESCRIPTION = [
 ].join(' ');
 export const PREVIEW_DESCRIPTION = [
   'Preview of the board: the desk renders the same html/css/js in an invisible offline window, with the same isolation as the conversation board, and returns a PNG print, contentHeight (the height the content requests at that width) and the console messages — log, info, warning, error and exceptions, with the line. console.log is a good way to report your checks.',
-  'The fields and board features are those of the show tool (here title, objective and alternativeMarkdown are optional), plus theme and width. A preview with NO console error or exception is published immediately, at the point of this call: the student already sees the board and the result says so. A preview with an error or exception publishes nothing. To correct an already published preview, call criar_atividade with its previaId (or activityId): it revises the same board in place, without a second one. If the turn ends with an unpublished preview that had an error, the desk shows the visible notice.',
+  'The fields and board features are those of the show tool, plus theme and width. A preview with NO console error or exception is published immediately, at the point of this call: the student already sees the board and the result says so. A preview with an error or exception publishes nothing. To correct an already published preview, call criar_atividade with its activityId and the corrected content: it revises the same board in place, without a second one. If the turn ends with an unpublished preview that had an error, the desk shows the visible notice.',
 ].join(' ');
 const CONTENT_FIELDS = {
   html: {type: 'string', max: 51200, default: ''},
@@ -371,18 +371,21 @@ const CONTENT_FIELDS = {
   charts: {type: 'boolean', default: false, description: 'true loads the embedded Chart.js 4 (window.Chart), no network.'},
   kind: {type: 'enum', values: ['visualizacao', 'atividade'], optional: true, description: 'visualizacao: chart, table, diagram or comparison, without student state (full screen only). atividade (default): exercise with state, which gains the "Levar ao tutor" line.'},
 };
-export const CREATE_FIELDS = {
+/* A loja recusa qualquer um deles vazio (`normalizeSpec`), também na publicação
+   que a prévia limpa faz sozinha: por isso são obrigatórios nas duas. */
+const TEXT_FIELDS = {
   title: {type: 'string', min: 1, max: 160, trim: true},
-  objective: {type: 'string', max: 300, optional: true},
-  alternativeMarkdown: {type: 'string', max: 8000, optional: true},
+  objective: {type: 'string', min: 1, max: 300, trim: true},
+  alternativeMarkdown: {type: 'string', min: 1, max: 8000},
+};
+export const CREATE_FIELDS = {
+  ...TEXT_FIELDS,
   ...CONTENT_FIELDS,
   activityId: {type: 'string', max: 120, optional: true},
   previaId: {type: 'string', max: 120, optional: true},
 };
 export const PREVIEW_FIELDS = {
-  title: {type: 'string', max: 160, optional: true},
-  objective: {type: 'string', max: 300, optional: true},
-  alternativeMarkdown: {type: 'string', max: 8000, optional: true},
+  ...TEXT_FIELDS,
   ...CONTENT_FIELDS,
   theme: {type: 'enum', values: ['claro', 'escuro'], optional: true, description: 'Preview theme: "claro" (default) or "escuro".'},
   width: {type: 'integer', min: 240, max: 1600, optional: true, description: 'Preview width in px, from 240 to 1600. Default: the reply text width in the tutor column; use ~390 to check narrow.'},
@@ -424,7 +427,7 @@ export function publishedText(/** @type {any} */ result, /** @type {any} */ kind
   const what = (result.view || kind) === 'visualizacao' ? 'Visualização' : 'Atividade';
   const warning = result.measureFailed ? ' Aviso: a Mesa não conseguiu medir o quadro; a altura pode demorar a assentar.' : '';
   if (result.previaId) {
-    return `${what} “${result.title}” revisada na conversa (${result.id} v${result.version}) — o MESMO quadro, trocado no lugar. Quadro publicado: ${result.id} v${result.version}. O aluno já vê a versão nova: não a anuncie nem a repita na resposta; não diga que ele respondeu ou que algo foi avaliado. Para revisar de novo, repita a chamada com previaId "${result.previaId}" ou activityId "${result.id}" (e o conteúdo corrigido).${warning}`;
+    return `${what} “${result.title}” revisada na conversa (${result.id} v${result.version}) — o MESMO quadro, trocado no lugar. Quadro publicado: ${result.id} v${result.version}. O aluno já vê a versão nova: não a anuncie nem a repita na resposta; não diga que ele respondeu ou que algo foi avaliado. Para revisar de novo, repita a chamada com activityId "${result.id}" e o conteúdo corrigido.${warning}`;
   }
   const revision = result.id ? ` Para revisar, repita a chamada com activityId "${result.id}".` : '';
   return `${what} “${result.title}” mostrada na conversa (${result.id} v${result.version}). O aluno já a vê: não a anuncie nem a repita na resposta; não diga que ele respondeu ou que algo foi avaliado.${revision}${warning}`;

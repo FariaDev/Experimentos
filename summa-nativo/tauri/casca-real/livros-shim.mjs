@@ -17,6 +17,7 @@
    do renderer) e só devolve o erro nomeado quando o indexador não está
    ligado. A estante nasce vazia, como a fiel. */
 
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {textoLivro} from './livro-conversa.mjs';
 import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
 import {redigirDetalheDoErro} from './tutor-falhas.mjs';
@@ -238,6 +239,21 @@ function criarMetodosLivros(deps) {
   function exigirLivroAberto(id) {
     if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
   }
+  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
+     o leitor não aguarda o salvamento anterior. A fila por livro evita que
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
+     correção de blocos entra na mesma fila porque remapeia esse ponto, e as
+     marcas, os exercícios e as perguntas têm o mesmo ler e regravar. Quem só
+     lê também espera a vez: reabrir o livro, a estante e o tutor partiriam do
+     ponto de antes do último salvamento. */
+  const enfileirarNoLivro = criarFilaDeLojas();
+
+  /** O livro e o ponto lido, na vez dele e na revisão do índice (`abrirIndiceTutor` fiel). @param {string} id */
+  const livroComLeitura = (id) => enfileirarNoLivro(id, async () => {
+    const livro = await prepararLivro(id);
+    return {livro, leitura: normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos)};
+  });
+
   /* ---- estante / abertura / leitura / correção ---- */
 
   async function livrosListar() {
@@ -245,7 +261,7 @@ function criarMetodosLivros(deps) {
     const livros = [];
     for (const id of ids) {
       try {
-        livros.push(await resumoLivro(id));
+        livros.push(await enfileirarNoLivro(id, () => resumoLivro(id)));
       } catch {
         /* livro sem índice legível sai da estante, como na 1.5.3 */
       }
@@ -275,7 +291,8 @@ function criarMetodosLivros(deps) {
     return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
-  async function livrosAbrir(id) {
+  const livrosAbrir = (/** @type {string} */ id) => enfileirarNoLivro(id, () => abrirLivro(id));
+  async function abrirLivro(id) {
     let livro = await prepararLivro(id);
     const pdfB64 = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
     if (!pdfB64) throw new Error('livros: PDF não encontrado');
@@ -284,19 +301,6 @@ function criarMetodosLivros(deps) {
     livrosAbertos.add(id);
     const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
     return {pdf: bytes, indice: livro.indice, leitura};
-  }
-
-  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
-     o leitor não aguarda o salvamento anterior. A fila por livro evita que
-     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
-     correção de blocos entra na mesma fila porque remapeia esse ponto. */
-  /** @type {Map<string, Promise<unknown>>} */
-  const filaDeLeitura = new Map();
-  /** @param {string} id @param {() => Promise<any>} gravacao @returns {Promise<any>} */
-  function enfileirarNoLivro(id, gravacao) {
-    const vez = (filaDeLeitura.get(id) ?? Promise.resolve()).catch(() => {}).then(gravacao);
-    filaDeLeitura.set(id, vez);
-    return vez;
   }
 
   /** @param {string} id @param {any} leitura @returns {Promise<any>} */
@@ -420,10 +424,11 @@ function criarMetodosLivros(deps) {
   async function livrosMarcasListar(id) {
     exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
-    return lerMarcas(id, await prepararLivro(id));
+    return enfileirarNoLivro(id, async () => lerMarcas(id, await prepararLivro(id)));
   }
 
-  async function livrosMarcar(id, op) {
+  const livrosMarcar = (id, op) => enfileirarNoLivro(id, () => marcarNoLivro(id, op));
+  async function marcarNoLivro(id, op) {
     exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
     const livro = await prepararLivro(id);
@@ -550,13 +555,14 @@ function criarMetodosLivros(deps) {
     const exercicio = definirExercicio(livro.indice, exercicioId);
     if (!exercicio) throw new Error('livros: exercício não encontrado');
     const arquivo = 'exercicios.json';
-    const todos = (await lerJsonLivro(id, arquivo, {})) || {};
-    const estado = todos[exercicioId] || vazioExercicio();
-    if (acao === 'abrir') return {card: cartaoExercicio(exercicio, estado)};
+    const lerEstado = async () => ((await lerJsonLivro(id, arquivo, {})) || {})[exercicioId] || vazioExercicio();
+    if (acao === 'abrir') return {card: cartaoExercicio(exercicio, await lerEstado())};
     const chave = `${id}:${exercicioId}`;
-    if (exerciciosPendentes.has(chave)) return {card: cartaoExercicio(exercicio, estado), status: 'busy'};
+    if (exerciciosPendentes.has(chave)) return {card: cartaoExercicio(exercicio, await lerEstado()), status: 'busy'};
     exerciciosPendentes.add(chave);
     try {
+      /* Lido já com a vez deste exercício: antes, uma tentativa que acabasse no meio sumiria. */
+      const estado = await lerEstado();
       const {hints, attempts} = estado;
       const retornar = (status, extra = {}) => ({card: cartaoExercicio(exercicio, estado), status, ...extra});
       if (!exercicio.answer) return retornar('unavailable');
@@ -592,8 +598,10 @@ function criarMetodosLivros(deps) {
       }
       /* Relê na gravação, como a fiel (`readJson(file)` no atomicWrite):
          outro exercício concluído durante o tutor não é apagado do arquivo. */
-      const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
-      await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      await enfileirarNoLivro(id, async () => {
+        const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
+        await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      });
       return retornar(atualizacao.status, atualizacao.review ? {review: atualizacao.review} : {});
     } finally {
       exerciciosPendentes.delete(chave);
@@ -677,7 +685,7 @@ function criarMetodosLivros(deps) {
     const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
     if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
     try {
-      const valor = JSON.parse(bruto);
+      const valor = JSON.parse(new TextDecoder().decode(bytesDeB64(bruto)));
       if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
         return {feitas: valor, recuperado: false};
       }
@@ -761,7 +769,10 @@ function criarMetodosLivros(deps) {
       return null;
     }
     const retorno = await concluirQuizOuProva({id, indice: livro.indice, card, pedidoFim: contexto.fim, opcao});
-    await gravarJsonLivro(id, 'quiz-secoes.json', {...feitas, [pagina]: true});
+    /* Relida: outra seção pode ter sido respondida enquanto esta ia ao Caderno. */
+    await enfileirarNoLivro(id, async () => {
+      await gravarJsonLivro(id, 'quiz-secoes.json', {...(await lerQuizFeitas(id)).feitas, [pagina]: true});
+    });
     perguntasQuiz.delete(key);
     return recuperado ? {...retorno, recuperado: true} : retorno;
   }
@@ -859,8 +870,10 @@ function criarMetodosLivros(deps) {
     const total = prova.cartas.length;
     const fim = prova.respondidas.size === total;
     if (fim) {
-      const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
-      await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      await enfileirarNoLivro(id, async () => {
+        const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
+        await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      });
       provasAbertas.delete(key);
     }
     return {...retorno, final: fim ? {certas: prova.certas, total} : null};
@@ -879,9 +892,8 @@ function criarMetodosLivros(deps) {
    * motivos pagina/adiantada/resposta e a marca de fórmulas.
    */
   async function livroLeituraTutor(id, pagina) {
-    const livro = await prepararLivro(id);
+    const {livro, leitura} = await livroComLeitura(id);
     const indice = livro.indice;
-    const leitura = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), livro.total, livro.passos);
     const leuAte = {pagina: leitura.leuAte.pagina, passo: leitura.leuAte.passo};
     const sumario = indice.secoes.map(({titulo, pagina: pag, nivel}) => ({titulo, pagina: pag, nivel}));
     const base = {pagina, leuAte, sumario};
@@ -908,8 +920,7 @@ function criarMetodosLivros(deps) {
     const recusar = () => { throw new Error('\u{E000}livros.tutor.erro'); };
     const pergunta = typeof payload?.text === 'string' ? payload.text.trim() : '';
     if (!pergunta || pergunta.length > deps.conversasLivro.limitePergunta) recusar();
-    const {indice, total, passos} = await prepararLivro(id);
-    const {leuAte} = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), total, passos);
+    const {livro: {indice}, leitura: {leuAte}} = await livroComLeitura(id);
     const ponto = payload.ponto;
     const pagina = Number.isSafeInteger(ponto?.pagina) ? ponto.pagina : 0;
     const local = ajudantes.localDoLivro(indice.secoes, pagina || leuAte.pagina);

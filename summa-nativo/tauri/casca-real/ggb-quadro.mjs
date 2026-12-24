@@ -15,8 +15,8 @@ import {criarCapturasGgb} from './ggb-capturas.mjs';
 import {origemDeUrlTexto, origemMesaGgb, origemPostMessageAceita, urlMesaGgb} from './protocolo-custom.mjs';
 import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 
-/** Chave da matéria única da casca (o curso semeado da B.1). */
-export const CHAVE_GGB = 'curso-b1';
+/** A chave que valia para todas as matérias; o arquivo dela ainda é lido. */
+export const CHAVE_GGB_ANTIGA = 'curso-b1';
 /** Prazo de carga do applet (`OPEN_DEADLINE_MS` do host Electron). */
 export const GGB_PRAZO_CARGA_MS = 25000;
 
@@ -24,6 +24,7 @@ export const GGB_PRAZO_CARGA_MS = 25000;
  * @typedef {{offline: boolean, comando: string | null}} ConfigGgb
  * @typedef {{visible?: boolean, covered?: boolean, rect?: RectDoRenderer | number[] | null}} PedidoDeQuadro
  * @typedef {{x: number, y: number, width: number, height: number}} RectDoRenderer
+ * @typedef {{objects: string, count: number}} ResumoDoTutor
  * @typedef {{saved: boolean, reason?: string, size?: number}} ResultadoSnapshot
  */
 
@@ -58,6 +59,7 @@ function retanguloNormalizado(rect) {
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
+ *   chaveGuardadas: () => string,
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
  *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
@@ -89,16 +91,32 @@ export function criarMetodosGgbQuadro(deps) {
      contador recomeça com a view nova; aqui, a cada documento carregado. */
   let redeRecusadasNoDocumento = 0;
 
+  /* Um pedido do tutor por vez: o quadro decide limpar pelo que viu. */
+  /** @type {Promise<unknown>} */
+  let filaDoTutor = Promise.resolve();
+  /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
+  function umPorVez(trabalho) {
+    const vez = filaDoTutor.then(trabalho);
+    filaDoTutor = vez.catch(() => {});
+    return vez;
+  }
+
   /** @returns {string} a URL do documento do applet no modo corrente */
   function urlDoQuadro() {
     return urlMesaGgb('/ggb.html');
   }
 
-  /** @returns {Promise<Record<string, any>>} resumo do applet para o quadro guardado */
+  /** @returns {Promise<ResumoDoTutor>} */
   async function resumoDoAplet() {
     if (!ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
     const resumo = await ponte.chamar('resumo', {}, 10000);
-    return {objects: JSON.stringify(resumo?.objects || []), count: Number(resumo?.count || 0)};
+    /* Uma linha por objeto, `nome: comando = valor`, como o `ggbSummary`
+       (`geogebra-host.cjs:276-278`): é o texto que o tutor lê. */
+    const linhas = (Array.isArray(resumo?.objects) ? resumo.objects : []).map((/** @type {any} */ objeto) => {
+      const definicao = objeto?.command || objeto?.definition;
+      return `${objeto?.name}${definicao ? `: ${definicao}` : ''}${objeto?.value ? ` = ${objeto.value}` : ''}`;
+    });
+    return {objects: linhas.join('\n'), count: Number(resumo?.count || 0)};
   }
 
   /** O applet do quadro guardado sobre a ponte (a loja entra abaixo). */
@@ -144,7 +162,7 @@ export function criarMetodosGgbQuadro(deps) {
   const quadroGuardado = criarQuadroGuardado({
     applet: appletDoQuadro,
     loja: lojaDoQuadro,
-    chave: () => CHAVE_GGB,
+    chave: () => deps.chaveGuardadas() || 'default',
     aoMudar: (estado) => disparar('onGgbBoard', estado),
     agora,
   });
@@ -274,15 +292,20 @@ export function criarMetodosGgbQuadro(deps) {
     return quadroEl;
   }
 
-  /** @returns {Promise<void>} espera o pronto até o prazo (o `ensureReady` do host) */
+  /**
+   * Espera o pronto até o prazo e a construção da matéria aberta (o
+   * `ensureReady` do host). Com o applet já pronto o restauro também vem antes:
+   * depois de uma troca, a página ainda tem o desenho da matéria anterior.
+   * @returns {Promise<void>}
+   */
   async function esperarPronto() {
-    if (pronto) return;
-    garantirQuadro();
-    if (pronto) return;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
-      esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
-    });
+    if (!pronto) garantirQuadro();
+    if (!pronto) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
+        esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
+      });
+    }
     await restauro.restaurarConstrucao();
   }
 
@@ -343,56 +366,53 @@ export function criarMetodosGgbQuadro(deps) {
     },
 
     /**
-     * "Voltar à construção anterior" (`ggbRestore` do host): garante o
-     * quadro aberto, volta, e captura o resultado como snapshot.
-     */
-    /**
-     * O produtor do `onGgbOpen` (B.8): o tutor pediu o GeoGebra pela ponte
-     * MCP (`geogebra` run) — avisa a janela para abrir a aba, espera o
-     * applet pronto, guarda o quadro e roda o comando por partes (`;`),
-     * como o `ensureReady` + `run` de `geogebra-host.cjs` da 1.5.3.
+     * O `run` do tutor (`service.run`, `geogebra-host.cjs:376-383`): abre a aba
+     * (`onGgbOpen`), espera o applet, limpa o quadro se a resposta começou agora
+     * e roda o comando inteiro. Comando recusado é resposta, não erro.
      * @param {{command?: string, continuar?: boolean}} pedido
-     * @returns {Promise<{state: string, error?: string}>}
+     * @returns {Promise<{ok: boolean, error?: string, state: ResumoDoTutor | null, board: {cleared: boolean, origin?: string}}>}
      */
-    ggbTutorRun: async (pedido = {}) => {
+    ggbTutorRun: (pedido = {}) => umPorVez(async () => {
       disparar('onGgbOpen', undefined);
       registrarReal('ggbTutorRun', 'tutor abriu o GeoGebra (onGgbOpen disparado)');
       await esperarPronto();
       if (!ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
-      const comando = typeof pedido.command === 'string' ? pedido.command : '';
-      await quadroGuardado.antesDeUsar({kind: pedido.continuar === true ? 'continue' : 'run'});
-      /** @type {string[]} */
-      const erros = [];
-      for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
-        const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro instanceof Error ? erro.message : String(erro)}));
-        if (resposta?.ok !== true) erros.push(`${passo}: ${resposta?.erro || 'recusado'}`);
-      }
-      await quadroGuardado.depoisDeExecutar();
-      const resumo = await resumoDoAplet().catch(() => null);
-      registrarReal('ggbTutorRun', `comando executado; objetos=${resumo?.count ?? '?'} erros=${erros.length}`);
-      return {state: resumo?.objects || '', ...(erros.length ? {error: erros.join(' | ')} : {})};
-    },
+      const comando = typeof pedido.command === 'string' ? pedido.command.trim() : '';
+      const board = await quadroGuardado.antesDeUsar({kind: 'run', continua: pedido.continuar === true});
+      const resposta = await ponte.chamar('comando', {comando}, 10000)
+        .catch((/** @type {any} */ erro) => ({ok: false, erro: erro?.motivo || erro?.message || String(erro)}));
+      const ok = resposta?.ok === true;
+      const state = await resumoDoAplet().catch(() => null);
+      if (state) quadroGuardado.depoisDeExecutar(state);
+      registrarReal('ggbTutorRun', `comando ${ok ? 'aceito' : 'recusado'}; objetos=${state?.count ?? '?'}`);
+      void capturas.capturarSnapshot().catch(() => {});
+      return {ok, ...(!ok && resposta?.erro ? {error: String(resposta.erro)} : {}), state, board};
+    }),
 
     /**
-     * O estado do applet para o tutor (`geogebra` state): abre a aba como o
-     * `ensureReady` do host e resume os objetos.
-     * @returns {Promise<{state: string}>}
+     * O `state` do tutor: abre a aba e resume os objetos, sem mexer no quadro.
+     * @returns {Promise<{ok: boolean, state: ResumoDoTutor}>}
      */
-    ggbTutorState: async () => {
+    ggbTutorState: () => umPorVez(async () => {
       disparar('onGgbOpen', undefined);
       await esperarPronto();
-      const resumo = await resumoDoAplet().catch(() => null);
-      return {state: resumo?.objects || ''};
-    },
+      return {ok: true, state: await resumoDoAplet()};
+    }),
 
-    ggbRestore: async () => {
+    /**
+     * "Voltar à construção anterior" (`ggbRestore` do host): garante o
+     * quadro aberto, volta, e captura o resultado como snapshot. Na fila dos
+     * pedidos do tutor, como o `serial` do host: os dois ao mesmo tempo leem e
+     * regravam as mesmas guardadas, e um apagaria a construção do outro.
+     */
+    ggbRestore: () => umPorVez(async () => {
       registrarReal('ggbRestore', 'início');
       await esperarPronto();
       const resultado = await quadroGuardado.voltar();
       registrarReal('ggbRestore', `restaurado=${resultado.restored} guardadas=${resultado.kept}`);
       await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       return resultado;
-    },
+    }),
 
     /** Recarrega o documento do applet (o "Recarregar" do estado de falha). */
     ggbRetry: async () => {
@@ -464,6 +484,8 @@ export function criarMetodosGgbQuadro(deps) {
       capturas.limparSnapshotVivo();
       quadroGuardado.resetar();
       const epoca = restauro.reiniciarEpoca();
+      /* A guardada é por matéria: o botão "Voltar" conta as da que abriu. */
+      void quadroGuardado.emitir();
       registrarReal('ggbResetRestored', `época ${epoca}`);
     },
   };

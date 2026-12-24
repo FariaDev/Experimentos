@@ -265,7 +265,7 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
   await import(`../casca-real/shim-boot.mjs?livre-promovida-estudo-${sufixo}`);
   const desk = globalThis.window.desk;
   return {
-    desk,
+    http, desk,
     comandos,
     cena,
     logs,
@@ -432,7 +432,9 @@ test('tutor ocupado recusa abrir conversa Livre promovida (err.idle.switchSessio
   const antes = JSON.stringify(casca.estadoAtual());
   await rejeitaCom(casca.desk.openSession('free-session:s1'), 'Pare a resposta antes de trocar de sessão.', 'promovida com turno aberto');
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'Livre intacta com o tutor ocupado');
-  casca.emitirSse('session.execution.succeeded', {sessionID: 'ses_teste'});
+  /* O fim só vale quando vem da sessão que está respondendo. */
+  const {rota} = casca.http.find((/** @type {any} */ a) => a.metodo === 'POST' && a.rota.endsWith('/prompt'));
+  casca.emitirSse('session.execution.succeeded', {sessionID: rota.split('/')[3]});
   const carga = await comPrazo(casca.desk.openSession('free-session:s1'), 2000, 'openSession promovida depois do turno');
   assert.equal(carga.courseId, CURSO_B);
 });

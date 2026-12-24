@@ -17,6 +17,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
@@ -183,7 +184,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       const ouvinte = ouvintesTauri.get('casca-mesa-pedido');
       assert.ok(ouvinte, 'o executor escutou casca-mesa-pedido no boot');
       respostas.delete(pedido.id);
-      ouvinte({payload: pedido});
+      ouvinte({payload: await daTela(desk, pedido)});
       const inicio = Date.now();
       while (!respostas.has(pedido.id) && Date.now() - inicio < 4000) await pausa(10);
       assert.ok(respostas.has(pedido.id), `o executor respondeu ao pedido ${pedido.id}`);

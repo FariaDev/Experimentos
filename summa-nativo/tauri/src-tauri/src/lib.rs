@@ -582,7 +582,7 @@ fn ler_config_casca(da_principal: bool) -> ConfigCasca {
     let dir = dir_casca();
     /* M3: o ilegível vai para a cópia antes de o renderer abrir vazio; leitura
        que falha bloqueia os saves desta execução. */
-    let ler_estado = if da_principal { config_corrompida::estado_para_abrir } else { config_corrompida::estado_para_gravar };
+    let ler_estado = if da_principal { config_corrompida::estado_para_abrir } else { config_corrompida::estado_para_ler };
     let estado_json = ler_estado(&dir)
         .inspect_err(|erro| eprintln!("[estado] {erro}"))
         .ok()
@@ -1430,35 +1430,29 @@ fn casca_gravar_estado(
     crate::remetente::garantir_remetente(&webview, "casca_gravar_estado")?;
     let estado_json = config_corrompida::sem_substituto_solto(estado_json);
     validar_estado_json(&estado_json)?;
-    let dir = dir_casca();
-    let caminho_estado = format!("{dir}/estado.json");
     /* O estado anterior alimenta bounds/mini fundidos no save: erro de
        leitura que não seja "ainda não existe" (NotFound) recusa o save
        em vez de fingir estado vazio — senão o transitório do Windows
        apagava mini/bounds ao regravar. */
-    let anterior = config_corrompida::estado_para_gravar(&dir).map_err(|erro| {
-        format!(
-            "casca_gravar_estado: recebido dir {dir:?}; esperado ler o estado anterior em {caminho_estado:?} antes de gravar: {erro}"
-        )
-    })?;
-    let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
-        Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
-            .unwrap_or_else(|_| estado_json.clone()),
-        None => estado_json,
-    };
-    /* Os campos mini moram no estado do host, não no save do renderer
-       (como no fiel, onde o `persist()` do main os carrega): o que já
-       está em disco volta por cima do texto recém-salvo. */
-    let (mini_bounds, mini_topo) = geometria::mini_do_estado(&anterior);
-    let texto = match (mini_bounds, mini_topo) {
-        (None, None) => texto,
-        _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
-            .unwrap_or(texto),
-    };
-    let texto = concessoes::filtrar_pdfs_no_estado(&texto, &anterior, &concessoes)?;
-    let texto = concessoes::filtrar_xopps_no_estado(&texto, &anterior, &concessoes)?;
-    crate::config::gravar_atomico(std::path::Path::new(&caminho_estado), texto.as_bytes())
-        .map_err(|e| format!("casca_gravar_estado: escrita falhou: {e}"))
+    config_corrompida::regravar_estado(&dir_casca(), |anterior| {
+        let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(anterior)) {
+            Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
+                .unwrap_or_else(|_| estado_json.clone()),
+            None => estado_json,
+        };
+        /* Os campos mini moram no estado do host, não no save do renderer
+           (como no fiel, onde o `persist()` do main os carrega): o que já
+           está em disco volta por cima do texto recém-salvo. */
+        let (mini_bounds, mini_topo) = geometria::mini_do_estado(anterior);
+        let texto = match (mini_bounds, mini_topo) {
+            (None, None) => texto,
+            _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
+                .unwrap_or(texto),
+        };
+        let texto = concessoes::filtrar_pdfs_no_estado(&texto, anterior, &concessoes)?;
+        concessoes::filtrar_xopps_no_estado(&texto, anterior, &concessoes)
+    })
+    .map_err(|erro| format!("casca_gravar_estado: {erro}"))
 }
 
 #[tauri::command]

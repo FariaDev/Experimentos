@@ -96,11 +96,11 @@ async function microtarefas(voltas = 1) {
 
 /** @param {() => boolean} condicao @param {string} descricao */
 async function esperarPor(condicao, descricao) {
-  for (let volta = 0; volta < 200; volta += 1) {
+  for (let volta = 0; volta < 1000; volta += 1) {
     if (condicao()) return;
-    await microtarefas(1);
+    await new Promise((resolver) => setTimeout(resolver, 2));
   }
-  throw Error(`esperava ${descricao}; não aconteceu em 200 voltas de microtarefa.`);
+  throw Error(`esperava ${descricao}; não aconteceu em 1000 voltas de 2 ms.`);
 }
 
 function diferida() {

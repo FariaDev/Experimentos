@@ -119,7 +119,11 @@ export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = (
     pendentes.delete(mensagem.id);
     clearTimeout(pendente.timer);
     if (mensagem.ok === true) pendente.resolve(mensagem.resultado);
-    else pendente.reject(new Error(`página do applet recusou o comando: ${String(mensagem.erro ?? 'erro sem detalhe')}`));
+    else {
+      /* `motivo` é o texto do applet, sem o nosso prefixo: é o que o tutor lê. */
+      const motivo = String(mensagem.erro ?? 'erro sem detalhe');
+      pendente.reject(Object.assign(new Error(`página do applet recusou o comando: ${motivo}`), {motivo}));
+    }
     return true;
   }
 
@@ -219,16 +223,11 @@ export function criarQuadroGuardado({applet, loja, chave, aoMudar = () => {}, ag
     aoMudar(nota ? {...atual, note: nota} : atual);
   }
 
-  /** @param {ConstrucaoGuardada} item @returns {Promise<void>} */
-  async function guardar(item) {
-    const lista = await loja.ler(chave());
-    await loja.gravar(chave(), [item, ...lista].slice(0, GGB_LIMITE_GUARDADAS));
-  }
-
-  /** @param {ResumoQuadro} resumo @returns {Promise<'tutor' | 'student'>} */
-  async function guardarESairDoQuadro(resumo) {
+  /** @param {ResumoQuadro} resumo @param {string} dona @returns {Promise<'tutor' | 'student'>} */
+  async function guardarESairDoQuadro(resumo, dona) {
     const origem = origemDaGuardada(assinaturaTutor !== undefined, assinaturaTutor === resumo.objects);
-    await guardar({b64: await applet.capturar(), origin: origem, at: agora()});
+    const item = {b64: await applet.capturar(), origin: origem, at: agora()};
+    await loja.gravar(dona, [item, ...await loja.ler(dona)].slice(0, GGB_LIMITE_GUARDADAS));
     await applet.limpar();
     assinaturaTutor = undefined;
     return origem;
@@ -245,12 +244,14 @@ export function criarQuadroGuardado({applet, loja, chave, aoMudar = () => {}, ag
      * @returns {Promise<{cleared: boolean, origin?: 'tutor' | 'student'}>}
      */
     async antesDeUsar({kind, continua = false}) {
+      /* A chave é a de quando o pedido começou: a matéria pode trocar no meio. */
+      const dona = chave();
       const resumo = await applet.resumo();
       const ehExecucao = kind === 'run';
       const plano = planoDoQuadro(ehExecucao, continua === true, pedidoUsado === pedido, resumo.count === 0);
       if (ehExecucao) pedidoUsado = pedido;
       if (plano !== 'fresh') return {cleared: false};
-      const origem = await guardarESairDoQuadro(resumo);
+      const origem = await guardarESairDoQuadro(resumo, dona);
       await emitir(notaDoQuadro(origem === 'student' ? 'ggb.board.freshStudent' : 'ggb.board.freshTutor'));
       return {cleared: true, origin: origem};
     },
@@ -265,7 +266,8 @@ export function criarQuadroGuardado({applet, loja, chave, aoMudar = () => {}, ag
      * @returns {Promise<{restored: boolean, kept: number, canGoBack: boolean}>}
      */
     async voltar() {
-      const guardadas = await loja.ler(chave());
+      const dona = chave();
+      const guardadas = await loja.ler(dona);
       const resumo = await applet.resumo();
       const plano = planoDeVolta(guardadas.length, resumo.count === 0);
       if (plano === 'none') return {restored: false, ...(await estado())};
@@ -278,7 +280,7 @@ export function criarQuadroGuardado({applet, loja, chave, aoMudar = () => {}, ag
           }, ...resto]
         : resto;
       await applet.carregar(anterior.b64);
-      await loja.gravar(chave(), trocadas);
+      await loja.gravar(dona, trocadas);
       if (anterior.origin === 'tutor') assinaturaTutor = (await applet.resumo()).objects;
       else assinaturaTutor = undefined;
       await emitir(notaDoQuadro('ggb.board.restored'));

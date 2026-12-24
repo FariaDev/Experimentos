@@ -97,7 +97,7 @@ async function montar(capturarVista) {
       configGgb: () => ({offline: true, comando: null}),
       snapshotPersistido: () => '',
       alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => false}),
-      lerGuardadas: async () => [],
+      chaveGuardadas: () => 'curso-b1', lerGuardadas: async () => [],
       gravarGuardadas: async () => {},
       capturarVista,
     });
@@ -184,7 +184,7 @@ test('estados transitórios não substituem os últimos bounds normais', () => {
   assert.match(atual, /let transiente = janela_em_estado_transitorio\(&janela\);/);
   assert.match(atual, /geometria::bounds_para_salvar\(transiente, mini_normais, atuais, espelho\)/);
   assert.match(lib, /if !casca_real_ligada\(\) \|\| janela_em_estado_transitorio\(janela\)/);
-  assert.match(lib, /limites_atuais_da_janela\(&app\)\.or_else\(\|\| geometria::bounds_do_estado\(&anterior\)\)/);
+  assert.match(lib, /limites_atuais_da_janela\(&app\)\.or_else\(\|\| geometria::bounds_do_estado\(anterior\)\)/);
 });
 
 test('fechar em estado transitório restaura os últimos bounds do espelho normal', () => {

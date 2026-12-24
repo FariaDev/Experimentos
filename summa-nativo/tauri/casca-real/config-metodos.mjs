@@ -12,6 +12,7 @@ import {
   resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig, withHiddenCourses,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 
 /** A versão que a tela Sobre e o relatório de problema mostram. */
@@ -79,6 +80,7 @@ export function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  const naVezDaLoja = criarFilaDeLojas();
   /** O `live.courses` fiel: matérias visíveis (config explícito existente +
    *  cofre descoberto − ocultas), snapshot atualizado no boot, Salvar,
    *  promoção da Livre, restauração e adoção — nunca só por ler. @type {any[]} */
@@ -352,6 +354,16 @@ export function criarMetodosConfig(deps) {
     return cursoAtivoConfig(estado)?.path || '';
   }
 
+  /** O `config` do payload de tela. */
+  const configDaTela = (cfg = /** @type {Record<string, any>} */ (configGuardada)) => ({
+    vaultPath: cfg.vaultPath,
+    runtimePath: cfg.runtimePath || deps.dirCasca(),
+    piPath: cfg.piPath, claudePath: cfg.claudePath,
+    xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
+    courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
+    desk: cfg.desk, platform: plataformaConfig(),
+  });
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -402,14 +414,7 @@ export function criarMetodosConfig(deps) {
       preferred,
       bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
       state: estado,
-      config: {
-        vaultPath: cfg.vaultPath,
-        runtimePath: cfg.runtimePath || deps.dirCasca(),
-        piPath: cfg.piPath, claudePath: cfg.claudePath,
-        xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
-        courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
-        desk: cfg.desk, platform: plataforma,
-      },
+      config: configDaTela(cfg),
       engine: 'opencode',
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
@@ -546,6 +551,11 @@ export function criarMetodosConfig(deps) {
   const metodos = {
     getConfig: async () => {
       const dados = await construirDadosIniciais();
+      /* As Configurações mandam de volta a config inteira que leem aqui. Montar o
+         resto demora (lista os PDFs da pasta): vale a config do fim, com a
+         gravação em curso, ou salvar outra coisa a desfaria. */
+      await naVezDaLoja('config.json', async () => {});
+      if (modo === 'config') { dados.config = configDaTela(); dados.visibleCourses = cursosVivos; }
       deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
       return dados;
     },
@@ -555,48 +565,53 @@ export function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      let gravadaConfig;
-      const normalizada = normalizarConfig(recebida, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
-        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      /* `assertIdle(err.idle.settings)` (`boot-ipc-host.mts:128`). */
+      await deps.afirmarRepouso?.();
+      const {efetiva, mudouOpenCode, plataforma} = await naVezDaLoja('config.json', async () => {
+        let gravadaConfig;
+        const normalizada = normalizarConfig(recebida, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+          /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+          aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+        });
+        /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+           recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
+           A lista anterior é `live.courses` (já mesclada com a descoberta): a
+           matéria descoberta que o aluno tira do formulário entra nas ocultas. */
+        const plataforma = plataformaConfig();
+        const visiveisAnteriores = cursosVivos;
+        const comOcultas = withHiddenCourses(
+          visiveisAnteriores,
+          configGuardada?.hiddenCourses || [],
+          normalizada,
+          (area, linha) => registrarLogFiel(area, 'info', linha),
+          configGuardada?.courses || [],
+          plataforma,
+        );
+        const salva = normalizarConfig(comOcultas, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+        });
+        try {
+          gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
+        } catch (erro) {
+          /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+             mensagem da tela continua a mesma (o Rust manda {message, code}). */
+          const mensagem = mensagemDoErroInvoke(erro);
+          const code = String(erro?.code || erro?.name || 'Error');
+          registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+          deps.registrarChamada('saveConfigFalha', mensagem);
+          throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
+        }
+        /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+        registrarLogFiel('config', 'info', 'configurações salvas');
+        const anterior = configGuardada;
+        const efetiva = configGravadaEfetiva(gravadaConfig, salva);
+        const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
+        configGuardada = efetiva;
+        return {efetiva, mudouOpenCode, plataforma};
       });
-      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
-         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
-         A lista anterior é `live.courses` (já mesclada com a descoberta): a
-         matéria descoberta que o aluno tira do formulário entra nas ocultas. */
-      const plataforma = plataformaConfig();
-      const visiveisAnteriores = cursosVivos;
-      const comOcultas = withHiddenCourses(
-        visiveisAnteriores,
-        configGuardada?.hiddenCourses || [],
-        normalizada,
-        (area, linha) => registrarLogFiel(area, 'info', linha),
-        configGuardada?.courses || [],
-        plataforma,
-      );
-      const salva = normalizarConfig(comOcultas, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-      });
-      try {
-        gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
-      } catch (erro) {
-        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
-           mensagem da tela continua a mesma (o Rust manda {message, code}). */
-        const mensagem = mensagemDoErroInvoke(erro);
-        const code = String(erro?.code || erro?.name || 'Error');
-        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
-        deps.registrarChamada('saveConfigFalha', mensagem);
-        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
-      }
-      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
-      registrarLogFiel('config', 'info', 'configurações salvas');
-      const anterior = configGuardada;
-      const efetiva = configGravadaEfetiva(gravadaConfig, salva);
-      const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
-      configGuardada = efetiva;
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
          depois de gravar. */
@@ -668,7 +683,7 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('webSearchPreference', ligado ? 'ligado' : 'desligado');
       await deps.aplicarEstado({webSearch: ligado});
     },
-    bookmarksSave: async (/** @type {any} */ payload) => {
+    bookmarksSave: async (/** @type {any} */ payload) => naVezDaLoja('bookmarks.json', async () => {
       deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
       /** @type {Record<string, any>} */
       let loja = {};
@@ -687,7 +702,7 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('bookmarksSaveFalha', String(erro));
       }
       return lista;
-    },
+    }),
     firstRunDefaults: async () => {
       deps.registrarReal('firstRunDefaults', 'pasta de dados');
       try {
@@ -788,7 +803,7 @@ export function criarMetodosConfig(deps) {
     },
     /* Chaves da mesa trocadas nas Configurações (redesenho nº 22): grava só o
        `desk`, sem parar o tutor nem reler a matéria. O erro sobe para a linha. */
-    saveDesk: async (/** @type {any} */ mudanca) => {
+    saveDesk: async (/** @type {any} */ mudanca) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('saveDesk', Object.keys(mudanca || {}).join(','));
       await carregarConfig();
       if (modo === 'legado') return {...mudanca};
@@ -806,8 +821,8 @@ export function criarMetodosConfig(deps) {
       configGuardada = configGravadaEfetiva(gravada, normalizada);
       if (typeof deps.aoSalvarMesa === 'function') await deps.aoSalvarMesa();
       return configGuardada.desk;
-    },
-    setCalculatorVisible: async (/** @type {any} */ visivel) => {
+    }),
+    setCalculatorVisible: async (/** @type {any} */ visivel) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
       await carregarConfig();
       if (modo === 'legado') return;
@@ -824,7 +839,7 @@ export function criarMetodosConfig(deps) {
         return;
       }
       configGuardada = configGravadaEfetiva(gravada, normalizada);
-    },
+    }),
     badge: async (/** @type {any} */ total) => {
       deps.registrarReal('badge', String(total));
       try {
@@ -921,7 +936,7 @@ export function criarMetodosConfig(deps) {
      `err.course.importExists` antes de qualquer gravação; depois de gravar com
      sucesso, entra no config e `cursos = mergeCourses(config, appendLog)`.
      Falha ao gravar sobe e não troca `configGuardada` nem `cursosVivos`. */
-  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+  const adotarCursoImportado = (/** @type {any} */ curso) => naVezDaLoja('config.json', async () => {
     await verificarCursoImportado(curso);
     if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
@@ -932,10 +947,12 @@ export function criarMetodosConfig(deps) {
     await atualizarVaultExiste();
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
-  };
+  });
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
+    /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */
+    naVezDaConfig: (acao) => naVezDaLoja('config.json', acao),
   };
 }

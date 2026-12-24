@@ -18,6 +18,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 let sequenciaBoot = 0;
 const LIVRO_ID = 'a'.repeat(64);
@@ -281,10 +282,10 @@ test('Revisao: host chamado antes de __summaB7 não perde nucleoRevisao e propõ
     await globalThis.window.desk.settings({}).catch(() => null);
     assert.ok((ambiente.ouvintesTauri.get('casca-mesa-pedido') || []).length > 0, 'escuta casca-mesa-pedido registrada');
 
-    ambiente.dispararTauri('casca-mesa-pedido', {
+    ambiente.dispararTauri('casca-mesa-pedido', await daTela(globalThis.window.desk, {
       id: 'pedido-revisao-corrida', kind: 'review-proposal',
       question, attempt: '', difficulty: '',
-    });
+    }));
     await esperar(() => propostas.length === 1, 'diálogo de revisão aberto');
     const carga = propostas[0];
     assert.equal(carga.question, question, 'nucleoRevisao.fitQuestion aplicou a proposta');

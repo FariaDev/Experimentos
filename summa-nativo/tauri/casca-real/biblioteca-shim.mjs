@@ -17,6 +17,8 @@
    `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
    chamador: gravar falhou, nada de toast de sucesso fingido. */
 
+import {criarFilaDeLojas} from './fila-lojas.mjs';
+
 const ARQUIVO_ROTULOS = 'chat-library.json';
 const MAX_BYTES_ROTULOS = 2 * 1024 * 1024;
 const MAX_ITENS_ROTULOS = 10000;
@@ -269,6 +271,7 @@ function criarBiblioteca(deps) {
     throw new Error(tt.sessaoSumiu);
   }
 
+  const naVezDaLoja = criarFilaDeLojas();
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
 
   return {
@@ -299,21 +302,23 @@ function criarBiblioteca(deps) {
       if (!objetoSimples(bruto.patch)) throw new Error(tt.alteracaoInvalida);
       const alvo = await resolver(bruto.id);
       validarPatchBiblioteca(bruto.patch, tt);
-      const loja = await lerLoja();
-      const guardado = registroDeRotulos(loja, alvo);
-      if (!guardado && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
-        throw new Error(tt.limiteRotulos);
-      }
       const patch = /** @type {Record<string, any>} */ (bruto.patch);
-      delete loja.items[alvo.keyCompleta];
-      loja.items[alvo.key] = {...rotulosDe(guardado), ...patch};
-      loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
-      loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
-      const texto = JSON.stringify(loja);
-      if (bytesUtf8Biblioteca(texto) > MAX_BYTES_ROTULOS) throw new Error(tt.limiteTamanho);
-      /* A escrita é o ponto de verdade: falhou, o erro sobe e o toast de
-         "salvo" do renderer nunca aparece sobre um `undefined`. */
-      await deps.gravarTextoRotulos(`${texto}\n`);
+      await naVezDaLoja(ARQUIVO_ROTULOS, async () => {
+        const loja = await lerLoja();
+        const guardado = registroDeRotulos(loja, alvo);
+        if (!guardado && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
+          throw new Error(tt.limiteRotulos);
+        }
+        delete loja.items[alvo.keyCompleta];
+        loja.items[alvo.key] = {...rotulosDe(guardado), ...patch};
+        loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
+        loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
+        const texto = JSON.stringify(loja);
+        if (bytesUtf8Biblioteca(texto) > MAX_BYTES_ROTULOS) throw new Error(tt.limiteTamanho);
+        /* A escrita é o ponto de verdade: falhou, o erro sobe e o toast de
+           "salvo" do renderer nunca aparece sobre um `undefined`. */
+        await deps.gravarTextoRotulos(`${texto}\n`);
+      });
       deps.registrarReal?.('libraryChatUpdate', `${alvo.id} campos=${Object.keys(patch).join(',')}`);
       return (await linhas()).find((linha) => linha.id === alvo.id);
     },

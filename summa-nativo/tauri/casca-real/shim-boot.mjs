@@ -18,7 +18,7 @@ import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
-import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit, plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
@@ -31,6 +31,7 @@ import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogo
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, criarRecuperacaoModelo, erroDeTransporteTutor, redigirDetalheDoErro, textoLogTutorPtBr, CATALOGO_DO_LOG} from './tutor-falhas.mjs';
 import {criarRelato} from './relato-shim.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
+import {criarTutorMateria} from './tutor-materia.mjs';
 import {criarConversasLivro} from './livro-conversa.mjs';
 import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -51,7 +52,7 @@ import {criarConjuntoXopp} from './xopp-shim.mjs';
    `sanitizeState`/`sanitizeCourseState` fiel (`desk-state-sanitize.cjs:86`). */
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
-import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
+import {CHAVE_GGB_ANTIGA, criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
@@ -463,7 +464,9 @@ async function gravarEstadoDaMesa(persistirGgb = true) {
     const livre = estado.free;
     const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
     const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    avisarPreferenciasALateral();
+    return resposta;
   } catch (erro) {
     /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
     registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
@@ -483,6 +486,16 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
   }
 }
 
+/** Um campo solto do estado (idioma, lugar da janela lateral). Durante uma
+ *  mutação da mesa a gravação espera o fim dela, como o `persist()` fiel
+ *  (`course-state-host.cjs:83`): no meio de uma restauração, o estado em
+ *  memória ainda é o de antes e cobriria o que acabou de voltar do backup.
+ *  @param {string} origem @param {boolean} [persistirGgb] */
+async function gravarMudancaAvulsa(origem, persistirGgb = true) {
+  if (livreSessoes.mutacaoAtiva()) { persistirAdiadoLivre = true; return; }
+  await gravarEstadoComAviso(origem, persistirGgb);
+}
+
 /* Escuta de eventos pela API oficial do Tauri (B.9, destino da DECISÃO
    B.3 nº 3): com `withGlobalTauri` ligado, `__TAURI__.event.listen` é a
    porta pública já autorizada pela capability (core:event:allow-listen).
@@ -490,7 +503,7 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
 /**
  * @param {string} canal nome do evento Tauri
  * @param {(carga: any) => void} tratar chamado com o payload do evento
- * @returns {boolean} true quando a escuta foi registrada
+ * @returns {false | Promise<void>} a promessa resolve com a escuta de pé
  */
 function escutarEventoTauri(canal, tratar) {
   const api = /** @type {any} */ (globalThis).__TAURI__?.event;
@@ -498,10 +511,9 @@ function escutarEventoTauri(canal, tratar) {
     registrarChamada('escutaEvento', `STUB sem __TAURI__.event.listen: canal ${canal} nomeado até o boot no Tauri`);
     return false;
   }
-  void api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).catch(
+  return api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).then(() => {}).catch(
     (/** @type {unknown} */ erro) => registrarChamada('escutaEvento', `falha ao escutar ${canal}: ${erro}`),
   );
-  return true;
 }
 
 /* Rótulos do menu nativo nos dois idiomas do catálogo fiel (menu.*): o
@@ -795,7 +807,7 @@ let estadoEmMemoria = estadoSintetico();
    `conversations/opencode-<uuid>.json` + `session`/`courseStates` do estado
    (equivalente ao `desk.json`), como a fiel 1.5.3. */
 const sessoes = criarLojaDeSessoes({
-  invoke,
+  invoke, soLeitura: chamadoraEhLateral,
   dirCasca: () => String(configCasca?.dir || ''),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
@@ -871,6 +883,7 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
+    if (sessaoAnterior !== descritor.id) tradutorTutor.deixarConversa();
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
     if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
@@ -1095,14 +1108,26 @@ const transporteTutor = criarTransporteTutor({
   aoPedidoMesa: (pedido) => {
     if (!chamadoraEhLateral) { arbitroDeFerramentas.receber(pedido); return; }
     void ferramentaNaLateralSolta(pedido, {
-      pedir: pedirAPrincipal, turnoVivo: () => !!lateral?.turnoLateralVivo(), executar: aoPedidoMesa, registrarChamada,
+      pedir: pedirAPrincipal, minha: ({conversa}) => !!lateral?.temConversa(conversa), executar: aoPedidoMesa, registrarChamada,
     });
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
-  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
+    || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
   aoSseFim: () => { lateral?.fecharSse(); conversasLivro?.fecharSse(); },
+  aoEscutar: () => lateral?.ouvindoSse(),
 });
+
+/** O leitor da fiel só ouve a sessão dele (`opencode-events.cjs:64-65`); aqui
+ *  o tradutor é um só, então a resposta que segue numa conversa que saiu da
+ *  tela (envio incerto) não pode entrar na que está aberta.
+ *  @param {any} quadro */
+function quadroDeOutraConversa(quadro) {
+  const dona = String(quadro?.data?.sessionID || quadro?.data?.sessionId || quadro?.data?.session?.id || '');
+  const aberta = String(sessaoAtualVar.nativeSessionId || '');
+  return Boolean(dona && aberta && dona !== aberta);
+}
 
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
@@ -1363,16 +1388,14 @@ let connectNormalTutor = null;
 let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
- *  Conferir, busca e matéria; o perfil é resolvido no Rust por
- *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+ *  Conferir, busca e matéria; o Rust acha o contrato pelo id da matéria
+ *  (`casca_tutor_perfil`, o `studyProfile()` de `tutor-engine-host.cjs:221`). */
 function fatosDasInstrucoesTutor() {
   return {
     tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
     writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
     webSearch: estadoEmMemoria?.webSearch === true,
-    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-    courseDir: '',
-    vaultPath: '',
+    courseId: String(cursoAtualB7().id || 'curso-b1'),
   };
 }
 
@@ -1426,6 +1449,8 @@ const depsLateral = {
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   contextoDaPrincipal: chamadoraEhLateral ? () => pedirAPrincipal('contexto') : undefined,
+  /* Já escutando: o que chegar depois da resposta da principal não se perde. */
+  turnoDaPrincipal: chamadoraEhLateral ? async () => { await transporteTutor.escutar(); return pedirAPrincipal('turno'); } : undefined,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
@@ -1450,7 +1475,6 @@ const depsLateral = {
   idiomaTutor: () => idiomaTutorAtual(),
   instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
-  tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
   /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
@@ -1738,7 +1762,7 @@ async function metaTutor(modelos) {
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
-const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
+const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
   registrarLogFiel,
   disparar: dispararOuvintes,
@@ -1749,7 +1773,18 @@ const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
   agora: () => relogioProvaMs ?? Date.now(),
-  lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
+  /* Uma lista por matéria e, na Livre, por sessão (`boot-host.mts:220`). */
+  chaveGuardadas: () => {
+    const {id} = cursoAtualB7();
+    return id === ID_LIVRE ? `free-${estadoEmMemoria.free?.activeId || ''}` : id;
+  },
+  /* A lista antiga era de todas as matérias e não diz de qual veio cada uma:
+     quem ainda não tem a sua lê a antiga, que fica no disco como está. */
+  lerGuardadas: async (chave) => {
+    const itens = await invoke('casca_ggb_guardados_ler', {chave});
+    if (itens?.length || metodosConfig.cursosAtuais().some((/** @type {any} */ curso) => curso.id === CHAVE_GGB_ANTIGA)) return itens;
+    return invoke('casca_ggb_guardados_ler', {chave: CHAVE_GGB_ANTIGA});
+  },
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
   // A vista inteira do applet (o `capturePage` fiel): recorte da
   // própria janela no retângulo do iframe, pelo Rust.
@@ -2083,7 +2118,7 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
 async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
   await persistirGgbDaMateriaAtual();
   estadoEmMemoria = {...estadoEmMemoria, ...patch};
-  await gravarEstadoComAviso('aplicarPatchEstado', false);
+  await gravarMudancaAvulsa('aplicarPatchEstado', false);
 }
 
 /** O aviso da config ilegível no payload do `init` (`boot-ipc-host.mts:80`):
@@ -2268,7 +2303,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   }),
   resolverCursoSalvar: async () => {
     await metodosConfig.carregarConfig().catch(() => null);
-    const id = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '');
+    /* Antes da primeira troca de matéria o `activeCourseId` ainda é o sintético:
+       vale a matéria que está na tela. */
+    const {id} = cursoAtualB7();
     if (!id || id === ID_LIVRE) return null;
     /* `free-host.cjs:84`: `courses().find(c=>c.id===courseId())` sobre o
        `live.courses` mesclado (inclui a matéria descoberta no cofre). */
@@ -2406,6 +2443,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
     estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
+  naVezDaConfig: (/** @type {() => Promise<any>} */ acao) => metodosConfig.naVezDaConfig(acao),
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {token}),
   listarDiarios: () => invoke('casca_livre_diarios_listar'),
   adotarPromocao: async (/** @type {any} */ alvo) => {
@@ -2431,7 +2469,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
       activeFreePdf: null,
       courseStates,
     };
-    await ggbCache.persist(idPromovido, salvo.ggbBase64);
+    await ggbCache.persist(idPromovido, ggbPromovido);
     resetarGgbRestored();
     await persistirMesa();
   },
@@ -2786,7 +2824,13 @@ async function aplicarHidratacaoLivre(registro) {
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
-  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
+     hidratação de sessão Livre reseta o quadro como `applyCourse`. Junto do
+     estado novo, sem espera entre os dois (o host é síncrono): um comando do
+     tutor no meio guardaria nesta sessão o desenho da anterior. */
+  resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
   const materiais = await materiaisLivresDisponiveis(registro.materials);
   const chave = `free:${registro.id}`;
   const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
@@ -2801,9 +2845,6 @@ async function aplicarHidratacaoLivre(registro) {
     pdfs,
     quadro: {...(estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {}), [chave]: quadro},
   };
-  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
-     hidratação de sessão Livre reseta o quadro como `applyCourse`. */
-  resetarGgbRestored();
 }
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
@@ -2884,13 +2925,12 @@ async function aplicarCursoDeMateriaFiel(id) {
   const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
-  estadoEmMemoria = {
-    ...estadoEmMemoria,
-    courseId: id,
-    activeCourseId: id,
-    study: await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {}),
-  };
+  estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
+  /* Sem espera entre o estado novo e o aviso ao quadro, como no host: um comando
+     do tutor no meio guardaria nesta matéria o desenho da anterior. */
   resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
 }
 
 /**
@@ -2906,6 +2946,10 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
   const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
   const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
   const estacionar = motivoExplicito === '';
+  /* `assertIdle(err.idle.switchCourse)` (`boot-ipc-host.mts:92`): o tradutor
+     principal é um só e carimba a conversa da vez; trocar com resposta em
+     curso a mostraria e gravaria na conversa errada. */
+  await afirmarRepousoPara('err.idle.switchCourse');
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -2951,6 +2995,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  afirmarRepouso: () => afirmarRepousoPara('err.idle.settings'),
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo || 'configuração salva', opcoes),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -3360,6 +3405,65 @@ function obterEstudoB7() {
   return estudoB7;
 }
 
+/** As leituras do tutor na matéria da conversa que chamou (`tutor-materia.mjs`). */
+function obterTutorMateria() {
+  const naTela = () => {
+    const curso = cursoAtualB7();
+    return {id: String(curso.id || ''), name: String(curso.name || ''), path: String(curso.pastaCurso || '')};
+  };
+  const {nucleos} = nucleosB7();
+  const nucleo = nucleos?.studysearch || {};
+  const estudoDaVez = obterEstudoB7();
+  return criarTutorMateria({
+    lerDescritor: (uuid) => lerConversaNativa(invoke, uuid),
+    lerLaterais: () => lerDescritoresLateraisBusca(invoke),
+    conversaNaTela: () => String(sessaoAtualVar.id || ''),
+    cursoNaTela: naTela,
+    cursos: () => metodosConfig.cursosAtuais(),
+    donoDoLegado: () => String(estadoEmMemoria.cursoDonoDoEstudoLegado || ''),
+    sessoesLivres: () => livreSessoes.listar(),
+    biblioteca: async (curso, atual) => (atual
+      ? await bibliotecaDoCurso(cursoAtualB7()) : await metodosConfig.bibliotecaCursoConfig(curso.path)).library,
+    materiaisLivres: materiaisLivresDisponiveis,
+    avulsos: () => concessoesLeitor.avulsos(),
+    caminhoReal: caminhoRealExecutor,
+    buscar: (opcoes) => estudoDaVez.studySearch(opcoes),
+    limitesBusca: () => ({
+      minimo: Number(nucleo.minQueryChars?.() ?? 2), maximo: Number(nucleo.maxQueryChars?.() ?? 80),
+      resultados: Number(nucleo.maxLimit?.() ?? 50),
+    }),
+    caderno: (curso) => estudoDaVez.cadernoDaMateria(curso),
+    idioma: idiomaTutorAtual,
+    caminhoDaConversa: caminhoDaConversaGuardada,
+  });
+}
+
+/** O caminho com que a conversa aparece nas listas: é ele a chave dos cartões e dos quadros dela.
+ * @param {string} uuid @returns {string} */
+function caminhoDaConversaGuardada(uuid) {
+  const materias = Object.values(estadoEmMemoria.courseStates || {}).map(sessaoDoEstadoCurso);
+  const conhecidos = [
+    estadoEmMemoria.session, ...livreSessoes.listar().map((/** @type {any} */ registro) => registro?.nativePath),
+    ...materias.flatMap((materia) => [materia.session, ...materia.sessions.map((/** @type {any} */ sessao) => sessao.path)]),
+  ];
+  return conhecidos.find((caminho) => uuidDoCaminhoConversa(caminho) === uuid)
+    || caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid);
+}
+
+/** A chave dos cartões e quadros da conversa na tela (a legada tem a dela). @returns {string} */
+const conversaNaTelaB7 = () => (escopoLegadoVar ? escopoLegadoVar.token : sessaoB7());
+
+/**
+ * Foi a conversa que está na tela que pediu? O id vem do Rust (`SUMMA_CONVERSA`);
+ * sem ele, não. A legada só de leitura cobre a principal sem trocar a sessão.
+ * @param {any} pedido @returns {boolean}
+ * @example pedidoDaConversaNaTela({conversa: 'e7972879-610a-4ddf-b122-45dc3520cd4d'})
+ */
+function pedidoDaConversaNaTela(pedido) {
+  return !!pedido?.conversa && pedido.conversa === sessaoAtualVar.id
+    && (!escopoLegadoVar || escopoLegadoVar.sessao === sessaoAtualVar.path);
+}
+
 function obterLivrosB7() {
   const pronto = nucleosB7Prontos();
   if (livrosB7 && (livrosB7Pronto || !pronto)) return livrosB7;
@@ -3488,7 +3592,7 @@ function obterHostRevisao() {
     escopoAtual: escopoRevisaoAtual,
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
-    livre: () => ehSessaoLivre(),
+    livre: ({cursoId}) => cursoId === ID_LIVRE || ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
     /* B16 fechado: as falas vêm da loja em memória (`studentTurns` fiel,
@@ -3655,23 +3759,30 @@ async function executarPedidoMesa(pedido) {
     return {png};
   }
   const cartao = obterCartaoB7();
-  const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
+  /* Antes de qualquer espera: o aluno pode trocar de conversa no meio, e o que
+     conta é a conversa que pediu, não a que estiver na tela depois. */
+  const naTela = pedidoDaConversaNaTela(pedido);
+  const chaveNaTela = conversaNaTelaB7();
+  const escopoNaTela = naTela ? await cartao.capturarEscopoAtividade() : null;
+  const chaveDaConversa = async () => (naTela ? chaveNaTela : (await obterTutorMateria().lugar(pedido.conversa)).principal);
+  const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, conversa: _conversaPedido, ...plano} = pedido;
   const specPlano = () => pedido.spec || plano;
-  if (pedido.kind === 'card') {
-    if (pedido.cardKind === 'note') {
-      const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
-      return {shown: true, id: nota?.id || '', titulo: pedido.titulo || ''};
-    }
+  if (pedido.kind === 'card' && pedido.cardKind !== 'note') {
+    /* `cards.show` fiel (`card-host.cjs:42`): o cartão fica na conversa que
+       pediu e espera nela se o aluno estiver em outra. */
     const args = pedido.args && typeof pedido.args === 'object' ? pedido.args : plano;
-    /* B.11 fatia 5: cartão de um turno vivo do lateral nasce na sessão dele. */
-    const deLateral = lateral?.turnoLateralVivo();
-    const criado = deLateral
-      ? await lateral.mostrarCartaoNoTurno({kind: pedido.cardKind || 'quiz', args})
-      : await cartao.mostrarCartao({kind: pedido.cardKind || 'quiz', args});
-    return {shown: true, id: criado?.id || ''};
+    const bruto = {kind: pedido.cardKind || 'quiz', args};
+    const lugar = naTela ? {principal: chaveNaTela, lateral: null} : await obterTutorMateria().lugar(pedido.conversa);
+    const criado = lugar.lateral
+      ? await lateral.mostrarCartaoDe(lugar.lateral, bruto) : await cartao.mostrarCartao(bruto, lugar.principal);
+    if (!criado) throw obterTutorMateria().erro('err.sidechat.wrongSession');
+    return {shown: true, id: criado.id || ''};
   }
-  if (pedido.kind === 'note-suggest') {
-    const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo, conteudo: pedido.conteudo});
+  if (pedido.kind === 'note-suggest' || pedido.kind === 'card') {
+    /* `suggestNoteFromGrant` fiel (`card-host.cjs:52`): "Guardar" grava na matéria aberta. */
+    if (!naTela) throw obterTutorMateria().erro('err.note.sessionChanged');
+    const nota = await cartao.mostrarCartaoNota({titulo: plano.titulo || plano.args?.titulo, conteudo: plano.conteudo || plano.args?.conteudo}, chaveNaTela);
+    if (pedido.kind === 'card') return {shown: true, id: nota?.id || '', titulo: plano.titulo || ''};
     return {suggested: true, id: nota?.id || '', title: pedido.titulo || ''};
   }
   if (pedido.kind === 'activity-preview') {
@@ -3679,6 +3790,7 @@ async function executarPedidoMesa(pedido) {
        é da impressora escondida, fora do medidor — como a `capturePage` da
        janela oculta fiel. Sem impressão, o erro sobe (nunca o texto calado
        sem imagem que a 1.5.3 só devolve quando não tem print). */
+    const conversaDaPrevia = await chaveDaConversa();
     const temaPrevia = pedido.theme === 'escuro' || pedido.theme === 'dark' ? 'dark' : pedido.theme === 'claro' || pedido.theme === 'light' ? 'light' : undefined;
     /* B5: a largura útil do pedido (`cleanWidth` fiel: 240–1.600, senão a
        coluna de 360) vale para medir E imprimir — antes media a 760 px
@@ -3704,8 +3816,7 @@ async function executarPedidoMesa(pedido) {
     const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
     /* `activity-preview.cjs:268`: a prévia guarda o rascunho no escopo da
        conversa (TTL 30 min, teto 32; `activity-preview-drafts.cjs:22-23,103-105`). */
-    const escopoPrevia = previaId ? await cartao.capturarEscopoAtividade() : null;
-    if (previaId && escopoPrevia) cartao.registrarPreviaMedida(escopoPrevia, previaId, specMedido);
+    if (previaId && conversaDaPrevia) cartao.registrarPreviaMedida({conversationId: conversaDaPrevia}, previaId, specMedido);
     const resultado = {
       previewed: true, previaId, width: larguraPrevia,
       theme: temaTexto, capturedHeight: alturaPrevia,
@@ -3713,13 +3824,13 @@ async function executarPedidoMesa(pedido) {
       /* C3: o screenshot carrega o tamanho, como o do host fiel. */
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (previaId && escopoPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
+    if (previaId && conversaDaPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
         /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
            rascunho no id sintético `previa:<previaId>` (`:161`); sem rascunho
            (vencido/outra conversa) devolve o resultado sem publicar. */
         const publicado = await cartao.publicarResultadoPreviaAtividade({
-          scopeRef: escopoPrevia.scopeRef, previaId,
+          scopeRef: escopoNaTela?.scopeRef, conversationId: conversaDaPrevia, previaId,
         });
         /* `publishPreviewResult` fiel (`desk/activity-host.cjs:160-162`):
            `{id, version, title, ...(view?), ...(revision?)}`. */
@@ -3743,7 +3854,7 @@ async function executarPedidoMesa(pedido) {
        segue para o conflito fiel (`:146-150`). */
     const spec = previaIdPedido ? (pedido.spec || plano) : specPlano();
     if (!spec || (!spec.html && !spec.js && !previaIdPedido)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
-    const escopo = await cartao.capturarEscopoAtividade();
+    if (!escopoNaTela) throw cartao.erroForaDaTela();
     const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
       ? plano.toolCallId
       : (typeof spec?.toolCallId === 'string' ? spec.toolCallId : '');
@@ -3754,7 +3865,7 @@ async function executarPedidoMesa(pedido) {
       ...(previaIdPedido ? {previaId: previaIdPedido} : {}),
     };
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
+      scopeRef: escopoNaTela.scopeRef, conversationId: chaveNaTela, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -3771,11 +3882,11 @@ async function executarPedidoMesa(pedido) {
        por `pecaId` vira `activityId` no spec (`activity-piece.cjs:16-26`). */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    const escopo = await cartao.capturarEscopoAtividade();
+    if (!escopoNaTela) throw cartao.erroForaDaTela();
     const toolCallId = await identificarChamadaAtividade('peca', pedido, payload.toolCallId, payload.paramsHash);
     const specPublicacao = payload.activityId ? {...payload.spec, activityId: payload.activityId} : payload.spec;
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
+      scopeRef: escopoNaTela.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -3786,7 +3897,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'piece-inspect') {
     /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
-       valida o pedido; por id lê a peça publicada na loja da conversa
+       valida o pedido; por id lê a peça publicada na loja da conversa que pediu
        (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
        `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
        declaradas pela peça antes de rodar o roteiro. A inspeção roda com
@@ -3797,11 +3908,12 @@ async function executarPedidoMesa(pedido) {
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const conversaDaPeca = await chaveDaConversa();
+      if (!conversaDaPeca) throw erroPecaIdAusente(montado.pecaId);
+      const itens = await cartao.lojaAtividades.listar(conversaDaPeca);
       const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
       if (!achado) throw erroPecaIdAusente(montado.pecaId);
-      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
+      const lido = await cartao.lojaAtividades.ler(conversaDaPeca, achado.id, achado.version);
       definicao = lido?.spec?.peca;
       if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
@@ -3899,7 +4011,7 @@ async function executarPedidoMesa(pedido) {
       return await obterHostRevisao().propor({
         question: plano.question, attempt: plano.attempt,
         difficulty: plano.difficulty, errorKind: plano.errorKind,
-      }, {signal: controlador.signal});
+      }, {signal: controlador.signal, foraDaTela: !naTela});
     } finally {
       controladoresRevisao.delete(String(pedido.id));
     }
@@ -3907,9 +4019,12 @@ async function executarPedidoMesa(pedido) {
   if (pedido.kind === 'pdf-page') {
     /* S1-B: o host deriva biblioteca e exatos (avulsos + chatpdf da sessão);
        o renderer só envia caminho e sessão corrente. */
-    const resolvido = await invoke('casca_pdf_resolver', {
-      caminho: String(plano.path || ''),
-      sessao: sessaoB7(),
+    const resolver = () => invoke('casca_pdf_resolver', {caminho: String(plano.path || ''), sessao: sessaoB7()});
+    const resolvido = await resolver().catch(async (/** @type {unknown} */ recusa) => {
+      /* Com outra matéria na tela, a biblioteca da conversa pode ainda não ter
+         sido varrida nesta abertura do app: a varredura do Rust a autoriza. */
+      try { await obterTutorMateria().listar(pedido); } catch { throw recusa; }
+      return resolver();
     });
     statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
@@ -3919,47 +4034,15 @@ async function executarPedidoMesa(pedido) {
     });
     return {read: true, ...lido};
   }
-  if (pedido.kind === 'material-search') {
-    const estudo = obterEstudoB7();
-    const achado = await estudo.metodos.studySearch({query: pedido.consulta || '', limit: Number(pedido.limite) || 5});
-    const hits = (achado?.hits || []).map((/** @type {any} */ hit) => ({
-      path: hit.path || hit.rel || hit.titulo || '', name: hit.title || hit.titulo || '',
-      page: Number(hit.page) || 1, snippet: hit.snippet || hit.texto || '',
-    }));
-    return {searched: true, query: pedido.consulta || '', hits, truncated: hits.length >= (Number(pedido.limite) || 5), indexing: false};
-  }
-  if (pedido.kind === 'materials-list') {
-    const livros = obterLivrosB7();
-    const ids = await invoke('casca_livros_listar');
-    const materials = [];
-    for (const id of ids) {
-      const bruto = await livros.lerIndiceBruto(id);
-      materials.push({name: bruto.titulo || `livro:${id}`, path: `livro:${id}`});
-    }
-    return {listed: true, materials, truncated: false};
-  }
-  if (pedido.kind === 'progress-view') {
-    const estudo = obterEstudoB7();
-    const itens = await estudo.lerItensReview('curso-b1');
-    let vencidos = itens.length;
-    try {
-      const hoje = await estudo.metodos.studyReviewToday();
-      if (Array.isArray(hoje?.items)) vencidos = hoje.items.length;
-      else if (Array.isArray(hoje)) vencidos = hoje.length;
-    } catch { /* mantém a contagem simples */ }
-    return {
-      progress: true, due: vencidos, active: itens.length, inactive: 0,
-      items: itens.slice(0, 5).map((/** @type {any} */ item) => ({
-        question: item.question || '', name: item.ref?.name || '', page: Number(item.ref?.page) || 1,
-      })),
-    };
-  }
+  if (pedido.kind === 'material-search') return obterTutorMateria().buscar(pedido);
+  if (pedido.kind === 'materials-list') return obterTutorMateria().listar(pedido);
+  if (pedido.kind === 'progress-view') return obterTutorMateria().progresso(pedido);
   if (pedido.kind === 'notebook-page') {
     /* DECISÃO B.11 nº 10 (fatia 12): parser do `.xopp` + lista branca do
        fundo em caderno-shim; gzip/stat/exportação nos comandos Rust. A
        lista conhecida é a mesma do `mtimeXopp` (autorizados na UI). */
     const lido = await lerPaginaCaderno(
-      {caminho: plano.path, pagina: plano.page},
+      {caminho: plano.caminho, pagina: plano.pagina},
       await montarDepsCaderno(),
     );
     return {read: true, ...lido};
@@ -3982,6 +4065,7 @@ async function executarPedidoMesa(pedido) {
        `prepareTutorMaterial` fiel (`boot-host.mts:391`): valida o pedido,
        confere com `checkMaterial`, cria o rascunho no workspace Livre ou na
        matéria e emite `onTutorMaterial` (`tutor-material`). */
+    if (!naTela) throw new Error(textoMaterialTutorEm(idiomaTutorAtual(), 'sessionChanged'));
     const controlador = new AbortController();
     controladoresPdf.set(String(pedido.id), controlador);
     try {
@@ -4461,9 +4545,7 @@ function obterCartaoB7() {
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
-    sessaoAtual: () => (escopoLegadoVar
-      ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
-      : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
+    sessaoAtual: () => ({sessionId: conversaNaTelaB7(), conversationId: conversaNaTelaB7()}),
     cursoAtual: () => {
       const curso = cursoAtualB7();
       return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
@@ -5312,7 +5394,10 @@ const deskReal = {
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
     estadoEmMemoria = {...estadoEmMemoria, ...camposSanados};
     /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    const study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* Só depois da espera se sabe qual é o objeto do estado: outra gravação o
+       troca, e o estudo ficava no que saiu. Mesa trocada no meio não o recebe. */
+    if (estadoEmMemoria.courseId === antesDoSave.courseId && estadoEmMemoria.session === antesDoSave.session) estadoEmMemoria.study = study;
     /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
     const selecaoQuadro = estado?.quadroPiece;
     const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;
@@ -5487,7 +5572,9 @@ const deskReal = {
     registrarReal('readNotebookPage', `${caminho} p.${pagina}`);
     return {image: typeof lido.image === 'string' ? lido.image : ''};
   },
-  tutorContract: async () => [],
+  /* O painel Contexto mostra o que o tutor recebe, com a origem de cada arquivo
+     (`boot-ipc-host.mts:87`). */
+  tutorContract: () => invoke('casca_tutor_perfil', {courseId: String(cursoAtualB7().id || '')}),
   /* B.11 (B9#3): palpite síncrono do modo da barra própria; o Rust
      confirma com `casca_barra_modo` e o shim corrige se errou. */
   titleBarMode: palpiteModoBarra(globalThis.navigator?.platform || ''),
@@ -5510,7 +5597,7 @@ const deskReal = {
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
-    aoPararPonte: () => invalidarEscopoAtividade(true),
+    aoPararPonte: () => { invalidarEscopoAtividade(true); hostRevisao?.cancelarTudo('session'); },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5536,6 +5623,18 @@ const deskReal = {
       lojaTurnosAluno.lembrar(conversaId, texto, {revisaoPossivel: revisavel});
     },
     cursoDoPrompt: () => cursoAtualB7().id,
+    /* Os fatos do `[Contexto da Mesa]` (`tutor-prompt-host.cjs:85-103`), da mesma
+       fonte do chat lateral; caderno que a Mesa não autorizou não vai. */
+    estudoDaConversa: () => {
+      const estudo = estudoDoDom();
+      return {
+        idioma: idiomaTutorAtual(), course: String(depsLateral.nomeCurso()),
+        exercise: String(estudo.title || ''), draft: conjuntoXopp.tem(estudo.xopp) ? String(estudo.xopp) : '',
+        desligado: depsLateral.estudoDesligado(),
+      };
+    },
+    xoppPermitido: (caminho) => conjuntoXopp.tem(caminho),
+    blocoDeMencoes: (/** @type {unknown} */ mencoes) => nucleosB7().ajudantes.blocoDeMencoes(mencoes, idiomaTutorAtual()),
     registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
     capasDeSessao: (descritor) => {
@@ -5554,6 +5653,8 @@ const deskReal = {
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
     iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
+    /* `ggb.newRequest()` (`tutor-prompt-host.cjs:165`): cada envio começa com o quadro vazio. */
+    novoPedidoAoQuadro: () => quadroGuardadoGgb.novoPedido(),
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
@@ -5759,7 +5860,7 @@ const deskReal = {
     const valor = ligado === true;
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
     if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
-    else await gravarEstadoComAviso('sidechatAlwaysOnTop');
+    else await gravarMudancaAvulsa('sidechatAlwaysOnTop');
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -5815,6 +5916,9 @@ async function afirmarRepousoTutor(/** @type {string} */ texto) {
   if (ocupado) throw Error(texto);
 }
 
+/** @param {string} chave texto do catálogo, no idioma da tela */
+const afirmarRepousoPara = (chave) => afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), chave));
+
 /* O `live.courses` fiel para a checagem de matéria configurada: as matérias
    da config mais a sintética que o `switch-course` do porte aceita. */
 async function cursosConhecidosNavegacao() {
@@ -5836,6 +5940,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    /* Fiel `session-library-host.cjs:105`, antes de suspender ou limpar nada. */
+    await afirmarRepousoPara('err.idle.newSession');
     if (estadoEmMemoria.courseId !== ID_LIVRE) return newSessionAntes19(opcoes);
     const pedido = opcoes && typeof opcoes === 'object' ? opcoes : {};
     if (pedido.engine != null && pedido.engine !== 'opencode') {
@@ -5863,6 +5969,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
          conversa livre não abre pela mesa de matéria, e vice-versa o
          embrulho abaixo já recusa caminho fora da loja livre. */
       if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      /* Fiel `session-library-host.cjs:83-86`: reabrir a atual não troca nada. */
+      if (arquivo !== sessaoAtualVar.path) await afirmarRepousoPara('err.idle.switchSession');
       return openSessionAntes19(arquivo);
     }
     const registroToken = livreSessoes.registrarPorToken(arquivo);
@@ -5881,7 +5989,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
     /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
        depois do atalho e antes de trocar a sessão Livre. */
-    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    await afirmarRepousoPara('err.idle.switchSession');
     /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
@@ -6322,10 +6430,52 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   }
 }
 
+/**
+ * O rascunho e o exercício da conversa que abriu na matéria (`chatState.restore`,
+ * `src/study-data/chat-state.cjs`); os PDFs ficam os da tela, porque o renderer
+ * não os recarrega nessa troca. A conversa legada só de leitura não é a corrente
+ * do estado e passa intacta.
+ * @param {Record<string, any>} dados a carga da navegação
+ * @param {boolean} nova conversa recém-criada: começa vazia
+ */
+async function restaurarConversaDaMateria(dados, nova) {
+  const {courseId, session, courseStates} = estadoEmMemoria;
+  if (!courseId || courseId === ID_LIVRE || !session || dados.session !== session) return dados;
+  const daMateria = courseStates?.[courseId] || {};
+  const salvo = nova ? null : daMateria.sessionLayouts?.[session];
+  const draft = typeof salvo?.draft === 'string' ? salvo.draft : '';
+  const guardado = nova ? null : salvo?.study || daMateria.sessionStudies?.[session];
+  const study = await conjuntoXopp.limparEAutorizarRestaurado(guardado || {title: '', xopp: ''});
+  estadoEmMemoria = {...estadoEmMemoria, draft, study};
+  await persistirCursoDaMesa();
+  return {...dados, state: {...dados.state, draft, study}};
+}
+/* `persist()` antes e depois da troca (`session-library-host.cjs:85-90,116-119`):
+   é ele que guarda o rascunho da conversa que sai. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) await persistirCursoDaMesa();
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarConversaDaMateria(dados, nome === 'newSession') : dados;
+  };
+}
+
 /* Guarda de navegação fiel (`withHostNav`, desk-guards-host.cjs:46-52): os
    canais públicos `new-session`, `open-session` e `switch-course` seguram a
    navegação do começo ao fim; quem já está dentro de uma navegação (biblioteca
    e leitor legado) chama as versões internas sem reentrar na guarda. */
+/* `pending: readPending(runtime, live.session)` do `initialData`
+   (`course-state-host.cjs:246-258`), que toda navegação devolve. Sem ele a tela
+   fica com a fila e os anexos da conversa anterior: a mensagem guardada numa
+   conversa saía em outra. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession', 'switchCourse'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarPendentesDaMesa(dados) : dados;
+  };
+}
 abrirCursoDentroDeNavegacao = deskReal.switchCourse;
 abrirSessaoDentroDeNavegacao = deskReal.openSession;
 {
@@ -7851,10 +8001,7 @@ async function sondarProvaLateral(modo) {
         /* O resumo do tutor (`geogebra` state) é a leitura real dos
            objetos; disparar o `onGgbOpen` com a aba já aberta é inócuo. */
         const resumo = await metodosGgbQuadro.ggbTutorState();
-        const objetos = JSON.parse(resumo?.state || '[]');
-        return Array.isArray(objetos)
-          ? objetos.map((objeto) => objeto?.name).filter(Boolean)
-          : [];
+        return String(resumo?.state?.objects || '').split('\n').map((linha) => linha.split(/: | = /)[0]).filter(Boolean);
       } catch { return []; }
     };
     let nomes = [];
@@ -8559,7 +8706,7 @@ async function sondarProvaLateral(modo) {
         roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
         alternativeMarkdown: 'Busca linear passo a passo',
       };
-      const publicado = await executarPedidoMesa({id: 'sonda-peca12', kind: 'piece-publish', ...planoPeca});
+      const publicado = await executarPedidoMesa({id: 'sonda-peca12', conversa: sessaoAtualVar.id, kind: 'piece-publish', ...planoPeca});
       registrarReal('sondaF12', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
       const moldura = document.createElement('iframe');
       moldura.src = urlMesaActivity(publicado.id, publicado.version, '/index.html');
@@ -8594,7 +8741,7 @@ async function sondarProvaLateral(modo) {
       const temaAtual = document.documentElement?.dataset?.theme || estadoEmMemoria.theme || 'light';
       const temaPedido = temaAtual === 'dark' || temaAtual === 'escuro' ? 'escuro' : 'claro';
       const resposta = await executarPedidoMesa({
-        id: 'sonda-pecainspect', kind: 'piece-inspect', peca: planoPeca,
+        id: 'sonda-pecainspect', conversa: sessaoAtualVar.id, kind: 'piece-inspect', peca: planoPeca,
         entradas: {alvo: '5'}, tema: temaPedido, largura: 800,
       });
       const shot = resposta?.screenshot;
@@ -8685,7 +8832,7 @@ async function sondarProvaLateral(modo) {
       });
       const temaSonda = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
       const publicado = await executarPedidoMesa({
-        id: 'sonda-figura11', kind: 'activity-preview', theme: temaSonda,
+        id: 'sonda-figura11', conversa: sessaoAtualVar.id, kind: 'activity-preview', theme: temaSonda,
         spec: {
           title: 'Sonda blob B8',
           objective: 'Observar a imagem xadrez produzida pela atividade.',
@@ -8785,7 +8932,7 @@ async function sondarProvaLateral(modo) {
         roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
         alternativeMarkdown: 'Busca linear passo a passo',
       };
-      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', kind: 'piece-publish', ...planoPeca});
+      const publicado = await executarPedidoMesa({id: 'sonda-quadropend', conversa: sessaoAtualVar.id, kind: 'piece-publish', ...planoPeca});
       registrarReal('sondaQuadroPend', `publicada id=${publicado?.id} v=${publicado?.version} titulo=${publicado?.title}`);
       const botao = [...document.querySelectorAll('.activity-card button')]
         .find((b) => /abrir no quadro/i.test(b.textContent || ''));
@@ -9925,6 +10072,13 @@ const pedirAPrincipal = ehLateralSoltado
   ? criarPedidosDaLateral({invoke, escutar: escutarEventoTauri})
   : async () => { throw Error('só a janela solta pede à principal'); };
 
+/** O que o clique na janela solta pede. @param {string} acao @param {any} [dados] */
+async function pedirPeloClique(acao, dados) {
+  /* Fechar com a pergunta saindo a deixaria sem resposta conhecida. */
+  if (acao === 'voltar') await lateral.concluirEnvios();
+  return pedirAPrincipal(acao, dados);
+}
+
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
     o texto de `#sidechat-title` do painel ou, sem ele, o rótulo do
@@ -10023,6 +10177,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
+  /* A volta precisa dos quadros do turno que começar lá. */
+  void transporteTutor.escutar();
   const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
     ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
@@ -10031,7 +10187,7 @@ async function soltarLateralPorte() {
   }).catch(() => {});
   lateralSoltaViva = true;
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
-  await gravarEstadoComAviso('sidechatSoltar.estado');
+  await gravarMudancaAvulsa('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
   /* A aba da principal fecha: a conversa segue na janela solta, e sair da
      vista salva o rascunho. */
@@ -10047,7 +10203,7 @@ let lateralSoltaViva = false;
 const arbitroDeFerramentas = criarArbitroDeFerramentas({
   executar: (pedido) => aoPedidoMesa(pedido),
   lateralSolta: () => lateralSoltaViva,
-  principalOcupada: () => tradutorTutor.ocupado(),
+  daPrincipal: pedidoDaConversaNaTela,
 });
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
@@ -10060,11 +10216,23 @@ async function devolverLateralAPrincipal() {
   window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
-/** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
+/** @param {'conversa' | 'aparencia' | 'preferencias'} assunto @param {any} dados */
 function avisarLateralSolta(assunto, dados) {
   if (estadoEmMemoria.sidechatDetached !== true) return;
   void invoke('casca_sidechat_avisar', {assunto, dados})
     .catch((erro) => registrarChamada('sidechatAviso', `${assunto}: ${erro}`));
+}
+
+let ultimasPreferencias = '';
+/** O prompt do lateral lê estas escolhas do estado, que na 1.5.3 é um só. */
+function avisarPreferenciasALateral() {
+  if (estadoEmMemoria.sidechatDetached !== true) { ultimasPreferencias = ''; return; }
+  const {tutorLanguage, webSearch, conferirApp} = estadoEmMemoria;
+  const preferencias = {tutorLanguage: String(tutorLanguage || 'follow'), webSearch: webSearch === true, conferirApp: conferirApp ?? null};
+  const chave = JSON.stringify(preferencias);
+  if (chave === ultimasPreferencias) return;
+  ultimasPreferencias = chave;
+  avisarLateralSolta('preferencias', preferencias);
 }
 
 if (!ehLateralSoltado && typeof window !== 'undefined') {
@@ -10072,7 +10240,7 @@ if (!ehLateralSoltado && typeof window !== 'undefined') {
      página lê a conversa do disco, então o estado vai para lá antes do aviso. */
   window.addEventListener?.('desk-conversation-changed', () => {
     if (estadoEmMemoria.sidechatDetached !== true) return;
-    void gravarEstadoComAviso('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
+    void gravarMudancaAvulsa('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
   });
 }
 if (!ehLateralSoltado && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -10097,6 +10265,7 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
+    if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
         estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
@@ -10135,7 +10304,7 @@ if (!ehLateralSoltado) {
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
       estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
-      void gravarEstadoComAviso('sidechatLimites');
+      void gravarMudancaAvulsa('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
   });
@@ -10143,7 +10312,7 @@ if (!ehLateralSoltado) {
     if (mudanca?.campo === 'modeloNaLista') { window.dispatchEvent(new CustomEvent('desk-model-list', {detail: mudanca.valor})); return; }
     if (mudanca?.campo !== 'sidechatAlwaysOnTop' && mudanca?.campo !== 'conferirApp') return;
     estadoEmMemoria = {...estadoEmMemoria, [mudanca.campo]: mudanca.valor ?? null};
-    void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
+    void gravarMudancaAvulsa(`sidechatEstado.${mudanca.campo}`);
     if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
   atenderPedidosDaLateral({
@@ -10155,6 +10324,7 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      turno: () => lateral.entregarTurno(),
       ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
@@ -10186,7 +10356,7 @@ if (!ehLateralSoltado) {
     /* Fechada junto com a Mesa: a preferência fica (`mainGone` do host fiel). */
     if (fechamentoEmCurso) return;
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
-    void gravarEstadoComAviso('sidechatFechou.estado');
+    void gravarMudancaAvulsa('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
     void devolverLateralAPrincipal();
   });
@@ -10208,7 +10378,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        idiomas. Roda com o painel no mesmo compasso da pintura. */
     publicarTituloLateralSoltado();
   };
-  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
+  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirPeloClique, registrarChamada), true);
   /* A estrela e o recente marcados aqui entram na lista da principal, que grava. */
   window.addEventListener('desk-model-list', (evento) => {
     void mudarEstadoPelaPrincipal('modeloNaLista', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('modeloNaLista', String(erro?.message || erro)));

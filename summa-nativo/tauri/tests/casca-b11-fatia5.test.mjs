@@ -169,7 +169,7 @@ function montarLateral(cenario = {}) {
     },
     mostrarCartao: async (/** @type {any} */ _bruto, /** @type {string} */ sessao) => {
       cartaoChamadas.push({sessaoForcada: sessao, metodo: 'mostrarCartao'});
-      return {id: 'card-novo', state: 'draft'};
+      return {id: 'card-novo', card: {id: 'card-novo', kind: 'quiz'}};
     },
   };
   const invoke = async (comando, args = {}) => {
@@ -416,13 +416,14 @@ test('fatias 5: cartões do lateral rodam no escopo dele e notificam a coluna la
   const tipos = ambiente.eventosLateral.filter((c) => c.event?.type === 'card').map((c) => c.event.cardType);
   assert.ok(tipos.includes('update'), 'a coluna lateral recebeu a atualização do cartão');
 
-  /* turno vivo do lateral: o cartão do tutor nasce na sessão dele */
+  /* o cartão do tutor do lateral nasce na sessão dele */
   await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'mostre um quiz'});
-  assert.ok(ambiente.lateral.turnoLateralVivo(), 'o turno lateral está vivo');
-  await ambiente.lateral.mostrarCartaoNoTurno({kind: 'quiz', args: {}});
+  const dono = {id: aberta.id, mainSession: aberta.context.mainSession, courseId: 'curso-b1'};
+  assert.equal(await ambiente.lateral.mostrarCartaoDe({...dono, mainSession: 'tutor/ses_2'}, {kind: 'quiz', args: {}}), null, 'lateral de outra conversa');
+  await ambiente.lateral.mostrarCartaoDe(dono, {kind: 'quiz', args: {}});
   assert.equal(ambiente.cartaoChamadas.at(-1)?.metodo, 'mostrarCartao');
   assert.equal(ambiente.cartaoChamadas.at(-1)?.sessaoForcada, aberta.id);
   const mostrados = ambiente.eventosLateral.filter((c) => c.event?.cardType === 'shown');
-  assert.equal(mostrados.length, 1);
+  assert.deepEqual(mostrados.map((c) => c.event.card.kind), ['quiz'], 'a janela recebe o cartão, não o embrulho');
   ambiente.turnoCompleto('ses_side_1', 'quiz mostrado');
 });

@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {TEXTOS_LIVRO} from '../casca-real/livro-conversa.mjs';
 import {createFakeOpencodeServe} from '../testes-fakes/fake-opencode.mjs';
 import {gravarCartaoFake} from './apoio-cartoes.mjs';
+import {daTela} from './apoio-conversa-na-tela.mjs';
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64), D = 'd'.repeat(64), E = 'e'.repeat(64), F = 'f'.repeat(64);
 const G = '1'.repeat(64), H = '2'.repeat(64), I = '3'.repeat(64);
@@ -319,7 +320,7 @@ const QUIZ = {
 
 /** Um quiz respondido na conversa principal. */
 async function quizRespondido(/** @type {string} */ id) {
-  ouvintes.get('casca-mesa-pedido')?.({payload: {id, kind: 'card', cardKind: 'quiz', ...QUIZ}});
+  ouvintes.get('casca-mesa-pedido')?.({payload: await daTela(desk, {id, kind: 'card', cardKind: 'quiz', ...QUIZ})});
   const {resultado} = await ate(() => mesa.find((m) => m.id === id), 'o cartão');
   assert.ok(resultado.id, JSON.stringify(resultado));
   await desk.cardAnswer({id: resultado.id, answer: {selected: [2]}});

@@ -4,10 +4,12 @@ import {
   tituloSessaoServidorTutor, catalogoDoServe, compilarSelecao, selecaoDeMudanca,
 } from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
+import {blocoDeCadernos, linhasDoContexto} from './contexto-estudo.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor, registrarMarcaDeTurno} from './apoio-shim.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, atualizarConversaNaVez, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, atualizarConversaNaVez, lerConversaNativa, mensagensAteAPergunta, recuperarConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
+import {criarGravadorDeTurnos} from './turno-entre-janelas.mjs';
 import {externalizarMensagensDaConversa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {injetarMarcasTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
 import {comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
@@ -30,6 +32,8 @@ import {existeDescritorLateral, gravarDescritorLateral, gravarIndiceLateral, ler
 
 const ID_LATERAL_RE = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_RASCUNHO = 100000;
+/* Abaixo do prazo do pedido entre janelas (`lateral-solta-shim.mjs`). */
+const PRAZO_ENVIO_NA_TROCA_MS = 7000;
 const MAX_REFS = 2;
 const MAX_CAMINHO = 4096;
 const MAX_PAGINA = 100000;
@@ -52,15 +56,7 @@ const TEXTOS_TUTOR = {
     'sidechatctx.history': '[Chat principal até aqui]',
     'sidechatctx.roleUser': 'você',
     'sidechatctx.roleAssistant': 'assistente',
-    'sidechatctx.notebookHead': '[Cadernos anexados à mensagem]',
-    'sidechatctx.notebook': '- caderno “{name}”, pág. {page}, arquivo {path}; a imagem anexada é esta página (use ler_caderno para reler esta ou outras páginas)',
-    'sidechatctx.notebookExcerpt': '- caderno “{name}”, pág. {page}, trecho x={x} y={y} largura={width} altura={height} pt, arquivo {path} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)',
     'send.imageOnly': 'Responda de acordo com a imagem que mandei.',
-    'studyctx.header': '[Contexto da Mesa]',
-    'studyctx.course': '- matéria: {course}',
-    'studyctx.exercise': '- exercício ativo: {exercise}',
-    'studyctx.draft': '- rascunho Xournal++ aberto: {draft}',
-    'studyctx.refsHeader': '- referências abertas na mesa (abertas, não lidas por você):',
     'quiz.sentQuiz': 'Resultado do quiz enviado ao tutor.',
     'quiz.sentAsk': 'Respostas enviadas ao tutor.',
   },
@@ -70,15 +66,7 @@ const TEXTOS_TUTOR = {
     'sidechatctx.history': '[Main chat so far]',
     'sidechatctx.roleUser': 'you',
     'sidechatctx.roleAssistant': 'assistant',
-    'sidechatctx.notebookHead': '[Notebooks attached to the message]',
-    'sidechatctx.notebook': '- notebook “{name}”, p. {page}, file {path}; the attached image is this page (use ler_caderno to reread this or other pages)',
-    'sidechatctx.notebookExcerpt': '- notebook “{name}”, p. {page}, excerpt x={x} y={y} width={width} height={height} pt, file {path} (the attached image is only this excerpt; reread it with ler_caderno only if you need the rest of the page)',
     'send.imageOnly': 'Answer according to the image I sent.',
-    'studyctx.header': '[Desk context]',
-    'studyctx.course': '- course: {course}',
-    'studyctx.exercise': '- active exercise: {exercise}',
-    'studyctx.draft': '- Xournal++ draft open: {draft}',
-    'studyctx.refsHeader': '- references open on the desk (open, not read by you):',
     'quiz.sentQuiz': 'Quiz result sent to the tutor.',
     'quiz.sentAsk': 'Answers sent to the tutor.',
   },
@@ -184,7 +172,7 @@ function dispararCargaLateral(carga) {
  *   estudoAtual: () => {title: string, xopp: string}, estudoDesligado: () => boolean,
  *   nomeCurso: () => string, caminhosAutorizados: () => string[],
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
- *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
+ *   modeloPrincipal: () => string | null,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
  *   instrucoesFatos?: () => Record<string, unknown> | Promise<Record<string, unknown>>,
@@ -206,7 +194,10 @@ export function criarLateral(deps) {
      é a única cópia dela e nada entra em `sidechats/`. */
   const propria = deps.lojaPropria || null;
   const disparar = typeof deps.emitirCarga === 'function' ? deps.emitirCarga : dispararCargaLateral;
-  const doLivro = deps.livro ? {livro: deps.livro} : {};
+  /* O MCP da lateral só lê, calcula e mostra cartão (`pdfOnly`,
+     `opencode-tutor-host.cjs`); o do livro tem a lista dele. Vale no registro e
+     na religação, para a lista não mudar no meio da conversa. */
+  const mcpDaqui = deps.livro ? {livro: deps.livro} : {lateral: true};
   /* O `appendLog(src, line)` do host fiel (`sidechat-host.cjs:49,100`;
      `sidechat-manager.cjs` `report`): o log do lateral vai ao desk.log em
      português, área `sidechat`. */
@@ -311,6 +302,21 @@ export function criarLateral(deps) {
   let idCorrente = '';
   /** A conversa está na janela solta; veja `ceder`. */
   let cedido = false;
+  const gravador = criarGravadorDeTurnos({agora});
+  /** Refazendo um turno: o renderer recebe o resultado, não os passos. */
+  let emSilencio = false;
+  /** Envios no ar e gravações a caminho do disco. @type {Set<Promise<any>>} */
+  const envios = new Set();
+  /** @type {Set<Promise<any>>} */
+  const gravacoes = new Set();
+  /** @template T @param {Set<Promise<any>>} conjunto @param {Promise<T>} promessa @returns {Promise<T>} */
+  const acompanhar = (conjunto, promessa) => {
+    const marca = promessa.catch(() => {}).finally(() => { conjunto.delete(marca); });
+    conjunto.add(marca);
+    return promessa;
+  };
+  /** @type {Promise<void> | null} */
+  let heranca = null;
 
   /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
    *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
@@ -330,7 +336,7 @@ export function criarLateral(deps) {
     const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos() : {};
     const base = await montarInstrucoesTutor({
       ...(fatos && typeof fatos === 'object' ? fatos : {}),
-      invoke: deps.invoke, sidechat: true, transcript: '',
+      invoke: deps.invoke, sidechat: true, livro: Boolean(deps.livro), transcript: '',
     });
     const idiomaNota = typeof deps.idiomaTutor === 'function' ? deps.idiomaTutor() : idioma();
     return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelPorLateral.has(descritor.id), idioma: idiomaNota});
@@ -356,7 +362,7 @@ export function criarLateral(deps) {
 
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
@@ -370,7 +376,7 @@ export function criarLateral(deps) {
   async function garantirMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const eraIndisponivel = mcpIndisponivelPorLateral.has(descritor.id);
     const desfecho = await garantirMcpMesaNaPasta({
-      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...doLivro,
+      invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta, ...mcpDaqui,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
     const disponivel = desfecho?.connected === true;
@@ -414,6 +420,15 @@ export function criarLateral(deps) {
       loja = {...await propria.ler(), counter: 0};
       return loja;
     }
+    /* A principal grava tudo e larga o turno antes de responder: só então a
+       janela solta lê o disco. Sem resposta, a entrega em curso fica incerta. */
+    if (typeof deps.turnoDaPrincipal === 'function') {
+      heranca ??= deps.turnoDaPrincipal().then((/** @type {any} */ turnos) => gravador.juntar(turnos))
+        .catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `a principal não passou o turno: ${erro}`));
+      await heranca;
+    }
+    await Promise.all([...gravacoes]);
+    if (loja) return loja;
     const nova = await lerLojaLateral(deps.invoke, {dirCasca: typeof deps.dirCasca === 'function' ? deps.dirCasca() : ''});
     /** @type {Record<string, any>} */
     let descriptors = nova.descriptors;
@@ -602,7 +617,7 @@ export function criarLateral(deps) {
     if (loja) loja.descriptors[descritor.id] = descritor;
     if (propria) return;
     let gravado = true;
-    try { await gravarDescritorLateral(deps.invoke, descritor); }
+    try { await acompanhar(gravacoes, gravarDescritorLateral(deps.invoke, descritor)); }
     catch (erro) {
       gravado = false;
       deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`);
@@ -758,6 +773,8 @@ export function criarLateral(deps) {
     const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || '')).catch(() => []);
     const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
     if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
+    /* Com a resposta em curso, o fim dela a acrescentaria de novo. */
+    if (descritor.id === idCorrente && tradutorLateral.ocupado()) return;
     descritor.messages = lista;
     await salvarDescritor(descritor);
   }
@@ -765,7 +782,7 @@ export function criarLateral(deps) {
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
   const criarTradutor = typeof deps.criarTradutorLateral === 'function' ? deps.criarTradutorLateral : criarTradutorTutor;
-  const tradutorLateral = criarTradutor({
+  const novoTradutor = () => criarTradutor({
     agora,
     emitir: (pi) => {
       const entrada = entradas.get(idCorrente);
@@ -774,6 +791,7 @@ export function criarLateral(deps) {
     conversationId: () => idCorrente,
     ...(typeof deps.registrarFalha === 'function' ? {aoRegistrarLog: deps.registrarFalha} : {}),
     aoRecusarPermissao: (idDialogo) => {
+      if (emSilencio) return;
       const entrada = entradas.get(idCorrente);
       const serverId = nativoDeCache(entrada?.descriptor)?.nativeSessionId || entrada?.descriptor?.nativeSessionId;
       if (!serverId) return;
@@ -786,6 +804,7 @@ export function criarLateral(deps) {
         .catch(() => {});
     },
   });
+  let tradutorLateral = novoTradutor();
 
   /** @param {any} entrada @param {Record<string, any>} pi o evento Pi já traduzido */
   function rotaEvento(entrada, pi) {
@@ -804,9 +823,12 @@ export function criarLateral(deps) {
       while (entrada.pending.size > MAX_DIALOGOS) entrada.pending.delete(entrada.pending.values().next().value);
     }
     if (pi?.type === 'agent_request_cancelled' && typeof pi.id === 'string') entrada.pending.delete(pi.id);
+    const delta = pi?.type === 'message_update' && pi.assistantMessageEvent?.type === 'text_delta' ? String(pi.assistantMessageEvent.delta || '') : '';
+    if (delta) entrada.aoVivo += delta;
+    if (pi?.type === 'message_end' || pi?.type === 'agent_start' || pi?.type === 'agent_settled') entrada.aoVivo = '';
     const gravacaoNativa = registrarEventoNativo(descritor, pi);
     if (gravacaoNativa) {
-      void gravacaoNativa.catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
+      void acompanhar(gravacoes, gravacaoNativa).catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
     }
     if (pi?.type === 'message_end' && pi.message?.role === 'assistant' && anexarMensagem(descritor, pi.message)) {
       void salvarDescritor(descritor);
@@ -815,11 +837,74 @@ export function criarLateral(deps) {
       if (descritor.delivery.status === 'accepted') {
         descritor.delivery = {...descritor.delivery, status: pi.uncertain === true ? 'uncertain' : 'settled'};
         void salvarDescritor(descritor);
+        gravador.esquecer(sessaoDe(descritor));
       } else if (descritor.delivery.status === 'transmitting') {
         entrada.settledTurn = {id: descritor.delivery.id, uncertain: pi.uncertain === true};
       }
     }
-    disparar({id: descritor.id, engine: 'opencode', event: pi});
+    if (!emSilencio) disparar({id: descritor.id, engine: 'opencode', event: pi});
+  }
+
+  /** @param {any} descritor @returns {string} a sessão dele no servidor */
+  const sessaoDe = (descritor) => String(nativoDeCache(descritor)?.nativeSessionId || descritor?.nativeSessionId || '');
+
+  /**
+   * Continua aqui a resposta que começou na outra janela.
+   * @param {any} descritor como está no disco
+   * @returns {Promise<any>} a entrada com o turno aberto, ou `null` se não dá para continuar
+   */
+  async function assumirTurno(descritor) {
+    if (propria || descritor.delivery?.status !== 'accepted' || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return null;
+    const {id} = descritor.delivery;
+    const nomeConversa = nomeDeCaminhoNativo(descritor.nativePath);
+    const nativo = await nativoDe(descritor);
+    const mensagens = await mensagensAteAPergunta(deps.invoke, nomeConversa, id);
+    /* Daqui em diante sem espera: nenhum quadro pode chegar no meio. */
+    const viva = entradas.get(descritor.id);
+    if (viva?.channelReady) return viva;
+    const pergunta = (descritor.messages || []).findLastIndex((/** @type {any} */ m) => m?.role === 'user');
+    if (!nativo || !mensagens || pergunta < 0) return null;
+    const anteriores = descritor.messages.slice(0, pergunta).map((/** @type {any} */ m) => String(m?.id || ''));
+    const quadros = gravador.quadrosDe(descritor.delivery, sessaoDe(descritor), new Set(anteriores));
+    if (!quadros) return null;
+    descritor.messages = descritor.messages.slice(0, pergunta + 1);
+    const entrada = Object.assign(novaEntrada(descritor), {channelReady: true, adotada: true});
+    ativar(entrada);
+    turnoNativoDe(descritor)?.assumir({nomeConversa, id, importedPrefixLength: nativo.importedPrefixLength, preview: nativo.preview}, mensagens);
+    tradutorLateral = novoTradutor();
+    emSilencio = true;
+    try {
+      tradutorLateral.abrirTurno(id);
+      for (const {type, data} of quadros.slice()) tradutorLateral.receberSse(type, data);
+    } finally { emSilencio = false; }
+    deps.registrarReal('sidechatTurno', `resposta em curso de ${descritor.id} continua nesta janela (${quadros.length} quadros)`);
+    return entrada;
+  }
+
+  /** Solta tudo o que esta janela sabe do lateral; o disco é que vale. */
+  function largar() {
+    for (const entrada of entradas.values()) {
+      entrada.generation += 1;
+      entrada.channelReady = false;
+    }
+    entradas.clear();
+    nativos.clear();
+    lateraisAdiados.clear();
+    for (const turno of turnosNativos.values()) turno.largar();
+    turnosNativos.clear();
+    tradutorLateral = novoTradutor();
+    loja = null;
+    idCorrente = '';
+  }
+
+  /** Espera a pergunta que está saindo; quem lê depois precisa saber se ela chegou. */
+  async function concluirEnvios() {
+    if (!envios.size) return;
+    /** @type {any} */
+    let relogio;
+    const prazo = new Promise((seguir) => { relogio = setTimeout(seguir, PRAZO_ENVIO_NA_TROCA_MS); });
+    await Promise.race([Promise.all([...envios]), prazo]);
+    clearTimeout(relogio);
   }
 
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
@@ -888,6 +973,9 @@ export function criarLateral(deps) {
       descriptor: descritor, channelReady: false, warming: null,
       pending: new Set(), pendingUser: null, settledTurn: null, generation: 0,
       instrucoesModo: '', prefixoArmado: false, promptLateral: '',
+      /** O texto da resposta em curso, ainda sem mensagem. */ aoVivo: '',
+      /** A pergunta que ainda não entrou na conversa. */ porSair: '',
+      /** O turno começou na outra janela e o canal daqui ainda não subiu. */ adotada: false,
       catalogoModelos: null, modeloAplicado: false, configurando: false,
     };
   }
@@ -925,6 +1013,8 @@ export function criarLateral(deps) {
     const retomavel = descritor.legado === true && descritor.engine === 'opencode'
       && !!descritor.retomadaLegada;
     const descritorResolvido = retomavel ? await adotarLateralLegado(descritor) : descritor;
+    const continuada = await assumirTurno(descritorResolvido);
+    if (continuada) return continuada;
     await recuperarDescritor(descritorResolvido);
     const entrada = novaEntrada(descritorResolvido);
     ativar(entrada);
@@ -933,7 +1023,7 @@ export function criarLateral(deps) {
 
   /** Sobe a sessão própria do fake (uma por lateral) e marca o canal pronto. */
   async function garantirCanal(entrada) {
-    if (entrada.channelReady) return entrada;
+    if (entrada.channelReady && (!entrada.adotada || tradutorLateral.ocupado())) return entrada;
     await deps.garantirTutor();
     const descritor = entrada.descriptor;
     /* Legado não adotado nunca ganha canal: sem esta guarda, aquecer
@@ -946,6 +1036,8 @@ export function criarLateral(deps) {
       throw Error(mensagemTutor('err.sidechat.recordMissing'));
     }
     const caminhoNativo = typeof descritor.nativePath === 'string' && descritor.nativePath ? nomeDeCaminhoNativo(descritor.nativePath) : '';
+    /* O fim do turno assumido pode ainda estar indo ao disco. */
+    if (entrada.adotada) await turnoNativoDe(descritor)?.aguardar();
     const recuperado = caminhoNativo ? await recuperarConversaNativa(deps.invoke, caminhoNativo).catch(() => null) : null;
     if (recuperado) nativos.set(descritor.id, recuperado);
     const nativo = recuperado || await nativoDe(descritor);
@@ -998,6 +1090,7 @@ export function criarLateral(deps) {
        `opencode-adapter.cjs:171-189,233-239`). */
     await publicarPromptDoLateral(entrada);
     entrada.channelReady = true;
+    entrada.adotada = false;
     idCorrente = descritor.id;
     deps.registrarReal('sidechatCanal', `sessão ${serverId} do lateral ${descritor.id} pronta no fake`);
     return entrada;
@@ -1010,20 +1103,6 @@ export function criarLateral(deps) {
       if (autorizados.includes(ref.path) || ref.path.startsWith('livro:')) return ref;
       throw Error(`Referência inválida: ${ref.path}; esperado um PDF da biblioteca aberta.`);
     });
-  }
-
-  /** O bloco de estudo do digest, nas linhas do núcleo `studycontext.bend`. */
-  function blocoDeEstudo({course, exercise, draft, refsFormatadas}) {
-    if (!course && !exercise && !draft && !refsFormatadas.length) return '';
-    /** @type {string[]} */
-    const linhas = [t('studyctx.header')];
-    if (course) linhas.push(t('studyctx.course', {course}));
-    if (exercise) linhas.push(t('studyctx.exercise', {exercise}));
-    if (draft) linhas.push(t('studyctx.draft', {draft}));
-    if (refsFormatadas.length) {
-      linhas.push(t('studyctx.refsHeader'), ...refsFormatadas.map((ref) => `  · ${ref}`));
-    }
-    return linhas.join('\n');
   }
 
   /** As últimas falas textuais da conversa principal, como o digest fiel. */
@@ -1076,10 +1155,10 @@ export function criarLateral(deps) {
         xopp: estudoVivo || deps.xoppPermitido(estudo.xopp) ? estudo.xopp : '',
       };
     const refsFormatadas = refsLimpas.slice(0, MAX_REFS).map((ref) => `${ref.path} (p. ${ref.page})`);
-    const bloco = blocoDeEstudo({
+    const bloco = linhasDoContexto(idioma(), {
       course: desligado ? '' : umaLinhaLateral(deps.nomeCurso()),
-      exercise: study.title, draft: study.xopp, refsFormatadas,
-    });
+      exercise: study.title, draft: study.xopp, refs: refsFormatadas,
+    }).join('\n');
     const linhas = await linhasDoPrincipal(ctx.id);
     const at = agora();
     const cabeca = `${CONTEXT_START}\n${t('sidechatctx.main', {session: ctx.path})}\n${t('sidechatctx.copied', {at: new Date(at).toISOString()})}`;
@@ -1132,14 +1211,22 @@ export function criarLateral(deps) {
       : (typeof descritor.model === 'string' && descritor.model
         ? descritor.model
         : (typeof descritor.retomadaLegada?.model === 'string' ? descritor.retomadaLegada.model : null));
-    const mensagensLateral = Array.isArray(descritor.messages) ? descritor.messages : [];
-    const mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
+    const cards = await cartoesDoLateral(descritor.id);
+    /* A resposta pode terminar durante a leitura; texto vivo e mensagens têm de
+       ser do mesmo instante. */
+    let mensagensLateral;
+    let mensagensResolvidas;
+    do {
+      mensagensLateral = descritor.messages;
+      mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), Array.isArray(mensagensLateral) ? mensagensLateral : []);
+    } while (mensagensLateral !== descritor.messages);
     return {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: modelo,
       ...(propria ? {effort: typeof nativo?.effort === 'string' ? nativo.effort : ''} : {}),
       messages: mensagensVisiveis({...descritor, messages: mensagensResolvidas}, String(entrada.promptLateral || ''), Array.isArray(nativo?.turnMarks) ? nativo.turnMarks : []),
+      ...(entrada.aoVivo ? {live: entrada.aoVivo} : {}),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
         || descritor.delivery?.status === 'transmitting' || entrada.configurando === true,
@@ -1151,7 +1238,7 @@ export function criarLateral(deps) {
         at: descritor.context?.at || 0,
       },
       delivery: descritor.delivery ? {status: descritor.delivery.status, at: descritor.delivery.at || 0} : null,
-      cards: await cartoesDoLateral(descritor.id),
+      cards,
       createdAt: descritor.createdAt || 0,
       updatedAt: descritor.updatedAt || 0,
     };
@@ -1178,34 +1265,8 @@ export function criarLateral(deps) {
   /** O bloco escondido dos cadernos anexados (`notebookNote` fiel). */
   function notaDeCadernos(raw) {
     if (raw === undefined || (Array.isArray(raw) && !raw.length)) return '';
-    if (!Array.isArray(raw) || raw.length > 4) {
-      throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
-    }
-    /** @type {string[]} */
-    const linhas = [];
-    for (const item of /** @type {any[]} */ (raw)) {
-      const caminho = typeof item?.caminho === 'string' ? item.caminho : '';
-      if (!caminho || !deps.xoppPermitido(caminho)) {
-        throw Error(mensagemTutor('err.sidechat.notebookUnknown', {received: caminho.slice(0, 200)}));
-      }
-      const page = Number.isInteger(item.pagina) && item.pagina >= 1 ? item.pagina : 1;
-      const nome = umaLinhaLateral(item.nome).slice(0, 200) || caminho.split(/[/\\]/).pop()?.replace(/\.xopp$/i, '') || '';
-      if (item.recorte !== undefined) {
-        const recorte = ehObjetoLateral(item.recorte) ? item.recorte : {};
-        const numeros = [recorte.x, recorte.y, recorte.largura, recorte.altura].map((valor) => Number(valor));
-        if (numeros.some((numero) => !Number.isFinite(numero) || numero <= 0)) {
-          throw Error(mensagemTutor('err.sidechat.notebookRecorte', {received: JSON.stringify(item.recorte)?.slice(0, 200)}));
-        }
-        linhas.push(t('sidechatctx.notebookExcerpt', {
-          name: nome, page: String(page), path: caminho,
-          x: String(Math.round(numeros[0])), y: String(Math.round(numeros[1])),
-          width: String(Math.round(numeros[2])), height: String(Math.round(numeros[3])),
-        }));
-      } else {
-        linhas.push(t('sidechatctx.notebook', {name: nome, page: String(page), path: caminho}));
-      }
-    }
-    return linhas.length ? [t('sidechatctx.notebookHead'), ...linhas].join('\n') : '';
+    if (!Array.isArray(raw)) throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
+    return blocoDeCadernos(raw, {idioma: idioma(), permitido: deps.xoppPermitido, recusa: mensagemTutor});
   }
 
   /**
@@ -1295,6 +1356,7 @@ export function criarLateral(deps) {
     const antes = descritor.messages;
     if (refeita) descritor.messages = antes.slice(0, antes.findLastIndex((/** @type {any} */ m) => m?.role === 'user'));
     anexarMensagem(descritor, falaUsuario);
+    entrada.porSair = '';
     entrada.pendingUser = falaUsuario;
     entrada.settledTurn = null;
     descritor.delivery = {id: promptId, status: 'transmitting', at: agora()};
@@ -1498,7 +1560,8 @@ export function criarLateral(deps) {
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
-      return enviarInterno(entrada, input);
+      entrada.porSair = typeof input.text === 'string' ? input.text : '';
+      return acompanhar(envios, enviarInterno(entrada, input)).finally(() => { entrada.porSair = ''; });
     },
     sidechatWarm: async (input = {}) => {
       if (!deps.tutorLigado()) return {warmed: false};
@@ -1708,7 +1771,12 @@ export function criarLateral(deps) {
        principal; o da sessão corrente alimenta o tradutor lateral. */
     rotaSseQuadro: (/** @type {any} */ quadro) => {
       const sessionId = quadro?.data?.sessionID;
-      if (typeof sessionId !== 'string' || !sessionId || !loja) return false;
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      const daPrincipal = sessionId === deps.sessaoPrincipal().id;
+      if (!daPrincipal) gravador.receber(quadro);
+      /* O turno já é da janela solta: aqui ele só fica guardado para a volta. */
+      if (cedido && !tradutorLateral.ocupado()) return !daPrincipal;
+      if (!loja) return false;
       const dono = Object.values(loja.descriptors).find((descritor) => {
         const nativo = nativoDeCache(descritor);
         return (nativo?.nativeSessionId || descritor.nativeSessionId) === sessionId;
@@ -1716,10 +1784,8 @@ export function criarLateral(deps) {
       if (!dono) {
         /* "Novo" na janela solta cria um lateral que esta página não leu: sem
            isto, o turno dele cairia na conversa principal. */
-        const principal = deps.sessaoPrincipal().id;
-        return cedido && principal.startsWith('ses_') && sessionId !== principal;
+        return cedido && !daPrincipal;
       }
-      if (cedido && !tradutorLateral.ocupado()) return true;
       const corrente = entradas.get(idCorrente)?.descriptor;
       if (corrente && sessionId === (nativoDeCache(corrente)?.nativeSessionId || corrente.nativeSessionId)) {
         tradutorLateral.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
@@ -1749,37 +1815,59 @@ export function criarLateral(deps) {
         fechados += 1;
       }
       if (!entradas.size) idCorrente = '';
+      gravador.limpar();
       return {closed: fechados};
     },
     /* A conversa foi para a janela solta: esta página guarda uma cópia que vai
        envelhecer, e gravá-la apagaria o que a outra escrever. */
     ceder: () => { cedido = true; },
     /** A janela solta fechou: larga a cópia velha e relê tudo do disco. */
-    retomar: () => {
-      for (const entrada of entradas.values()) {
+    retomar: () => { largar(); cedido = false; },
+    /** O SSE está sendo escutado desde agora. */
+    ouvindoSse: () => gravador.ouvindo(),
+    concluirEnvios,
+    /**
+     * A janela solta vai ler o disco: o envio termina, tudo é gravado, e o turno
+     * em curso passa a ser dela.
+     */
+    entregarTurno: async () => {
+      cedido = true;
+      await concluirEnvios();
+      for (const entrada of envios.size ? entradas.values() : []) {
         entrada.generation += 1;
-        entrada.channelReady = false;
+        /* Passou do prazo antes de sair: a pergunta volta ao campo, na outra janela. */
+        if (entrada.porSair && !entrada.descriptor.draft) {
+          entrada.descriptor.draft = entrada.porSair;
+          await salvarDescritor(entrada.descriptor);
+        }
       }
-      entradas.clear();
-      nativos.clear();
-      lateraisAdiados.clear();
-      loja = null;
-      idCorrente = '';
-      cedido = false;
+      do {
+        for (const turno of turnosNativos.values()) {
+          await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush na troca de janela: ${erro}`));
+          await turno.aguardar();
+        }
+        await Promise.all([...gravacoes]);
+      } while (gravacoes.size);
+      const turnos = gravador.exportar();
+      largar();
+      return turnos;
     },
-    /* O cartão que o tutor mostra durante um turno vivo do lateral. */
-    turnoLateralVivo: () => {
-      const entrada = entradas.get(idCorrente);
-      if (!entrada || !entrada.channelReady || !tradutorLateral.ocupado()) return null;
-      if (deps.tradutorPrincipalOcupado()) return null;
-      return entrada;
-    },
-    mostrarCartaoNoTurno: async (/** @type {any} */ bruto) => {
-      const entrada = entradas.get(idCorrente);
-      if (!entrada) throw Error('Sem chat lateral ativo para o cartão.');
-      const card = await deps.cartao().mostrarCartao(bruto, entrada.descriptor.id);
-      notificarCartao(entrada, 'shown', card);
-      return card;
+    /** O lateral desta conversa (id do `mesa-mcp`) está aberto nesta janela? @param {unknown} conversa */
+    temConversa: (conversa) => !!conversa && !cedido
+      && [...entradas.values()].some((entrada) => nativoDeCache(entrada.descriptor)?.id === conversa),
+    /**
+     * O cartão que o tutor de um lateral mostra (`showCard`,
+     * `sidechat-manager.cjs:752`): só com a conversa principal dele na tela.
+     * @param {any} descritor o lateral dono, como está no disco @param {any} bruto
+     * @returns {Promise<{id: string} | null>} `null` quando o lateral é de outra conversa
+     */
+    mostrarCartaoDe: async (descritor, bruto) => {
+      const ctx = deps.sessaoPrincipal();
+      if (!escopoConfere(descritor.mainSession, ctx.path, descritor.courseId, ctx.courseId)) return null;
+      const {id, card} = await deps.cartao().mostrarCartao(bruto, descritor.id);
+      const entrada = entradas.get(descritor.id);
+      if (entrada) notificarCartao(entrada, 'shown', card);
+      return {id};
     },
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {
@@ -1790,11 +1878,11 @@ export function criarLateral(deps) {
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
-      return enviarInterno(entrada, {text: texto}, {cartao: true});
+      return acompanhar(envios, enviarInterno(entrada, {text: texto}, {cartao: true}));
     },
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
-    fecharSse: () => tradutorLateral.fecharSse(),
+    fecharSse: () => { gravador.limpar(); tradutorLateral.fecharSse(); },
     /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
        o connect do tutor sincroniza o histórico dos laterais abertos com o
        servidor, com a condição/erro de `service.cjs:294-295`. A leitura do

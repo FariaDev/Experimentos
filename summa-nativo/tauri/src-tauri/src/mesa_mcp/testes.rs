@@ -27,7 +27,8 @@ fn registro_falso(pasta: &str) -> RegistroMesaHost {
         "/casca/mesa-ponte.json".to_string(),
         "token-host",
         43123,
-        None,
+        "ses_local_1",
+        Papel::Principal,
     );
     RegistroMesaHost { config, pasta: pasta.to_string() }
 }
@@ -40,22 +41,39 @@ fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
         "/casca/mesa-ponte.json".to_string(),
         "segredo-host",
         40001,
-        None,
+        "e7972879-610a-4ddf-b122-45dc3520cd4d",
+        Papel::Principal,
     );
     assert_eq!(config.command, vec!["/node", "/casca/mesa-mcp.mjs"]);
     assert_eq!(config.environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
     assert!(config.environment["LEARNING_DESK_ACTIVITY_BRIDGE"].contains("segredo-host"));
     assert_eq!(config.environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+    assert_eq!(config.environment["SUMMA_CONVERSA"], "e7972879-610a-4ddf-b122-45dc3520cd4d");
 }
 
 #[test]
 fn conversa_do_livro_so_recebe_as_ferramentas_daquele_livro() {
     let id = "c".repeat(64);
-    let config = |livro| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, livro);
-    let livro = config(Some(id.as_str()));
+    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel);
+    let livro = config(Papel::Livro(&id));
     assert_eq!(livro.environment["SUMMA_BOOK_ONLY"], "1");
     assert_eq!(livro.environment["SUMMA_BOOK_ID"], id);
-    assert!(!config(None).environment.contains_key("SUMMA_BOOK_ONLY"));
+    assert!(!config(Papel::Principal).environment.contains_key("SUMMA_BOOK_ONLY"));
+}
+
+#[test]
+fn a_lateral_registra_so_leitura_calculo_e_cartao() {
+    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel).environment;
+    let (lateral, principal) = (config(Papel::Lateral), config(Papel::Principal));
+    assert_eq!(lateral["LEARNING_DESK_PDF_ONLY"], "1");
+    for ponte in ["LEARNING_DESK_GGB_BRIDGE", "LEARNING_DESK_MATERIAL_BRIDGE"] {
+        assert_eq!(lateral[ponte], "");
+        assert!(!principal[ponte].is_empty());
+    }
+    for ponte in ["LEARNING_DESK_ACTIVITY_BRIDGE", "LEARNING_DESK_CARD_BRIDGE"] {
+        assert_eq!(lateral[ponte], principal[ponte]);
+    }
+    assert!(!principal.contains_key("LEARNING_DESK_PDF_ONLY"));
 }
 
 #[test]

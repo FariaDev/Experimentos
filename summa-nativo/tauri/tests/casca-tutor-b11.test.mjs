@@ -186,10 +186,10 @@ test('instruções B.11: montar pede o perfil ao comando casca_tutor_perfil', as
     chamadas.push([comando, args]);
     return PERFIL_TEMPLATES;
   };
-  const texto = await montarInstrucoesTutor({invoke, tutorLanguage: 'follow', writingApp: '', webSearch: false, courseId: 'curso-b1', courseDir: '', vaultPath: ''});
+  const texto = await montarInstrucoesTutor({invoke, tutorLanguage: 'follow', writingApp: '', webSearch: false, courseId: 'curso-b1'});
   assert.equal(chamadas.length, 1);
   assert.equal(chamadas[0][0], 'casca_tutor_perfil');
-  assert.deepEqual(chamadas[0][1], {courseId: 'curso-b1', courseDir: '', vaultPath: ''});
+  assert.deepEqual(chamadas[0][1], {courseId: 'curso-b1'});
   assert.ok(texto.startsWith('Você é o tutor da Summa:'));
   assert.ok(texto.endsWith(LEARNER_TEMPLATE));
 });

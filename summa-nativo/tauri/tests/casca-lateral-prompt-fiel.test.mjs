@@ -44,10 +44,10 @@ test('instruções do lateral: mesmo montador openCodePrompt com sidechat:true (
   /** @type {Array<[string, any]>} */
   const chamadas = [];
   const montado = await montarInstrucoesTutor({
-    sidechat: true, tutorLanguage: 'follow', writingApp: '', courseId: 'curso-b1', courseDir: '', vaultPath: '',
+    sidechat: true, tutorLanguage: 'follow', writingApp: '', courseId: 'curso-b1',
     invoke: async (comando, args) => { chamadas.push([comando, args]); return PERFIL_FIEL; },
   });
-  assert.deepEqual(chamadas[0], ['casca_tutor_perfil', {courseId: 'curso-b1', courseDir: '', vaultPath: ''}]);
+  assert.deepEqual(chamadas[0], ['casca_tutor_perfil', {courseId: 'curso-b1'}]);
   assert.ok(montado.includes(`\n\n${PROMPT_LATERAL_FIEL}\n\nTUTOR.md\n${PERFIL_FIEL[0].text}`));
   assert.equal(montado.includes('Além do texto, você pode oferecer:'), false);
 });
@@ -539,7 +539,7 @@ test('conversa principal sem canal: prefixo marcado fiel (markTutorPrompt) e pre
     const promptMarcado = texto.slice(MARCA_PROMPT_ABRE.length + 1, posFecho);
     assert.ok(promptMarcado.includes('Você é o tutor da Summa:') && promptMarcado.includes('Além do texto, você pode oferecer:'),
       'o prefixo leva o prompt completo da sessão principal');
-    assert.ok(texto.slice(posFecho + fimMarcador.length).endsWith('oi principal sem canal'), 'a fala do aluno fecha a mensagem');
+    assert.match(texto.slice(posFecho + fimMarcador.length), /^oi principal sem canal\n\n\[Contexto da Mesa\]\n- matéria: /, 'depois do prefixo vêm a fala do aluno e o contexto dela');
     await liquidarLateral(ses);
 
     const marco2 = chamadasTutor.length;

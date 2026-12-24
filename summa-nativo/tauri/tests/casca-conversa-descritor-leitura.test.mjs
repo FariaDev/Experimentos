@@ -249,6 +249,8 @@ test('turno em voo: lateral e exportChat gravam o descritor antes de ler (sidech
   assert.match(corpo, /## Você\n\nPergunta ainda sem resposta/);
   assert.match(corpo, /## OpenCode\n\nResposta parcial/);
   assert.deepEqual(chamadasMensagem(), [], 'o flush grava no descritor; nada vem do servidor');
+  /* Com o turno aberto a conversa nova é recusada (`assertIdle`, session-library-host.cjs:105). */
+  emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {}});
 });
 
 test('descritor ausente ou corrompido: lateral sem histórico e exportChat recusa com recordMissing (sidechat-host.cjs:34-38, chat-export-host.cjs:59-60)', async () => {

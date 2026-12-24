@@ -107,12 +107,18 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     await deps.gravarConfigJson({...config, courses: [...cursos, registro.courseEntry]});
   }
 
-  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro */
+  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro
+   *  @returns {Promise<boolean>} faltava alguma coisa no estado? */
   async function garantirMateriaNoEstado(registro) {
-    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return;
+    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return false;
     const desk = await deps.lerDesk();
-    if (!ehMapaDoDiario(desk)) return;
+    if (!ehMapaDoDiario(desk)) return false;
     const estados = ehMapaDoDiario(desk.courseStates) ? desk.courseStates : {};
+    /* A matéria e a troca para ela entram no estado na mesma gravação: se ela já
+       está lá, a mesa aberta agora é outra porque o aluno mudou. A 1.5.3 o traz de
+       volta (e tem o rascunho da outra em `courseStates` a cada save); aqui o campo
+       que estava na tela passaria para a matéria errada. */
+    if (ehMapaDoDiario(estados[registro.courseId]) && desk.courseId && desk.courseId !== registro.activeCourseId) return false;
     /** @type {Record<string, any>} */
     const falta = {};
     if (!ehMapaDoDiario(estados[registro.courseId])) falta.courseStates = {...estados, [registro.courseId]: registro.courseState};
@@ -125,7 +131,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     if (registro.activeSession && 'activeSession' in desk && desk.activeSession !== registro.activeSession) {
       falta.activeSession = registro.activeSession;
     }
-    if (Object.keys(falta).length) await deps.gravarDesk({...desk, ...falta});
+    if (!Object.keys(falta).length) return false;
+    await deps.gravarDesk({...desk, ...falta});
+    return true;
   }
 
   /**
@@ -150,14 +158,18 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
 
   /**
    * A 1.5.3 lê o estado já concluído depois da varredura; o porte já o leu e
-   * precisa adotá-lo. Falha aqui não desfaz nada e não existe no log da fiel.
+   * precisa adotá-lo. Só quando faltava algo, e com o estado do desk: o diário
+   * que não saiu do disco guarda a matéria como ela nasceu, e adotá-lo apagava o
+   * que o aluno fez depois.
+   * Falha aqui não desfaz nada e não existe no log da fiel.
    * @param {RegistroDiario} registro
    */
   async function adotarConcluida(registro) {
     try {
+      const desk = await deps.lerDesk();
       await deps.adotarPromocao({
         cursoId: registro.courseId, cursoNome: registro.courseName || registro.plano.folderName,
-        courseState: registro.courseState || {}, sessaoToken: registro.nativePath || '',
+        courseState: desk?.courseStates?.[registro.courseId] || registro.courseState || {}, sessaoToken: registro.nativePath || '',
         configAtualizada: await deps.lerConfigJson(),
       });
     } catch (erro) {
@@ -172,9 +184,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
       return await desfazerNoBoot(token, registro);
     }
     await garantirMateriaNaConfig(registro);
-    await garantirMateriaNoEstado(registro);
+    const faltava = await garantirMateriaNoEstado(registro);
     await deps.concluirDiario(token);
-    await adotarConcluida(registro);
+    if (faltava) await adotarConcluida(registro);
     return {token, sessionId: registro.sessaoId, action: 'completed', courseId: registro.courseId};
   }
 

@@ -1288,12 +1288,12 @@ test('quiz (B7b): loja corrompida vira .bak com o conteúdo e recomeça vazia co
   const mundo = criarMundo();
   const {resumo} = await livrosComLivroDeTeste(mundo);
   const chave = `${resumo.id}/quiz-secoes.json`;
-  mundo.livros.set(chave, '{corrompido');
+  mundo.livros.set(chave, btoa('{corrompido'));
   const livros = criarMetodosLivros(depsLivros(mundo));
   const quiz = await livros.metodos.livrosQuizAbrir(resumo.id, 1);
   assert.equal(quiz.recuperado, true, 'o aviso de recuperação é observável na abertura');
   assert.equal(quiz.question, 'Quanto é 2+2?', 'depois do .bak o quiz abre do vazio');
-  assert.equal(mundo.livros.get(`${chave}.bak`), '{corrompido', 'o .bak preserva o conteúdo');
+  assert.equal(atob(mundo.livros.get(`${chave}.bak`)), '{corrompido', 'o .bak preserva o conteúdo');
   assert.equal(mundo.livros.has(chave), false, 'o corrompido saiu do caminho');
   const deNovo = await criarMetodosLivros(depsLivros(mundo)).metodos.livrosQuizAbrir(resumo.id, 2);
   assert.equal(deNovo.recuperado, undefined, 'sem corrupção, sem aviso');

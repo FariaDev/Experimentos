@@ -508,6 +508,24 @@ export async function recuperarConversaNativa(invoke, idOuNome) {
   return await naFilaDaConversa(nome, () => recuperarConversaNaVez(invoke, nome));
 }
 
+/**
+ * A conversa até a pergunta em curso, inclusive a que ainda está só no sidecar:
+ * a base de quem assume o turno. Só lê.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @param {string} idFala o `uuid` da pergunta
+ * @returns {Promise<Record<string, any>[] | null>} `null` se a pergunta não está lá
+ */
+export function mensagensAteAPergunta(invoke, nome, idFala) {
+  return naFilaDaConversa(nome, async () => {
+    let bruto;
+    try { bruto = analisarConversaNativa(await invoke('casca_conversa_ler', {nome}), nome); } catch { return null; }
+    if (!bruto) return null;
+    const mensagens = mensagensPendentesParaRecuperacao(await lerLadoTurno(invoke, nome), bruto.messages, bruto.delivery) || bruto.messages || [];
+    const at = mensagens.findLastIndex((/** @type {any} */ m) => m?.uuid === idFala);
+    return at < 0 ? null : mensagens.slice(0, at + 1);
+  });
+}
+
 /** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @param {string} nome @returns {Promise<Record<string, any> | null>} */
 async function recuperarConversaNaVez(invoke, nome) {
