@@ -277,6 +277,12 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
       ['/iso/cursos/fisica/Lista.pdf', ['Derivada da posição na física.']],
     ])),
   };
+  /** O arquivo que não se lê vai para `copias` antes de ser trocado, como no Rust
+   *  (`config_corrompida.rs`). @param {string} nome @param {string | null | undefined} texto @returns {boolean} */
+  const guardarIlegivel = (nome, texto) => {
+    if (texto == null) return false;
+    try { JSON.parse(texto); return false; } catch { disco.copias.push({nome, texto}); return true; }
+  };
   /** @type {Set<any>} */ const janelas = new Set();
   const emitirPara = (/** @type {any} */ janela, /** @type {string} */ canal, /** @type {any} */ carga) => {
     for (const fn of [...(janela.ouvintes.get(canal) || [])]) fn({payload: structuredClone(carga)});
@@ -294,7 +300,7 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
 
   /** @type {Record<string, (a: any, janela: any) => any>} */
   const comandos = {
-    casca_config: () => ({dir: '/iso', platform: plataforma, estadoJson: disco.estadoJson, pdf: null, medir: false, tutorFake: false, tutorReal: true, tutorBinario: '/fake/opencode', capturarDisponivel: true}),
+    casca_config: () => { if (guardarIlegivel('estado.json', disco.estadoJson)) disco.estadoJson = null; return ({dir: '/iso', platform: plataforma, estadoJson: disco.estadoJson, pdf: null, medir: false, tutorFake: false, tutorReal: true, tutorBinario: '/fake/opencode', capturarDisponivel: true}); },
     casca_config_ler: () => ({existe: true, vault_existe: false, config: {
       vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '', courses: CURSOS, hiddenCourses: [], desk: {panels: {}},
     }}),
@@ -323,8 +329,8 @@ export function criarMesaSimulada({plataforma = 'darwin'} = {}) {
     casca_promocao_diarios_listar: () => [],
     casca_legado_listar: (a) => (a.pasta === 'conversations' ? [...disco.conversas.keys()].filter((n) => n.endsWith('.json')).map((n) => `conversations/${n}`) : []),
     casca_estudo_ler: (a) => disco.estudo.get(a.nome) ?? null,
-    casca_estudo_gravar: (a) => { disco.estudo.set(a.nome, a.texto); return null; },
-    casca_cartao_gravar: (a) => gravarCartaoFake(disco.estudo, a),
+    casca_estudo_gravar: (a) => { guardarIlegivel(a.nome, disco.estudo.get(a.nome)); disco.estudo.set(a.nome, a.texto); return null; },
+    casca_cartao_gravar: (a) => { if (guardarIlegivel('cards.json', disco.estudo.get('cards.json'))) disco.estudo.delete('cards.json'); return gravarCartaoFake(disco.estudo, a); },
     casca_livros_listar: () => [],
     casca_livro_ler: (a) => disco.livros.get(`${a.id}/${a.nome}`) ?? null,
     casca_livro_gravar: (a) => { disco.livros.set(`${a.id}/${a.nome}`, a.base64); return null; },
@@ -453,6 +459,8 @@ export function criarTela(mesa, janela) {
     /** A última pergunta enviada, e as que o aluno mandou parar. */
     pergunta: '', /** @type {string[]} */ paradas: [],
     /** Mensagens que a última abertura devolveu. @type {any[]} */ aberta: [],
+    /** Do que a última abertura devolveu: o rascunho, o tema, os cartões e as conversas da lista. */
+    rascunho: '', tema: '', /** @type {any[]} */ cartoes: [], /** @type {string[]} */ lista: [],
   };
   let serie = 0;
   const gravarFila = () => { void desk.pendingSave({items: S.fila.map((i) => ({...i, refs: [], images: []})), held: S.segurada}).catch(() => {}); };
@@ -463,6 +471,8 @@ export function criarTela(mesa, janela) {
     S.ligado = false; S.busy = false; S.parou = false; S.cancelado = false; S.armado = false;
     S.incerta = dados.conversationStatus?.uncertain === true;
     S.aberta = dados.messages || [];
+    S.rascunho = String(dados.state?.draft ?? ''); S.tema = String(dados.state?.theme ?? S.tema);
+    S.cartoes = dados.cards || []; S.lista = (dados.sessions || []).map((/** @type {any} */ x) => x.path);
     /* `queue.adopt`: sem `pending` a fila que está na tela não muda. */
     if (!dados.pending) return;
     S.fila = (dados.pending.items || []).map((/** @type {any} */ i) => ({id: i.id, text: i.text}));
@@ -477,7 +487,13 @@ export function criarTela(mesa, janela) {
     if (S.conversa !== dona || S.fila[0] !== item) return;
     if (desfecho === 'aceita') { S.fila.shift(); gravarFila(); } else { segurar(); if (desfecho === 'incerta') { S.fila.shift(); gravarFila(); } }
   };
-  const ligar = async () => { const r = await desk.connect(); S.ligado = true; if (r?.conversationStatus) S.incerta = r.conversationStatus.uncertain === true; };
+  const ligar = async () => {
+    const r = await desk.connect(); S.ligado = true;
+    /* O histórico do connect cobre o da abertura (`connect-flight.mjs`). */
+    if (r?.messages?.length || r?.cards?.length) { S.aberta = r.messages || []; S.cartoes = r.cards || []; }
+    if (r?.sessions) S.lista = r.sessions.map((/** @type {any} */ x) => x.path);
+    if (r?.conversationStatus) S.incerta = r.conversationStatus.uncertain === true;
+  };
   /** @param {string} text @param {boolean} steer @returns {Promise<'aceita' | 'recusada' | 'incerta'>} */
   async function enviar(text, steer) {
     const attemptId = `t${++serie}-${text}`;

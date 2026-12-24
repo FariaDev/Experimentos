@@ -6403,6 +6403,37 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   }
 }
 
+/**
+ * O rascunho e o exercício da conversa que abriu na matéria (`chatState.restore`,
+ * `src/study-data/chat-state.cjs`); os PDFs ficam os da tela, porque o renderer
+ * não os recarrega nessa troca. A conversa legada só de leitura não é a corrente
+ * do estado e passa intacta.
+ * @param {Record<string, any>} dados a carga da navegação
+ * @param {boolean} nova conversa recém-criada: começa vazia
+ */
+async function restaurarConversaDaMateria(dados, nova) {
+  const {courseId, session, courseStates} = estadoEmMemoria;
+  if (!courseId || courseId === ID_LIVRE || !session || dados.session !== session) return dados;
+  const daMateria = courseStates?.[courseId] || {};
+  const salvo = nova ? null : daMateria.sessionLayouts?.[session];
+  const draft = typeof salvo?.draft === 'string' ? salvo.draft : '';
+  const guardado = nova ? null : salvo?.study || daMateria.sessionStudies?.[session];
+  const study = await conjuntoXopp.limparEAutorizarRestaurado(guardado || {title: '', xopp: ''});
+  estadoEmMemoria = {...estadoEmMemoria, draft, study};
+  await persistirCursoDaMesa();
+  return {...dados, state: {...dados.state, draft, study}};
+}
+/* `persist()` antes e depois da troca (`session-library-host.cjs:85-90,116-119`):
+   é ele que guarda o rascunho da conversa que sai. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) await persistirCursoDaMesa();
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarConversaDaMateria(dados, nome === 'newSession') : dados;
+  };
+}
+
 /* Guarda de navegação fiel (`withHostNav`, desk-guards-host.cjs:46-52): os
    canais públicos `new-session`, `open-session` e `switch-course` seguram a
    navegação do começo ao fim; quem já está dentro de uma navegação (biblioteca
