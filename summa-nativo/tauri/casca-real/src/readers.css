@@ -316,3 +316,16 @@ body.chat-full:not(.mini-mode) #messages .message:not(.user) :is(.plot-figure,.a
    arquivo" num bloco só. O arquivo pesa mais que o rótulo, e o número da página
    fica numa pastilha, para se ler como o campo que ele vira no clique. */
 .pdf-panel>.pdf-title .pdf-select{font-weight:600}
+
+/* ---------- prévia da citação (cite-peek.mjs) ---------- */
+.cite-peek{
+ position:fixed;z-index:200;box-sizing:border-box;overflow:hidden;pointer-events:none;
+ border:1px solid var(--border);border-radius:var(--r-md);background:var(--mix-white);box-shadow:var(--shadow-pop);
+ transition:opacity var(--t-base) var(--ease-out);
+}
+@starting-style{.cite-peek{opacity:0}}
+.cite-peek>canvas{display:block;width:100%;height:100%}
+.cite-peek.inverted{background:var(--pdf-dark-paper);isolation:isolate}
+.cite-peek.inverted>canvas{filter:var(--pdf-dark-filter);mix-blend-mode:lighten}
+@media (prefers-reduced-motion:reduce){.cite-peek{transition:none}}
+:root[data-motion=reduce] .cite-peek{transition:none}

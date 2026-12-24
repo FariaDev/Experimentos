@@ -32,6 +32,7 @@ import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findT
 import {pageCanvas,exportPageCanvas} from './page-canvas.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
+import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
 import {fillFilesMenu,readerFocused,readerLoads} from '../tabs.mjs';
 import {tempoMark} from '../startup-marks.mjs';
 // A moldura do leitor é do aplicador (`pdf-page-view.mjs`, #720/ADR 0003) e o
@@ -120,6 +121,16 @@ document.addEventListener('keydown',event=>{
 const systemDark=window.matchMedia?.('(prefers-color-scheme: dark)');
 const darkTheme=()=>(document.documentElement.dataset.theme||(systemDark?.matches?'dark':'light'))==='dark';
 const repaintPapers=()=>{for(const panel of S.panels||[])panel.paintPaper();};
+/* Prévia da citação (`cite-peek.mjs`): o mesmo documento, giro e papel do leitor. */
+bindCitePeek({doc:document,win:window,
+ resolve:ref=>{
+  const path=ref.dataset.path||(S.library||[]).find(item=>item.name===ref.dataset.name)?.path;
+  const page=Number(ref.dataset.page)||1;
+  if(!path)return null;
+  return {path,page,key:`${path}#${page}#${pdfRotationFor(path)}`,dark:pdfPaperDark(path,darkTheme()),
+   label:uiT('pdf.peek.aria',{name:String(ref.dataset.name||''),page:String(page)})};
+ },
+ load:async({path,page})=>renderPeekPage((await cachedPdf(path)).doc,page,pdfRotationFor(path),window.devicePixelRatio)});
 new MutationObserver(repaintPapers).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 systemDark?.addEventListener?.('change',repaintPapers);
 /** Os menus da folha: a caixa e o botão de cada um. @type {Record<string, [string, string]>} */

@@ -292,6 +292,9 @@
    "materials/pdf-models.css",
    "materials/template-page.mjs",
    "materials/template.mjs"
+  ],
+  "Toques especiais": [
+   "pdf/cite-peek.mjs"
   ]
  }
 }

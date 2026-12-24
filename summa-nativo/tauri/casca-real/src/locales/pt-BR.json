@@ -1982,6 +1982,7 @@
   "palette.theme.search": "{label} aparência",
   "palette.tutor.hide": "Recolher o tutor",
   "palette.tutor.show": "Mostrar o tutor",
+  "pdf.peek.aria": "Prévia da página {page} de {name}",
   "pdf.attach.done": "Página {page} anexada à mensagem.",
   "pdf.attach.max": "Máximo de {max} imagens por mensagem.",
   "pdf.attach.tooBig": "A página ficou grande demais para anexar.",
