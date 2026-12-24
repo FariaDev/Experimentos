@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Cg0pb+3Lwdo95Dca5rsljhI8Kw/uTAphGZ59nQn3+rg=' 'wasm-unsafe-eval' 'sha256-Cg0pb+3Lwdo95Dca5rsljhI8Kw/uTAphGZ59nQn3+rg=' 'sha256-Cg0pb+3Lwdo95Dca5rsljhI8Kw/uTAphGZ59nQn3+rg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-et8eo9OmDwRXTjDNadl1KDpn3FyLDuSeJlU3QaIDH9g=' 'wasm-unsafe-eval' 'sha256-et8eo9OmDwRXTjDNadl1KDpn3FyLDuSeJlU3QaIDH9g=' 'sha256-et8eo9OmDwRXTjDNadl1KDpn3FyLDuSeJlU3QaIDH9g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3761,11 +3761,14 @@ function criarBackupShim(deps) {
     return ajustesDe(await lerConfigBruto());
   }
 
+  const naVezDaLoja = criarFilaDeLojas();
   /** @param {Record<string, unknown>} limpo */
   async function gravarConfigLimpo(limpo) {
-    const bruto = await lerConfigBruto();
-    const fundido = {...(ehObjetoSimples(bruto) ? bruto : {}), ...limpo};
-    return invoke('casca_copia_config_gravar', {runtime, texto: JSON.stringify(fundido, null, 2)});
+    return naVezDaLoja('mesa-backup.json', async () => {
+      const bruto = await lerConfigBruto();
+      const fundido = {...(ehObjetoSimples(bruto) ? bruto : {}), ...limpo};
+      return invoke('casca_copia_config_gravar', {runtime, texto: JSON.stringify(fundido, null, 2)});
+    });
   }
 
   /**
@@ -5787,6 +5790,8 @@ const SESSAO_TUTOR = 'ses_sumnativo-b3';
 /* `COMPACT_TIMEOUT_MS` fiel (`opencode-compaction.cjs:20`): o timer do waiter
    começa no `begin()`, antes do POST (`:50-61,132-135`). */
 const TEMPO_LIMITE_COMPACTACAO = 240000;
+/* `RESUME_WATCH_MS` (opencode-steer-now.cjs). */
+const RETOMADA_MS = 4000;
 
 /* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
    o `opencode serve` real recusa prompt cujo id não começa com `msg`
@@ -6245,7 +6250,8 @@ function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  *   aoAbrirTurno?: (runId: string, modelo: string) => void,
  *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
- *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
+ *   recusar: () => void, continuarTurno: () => boolean, esperarRetomada: () => void, semRetomada: () => void,
+ *   esperarEcoDoParar: () => void, parar: () => void, deixarConversa: () => void, avisarParado: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
  *   compactacaoEmEspera: () => boolean,
  *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
@@ -6280,6 +6286,14 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   let aberto = false;
   let runId = '';
   let mensagemCorrente = '';
+  /* Cada interrupt nosso com 200 traz de volta UM `interrupted`, que não é fim
+     de turno novo (`opencode-turn-guard.cjs`): o do Parar já fechou o turno, e
+     o do "Enviar agora" segue o mesmo turno com a resposta à mensagem nova. */
+  let ecosDoParar = 0;
+  let ecosDaRetomada = 0;
+  /** Fecha o turno se nada retomar depois do eco. @type {ReturnType<typeof setTimeout> | null} */
+  let vigia = null;
+  const soltarVigia = () => { if (vigia) clearTimeout(vigia); vigia = null; };
   /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
   function entradaDe(id) {
     let entrada = partes.get(id);
@@ -6292,6 +6306,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
 
   /** @param {Record<string, unknown>} payload o evento Pi já montado */
   function emitirPi(payload) {
+    soltarVigia();
     const atual = typeof conversationId === 'function' ? conversationId() : conversationId;
     emitir({conversationId: atual, runId, ...payload});
   }
@@ -6540,6 +6555,29 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     else entrada.thinking = completo;
   }
 
+  function interrompida() {
+    if (ecosDaRetomada > 0) {
+      ecosDaRetomada -= 1;
+      fecharPartes();
+      soltarVigia();
+      vigia = setTimeout(() => { vigia = null; liquidar({cancelled: true}); }, RETOMADA_MS);
+      return;
+    }
+    if (ecosDoParar > 0) {
+      ecosDoParar -= 1;
+      if (!aberto) fecharPartes();
+      return;
+    }
+    liquidar({cancelled: true});
+  }
+
+  function esvaziarFila() {
+    while (fila.length) {
+      const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
+      tratar(tipo, dados);
+    }
+  }
+
   /** @param {string} tipo @param {Record<string, unknown>} dados */
   function tratar(tipo, dados) {
     if (tipo === 'session.step.started') {
@@ -6570,7 +6608,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
     if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
-    if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
+    if (tipo === 'session.execution.interrupted') return interrompida();
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
@@ -6606,22 +6644,45 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       permissaoRecusadaNoTurno = false;
       falhaDoPasso = null;
       emitirPi({type: 'agent_start'});
-      while (fila.length) {
+      esvaziarFila();
+    },
+    /** O POST foi recusado (ou parado): solta a fila sem abrir turno. Com um
+     *  turno aberto (o "Enviar agora" recusado), os quadros são dele. */
+    recusar() {
+      bloqueado = false;
+      if (aberto) { esvaziarFila(); return; }
+      for (const [tipo] of fila) if (tipo === 'session.execution.interrupted' && ecosDoParar > 0) ecosDoParar -= 1;
+      fila.length = 0;
+    },
+    /** O steer aceito segue o turno em curso, com o mesmo `runId`
+     *  (`openTurn`, opencode-delivery.cjs). @returns {boolean} `false` quando
+     *  ele acabou durante o envio: a mensagem é de um turno novo */
+    continuarTurno() {
+      bloqueado = false;
+      while (aberto && fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
         tratar(tipo, dados);
       }
+      return aberto;
     },
-    /** O POST foi recusado: solta a fila sem abrir turno nenhum. */
-    recusar() {
-      bloqueado = false;
-      fila.length = 0;
-    },
+    /** O interrupt com retomada vai sair (antes do POST: o eco pode vir primeiro). */
+    esperarRetomada() { ecosDaRetomada += 1; },
+    semRetomada() { if (ecosDaRetomada > 0) ecosDaRetomada -= 1; },
+    /** O interrupt do Parar foi aceito e o eco dele ainda vem. */
+    esperarEcoDoParar() { ecosDoParar += 1; },
+    /** O Parar fecha o turno na hora, sem esperar o eco. */
+    parar() { liquidar({cancelled: true}); },
+    /** Fim de um envio parado antes de abrir turno: libera o campo da janela. */
+    avisarParado() { emitirPi({type: 'agent_settled', cancelled: true, isError: false, uncertain: false}); },
     /** @param {string} tipo @param {Record<string, unknown>} dados */
     receberSse(tipo, dados) {
       if (bloqueado) { fila.push([tipo, dados]); return; }
       tratar(tipo, dados);
     },
     fecharSse() {
+      ecosDoParar = 0;
+      ecosDaRetomada = 0;
+      soltarVigia();
       fila.length = 0;
       bloqueado = false;
       if (esperaCompactacao) {
@@ -6630,7 +6691,20 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
         limparTemporizadorCompactacao(espera);
         espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
+      /* Resposta de um envio incerto não tem turno para fechar, mas o que ela
+         já mostrou fica na conversa. */
+      if (!aberto) fecharPartes();
       liquidar({uncertain: true});
+    },
+    /** A conversa vai sair da tela: a resposta incerta que ainda chegava fica
+     *  nela, e nada dela sobra para a próxima (na fiel, o leitor morre com a
+     *  ponte). Com turno aberto a troca é recusada antes daqui. */
+    deixarConversa() {
+      if (aberto) return;
+      fecharPartes();
+      partes.clear();
+      iniciadas.clear();
+      mensagemCorrente = '';
     },
     ocupado() { return aberto; },
     /** `snapshot().compacting` fiel (`opencode-adapter.cjs:457`): só espera manual. */
@@ -8440,15 +8514,20 @@ function criarMetodosGgbQuadro(deps) {
     return quadroEl;
   }
 
-  /** @returns {Promise<void>} espera o pronto até o prazo (o `ensureReady` do host) */
+  /**
+   * Espera o pronto até o prazo e a construção da matéria aberta (o
+   * `ensureReady` do host). Com o applet já pronto o restauro também vem antes:
+   * depois de uma troca, a página ainda tem o desenho da matéria anterior.
+   * @returns {Promise<void>}
+   */
   async function esperarPronto() {
-    if (pronto) return;
-    garantirQuadro();
-    if (pronto) return;
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
-      esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
-    });
+    if (!pronto) garantirQuadro();
+    if (!pronto) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
+        esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
+      });
+    }
     await restauro.restaurarConstrucao();
   }
 
@@ -8544,16 +8623,18 @@ function criarMetodosGgbQuadro(deps) {
 
     /**
      * "Voltar à construção anterior" (`ggbRestore` do host): garante o
-     * quadro aberto, volta, e captura o resultado como snapshot.
+     * quadro aberto, volta, e captura o resultado como snapshot. Na fila dos
+     * pedidos do tutor, como o `serial` do host: os dois ao mesmo tempo leem e
+     * regravam as mesmas guardadas, e um apagaria a construção do outro.
      */
-    ggbRestore: async () => {
+    ggbRestore: () => umPorVez(async () => {
       registrarReal('ggbRestore', 'início');
       await esperarPronto();
       const resultado = await quadroGuardado.voltar();
       registrarReal('ggbRestore', `restaurado=${resultado.restored} guardadas=${resultado.kept}`);
       await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       return resultado;
-    },
+    }),
 
     /** Recarrega o documento do applet (o "Recarregar" do estado de falha). */
     ggbRetry: async () => {
@@ -10444,6 +10525,7 @@ function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  const naVezDaLoja = criarFilaDeLojas();
   /** O `live.courses` fiel: matérias visíveis (config explícito existente +
    *  cofre descoberto − ocultas), snapshot atualizado no boot, Salvar,
    *  promoção da Livre, restauração e adoção — nunca só por ler. @type {any[]} */
@@ -10717,6 +10799,16 @@ function criarMetodosConfig(deps) {
     return cursoAtivoConfig(estado)?.path || '';
   }
 
+  /** O `config` do payload de tela. */
+  const configDaTela = (cfg = /** @type {Record<string, any>} */ (configGuardada)) => ({
+    vaultPath: cfg.vaultPath,
+    runtimePath: cfg.runtimePath || deps.dirCasca(),
+    piPath: cfg.piPath, claudePath: cfg.claudePath,
+    xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
+    courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
+    desk: cfg.desk, platform: plataformaConfig(),
+  });
+
   /** Monta os dados iniciais da config real (B.6) ou cai no legado injetado. */
   async function construirDadosIniciais() {
     const estadoBase = deps.lerEstado();
@@ -10767,14 +10859,7 @@ function criarMetodosConfig(deps) {
       preferred,
       bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
       state: estado,
-      config: {
-        vaultPath: cfg.vaultPath,
-        runtimePath: cfg.runtimePath || deps.dirCasca(),
-        piPath: cfg.piPath, claudePath: cfg.claudePath,
-        xournalPath: cfg.xournalPath, opencodePath: cfg.opencodePath,
-        courses: cfg.courses, hiddenCourses: cfg.hiddenCourses,
-        desk: cfg.desk, platform: plataforma,
-      },
+      config: configDaTela(cfg),
       engine: 'opencode',
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
@@ -10911,6 +10996,11 @@ function criarMetodosConfig(deps) {
   const metodos = {
     getConfig: async () => {
       const dados = await construirDadosIniciais();
+      /* As Configurações mandam de volta a config inteira que leem aqui. Montar o
+         resto demora (lista os PDFs da pasta): vale a config do fim, com a
+         gravação em curso, ou salvar outra coisa a desfaria. */
+      await naVezDaLoja('config.json', async () => {});
+      if (modo === 'config') { dados.config = configDaTela(); dados.visibleCourses = cursosVivos; }
       deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
       return dados;
     },
@@ -10920,48 +11010,53 @@ function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      let gravadaConfig;
-      const normalizada = normalizarConfig(recebida, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
-        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      /* `assertIdle(err.idle.settings)` (`boot-ipc-host.mts:128`). */
+      await deps.afirmarRepouso?.();
+      const {efetiva, mudouOpenCode, plataforma} = await naVezDaLoja('config.json', async () => {
+        let gravadaConfig;
+        const normalizada = normalizarConfig(recebida, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+          /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+          aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+        });
+        /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+           recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
+           A lista anterior é `live.courses` (já mesclada com a descoberta): a
+           matéria descoberta que o aluno tira do formulário entra nas ocultas. */
+        const plataforma = plataformaConfig();
+        const visiveisAnteriores = cursosVivos;
+        const comOcultas = withHiddenCourses(
+          visiveisAnteriores,
+          configGuardada?.hiddenCourses || [],
+          normalizada,
+          (area, linha) => registrarLogFiel(area, 'info', linha),
+          configGuardada?.courses || [],
+          plataforma,
+        );
+        const salva = normalizarConfig(comOcultas, {
+          guardada: configGuardada,
+          entregues: executaveisEntregues,
+        });
+        try {
+          gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
+        } catch (erro) {
+          /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+             mensagem da tela continua a mesma (o Rust manda {message, code}). */
+          const mensagem = mensagemDoErroInvoke(erro);
+          const code = String(erro?.code || erro?.name || 'Error');
+          registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+          deps.registrarChamada('saveConfigFalha', mensagem);
+          throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
+        }
+        /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+        registrarLogFiel('config', 'info', 'configurações salvas');
+        const anterior = configGuardada;
+        const efetiva = configGravadaEfetiva(gravadaConfig, salva);
+        const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
+        configGuardada = efetiva;
+        return {efetiva, mudouOpenCode, plataforma};
       });
-      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
-         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
-         A lista anterior é `live.courses` (já mesclada com a descoberta): a
-         matéria descoberta que o aluno tira do formulário entra nas ocultas. */
-      const plataforma = plataformaConfig();
-      const visiveisAnteriores = cursosVivos;
-      const comOcultas = withHiddenCourses(
-        visiveisAnteriores,
-        configGuardada?.hiddenCourses || [],
-        normalizada,
-        (area, linha) => registrarLogFiel(area, 'info', linha),
-        configGuardada?.courses || [],
-        plataforma,
-      );
-      const salva = normalizarConfig(comOcultas, {
-        guardada: configGuardada,
-        entregues: executaveisEntregues,
-      });
-      try {
-        gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
-      } catch (erro) {
-        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
-           mensagem da tela continua a mesma (o Rust manda {message, code}). */
-        const mensagem = mensagemDoErroInvoke(erro);
-        const code = String(erro?.code || erro?.name || 'Error');
-        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
-        deps.registrarChamada('saveConfigFalha', mensagem);
-        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
-      }
-      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
-      registrarLogFiel('config', 'info', 'configurações salvas');
-      const anterior = configGuardada;
-      const efetiva = configGravadaEfetiva(gravadaConfig, salva);
-      const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
-      configGuardada = efetiva;
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
          depois de gravar. */
@@ -11033,7 +11128,7 @@ function criarMetodosConfig(deps) {
       deps.registrarReal('webSearchPreference', ligado ? 'ligado' : 'desligado');
       await deps.aplicarEstado({webSearch: ligado});
     },
-    bookmarksSave: async (/** @type {any} */ payload) => {
+    bookmarksSave: async (/** @type {any} */ payload) => naVezDaLoja('bookmarks.json', async () => {
       deps.registrarReal('bookmarksSave', String(payload?.mode || ''));
       /** @type {Record<string, any>} */
       let loja = {};
@@ -11052,7 +11147,7 @@ function criarMetodosConfig(deps) {
         deps.registrarChamada('bookmarksSaveFalha', String(erro));
       }
       return lista;
-    },
+    }),
     firstRunDefaults: async () => {
       deps.registrarReal('firstRunDefaults', 'pasta de dados');
       try {
@@ -11153,7 +11248,7 @@ function criarMetodosConfig(deps) {
     },
     /* Chaves da mesa trocadas nas Configurações (redesenho nº 22): grava só o
        `desk`, sem parar o tutor nem reler a matéria. O erro sobe para a linha. */
-    saveDesk: async (/** @type {any} */ mudanca) => {
+    saveDesk: async (/** @type {any} */ mudanca) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('saveDesk', Object.keys(mudanca || {}).join(','));
       await carregarConfig();
       if (modo === 'legado') return {...mudanca};
@@ -11171,8 +11266,8 @@ function criarMetodosConfig(deps) {
       configGuardada = configGravadaEfetiva(gravada, normalizada);
       if (typeof deps.aoSalvarMesa === 'function') await deps.aoSalvarMesa();
       return configGuardada.desk;
-    },
-    setCalculatorVisible: async (/** @type {any} */ visivel) => {
+    }),
+    setCalculatorVisible: async (/** @type {any} */ visivel) => naVezDaLoja('config.json', async () => {
       deps.registrarReal('setCalculatorVisible', visivel === true ? 'visível' : 'oculta');
       await carregarConfig();
       if (modo === 'legado') return;
@@ -11189,7 +11284,7 @@ function criarMetodosConfig(deps) {
         return;
       }
       configGuardada = configGravadaEfetiva(gravada, normalizada);
-    },
+    }),
     badge: async (/** @type {any} */ total) => {
       deps.registrarReal('badge', String(total));
       try {
@@ -11286,7 +11381,7 @@ function criarMetodosConfig(deps) {
      `err.course.importExists` antes de qualquer gravação; depois de gravar com
      sucesso, entra no config e `cursos = mergeCourses(config, appendLog)`.
      Falha ao gravar sobe e não troca `configGuardada` nem `cursosVivos`. */
-  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+  const adotarCursoImportado = (/** @type {any} */ curso) => naVezDaLoja('config.json', async () => {
     await verificarCursoImportado(curso);
     if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
@@ -11297,11 +11392,13 @@ function criarMetodosConfig(deps) {
     await atualizarVaultExiste();
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
-  };
+  });
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
+    /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */
+    naVezDaConfig: (acao) => naVezDaLoja('config.json', acao),
   };
 }
 
@@ -13118,6 +13215,21 @@ function criarMetodosLivros(deps) {
   function exigirLivroAberto(id) {
     if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
   }
+  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
+     o leitor não aguarda o salvamento anterior. A fila por livro evita que
+     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
+     correção de blocos entra na mesma fila porque remapeia esse ponto, e as
+     marcas, os exercícios e as perguntas têm o mesmo ler e regravar. Quem só
+     lê também espera a vez: reabrir o livro, a estante e o tutor partiriam do
+     ponto de antes do último salvamento. */
+  const enfileirarNoLivro = criarFilaDeLojas();
+
+  /** O livro e o ponto lido, na vez dele e na revisão do índice (`abrirIndiceTutor` fiel). @param {string} id */
+  const livroComLeitura = (id) => enfileirarNoLivro(id, async () => {
+    const livro = await prepararLivro(id);
+    return {livro, leitura: normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos)};
+  });
+
   /* ---- estante / abertura / leitura / correção ---- */
 
   async function livrosListar() {
@@ -13125,7 +13237,7 @@ function criarMetodosLivros(deps) {
     const livros = [];
     for (const id of ids) {
       try {
-        livros.push(await resumoLivro(id));
+        livros.push(await enfileirarNoLivro(id, () => resumoLivro(id)));
       } catch {
         /* livro sem índice legível sai da estante, como na 1.5.3 */
       }
@@ -13155,7 +13267,8 @@ function criarMetodosLivros(deps) {
     return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
-  async function livrosAbrir(id) {
+  const livrosAbrir = (/** @type {string} */ id) => enfileirarNoLivro(id, () => abrirLivro(id));
+  async function abrirLivro(id) {
     let livro = await prepararLivro(id);
     const pdfB64 = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
     if (!pdfB64) throw new Error('livros: PDF não encontrado');
@@ -13164,19 +13277,6 @@ function criarMetodosLivros(deps) {
     livrosAbertos.add(id);
     const leitura = normalizarLeitura(await lerLeituraDoLivro(livro), livro.total, livro.passos);
     return {pdf: bytes, indice: livro.indice, leitura};
-  }
-
-  /* A fiel grava de forma síncrona; aqui ler e gravar têm esperas no meio e
-     o leitor não aguarda o salvamento anterior. A fila por livro evita que
-     dois salvamentos partam do mesmo ponto e apaguem o mais avançado; a
-     correção de blocos entra na mesma fila porque remapeia esse ponto. */
-  /** @type {Map<string, Promise<unknown>>} */
-  const filaDeLeitura = new Map();
-  /** @param {string} id @param {() => Promise<any>} gravacao @returns {Promise<any>} */
-  function enfileirarNoLivro(id, gravacao) {
-    const vez = (filaDeLeitura.get(id) ?? Promise.resolve()).catch(() => {}).then(gravacao);
-    filaDeLeitura.set(id, vez);
-    return vez;
   }
 
   /** @param {string} id @param {any} leitura @returns {Promise<any>} */
@@ -13300,10 +13400,11 @@ function criarMetodosLivros(deps) {
   async function livrosMarcasListar(id) {
     exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
-    return lerMarcas(id, await prepararLivro(id));
+    return enfileirarNoLivro(id, async () => lerMarcas(id, await prepararLivro(id)));
   }
 
-  async function livrosMarcar(id, op) {
+  const livrosMarcar = (id, op) => enfileirarNoLivro(id, () => marcarNoLivro(id, op));
+  async function marcarNoLivro(id, op) {
     exigirLivroAberto(id);
     if (!ehIdLivro(id)) throw new Error('livros: id inválido');
     const livro = await prepararLivro(id);
@@ -13430,13 +13531,14 @@ function criarMetodosLivros(deps) {
     const exercicio = definirExercicio(livro.indice, exercicioId);
     if (!exercicio) throw new Error('livros: exercício não encontrado');
     const arquivo = 'exercicios.json';
-    const todos = (await lerJsonLivro(id, arquivo, {})) || {};
-    const estado = todos[exercicioId] || vazioExercicio();
-    if (acao === 'abrir') return {card: cartaoExercicio(exercicio, estado)};
+    const lerEstado = async () => ((await lerJsonLivro(id, arquivo, {})) || {})[exercicioId] || vazioExercicio();
+    if (acao === 'abrir') return {card: cartaoExercicio(exercicio, await lerEstado())};
     const chave = `${id}:${exercicioId}`;
-    if (exerciciosPendentes.has(chave)) return {card: cartaoExercicio(exercicio, estado), status: 'busy'};
+    if (exerciciosPendentes.has(chave)) return {card: cartaoExercicio(exercicio, await lerEstado()), status: 'busy'};
     exerciciosPendentes.add(chave);
     try {
+      /* Lido já com a vez deste exercício: antes, uma tentativa que acabasse no meio sumiria. */
+      const estado = await lerEstado();
       const {hints, attempts} = estado;
       const retornar = (status, extra = {}) => ({card: cartaoExercicio(exercicio, estado), status, ...extra});
       if (!exercicio.answer) return retornar('unavailable');
@@ -13472,8 +13574,10 @@ function criarMetodosLivros(deps) {
       }
       /* Relê na gravação, como a fiel (`readJson(file)` no atomicWrite):
          outro exercício concluído durante o tutor não é apagado do arquivo. */
-      const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
-      await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      await enfileirarNoLivro(id, async () => {
+        const atuais = (await lerJsonLivro(id, arquivo, {})) || {};
+        await gravarJsonLivro(id, arquivo, {...atuais, [exercicioId]: estado});
+      });
       return retornar(atualizacao.status, atualizacao.review ? {review: atualizacao.review} : {});
     } finally {
       exerciciosPendentes.delete(chave);
@@ -13557,7 +13661,7 @@ function criarMetodosLivros(deps) {
     const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
     if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
     try {
-      const valor = JSON.parse(bruto);
+      const valor = JSON.parse(new TextDecoder().decode(bytesDeB64(bruto)));
       if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
         return {feitas: valor, recuperado: false};
       }
@@ -13641,7 +13745,10 @@ function criarMetodosLivros(deps) {
       return null;
     }
     const retorno = await concluirQuizOuProva({id, indice: livro.indice, card, pedidoFim: contexto.fim, opcao});
-    await gravarJsonLivro(id, 'quiz-secoes.json', {...feitas, [pagina]: true});
+    /* Relida: outra seção pode ter sido respondida enquanto esta ia ao Caderno. */
+    await enfileirarNoLivro(id, async () => {
+      await gravarJsonLivro(id, 'quiz-secoes.json', {...(await lerQuizFeitas(id)).feitas, [pagina]: true});
+    });
     perguntasQuiz.delete(key);
     return recuperado ? {...retorno, recuperado: true} : retorno;
   }
@@ -13739,8 +13846,10 @@ function criarMetodosLivros(deps) {
     const total = prova.cartas.length;
     const fim = prova.respondidas.size === total;
     if (fim) {
-      const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
-      await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      await enfileirarNoLivro(id, async () => {
+        const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
+        await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+      });
       provasAbertas.delete(key);
     }
     return {...retorno, final: fim ? {certas: prova.certas, total} : null};
@@ -13759,9 +13868,8 @@ function criarMetodosLivros(deps) {
    * motivos pagina/adiantada/resposta e a marca de fórmulas.
    */
   async function livroLeituraTutor(id, pagina) {
-    const livro = await prepararLivro(id);
+    const {livro, leitura} = await livroComLeitura(id);
     const indice = livro.indice;
-    const leitura = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), livro.total, livro.passos);
     const leuAte = {pagina: leitura.leuAte.pagina, passo: leitura.leuAte.passo};
     const sumario = indice.secoes.map(({titulo, pagina: pag, nivel}) => ({titulo, pagina: pag, nivel}));
     const base = {pagina, leuAte, sumario};
@@ -13788,8 +13896,7 @@ function criarMetodosLivros(deps) {
     const recusar = () => { throw new Error('\u{E000}livros.tutor.erro'); };
     const pergunta = typeof payload?.text === 'string' ? payload.text.trim() : '';
     if (!pergunta || pergunta.length > deps.conversasLivro.limitePergunta) recusar();
-    const {indice, total, passos} = await prepararLivro(id);
-    const {leuAte} = normalizarLeitura(await lerJsonLivro(id, 'leitura.json', null), total, passos);
+    const {livro: {indice}, leitura: {leuAte}} = await livroComLeitura(id);
     const ponto = payload.ponto;
     const pagina = Number.isSafeInteger(ponto?.pagina) ? ponto.pagina : 0;
     const local = ajudantes.localDoLivro(indice.secoes, pagina || leuAte.pagina);
@@ -13981,6 +14088,9 @@ const TEXTOS = {
     'err.session.promotedMissing': 'Esta sessão já foi promovida para uma matéria que não está configurada.',
     'err.idle.switchSession': 'Pare a resposta antes de trocar de sessão.',
     'err.idle.openStudy': 'Pare a resposta antes de abrir outro estudo.',
+    'err.idle.switchCourse': 'Pare a resposta antes de trocar de matéria.',
+    'err.idle.newSession': 'Pare a resposta antes de começar outra sessão.',
+    'err.idle.settings': 'Pare a resposta antes de mudar as configurações.',
     'err.studyhost.courseUnset': 'A matéria deste estudo não está configurada.',
     'err.studyhost.freeGone': 'Esta sessão Livre não está mais disponível.',
     'err.studyhost.freePdfGone': 'O PDF saiu da biblioteca do Livre.',
@@ -13992,6 +14102,9 @@ const TEXTOS = {
     'err.session.promotedMissing': 'This session was already promoted to a course that is not set up.',
     'err.idle.switchSession': 'Stop the reply before switching session.',
     'err.idle.openStudy': 'Stop the reply before opening another Study.',
+    'err.idle.switchCourse': 'Stop the reply before switching course.',
+    'err.idle.newSession': 'Stop the reply before starting another session.',
+    'err.idle.settings': 'Stop the reply before changing the settings.',
     'err.studyhost.courseUnset': 'This study’s course is not configured.',
     'err.studyhost.freeGone': 'This Explore session is no longer available.',
     'err.studyhost.freePdfGone': 'The PDF left the Explore library.',
@@ -16177,6 +16290,8 @@ function criarMetodosEstudo(deps) {
     await invoke('casca_estudo_gravar', {nome, texto: `${JSON.stringify(valor, null, 1)}\n`});
   }
 
+  const naVezDaLoja = criarFilaDeLojas();
+
   /* ---- anotações do leitor (a tinta): porta de annotations.cjs ---- */
 
   /* Getters preguiçosos: a fábrica também roda antes de os núcleos ESM
@@ -16376,7 +16491,8 @@ function criarMetodosEstudo(deps) {
     return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
-  async function studyNotesSave(payload = {}) {
+  function studyNotesSave(payload = {}) { return naVezDaLoja('pdf-notes.json', () => studyNotesSaveNaVez(payload)); }
+  async function studyNotesSaveNaVez(payload) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
@@ -16425,7 +16541,8 @@ function criarMetodosEstudo(deps) {
     return retorno;
   }
 
-  async function studyNotesUndo(token) {
+  function studyNotesUndo(token) { return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token)); }
+  async function studyNotesUndoNaVez(token) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'desfazer');
@@ -16533,7 +16650,8 @@ function criarMetodosEstudo(deps) {
 
   const mesmoItemReview = (a, b) => reviewCore.sameItem(itemCoreReview(a), itemCoreReview(b));
 
-  async function reviewSaveOp({courseId, mode, item, key} = {}) {
+  function reviewSaveOp(pedido = {}) { return naVezDaLoja('review.json', () => reviewSaveOpNaVez(pedido)); }
+  async function reviewSaveOpNaVez({courseId, mode, item, key}) {
     const atual = await lerItensReview(courseId);
     const source = normalizarItemReview(item);
     const target = normalizarItemReview(key) || source;
@@ -16808,7 +16926,8 @@ function criarMetodosEstudo(deps) {
      normaliza em memória, mas a loja só é regravada quando algum campo do
      checklist mudou, entrou item novo ou um ativo saiu — o boot com a
      agenda já sincronizada não toca no arquivo. */
-  async function sincronizarAgenda(courseId) {
+  function sincronizarAgenda(courseId) { return naVezDaLoja('review-schedule.json', () => sincronizarAgendaNaVez(courseId)); }
+  async function sincronizarAgendaNaVez(courseId) {
     const store = await lerAgendaStore();
     const key = chaveCurso(courseId);
     const at = agora();
@@ -16943,7 +17062,8 @@ function criarMetodosEstudo(deps) {
     return candidatos[0] || '';
   }
 
-  async function studyReviewGrade(payload = {}) {
+  function studyReviewGrade(payload = {}) { return naVezDaLoja('review-schedule.json', () => studyReviewGradeNaVez(payload)); }
+  async function studyReviewGradeNaVez(payload) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     const tag = typeof payload.result === 'string' ? payload.result : '';
     const result = registroResultado(tag);
@@ -16985,7 +17105,8 @@ function criarMetodosEstudo(deps) {
     };
   }
 
-  async function studyReviewKind(payload = {}) {
+  function studyReviewKind(payload = {}) { return naVezDaLoja('review-schedule.json', () => studyReviewKindNaVez(payload)); }
+  async function studyReviewKindNaVez(payload) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     const tag = typeof payload.kind === 'string' ? payload.kind : '';
     if (!TAGS_KIND.includes(tag)) {
@@ -17698,7 +17819,8 @@ function criarMetodosEstudo(deps) {
   }
 
   /** A chave vem de quem começou a ação: a pessoa pode trocar de sessão enquanto o tutor responde. */
-  async function gravarRodada(registro, chave = chaveRodada()) {
+  function gravarRodada(registro, chave = chaveRodada()) { return naVezDaLoja('exam-rounds.json', () => gravarRodadaNaVez(registro, chave)); }
+  async function gravarRodadaNaVez(registro, chave) {
     const mapa = await lerMapaRodadas();
     mapa[chave] = registro;
     await gravarStore('exam-rounds.json', mapa);
@@ -19709,6 +19831,21 @@ function criarMetodosCartaoAtividades(deps) {
     return card;
   }
 
+  const naVezDosCartoes = criarFilaDeLojas();
+  /**
+   * Relê o cartão, muda e grava, um por vez na conversa: o rascunho atrasado de
+   * uma escolha regravava por cima da resposta que saiu junto. O envio ao tutor
+   * e a gravação da nota ficam entre duas destas, nunca dentro.
+   * @param {string} sessao @param {unknown} id
+   * @param {(card: any) => unknown} mudar devolve `false` quando não há o que gravar
+   * @returns {Promise<any>} o cartão como ficou
+   */
+  const mudarCartao = (sessao, id, mudar) => naVezDosCartoes(sessao, async () => {
+    const card = exigirCartaoProprio(sessao, await lerSessaoCartoes(sessao), id);
+    if (mudar(card) !== false) await gravarCartao(sessao, card);
+    return card;
+  });
+
   /** Cria o cartão pela mesma normalização das ferramentas (uso interno da
       ponte do tutor; DECISÃO B.7 nº 6 para a criação vinda do modelo). */
   async function mostrarCartao(bruto, sessaoAlvo) {
@@ -19783,16 +19920,16 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardAnswer(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('resposta', payload, 'object {id, answer}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = exigirCartaoProprio(sessao, cards, payload.id);
-    if (card.kind === 'note') return cartaoPublico(card);
-    if (card.state.answered || card.state.send?.$ === 'SendState.Sending') return cartaoPublico(card);
-    const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
-    card.answer = answer;
-    card.state = quizCore.answerCard(card.state, choice, correct);
-    card.draft = {};
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    let mudou = true;
+    const publico = cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      if (card.kind === 'note' || card.state.answered || card.state.send?.$ === 'SendState.Sending') return (mudou = false);
+      const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
+      card.answer = answer;
+      card.state = quizCore.answerCard(card.state, choice, correct);
+      card.draft = {};
+      return true;
+    }));
+    if (!mudou) return publico;
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
   }
@@ -19800,23 +19937,20 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardDraft(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('rascunho', payload, 'object {id, draft}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = cards.find((item) => item.id === payload.id) || null;
-    if (!card) return null;
-    if (card.kind === 'note' || card.state.answered || card.state.dismissed) return cartaoPublico(card);
-    card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
-    await gravarCartao(sessao, card);
-    return cartaoPublico(card);
+    if (!(await lerSessaoCartoes(sessao)).some((item) => item.id === payload.id)) return null;
+    return cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      if (card.kind === 'note' || card.state.answered || card.state.dismissed) return false;
+      card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
+      return true;
+    }));
   }
 
   async function cardDismiss(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('cartão', payload, 'object {id}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = exigirCartaoProprio(sessao, cards, payload.id);
-    card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    const publico = cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
+    }));
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
   }
@@ -19841,11 +19975,11 @@ function criarMetodosCartaoAtividades(deps) {
       if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
       const salvo = await deps.gravarNotaCurso(card.title, card.content);
       if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
-      card.state = noteCore.confirmSave(card.state);
-      card.saved = {title: String(salvo.title || card.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
-      delete card.saveError;
-      await gravarCartao(sessao, card);
-      const publico = cartaoPublico(card);
+      const publico = cartaoPublico(await mudarCartao(sessao, card.id, (atual) => {
+        atual.state = noteCore.confirmSave(atual.state);
+        atual.saved = {title: String(salvo.title || atual.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
+        delete atual.saveError;
+      }));
       emitirCartao({type: 'update', conversationId: sessao, card: publico, saved: true});
       return publico;
     } finally {
@@ -19856,16 +19990,16 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardConclude(payload = {}) {
     const id = typeof payload === 'string' ? payload : payload?.id;
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = cards.find((item) => item.id === id) || null;
-    if (!card) return {ok: false, code: 'missing', card: null};
-    const inicio = quizCore.concludeCard(card.state);
-    if (inicio.$ !== 'Conclude.Start') {
-      return {ok: false, code: String(inicio.$ || '').replace('Conclude.', '').toLowerCase(), card: cartaoPublico(card)};
-    }
-    card.state = inicio.card;
-    delete card.sendError;
-    await gravarCartao(sessao, card);
+    if (!(await lerSessaoCartoes(sessao)).some((item) => item.id === id)) return {ok: false, code: 'missing', card: null};
+    let recusa = '';
+    const card = await mudarCartao(sessao, id, (atual) => {
+      const inicio = quizCore.concludeCard(atual.state);
+      if (inicio.$ !== 'Conclude.Start') { recusa = String(inicio.$ || '').replace('Conclude.', '').toLowerCase(); return false; }
+      atual.state = inicio.card;
+      delete atual.sendError;
+      return true;
+    });
+    if (recusa) return {ok: false, code: recusa, card: cartaoPublico(card)};
     emitirCartao({type: 'sending', conversationId: sessao, card: cartaoPublico(card)});
     let resultado;
     try {
@@ -19876,19 +20010,19 @@ function criarMetodosCartaoAtividades(deps) {
       resultado = {sent: false, retryable: !incerto, uncertain: incerto, error: String(error?.message || error)};
     }
     if (resultado?.sent === true) {
-      card.state = quizCore.confirmSend(card.state);
-      delete card.sendError;
-      await gravarCartao(sessao, card);
-      const publico = cartaoPublico(card);
+      const publico = cartaoPublico(await mudarCartao(sessao, id, (atual) => {
+        atual.state = quizCore.confirmSend(atual.state);
+        delete atual.sendError;
+      }));
       emitirCartao({type: 'update', conversationId: sessao, card: publico, sent: true, streaming: resultado.streaming === true});
       return {ok: true, card: publico, streaming: resultado.streaming === true};
     }
     const comprovada = resultado?.retryable === true && resultado?.uncertain !== true;
     const erro = resultado?.error || 'Não foi possível enviar o resultado ao tutor.';
-    card.state = quizCore.abortSend(card.state, comprovada);
-    card.sendError = String(erro);
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    const publico = cartaoPublico(await mudarCartao(sessao, id, (atual) => {
+      atual.state = quizCore.abortSend(atual.state, comprovada);
+      atual.sendError = String(erro);
+    }));
     /* card-session.cjs:174: o envio recusado vai ao log fiel em `card`, com o
        erro achatado (nunca o fio cru marcado). */
     registrarLogFiel('card', 'info', `envio do cartão ${id} recusado: ${achatarTextoMensagem(erro)}`);
@@ -23345,12 +23479,18 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     await deps.gravarConfigJson({...config, courses: [...cursos, registro.courseEntry]});
   }
 
-  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro */
+  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro
+   *  @returns {Promise<boolean>} faltava alguma coisa no estado? */
   async function garantirMateriaNoEstado(registro) {
-    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return;
+    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return false;
     const desk = await deps.lerDesk();
-    if (!ehMapaDoDiario(desk)) return;
+    if (!ehMapaDoDiario(desk)) return false;
     const estados = ehMapaDoDiario(desk.courseStates) ? desk.courseStates : {};
+    /* A matéria e a troca para ela entram no estado na mesma gravação: se ela já
+       está lá, a mesa aberta agora é outra porque o aluno mudou. A 1.5.3 o traz de
+       volta (e tem o rascunho da outra em `courseStates` a cada save); aqui o campo
+       que estava na tela passaria para a matéria errada. */
+    if (ehMapaDoDiario(estados[registro.courseId]) && desk.courseId && desk.courseId !== registro.activeCourseId) return false;
     /** @type {Record<string, any>} */
     const falta = {};
     if (!ehMapaDoDiario(estados[registro.courseId])) falta.courseStates = {...estados, [registro.courseId]: registro.courseState};
@@ -23363,7 +23503,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
     if (registro.activeSession && 'activeSession' in desk && desk.activeSession !== registro.activeSession) {
       falta.activeSession = registro.activeSession;
     }
-    if (Object.keys(falta).length) await deps.gravarDesk({...desk, ...falta});
+    if (!Object.keys(falta).length) return false;
+    await deps.gravarDesk({...desk, ...falta});
+    return true;
   }
 
   /**
@@ -23388,14 +23530,18 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
 
   /**
    * A 1.5.3 lê o estado já concluído depois da varredura; o porte já o leu e
-   * precisa adotá-lo. Falha aqui não desfaz nada e não existe no log da fiel.
+   * precisa adotá-lo. Só quando faltava algo, e com o estado do desk: o diário
+   * que não saiu do disco guarda a matéria como ela nasceu, e adotá-lo apagava o
+   * que o aluno fez depois.
+   * Falha aqui não desfaz nada e não existe no log da fiel.
    * @param {RegistroDiario} registro
    */
   async function adotarConcluida(registro) {
     try {
+      const desk = await deps.lerDesk();
       await deps.adotarPromocao({
         cursoId: registro.courseId, cursoNome: registro.courseName || registro.plano.folderName,
-        courseState: registro.courseState || {}, sessaoToken: registro.nativePath || '',
+        courseState: desk?.courseStates?.[registro.courseId] || registro.courseState || {}, sessaoToken: registro.nativePath || '',
         configAtualizada: await deps.lerConfigJson(),
       });
     } catch (erro) {
@@ -23410,9 +23556,9 @@ function criarRecuperacaoLivre(sessoes, deps, store) {
       return await desfazerNoBoot(token, registro);
     }
     await garantirMateriaNaConfig(registro);
-    await garantirMateriaNoEstado(registro);
+    const faltava = await garantirMateriaNoEstado(registro);
     await deps.concluirDiario(token);
-    await adotarConcluida(registro);
+    if (faltava) await adotarConcluida(registro);
     return {token, sessionId: registro.sessaoId, action: 'completed', courseId: registro.courseId};
   }
 
@@ -23657,6 +23803,7 @@ function criarMateriaisLivres(sessoes, deps) {
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
   const store = criarPromocaoStoreLivre(sessoes, deps);
+  const naVezDaConfig = typeof deps.naVezDaConfig === 'function' ? deps.naVezDaConfig : (/** @type {() => Promise<any>} */ acao) => acao();
 
   /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
   async function lembrarModeloPdfComLog(escolha) {
@@ -24003,7 +24150,6 @@ function criarMateriaisLivres(sessoes, deps) {
       if (!curso || typeof curso.path !== 'string' || !curso.path) {
         throw new ErroLivre('err.course.notFound', 'A matéria aberta não tem pasta para guardar o PDF.');
       }
-      const atual = await deps.lerDesk();
       const titulo = tituloDoPdf(payload?.title, String(curso.name || 'Material'));
       const gerado = await gerarBytesPdf({
         title: titulo, markdown,
@@ -24013,6 +24159,9 @@ function criarMateriaisLivres(sessoes, deps) {
       const gravado = await gravarCursoComNomeCandidato(curso.id, stemSeguroLivre(titulo), gerado.bytes);
       const entradaEstado = {id: `Materiais da Mesa/${gravado.nome}`, path: `Materiais da Mesa/${gravado.nome}`, page: 1, zoom: 1};
       try {
+        /* Lido depois de gerar: o PDF demora, e a cópia de antes desfazia o que
+           mudou na mesa enquanto isso. */
+        const atual = await deps.lerDesk();
         const estadoCurso = (atual.courseStates && atual.courseStates[curso.id]) || {};
         const pdfs = [entradaEstado, ...((estadoCurso.pdfs || []).filter((/** @type {any} */ pdf) => pdf.path !== entradaEstado.path))];
         await deps.gravarDesk({
@@ -24167,12 +24316,6 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('PROMOTION_PREPARED', 'Já há uma promoção em andamento para esta sessão.');
       }
       sessoes.assertAberto(registro);
-      /* O titulo novo entra no registro antes do palco, como o
-         `updateTitle` fiel — escrita direta, sem a mutação do renomear. */
-      const comTitulo = sessoes.buscar(registro.id) || registro;
-      sessoes.gravarRegistro(comTitulo, {title: nome.slice(0, tetoTituloLivre())}, comTitulo.rev);
-      await sessoes.persistir();
-      const tituloAtual = sessoes.buscar(registro.id) || comTitulo;
       const parentDir = await deps.escolherPastaPromocao();
       if (!parentDir) return {cancelled: true};
       const cursoId = String(deps.novoCursoId());
@@ -24180,7 +24323,7 @@ function criarMateriaisLivres(sessoes, deps) {
         sessaoId: registro.id,
         parentDir: String(parentDir),
         nomePastaBase: slugPastaLivre(nome),
-        materiais: tituloAtual.materials.map((/** @type {any} */ material) => ({
+        materiais: registro.materials.map((/** @type {any} */ material) => ({
           name: material.name, bytes: material.bytes, sha256: material.sha256,
         })),
       });
@@ -24193,7 +24336,7 @@ function criarMateriaisLivres(sessoes, deps) {
         if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
       });
       /** @type {Record<string, any>} */
-      const fresco = sessoes.buscar(registro.id) || tituloAtual;
+      const fresco = sessoes.buscar(registro.id) || registro;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
       plano.at = deps.agoraIso();
       try {
@@ -24216,74 +24359,78 @@ function criarMateriaisLivres(sessoes, deps) {
         }
         throw erro;
       }
-      /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
-         a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
-      let comprometida = false;
-      let diarioAberto = false;
-      const desk0 = await deps.lerDesk();
-      try {
-        const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
-        /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
-           fake/opencode e o vínculo com a matéria mora no desk isolado (o
-           limite honesto fica no RESULTADO B.11-D2D3). `configFile`/`deskFile`
-           são só marcadores de presença para a recuperação no shim; o host
-           deriva `config.json`/`estado.json` do rótulo. */
-        const registroDiario = {
-          courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
-          courseId: cursoId, courseName: nome, courseState, plano,
-          sessaoId: registro.id, nativePath: registro.nativePath || '',
-          configFile: 'config', deskFile: 'desk',
-          descriptorFile: '',
-          activeCourseId: cursoId,
-          activeSession: registro.nativePath || '',
-        };
-        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config,
-           descritor. O renderer só manda o rótulo; o caminho é do host. */
-        const arquivos = [
-          {rotulo: 'desk'},
-          {rotulo: 'config'},
-        ];
-        await deps.abrirDiario({token, arquivos, registro: registroDiario});
-        diarioAberto = true;
-        await deps.marcarDiario(token, 'applying');
-        const configAtualizada = await aplicarConfigEDeskPromocao({
-          cursoId, nome, path: plano.folderPath, courseState,
-          sessaoToken: registro.nativePath || '',
-        });
-        await deps.marcarDiario(token, 'committing');
-        await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
-        comprometida = true;
-        try { await deps.marcarDiario(token, 'committed'); }
-        catch (erro) {
-          /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
-          registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
-        }
-        try { await deps.concluirDiario(token); }
-        catch (erro) {
-          /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
-          registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
-        }
-        try { await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada}); }
-        catch (erro) {
-          /* free-promotion-host.cjs:169-171: o boot lê o estado já gravado antes do commit. */
-          registrarLogFiel('free', 'info', `promoção concluída; adoção parcial: ${mensagemDeErro(erro)}`);
-        }
-        deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
-        return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
-      } catch (erro) {
-        if (!comprometida) {
-          /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
-          try {
-            if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
-            else await store.desfazerPromocaoStore(registro.id);
+      /* Do diário à adoção, a config é só da promoção: outra gravação no meio
+         partiria da lista sem a matéria nova e a tiraria do disco. */
+      return naVezDaConfig(async () => {
+        /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
+           a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
+        let comprometida = false;
+        let diarioAberto = false;
+        const desk0 = await deps.lerDesk();
+        try {
+          const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+          /* Sem descritor em arquivo no porte: as sessões são tokens do tutor
+             fake/opencode e o vínculo com a matéria mora no desk isolado (o
+             limite honesto fica no RESULTADO B.11-D2D3). `configFile`/`deskFile`
+             são só marcadores de presença para a recuperação no shim; o host
+             deriva `config.json`/`estado.json` do rótulo. */
+          const registroDiario = {
+            courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
+            courseId: cursoId, courseName: nome, courseState, plano,
+            sessaoId: registro.id, nativePath: registro.nativePath || '',
+            configFile: 'config', deskFile: 'desk',
+            descriptorFile: '',
+            activeCourseId: cursoId,
+            activeSession: registro.nativePath || '',
+          };
+          /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config,
+             descritor. O renderer só manda o rótulo; o caminho é do host. */
+          const arquivos = [
+            {rotulo: 'desk'},
+            {rotulo: 'config'},
+          ];
+          await deps.abrirDiario({token, arquivos, registro: registroDiario});
+          diarioAberto = true;
+          await deps.marcarDiario(token, 'applying');
+          const configAtualizada = await aplicarConfigEDeskPromocao({
+            cursoId, nome, path: plano.folderPath, courseState,
+            sessaoToken: registro.nativePath || '',
+          });
+          await deps.marcarDiario(token, 'committing');
+          await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
+          comprometida = true;
+          try { await deps.marcarDiario(token, 'committed'); }
+          catch (erro) {
+            /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
+            registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
           }
-          catch (falha) {
-            /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
-            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+          try { await deps.concluirDiario(token); }
+          catch (erro) {
+            /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
+            registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
           }
+          try { await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada}); }
+          catch (erro) {
+            /* free-promotion-host.cjs:169-171: o boot lê o estado já gravado antes do commit. */
+            registrarLogFiel('free', 'info', `promoção concluída; adoção parcial: ${mensagemDeErro(erro)}`);
+          }
+          deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
+          return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
+        } catch (erro) {
+          if (!comprometida) {
+            /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
+            try {
+              if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
+              else await store.desfazerPromocaoStore(registro.id);
+            }
+            catch (falha) {
+              /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+              registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+            }
+          }
+          throw erro;
         }
-        throw erro;
-      }
+      });
     });
   }
 
@@ -26296,6 +26443,24 @@ async function recuperarConversaNativa(invoke, idOuNome) {
   return await naFilaDaConversa(nome, () => recuperarConversaNaVez(invoke, nome));
 }
 
+/**
+ * A conversa até a pergunta em curso, inclusive a que ainda está só no sidecar:
+ * a base de quem assume o turno. Só lê.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @param {string} idFala o `uuid` da pergunta
+ * @returns {Promise<Record<string, any>[] | null>} `null` se a pergunta não está lá
+ */
+function mensagensAteAPergunta(invoke, nome, idFala) {
+  return naFilaDaConversa(nome, async () => {
+    let bruto;
+    try { bruto = analisarConversaNativa(await invoke('casca_conversa_ler', {nome}), nome); } catch { return null; }
+    if (!bruto) return null;
+    const mensagens = mensagensPendentesParaRecuperacao(await lerLadoTurno(invoke, nome), bruto.messages, bruto.delivery) || bruto.messages || [];
+    const at = mensagens.findLastIndex((/** @type {any} */ m) => m?.uuid === idFala);
+    return at < 0 ? null : mensagens.slice(0, at + 1);
+  });
+}
+
 /** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @param {string} nome @returns {Promise<Record<string, any> | null>} */
 async function recuperarConversaNaVez(invoke, nome) {
@@ -26499,7 +26664,9 @@ function criarLojaDeSessoes(deps) {
     const alvo = alvoDeDescritor(String(caminhoOuId || ''));
     if (!alvo) return null;
     try {
-      return recuperar
+      /* Recuperar é de quem abre a Mesa: na janela solta, o turno em curso é da
+         principal, e marcá-lo como incerto regravaria o arquivo dela. */
+      return recuperar && deps.soLeitura !== true
         ? await recuperarConversaNativa(invoke, alvo)
         : await lerConversaNativa(invoke, alvo);
     } catch (erro) {
@@ -26796,6 +26963,7 @@ function criarLojaDeSessoes(deps) {
   }
 
   return {
+    soLeitura: deps.soLeitura === true,
     estado: () => deps.lerEstado() || {},
     cursoAtualId, sessaoSalvaDoCurso, caminhoAtualDoCurso, estadoDoCurso,
     listaDoCurso, lembrarSessaoAtual, gravarSessaoAtual, definirCorrenteDoCurso,
@@ -26819,6 +26987,9 @@ function criarLojaDeSessoes(deps) {
 const TURNO_REFUSAO_HTTP = new Set([400, 401, 404, 409]);
 const MARCA_PDF_RE = /^mesa-pdf-mark:(\d+):(.*)$/;
 const SUFIXO_CHAMADA_MARCA = '#call=';
+/* O texto em andamento vai ao disco de tempos em tempos (`_armFlush`,
+   service.cjs:188-215): sem isto, uma queda dura leva a resposta já na tela. */
+const GRAVACAO_PARCIAL_MS = 8000;
 
 /** @param {unknown} status @returns {'refused' | 'uncertain'} */
 function entregaPorStatusHttp(status) {
@@ -26857,7 +27028,27 @@ function mensagemDeImagemMarcada(images, at, callId) {
 }
 
 /** @typedef {{nomeConversa: string, id: string, mensagens: Record<string, any>[],
- *   pendentes: Map<string, any[]>, prefixoImportado: number, previa: string}} TurnoAtivo */
+ *   pendentes: Map<string, any[]>, parciais: Map<string, {text: string, thinking: string}>,
+ *   prefixoImportado: number, previa: string}} TurnoAtivo */
+
+/** @param {any} entrada @param {Record<string, any>[]} mensagens @returns {TurnoAtivo} */
+function novoTurno(entrada, mensagens) {
+  return {
+    nomeConversa: entrada.nomeConversa, id: entrada.id, mensagens, pendentes: new Map(), parciais: new Map(),
+    prefixoImportado: Number.isInteger(entrada.importedPrefixLength) && entrada.importedPrefixLength >= 0 ? entrada.importedPrefixLength : 0,
+    previa: typeof entrada.preview === 'string' ? entrada.preview : '',
+  };
+}
+
+/** As mensagens do turno com o texto ainda em andamento no fim (`_messagesWithPartials`).
+ *  @param {TurnoAtivo} turno */
+function mensagensComParciais(turno) {
+  const parciais = [...turno.parciais].filter(([, p]) => p.text.trim() || p.thinking.trim()).map(([id, p]) => ({
+    role: 'assistant', ...(id ? {id, uuid: id} : {}),
+    content: [...(p.text ? [{type: 'text', text: p.text}] : []), ...(p.thinking ? [{type: 'thinking', thinking: p.thinking}] : [])],
+  }));
+  return [...turno.mensagens, ...parciais];
+}
 
 /** @param {any} mensagem @returns {boolean} */
 function ehMensagemDeImagemMarcada(mensagem) {
@@ -26945,6 +27136,13 @@ function anexarImagensPendentes(turno, mensagem, inserir) {
 function criarTurnoPrincipal({invoke}) {
   /** @type {TurnoAtivo | null} */
   let turno = null;
+  /** Envio de entrega incerta: a resposta que ainda chegar é guardada, sem
+   *  abrir turno (`_rememberMessage` não olha a entrega, service.cjs:105-107).
+   *  @type {TurnoAtivo | null} */
+  let incerto = null;
+  /** O último turno fechado, para um steer que o encontrou acabando. @type {TurnoAtivo | null} */
+  let fechado = null;
+  let agendada = false;
   /** @type {Promise<void>} */
   let cadeia = Promise.resolve();
   let marcadas = new Set();
@@ -26972,6 +27170,21 @@ function criarTurnoPrincipal({invoke}) {
     return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, patch); });
   }
 
+  const gravarAgora = (/** @type {TurnoAtivo} */ ativo) => {
+    const patch = patchDeMensagens(ativo, mensagensComParciais(ativo));
+    return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, patch); });
+  };
+
+  function agendarGravacao() {
+    if (agendada) return;
+    agendada = true;
+    setTimeout(() => {
+      agendada = false;
+      const vivo = turno || incerto;
+      if (vivo) void gravarAgora(vivo).catch(() => { if (turno || incerto) agendarGravacao(); });
+    }, GRAVACAO_PARCIAL_MS);
+  }
+
   return {
     /** Aguarda as gravações do turno já enfileiradas. */
     aguardar: () => cadeia,
@@ -26985,12 +27198,7 @@ function criarTurnoPrincipal({invoke}) {
      * @returns {Promise<void>}
      */
     flush() {
-      if (!turno) return Promise.resolve();
-      const ativo = turno;
-      const patch = patchDeMensagens(ativo, ativo.mensagens.slice());
-      return enfileirar(async () => {
-        await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
-      });
+      return turno ? gravarAgora(turno) : Promise.resolve();
     },
 
     /** Recria o estado do serviço como o `stopBridge` fiel: o dedupe de imagens marcadas nasce vazio (`service.cjs:77`). */
@@ -27004,37 +27212,57 @@ function criarTurnoPrincipal({invoke}) {
      * nativo e lista de turnos do motor no sidecar.
      * @param {{nomeConversa: string, id: string, fala: Record<string, any>,
      *   turnos: Array<{user: string, messageId: string}>, base?: Record<string, any>[],
-     *   importedPrefixLength?: number, preview?: string}} entrada
+     *   importedPrefixLength?: number, preview?: string, steer?: boolean}} entrada
      * @returns {Promise<void>}
      */
     aceitar(entrada) {
       const base = Array.isArray(entrada.base) ? entrada.base : [];
       if (entrada.nomeConversa !== conversaDasMarcadas) { marcadas = new Set(); conversaDasMarcadas = entrada.nomeConversa; }
-      turno = {
-        nomeConversa: entrada.nomeConversa,
-        id: entrada.id,
-        mensagens: [...base, entrada.fala],
-        pendentes: new Map(),
-        prefixoImportado: Number.isInteger(entrada.importedPrefixLength) && /** @type {number} */ (entrada.importedPrefixLength) >= 0
-          ? /** @type {number} */ (entrada.importedPrefixLength) : 0,
-        previa: typeof entrada.preview === 'string' ? entrada.preview : '',
-      };
+      if (entrada.steer && turno?.nomeConversa === entrada.nomeConversa) {
+        /* O steer não abre outro turno: o que a resposta em curso já trouxe
+           ainda não está em `base`, que vem do disco. */
+        turno.mensagens.push(entrada.fala);
+      } else {
+        const acabou = entrada.steer && fechado?.nomeConversa === entrada.nomeConversa ? fechado.mensagens : base;
+        turno = novoTurno(entrada, [...acabou, entrada.fala]);
+      }
+      const {id} = turno;
+      incerto = null;
       return enfileirar(async () => {
         await anexarMensagemPendenteTurno(invoke, entrada.nomeConversa, entrada.fala);
         await escreverMetadadosTurno(invoke, entrada.nomeConversa, {
-          delivery: {id: entrada.id, status: 'accepted'},
+          delivery: {id, status: 'accepted'},
           nativeEstablished: true,
         });
         await escreverMetadadosTurno(invoke, entrada.nomeConversa, {nativeTurns: entrada.turnos});
       });
     },
 
+    /** Segue um turno que outra janela abriu, sobre as mensagens até a pergunta
+     *  dele. @param {{nomeConversa: string, id: string, importedPrefixLength?: number, preview?: string}} entrada
+     *  @param {Record<string, any>[]} mensagens */
+    assumir(entrada, mensagens) { turno = novoTurno(entrada, mensagens); incerto = null; },
+
+    /** O turno passou a outra janela: esta não grava mais nada dele. */
+    largar() { turno = null; incerto = null; fechado = null; },
+
+    /** O turno acabou enquanto o steer era enviado: a resposta à mensagem nova
+     *  é outro turno, sobre as mesmas mensagens. */
+    reabrir() {
+      if (turno || !fechado) return Promise.resolve();
+      turno = fechado;
+      const {nomeConversa, id} = turno;
+      return enfileirar(() => escreverMetadadosTurno(invoke, nomeConversa, {delivery: {id, status: 'accepted'}}));
+    },
+
     /**
      * Fase de entrega fora do aceite (recusa/incerteza antes de abrir turno).
-     * @param {{nomeConversa: string, id: string, status: string}} entrega
+     * @param {{nomeConversa: string, id: string, status: string, base?: Record<string, any>[],
+     *   importedPrefixLength?: number, preview?: string}} entrega
      * @returns {Promise<void>}
      */
     registrarEntrega(entrega) {
+      if (entrega.status === 'uncertain' && !turno) incerto = novoTurno(entrega, Array.isArray(entrega.base) ? [...entrega.base] : []);
       return enfileirar(async () => {
         await escreverMetadadosTurno(invoke, entrega.nomeConversa, {delivery: {id: entrega.id, status: entrega.status}});
       });
@@ -27050,8 +27278,19 @@ function criarTurnoPrincipal({invoke}) {
      * @returns {Promise<void> | null}
      */
     aoEvento(evento) {
-      if (!turno) return null;
-      const ativo = turno;
+      const ativo = turno || (incerto && nomeDoCaminhoConversa(String(evento?.conversationId || '')) === incerto.nomeConversa ? incerto : null);
+      if (!ativo) return null;
+      if (evento?.type === 'message_update') {
+        const {type, delta, messageId} = evento.assistantMessageEvent || {};
+        const campo = type === 'text_delta' ? 'text' : type === 'thinking_delta' ? 'thinking' : '';
+        if (!campo || typeof delta !== 'string' || !delta) return null;
+        const chave = String(messageId ?? '');
+        const parcial = ativo.parciais.get(chave) || {text: '', thinking: ''};
+        parcial[campo] += delta;
+        ativo.parciais.set(chave, parcial);
+        agendarGravacao();
+        return null;
+      }
       if (evento?.type === 'tool_execution_end') {
         const images = Array.isArray(evento.images) ? evento.images : [];
         const id = String(evento.toolCallId ?? evento.id ?? '');
@@ -27064,11 +27303,16 @@ function criarTurnoPrincipal({invoke}) {
       }
       if (evento?.type === 'message_end' && evento.message?.role === 'assistant') {
         lembrarMensagem(ativo, evento.message);
+        if (ativo === incerto) { ativo.parciais.clear(); return gravarAgora(ativo); }
+        if (!ativo.parciais.delete(String(evento.message.id ?? '')) && !ativo.parciais.delete(String(evento.message.uuid ?? ''))) ativo.parciais.clear();
+        agendarGravacao();
         return anexarImagensPendentes(ativo, evento.message, (images, at, id) => inserirEGravar(ativo, images, at, id));
       }
-      if (evento?.type !== 'agent_settled') return null;
+      if (evento?.type !== 'agent_settled' || ativo === incerto) return null;
       for (const [id, images] of ativo.pendentes) inserirEGravar(ativo, images, ativo.mensagens.length, id);
       ativo.pendentes.clear();
+      ativo.parciais.clear();
+      fechado = ativo;
       turno = null;
       const status = evento.uncertain === true ? 'uncertain' : 'settled';
       const patch = patchDeMensagens(ativo, ativo.mensagens);
@@ -27442,6 +27686,8 @@ function blocoDeCadernos(cadernos, {idioma, permitido, recusa}) {
 
 const ID_LATERAL_RE = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_RASCUNHO = 100000;
+/* Abaixo do prazo do pedido entre janelas (`lateral-solta-shim.mjs`). */
+const PRAZO_ENVIO_NA_TROCA_MS = 7000;
 const MAX_REFS = 2;
 const MAX_CAMINHO = 4096;
 const MAX_PAGINA = 100000;
@@ -27710,6 +27956,21 @@ function criarLateral(deps) {
   let idCorrente = '';
   /** A conversa está na janela solta; veja `ceder`. */
   let cedido = false;
+  const gravador = criarGravadorDeTurnos({agora});
+  /** Refazendo um turno: o renderer recebe o resultado, não os passos. */
+  let emSilencio = false;
+  /** Envios no ar e gravações a caminho do disco. @type {Set<Promise<any>>} */
+  const envios = new Set();
+  /** @type {Set<Promise<any>>} */
+  const gravacoes = new Set();
+  /** @template T @param {Set<Promise<any>>} conjunto @param {Promise<T>} promessa @returns {Promise<T>} */
+  const acompanhar = (conjunto, promessa) => {
+    const marca = promessa.catch(() => {}).finally(() => { conjunto.delete(marca); });
+    conjunto.add(marca);
+    return promessa;
+  };
+  /** @type {Promise<void> | null} */
+  let heranca = null;
 
   /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
    *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
@@ -27813,6 +28074,15 @@ function criarLateral(deps) {
       loja = {...await propria.ler(), counter: 0};
       return loja;
     }
+    /* A principal grava tudo e larga o turno antes de responder: só então a
+       janela solta lê o disco. Sem resposta, a entrega em curso fica incerta. */
+    if (typeof deps.turnoDaPrincipal === 'function') {
+      heranca ??= deps.turnoDaPrincipal().then((/** @type {any} */ turnos) => gravador.juntar(turnos))
+        .catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `a principal não passou o turno: ${erro}`));
+      await heranca;
+    }
+    await Promise.all([...gravacoes]);
+    if (loja) return loja;
     const nova = await lerLojaLateral(deps.invoke, {dirCasca: typeof deps.dirCasca === 'function' ? deps.dirCasca() : ''});
     /** @type {Record<string, any>} */
     let descriptors = nova.descriptors;
@@ -28001,7 +28271,7 @@ function criarLateral(deps) {
     if (loja) loja.descriptors[descritor.id] = descritor;
     if (propria) return;
     let gravado = true;
-    try { await gravarDescritorLateral(deps.invoke, descritor); }
+    try { await acompanhar(gravacoes, gravarDescritorLateral(deps.invoke, descritor)); }
     catch (erro) {
       gravado = false;
       deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`);
@@ -28157,6 +28427,8 @@ function criarLateral(deps) {
     const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || '')).catch(() => []);
     const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
     if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
+    /* Com a resposta em curso, o fim dela a acrescentaria de novo. */
+    if (descritor.id === idCorrente && tradutorLateral.ocupado()) return;
     descritor.messages = lista;
     await salvarDescritor(descritor);
   }
@@ -28164,7 +28436,7 @@ function criarLateral(deps) {
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
   const criarTradutor = typeof deps.criarTradutorLateral === 'function' ? deps.criarTradutorLateral : criarTradutorTutor;
-  const tradutorLateral = criarTradutor({
+  const novoTradutor = () => criarTradutor({
     agora,
     emitir: (pi) => {
       const entrada = entradas.get(idCorrente);
@@ -28173,6 +28445,7 @@ function criarLateral(deps) {
     conversationId: () => idCorrente,
     ...(typeof deps.registrarFalha === 'function' ? {aoRegistrarLog: deps.registrarFalha} : {}),
     aoRecusarPermissao: (idDialogo) => {
+      if (emSilencio) return;
       const entrada = entradas.get(idCorrente);
       const serverId = nativoDeCache(entrada?.descriptor)?.nativeSessionId || entrada?.descriptor?.nativeSessionId;
       if (!serverId) return;
@@ -28185,6 +28458,7 @@ function criarLateral(deps) {
         .catch(() => {});
     },
   });
+  let tradutorLateral = novoTradutor();
 
   /** @param {any} entrada @param {Record<string, any>} pi o evento Pi já traduzido */
   function rotaEvento(entrada, pi) {
@@ -28203,9 +28477,12 @@ function criarLateral(deps) {
       while (entrada.pending.size > MAX_DIALOGOS) entrada.pending.delete(entrada.pending.values().next().value);
     }
     if (pi?.type === 'agent_request_cancelled' && typeof pi.id === 'string') entrada.pending.delete(pi.id);
+    const delta = pi?.type === 'message_update' && pi.assistantMessageEvent?.type === 'text_delta' ? String(pi.assistantMessageEvent.delta || '') : '';
+    if (delta) entrada.aoVivo += delta;
+    if (pi?.type === 'message_end' || pi?.type === 'agent_start' || pi?.type === 'agent_settled') entrada.aoVivo = '';
     const gravacaoNativa = registrarEventoNativo(descritor, pi);
     if (gravacaoNativa) {
-      void gravacaoNativa.catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
+      void acompanhar(gravacoes, gravacaoNativa).catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
     }
     if (pi?.type === 'message_end' && pi.message?.role === 'assistant' && anexarMensagem(descritor, pi.message)) {
       void salvarDescritor(descritor);
@@ -28214,11 +28491,74 @@ function criarLateral(deps) {
       if (descritor.delivery.status === 'accepted') {
         descritor.delivery = {...descritor.delivery, status: pi.uncertain === true ? 'uncertain' : 'settled'};
         void salvarDescritor(descritor);
+        gravador.esquecer(sessaoDe(descritor));
       } else if (descritor.delivery.status === 'transmitting') {
         entrada.settledTurn = {id: descritor.delivery.id, uncertain: pi.uncertain === true};
       }
     }
-    disparar({id: descritor.id, engine: 'opencode', event: pi});
+    if (!emSilencio) disparar({id: descritor.id, engine: 'opencode', event: pi});
+  }
+
+  /** @param {any} descritor @returns {string} a sessão dele no servidor */
+  const sessaoDe = (descritor) => String(nativoDeCache(descritor)?.nativeSessionId || descritor?.nativeSessionId || '');
+
+  /**
+   * Continua aqui a resposta que começou na outra janela.
+   * @param {any} descritor como está no disco
+   * @returns {Promise<any>} a entrada com o turno aberto, ou `null` se não dá para continuar
+   */
+  async function assumirTurno(descritor) {
+    if (propria || descritor.delivery?.status !== 'accepted' || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return null;
+    const {id} = descritor.delivery;
+    const nomeConversa = nomeDeCaminhoNativo(descritor.nativePath);
+    const nativo = await nativoDe(descritor);
+    const mensagens = await mensagensAteAPergunta(deps.invoke, nomeConversa, id);
+    /* Daqui em diante sem espera: nenhum quadro pode chegar no meio. */
+    const viva = entradas.get(descritor.id);
+    if (viva?.channelReady) return viva;
+    const pergunta = (descritor.messages || []).findLastIndex((/** @type {any} */ m) => m?.role === 'user');
+    if (!nativo || !mensagens || pergunta < 0) return null;
+    const anteriores = descritor.messages.slice(0, pergunta).map((/** @type {any} */ m) => String(m?.id || ''));
+    const quadros = gravador.quadrosDe(descritor.delivery, sessaoDe(descritor), new Set(anteriores));
+    if (!quadros) return null;
+    descritor.messages = descritor.messages.slice(0, pergunta + 1);
+    const entrada = Object.assign(novaEntrada(descritor), {channelReady: true, adotada: true});
+    ativar(entrada);
+    turnoNativoDe(descritor)?.assumir({nomeConversa, id, importedPrefixLength: nativo.importedPrefixLength, preview: nativo.preview}, mensagens);
+    tradutorLateral = novoTradutor();
+    emSilencio = true;
+    try {
+      tradutorLateral.abrirTurno(id);
+      for (const {type, data} of quadros.slice()) tradutorLateral.receberSse(type, data);
+    } finally { emSilencio = false; }
+    deps.registrarReal('sidechatTurno', `resposta em curso de ${descritor.id} continua nesta janela (${quadros.length} quadros)`);
+    return entrada;
+  }
+
+  /** Solta tudo o que esta janela sabe do lateral; o disco é que vale. */
+  function largar() {
+    for (const entrada of entradas.values()) {
+      entrada.generation += 1;
+      entrada.channelReady = false;
+    }
+    entradas.clear();
+    nativos.clear();
+    lateraisAdiados.clear();
+    for (const turno of turnosNativos.values()) turno.largar();
+    turnosNativos.clear();
+    tradutorLateral = novoTradutor();
+    loja = null;
+    idCorrente = '';
+  }
+
+  /** Espera a pergunta que está saindo; quem lê depois precisa saber se ela chegou. */
+  async function concluirEnvios() {
+    if (!envios.size) return;
+    /** @type {any} */
+    let relogio;
+    const prazo = new Promise((seguir) => { relogio = setTimeout(seguir, PRAZO_ENVIO_NA_TROCA_MS); });
+    await Promise.race([Promise.all([...envios]), prazo]);
+    clearTimeout(relogio);
   }
 
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
@@ -28287,6 +28627,9 @@ function criarLateral(deps) {
       descriptor: descritor, channelReady: false, warming: null,
       pending: new Set(), pendingUser: null, settledTurn: null, generation: 0,
       instrucoesModo: '', prefixoArmado: false, promptLateral: '',
+      /** O texto da resposta em curso, ainda sem mensagem. */ aoVivo: '',
+      /** A pergunta que ainda não entrou na conversa. */ porSair: '',
+      /** O turno começou na outra janela e o canal daqui ainda não subiu. */ adotada: false,
       catalogoModelos: null, modeloAplicado: false, configurando: false,
     };
   }
@@ -28324,6 +28667,8 @@ function criarLateral(deps) {
     const retomavel = descritor.legado === true && descritor.engine === 'opencode'
       && !!descritor.retomadaLegada;
     const descritorResolvido = retomavel ? await adotarLateralLegado(descritor) : descritor;
+    const continuada = await assumirTurno(descritorResolvido);
+    if (continuada) return continuada;
     await recuperarDescritor(descritorResolvido);
     const entrada = novaEntrada(descritorResolvido);
     ativar(entrada);
@@ -28332,7 +28677,7 @@ function criarLateral(deps) {
 
   /** Sobe a sessão própria do fake (uma por lateral) e marca o canal pronto. */
   async function garantirCanal(entrada) {
-    if (entrada.channelReady) return entrada;
+    if (entrada.channelReady && (!entrada.adotada || tradutorLateral.ocupado())) return entrada;
     await deps.garantirTutor();
     const descritor = entrada.descriptor;
     /* Legado não adotado nunca ganha canal: sem esta guarda, aquecer
@@ -28345,6 +28690,8 @@ function criarLateral(deps) {
       throw Error(mensagemTutor('err.sidechat.recordMissing'));
     }
     const caminhoNativo = typeof descritor.nativePath === 'string' && descritor.nativePath ? nomeDeCaminhoNativo(descritor.nativePath) : '';
+    /* O fim do turno assumido pode ainda estar indo ao disco. */
+    if (entrada.adotada) await turnoNativoDe(descritor)?.aguardar();
     const recuperado = caminhoNativo ? await recuperarConversaNativa(deps.invoke, caminhoNativo).catch(() => null) : null;
     if (recuperado) nativos.set(descritor.id, recuperado);
     const nativo = recuperado || await nativoDe(descritor);
@@ -28397,6 +28744,7 @@ function criarLateral(deps) {
        `opencode-adapter.cjs:171-189,233-239`). */
     await publicarPromptDoLateral(entrada);
     entrada.channelReady = true;
+    entrada.adotada = false;
     idCorrente = descritor.id;
     deps.registrarReal('sidechatCanal', `sessão ${serverId} do lateral ${descritor.id} pronta no fake`);
     return entrada;
@@ -28517,14 +28865,22 @@ function criarLateral(deps) {
       : (typeof descritor.model === 'string' && descritor.model
         ? descritor.model
         : (typeof descritor.retomadaLegada?.model === 'string' ? descritor.retomadaLegada.model : null));
-    const mensagensLateral = Array.isArray(descritor.messages) ? descritor.messages : [];
-    const mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
+    const cards = await cartoesDoLateral(descritor.id);
+    /* A resposta pode terminar durante a leitura; texto vivo e mensagens têm de
+       ser do mesmo instante. */
+    let mensagensLateral;
+    let mensagensResolvidas;
+    do {
+      mensagensLateral = descritor.messages;
+      mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), Array.isArray(mensagensLateral) ? mensagensLateral : []);
+    } while (mensagensLateral !== descritor.messages);
     return {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: modelo,
       ...(propria ? {effort: typeof nativo?.effort === 'string' ? nativo.effort : ''} : {}),
       messages: mensagensVisiveis({...descritor, messages: mensagensResolvidas}, String(entrada.promptLateral || ''), Array.isArray(nativo?.turnMarks) ? nativo.turnMarks : []),
+      ...(entrada.aoVivo ? {live: entrada.aoVivo} : {}),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
         || descritor.delivery?.status === 'transmitting' || entrada.configurando === true,
@@ -28536,7 +28892,7 @@ function criarLateral(deps) {
         at: descritor.context?.at || 0,
       },
       delivery: descritor.delivery ? {status: descritor.delivery.status, at: descritor.delivery.at || 0} : null,
-      cards: await cartoesDoLateral(descritor.id),
+      cards,
       createdAt: descritor.createdAt || 0,
       updatedAt: descritor.updatedAt || 0,
     };
@@ -28654,6 +29010,7 @@ function criarLateral(deps) {
     const antes = descritor.messages;
     if (refeita) descritor.messages = antes.slice(0, antes.findLastIndex((/** @type {any} */ m) => m?.role === 'user'));
     anexarMensagem(descritor, falaUsuario);
+    entrada.porSair = '';
     entrada.pendingUser = falaUsuario;
     entrada.settledTurn = null;
     descritor.delivery = {id: promptId, status: 'transmitting', at: agora()};
@@ -28857,7 +29214,8 @@ function criarLateral(deps) {
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
-      return enviarInterno(entrada, input);
+      entrada.porSair = typeof input.text === 'string' ? input.text : '';
+      return acompanhar(envios, enviarInterno(entrada, input)).finally(() => { entrada.porSair = ''; });
     },
     sidechatWarm: async (input = {}) => {
       if (!deps.tutorLigado()) return {warmed: false};
@@ -29067,7 +29425,12 @@ function criarLateral(deps) {
        principal; o da sessão corrente alimenta o tradutor lateral. */
     rotaSseQuadro: (/** @type {any} */ quadro) => {
       const sessionId = quadro?.data?.sessionID;
-      if (typeof sessionId !== 'string' || !sessionId || !loja) return false;
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      const daPrincipal = sessionId === deps.sessaoPrincipal().id;
+      if (!daPrincipal) gravador.receber(quadro);
+      /* O turno já é da janela solta: aqui ele só fica guardado para a volta. */
+      if (cedido && !tradutorLateral.ocupado()) return !daPrincipal;
+      if (!loja) return false;
       const dono = Object.values(loja.descriptors).find((descritor) => {
         const nativo = nativoDeCache(descritor);
         return (nativo?.nativeSessionId || descritor.nativeSessionId) === sessionId;
@@ -29075,10 +29438,8 @@ function criarLateral(deps) {
       if (!dono) {
         /* "Novo" na janela solta cria um lateral que esta página não leu: sem
            isto, o turno dele cairia na conversa principal. */
-        const principal = deps.sessaoPrincipal().id;
-        return cedido && principal.startsWith('ses_') && sessionId !== principal;
+        return cedido && !daPrincipal;
       }
-      if (cedido && !tradutorLateral.ocupado()) return true;
       const corrente = entradas.get(idCorrente)?.descriptor;
       if (corrente && sessionId === (nativoDeCache(corrente)?.nativeSessionId || corrente.nativeSessionId)) {
         tradutorLateral.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
@@ -29108,23 +29469,42 @@ function criarLateral(deps) {
         fechados += 1;
       }
       if (!entradas.size) idCorrente = '';
+      gravador.limpar();
       return {closed: fechados};
     },
     /* A conversa foi para a janela solta: esta página guarda uma cópia que vai
        envelhecer, e gravá-la apagaria o que a outra escrever. */
     ceder: () => { cedido = true; },
     /** A janela solta fechou: larga a cópia velha e relê tudo do disco. */
-    retomar: () => {
-      for (const entrada of entradas.values()) {
+    retomar: () => { largar(); cedido = false; },
+    /** O SSE está sendo escutado desde agora. */
+    ouvindoSse: () => gravador.ouvindo(),
+    concluirEnvios,
+    /**
+     * A janela solta vai ler o disco: o envio termina, tudo é gravado, e o turno
+     * em curso passa a ser dela.
+     */
+    entregarTurno: async () => {
+      cedido = true;
+      await concluirEnvios();
+      for (const entrada of envios.size ? entradas.values() : []) {
         entrada.generation += 1;
-        entrada.channelReady = false;
+        /* Passou do prazo antes de sair: a pergunta volta ao campo, na outra janela. */
+        if (entrada.porSair && !entrada.descriptor.draft) {
+          entrada.descriptor.draft = entrada.porSair;
+          await salvarDescritor(entrada.descriptor);
+        }
       }
-      entradas.clear();
-      nativos.clear();
-      lateraisAdiados.clear();
-      loja = null;
-      idCorrente = '';
-      cedido = false;
+      do {
+        for (const turno of turnosNativos.values()) {
+          await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush na troca de janela: ${erro}`));
+          await turno.aguardar();
+        }
+        await Promise.all([...gravacoes]);
+      } while (gravacoes.size);
+      const turnos = gravador.exportar();
+      largar();
+      return turnos;
     },
     /** O lateral desta conversa (id do `mesa-mcp`) está aberto nesta janela? @param {unknown} conversa */
     temConversa: (conversa) => !!conversa && !cedido
@@ -29152,11 +29532,11 @@ function criarLateral(deps) {
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
-      return enviarInterno(entrada, {text: texto}, {cartao: true});
+      return acompanhar(envios, enviarInterno(entrada, {text: texto}, {cartao: true}));
     },
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
-    fecharSse: () => tradutorLateral.fecharSse(),
+    fecharSse: () => { gravador.limpar(); tradutorLateral.fecharSse(); },
     /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
        o connect do tutor sincroniza o histórico dos laterais abertos com o
        servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
@@ -29376,6 +29756,10 @@ function criarConversasLivro(deps) {
     const curso = `livro:${livro}`;
     const id = `sc-${registro.id}`;
     const recuperado = await recuperarConversaNativa(deps.invoke, registro.id) || registro;
+    /* Voltar ao livro com a pergunta saindo abre a mesma conversa duas vezes: a
+       segunda tomaria a tela, e a resposta chegaria à primeira. */
+    const chegou = correntes.get(livro);
+    if (chegou?.registro === registro.id) return chegou;
     /** @type {any} */
     const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
       falhou: false, inicio: 0, pediuParar: false, parou: null, paradas: new Map()};
@@ -29484,7 +29868,10 @@ function criarConversasLivro(deps) {
         /* O Parar que chegou antes do aceite não achou turno para interromper. */
         if (envio.cancelado) conversa.pediuParar = true;
         if (envio.cancelado) await conversa.lateral.metodos.sidechatAbort({id: conversa.id});
-        return await proximoEstado(conversa);
+        const novo = await proximoEstado(conversa);
+        /* Quem perguntou pode ter fechado e reaberto o livro: a tela de agora também precisa saber. */
+        if (correntes.get(livro) === conversa) deps.emitir(livro, novo);
+        return novo;
       } catch (erro) {
         throw Error(frase(erro));
       } finally {
@@ -32593,10 +32980,49 @@ function criarMetodosTutor(deps) {
   }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
-  /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
-  async function contandoEnvio(trabalho) {
+  /* O Parar vale do clique em Enviar até o fim do turno (`opencode-cancel.cjs`
+     e `service.cjs:304-323`). `noAr`: o POST já saiu, então só o aceite diz se
+     a mensagem foi escrita; antes disso o envio desiste sem mandar nada.
+     `fechado`: o Parar já devolveu a janela; `avisado`: o fim já foi emitido. */
+  /** @typedef {{cancelado: boolean, noAr: boolean, fechado: boolean, avisado: boolean,
+   *   soltarVaga: () => void, acordar: () => void, fim: Promise<any>}} Envio */
+  /** @type {Set<Envio>} */
+  const envios = new Set();
+  /** Envios parados antes de chegarem aqui, pelo `attemptId`. @type {Set<string>} */
+  const paradosAntes = new Set();
+  const envioParado = () => ({sent: false, retryable: true, cancelled: true, error: mensagemTutor('tutor.error.cancelled')});
+  /** @template T @param {(envio: Envio) => Promise<T>} trabalho
+   *  @param {() => any} [aoDesistir] o que a janela recebe se parar antes do POST @returns {Promise<T>} */
+  function contandoEnvio(trabalho, aoDesistir = envioParado) {
     estadoEnvios.emCurso += 1;
-    try { return await trabalho(); } finally { estadoEnvios.emCurso -= 1; }
+    let ocupando = true;
+    /** @type {(valor: any) => void} */
+    let acordar = () => {};
+    const parado = new Promise((resolver) => { acordar = resolver; });
+    /** @type {Envio} */
+    const envio = {
+      cancelado: false, noAr: false, fechado: false, avisado: false, fim: Promise.resolve(),
+      soltarVaga: () => { if (ocupando) { ocupando = false; estadoEnvios.emCurso -= 1; } },
+      acordar: () => { if (!envio.noAr) acordar(aoDesistir()); },
+    };
+    envios.add(envio);
+    const feito = trabalho(envio).finally(() => { envios.delete(envio); envio.soltarVaga(); });
+    envio.fim = Promise.race([feito, parado]);
+    return /** @type {Promise<any>} */ (envio.fim);
+  }
+  /** @param {string} serverId @returns {Promise<boolean>} o servidor confirmou */
+  async function interromper(serverId) {
+    const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
+    return Boolean(resposta && resposta.status >= 200 && resposta.status < 300);
+  }
+  /** O aceite chegou depois do Parar: a mensagem foi escrita e está guardada,
+   *  mas o turno não abre (`cancelledAcceptance`). @param {Envio} envio @param {string} serverId */
+  async function fecharAceiteParado(envio, serverId) {
+    tradutorTutor.recusar();
+    if (!tradutorTutor.ocupado() && await interromper(serverId)) tradutorTutor.esperarEcoDoParar();
+    await turnoPrincipal.aoEvento({type: 'agent_settled', cancelled: true});
+    if (!envio.fechado && !envio.avisado) { envio.avisado = true; tradutorTutor.avisarParado(); }
+    return {streaming: false};
   }
   /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
   const resultadosDeCartao = new WeakMap();
@@ -32682,8 +33108,12 @@ function criarMetodosTutor(deps) {
   }
 
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
-  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
-    try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
+  async function registrarEntregaDoTurno(descricao, nomeConversa, id, status, registro = null) {
+    try {
+      await turnoPrincipal.registrarEntrega({
+        nomeConversa, id, status, base: registro?.messages, importedPrefixLength: registro?.importedPrefixLength, preview: registro?.preview,
+      });
+    }
     catch (erro) { registrarErroDescritor(descricao.id, erro); }
     /* `delivery` fiel (`opencode-adapter.cjs:315-319`): depois de gravar a
        fase, tenta de novo o `ses_` pendente no descritor. */
@@ -32867,7 +33297,7 @@ function criarMetodosTutor(deps) {
     const substitui = doServidor.length > 0
       && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
-    if (substitui && (!aindaAtual || aindaAtual())) {
+    if (substitui && !sessoes.soLeitura && (!aindaAtual || aindaAtual())) {
       try {
         const atualizado = await atualizarConversaNativa(invoke, descricao.id, {
           messages: doServidor,
@@ -33095,10 +33525,14 @@ function criarMetodosTutor(deps) {
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       }
       const donaDoCartao = payload && typeof payload === 'object' ? resultadosDeCartao.get(payload) : undefined;
+      const outrosEnvios = estadoEnvios.emCurso > 0;
+      /* A vaga é tomada antes de qualquer espera: uma troca de conversa pedida
+         agora já encontra o envio em curso. */
+      return contandoEnvio(async (envio) => {
       const incerta = typeof deps.estaEntregaIncerta === 'function' ? await deps.estaEntregaIncerta() === true : false;
       if (incerta && donaDoCartao !== undefined) return {sent: false, retryable: false, uncertain: true, error: mensagemTutor('tutor.uncertainDelivery')};
       if (incerta) return {sent: false, retryable: false, uncertain: true, error: 'O envio anterior ficou incerto. Abra outra sessão para continuar sem repetir a mensagem.'};
-      const outrosEnvios = estadoEnvios.emCurso > 0;
+      if (typeof payload?.attemptId === 'string' && paradosAntes.delete(payload.attemptId)) return envioParado();
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const turnoAberto = tradutorTutor.ocupado();
       const steering = payload?.steer === true && turnoAberto && !outrosEnvios && !configurando;
@@ -33108,7 +33542,6 @@ function criarMetodosTutor(deps) {
       if (configurando || outrosEnvios || (turnoAberto && !steering)) {
         return {sent: false, retryable: true, error: mensagemTutor('opencode.svc.busy')};
       }
-      return contandoEnvio(async () => {
       /* DECISÃO B.11 nº 28: espelho do `pi-prompt` fiel
          (`tutor-prompt-host.cjs`) — rodada travada recusa com o texto
          `exam.round.noHints` antes de qualquer contato com o tutor. */
@@ -33213,6 +33646,11 @@ function criarMetodosTutor(deps) {
       const modelo = String(descricao.model || '')
         || (selecao?.provider && selecao?.id ? `${selecao.provider}/${selecao.id}` : '');
       const imagensDescritor = imagensDosArquivosDaFala(imagens);
+      if (envio.cancelado) {
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        return envioParado();
+      }
+      envio.noAr = true;
       tradutorTutor.aguardarAceite();
       /** @type {Record<string, unknown>} */
       const corpo = {
@@ -33229,11 +33667,13 @@ function criarMetodosTutor(deps) {
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        /* Envio já parado: o Parar não vira incerteza nem trava o próximo
+           Enviar (`opencode-delivery.cjs:101-104`). */
+        if (!envio.cancelado) await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain', registro);
         /* `tutor-prompt-host.cjs:182` fiel: falha de transporte resolve com a
            marca do catálogo e incerteza, não rejeita. */
         const motivo = /** @type {any} */ (erro);
-        if (motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        if (!envio.cancelado && motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         return {
           sent: false, retryable: motivo?.notSent === true,
           error: motivo?.message || String(erro), uncertain: motivo?.notSent !== true,
@@ -33246,7 +33686,7 @@ function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status), registro);
         if (desfecho === 'recusa') {
           return {
             sent: false, retryable: true, uncertain: false,
@@ -33289,8 +33729,15 @@ function criarMetodosTutor(deps) {
         base: Array.isArray(registro?.messages) ? registro.messages : [],
         importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
         preview: typeof registro?.preview === 'string' ? registro.preview : '',
+        steer: steering,
       });
-      tradutorTutor.abrirTurno(idInterno, modelo);
+      let seguiuOMesmoTurno = false;
+      const paradoNoAr = envio.cancelado;
+      if (!paradoNoAr) {
+        seguiuOMesmoTurno = steering && tradutorTutor.continuarTurno();
+        if (steering && !seguiuOMesmoTurno) void turnoPrincipal.reabrir().catch(() => {});
+        if (!seguiuOMesmoTurno) tradutorTutor.abrirTurno(idInterno, modelo);
+      }
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       /* Aceite comprovado: `delivery('accepted')` fiel grava o `ses_` pendente
          no descritor (`opencode-adapter.cjs:318`). */
@@ -33305,10 +33752,14 @@ function criarMetodosTutor(deps) {
           ...(capturas.length ? {attempt: 1, exercise} : {}),
         }).catch((erro) => registrarChamada('studyStatsPrompt', String(erro)));
       }
-      if (steering) {
+      if (paradoNoAr) return {...await fecharAceiteParado(envio, serverId), ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
+      if (seguiuOMesmoTurno && tradutorTutor.ocupado() && !envio.cancelado) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        tradutorTutor.esperarRetomada();
+        const cortada = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const dados = cortada?.payload?.data ?? cortada?.payload;
+        if (!cortada || cortada.status < 200 || cortada.status >= 300 || dados?.interrupted === false) tradutorTutor.semRetomada();
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
@@ -33566,15 +34017,31 @@ function criarMetodosTutor(deps) {
       registrarReal('tutorWarm', 'aquecimento de PDF fora do recorte B.3');
       return {warmed: true};
     },
-    abort: async (/** @type {any} */ _attemptId) => {
+    abort: async (/** @type {any} */ attemptId) => {
       if (!tutorLigado()) return stubNomeado('abort')();
       registrarReal('abort', 'POST interrupt (o cancelamento do renderer limpa pedidos pendentes)');
-      await garantirTutor().catch(() => {});
-      const atual = await deps.sessaoAtualTutor().catch(() => null);
-      const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
-      if (serverId) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
+      const emVoo = [...envios];
+      if (typeof attemptId === 'string' && attemptId) {
+        paradosAntes.add(attemptId);
+        while (paradosAntes.size > 32) paradosAntes.delete(/** @type {string} */ (paradosAntes.values().next().value));
       }
+      for (const envio of emVoo) { envio.cancelado = true; envio.acordar(); }
+      /* Só uma folga pelo aceite (`CANCEL_GRACE_MS`): o servidor mudo não prende
+         o Parar; o aceite tardio é interrompido em `fecharAceiteParado`. */
+      if (emVoo.length) await Promise.race([Promise.allSettled(emVoo.map((envio) => envio.fim)), new Promise((r) => setTimeout(r, 250))]);
+      let encerrou = false;
+      if (tradutorTutor.ocupado()) {
+        const atual = await deps.sessaoAtualTutor().catch(() => null);
+        const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
+        const confirmou = serverId ? await interromper(serverId) : false;
+        if (tradutorTutor.ocupado()) {
+          if (confirmou) tradutorTutor.esperarEcoDoParar();
+          tradutorTutor.parar();
+        }
+        encerrou = true;
+      }
+      if (!encerrou && emVoo.length && !emVoo.some((envio) => envio.avisado)) { tradutorTutor.avisarParado(); encerrou = true; }
+      for (const envio of emVoo) { envio.fechado = true; envio.avisado ||= encerrou; envio.soltarVaga(); }
       return undefined;
     },
     commands: async () => {
@@ -33666,7 +34133,7 @@ function criarMetodosTutor(deps) {
       pendentes.delete(id);
       return {ok: true};
     },
-    retryLastTurn: () => contandoEnvio(async () => {
+    retryLastTurn: () => contandoEnvio(async (envio) => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await turnoPrincipal.aguardar();
@@ -33765,6 +34232,13 @@ function criarMetodosTutor(deps) {
       if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId);
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (envio.cancelado) {
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
+        await tutorHttp('DELETE', `/api/session/${encodeURIComponent(serverId)}/revert`).catch(() => null);
+        throw Error(mensagemTutor('tutor.error.cancelled'));
+      }
+      envio.noAr = true;
       tradutorTutor.aguardarAceite();
       /* Reenvio também sem `model` no corpo do /prompt (opencode-adapter.cjs:396). */
       const corpo = {
@@ -33780,7 +34254,7 @@ function criarMetodosTutor(deps) {
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain', registro);
         if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
         throw erro;
       }
@@ -33790,7 +34264,7 @@ function criarMetodosTutor(deps) {
       if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
-        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status));
+        await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, entregaPorStatusHttp(resposta.status), registro);
         if (desfecho === 'recusa') {
           /* `service.cjs:408-416` fiel: falha antes do aceite desfaz o revert
              e restaura o histórico; o erro `err.opencode.refused` não tem
@@ -33832,13 +34306,15 @@ function criarMetodosTutor(deps) {
         importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
         preview: typeof registro?.preview === 'string' ? registro.preview : '',
       });
-      tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
+      const paradoNoAr = envio.cancelado;
+      if (!paradoNoAr) tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
       /* Aceite do reenvio: mesmo ponto natural de `delivery` fiel
          (`opencode-adapter.cjs:318`). */
       await tentarGravarSessaoPendenteDoAceite(descricao);
+      if (paradoNoAr) return {...await fecharAceiteParado(envio, serverId), retried: true, ...(messageId ? {messageId} : {})};
       return {streaming: tradutorTutor.ocupado(), retried: true, ...(messageId ? {messageId} : {})};
-    }),
+    }, () => Promise.reject(Error(mensagemTutor('tutor.error.cancelled')))),
   };
 }
 
@@ -33855,21 +34331,25 @@ function criarMetodosTutor(deps) {
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
-function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim}) {
-  let escutando = false;
+function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim, aoEscutar = () => {}}) {
+  /** @type {Promise<unknown> | null} */
+  let escutando = null;
 
-  /** Escuta os canais de evento uma única vez. */
+  /** Escuta os canais de evento uma única vez. @returns {Promise<unknown>} resolve com as escutas de pé */
   function escutarEventosSse() {
-    if (escutando) return;
-    escutando = true;
+    escutando ??= abrirEscutas();
+    return escutando;
+  }
+
+  async function abrirEscutas() {
     if (typeof escutaEvento !== 'function') {
       registrarChamada('eventosSse', 'stub: sem a API oficial de eventos nesta sessão');
       return;
     }
     /** @param {string} canal @param {(quadro: any) => void} tratar */
-    const escutar = (canal, tratar) => {
-      escutaEvento(canal, (carga) => tratar(carga));
-    };
+    /** @type {any[]} */
+    const pedidas = [];
+    const escutar = (canal, tratar) => { pedidas.push(escutaEvento(canal, (carga) => tratar(carga))); };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {
         if (typeof aoQuadroSse === 'function') {
@@ -33881,26 +34361,33 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
         tradutorTutor.receberSse(quadro.type, quadro.data && typeof quadro.data === 'object' ? quadro.data : {});
       }
     });
-    /* A queda não liquida o turno: o Rust reconecta e os quadros seguintes
-       chegam pela conexão nova (a reconexão do leitor real). */
-    escutar('casca-tutor-sse-queda', (quadro) => {
-      registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); reconectando sem liquidar o turno`);
-    });
-    escutar('casca-tutor-sse-fim', () => {
+    /* `streamClosed` (`opencode-adapter.cjs:346-357`): o que saiu enquanto o
+       canal estava fechado se perdeu, inclusive o fim do turno; a entrega fica
+       incerta e nunca é reenviada. O Rust reconecta para os próximos. */
+    const canalFechou = () => {
       tradutorTutor.fecharSse();
       if (typeof aoSseFim === 'function') aoSseFim();
+    };
+    escutar('casca-tutor-sse-queda', (quadro) => {
+      registrarReal('sseReconexao', `conexão caiu (tentativa ${quadro?.tentativa ?? '?'}); o turno em curso fica incerto`);
+      canalFechou();
     });
+    escutar('casca-tutor-sse-fim', canalFechou);
     escutar('casca-mesa-pedido', (pedido) => aoPedidoMesa(pedido));
+    await Promise.all(pedidas);
+    aoEscutar();
   }
 
   return {
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       const base = await invoke('casca_tutor_subir');
-      escutarEventosSse();
+      void escutarEventosSse();
       await invoke('casca_tutor_sse_abrir');
       return base;
     },
+    /** Só escuta, sem subir nada. */
+    escutar: escutarEventosSse,
   };
 }
 
@@ -35619,6 +36106,7 @@ function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
    `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
    chamador: gravar falhou, nada de toast de sucesso fingido. */
 
+
 const ARQUIVO_ROTULOS = 'chat-library.json';
 const MAX_BYTES_ROTULOS = 2 * 1024 * 1024;
 const MAX_ITENS_ROTULOS = 10000;
@@ -35853,6 +36341,7 @@ function criarBiblioteca(deps) {
     throw new Error(tt.sessaoSumiu);
   }
 
+  const naVezDaLoja = criarFilaDeLojas();
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
 
   return {
@@ -35883,19 +36372,21 @@ function criarBiblioteca(deps) {
       if (!objetoSimples(bruto.patch)) throw new Error(tt.alteracaoInvalida);
       const alvo = await resolver(bruto.id);
       validarPatchBiblioteca(bruto.patch, tt);
-      const loja = await lerLoja();
-      if (!Object.hasOwn(loja.items, alvo.key) && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
-        throw new Error(tt.limiteRotulos);
-      }
       const patch = /** @type {Record<string, any>} */ (bruto.patch);
-      loja.items[alvo.key] = {...rotulosDe(loja.items[alvo.key]), ...patch};
-      loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
-      loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
-      const texto = JSON.stringify(loja);
-      if (bytesUtf8Biblioteca(texto) > MAX_BYTES_ROTULOS) throw new Error(tt.limiteTamanho);
-      /* A escrita é o ponto de verdade: falhou, o erro sobe e o toast de
-         "salvo" do renderer nunca aparece sobre um `undefined`. */
-      await deps.gravarTextoRotulos(`${texto}\n`);
+      await naVezDaLoja(ARQUIVO_ROTULOS, async () => {
+        const loja = await lerLoja();
+        if (!Object.hasOwn(loja.items, alvo.key) && Object.keys(loja.items).length >= MAX_ITENS_ROTULOS) {
+          throw new Error(tt.limiteRotulos);
+        }
+        loja.items[alvo.key] = {...rotulosDe(loja.items[alvo.key]), ...patch};
+        loja.items[alvo.key].title = loja.items[alvo.key].title.trim();
+        loja.items[alvo.key].topic = loja.items[alvo.key].topic.trim();
+        const texto = JSON.stringify(loja);
+        if (bytesUtf8Biblioteca(texto) > MAX_BYTES_ROTULOS) throw new Error(tt.limiteTamanho);
+        /* A escrita é o ponto de verdade: falhou, o erro sobe e o toast de
+           "salvo" do renderer nunca aparece sobre um `undefined`. */
+        await deps.gravarTextoRotulos(`${texto}\n`);
+      });
       deps.registrarReal?.('libraryChatUpdate', `${alvo.id} campos=${Object.keys(patch).join(',')}`);
       return (await linhas()).find((linha) => linha.id === alvo.id);
     },
@@ -42719,7 +43210,9 @@ async function gravarEstadoDaMesa(persistirGgb = true) {
     const livre = estado.free;
     const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
     const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+    avisarPreferenciasALateral();
+    return resposta;
   } catch (erro) {
     /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
     registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
@@ -42739,6 +43232,16 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
   }
 }
 
+/** Um campo solto do estado (idioma, lugar da janela lateral). Durante uma
+ *  mutação da mesa a gravação espera o fim dela, como o `persist()` fiel
+ *  (`course-state-host.cjs:83`): no meio de uma restauração, o estado em
+ *  memória ainda é o de antes e cobriria o que acabou de voltar do backup.
+ *  @param {string} origem @param {boolean} [persistirGgb] */
+async function gravarMudancaAvulsa(origem, persistirGgb = true) {
+  if (livreSessoes.mutacaoAtiva()) { persistirAdiadoLivre = true; return; }
+  await gravarEstadoComAviso(origem, persistirGgb);
+}
+
 /* Escuta de eventos pela API oficial do Tauri (B.9, destino da DECISÃO
    B.3 nº 3): com `withGlobalTauri` ligado, `__TAURI__.event.listen` é a
    porta pública já autorizada pela capability (core:event:allow-listen).
@@ -42746,7 +43249,7 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
 /**
  * @param {string} canal nome do evento Tauri
  * @param {(carga: any) => void} tratar chamado com o payload do evento
- * @returns {boolean} true quando a escuta foi registrada
+ * @returns {false | Promise<void>} a promessa resolve com a escuta de pé
  */
 function escutarEventoTauri(canal, tratar) {
   const api = /** @type {any} */ (globalThis).__TAURI__?.event;
@@ -42754,10 +43257,9 @@ function escutarEventoTauri(canal, tratar) {
     registrarChamada('escutaEvento', `STUB sem __TAURI__.event.listen: canal ${canal} nomeado até o boot no Tauri`);
     return false;
   }
-  void api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).catch(
+  return api.listen(canal, (/** @type {any} */ evento) => tratar(evento?.payload)).then(() => {}).catch(
     (/** @type {unknown} */ erro) => registrarChamada('escutaEvento', `falha ao escutar ${canal}: ${erro}`),
   );
-  return true;
 }
 
 /* Rótulos do menu nativo nos dois idiomas do catálogo fiel (menu.*): o
@@ -43051,7 +43553,7 @@ let estadoEmMemoria = estadoSintetico();
    `conversations/opencode-<uuid>.json` + `session`/`courseStates` do estado
    (equivalente ao `desk.json`), como a fiel 1.5.3. */
 const sessoes = criarLojaDeSessoes({
-  invoke,
+  invoke, soLeitura: chamadoraEhLateral,
   dirCasca: () => String(configCasca?.dir || ''),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
@@ -43127,6 +43629,7 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
+    if (sessaoAnterior !== descritor.id) tradutorTutor.deixarConversa();
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
     if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
@@ -43356,9 +43859,21 @@ const transporteTutor = criarTransporteTutor({
   },
   aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
-  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro) || (lateral ? lateral.rotaSseQuadro(quadro) : false),
+  rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
+    || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
   aoSseFim: () => { lateral?.fecharSse(); conversasLivro?.fecharSse(); },
+  aoEscutar: () => lateral?.ouvindoSse(),
 });
+
+/** O leitor da fiel só ouve a sessão dele (`opencode-events.cjs:64-65`); aqui
+ *  o tradutor é um só, então a resposta que segue numa conversa que saiu da
+ *  tela (envio incerto) não pode entrar na que está aberta.
+ *  @param {any} quadro */
+function quadroDeOutraConversa(quadro) {
+  const dona = String(quadro?.data?.sessionID || quadro?.data?.sessionId || quadro?.data?.session?.id || '');
+  const aberta = String(sessaoAtualVar.nativeSessionId || '');
+  return Boolean(dona && aberta && dona !== aberta);
+}
 
 /** A ponte do tutor já subiu nesta sessão (e não foi derrubada pelo
  *  religamento): o `bridge` do host fiel. */
@@ -43680,6 +44195,8 @@ const depsLateral = {
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   contextoDaPrincipal: chamadoraEhLateral ? () => pedirAPrincipal('contexto') : undefined,
+  /* Já escutando: o que chegar depois da resposta da principal não se perde. */
+  turnoDaPrincipal: chamadoraEhLateral ? async () => { await transporteTutor.escutar(); return pedirAPrincipal('turno'); } : undefined,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
@@ -44347,7 +44864,7 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
 async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
   await persistirGgbDaMateriaAtual();
   estadoEmMemoria = {...estadoEmMemoria, ...patch};
-  await gravarEstadoComAviso('aplicarPatchEstado', false);
+  await gravarMudancaAvulsa('aplicarPatchEstado', false);
 }
 
 /** O aviso da config ilegível no payload do `init` (`boot-ipc-host.mts:80`):
@@ -44532,7 +45049,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   }),
   resolverCursoSalvar: async () => {
     await metodosConfig.carregarConfig().catch(() => null);
-    const id = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '');
+    /* Antes da primeira troca de matéria o `activeCourseId` ainda é o sintético:
+       vale a matéria que está na tela. */
+    const {id} = cursoAtualB7();
     if (!id || id === ID_LIVRE) return null;
     /* `free-host.cjs:84`: `courses().find(c=>c.id===courseId())` sobre o
        `live.courses` mesclado (inclui a matéria descoberta no cofre). */
@@ -44670,6 +45189,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
     estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
+  naVezDaConfig: (/** @type {() => Promise<any>} */ acao) => metodosConfig.naVezDaConfig(acao),
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {token}),
   listarDiarios: () => invoke('casca_livre_diarios_listar'),
   adotarPromocao: async (/** @type {any} */ alvo) => {
@@ -44695,7 +45215,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
       activeFreePdf: null,
       courseStates,
     };
-    await ggbCache.persist(idPromovido, salvo.ggbBase64);
+    await ggbCache.persist(idPromovido, ggbPromovido);
     resetarGgbRestored();
     await persistirMesa();
   },
@@ -45050,7 +45570,13 @@ async function aplicarHidratacaoLivre(registro) {
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
-  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
+     hidratação de sessão Livre reseta o quadro como `applyCourse`. Junto do
+     estado novo, sem espera entre os dois (o host é síncrono): um comando do
+     tutor no meio guardaria nesta sessão o desenho da anterior. */
+  resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
   const materiais = await materiaisLivresDisponiveis(registro.materials);
   const chave = `free:${registro.id}`;
   const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
@@ -45065,9 +45591,6 @@ async function aplicarHidratacaoLivre(registro) {
     pdfs,
     quadro: {...(estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {}), [chave]: quadro},
   };
-  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
-     hidratação de sessão Livre reseta o quadro como `applyCourse`. */
-  resetarGgbRestored();
 }
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
@@ -45148,13 +45671,12 @@ async function aplicarCursoDeMateriaFiel(id) {
   const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
-  estadoEmMemoria = {
-    ...estadoEmMemoria,
-    courseId: id,
-    activeCourseId: id,
-    study: await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {}),
-  };
+  estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
+  /* Sem espera entre o estado novo e o aviso ao quadro, como no host: um comando
+     do tutor no meio guardaria nesta matéria o desenho da anterior. */
   resetarGgbRestored();
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  estadoEmMemoria = {...estadoEmMemoria, study: estudoLimpo};
 }
 
 /**
@@ -45170,6 +45692,10 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
   const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
   const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
   const estacionar = motivoExplicito === '';
+  /* `assertIdle(err.idle.switchCourse)` (`boot-ipc-host.mts:92`): o tradutor
+     principal é um só e carimba a conversa da vez; trocar com resposta em
+     curso a mostraria e gravaria na conversa errada. */
+  await afirmarRepousoPara('err.idle.switchCourse');
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -45215,6 +45741,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  afirmarRepouso: () => afirmarRepousoPara('err.idle.settings'),
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo || 'configuração salva', opcoes),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
@@ -47609,7 +48136,10 @@ const deskReal = {
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
     estadoEmMemoria = {...estadoEmMemoria, ...camposSanados};
     /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    const study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* Só depois da espera se sabe qual é o objeto do estado: outra gravação o
+       troca, e o estudo ficava no que saiu. Mesa trocada no meio não o recebe. */
+    if (estadoEmMemoria.courseId === antesDoSave.courseId && estadoEmMemoria.session === antesDoSave.session) estadoEmMemoria.study = study;
     /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
     const selecaoQuadro = estado?.quadroPiece;
     const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;
@@ -48072,7 +48602,7 @@ const deskReal = {
     const valor = ligado === true;
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
     if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
-    else await gravarEstadoComAviso('sidechatAlwaysOnTop');
+    else await gravarMudancaAvulsa('sidechatAlwaysOnTop');
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -48128,6 +48658,9 @@ async function afirmarRepousoTutor(/** @type {string} */ texto) {
   if (ocupado) throw Error(texto);
 }
 
+/** @param {string} chave texto do catálogo, no idioma da tela */
+const afirmarRepousoPara = (chave) => afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), chave));
+
 /* O `live.courses` fiel para a checagem de matéria configurada: as matérias
    da config mais a sintética que o `switch-course` do porte aceita. */
 async function cursosConhecidosNavegacao() {
@@ -48149,6 +48682,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    /* Fiel `session-library-host.cjs:105`, antes de suspender ou limpar nada. */
+    await afirmarRepousoPara('err.idle.newSession');
     if (estadoEmMemoria.courseId !== ID_LIVRE) return newSessionAntes19(opcoes);
     const pedido = opcoes && typeof opcoes === 'object' ? opcoes : {};
     if (pedido.engine != null && pedido.engine !== 'opencode') {
@@ -48176,6 +48711,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
          conversa livre não abre pela mesa de matéria, e vice-versa o
          embrulho abaixo já recusa caminho fora da loja livre. */
       if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      /* Fiel `session-library-host.cjs:83-86`: reabrir a atual não troca nada. */
+      if (arquivo !== sessaoAtualVar.path) await afirmarRepousoPara('err.idle.switchSession');
       return openSessionAntes19(arquivo);
     }
     const registroToken = livreSessoes.registrarPorToken(arquivo);
@@ -48194,7 +48731,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
     /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
        depois do atalho e antes de trocar a sessão Livre. */
-    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    await afirmarRepousoPara('err.idle.switchSession');
     /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
@@ -48635,10 +49172,52 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   }
 }
 
+/**
+ * O rascunho e o exercício da conversa que abriu na matéria (`chatState.restore`,
+ * `src/study-data/chat-state.cjs`); os PDFs ficam os da tela, porque o renderer
+ * não os recarrega nessa troca. A conversa legada só de leitura não é a corrente
+ * do estado e passa intacta.
+ * @param {Record<string, any>} dados a carga da navegação
+ * @param {boolean} nova conversa recém-criada: começa vazia
+ */
+async function restaurarConversaDaMateria(dados, nova) {
+  const {courseId, session, courseStates} = estadoEmMemoria;
+  if (!courseId || courseId === ID_LIVRE || !session || dados.session !== session) return dados;
+  const daMateria = courseStates?.[courseId] || {};
+  const salvo = nova ? null : daMateria.sessionLayouts?.[session];
+  const draft = typeof salvo?.draft === 'string' ? salvo.draft : '';
+  const guardado = nova ? null : salvo?.study || daMateria.sessionStudies?.[session];
+  const study = await conjuntoXopp.limparEAutorizarRestaurado(guardado || {title: '', xopp: ''});
+  estadoEmMemoria = {...estadoEmMemoria, draft, study};
+  await persistirCursoDaMesa();
+  return {...dados, state: {...dados.state, draft, study}};
+}
+/* `persist()` antes e depois da troca (`session-library-host.cjs:85-90,116-119`):
+   é ele que guarda o rascunho da conversa que sai. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    if (estadoEmMemoria.courseId !== ID_LIVRE) await persistirCursoDaMesa();
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarConversaDaMateria(dados, nome === 'newSession') : dados;
+  };
+}
+
 /* Guarda de navegação fiel (`withHostNav`, desk-guards-host.cjs:46-52): os
    canais públicos `new-session`, `open-session` e `switch-course` seguram a
    navegação do começo ao fim; quem já está dentro de uma navegação (biblioteca
    e leitor legado) chama as versões internas sem reentrar na guarda. */
+/* `pending: readPending(runtime, live.session)` do `initialData`
+   (`course-state-host.cjs:246-258`), que toda navegação devolve. Sem ele a tela
+   fica com a fila e os anexos da conversa anterior: a mensagem guardada numa
+   conversa saía em outra. */
+for (const nome of /** @type {const} */ (['newSession', 'openSession', 'switchCourse'])) {
+  const navegar = /** @type {(...a: any[]) => Promise<any>} */ (deskReal[nome]);
+  /** @type {any} */ (deskReal)[nome] = async (/** @type {any[]} */ ...argumentos) => {
+    const dados = await navegar(...argumentos);
+    return dados && typeof dados === 'object' ? restaurarPendentesDaMesa(dados) : dados;
+  };
+}
 abrirCursoDentroDeNavegacao = deskReal.switchCourse;
 abrirSessaoDentroDeNavegacao = deskReal.openSession;
 {
@@ -52235,6 +52814,13 @@ const pedirAPrincipal = ehLateralSoltado
   ? criarPedidosDaLateral({invoke, escutar: escutarEventoTauri})
   : async () => { throw Error('só a janela solta pede à principal'); };
 
+/** O que o clique na janela solta pede. @param {string} acao @param {any} [dados] */
+async function pedirPeloClique(acao, dados) {
+  /* Fechar com a pergunta saindo a deixaria sem resposta conhecida. */
+  if (acao === 'voltar') await lateral.concluirEnvios();
+  return pedirAPrincipal(acao, dados);
+}
+
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
     o texto de `#sidechat-title` do painel ou, sem ele, o rótulo do
@@ -52333,6 +52919,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
+  /* A volta precisa dos quadros do turno que começar lá. */
+  void transporteTutor.escutar();
   const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
     ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
@@ -52341,7 +52929,7 @@ async function soltarLateralPorte() {
   }).catch(() => {});
   lateralSoltaViva = true;
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
-  await gravarEstadoComAviso('sidechatSoltar.estado');
+  await gravarMudancaAvulsa('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
   /* A aba da principal fecha: a conversa segue na janela solta, e sair da
      vista salva o rascunho. */
@@ -52370,11 +52958,23 @@ async function devolverLateralAPrincipal() {
   window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
-/** @param {'conversa' | 'aparencia'} assunto @param {any} dados */
+/** @param {'conversa' | 'aparencia' | 'preferencias'} assunto @param {any} dados */
 function avisarLateralSolta(assunto, dados) {
   if (estadoEmMemoria.sidechatDetached !== true) return;
   void invoke('casca_sidechat_avisar', {assunto, dados})
     .catch((erro) => registrarChamada('sidechatAviso', `${assunto}: ${erro}`));
+}
+
+let ultimasPreferencias = '';
+/** O prompt do lateral lê estas escolhas do estado, que na 1.5.3 é um só. */
+function avisarPreferenciasALateral() {
+  if (estadoEmMemoria.sidechatDetached !== true) { ultimasPreferencias = ''; return; }
+  const {tutorLanguage, webSearch, conferirApp} = estadoEmMemoria;
+  const preferencias = {tutorLanguage: String(tutorLanguage || 'follow'), webSearch: webSearch === true, conferirApp: conferirApp ?? null};
+  const chave = JSON.stringify(preferencias);
+  if (chave === ultimasPreferencias) return;
+  ultimasPreferencias = chave;
+  avisarLateralSolta('preferencias', preferencias);
 }
 
 if (!ehLateralSoltado && typeof window !== 'undefined') {
@@ -52382,7 +52982,7 @@ if (!ehLateralSoltado && typeof window !== 'undefined') {
      página lê a conversa do disco, então o estado vai para lá antes do aviso. */
   window.addEventListener?.('desk-conversation-changed', () => {
     if (estadoEmMemoria.sidechatDetached !== true) return;
-    void gravarEstadoComAviso('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
+    void gravarMudancaAvulsa('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
   });
 }
 if (!ehLateralSoltado && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -52407,6 +53007,7 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
+    if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
         estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
@@ -52445,7 +53046,7 @@ if (!ehLateralSoltado) {
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
       estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
-      void gravarEstadoComAviso('sidechatLimites');
+      void gravarMudancaAvulsa('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
   });
@@ -52453,7 +53054,7 @@ if (!ehLateralSoltado) {
     if (mudanca?.campo === 'modeloNaLista') { window.dispatchEvent(new CustomEvent('desk-model-list', {detail: mudanca.valor})); return; }
     if (mudanca?.campo !== 'sidechatAlwaysOnTop' && mudanca?.campo !== 'conferirApp') return;
     estadoEmMemoria = {...estadoEmMemoria, [mudanca.campo]: mudanca.valor ?? null};
-    void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
+    void gravarMudancaAvulsa(`sidechatEstado.${mudanca.campo}`);
     if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
   atenderPedidosDaLateral({
@@ -52465,6 +53066,7 @@ if (!ehLateralSoltado) {
         await turnoPrincipal.flush().catch((erro) => registrarChamada('turnoPrincipal', `flush antes do contexto da lateral: ${erro}`));
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
+      turno: () => lateral.entregarTurno(),
       ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },
@@ -52496,7 +53098,7 @@ if (!ehLateralSoltado) {
     /* Fechada junto com a Mesa: a preferência fica (`mainGone` do host fiel). */
     if (fechamentoEmCurso) return;
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
-    void gravarEstadoComAviso('sidechatFechou.estado');
+    void gravarMudancaAvulsa('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
     void devolverLateralAPrincipal();
   });
@@ -52518,7 +53120,7 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
        idiomas. Roda com o painel no mesmo compasso da pintura. */
     publicarTituloLateralSoltado();
   };
-  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirAPrincipal, registrarChamada), true);
+  document.addEventListener('click', (evento) => tratarCliqueDaLateralSolta(evento, pedirPeloClique, registrarChamada), true);
   /* A estrela e o recente marcados aqui entram na lista da principal, que grava. */
   window.addEventListener('desk-model-list', (evento) => {
     void mudarEstadoPelaPrincipal('modeloNaLista', /** @type {CustomEvent} */ (evento).detail).catch((erro) => registrarChamada('modeloNaLista', String(erro?.message || erro)));
