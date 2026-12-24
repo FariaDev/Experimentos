@@ -1,0 +1,83 @@
+# Fotografa as telas do redesenho no Linux e no Windows, onde não há janela
+# local para olhar. Só roda na branch própria: não entra nos portões.
+name: summa-redesenho-telas
+
+on:
+  push:
+    branches: ["claude/telas-linux-windows"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  telas:
+    name: telas (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, label: linux}
+          - {os: windows-latest, label: windows}
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/summa-nativo/tauri/src-tauri/target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Dependencias Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf poppler-utils xvfb xauth webkit2gtk-driver
+          which WebKitWebDriver
+      - uses: dtolnay/rust-toolchain@stable
+      # Guarda só o app pronto (dezenas de MB): o cache do repositório já passou
+      # da cota, e guardar a pasta target inteira expulsaria o da fase-1.
+      - uses: actions/cache@v4
+        id: app
+        with:
+          path: |
+            summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri*
+            summa-nativo/tauri/src-tauri/target/debug/_up_
+            summa-nativo/tauri/src-tauri/target/debug/resources
+            summa-nativo/tauri/src-tauri/target/debug/*.dll
+          key: telas-app-${{ runner.os }}-${{ hashFiles('summa-nativo/tauri/src-tauri/**/*.rs', 'summa-nativo/tauri/src-tauri/Cargo.lock', 'summa-nativo/tauri/casca.html', 'summa-nativo/tauri/casca-real/**') }}
+      - name: npm ci
+        working-directory: summa-nativo/tauri
+        run: npm ci
+      - name: tauri-driver
+        shell: bash
+        run: command -v tauri-driver || cargo install tauri-driver --version '^2' --locked
+      - name: Build de prova
+        if: steps.app.outputs.cache-hit != 'true'
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: SUMMA_SHIM_PROVA=1 npx tauri build --debug --features prova-harness --no-bundle
+      - name: Fotografar
+        shell: bash
+        run: |
+          BIN="$CARGO_TARGET_DIR/debug/summa-nativo-tauri"; EXTRA=()
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            BIN="$BIN.exe"; EXTRA=(--native-driver "$EDGEWEBDRIVER/msedgedriver.exe")
+          fi
+          resultado=0
+          for tema in claro escuro; do
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              xvfb-run -a -s "-screen 0 1920x1200x24" node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" || resultado=1
+            else
+              node summa-redesenho/telas/capturar.mjs "$BIN" telas "$tema" "${EXTRA[@]}" || resultado=1
+            fi
+          done
+          exit $resultado
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-${{ matrix.label }}
+          path: telas/
