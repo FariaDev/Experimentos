@@ -53,3 +53,20 @@ test('a pergunta de seção já respondida no livro não volta', async () => {
   assert.equal(await mesa.esperar(desk.livrosQuizAbrir(id, 1)), null);
   assert.ok(mesa.disco.livros.has(`${id}/quiz-secoes.json`));
 });
+
+/** Um quiz do tutor na conversa da tela. */
+async function comQuiz() {
+  const m = await abrir();
+  const {session} = await m.mesa.esperar(m.desk.init());
+  m.mesa.emitir('casca-mesa-pedido', {id: 'p1', conversa: String(session).split('/').pop()?.replace(/^opencode-|\.json$/g, ''),
+    kind: 'card', cardKind: 'quiz', question: '2+2?', options: [{label: '3'}, {label: '4'}], correctAnswer: '4'});
+  const [card] = await m.mesa.esperar((async () => { for (;;) { const c = await m.desk.cardList(); if (c.length) return c; } })());
+  return {...m, card, guardado: () => m.desk.cardList().then((/** @type {any[]} */ c) => c[0])};
+}
+
+test('o rascunho atrasado de uma escolha não apaga a resposta do cartão', async () => {
+  const {mesa, desk, juntas, card, guardado} = await comQuiz();
+  await juntas('casca_estudo_ler', 
+    () => desk.cardAnswer({id: card.id, answer: {selected: [2]}}), () => desk.cardDraft({id: card.id, draft: {selected: [1]}}));
+  assert.equal((await mesa.esperar(guardado())).answered, true);
+});

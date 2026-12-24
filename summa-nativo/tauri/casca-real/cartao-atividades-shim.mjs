@@ -14,6 +14,7 @@
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {HOST_CSS, RUNTIME_SCRIPT} from './activity-page-script.mjs';
 import {LOCKDOWN_SCRIPT} from './activity-lockdown-script.mjs';
 import {normalizarPeca, idAtividadeSeguro, revisarEstadoPeca} from './peca-shim.mjs';
@@ -1662,6 +1663,21 @@ function criarMetodosCartaoAtividades(deps) {
     return card;
   }
 
+  const naVezDosCartoes = criarFilaDeLojas();
+  /**
+   * Relê o cartão, muda e grava, um por vez na conversa: o rascunho atrasado de
+   * uma escolha regravava por cima da resposta que saiu junto. O envio ao tutor
+   * e a gravação da nota ficam entre duas destas, nunca dentro.
+   * @param {string} sessao @param {unknown} id
+   * @param {(card: any) => unknown} mudar devolve `false` quando não há o que gravar
+   * @returns {Promise<any>} o cartão como ficou
+   */
+  const mudarCartao = (sessao, id, mudar) => naVezDosCartoes(sessao, async () => {
+    const card = exigirCartaoProprio(sessao, await lerSessaoCartoes(sessao), id);
+    if (mudar(card) !== false) await gravarCartao(sessao, card);
+    return card;
+  });
+
   /** Cria o cartão pela mesma normalização das ferramentas (uso interno da
       ponte do tutor; DECISÃO B.7 nº 6 para a criação vinda do modelo). */
   async function mostrarCartao(bruto, sessaoAlvo) {
@@ -1736,16 +1752,16 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardAnswer(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('resposta', payload, 'object {id, answer}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = exigirCartaoProprio(sessao, cards, payload.id);
-    if (card.kind === 'note') return cartaoPublico(card);
-    if (card.state.answered || card.state.send?.$ === 'SendState.Sending') return cartaoPublico(card);
-    const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
-    card.answer = answer;
-    card.state = quizCore.answerCard(card.state, choice, correct);
-    card.draft = {};
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    let mudou = true;
+    const publico = cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      if (card.kind === 'note' || card.state.answered || card.state.send?.$ === 'SendState.Sending') return (mudou = false);
+      const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
+      card.answer = answer;
+      card.state = quizCore.answerCard(card.state, choice, correct);
+      card.draft = {};
+      return true;
+    }));
+    if (!mudou) return publico;
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
   }
@@ -1753,23 +1769,20 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardDraft(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('rascunho', payload, 'object {id, draft}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = cards.find((item) => item.id === payload.id) || null;
-    if (!card) return null;
-    if (card.kind === 'note' || card.state.answered || card.state.dismissed) return cartaoPublico(card);
-    card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
-    await gravarCartao(sessao, card);
-    return cartaoPublico(card);
+    if (!(await lerSessaoCartoes(sessao)).some((item) => item.id === payload.id)) return null;
+    return cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      if (card.kind === 'note' || card.state.answered || card.state.dismissed) return false;
+      card.draft = ehObjetoCartao(payload.draft) ? payload.draft : {};
+      return true;
+    }));
   }
 
   async function cardDismiss(payload = {}) {
     if (!ehObjetoCartao(payload)) throw invalido('cartão', payload, 'object {id}');
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = exigirCartaoProprio(sessao, cards, payload.id);
-    card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    const publico = cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
+      card.state = card.kind === 'note' ? noteCore.dismiss(card.state) : quizCore.dismissCard(card.state);
+    }));
     emitirCartao({type: 'update', conversationId: sessao, card: publico});
     return publico;
   }
@@ -1794,11 +1807,11 @@ function criarMetodosCartaoAtividades(deps) {
       if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
       const salvo = await deps.gravarNotaCurso(card.title, card.content);
       if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
-      card.state = noteCore.confirmSave(card.state);
-      card.saved = {title: String(salvo.title || card.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
-      delete card.saveError;
-      await gravarCartao(sessao, card);
-      const publico = cartaoPublico(card);
+      const publico = cartaoPublico(await mudarCartao(sessao, card.id, (atual) => {
+        atual.state = noteCore.confirmSave(atual.state);
+        atual.saved = {title: String(salvo.title || atual.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
+        delete atual.saveError;
+      }));
       emitirCartao({type: 'update', conversationId: sessao, card: publico, saved: true});
       return publico;
     } finally {
@@ -1809,16 +1822,16 @@ function criarMetodosCartaoAtividades(deps) {
   async function cardConclude(payload = {}) {
     const id = typeof payload === 'string' ? payload : payload?.id;
     const sessao = sessaoCartaoOuErro();
-    const cards = await lerSessaoCartoes(sessao);
-    const card = cards.find((item) => item.id === id) || null;
-    if (!card) return {ok: false, code: 'missing', card: null};
-    const inicio = quizCore.concludeCard(card.state);
-    if (inicio.$ !== 'Conclude.Start') {
-      return {ok: false, code: String(inicio.$ || '').replace('Conclude.', '').toLowerCase(), card: cartaoPublico(card)};
-    }
-    card.state = inicio.card;
-    delete card.sendError;
-    await gravarCartao(sessao, card);
+    if (!(await lerSessaoCartoes(sessao)).some((item) => item.id === id)) return {ok: false, code: 'missing', card: null};
+    let recusa = '';
+    const card = await mudarCartao(sessao, id, (atual) => {
+      const inicio = quizCore.concludeCard(atual.state);
+      if (inicio.$ !== 'Conclude.Start') { recusa = String(inicio.$ || '').replace('Conclude.', '').toLowerCase(); return false; }
+      atual.state = inicio.card;
+      delete atual.sendError;
+      return true;
+    });
+    if (recusa) return {ok: false, code: recusa, card: cartaoPublico(card)};
     emitirCartao({type: 'sending', conversationId: sessao, card: cartaoPublico(card)});
     let resultado;
     try {
@@ -1829,19 +1842,19 @@ function criarMetodosCartaoAtividades(deps) {
       resultado = {sent: false, retryable: !incerto, uncertain: incerto, error: String(error?.message || error)};
     }
     if (resultado?.sent === true) {
-      card.state = quizCore.confirmSend(card.state);
-      delete card.sendError;
-      await gravarCartao(sessao, card);
-      const publico = cartaoPublico(card);
+      const publico = cartaoPublico(await mudarCartao(sessao, id, (atual) => {
+        atual.state = quizCore.confirmSend(atual.state);
+        delete atual.sendError;
+      }));
       emitirCartao({type: 'update', conversationId: sessao, card: publico, sent: true, streaming: resultado.streaming === true});
       return {ok: true, card: publico, streaming: resultado.streaming === true};
     }
     const comprovada = resultado?.retryable === true && resultado?.uncertain !== true;
     const erro = resultado?.error || 'Não foi possível enviar o resultado ao tutor.';
-    card.state = quizCore.abortSend(card.state, comprovada);
-    card.sendError = String(erro);
-    await gravarCartao(sessao, card);
-    const publico = cartaoPublico(card);
+    const publico = cartaoPublico(await mudarCartao(sessao, id, (atual) => {
+      atual.state = quizCore.abortSend(atual.state, comprovada);
+      atual.sendError = String(erro);
+    }));
     /* card-session.cjs:174: o envio recusado vai ao log fiel em `card`, com o
        erro achatado (nunca o fio cru marcado). */
     registrarLogFiel('card', 'info', `envio do cartão ${id} recusado: ${achatarTextoMensagem(erro)}`);
