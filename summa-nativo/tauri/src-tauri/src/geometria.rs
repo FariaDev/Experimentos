@@ -281,6 +281,7 @@ pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String,
 }
 
 pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String> {
+    let _vez = crate::config_corrompida::trava_estado();
     let caminho = std::path::Path::new(dir).join("estado.json");
     let texto = match crate::config::ler_texto_com_retry(&caminho) {
         Ok(texto) => texto,

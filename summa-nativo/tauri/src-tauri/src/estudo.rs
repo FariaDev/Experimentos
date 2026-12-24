@@ -2019,6 +2019,41 @@ mod testes {
         assert_eq!(ler()["sessions"][&a]["cards"][0]["id"], "card-4");
     }
 
+    /* Os pedidos das duas janelas chegam em qualquer ordem à thread principal, um
+       por vez: a loja termina com a última versão de cada cartão, sem perder os
+       das outras conversas nem passar do teto. */
+    #[test]
+    fn cartoes_de_duas_janelas_em_qualquer_ordem_ficam_todos() {
+        let mut semente = 20_261_223_u64;
+        let mut sorteio = |n: u64| {
+            semente = semente.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (semente >> 33) % n
+        };
+        for volta in 0..40 {
+            let tmp = tempfile::tempdir().unwrap();
+            let mut deve: std::collections::BTreeMap<String, Vec<(String, u64)>> = Default::default();
+            for passo in 0..30 {
+                let chave = ["a", "b", "c"][sorteio(3) as usize].repeat(40);
+                let id = format!("card-{}", sorteio(6));
+                gravar_cartao(tmp.path(), &chave, "s", &format!(r#"{{"id":"{id}","n":{passo}}}"#), 4).unwrap();
+                let lista = deve.entry(chave).or_default();
+                match lista.iter_mut().find(|(outro, _)| *outro == id) {
+                    Some(antigo) => antigo.1 = passo,
+                    None => lista.push((id, passo)),
+                }
+                if lista.len() > 4 {
+                    lista.remove(0);
+                }
+            }
+            let loja: Value = serde_json::from_str(&ler_estudo(tmp.path(), "cards.json").unwrap().unwrap()).unwrap();
+            for (chave, lista) in &deve {
+                let ha: Vec<_> = loja["sessions"][chave]["cards"].as_array().unwrap().iter()
+                    .map(|c| (c["id"].as_str().unwrap().to_string(), c["n"].as_u64().unwrap())).collect();
+                assert_eq!(&ha, lista, "volta {volta}, conversa {chave}");
+            }
+        }
+    }
+
     #[test]
     fn b3_cartoes_de_muitas_conversas_passam_de_8_mib() {
         let tmp = tempfile::tempdir().unwrap();

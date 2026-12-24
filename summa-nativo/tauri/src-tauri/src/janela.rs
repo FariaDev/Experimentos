@@ -1045,6 +1045,7 @@ fn gravar_mini(
     bounds: Option<geometria::Limites>,
     topo: Option<bool>,
 ) -> Result<(), String> {
+    let _vez = crate::config_corrompida::trava_estado();
     let caminho = format!("{dir}/estado.json");
     /* Erro de leitura que não seja NotFound recusa o save: fingir "{}"
        aqui regravava o estado só com o mini, apagando o resto — o
