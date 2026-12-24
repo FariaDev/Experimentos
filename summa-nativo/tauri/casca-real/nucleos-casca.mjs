@@ -7,6 +7,7 @@
    anotações ou as estatísticas. Publicar não muda o renderer: são módulos
    puros, sem efeito colateral além desta atribuição. */
 import reviewscheduleCore from './src/generated/reviewschedule.core.js';
+import treinoCore from './src/generated/treino.core.js';
 import errorkindCore from './src/generated/errorkind.core.js';
 import studystatsCore from './src/generated/studystats.core.js';
 import studyannotationsCore from './src/generated/studyannotations.core.js';
@@ -48,6 +49,7 @@ import {overlapReport} from './src/figures/svg-overlap.mjs';
 /** @type {any} */
 const nucleos = {
   reviewschedule: reviewscheduleCore,
+  treino: treinoCore,
   errorkind: errorkindCore,
   studystats: studystatsCore,
   studyannotations: studyannotationsCore,

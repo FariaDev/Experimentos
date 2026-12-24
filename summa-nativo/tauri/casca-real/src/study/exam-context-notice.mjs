@@ -11,11 +11,11 @@ import {dismissExamNotice, examNotice, setStudyPlan, studyPlanSnapshot} from './
  * Fornece o aviso de prova do Plano para a linha acima da caixa de mensagem e
  * consulta o mesmo resumo por matéria que o Caderno. As três ofertas ficam no
  * Plano; aqui entra uma: a rodada sem dicas na última semana, antes o simulado.
- * @param {{paint: () => void, openNotebook: () => void, close: () => void}} deps
- * @example const exams = createExamContextNotice({paint, openNotebook, close}); exams.refresh();
+ * @param {{paint: () => void, openNotebook: () => void, openTraining: () => void, close: () => void}} deps
+ * @example const exams = createExamContextNotice({paint, openNotebook, openTraining, close}); exams.refresh();
  */
-export function createExamContextNotice({paint, openNotebook, close}) {
-  let revision = 0, due = 0, scope = '', day = '';
+export function createExamContextNotice({paint, openNotebook, openTraining, close}) {
+  let revision = 0, due = 0, saved = 0, scope = '', day = '';
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let tomorrow;
 
@@ -23,7 +23,7 @@ export function createExamContextNotice({paint, openNotebook, close}) {
     const course = S.currentCourseId === FREE_COURSE_ID ? '' : S.currentCourseId;
     const now = new Date();
     const today = isoOfDay(localDayOf(now));
-    if (scope !== course || day !== today) due = 0;
+    if (scope !== course || day !== today) due = saved = 0;
     scope = course;
     day = today;
     const version = ++revision;
@@ -36,6 +36,7 @@ export function createExamContextNotice({paint, openNotebook, close}) {
     window.desk?.studyReviewToday?.().then(result => {
       if (version !== revision || course !== S.currentCourseId) return;
       due = Number(result?.summary?.due) || 0;
+      saved = Number(result?.all?.length) || 0;
       paint();
     }).catch(() => {});
   }
@@ -51,6 +52,7 @@ export function createExamContextNotice({paint, openNotebook, close}) {
     const text = dueCount > 0 ? t(dueCount === 1 ? 'context.exam.oneDue' : 'context.exam.due', {notice, count: dueCount}) : notice;
     return [{id: 'exam', text, actions: [
       ...(dueCount > 0 ? [{text: t('context.exam.open'), run: openNotebook}] : []),
+      ...(saved > 0 ? [{text: t('context.exam.train'), run: openTraining}] : []),
       days <= 7 ? {text: t('exam.round.offer'), run: () => {close(); void startExamRound(exam.id);}}
         : {text: t('exam.offer.mock'), run: () => {close(); void draftExamPrompt(exam, days, 'mock');}},
       {text: t('context.exam.dismiss'), run: () => {

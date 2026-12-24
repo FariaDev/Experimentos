@@ -23,6 +23,7 @@ import {coreRef,coreItem,coreItemPlain,entryOf} from './review-entry.mjs';
 import {ensureMath,hydrateMathIn,markup} from './markdown.mjs';
 import {subjectFigure} from './subject.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
+import {createTreino} from './treino.mjs';
 import {composerField} from './composer/composer-field.mjs';
 
 /* ---------------------------------------------------------------------------
@@ -51,6 +52,15 @@ const notebook=createNotebookNotes({
  review:note=>openReviewDialog({item:{question:note.title},
   ref:{name:note.displayPath,path:'note:'+note.rel,page:1}}),
  shown:()=>{board.revealed='';paint();},
+});
+/* Treinar para a prova (`treino.mjs`): a rodada não passa pelo `grading`. */
+const treino=createTreino({
+ course:()=>S.workspace?.kind==='course'?S.currentCourseId:'',
+ items:()=>board.data?board.data.items.filter(item=>item.active!==false):null,
+ tomorrow:async id=>{
+  try{await window.desk.studyReviewTomorrow({id});await refresh();}catch(error){toast(error.message);}
+ },
+ changed:()=>paint(),
 });
 
 /* ---------- desenho ---------- */
@@ -113,14 +123,35 @@ function paint(){
   const notes=document.createElement('button');
   notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.textContent=t('study.notes');
   bar.append(notes);
+  bar.querySelector('.review-training')?.remove();
+  /* À vista, o próprio treino tem a saída; de lado, o botão volta a ele. */
+  if(S.workspace?.kind==='course'&&entries.length&&!trainingShown()){
+   const train=document.createElement('button');
+   train.type='button';train.className='review-training';train.textContent=t(treino.active()?'review.training.back':'review.training.title');
+   notes.before(train);
+  }
  }
  const view=$('#review-view');
  if(!view)return;
+ if(trainingShown()){
+  renderChildren(view,treino.view());
+  view.classList.remove('is-list');
+  dressBoard(view);
+  restoreFocus(key);
+  return;
+ }
  const list=toList(entries),selected=String(board.selected||'');
  const current=reviewCore.currentId(reviewCore.currentEntry(list,selected));
  const revealed=!!current&&current===board.revealed;
  renderChildren(view,reviewCore.reviewBoard(list,selected,toNat(board.done),revealed,notebook.all(),board.data?.errorPattern||''));
  view.classList.toggle('is-list',notebook.all());
+ dressBoard(view);
+ grading.paint(view.querySelector('.review-grades'),known);
+ restoreFocus(key);
+}
+
+/* O que o núcleo não desenha: os traços, a figura da matéria, a fórmula. */
+function dressBoard(view){
  for(const track of view.querySelectorAll('.review-bar-track'))track.style.setProperty('--steps',String(track.max));
  const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
  const figure=course&&subjectFigure(course);
@@ -128,9 +159,7 @@ function paint(){
  paintMath(view);
  /* Como nas abas, o material aparece sem a extensão; `data-name` guarda o nome inteiro. */
  for(const node of view.querySelectorAll('.review-ref,.review-row-src'))node.textContent=(node.textContent||'').replace(/\.pdf(?=,)/i,'');
- grading.paint(view.querySelector('.review-grades'),known);
  for(const kid of view.querySelectorAll('.review-card .review-question'))kid.tabIndex=-1;
- restoreFocus(key);
 }
 
 /* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
@@ -155,9 +184,13 @@ async function refresh(){
   const all=Array.isArray(data?.all)?data.all:(Array.isArray(data?.items)?data.items:[]);
   board.data={items:all,summary:data?.summary||null,errorPattern:String(data?.errorPattern?.text||'')};
   paint();
+  if(trainingWaits){trainingWaits=false;if(trainingShown())focusTraining();}
   window.dispatchEvent(new CustomEvent('desk-review-summary',{detail:{due:data?.summary?.due}}));
  }catch(error){
-  if(sequence===board.sequence)toast(t('review.loadFailed',{reason:uiText(error.message)}));
+  if(sequence!==board.sequence)return;
+  toast(t('review.loadFailed',{reason:uiText(error.message)}));
+  /* Sem a agenda não há contagem: a escolha do treino ficaria em branco. */
+  if(!board.data&&treino.stage()==='choice')treino.leave();
  }
 }
 
@@ -179,8 +212,28 @@ function selectReview(id){
  paint();
 }
 
+/** Começa o treino, ou volta ao que ficou de lado; o convite de fora do Caderno
+ * (`again`) não reabre um placar já visto. */
+function openTraining(again=false){
+ if(treino.active()&&!(again&&treino.stage()==='end'))treino.resume();else treino.open();
+ if(notebook.shownView()!=='review')notebook.showReview();
+ trainingWaits=!board.data;
+ focusTraining();
+}
+const trainingShown=()=>treino.showing()&&!notebook.all();
+/* A escolha só aparece com a agenda lida: o foco espera por ela. */
+let trainingWaits=false;
+
+/** Leva o foco ao que a etapa pede: a primeira escolha, a questão ou o placar. */
+function focusTraining(){
+ const view=$('#review-view');
+ /** @type {HTMLElement|null} */(view?.querySelector('.treino-pick:not(:disabled)')||view?.querySelector('.review-question,.review-empty-title')||null)?.focus({preventScroll:true});
+ if(view)view.scrollTop=0;
+}
+
 /* Só aqui a tentativa passa a existir na tela. */
 function revealReview(id){
+ if(trainingShown()){treino.reveal();$('#review-view .review-grade')?.focus({preventScroll:true});return;}
  board.selected=board.revealed=String(id||'');
  paint();
  $('#review-view .review-grade')?.focus({preventScroll:true});
@@ -193,22 +246,26 @@ function entryItem(id){
 /* ---------- a aba ---------- */
 
 /** Abre o Notebook, opcionalmente direto na revisão ou em uma nota.
- * @param {string} [target] @example activateReview('Notas/Indução.md');
+ * @param {string} [target] 'review', 'treino' ou o caminho de uma nota @example activateReview('Notas/Indução.md');
  */
 export function activateReview(target){
- if(S.reviewActive&&target){if(target==='review')notebook.showReview();else notebook.showNote(target);return;}
+ if(target==='review')treino.setAside();
+ if(S.reviewActive&&target){if(target==='review')notebook.showReview();else if(target==='treino')openTraining(true);else notebook.showNote(target);return;}
  S.reviewActive=true;
  $('#references')?.classList.add('review');
  const bar=$('#review-bar'),view=$('#review-view');
  if(bar)bar.hidden=false;
- if(view)notebook.open(target==='review'?'':target);
- if(target==='review')notebook.showReview();
+ const section=target==='review'||target==='treino';
+ if(view)notebook.open(section?'':target);
+ if(section)notebook.showReview();
  markCourseTab('review');
  updateContextSummary();
  loadReviewBoard();
+ if(target==='treino')openTraining(true);
 }
 
 function loadReviewBoard(){
+ treino.keepScope();
  boardCourse=S.currentCourseId;
  board.sequence++;
  board.done=0;board.selected='';board.revealed='';board.data=null;
@@ -452,7 +509,16 @@ const reviewHandlers={
  RedoReview:event=>usePrompt(event.currentTarget.dataset.id,'redo'),
  RemoveReview:event=>removeItem(event.currentTarget.dataset.id),
  GradeReview:event=>grading.grade(event.currentTarget.dataset.id,event.currentTarget.dataset.result),
- SelectReview:event=>{selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
+ OpenTraining:()=>openTraining(),
+ StartTraining:event=>{treino.start(event.currentTarget.dataset.pick==='all');focusTraining();},
+ GradeTraining:event=>{treino.answer(event.currentTarget.dataset.result==='missed');focusTraining();},
+ LeaveTraining:()=>{treino.leave();$('#review-bar .review-training')?.focus({preventScroll:true});},
+ TrainingTomorrow:async event=>{
+  const id=event.currentTarget.dataset.id;
+  await treino.reviewTomorrow(id);
+  $('#review-view')?.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+ },
+ SelectReview:event=>{treino.setAside();selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
  RevealReview:event=>revealReview(event.currentTarget.dataset.id),
  ShowAllReviews:()=>notebook.showAll(),
  OpenReviewRef:event=>{
@@ -470,6 +536,11 @@ const reviewHandlers={
 function handlerFrom(node){
  const fromAttr=reviewHandlers[node.dataset?.handler||''];
  if(fromAttr)return fromAttr;
+ if(node.classList?.contains('review-training'))return reviewHandlers.OpenTraining;
+ if(node.classList?.contains('treino-pick'))return reviewHandlers.StartTraining;
+ if(node.classList?.contains('treino-grade'))return reviewHandlers.GradeTraining;
+ if(node.classList?.contains('treino-leave'))return reviewHandlers.LeaveTraining;
+ if(node.classList?.contains('treino-tomorrow'))return reviewHandlers.TrainingTomorrow;
  if(node.classList?.contains('review-reveal'))return reviewHandlers.RevealReview;
  if(node.classList?.contains('review-show-all'))return reviewHandlers.ShowAllReviews;
  if(node.classList?.contains('review-edit'))return reviewHandlers.EditReview;

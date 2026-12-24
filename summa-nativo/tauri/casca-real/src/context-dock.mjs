@@ -9,7 +9,7 @@ import {setChatFull} from './chat/chat-full.mjs';
 import {passivityNotices} from './chat/passivity-notice.mjs';
 import {createExamContextNotice} from './study/exam-context-notice.mjs';
 import {roundLocked} from './study/no-hints-round.mjs';
-import {openReviewToday} from './header-tabs.mjs';
+import {openReviewToday,selectTab} from './header-tabs.mjs';
 
 /* "Vai junto": a linha embaixo da caixa de mensagem diz o que acompanha a
    próxima mensagem e abre um menu para cima, com um interruptor por PDF, a
@@ -31,6 +31,10 @@ const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,o
  closeContextDock({restoreFocus:true});
  setChatFull(false);
  void openReviewToday();
+},openTraining:()=>{
+ closeContextDock();
+ setChatFull(false);
+ void selectTab('review','treino');
 }});
 
 /* Falha repetida ao salvar o desk.json (#falhas item 1): sai sozinho quando

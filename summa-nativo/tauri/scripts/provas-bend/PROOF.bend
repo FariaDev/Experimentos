@@ -86,3 +86,4 @@ import ./proofs/language.bend as Language
 import ./proofs/freemodels.bend as FreeModels
 import ./proofs/phonedrop.bend as PhoneDrop
 import ./proofs/contaconferida.bend as ContaConferida
+import ./proofs/treino.bend as Treino

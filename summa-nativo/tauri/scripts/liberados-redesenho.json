@@ -301,6 +301,10 @@
   "Citação só de página que existe": [
    "chat/chat-refs.mjs",
    "chat/ref-find.mjs"
+  ],
+  "Treinar para a prova": [
+   "generated/treino.core.js",
+   "treino.mjs"
   ]
  }
 }
