@@ -29,13 +29,15 @@ dialog{--motion-from:var(--from-zoom)}
 }
 /* Balões e o botão de citar seguem o ponteiro: só fade, e curto. */
 :is(#ctx-tip,.tip,#quote-pop){transition-duration:var(--t-fast)}
-/* A caixa da paleta entra dentro do véu, que só faz fade. */
-.palette-backdrop:not([hidden]) .palette{animation:mesa-in var(--t-base) var(--ease-out)}
+/* Buscar vem do teclado muitas vezes por dia: a paleta abre pronta. */
+.palette-backdrop:not([hidden]){transition:none}
 
 /* ---------- entra uma vez ao aparecer ----------
    O que nasce no DOM ou volta de display:none. O corpo da mensagem que chega
    aos pedaços não reanima: o nó da bolha é criado uma vez. */
-:is(.pdf-find:not([hidden]),#toast .toast-item,.queue-strip,.slash-pop,.message,.sidechat-msg){animation:mesa-in var(--t-base) var(--ease-out)}
+:is(#toast .toast-item,.queue-strip,.message,.sidechat-msg){animation:mesa-in var(--t-base) var(--ease-out)}
+/* Chamados pelo teclado (⌘F e /), entram depressa. */
+:is(.pdf-find:not([hidden]),.slash-pop){animation:mesa-in var(--t-fast) var(--ease-out)}
 /* Recolher e trocar: o layout muda seco (animar coluna força layout) e só o
    conteúdo que volta faz fade. */
 :is(#chat,#chat-restore:not([hidden]),#support-body>.pdf-panel,#sidechat:not([hidden]),#calc-body:not([hidden]),#review-view:not([hidden]),.attachment,.mention-chips:not([hidden])){animation:mesa-fade var(--t-fast) var(--ease-out)}
@@ -57,6 +59,7 @@ dialog{
  transition:display var(--t-fast) allow-discrete,overlay var(--t-fast) allow-discrete,opacity var(--t-fast) var(--ease-out),transform var(--t-fast) var(--ease-out);
 }
 dialog[open]{opacity:1;transform:none;transition-duration:var(--t-base)}
+:is(#settings-dialog,#help-dialog)[open]{transition-duration:var(--t-fast)}
 @starting-style{dialog[open]{opacity:0;transform:var(--motion-from)}}
 dialog::backdrop{opacity:0;transition:display var(--t-fast) allow-discrete,overlay var(--t-fast) allow-discrete,opacity var(--t-fast) var(--ease-out)}
 dialog[open]::backdrop{opacity:1;transition-duration:var(--t-base)}
