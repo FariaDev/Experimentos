@@ -281,6 +281,8 @@ test('comportamento: envio e troca de sessão do tutor com fake não escrevem tu
   assert.equal(envio.streaming, true, 'prompt aceito pelo tutor fake');
   assert.equal(cena.estudo.get(ARQUIVO_LOJA), legado, 'prompt não grava tutor-sessoes.json');
 
+  /* Resposta em curso barra a troca (`assertIdle`, session-library-host.cjs:105). */
+  cena.eventos.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: {}}});
   const nova = await desk.newSession();
   assert.match(String(nova.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/);
   assert.notEqual(nova.session, carga.session, 'newSession troca para um descritor novo');

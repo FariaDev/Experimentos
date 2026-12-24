@@ -102,7 +102,28 @@ test('"Enviar agora" corta a resposta e a nova aparece no mesmo turno', async ()
   assert.equal(S.cancelado, false, 'o turno não termina como interrompido');
 });
 
-test('"Enviar agora" sem retomada do servidor não deixa o tutor ocupado para sempre', async () => {
+test('"Enviar agora" no instante em que a resposta termina: a nova pergunta vira um turno e aparece', async () => {
+  const {mesa, tela, S, andar, vez, visto, guardado} = await abrir();
+  void tela.escrever('primeira'); await andar(500);
+  mesa.tutor.pedaco(vez()); await andar();
+  const {http} = mesa.tutor;
+  mesa.extras.casca_tutor_http = (a) => {
+    /* O fim da primeira sai do servidor antes de ele receber a segunda. */
+    if (/\/prompt$/.test(a.rota)) mesa.tutor.terminar(vez());
+    return http(a);
+  };
+  void tela.agora('segunda'); await andar(500);
+  assert.equal(S.busy, true, 'o fim da primeira não fecha a segunda');
+  mesa.tutor.terminar(vez()); await andar();
+  const [primeira, segunda] = [...mesa.tutor.sessoes.values()][0].respostas;
+  for (const texto of [visto(S.conversa), guardado(S.conversa)]) assert.ok(texto.includes(`[${primeira}#1]`) && texto.includes(`[${segunda}#1]`), texto);
+  assert.equal(S.busy, false);
+});
+
+/* Guarda, não regressão: antes do conserto do "Enviar agora" o eco do interrupt
+   fechava o turno de qualquer jeito. Desde que ele é esperado, só o vigia de 4 s
+   (`RESUME_WATCH_MS`, opencode-steer-now.cjs) livra a tela se nada retomar. */
+test('"Enviar agora" sem retomada do servidor fecha o turno pelo vigia', async () => {
   const {mesa, tela, S, andar, vez} = await abrir();
   void tela.escrever('primeira'); await andar(500);
   mesa.tutor.pedaco(vez());
@@ -112,8 +133,10 @@ test('"Enviar agora" sem retomada do servidor não deixa o tutor ocupado para se
     if (a.rota.includes('resume=true')) [...mesa.tutor.sessoes.values()][0].turno = null;
     return r;
   };
-  void tela.agora('segunda'); await andar(5000);
-  assert.equal(S.busy, false);
+  void tela.agora('segunda'); await andar(3000);
+  assert.equal(S.busy, true, 'antes do prazo ainda espera a retomada');
+  await andar(2000);
+  assert.deepEqual([S.busy, S.cancelado], [false, true]);
 });
 
 test('Parar antes do aceite não deixa o tutor responder', async () => {

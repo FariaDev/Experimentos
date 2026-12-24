@@ -345,6 +345,8 @@ test('rotas com prazo próprio da fiel: /api/model 15 s e interrupt 500 ms', asy
   assert.ok(modelos.length >= 1);
   assert.ok(modelos.every((c) => c.timeoutMs === 15000),
     `GET /api/model com 15 s: ${JSON.stringify(modelos.map((c) => c.timeoutMs))}`);
+  /* Sem turno aberto o Parar não fala com o servidor (`adapter.turn`, opencode-cancel.cjs). */
+  assert.equal((await comPrazo(casca.desk.prompt({text: 'pergunta a parar'}), 4000, 'prompt')).streaming, true);
   await comPrazo(casca.desk.abort(), 2000, 'abort');
   const interrupcoes = casca.chamadasHttp.filter((c) => c.metodo === 'POST' && c.rota.endsWith('/interrupt'));
   assert.ok(interrupcoes.length >= 1, 'abort manda interrupt na sessão');
