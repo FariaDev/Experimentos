@@ -54,7 +54,27 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .pdf-panel>:is(.pdf-title,.pdf-find) .icon-btn{flex:none;width:32px;height:32px}
 .pdf-panel .icon-btn:disabled{opacity:.35}
 .pdf-title .icon-btn[aria-expanded=true]{background:var(--hover);color:var(--fg)}
-.pdf-title .back[hidden]{display:none}
+/* "Voltar para a p. X" (back-point.mjs): na pílula, para não cobrir mais folha. */
+.back-slot{display:flex;flex:none;align-items:center;margin-right:6px;border-radius:var(--r-inner);background:var(--raised)}
+.back-slot[hidden]{display:none}
+.back-slot .back{
+ display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;
+ color:var(--fg);font-size:var(--fs-lg);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.back-slot .back:hover{background:var(--hover)}
+.back-slot .back>i{display:flex}
+.back-slot .back .icon{width:16px;height:16px}
+.back-slot .back-short{display:none}
+.pdf-panel>.pdf-title .back-dismiss{width:28px}
+.back-dismiss .icon{width:14px;height:14px}
+@container leitor (max-width:520px){.back-slot .back-full{display:none}.back-slot .back-short{display:inline}}
+@container leitor (max-width:300px){.back-slot .back-short{display:none}}
+/* Folha estreita com a volta à vista: a pílula não cresce para fora. Buscar e
+   marcas vão para o "…", e as setas cedem o lugar ao nome do arquivo. */
+@container leitor (max-width:380px){
+ .pdf-title:has(.back-slot:not([hidden])) :is(.prev,.next,.pdf-sep,.find-toggle,.marks){display:none}
+ .pdf-panel:has(.back-slot:not([hidden])) .pdf-pop button.narrow-only{display:flex}
+}
 .pdf-title .marks.on{color:var(--subject)}
 .pdf-title .marks.on .icon{fill:currentColor}
 /* Com duas folhas, cada uma diz o nome à esquerda. A barra passa a ir de ponta a

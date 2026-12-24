@@ -294,6 +294,7 @@
    "materials/template.mjs"
   ],
   "Toques especiais": [
+   "pdf/back-point.mjs",
    "pdf/cite-peek.mjs"
   ]
  }
