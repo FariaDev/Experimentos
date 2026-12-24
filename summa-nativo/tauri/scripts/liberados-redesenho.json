@@ -305,6 +305,9 @@
   "Quiz sem dica antes da resposta": [
    "cards/result.mjs"
   ],
+  "Revisão de textos": [
+   "release-notes.mjs"
+  ],
   "Treinar para a prova": [
    "generated/treino.core.js",
    "treino.mjs"
