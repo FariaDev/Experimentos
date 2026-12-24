@@ -483,6 +483,16 @@ async function gravarEstadoComAviso(origem, persistirGgb = true) {
   }
 }
 
+/** Um campo solto do estado (idioma, lugar da janela lateral). Durante uma
+ *  mutação da mesa a gravação espera o fim dela, como o `persist()` fiel
+ *  (`course-state-host.cjs:83`): no meio de uma restauração, o estado em
+ *  memória ainda é o de antes e cobriria o que acabou de voltar do backup.
+ *  @param {string} origem @param {boolean} [persistirGgb] */
+async function gravarMudancaAvulsa(origem, persistirGgb = true) {
+  if (livreSessoes.mutacaoAtiva()) { persistirAdiadoLivre = true; return; }
+  await gravarEstadoComAviso(origem, persistirGgb);
+}
+
 /* Escuta de eventos pela API oficial do Tauri (B.9, destino da DECISÃO
    B.3 nº 3): com `withGlobalTauri` ligado, `__TAURI__.event.listen` é a
    porta pública já autorizada pela capability (core:event:allow-listen).
@@ -2105,7 +2115,7 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
 async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
   await persistirGgbDaMateriaAtual();
   estadoEmMemoria = {...estadoEmMemoria, ...patch};
-  await gravarEstadoComAviso('aplicarPatchEstado', false);
+  await gravarMudancaAvulsa('aplicarPatchEstado', false);
 }
 
 /** O aviso da config ilegível no payload do `init` (`boot-ipc-host.mts:80`):
@@ -5843,7 +5853,7 @@ const deskReal = {
     const valor = ligado === true;
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
     if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
-    else await gravarEstadoComAviso('sidechatAlwaysOnTop');
+    else await gravarMudancaAvulsa('sidechatAlwaysOnTop');
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -10170,7 +10180,7 @@ async function soltarLateralPorte() {
   }).catch(() => {});
   lateralSoltaViva = true;
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
-  await gravarEstadoComAviso('sidechatSoltar.estado');
+  await gravarMudancaAvulsa('sidechatSoltar.estado');
   registrarReal('sidechatSoltar', 'janela lateral mesa-sidechat aberta pelo Tauri');
   /* A aba da principal fecha: a conversa segue na janela solta, e sair da
      vista salva o rascunho. */
@@ -10223,7 +10233,7 @@ if (!ehLateralSoltado && typeof window !== 'undefined') {
      página lê a conversa do disco, então o estado vai para lá antes do aviso. */
   window.addEventListener?.('desk-conversation-changed', () => {
     if (estadoEmMemoria.sidechatDetached !== true) return;
-    void gravarEstadoComAviso('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
+    void gravarMudancaAvulsa('sidechatConversa').then(() => avisarLateralSolta('conversa', lateral.escopo()));
   });
 }
 if (!ehLateralSoltado && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -10287,7 +10297,7 @@ if (!ehLateralSoltado) {
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
       estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
-      void gravarEstadoComAviso('sidechatLimites');
+      void gravarMudancaAvulsa('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
   });
@@ -10295,7 +10305,7 @@ if (!ehLateralSoltado) {
     if (mudanca?.campo === 'modeloNaLista') { window.dispatchEvent(new CustomEvent('desk-model-list', {detail: mudanca.valor})); return; }
     if (mudanca?.campo !== 'sidechatAlwaysOnTop' && mudanca?.campo !== 'conferirApp') return;
     estadoEmMemoria = {...estadoEmMemoria, [mudanca.campo]: mudanca.valor ?? null};
-    void gravarEstadoComAviso(`sidechatEstado.${mudanca.campo}`);
+    void gravarMudancaAvulsa(`sidechatEstado.${mudanca.campo}`);
     if (mudanca.campo === 'conferirApp') void sincronizarMenuNativo();
   });
   atenderPedidosDaLateral({
@@ -10339,7 +10349,7 @@ if (!ehLateralSoltado) {
     /* Fechada junto com a Mesa: a preferência fica (`mainGone` do host fiel). */
     if (fechamentoEmCurso) return;
     estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
-    void gravarEstadoComAviso('sidechatFechou.estado');
+    void gravarMudancaAvulsa('sidechatFechou.estado');
     registrarReal('sidechatSoltar', 'janela lateral fechou; painel devolvido à principal');
     void devolverLateralAPrincipal();
   });
