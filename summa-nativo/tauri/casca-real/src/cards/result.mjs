@@ -65,11 +65,13 @@ export function publicCard(card) {
       ...base,
       question: card.question,
       details: card.details || '',
-      note: card.note || '',
       multiSelect: card.multiSelect === true,
       options: (Array.isArray(card.options) ? card.options : []).filter((option) => option && typeof option.label === 'string').map(({label}) => ({label})),
       ...(answered ? {
         correctIndices: correctIndicesOf(card),
+        /* A ferramenta promete ao tutor que a nota só aparece depois do
+           resultado; antes, ela entregava a resposta. */
+        note: card.note || '',
         explanation: card.explanation || '',
       } : {}),
     };

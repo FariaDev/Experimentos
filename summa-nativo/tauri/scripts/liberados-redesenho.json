@@ -302,6 +302,9 @@
    "chat/chat-refs.mjs",
    "chat/ref-find.mjs"
   ],
+  "Quiz sem dica antes da resposta": [
+   "cards/result.mjs"
+  ],
   "Treinar para a prova": [
    "generated/treino.core.js",
    "treino.mjs"

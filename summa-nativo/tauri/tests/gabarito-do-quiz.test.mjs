@@ -66,3 +66,13 @@ test('na segunda recusa seguida o tutor passa a explicar em texto; um cartão mo
   assert.match(await mandar('$3x^2$'), /^Mostrado/);
   assert.match(await mandar('$x^2$'), /mande de novo\.$/);
 });
+
+test('a nota do quiz só aparece depois da resposta', async () => {
+  const pasta = P.ultimaPasta();
+  const aceito = await P.chamar(pasta, 'quiz', {...quiz(['$3x^2$', '$x^2$'], '$3x^2$'), question: 'E com nota?', note: 'É a regra da potência.'});
+  assert.match(aceito.texto, /^Mostrado ao aluno\./);
+  const antes = (await desk.cardList()).find((/** @type {any} */ c) => c.question === 'E com nota?');
+  assert.doesNotMatch(JSON.stringify([antes, cartoes]), /regra da potência/);
+  const depois = await desk.cardAnswer({id: antes.id, answer: {selected: [1]}});
+  assert.equal(depois.note, 'É a regra da potência.');
+});
