@@ -32,7 +32,7 @@ import {HOUSE_MARK} from './house-marks.mjs';
 export {tokenizeMaterial} from './template-tokens.mjs';
 export {MIN_MATH_FONT_PT, runningTexts, modelPageCss, measureMaterialMath, measureMaterialModel} from './template-page.mjs';
 
-export const MATERIAL_TEMPLATE_VERSION = 'material-2026-11-05.1';
+export const MATERIAL_TEMPLATE_VERSION = 'material-2026-12-24.1';
 
 /* Marca o renderizador de material. A prévia real usa a revisão (título +
    conteúdo + template) para descartar bytes antigos; mudanças de CSS/HTML que
@@ -466,7 +466,7 @@ export function renderMaterialHtml({title = '', markdown = '', allowAssets = fal
     .join('');
   const columns = modelOptions.colunas ? ` data-cols="${attr(modelOptions.colunas)}" data-cols-choice="${attr(modelOptions.colunas)}"` : '';
   const wrapped = `<div class="pdf-model" data-model="${modelName}"${columns}${flags}>`
-    + `<div class="pdf-run pdf-run-head" aria-hidden="true"><span class="pdf-run-l">${escapeHtml(running.headLeft)}</span><span class="pdf-run-r">${escapeHtml(running.headRight)}</span></div>`
+    + `<div class="pdf-run pdf-run-head" aria-hidden="true"><span class="pdf-run-l">${escapeHtml(running.headLeft)}</span><span class="pdf-run-r" data-next="${attr(running.headRight)}">${escapeHtml(running.headFirst)}</span></div>`
     + titleHtml + html
     + `<div class="pdf-run pdf-run-foot" aria-hidden="true"><span class="pdf-run-l">${escapeHtml(running.footLeft)}</span><span class="pdf-run-r">${escapeHtml(running.footRight)}</span></div>`
     + '</div>';

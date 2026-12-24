@@ -282,6 +282,16 @@
    "tutor/inline-answer.css",
    "tutor/inline-answer.mjs",
    "tutor/pop-space.mjs"
+  ],
+  "Modelos de PDF numa família só": [
+   "materials/pdf-model-apostila.css",
+   "materials/pdf-model-formulario.css",
+   "materials/pdf-model-lista.css",
+   "materials/pdf-model-resumo.css",
+   "materials/pdf-model-simulado.css",
+   "materials/pdf-models.css",
+   "materials/template-page.mjs",
+   "materials/template.mjs"
   ]
  }
 }

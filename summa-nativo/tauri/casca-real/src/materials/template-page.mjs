@@ -16,14 +16,14 @@ const clip = (value) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0,
 function runningTexts(model, {title = '', context = '', options = {}} = {}) {
   const name = clip(title);
   const course = clip(context);
-  const owner = course ? `Summa — ${course}` : 'Summa';
-  const texts = {headLeft: owner, headRight: name, footLeft: '', footRight: '1'};
-  if (model === 'lista') texts.footLeft = clip(options.rodape) || name;
-  if (model === 'apostila') texts.headRight = clip(options.capitulo) || name;
+  const texts = {headLeft: course || 'Summa', headFirst: '', headRight: name, footLeft: 'Summa', footRight: '1'};
+  if (model === 'lista') texts.footLeft = clip(options.rodape) || 'Summa';
+  /* O título já abre a primeira folha: o cabeçalho só o repete depois. O capítulo é outra informação. */
+  if (model === 'apostila' && clip(options.capitulo)) texts.headFirst = texts.headRight = clip(options.capitulo);
   if (model === 'formulario') {
     texts.headLeft = '';
     texts.headRight = '';
-    texts.footLeft = owner;
+    texts.footLeft = course || 'Summa';
   }
   return texts;
 }
@@ -34,31 +34,12 @@ const cssString = (value) => `"${String(value ?? '').replace(/[\u0000-\u001f\u00
    largura — mora no CSS do modelo). Caixa sem conteúdo não é gerada. */
 function modelPageCss(model, running) {
   if (!model || model === 'livre') return '';
-  const pageNumber = 'counter(page) " / " counter(pages)';
-  const boxes = [];
-  const put = (box, content) => boxes.push(`@${box}{content:${content}}`);
-  if (model === 'lista') {
-    put('top-left', cssString(running.headLeft));
-    put('top-right', cssString(running.headRight));
-    put('bottom-left', cssString(running.footLeft));
-    put('bottom-right', pageNumber);
-  } else if (model === 'apostila') {
-    put('top-left', cssString(running.headLeft));
-    put('top-right', cssString(running.headRight));
-    put('bottom-center', 'counter(page)');
-  } else if (model === 'resumo') {
-    put('top-left', cssString(running.headLeft));
-    put('top-right', cssString(running.headRight));
-    put('bottom-center', pageNumber);
-  } else if (model === 'simulado') {
-    put('top-left', cssString(running.headLeft));
-    put('top-right', cssString(running.headRight));
-    put('bottom-right', pageNumber);
-  } else if (model === 'formulario') {
-    put('bottom-left', cssString(running.footLeft));
-    put('bottom-right', 'counter(page)');
-  }
-  return `@page ${model}{${boxes.join('')}}`;
+  /** @param {string} box @param {string} content */
+  const put = (box, content) => `@${box}{content:${content}}`;
+  const foot = put('bottom-left', cssString(running.footLeft)) + put('bottom-right', 'counter(page) " / " counter(pages)');
+  if (model === 'formulario') return `@page ${model}{${foot}}`;
+  const head = put('top-left', cssString(running.headLeft)) + put('top-right', cssString(running.headRight));
+  return `@page ${model}{${head}${foot}}@page ${model}:first{${put('top-right', cssString(running.headFirst))}}`;
 }
 /* Depois das fontes: encolhe fórmula larga até caber, com piso legível
    (`minFontPt`, 9 pt por padrão), registrando TODO ajuste — expressão e fator —

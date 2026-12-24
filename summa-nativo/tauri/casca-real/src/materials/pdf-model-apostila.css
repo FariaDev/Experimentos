@@ -4,37 +4,46 @@
 
 @page apostila{
   size:A4;
-  margin:22mm 16mm 22mm;
+  margin:27mm 16mm 22mm;
   @top-left{
     width:50%;
     font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
+    text-align:left;
     border-bottom:.5pt solid #111;
     vertical-align:bottom;
     padding-bottom:1.6mm;
+    margin-bottom:5mm;
   }
   @top-right{
     width:50%;
-    font:italic 9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
-    text-align:right;
+    font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
+    text-align:right;
     border-bottom:.5pt solid #111;
     vertical-align:bottom;
     padding-bottom:1.6mm;
+    margin-bottom:5mm;
   }
-  @bottom-center{
+  @bottom-left{
+    width:75%;
     font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
+    text-align:left;
     vertical-align:top;
-    padding-top:1.6mm;
+    padding-top:2.5mm;
+  }
+  @bottom-right{
+    width:25%;
+    font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
+    color:#111;
+    text-align:right;
+    vertical-align:top;
+    padding-top:2.5mm;
   }
 }
 
-.pdf-doc .pdf-model[data-model="apostila"]{page:apostila;--page-h:253mm;text-align:justify}
-.pdf-doc .pdf-model[data-model="apostila"] .pdf-run-head .pdf-run-r{font-style:italic}
-.pdf-doc .pdf-model[data-model="apostila"] .pdf-run-foot{border-top:0;text-align:center;justify-content:center}
-.pdf-doc .pdf-model[data-model="apostila"] .pdf-run-foot .pdf-run-l{display:none}
-.pdf-doc .pdf-model[data-model="apostila"] h1.pdf-title{text-align:center;margin-top:3mm}
+.pdf-doc .pdf-model[data-model="apostila"]{page:apostila;text-align:justify}
 .pdf-doc .pdf-model[data-model="apostila"] h2{text-align:left;font-size:1.3em;font-weight:700;margin:1.3em 0 .5em}
 .pdf-doc .pdf-model[data-model="apostila"] h3{text-align:left;font-size:1.12em;font-weight:700;margin:1.15em 0 .45em}
 .pdf-doc .pdf-model[data-model="apostila"] h4{text-align:left;font-style:italic;font-weight:600}

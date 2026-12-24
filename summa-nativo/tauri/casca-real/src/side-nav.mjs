@@ -16,7 +16,8 @@ import {effortKeyTarget} from './effort-strip.mjs';
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
 const SIDE_SESSIONS = 12;
 const LAYOUTS = /** @type {const} */ (['side', 'compact', 'minimal']);
-const TOGGLE_LABEL = {open: 'nav.open', shrink: 'nav.shrink', hide: 'nav.hide', keep: 'nav.keep'};
+/** @param {'open'|'shrink'|'hide'|'keep'} act */
+const toggleLabel = (act) => platformKeyText(t({open: 'nav.open', shrink: 'nav.shrink', hide: 'nav.hide', keep: 'nav.keep'}[act]));
 
 /** @typedef {{id?: string, name?: string, kind?: string, color?: string, figure?: string}} Course */
 /** @type {{courses: () => Course[], selectCourse: (id: string) => void, openSession: (path: string) => unknown, newSession: () => unknown, openSettings: () => void, openHelp: () => void}} */
@@ -147,7 +148,7 @@ function paint() {
   const toggle = $('#side-toggle');
   if (toggle) {
     if (!toggle.firstChild) toggle.innerHTML = icon('sidebar');
-    const label = platformKeyText(t(TOGGLE_LABEL[toggleOf(state, window.innerWidth).act]));
+    const label = toggleLabel(toggleOf(state, window.innerWidth).act);
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
   }

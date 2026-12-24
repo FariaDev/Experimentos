@@ -27,11 +27,6 @@ const ALTURA_JANELA_PX: f64 = 1123.0;
 /// tratando px CSS como pt).
 const LARGURA_FOLHA_PT: f64 = 594.96;
 const ALTURA_FOLHA_PT: f64 = 841.92;
-/// Altura de conteúdo de uma folha fiel: 297 mm − 18 mm (topo) − 20 mm
-/// (base) do `@page` = 259 mm, em px CSS da janela (259×96/25,4).
-const ALTURA_CONTEUDO_PX: f64 = 978.9;
-/// Margem de topo do `@page` (18 mm) em pt: recuo do conteúdo em cada folha.
-const MARGEM_TOPO_PT: f64 = 51.02;
 /// Escala px CSS → pt (96 dpi → 72 dpi).
 const ESCALA_PX_PARA_PT: f64 = 0.75;
 /// Esperas dos passos da janela escondida (carga, render, PDF).
@@ -251,9 +246,8 @@ mod nativo {
     /// caixa cheia, compartilhando fontes e recursos. Os cortes caem nas
     /// bordas dos elementos (ver `medir_folhas`).
     fn criar_pdf(janela: &tauri::WebviewWindow) -> Result<Vec<u8>, String> {
-        let folhas = medir_folhas(janela);
-        let total: f64 = folhas.iter().map(|(_, h)| *h).sum();
-        let alto = criar_fatia(janela, 0.0, total)?;
+        let Folhas { alto: altura, folhas } = medir_folhas(janela)?;
+        let alto = criar_fatia(janela, 0.0, altura)?;
         let bytes = paginar_pdf(&alto, &folhas)?;
         diag!(
             "[casca-material-pdf] folhas={} bytes={}",
@@ -263,55 +257,42 @@ mod nativo {
         Ok(bytes)
     }
 
-    /// Só corta onde nenhuma questão, parágrafo ou linha de tabela fica
-    /// partida (o `break-inside:avoid` da 1.5.3).
-    ///
-    /// Mede a altura do conteúdo (a do documento seria no mínimo a da
-    /// janela, e um material curto ganhava uma folha vazia) e as bordas inferiores dos filhos do
-    /// documento, e fatia em folhas de no máximo `ALTURA_CONTEUDO_PX`
-    /// (os 259 mm de conteúdo do `@page` fiel) cortando na última borda
-    /// que cabe — a quebra entre elementos, como o `printToPDF` faria
-    /// entre linhas.
-    fn medir_folhas(janela: &tauri::WebviewWindow) -> Vec<(f64, f64)> {
-        let texto = avaliar_texto(
-            janela,
-            "(()=>{const doc=document.querySelector('.pdf-doc')||document.body;\
-             const fim=el=>el.getBoundingClientRect().bottom;\
-             const total=Math.ceil(Math.max(fim(doc),...[...doc.children].map(fim)));\
-             const itens=[...doc.children,...doc.querySelectorAll('.pdf-q,p,li,tr,pre,h1,h2,h3')]\
-             .filter(el=>!el.parentElement.closest('.pdf-q')).map(el=>el.getBoundingClientRect()).filter(r=>r.height<978);\
-             const cortes=itens.map(r=>Math.ceil(r.bottom)).filter(y=>y>0&&y<total&&!itens.some(r=>r.top<y-1&&r.bottom>y+1));\
-             return JSON.stringify({total,cortes});})()",
-        );
-        let (total, cortes) = match texto.as_deref().and_then(|t| serde_json::from_str::<Value>(t).ok()) {
-            Some(valor) => {
-                let total = valor.get("total").and_then(Value::as_f64).unwrap_or(0.0);
-                let cortes: Vec<f64> = valor
-                    .get("cortes")
-                    .and_then(Value::as_array)
-                    .map(|arr| arr.iter().filter_map(Value::as_f64).collect())
-                    .unwrap_or_default();
-                (total, cortes)
-            }
-            None => (0.0, Vec::new()),
-        };
-        let total = if total > 0.0 { total } else { ALTURA_CONTEUDO_PX };
-        diag!("[casca-material-pdf] alturaTotal={total} cortes={}", cortes.len());
-        let mut fatias: Vec<(f64, f64)> = Vec::new();
-        let mut inicio = 0.0;
-        while total - inicio > ALTURA_CONTEUDO_PX {
-            let limite = inicio + ALTURA_CONTEUDO_PX;
-            let proximo = cortes
-                .iter()
-                .copied()
-                .filter(|c| *c > inicio && *c <= limite)
-                .fold(0.0f64, f64::max);
-            let proximo = if proximo > inicio { proximo } else { limite };
-            fatias.push((inicio, proximo - inicio));
-            inicio = proximo;
-        }
-        fatias.push((inicio, total - inicio));
-        fatias
+    /// Um trecho da página alta (`y`, altura `h`) e a distância do topo da
+    /// folha onde ele cai (`em`), tudo em px CSS.
+    #[derive(Clone, Copy, Debug, serde::Deserialize)]
+    struct Trecho {
+        y: f64,
+        h: f64,
+        em: f64,
+    }
+
+    /// A altura a capturar e os trechos de cada folha: conteúdo e, nos
+    /// modelos, cabeçalho e rodapé.
+    #[derive(Debug, serde::Deserialize)]
+    struct Folhas {
+        alto: f64,
+        folhas: Vec<Vec<Trecho>>,
+    }
+
+    /// Os cortes saem da página (`material-folhas.mjs`): nenhuma questão,
+    /// parágrafo ou linha de tabela partida, e o gabarito em folha nova
+    /// quando pedido. Sem resposta válida é erro: um palpite aqui poderia
+    /// entregar o PDF cortado.
+    fn medir_folhas(janela: &tauri::WebviewWindow) -> Result<Folhas, String> {
+        let texto = avaliar_texto(janela, "window.__summaMedirFolhas()").unwrap_or_default();
+        ler_folhas(&texto)
+    }
+
+    fn ler_folhas(texto: &str) -> Result<Folhas, String> {
+        let lido = serde_json::from_str::<Folhas>(texto).ok().filter(|f| {
+            f.alto > 0.0 && !f.folhas.is_empty() && f.folhas.iter().all(|t| !t.is_empty())
+        });
+        lido.ok_or_else(|| {
+            format!(
+                "casca_material_gerar_pdf: recebida a medida das folhas {texto:?}; \
+                 esperado {{alto, folhas: [[{{y, h, em}}]]}} com ao menos uma folha."
+            )
+        })
     }
 
     /// Uma página do documento via `createPDFWithConfiguration:` com o
@@ -376,7 +357,7 @@ mod nativo {
     /// origem é embaixo, então a folha de topo é a última faixa de Y.
     /// Cada folha ocupa a caixa A4 cheia (594,96×841,92 pt, como a fiel),
     /// com o conteúdo recuado pela margem de topo do `@page`.
-    fn paginar_pdf(alto: &[u8], folhas: &[(f64, f64)]) -> Result<Vec<u8>, String> {
+    fn paginar_pdf(alto: &[u8], folhas: &[Vec<Trecho>]) -> Result<Vec<u8>, String> {
         let mut objetos = analisar_objetos(alto)?;
         let id_pagina = encontrar_objeto(&objetos, b"/Type /Page ")
             .or_else(|| encontrar_objeto(&objetos, b"/Type/Page "))
@@ -419,30 +400,31 @@ mod nativo {
         objetos.retain(|o| o.id != id_pagina && o.id != id_paginas_antigo && o.id != id_conteudo);
         let mut proximo_id = objetos.iter().map(|o| o.id).max().unwrap_or(0) + 1;
         let mut ids_paginas: Vec<u32> = Vec::new();
-        for (y_css, altura_folha_px) in folhas {
-            /* Fatia em coordenadas do PDF alto (origem embaixo, unidades
-               px CSS): a base é o fundo da fatia. Na folha A4, o topo da
-               fatia encosta na margem de topo do `@page`; daí sai a
-               translação `delta_y` que soma ao `f` escalado de cada `cm`. */
-            let base_px = altura_total as f64 - y_css - altura_folha_px;
-            let delta_y = ALTURA_FOLHA_PT - MARGEM_TOPO_PT
-                - ESCALA_PX_PARA_PT * altura_folha_px
-                - ESCALA_PX_PARA_PT * base_px;
-            /* Cópia do stream sob o recorte da caixa A4 e o da própria fatia
-               (sem ele, o fim de uma folha aparece na margem da outra) e um `cm` no começo dela:
-               vale para o texto e para o que o Quartz desenha sem `cm`
-               próprio (bordas, quadros, recortes). */
-            let mut corpo_stream: Vec<u8> = format!(
-                "0 0 {largura} {} re W n\n0 {} {largura} {} re W n\n{escala} 0 0 {escala} 0 {} cm\n",
-                formatar_numero(ALTURA_FOLHA_PT),
-                formatar_numero(delta_y + ESCALA_PX_PARA_PT * base_px),
-                formatar_numero(ESCALA_PX_PARA_PT * altura_folha_px),
-                formatar_numero(delta_y),
-                largura = formatar_numero(LARGURA_FOLHA_PT),
-                escala = formatar_numero(ESCALA_PX_PARA_PT)
-            )
-            .into_bytes();
-            corpo_stream.extend_from_slice(&stream_plano);
+        for trechos in folhas {
+            let mut corpo_stream: Vec<u8> = Vec::new();
+            for trecho in trechos {
+                /* Coordenadas do PDF alto: origem embaixo, unidades px CSS. O
+                   topo do trecho cai a `em` px do topo da folha; daí sai a
+                   translação `delta_y` que soma ao `f` escalado de cada `cm`. */
+                let base_px = altura_total as f64 - trecho.y - trecho.h;
+                let delta_y = ALTURA_FOLHA_PT - ESCALA_PX_PARA_PT * (trecho.em + trecho.h + base_px);
+                /* Cópia do stream sob o recorte da caixa A4 e o do próprio trecho
+                   (sem ele, o fim de uma folha aparece na margem da outra) e um `cm` no começo dela:
+                   vale para o texto e para o que o Quartz desenha sem `cm`
+                   próprio (bordas, quadros, recortes). O `q`/`Q` impede que o
+                   recorte de um trecho esconda o seguinte. */
+                corpo_stream.extend_from_slice(format!(
+                    "q\n0 0 {largura} {} re W n\n0 {} {largura} {} re W n\n{escala} 0 0 {escala} 0 {} cm\n",
+                    formatar_numero(ALTURA_FOLHA_PT),
+                    formatar_numero(delta_y + ESCALA_PX_PARA_PT * base_px),
+                    formatar_numero(ESCALA_PX_PARA_PT * trecho.h),
+                    formatar_numero(delta_y),
+                    largura = formatar_numero(LARGURA_FOLHA_PT),
+                    escala = formatar_numero(ESCALA_PX_PARA_PT)
+                ).as_bytes());
+                corpo_stream.extend_from_slice(&stream_plano);
+                corpo_stream.extend_from_slice(b"\nQ\n");
+            }
             let corpo_stream_final = if comprimido {
                 let comprimido_folha = comprimir_zlib(&corpo_stream)?;
                 let mut corpo = format!(
@@ -1018,7 +1000,7 @@ mod nativo {
             let alto = pdf_alto_sintetico(2246);
             let saida = paginar_pdf(
                 &alto,
-                &[(0.0, 978.9), (978.9, 978.9), (1957.8, 288.2)],
+                &[livre(0.0, 978.9), livre(978.9, 978.9), livre(1957.8, 288.2)],
             )
             .expect("paginação do sintético");
             let texto = String::from_utf8_lossy(&saida);
@@ -1050,7 +1032,7 @@ mod nativo {
             assert_perto(cms[1][5], 1340.575, "f da 2ª folha");
             assert_perto(cms[2][5], 2074.75, "f da 3ª folha");
             /* O quadro é desenhado sem `cm` próprio: a escala tem de vir antes dele. */
-            for folha in texto.split("re W n\n").skip(1).filter(|parte| !parte.starts_with("0 ")) {
+            for folha in texto.split("re W n\n").skip(1).filter(|parte| parte.starts_with("0.75")) {
                 let (escala, quadro) = (folha.find("0.75 0 0 0.75 0 "), folha.find("60 744 m"));
                 assert!(escala == Some(0) && quadro > escala, "quadro fora da escala: {folha}");
             }
@@ -1069,12 +1051,55 @@ mod nativo {
             assert_eq!(&saida[alvo..alvo + 4], b"xref", "startxref aponta para o xref");
         }
 
+        /// Uma folha do Livre: só conteúdo, a 18 mm (51,02 pt) do topo.
+        fn livre(y: f64, h: f64) -> Vec<Trecho> {
+            vec![Trecho { y, h, em: 51.02 / 0.75 }]
+        }
+
+        /// Com `SUMMA_FOLHAS_DIR` (pares `<nome>-alto.pdf` e `<nome>.json` do
+        /// WKWebView), grava o PDF em folhas para olhar sem abrir o app.
+        #[test]
+        fn paginar_capturas_reais_quando_pedido() {
+            let Ok(dir) = std::env::var("SUMMA_FOLHAS_DIR") else { return };
+            for arquivo in std::fs::read_dir(&dir).expect("pasta das capturas").flatten() {
+                let nome = arquivo.file_name().to_string_lossy().into_owned();
+                let Some(base) = nome.strip_suffix("-alto.pdf") else { continue };
+                let medida = std::fs::read_to_string(format!("{dir}/{base}.json")).expect("medida");
+                let folhas = ler_folhas(&medida).expect("medida válida").folhas;
+                let saida = paginar_pdf(&std::fs::read(arquivo.path()).expect("alto"), &folhas).expect("folhas");
+                std::fs::write(format!("{dir}/{base}-folhas.pdf"), saida).expect("gravar");
+            }
+        }
+
+        #[test]
+        fn cabecalho_e_rodape_entram_na_folha_com_recorte_proprio() {
+            let alto = pdf_alto_sintetico(1000);
+            let folha = vec![
+                Trecho { y: 0.0, h: 900.0, em: 100.0 },
+                Trecho { y: 920.0, h: 20.0, em: 60.0 },
+                Trecho { y: 950.0, h: 20.0, em: 1040.0 },
+            ];
+            let texto = String::from_utf8_lossy(&paginar_pdf(&alto, &[folha]).expect("folha")).into_owned();
+            assert!(texto.contains("/Count 1"), "uma página: {texto}");
+            assert_eq!(texto.matches("q\n0 0 594.96 841.92 re W n").count(), 3, "um recorte por trecho: {texto}");
+            /* A faixa de 20 px que começa a 60 px do topo ocupa de 781,92 a 796,92 pt. */
+            assert!(texto.contains("0 781.92 594.96 15 re W n"), "cabeçalho no lugar: {texto}");
+        }
+
+        #[test]
+        fn medida_invalida_e_erro_com_o_valor_recebido() {
+            for ruim in ["", "{}", "{\"alto\":10,\"folhas\":[]}"] {
+                let erro = ler_folhas(ruim).expect_err("medida inválida");
+                assert!(erro.contains(&format!("{ruim:?}")) && erro.contains("esperado"), "{erro}");
+            }
+        }
+
         #[test]
         fn paginar_folha_unica_tambem_sai_a4() {
             /* Documento curto: uma folha só, ainda assim A4 cheia em pt
                (antes do nº 37 a folha única voltava com a caixa px crua). */
             let alto = pdf_alto_sintetico(500);
-            let saida = paginar_pdf(&alto, &[(0.0, 500.0)]).expect("folha única");
+            let saida = paginar_pdf(&alto, &[livre(0.0, 500.0)]).expect("folha única");
             let texto = String::from_utf8_lossy(&saida);
             assert!(texto.contains("/Count 1"), "uma página: {texto}");
             assert_eq!(

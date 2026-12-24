@@ -4,44 +4,46 @@
 
 @page simulado{
   size:A4;
-  margin:20mm 16mm 20mm;
+  margin:27mm 16mm 22mm;
   @top-left{
-    width:60%;
+    width:50%;
     font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
+    text-align:left;
     border-bottom:.5pt solid #111;
     vertical-align:bottom;
     padding-bottom:1.6mm;
+    margin-bottom:5mm;
   }
   @top-right{
-    width:40%;
-    font:700 9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
-    font-variant:small-caps;
-    letter-spacing:.05em;
-    text-align:right;
+    width:50%;
+    font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
+    text-align:right;
     border-bottom:.5pt solid #111;
     vertical-align:bottom;
     padding-bottom:1.6mm;
+    margin-bottom:5mm;
+  }
+  @bottom-left{
+    width:75%;
+    font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
+    color:#111;
+    text-align:left;
+    vertical-align:top;
+    padding-top:2.5mm;
   }
   @bottom-right{
+    width:25%;
     font:9pt "STIX Two Text","Latin Modern Roman","CMU Serif",Palatino,"Palatino Linotype","Times New Roman",serif;
     color:#111;
     text-align:right;
     vertical-align:top;
-    padding-top:1.6mm;
+    padding-top:2.5mm;
   }
 }
 
-.pdf-doc .pdf-model[data-model="simulado"]{page:simulado;--page-h:257mm}
-.pdf-doc .pdf-model[data-model="simulado"] .pdf-run-foot{border-top:0;justify-content:flex-end}
-.pdf-doc .pdf-model[data-model="simulado"] .pdf-run-foot .pdf-run-l{display:none}
-.pdf-doc .pdf-model[data-model="simulado"] h1.pdf-title{
-  text-align:center;
-  font-variant:small-caps;
-  letter-spacing:.04em;
-  margin:0 0 4mm;
-}
+.pdf-doc .pdf-model[data-model="simulado"]{page:simulado}
 
 .pdf-doc .pdf-model[data-model="simulado"] .pdf-ficha{
   display:flex;
@@ -74,12 +76,4 @@
   margin-top:2.5mm;
 }
 .pdf-doc .pdf-model[data-model="simulado"] .pdf-alts ul{list-style:none;padding-left:1.1em;margin:.4em 0}
-.pdf-doc .pdf-model[data-model="simulado"] .pdf-alts li{margin:.25em 0}
-
-.pdf-doc .pdf-model[data-model="simulado"] .pdf-gabarito>:is(h2,h3){
-  font-variant:small-caps;
-  letter-spacing:.04em;
-  border-bottom:.5pt solid #111;
-  padding-bottom:1mm;
-  margin-top:0;
-}
+.pdf-doc .pdf-model[data-model="simulado"] .pdf-alts li{margin:.7em 0}

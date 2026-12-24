@@ -20,6 +20,7 @@ import './src/materials/print.css';
 import {renderMaterialHtml, prepareMaterialMarkdown, checkMaterialMath, measureMaterialMath, measureMaterialModel, materialTemplateHash, MIN_MATH_FONT_PT} from './src/materials/template.mjs';
 import {message as uiMsg} from './src/i18n.mjs';
 import {montarRelatorioMaterial} from './material-relatorio.mjs';
+import {medirFolhas} from './material-folhas.mjs';
 
 const MAX_CHARS = 262144;
 const doc = document.getElementById('doc');
@@ -152,6 +153,9 @@ window.addEventListener('error', (event) => {
     publicar({ok: false, codigo: 'ERRO', mensagem: String(event.message || uiMsg('free.diag.pdfRenderFail')), diagnosticos: []});
   }
 });
+
+/* O Rust do macOS pede as folhas depois do render; ver `material-folhas.mjs`. */
+window.__summaMedirFolhas = () => JSON.stringify(medirFolhas(doc));
 
 /* Pronto só depois que o módulo (template + estilos) assentou: o Rust
    espera esta marca antes de disparar o render. */
