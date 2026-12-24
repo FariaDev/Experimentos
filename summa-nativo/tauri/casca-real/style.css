@@ -38,10 +38,10 @@
  --sub-geo:light-dark(#468bca,#6fa8dc);
  --sub-est:light-dark(#bb6ca8,#cf8bc0);
  --sub-qui:light-dark(#808e27,#a9b84f);
- --sub-none:light-dark(#8c8c8c,#c4c4c4);
+ --sub-none:light-dark(#303030,#e6e6e6);--sub-none-fg:light-dark(#ffffff,#161616);
 
  --subject:var(--sub-none);
- --subject-fg:#161616;
+ --subject-fg:var(--sub-none-fg);
  --subject-hover:light-dark(color-mix(in oklab,var(--subject) 90%,white),color-mix(in oklab,var(--subject) 84%,var(--fg)));
  /* Notas da revisão: cor de texto; o fundo é a mesma cor a 13%. */
  --grade-again:light-dark(#ad1f2d,#f29a9c);
@@ -231,6 +231,7 @@ html.i18n-pending svg text{fill:transparent}
 :root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
 :root[data-effects=light] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 :root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link){text-decoration:underline;text-underline-offset:.18em}
+[data-subject]{--subject-fg:#161616}
 [data-subject=calc]{--subject:var(--sub-calc)}
 [data-subject=fis]{--subject:var(--sub-fis)}
 [data-subject=alg]{--subject:var(--sub-alg)}
@@ -239,7 +240,7 @@ html.i18n-pending svg text{fill:transparent}
 [data-subject=est]{--subject:var(--sub-est)}
 [data-subject=qui]{--subject:var(--sub-qui)}
 [data-subject=own]{--subject:var(--sub-own)}
-:root[data-accent=graphite],:root[data-accent=graphite] [data-subject]{--subject:var(--sub-none)}
+:root[data-accent=graphite],:root[data-accent=graphite] [data-subject]{--subject:var(--sub-none);--subject-fg:var(--sub-none-fg)}
 /* Figura da matéria: parada; mexe uma vez com o mouse em cima ou com o foco. */
 .subject-fig{width:20px;height:20px;flex:none;overflow:visible;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .subject-fig .c{fill:var(--subject);stroke:none}

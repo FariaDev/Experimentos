@@ -2,6 +2,7 @@
 /* A cor e a figura da matéria: sugestão pelo nome, cor livre legível, valor do
    config intacto e a troca de Violeta pela cor da matéria. */
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {normalizarMateriaConfig} from '../casca-real/config-shim.mjs';
 import {ACCENT_IDS, applyAccentState, normalizeAccent} from '../casca-real/src/accent-state.mjs';
@@ -59,4 +60,15 @@ test('Violeta vira a cor da matéria, Grafite fica e lixo mantém o corrente', (
   applyAccentState(S, 'violet', doc);
   assert.equal(S.currentAccent, 'subject');
   assert.equal('accent' in doc.documentElement.dataset, false);
+});
+
+test('sem cor de matéria, o botão principal contrasta com a letra e com o fundo', () => {
+  const css = readFileSync(new URL('../casca-real/style.css', import.meta.url), 'utf8');
+  const par = (/** @type {string} */ nome) => new RegExp(`--${nome}:light-dark\\((#\\w{6}),(#\\w{6})\\)`).exec(css)?.slice(1) || [];
+  const fundo = par('sub-none'), letra = par('sub-none-fg');
+  for (const [i, tela] of ['#ffffff', '#161616'].entries()) {
+    assert.ok(contraste(fundo[i], letra[i]) >= 7, `letra ${letra[i]} sobre ${fundo[i]}`);
+    assert.ok(contraste(fundo[i], tela) >= 7, `${fundo[i]} apagado sobre ${tela}`);
+  }
+  assert.match(css, /\n\[data-subject\]\{--subject-fg:#161616\}/, 'com cor de matéria a letra volta a ser escura');
 });

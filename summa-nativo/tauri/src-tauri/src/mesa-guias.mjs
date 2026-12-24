@@ -157,7 +157,7 @@ const CARD = {MAX_QUESTION: 4000, MAX_DETAILS: 2000, MAX_NOTE: 2000, MAX_LABEL: 
 export const QUIZ_DESCRIPTION = [
   'Show a multiple-choice quiz card in the conversation. The desk validates it, shows it to the student and the tool returns immediately: do NOT wait for the answer and do NOT ask the quiz again in text. End your reply; the student answers when they want, and the result arrives in the next message.',
   'The desk grades it without calling you: the student sees correct/incorrect and the explanation right away. correctAnswer uses an option value (for multiSelect, send a list of values). LaTeX is rendered in the question, options and explanation.',
-  'Write one question, 2 to 10 options, the correct answer, and a short explanation. Use `details` for extra context. If you need to ask something open-ended, use `perguntar` instead.',
+  'Write one question, 2 to 10 options, the correct answer, and a short explanation. The card numbers the options 1, 2, 3… in the order you send: in the explanation, refer to them by number, never by letter. Use `details` for extra context. If you need to ask something open-ended, use `perguntar` instead.',
 ].join('\n\n');
 export const QUIZ_FIELDS = {
   question: {type: 'string', min: 1, max: CARD.MAX_QUESTION, trim: true, description: 'Question shown to the student. LaTeX with $...$ or $$...$$ is rendered.'},

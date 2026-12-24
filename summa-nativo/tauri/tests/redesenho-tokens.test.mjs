@@ -64,12 +64,13 @@ test('texto passa AA em toda superfície e a borda de controle passa 3:1', () =>
   exigir(['border-strong'], ['bg', 'nav', 'surface', 'raised', 'hover'], 3);
 });
 
-test('cor da matéria: texto escuro a 5:1 sobre ela e 3:1 sobre as superfícies', () => {
+test('cor da matéria: texto a 5:1 sobre ela e 3:1 sobre as superfícies', () => {
   const materias = ['calc', 'fis', 'alg', 'comp', 'geo', 'est', 'qui', 'none'].map((id) => `sub-${id}`);
   for (const tema of TEMAS) {
     for (const materia of materias) {
       const cor = tom(materia, tema);
-      const texto = contraste(tom('subject-fg', tema), cor);
+      /* Sem cor de matéria o fundo é grafite, com a letra dele. */
+      const texto = contraste(materia === 'sub-none' ? tom('sub-none-fg', tema) : '#161616', cor);
       assert.ok(Math.round(texto * 100) / 100 >= 5, `texto sobre --${materia} no ${tema}: ${texto.toFixed(2)}`);
       for (const fundo of ['bg', 'nav', 'surface']) {
         const razao = contraste(cor, tom(fundo, tema));

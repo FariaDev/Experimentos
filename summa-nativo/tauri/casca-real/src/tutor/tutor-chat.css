@@ -358,6 +358,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .quiz-explain{font-size:var(--fs-sm);color:var(--muted);margin-top:var(--space-1)}
 .quiz-question p,.quiz-details p,.quiz-note p,.quiz-explain p{margin:0 0 var(--space-2)}
 .quiz-question p:last-child,.quiz-details p:last-child,.quiz-note p:last-child,.quiz-explain p:last-child{margin-bottom:0}
+.quiz-explain .katex-display{margin:var(--space-2) 0}
 /* Nota sugerida (#139): o texto do modelo é mostrado como texto — nada de
    Markdown nem HTML — e o conteúdo longo rola por dentro do cartão. */
 .note-heading{margin-bottom:var(--space-1);font-size:var(--fs-sm);font-weight:600;color:var(--muted)}
