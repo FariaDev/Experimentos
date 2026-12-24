@@ -96,14 +96,14 @@
 .mention-chips{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:0;padding:var(--space-3) var(--space-3) 0}
 .mention-chips[hidden]{display:none}
 .mention-chip{display:inline-flex;align-items:center;gap:var(--space-2);max-width:100%;padding:2px var(--space-1) 2px var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-xs);background:var(--hover);color:var(--fg);font-size:var(--fs-sm)}
-.mention-chip-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.mention-chip-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .mention-chip-remove{flex:none;width:18px;height:18px;min-width:0;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-size:var(--fs-md);line-height:1;cursor:pointer}
 .mention-chip-remove:hover{background:var(--active);color:var(--fg)}
 /* "Perguntar aqui" do Quadro (#227): um chip só, que abre o que vai com a mensagem. */
 .piece-ask{margin:0;padding:var(--space-3) var(--space-3) 0}
 .piece-ask[hidden]{display:none}
 .piece-ask-row{display:flex;align-items:center;gap:var(--space-1);max-width:100%}
-.piece-ask-chip{min-width:0;max-width:100%;padding:2px var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-round);background:var(--hover);color:var(--fg);font-size:var(--fs-sm);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.piece-ask-chip{min-width:0;max-width:100%;padding:2px var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-round);background:var(--hover);color:var(--fg);font-size:var(--fs-sm);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .piece-ask-chip[aria-expanded="true"]{background:var(--active)}
 .piece-ask-remove{flex:none;width:24px;height:24px;min-width:0;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-size:var(--fs-md);line-height:1;cursor:pointer}
 .piece-ask-remove:hover{background:var(--active);color:var(--fg)}
@@ -226,7 +226,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .message-file .notebook-icon{display:flex;flex:none;color:var(--muted)}
 .message-file .notebook-icon .icon{width:14px;height:14px}
 .message-file .notebook-text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-.message-file .notebook-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.message-file .notebook-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .message-file .notebook-page{font-size:var(--fs-xs);color:var(--muted)}
 /* Foto do celular: o QR fica preto no branco nos dois temas, para a câmera ler. */
 #phone-pop{width:min(400px,calc(100vw - 40px))}
@@ -248,14 +248,14 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .composer-actions #stop:not([hidden]) + #send{margin-left:0}
 /* Referências: ligado = fundo escolhido; desligado = contorno vazio. A forma
    muda, não só a cor (vale também no modo só-ícone). */
-.composer-actions #send.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:500}
+.composer-actions #send.primary{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:600}
 .composer-actions #send.primary:hover{background:color-mix(in oklab,var(--fg) 88%,var(--bg));border-color:transparent}
 .composer-actions #send.primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1}
 /* Enviar desligado no chat lateral (#157, rodada 1, achado 13): a opacidade
    .45 da regra base deixava o rótulo em 2,04:1 no claro. Em --muted sobre
    --selected o texto fica em 5,27:1 e o botão mantém a forma de desligado. */
 /* Parar: neutro e invertido (estado, não ação principal — sem acento). */
-.composer-actions #stop{background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:500}
+.composer-actions #stop{background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:600}
 .composer-actions #stop:hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
 .primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}
 .primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}

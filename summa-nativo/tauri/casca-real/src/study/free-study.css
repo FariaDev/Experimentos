@@ -131,7 +131,7 @@ body.free-blank.chat-full:not(.mini-mode,.nav-minimal) #chat:not(:has(#messages>
 /* Referências do PDF pelo tutor (tutor-pdf-refs.mjs). */
 .tutor-pdf-refs{display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-4)}
 .tutor-pdf-refs-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
-.tutor-pdf-refs-head>span{font-weight:500}
+.tutor-pdf-refs-head>span{font-weight:600}
 #tutor-pdf-attach{display:inline-flex;align-items:center;gap:6px}
 #tutor-pdf-attach .icon{width:14px;height:14px}
 .tutor-pdf-refs>.fine{margin:0}

@@ -103,7 +103,7 @@
 .model-pop-note .fine{line-height:1.5}
 .chat-pop .model-pop-note button{
  width:auto;justify-content:center;padding:0 var(--space-3);border-radius:var(--r-round);
- background:var(--accent-fill);color:var(--accent-fg);font-weight:500;
+ background:var(--accent-fill);color:var(--accent-fg);font-weight:600;
 }
 .chat-pop .model-pop-note button:is(:hover,:active){background:var(--primary-hover)}
 /* Contexto de estudo: os dois campos moram no submenu Mais opções → Contexto

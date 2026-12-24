@@ -15,13 +15,13 @@
    resultado, e o resultado encosta nele (4px) em vez de ficar na folga da linha. */
 #calc-form button{
  flex:none;width:auto;min-width:var(--space-7);padding:0 var(--space-1);
- font-family:var(--font-mono);font-size:var(--fs-md);font-weight:600;
+ font-family:var(--font-mono);font-size:var(--fs-md);font-weight:500;
 }
 #calc-form+#result{margin-left:calc(var(--space-1) - var(--space-3))}
 /* O resultado não usa acento: é o valor, em mono e na cor forte. Vazio, some. */
 #result{
  flex:0 1 auto;min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;
- font-family:var(--font-mono);font-size:var(--fs-md);font-weight:600;
+ font-family:var(--font-mono);font-size:var(--fs-md);font-weight:500;
  font-variant-numeric:tabular-nums;color:var(--fg);
 }
 #result:empty{display:none}
