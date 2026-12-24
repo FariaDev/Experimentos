@@ -1,4 +1,5 @@
 // @ts-check
+import {readableMath} from './readable-math.mjs';
 import view from './generated/chatlibraryview.core.js';
 import {build} from './view-host.mjs';
 import {S,toast} from './state.mjs';
@@ -47,13 +48,13 @@ export function initConversationLibrary({resume}){
  function draw(){
   const course=dialog.querySelector('#chat-library-course').value,topic=dialog.querySelector('#chat-library-topic').value;
   const q=fold(dialog.querySelector('#chat-library-query').value),favorites=dialog.querySelector('#chat-library-favorites').checked;
-  const filtered=rows.filter(row=>(!course||row.courseId===course)&&(!topic||row.topic===topic)&&(!favorites||row.favorite)&&(!q||fold([row.title,row.preview,row.topic,row.courseName].join(' ')).includes(q)));
+  const filtered=rows.filter(row=>(!course||row.courseId===course)&&(!topic||row.topic===topic)&&(!favorites||row.favorite)&&(!q||fold([row.title,readableMath(row.title),row.preview,row.topic,row.courseName].join(' ')).includes(q)));
   const list=dialog.querySelector('#chat-library-list');list.replaceChildren();
   dialog.querySelector('#chat-library-status').textContent=t('chatlib.ui.count',{count:filtered.length});
   for(const row of filtered){
    const date=libraryDate(row.at);
    const detail=[row.courseName,date,({claude:'Claude Code',opencode:'OpenCode'})[row.engine]||'Pi'].join(' · ');
-   const article=build(view.row(row.id,row.title,detail,row.preview||t('chatlib.ui.noMessages'),row.topic||t('chatlib.ui.noTopic'),!!row.favorite,!!row.current),{
+   const article=build(view.row(row.id,readableMath(row.title),detail,readableMath(row.preview||'')||t('chatlib.ui.noMessages'),row.topic||t('chatlib.ui.noTopic'),!!row.favorite,!!row.current),{
     ResumeChat:async()=>{try{if(await resume(row)){dialog.close();}}catch(error){toast(error.message);}},
     FavoriteChat:async()=>{try{await window.desk.libraryChatUpdate({id:row.id,patch:{favorite:!row.favorite}});await refresh();focusFavorite(row.id);}catch(error){toast(error.message);}},
     LabelChat:()=>edit(row)

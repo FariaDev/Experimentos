@@ -636,7 +636,7 @@ function paletteAvailableActions(){
  for(const session of S.sessions){
   if(!session.path||session.path===S.currentSession)continue;
   const title=sessionNameOf(session);
-  actions.push({id:`session-${session.path}`,label:title,recent:recent++<3,section:'sessions',search:`${title} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
+  actions.push({id:`session-${session.path}`,label:title,recent:recent++<3,section:'sessions',search:`${title} ${session.label||''} ${session.preview||''}`,disabled:busy,reason:waitReply,run:()=>openConversation(session.path)});
  }
  return actions;
 }
