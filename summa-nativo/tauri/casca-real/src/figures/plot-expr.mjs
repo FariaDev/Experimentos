@@ -26,10 +26,15 @@ const FUNCTIONS = {
 };
 /** Nomes das funções que a cerca aceita, para o guia do tutor listar o que vale. */
 export const FUNCTION_NAMES = Object.keys(FUNCTIONS);
+/* Nomes em português que a calculadora também aceita; ficam fora da lista do guia. */
+/** @type {Record<string, string>} */
+const ALIASES = {sen: 'sin', tg: 'tan', arcsen: 'asin', arccos: 'acos', arctg: 'atan', senh: 'sinh', tgh: 'tanh', raiz: 'sqrt', mod: 'abs'};
 const CONSTANTS = {pi: Math.PI, e: Math.E};
 
 /** @type {Array<[RegExp, string]>} */
-const SPELLINGS = [[/−/g, '-'], [/[×·⋅]/g, '*'], [/π/g, 'pi'], [/÷/g, '/'], [/\*\*/g, '^']];
+const SPELLINGS = [[/−/g, '-'], [/[×·⋅]/g, '*'], [/π/g, 'pi'], [/÷/g, '/'], [/\*\*/g, '^'],
+  /* Função aqui só tem um argumento: vírgula entre algarismos é decimal. */
+  [/(\d),(?=\d)/g, '$1.']];
 
 /** @param {string} source */
 function tokenize(source) {
@@ -83,8 +88,9 @@ export function compileCurve(source, line = 0) {
     throw fail(`um número, \`x\`, uma função ou \`(\`, mas veio \`${token.value}\``);
   }
 
-  /** @param {string} name @returns {Curve} */
-  function named(name) {
+  /** @param {string} written @returns {Curve} */
+  function named(written) {
+    const name = ALIASES[written] || written;
     if (name === 'x') return (x) => x;
     if (Object.hasOwn(CONSTANTS, name)) return constant(CONSTANTS[/** @type {'pi'|'e'} */ (name)]);
     const apply = Object.hasOwn(FUNCTIONS, name) ? FUNCTIONS[name] : null;

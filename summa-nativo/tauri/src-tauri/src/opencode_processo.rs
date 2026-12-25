@@ -62,7 +62,26 @@ pub(crate) fn detectar(dir: &Path) -> Option<PathBuf> {
         &std::env::var_os("LEARNING_DESK_OPENCODE").unwrap_or_default(),
         OsStr::new(config["opencodePath"].as_str().unwrap_or_default()),
         &runtime, &home, cfg!(windows),
-    ).into_iter().find(|p| p.is_file()).or_else(buscar_na_plataforma)
+    ).into_iter().find(|p| p.is_file()).or_else(buscar_na_plataforma).or_else(|| {
+        /* Pasta de teste não olha a instalação da pessoa. */
+        if std::env::var_os("SUMMA_NATIVO_CASCA_DIR").is_some_and(|v| !v.is_empty()) { return None; }
+        let mesa = crate::dir_legado_de(std::env::var("HOME").ok(), std::env::var("APPDATA").ok(),
+            std::env::var("XDG_CONFIG_HOME").ok(), std::env::consts::OS);
+        baixado_pela_153(&crate::migracao::runtime_da_mesa(Path::new(&mesa)))
+    })
+}
+
+/// O OpenCode que a Summa 1.5.3 baixou para dentro da pasta dela. A migração não
+/// o copia; quem só tem esse usa o de lá, na versão mais nova.
+fn baixado_pela_153(runtime: &Path) -> Option<PathBuf> {
+    let nome = if cfg!(windows) { "opencode.exe" } else { "opencode" };
+    std::fs::read_dir(runtime.join("opencode")).ok()?.flatten()
+        .filter_map(|pasta| {
+            let versao: Vec<u32> = pasta.file_name().to_str()?.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
+            let binario = pasta.path().join("bin").join(nome);
+            binario.is_file().then_some((versao, binario))
+        })
+        .max().map(|(_, binario)| binario)
 }
 
 #[cfg(windows)]
@@ -457,6 +476,20 @@ mod testes {
         assert_eq!(versao_na_linha("opencode v1.19.5-beta"), Some((1, "1.19.5")));
         assert_eq!(versao_na_linha("2.4.6"), Some((2, "2.4.6")));
         assert_eq!(versao_na_linha("versão desconhecida"), None);
+    }
+
+    #[test]
+    fn opencode_baixado_pela_153_e_achado_na_versao_mais_nova() {
+        let dir = tempfile::tempdir().unwrap();
+        let nome = if cfg!(windows) { "opencode.exe" } else { "opencode" };
+        assert_eq!(baixado_pela_153(dir.path()), None);
+        for versao in ["2.4.6", "2.10.0", "parcial"] {
+            let bin = dir.path().join("opencode").join(versao).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join(nome), b"").unwrap();
+        }
+        std::fs::create_dir_all(dir.path().join("opencode/3.0.0/bin")).unwrap();
+        assert_eq!(baixado_pela_153(dir.path()), Some(dir.path().join("opencode").join("2.10.0").join("bin").join(nome)));
     }
 
     #[test]

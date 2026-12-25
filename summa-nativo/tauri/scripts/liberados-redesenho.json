@@ -318,7 +318,9 @@
   ],
   "Correções da revisão externa: figuras, quiz e resposta em andamento": [
    "chat/stream-blocks.mjs",
+   "figures/plot-expr.mjs",
    "figures/plot-render.mjs",
+   "figures/plot-spec.mjs",
    "figures/svg-guard.mjs",
    "livros/quiz-resposta.mts",
    "materials/pdf-template.css"

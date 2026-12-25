@@ -53,7 +53,9 @@ const NO = new Set(['nao', 'não', 'false', 'no', 'off', '0']);
 
 /** @param {string} text @param {string} what @param {number} line @param {string} expected */
 function number(text, what, line, expected) {
-  const value = Number(String(text).trim().replace(/−/g, '-'));
+  let value = Number.NaN;
+  /* Aceita também `pi/2` e `1,5`; o que depende de x dá NaN e cai no erro. */
+  try { value = compileCurve(String(text), line)(Number.NaN); } catch { /* o erro abaixo diz o formato */ }
   if (!String(text).trim() || !Number.isFinite(value) || Math.abs(value) > LIMITS.coordinate) {
     throw new PlotError(what, {line, received: String(text).trim(), expected});
   }
@@ -63,7 +65,9 @@ function number(text, what, line, expected) {
 /** @param {string} text @param {string} key @param {number} line @returns {Range} */
 function range(text, key, line) {
   const expected = `\`${key}: mín..máx\` com mín < máx (ex.: \`${key}: -3..3\`)`;
-  const parts = text.split(/\s*(?:\.\.|…|;|,|\s+até\s+|\s+to\s+)\s*/);
+  const clear = /\s*(?:\.\.|…|;|\s+até\s+|\s+to\s+)\s*/;
+  /* Com `..` no meio, a vírgula é decimal. */
+  const parts = text.split(clear.test(text) ? clear : /\s*,\s*/);
   if (parts.length !== 2) throw new PlotError('domain', {line, received: `${key}: ${text}`, expected});
   const min = number(parts[0], 'domain', line, expected);
   const max = number(parts[1], 'domain', line, expected);
@@ -115,7 +119,10 @@ function parseFunction(value, line) {
 function parsePoint(value, line) {
   const options = withOptions(value, line);
   const expected = '`ponto: x, y` (ex.: `ponto: 1, 0 | rotulo=A`)';
-  const pair = options.body.replace(/^\(|\)$/g, '').split(/\s*[,;]\s*|\s+/).filter(Boolean);
+  const body = options.body.replace(/^\(|\)$/g, '').trim();
+  /* `1,5; 2,5` e `1,5, 2,5`: a vírgula colada nos dois algarismos é decimal. */
+  const clear = /\s*;\s*|,\s+/;
+  const pair = body.split(clear.test(body) ? clear : /\s*,\s*|\s+/).filter(Boolean);
   if (pair.length !== 2) throw new PlotError('point', {line, received: `ponto: ${options.body}`, expected});
   return {x: number(pair[0], 'point', line, expected), y: number(pair[1], 'point', line, expected), label: options.label, color: options.color};
 }

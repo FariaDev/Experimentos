@@ -58,3 +58,13 @@ test('quiz dos Livros: letra de matemática fica no texto; numeração sai', () 
 test('a quebra de linha da matriz sobrevive ao conserto do escape em dobro', () => {
   assert.equal(semEscapeEmDobro(String.raw`Veja:\n\n$$\begin{pmatrix} a \\ b \end{pmatrix}$$`), `Veja:\n\n${String.raw`$$\begin{pmatrix} a \\ b \end{pmatrix}$$`}`);
 });
+
+test('gráfico aceita nomes em português, vírgula decimal e pi nas faixas', () => {
+  const spec = parsePlot('x: -1,5..2,5\ny: -pi..pi\nfuncao: 1,5 sen(x) + raiz(4)\nponto: 1,5; 2,5\nponto: 1,5, -0,5\nponto: 1,0\nlinha: x=pi/2');
+  assert.deepEqual([spec.x, spec.y], [{min: -1.5, max: 2.5}, {min: -Math.PI, max: Math.PI}]);
+  assert.equal(spec.functions[0].curve(0), 2);
+  assert.deepEqual(spec.points.map(({x, y}) => [x, y]), [[1.5, 2.5], [1.5, -0.5], [1, 0]]);
+  assert.equal(spec.lines[0].at, Math.PI / 2);
+  assert.throws(() => parsePlot('x: -x..3\nfuncao: x'));
+  assert.deepEqual(parsePlot('x: -3, 3\nfuncao: x').x, {min: -3, max: 3});
+});
