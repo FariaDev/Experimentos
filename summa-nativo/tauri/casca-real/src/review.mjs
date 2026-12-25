@@ -25,6 +25,7 @@ import {subjectFigure} from './subject.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {createTreino} from './treino.mjs';
 import {errosView} from './erros-resumo.mjs';
+import {offerAnki} from './anki-export.mjs';
 import {composerField} from './composer/composer-field.mjs';
 
 /* ---------------------------------------------------------------------------
@@ -158,6 +159,9 @@ function paint(){
  renderChildren(view,reviewCore.reviewBoard(list,selected,toNat(board.done),revealed,notebook.all(),board.data?.errorPattern||''));
  view.classList.toggle('is-list',notebook.all());
  dressBoard(view);
+ /* Livre não tem matéria: não há baralho a montar. */
+ if(notebook.all()&&S.workspace?.kind==='course')offerAnki(view,{items:activeItems(),toast,save:file=>window.desk.reviewExport(file),
+  course:S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId)?.name||S.currentCourseId});
  grading.paint(view.querySelector('.review-grades'),known);
  restoreFocus(key);
 }

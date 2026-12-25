@@ -316,6 +316,9 @@
   "Resumo dos erros antes da prova": [
    "erros-resumo.mjs"
   ],
+  "Exportar o Caderno para o Anki": [
+   "anki-export.mjs"
+  ],
   "Abas: reabrir, atalhos à vista e arrastar": [
    "closed-tabs.mjs",
    "generated/closedtabs.core.js",
