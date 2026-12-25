@@ -1842,6 +1842,8 @@
   "releaseNotes.summa2.settingsBody": "Set shortcuts, density, and notifications again. Your computer may also ask for permissions again.",
   "releaseNotes.summa2.zen": "OpenCode Zen key",
   "releaseNotes.summa2.zenBody": "If you saved a key in Summa, paste it again.",
+  "releaseNotes.summa2.git": "Git backup",
+  "releaseNotes.summa2.gitBody": "Summa 2 doesn’t have this option yet. What you already sent stays there, but nothing new is sent. Folder backup still works.",
   "releaseNotes.installers.title": "Easier to install and keep studying",
   "releaseNotes.installers.lead": "Windows, macOS and Linux installers with in-app updates. Zip installs work too.",
   "releaseNotes.installers.also": "What changes for you",

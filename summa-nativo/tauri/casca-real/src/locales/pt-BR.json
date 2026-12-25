@@ -1842,6 +1842,8 @@
   "releaseNotes.summa2.settingsBody": "Atalhos, densidade da tela e notificações precisam ser ajustados de novo. O computador também pode pedir permissões outra vez.",
   "releaseNotes.summa2.zen": "Chave do OpenCode Zen",
   "releaseNotes.summa2.zenBody": "Se você salvou uma chave na Summa, cole-a de novo.",
+  "releaseNotes.summa2.git": "Backup no Git",
+  "releaseNotes.summa2.gitBody": "A Summa 2 ainda não tem essa opção. O que você já enviou continua lá, mas nada novo é enviado. O backup em pasta segue funcionando.",
   "releaseNotes.installers.title": "Mais fácil de instalar e continuar estudando",
   "releaseNotes.installers.lead": "Windows, macOS e Linux com instalador e atualização pelo app. O zip continua.",
   "releaseNotes.installers.also": "O que muda para você",
