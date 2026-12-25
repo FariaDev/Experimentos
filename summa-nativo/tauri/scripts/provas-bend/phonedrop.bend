@@ -128,16 +128,17 @@ def step(f: Flow, e: FlowEvent) -> Flow:
 def maxFileBytes() -> U32:
   15728640
 
-# Por sessão (do Iniciar ao Parar): 12 fotos e 100 MB.
+# Por sessão (do Iniciar ao Parar). O servidor fica ligado com a janela do QR
+# fechada, por horas: 200 fotos e 1 GB só barram quem encheria o computador.
 def maxSessionPhotos() -> U32:
-  12
+  200
 
 def maxSessionBytes() -> U32:
-  104857600
+  1073741824
 
-# Desliga sozinho depois de 10 minutos sem nenhum pedido.
+# Desliga sozinho depois de 2 horas sem nenhum pedido.
 def idleMs() -> U32:
-  600000
+  7200000
 
 # ---------- porta ----------
 

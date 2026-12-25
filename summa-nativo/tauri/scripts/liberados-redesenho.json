@@ -366,6 +366,9 @@
   "Mais contraste e texto espaçado": [
    "tutor/tutor-work.css"
   ],
+  "Foto do celular ligada com a janela fechada": [
+   "generated/phonedrop.core.js"
+  ],
   "Texto do aluno que podia sumir": [
    "activity.mjs",
    "cards-view.mjs",

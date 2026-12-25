@@ -96,13 +96,13 @@ function $maxFileBytes() {
   return 15728640;
 }
 function $maxSessionPhotos() {
-  return 12;
+  return 200;
 }
 function $maxSessionBytes() {
-  return 104857600;
+  return 1073741824;
 }
 function $idleMs() {
-  return 600000;
+  return 7200000;
 }
 function $routeDoor(_r_0) {
   if (_r_0.$ === "PageRoute") {

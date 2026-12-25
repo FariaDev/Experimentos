@@ -4,7 +4,7 @@ import {readableMath} from './readable-math.mjs';
 import {refreshSessionName} from './session-labels.mjs';
 import {$,S,toast,toastFailure,connectionState,layoutSnapshot,fillSessions,sessionNameParts,applyStudy,connect,invalidateConnect,loadCourse} from './state.mjs';
 import {setLegacySession,visibleEngines} from './visible-engines-ui.mjs';
-import {resetAttachments,restoreAttachments,showHistory} from './chat/chat.mjs';
+import {resetAttachments,restoreAttachments,holdTray,showHistory} from './chat/chat.mjs';
 import {setResumeRecord} from './resume.mjs';
 import {t,text as translate,formatDate} from './ui-text.mjs';
 import {shortModelName} from './model-picker.mjs';
@@ -50,6 +50,7 @@ async function newSession(options){
  const outcome=await sessionSwitch.run(async()=>{
   try{
    clearTimeout(S.saveTimer);await window.desk.save(layoutSnapshot());
+   holdTray(true);
    const data=await window.desk.newSession(request.roundExamId?{roundExamId:request.roundExamId}:carried?{engine,carryFrom:carried,mode:request.mode||'digest'}:engine);
    S.connected=false;invalidateConnect();setLegacySession(false);
    if(data.workspace){$('#messages').replaceChildren();await loadCourse(data);}
@@ -67,9 +68,11 @@ async function newSession(options){
     restoreAttachments(data.pending);
     setResumeRecord(data.resume);
    }
+   holdTray(false);
    await connect();
    return true;
   }catch(e){toastFailure(e);return false;}
+  finally{if(S.trayMoving)holdTray(false);}
  });
  if(outcome.duplicate){toast(t('session.waitCalling'));return;}
  if(!outcome.value)return;
@@ -93,6 +96,7 @@ async function openConversation(file){
  if(S.busy||S.connecting||S.switching){toast(t('session.waitConnecting'));return false;}
  try{
   clearTimeout(S.saveTimer);await window.desk.save(layoutSnapshot());
+   holdTray(true);
    const data=await window.desk.openSession(file);
    S.connected=false;invalidateConnect();setLegacySession(false);
   if(data.workspace){$('#messages').replaceChildren();await loadCourse(data);}
@@ -105,11 +109,13 @@ async function openConversation(file){
    if((Array.isArray(data.messages)&&data.messages.length)||data.cards?.length)showHistory(Array.isArray(data.messages)?data.messages:[],data.cards||[],data.historyIdentity);
    resetAttachments();queue.adopt(data.pending);restoreAttachments(data.pending);setResumeRecord(data.resume);
   }
+  holdTray(false);
   /* Motor antigo: histórico legível, sem connect e sem composer (#release OpenCode). */
   if(!visibleEngines().includes(S.engine)){setLegacySession(true);return true;}
   await connect();
   return true;
  }catch(e){toastFailure(e);return false;}
+ finally{if(S.trayMoving)holdTray(false);}
 }
 function conversationWhen(value){
  const stamp=Number(value)||0;if(!stamp)return '';

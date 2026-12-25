@@ -105,15 +105,28 @@ test('atalho que só ganha ou perde o Shift passa a valer, e o antigo para', asy
   assert.deepEqual(decidirTecla(tecla(true), entradas, false), {replay: null});
 });
 
-test('trocar de conversa esquece as fotos do celular que ainda esperavam', async () => {
+test('a foto do celular sem lugar espera na conversa dela, sem ir para outra nem segurar as de trás', async () => {
   const {createPhoneQueue} = await import('../casca-real/src/phone/phone-queue.mjs');
-  let livre = false;
+  let aberta = 'A', lugar = false;
   /** @type {string[]} */
   const anexadas = [];
-  const fila = createPhoneQueue({run: async (/** @type {string} */ foto) => { anexadas.push(foto); }, canRun: () => livre});
-  await fila.push('da outra matéria');
-  fila.clear();
-  livre = true;
-  await fila.push('desta');
-  assert.deepEqual(anexadas, ['desta']);
+  const fila = createPhoneQueue({
+    run: async (/** @type {string} */ foto) => { anexadas.push(foto); },
+    canRun: (/** @type {string} */ foto) => foto[0] === aberta && (lugar || aberta !== 'A'),
+  });
+  await fila.push('A1');
+  aberta = 'B';
+  await fila.push('B1');
+  assert.deepEqual([anexadas, fila.size()], [['B1'], 1]);
+  aberta = 'A'; lugar = true;
+  await fila.release();
+  assert.deepEqual([anexadas, fila.size()], [['B1', 'A1'], 0]);
+});
+
+test('a foto que a troca de conversa interrompe volta para a fila', async () => {
+  const {createPhoneQueue} = await import('../casca-real/src/phone/phone-queue.mjs');
+  let tentativas = 0;
+  const fila = createPhoneQueue({run: async () => ++tentativas > 1});
+  await fila.push('foto');
+  assert.deepEqual([tentativas, fila.size()], [2, 0]);
 });

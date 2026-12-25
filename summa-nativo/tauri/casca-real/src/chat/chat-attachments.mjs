@@ -98,6 +98,7 @@ function renderAttachments(){
   renderAttachmentItems(box);
   box.hidden=!S.attachments.length&&!S.pdfAttachments.length&&!tutorNotebookCount();
   paintComposerSend();
+  window.dispatchEvent(new Event('desk-tray-changed'));
 }
 /* Troca de idioma ao vivo: atualiza texto e atributos dos chips no lugar com
    `patchTree`, mantendo os nós vivos (foco atual e retorno de `<dialog>` ao
@@ -179,6 +180,13 @@ export function clearAttachments(items,pdfs){
   if(pdfs)S.pdfAttachments=drop(S.pdfAttachments,pdfs);
  }
  renderAttachments();persistTray();
+}
+/* Entre o host trocar de conversa e a tela receber a bandeja dela, nada entra:
+   a imagem iria para a bandeja que está saindo e seria gravada na conversa nova. */
+export function holdTray(moving){
+ S.trayMoving=moving;
+ if(moving)S.attachGen++;
+ else window.dispatchEvent(new Event('desk-tray-changed'));
 }
 export function resetAttachments(){S.attachGen++;S.attachments=[];S.pdfAttachments=[];clearTutorNotebooks();renderAttachments();}
 /* Anexos guardados de uma conversa (o payload `pending` do main): entram na

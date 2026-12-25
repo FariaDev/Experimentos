@@ -192,10 +192,10 @@ def Laws.phone_foto_no_teto_aceita():
 def Laws.phone_foto_um_byte_acima_recusa():
   {==}
 
-def Laws.phone_sessao_decima_segunda_aceita():
+def Laws.phone_sessao_ultima_vaga_aceita():
   {==}
 
-def Laws.phone_sessao_decima_terceira_recusa():
+def Laws.phone_sessao_cheia_recusa():
   {==}
 
 def Laws.phone_sessao_bytes_no_teto_aceita():
@@ -213,7 +213,7 @@ def Laws.phone_teto_de_fotos_por_sessao():
 def Laws.phone_teto_de_bytes_por_sessao():
   {==}
 
-def Laws.phone_desliga_com_10_minutos():
+def Laws.phone_desliga_com_2_horas():
   {==}
 
 def Laws.phone_status_aceita_201():
