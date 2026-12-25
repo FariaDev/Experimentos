@@ -27,6 +27,16 @@ test('número e tipo no código passam de 4,5:1 no fundo claro do bloco', () => 
   }
 });
 
+test('texto de aviso, erro e apoio passa de 4,5:1 na linha escolhida', () => {
+  const fundo = folha.match(/--selected:light-dark\((#[0-9a-f]{6})/)?.[1];
+  assert.ok(fundo);
+  for (const nome of ['--muted', '--faint', '--warn-text', '--danger-text', '--success-text']) {
+    const cor = folha.match(new RegExp(`${nome}:light-dark\\((#[0-9a-f]{6})`))?.[1];
+    assert.ok(cor, `${nome} não está mais em style.css`);
+    assert.ok(contraste(cor, fundo) >= 4.5, `${nome} ${cor}: ${contraste(cor, fundo).toFixed(2)}`);
+  }
+});
+
 test('mais contraste pedido no sistema usa as mesmas cores da opção da Summa', () => {
   const daOpcao = folha.match(/:root\[data-contrast=more\]\{([^}]+)\}/)?.[1];
   const doSistema = folha.match(/@media \(prefers-contrast:more\)\{:root\{([^}]+)\}/)?.[1];

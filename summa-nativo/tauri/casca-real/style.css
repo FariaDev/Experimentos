@@ -21,7 +21,7 @@
  /* #819 (A9): no claro, --faint e --success-text ficavam a 4,1:1 sobre
     --hover; os degraus abaixo passam AA também no hover (4,83 e 5,18),
     medido em tests/contrast.test.mjs. */
- --faint:light-dark(#646464,#a8a8a8);
+ --faint:light-dark(#626262,#a8a8a8);
  --border:light-dark(#dcdcdc,#343434);
  /* Borda de controle: 3:1 sobre --raised e --hover nos dois temas. */
  --border-strong:light-dark(#808080,#7f7f7f);
@@ -79,9 +79,9 @@
     Carbon r2 (docs/design/DECISOES.md, 2026-11-11). */
  /* As quatro notas: revisão do Caderno e correção da prova. */
  --grade-missed:light-dark(#ad1f2d,#f29a9c);--grade-hard:light-dark(#7d5200,#e9bd62);--grade-good:light-dark(#1a6b46,#84cba6);--grade-easy:light-dark(#1c5a9e,#8dbcf0);
- --danger-text:light-dark(#bd1c67,#e78eaa);
+ --danger-text:light-dark(#ba1b65,#e78eaa);
  --success-text:light-dark(#166e31,#42be65);
- --warn-text:light-dark(#9a5508,#fbbf24);
+ --warn-text:light-dark(#945207,#fbbf24);
  /* Fundo do campo. Dentro de menu, que já é --raised, sobe um degrau. */
  --field-fill:var(--raised);
  --user:var(--raised);
