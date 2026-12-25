@@ -278,7 +278,7 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
     fs.existsSync(path.join(destino, 'learning/Courses/calc-sintetico/Cargo.lock')), true,
     '.lock do aluno copiado');
   const configCopia = JSON.parse(fs.readFileSync(path.join(destino, 'config.json'), 'utf8'));
-  assert.equal(configCopia.runtimePath, '', 'runtimePath neutralizado na cópia');
+  assert.equal(fs.realpathSync(configCopia.runtimePath), fs.realpathSync(destino), 'runtimePath é a pasta nova');
   const executavelCopia = path.join(destino, 'ferramenta/run.sh');
   if (process.platform !== 'win32') {
     assert.equal(fs.statSync(executavelCopia).mode & 0o777, 0o755, 'permissão de execução preservada');
