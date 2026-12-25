@@ -464,8 +464,39 @@ fn primeiro_locale_preferido(preferidas: &[String], fallback: &str) -> String {
 
 /// O locale do sistema do processo (o `systemLocale` fiel:
 /// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai da
-/// primeira língua preferida do Foundation (sem subprocesso); nas outras
-/// plataformas, do ambiente de locale da sessão.
+/// As línguas de uma lista do Windows: textos UTF-16 seguidos, cada um
+/// terminado em zero, com um zero a mais no fim (`pt-BR\0en-US\0\0`).
+#[cfg(any(windows, test))]
+fn linguas_da_lista_windows(lista: &[u16]) -> Vec<String> {
+    lista
+        .split(|&unidade| unidade == 0)
+        .take_while(|lingua| !lingua.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect()
+}
+
+/// As línguas em que o Windows mostra a interface, na ordem de preferência; é
+/// a lista que o `app.getLocale()` do Electron lê.
+#[cfg(windows)]
+fn linguas_da_interface_windows() -> Vec<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    let (mut quantas, mut tamanho) = (0u32, 0u32);
+    if unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut quantas, None, &mut tamanho) }.is_err() {
+        return Vec::new();
+    }
+    let mut lista = vec![0u16; tamanho as usize];
+    let lida = unsafe {
+        GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut quantas, Some(PWSTR(lista.as_mut_ptr())), &mut tamanho)
+    };
+    if lida.is_err() {
+        return Vec::new();
+    }
+    linguas_da_lista_windows(&lista)
+}
+
+/// primeira língua preferida do Foundation (sem subprocesso); no Windows, da
+/// lista de línguas da interface; no Linux, do ambiente da sessão.
 fn locale_sistema_do_processo() -> String {
     if let Ok(valor) = std::env::var("LEARNING_DESK_LOCALE") {
         if !valor.trim().is_empty() {
@@ -487,6 +518,13 @@ fn locale_sistema_do_processo() -> String {
     }
     for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(valor) = std::env::var(nome) {
+    #[cfg(windows)]
+    {
+        let escolhido = primeiro_locale_preferido(&linguas_da_interface_windows(), "");
+        if !escolhido.is_empty() {
+            return escolhido;
+        }
+    }
             if !valor.trim().is_empty() {
                 return valor;
             }
@@ -3047,6 +3085,21 @@ mod test_idioma_e_saida {
     fn idioma_resolve_salvo_manda_e_virgem_segue_o_sistema() {
         /* P2-5/P2-6: o `resolveUi` fiel, nos dois locales do virgem. */
         assert_eq!(resolver_idioma_ui(Some("en"), "pt-BR"), "en");
+    #[test]
+    fn lista_de_linguas_do_windows_vira_textos_na_ordem() {
+        let lista: Vec<u16> = "pt-BR\0en-US\0\0lixo".encode_utf16().collect();
+        assert_eq!(crate::linguas_da_lista_windows(&lista), ["pt-BR", "en-US"]);
+        assert!(crate::linguas_da_lista_windows(&[0, 0]).is_empty());
+        assert!(crate::linguas_da_lista_windows(&[]).is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_diz_a_lingua_da_interface() {
+        let linguas = crate::linguas_da_interface_windows();
+        assert!(linguas.first().is_some_and(|l| l.len() >= 2), "recebido {linguas:?}; esperado ao menos uma língua");
+    }
+
         assert_eq!(resolver_idioma_ui(Some("pt-BR"), "en-US"), "pt-BR");
         assert_eq!(resolver_idioma_ui(None, "en-US"), "en");
         assert_eq!(resolver_idioma_ui(None, "pt-BR"), "pt-BR");
