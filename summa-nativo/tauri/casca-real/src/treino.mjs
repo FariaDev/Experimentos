@@ -14,21 +14,21 @@ import {localDayOf} from './study/study-stats-range.mjs';
 /** @typedef {{course: string, stage: 'choice'|'cards'|'end', aside: boolean, revealed: boolean, items: Map<string, ItemDoCaderno>, round: any, total: number}} Treino */
 
 /** @param {any[]} array */
-const list = (array) => array.reduceRight((tail, head) => ({$: 'Con', head, tail}), {$: 'Nil'});
+export const list = (array) => array.reduceRight((tail, head) => ({$: 'Con', head, tail}), {$: 'Nil'});
 /** @param {any} bend @returns {any[]} */
-const array = (bend) => {
+export const array = (bend) => {
   const out = [];
   for (let node = bend; node?.$ === 'Con'; node = node.tail) out.push(node.head);
   return out;
 };
 /** @param {string} tag @param {Record<string, string>} attrs @param {any[]} [kids] texto já vem do `message` */
-const el = (tag, attrs, kids = []) => ({
+export const el = (tag, attrs, kids = []) => ({
   $: 'ViewEl', tag,
   attrs: list(Object.entries(attrs).map(([name, value]) => ({$: 'ViewAttr', name, value}))),
   kids: list(kids.filter(Boolean).map((kid) => (typeof kid === 'string' ? {$: 'ViewText', text: kid} : kid))),
 });
 /** @param {string} cls @param {string} key @param {Record<string, string>} [attrs] */
-const button = (cls, key, attrs = {}) => el('button', {type: 'button', class: cls, ...attrs}, [message(key)]);
+export const button = (cls, key, attrs = {}) => el('button', {type: 'button', class: cls, ...attrs}, [message(key)]);
 
 /** O item no registro do núcleo. Conta como erro o Errei de uma revisão e o tipo
  * de erro que a pessoa marcou ao guardar.

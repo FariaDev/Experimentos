@@ -4,7 +4,7 @@
 /* ---------- caderno de revisão (aba) ---------- */
 /* Uma coluna de leitura: a tira de vistas, e embaixo o item do dia, a lista
    inteira ou as notas (notebook-notes.css). Serifa só no que é estudo. */
-#review-bar{flex:none;display:flex;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 0;border:0;background:transparent}
+#review-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 0;border:0;background:transparent}
 #review-bar[hidden]{display:none}
 #review-bar :is(.review-pdf-notes,.review-training){height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 #review-bar :is(.review-pdf-notes,.review-training):hover{background:var(--hover);color:var(--fg)}
@@ -98,6 +98,17 @@
 .treino-end.review-done .review-kind-next{margin-top:0}
 .treino-end .review-group-title{margin-top:0}
 .treino-end .review-empty-title:focus{outline:none}
+/* ---------- erros: a mesma folha, só para ler ---------- */
+.erros{padding-top:44px}
+.erros-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) 20px}
+.erros-head .review-question{flex:1 1 auto}
+.erros-head .erros-train{margin:0}
+.erros-count{margin-left:var(--space-1);color:var(--muted);font-weight:400}
+.erros-list{margin:0;padding:0;list-style:none}
+.erros-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:var(--space-1) 28px;padding:var(--space-3) 0}
+.erros-question{margin:0;overflow-wrap:anywhere}
+/* Nome comprido quebra a linha: cortado, perderia o número da página. */
+.erros-row .review-ref{display:block;max-width:26ch;font-size:var(--fs-lg);line-height:1.6;text-align:right;white-space:normal;overflow-wrap:anywhere}
 /* ---------- fim do dia e vazio ---------- */
 :is(.review-done,.review-empty-block){display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:22vh}
 .review-empty-block{box-sizing:border-box;max-width:460px;margin:0 auto;padding-inline:32px;font-size:var(--fs-xl);line-height:1.5}
@@ -123,6 +134,6 @@
  .review-grade-key{right:10px}
  :is(.review-done,.review-empty-block){padding-top:12vh}
 }
-@container review-main (max-width:460px){.review-grade-row{grid-template-columns:repeat(2,minmax(0,1fr))}.treino-missed{grid-template-columns:minmax(0,1fr)}.treino-missed .treino-tomorrow{justify-self:start}.review-notes{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}.review-trouble,.review-attempt{margin-bottom:12px}}
+@container review-main (max-width:460px){.erros-row{grid-template-columns:minmax(0,1fr)}.erros-row .review-ref{justify-self:start;max-width:100%;text-align:left}.review-grade-row{grid-template-columns:repeat(2,minmax(0,1fr))}.treino-missed{grid-template-columns:minmax(0,1fr)}.treino-missed .treino-tomorrow{justify-self:start}.review-notes{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}.review-trouble,.review-attempt{margin-bottom:12px}}
 
 #review-draft-status{font-size:var(--fs-xs);color:var(--muted)}

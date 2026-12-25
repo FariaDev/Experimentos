@@ -313,6 +313,9 @@
    "generated/treino.core.js",
    "treino.mjs"
    ],
+  "Resumo dos erros antes da prova": [
+   "erros-resumo.mjs"
+  ],
   "Abas: reabrir, atalhos à vista e arrastar": [
    "closed-tabs.mjs",
    "generated/closedtabs.core.js",
