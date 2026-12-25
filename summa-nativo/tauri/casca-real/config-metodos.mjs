@@ -15,8 +15,9 @@ import {normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 
-/** A versão que a tela Sobre e o relatório de problema mostram. */
-export const VERSAO_SUMMA = '1.5.3';
+/** A versão que a tela Sobre, as Novidades e o relatório de problema usam.
+    Igual à do package.json (tests/versao-do-app.test.mjs confere). */
+export const VERSAO_SUMMA = '2.0.0';
 
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
