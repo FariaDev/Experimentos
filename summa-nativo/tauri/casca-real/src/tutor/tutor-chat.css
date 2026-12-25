@@ -248,6 +248,12 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 /* Bloco de fórmula (auditoria rodada 4, F1): só rola na horizontal; o `auto`
    nos dois eixos abria barra vertical por 2px (`clientHeight=53`,
    `scrollHeight=55`); #206: o tamanho vem de `--reading-math-size`. */
+/* No Mac a barra só aparece durante a rolagem, e a fórmula ou o código parecia
+   cortado. Com a barra desenhada aqui, ela fica à vista quando há o que rolar. */
+.message :is(.katex-display,pre){scrollbar-width:auto;scrollbar-color:auto}
+.message :is(.katex-display,pre)::-webkit-scrollbar{height:8px;width:8px}
+.message :is(.katex-display,pre)::-webkit-scrollbar-track{background:transparent}
+.message :is(.katex-display,pre)::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:var(--r-round);background:var(--border-strong) content-box}
 .message .katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:var(--space-1) 0}.message .katex{font-size:var(--reading-math-size)}
 /* Fórmula ainda chegando no stream (auditoria rodada 5, D3): linha quieta no
    lugar da fonte crua até o delimitador fechar; fechou, renderiza. */
