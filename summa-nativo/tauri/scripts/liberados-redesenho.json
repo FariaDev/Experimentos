@@ -381,6 +381,9 @@
    "study/exam-composer.mjs",
    "study/free-models.mjs",
    "study/free-study-pdf.mjs"
+  ],
+  "Pensando com variedade": [
+   "thinking-mark.css"
   ]
  }
 }

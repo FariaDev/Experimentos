@@ -76,10 +76,6 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-copy button:hover{background:var(--active)}
 .setup-wait{margin-top:28px;display:flex;align-items:center;gap:13px;color:var(--muted)}
 .setup-wait[hidden]{display:none}
-.setup-wait .thinking-mark g{animation:thinking-sums 2.4s steps(1) infinite}
-.setup-wait .thinking-mark g:nth-of-type(2){animation-delay:-1.8s}
-.setup-wait .thinking-mark g:nth-of-type(3){animation-delay:-1.2s}
-.setup-wait .thinking-mark g:nth-of-type(4){animation-delay:-.6s}
 
 .setup-rows{margin:24px 0 0;font-size:var(--fs-lg)}
 .setup-rows>div{min-height:54px;padding:7px 0;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:14px}
@@ -112,7 +108,5 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 }
 @media (prefers-reduced-motion:reduce){
  .setup-art *,.setup-track i{transition:none}
- .setup-wait .thinking-mark g{animation:none}
 }
 :root[data-motion=reduce] :is(.setup-art *,.setup-track i){transition:none}
-:root[data-motion=reduce] .setup-wait .thinking-mark g{animation:none}

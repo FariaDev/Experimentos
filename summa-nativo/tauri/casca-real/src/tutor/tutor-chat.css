@@ -392,26 +392,11 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .work[data-failed=true] .work-head:hover{background:var(--surface)}
 .work-mark{display:inline-flex;color:var(--faint)}
 .work-mark .icon{width:14px;height:14px}
-/* A marca do "Pensando…" (`thinking-mark.mjs`): quatro somas, da mais larga à
-   mais fina, trocam por baixo da integral. */
-.thinking-mark{display:block;flex:none;width:auto;height:24px;overflow:visible}
-.thinking-mark g{fill:var(--subject)}
-.thinking-mark g:not(:nth-of-type(4)){opacity:0}
-.thinking-mark-integral{fill:var(--fg);stroke:var(--mark-ground,var(--bg));paint-order:stroke}
-.work-mark[data-lamp="thinking"] .thinking-mark g{animation:thinking-sums 2.4s steps(1) infinite}
-.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(2){animation-delay:-1.8s}
-.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(3){animation-delay:-1.2s}
-.work-mark[data-lamp="thinking"] .thinking-mark g:nth-of-type(4){animation-delay:-.6s}
-@keyframes thinking-sums{0%{opacity:1}25.1%,100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.work-mark[data-lamp="thinking"] .thinking-mark g{animation:none}}
-:root[data-motion=reduce] .work-mark[data-lamp="thinking"] .thinking-mark g{animation:none}
 .work[data-live=true] .work-head{min-height:28px}
 .work[data-live=true] .work-mark{color:var(--fg)}
 .work-mark[data-lamp="thinking"]{margin-right:var(--space-1)}
-.work-mark[data-lamp="thinking"]~.work-title{color:var(--muted)}
 .work-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.work[data-live=true] .work-title{color:var(--fg)}
-.work[data-live=true] .work-mark[data-lamp="thinking"]~.work-title{color:var(--muted)}
+.work[data-live=true] .work-title:not(.thinking-text){color:var(--fg)}
 .work-mark[data-lamp="thinking"]~.work-dots{display:none}
 /* #135 F12: a cabeça de falha também muda a cor da marca e do título; o
    ícone de alerta sozinho ficava cinza e parecia um turno bem-sucedido. */

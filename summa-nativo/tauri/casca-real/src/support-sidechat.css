@@ -43,7 +43,7 @@
 .sidechat-error-icon{flex:none;display:inline-flex;padding-top:2px;color:var(--danger-text)}
 .sidechat-error-icon .icon{width:14px;height:14px}
 .sidechat-error .sidechat-body{color:var(--danger-text)}
-.sidechat-thinking{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--muted)}
+.thinking-line{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--muted)}
 .sidechat-warn{color:var(--warn-text)}
 .chat-empty{margin:auto;text-align:center;font-size:var(--fs-sm);color:var(--muted);max-width:34ch}
 
