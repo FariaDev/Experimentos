@@ -21,6 +21,8 @@ mod abrir_so;
 mod adocao;
 mod ambitus;
 mod aparencia;
+#[cfg(target_os = "linux")]
+mod atalho_linux;
 mod atualizacao_segura;
 mod barra_titulo;
 mod boot_recusado;
@@ -2837,6 +2839,8 @@ pub fn run() {
                 menu::instalar_atalhos_gtk(app.handle());
             }
             aparencia::aplicar_no_boot(app.handle());
+            #[cfg(target_os = "linux")]
+            atalho_linux::garantir_no_boot();
             medicao::ligar(app.handle());
             Ok(())
         })

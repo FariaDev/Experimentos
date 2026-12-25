@@ -34,6 +34,7 @@ on:
       - "summa-nativo/tauri/scripts/prova-instalador-windows.*"
       - "summa-nativo/tauri/scripts/provar-dmg.sh"
       - "summa-nativo/tauri/scripts/nomear-instaladores.mjs"
+      - "summa-nativo/tauri/src-tauri/src/atalho_linux.rs"
       - "summa-nativo/tauri/scripts/provar-atualizador-local.mjs"
       - "summa-nativo/tauri/scripts/capturar-153-atualizador-local.mjs"
       - "summa-nativo/tauri/scripts/publicar-atualizador.mjs"
