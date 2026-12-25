@@ -90,7 +90,9 @@ export function thinkingLine(startedAt = Date.now()) {
     words.textContent = t(key);
   };
   paint();
-  const timer = setInterval(() => { if (line.isConnected) paint(); else clearInterval(timer); }, 1000);
+  const timer = /** @type {any} */ (setInterval(() => { if (line.isConnected) paint(); else clearInterval(timer); }, 1000));
+  /* Só existe no Node: nos testes, o relógio não segura o processo aberto. */
+  timer.unref?.();
   return line;
 }
 
