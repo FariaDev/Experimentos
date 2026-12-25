@@ -439,7 +439,9 @@ test('E2E: depois da cópia, conversas, conversa à parte, simulados e cartões 
   const aberta = await desk.init();
   assert.equal(aberta.courseId, 'calculo');
   assert.equal(path.basename(aberta.session), `opencode-${CONVERSA_A}.json`, 'abre na conversa em que a pessoa estava');
-  assert.ok(aberta.session.startsWith(destino), aberta.session);
+  /* `realpath` nos dois lados: no macOS o `/var` é um link para `/private/var`. */
+  const naCopia = (/** @type {string} */ p) => fs.realpathSync(p).startsWith(fs.realpathSync(destino) + path.sep);
+  assert.ok(naCopia(aberta.session), aberta.session);
   /* A tela recebe as mensagens e os cartões do `connect`, logo depois do `init`. */
   const conectada = await desk.connect();
   assert.match(texto(conectada.messages), /O que é uma derivada\?.*taxa de variação/);
@@ -452,7 +454,7 @@ test('E2E: depois da cópia, conversas, conversa à parte, simulados e cartões 
   assert.equal(entregue.phase, 'Entregue');
   assert.equal(entregue.grade[0].feedback, 'Faltou justificar.');
   assert.deepEqual(entregue.captures, [`data:image/png;base64,${PNG}`]);
-  assert.ok(entregue.pdf.path.startsWith(destino) && fs.existsSync(entregue.pdf.path), entregue.pdf.path);
+  assert.ok(naCopia(entregue.pdf.path), entregue.pdf.path);
 
   const lateral = await desk.sidechatOpen({refs: []});
   assert.match(texto(lateral.messages), /E por partes\?.*Por partes também vale/);
