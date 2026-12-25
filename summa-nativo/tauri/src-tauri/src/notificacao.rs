@@ -4,11 +4,10 @@
 //! crate `objc2-user-notifications`, já no grafo via wry) e o clique nela
 //! foca a janela (delegate `didReceive`, B.10 — o `on('click')` fiel).
 //! No Linux sai direto pelo `notify-rust` (`notificacao_linux.rs`, fatia
-//! notificacao-linux-appname) com `appname("Summa")`; no Windows (B.11,
-//! B9#5) sai pelo `tauri-plugin-notification` (toast) e o clique no corpo
-//! (`tap`) foca a janela pelo `on_action` do plugin — o mesmo `click`
-//! fiel (`desk-notify-host.cjs:45`). No Linux o mesmo `default` é
-//! acompanhado pelo `notify-rust` para focar a janela.
+//! notificacao-linux-appname) com `appname("Summa")`; no Windows também sai
+//! pelo `notify-rust` (toast), com o AUMID do atalho do Iniciar, e o clique no
+//! corpo foca a janela — o mesmo `click` fiel (`desk-notify-host.cjs:45`). No
+//! Linux o mesmo `default` é acompanhado pelo `notify-rust`.
 
 #[cfg(target_os = "linux")]
 use gtk::prelude::GtkWindowExt;
@@ -60,14 +59,6 @@ fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
     janela.is_focused().unwrap_or(false)
 }
 
-/// A via de entrega desta plataforma: a própria no macOS, direta pelo
-/// `notify-rust` no Linux; o plugin nas demais (B.11, B9#5). Só lida
-/// pelo teste nesta plataforma.
-#[allow(dead_code)]
-pub fn via_plugin() -> bool {
-    !cfg!(any(target_os = "macos", target_os = "linux"))
-}
-
 #[cfg(target_os = "macos")]
 fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     use objc2_foundation::NSString;
@@ -109,29 +100,6 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Entrega pelo plugin de notificação (Windows e demais fora de
-/// macOS/Linux): título "Summa" e o corpo já normalizado, sem som
-/// atribuído (o `silent: true` fiel é o padrão do toast sem som).
-/// Compila em todas as plataformas para o `cargo test` do macOS
-/// conferir a chamada; só é chamado fora de macOS/Linux. Recusa do
-/// centro de notificações vira `false` logado, como o `catch` fiel que
-/// devolvia `false` (`desk-notify-host.cjs:48`) — nunca erro ao
-/// renderer por uma entrega que o SO não aceitou.
-#[allow(dead_code)]
-fn entregar_plugin(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
-    use tauri_plugin_notification::NotificationExt;
-    match app.notification().builder().title("Summa").body(corpo).show() {
-        Ok(()) => {
-            diag!("[casca-notify] entregue ao centro de notificações (plugin)");
-            Ok(true)
-        }
-        Err(erro) => {
-            diag!("[casca-notify] entrega recusada pelo plugin: {erro}");
-            Ok(false)
-        }
-    }
-}
-
 /// Linux: entrega direta pelo `notify-rust` com `appname("Summa")`
 /// (fatia notificacao-linux-appname; a fiel em `desk/main.cjs:72`).
 #[cfg(target_os = "linux")]
@@ -142,9 +110,54 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     )
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
-fn entregar(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
-    entregar_plugin(app, corpo)
+/// O AUMID com que este exe aparece para o Windows: o do atalho do Iniciar. O
+/// `tauri-plugin-notification` manda o toast com o `identifier` do app, que
+/// nenhum atalho tem, e o Windows só mostra toast de AUMID registrado. O exe
+/// de desenvolvimento não tem atalho e fica sem AUMID (o toast sai em nome do
+/// PowerShell).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn aumid_do_exe(exe: &std::path::Path) -> Option<&'static str> {
+    (!exe_em_desenvolvimento(exe)).then_some(AUMID_FIEL)
+}
+
+/// Declara o AUMID do processo antes da primeira janela, como o
+/// `app.setAppUserModelId` da 1.5.3 (`main.cjs:172`): sem ele a barra de
+/// tarefas separa a janela do atalho fixado.
+#[cfg(windows)]
+pub(crate) fn declarar_aumid_do_processo() {
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    let Some(aumid) = std::env::current_exe().ok().as_deref().and_then(aumid_do_exe) else { return };
+    let aumid = wide_de(aumid);
+    if let Err(erro) = unsafe { SetCurrentProcessExplicitAppUserModelID(windows::core::PCWSTR(aumid.as_ptr())) } {
+        diag!("[casca-notify] AUMID do processo recusado: {erro}");
+    }
+}
+
+/// Windows: toast mudo pelo `notify-rust`, numa thread que espera o clique. A
+/// recusa do sistema só vai para o diagnóstico, como o `catch` da 1.5.3
+/// (`desk-notify-host.cjs:48`).
+#[cfg(windows)]
+fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+    let mut aviso = notify_rust::Notification::new();
+    aviso.summary("Summa").body(corpo);
+    if let Some(aumid) = std::env::current_exe().ok().as_deref().and_then(aumid_do_exe) {
+        aviso.app_id(aumid);
+    }
+    std::thread::Builder::new()
+        .name("summa-notify".into())
+        .spawn(move || match aviso.show() {
+            Ok(entregue) => {
+                diag!("[casca-notify] entregue ao centro de notificações");
+                let _ = entregue.wait_for_response(|resposta: &notify_rust::NotificationResponse| {
+                    if matches!(resposta, notify_rust::NotificationResponse::Default) {
+                        focar_janela_principal();
+                    }
+                });
+            }
+            Err(erro) => diag!("[casca-notify] entrega recusada pelo sistema: {erro}"),
+        })
+        .map(|_| true)
+        .map_err(|erro| format!("notify: a thread do aviso não abriu: {erro}"))
 }
 
 /// AppUserModelID da fiel 1.5.3 (`WINDOWS_APP_ID` em
@@ -199,8 +212,7 @@ pub fn mesmo_atalho(atual: &DetalhesAtalho, esperado: &DetalhesAtalho) -> bool {
 
 /// Exe de desenvolvimento (`target/debug` ou `target/release`): o
 /// atalho do Iniciar só faz sentido instalado — em dev ele poluiria o
-/// Iniciar com o binário de teste (o plugin de notificação pula o
-/// `app_id` no mesmo caso).
+/// Iniciar com o binário de teste.
 pub fn exe_em_desenvolvimento(exe: &std::path::Path) -> bool {
     let Some(pasta) = exe.parent() else { return false };
     let Some(nome) = pasta.file_name().and_then(|n| n.to_str()) else { return false };
@@ -444,10 +456,8 @@ mod foco {
 /// Instala o clique-para-focar no boot da casca. No macOS é o
 /// delegate do `UNUserNotificationCenter` (o centro guarda o delegate
 /// fraco, então o `Retained` vaza de propósito: vive o processo
-/// todo). No Windows é o handler `on_action` do plugin: o clique no
-/// corpo (`tap`) foca a janela (registrar o handler é também o que faz
-/// o plugin esperar a resposta). No Linux o `default` é acompanhado
-/// pelo `notify-rust` em `notificacao_linux.rs`. A sonda de prova
+/// todo). No Windows e no Linux quem entrega o aviso acompanha o clique
+/// (`entregar` e `notificacao_linux.rs`). A sonda de prova
 /// `SUMMA_NATIVO_NOTIFICAR_PROVA` agenda uma entrega real pelo `mostrar`
 /// (com `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ela ignora o foco) — costura
 /// dos harnesses de foto do banner, como a do FORCAR.
@@ -465,21 +475,6 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
         centro.setDelegate(Some(ProtocolObject::from_ref(&*desenhado)));
         std::mem::forget(desenhado);
         diag!("[casca-notify] delegate de clique instalado");
-    }
-    #[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
-    {
-        use tauri::Manager;
-        match app.try_state::<tauri_plugin_notification::Notification<tauri::Wry>>() {
-            Some(notificacao) => {
-                let _ = notificacao.on_action(|feita| {
-                    if feita.action_id() == "tap" {
-                        focar_janela_principal();
-                    }
-                });
-                diag!("[casca-notify] handler de clique do plugin instalado");
-            }
-            None => diag!("[casca-notify] plugin de notificação ausente; clique sem handler"),
-        }
     }
     if let Some(corpo) = crate::prova_envs::notificar_prova() {
         if !corpo.trim().is_empty() {
@@ -568,10 +563,11 @@ mod testes_notificacao {
     }
 
     #[test]
-    fn via_de_entrega_eh_a_do_so() {
-        // macOS: UNUserNotificationCenter próprio; Linux: notify-rust
-        // direto; restante: plugin.
-        assert_eq!(via_plugin(), !cfg!(any(target_os = "macos", target_os = "linux")));
+    fn toast_e_processo_usam_o_aumid_do_atalho() {
+        let instalado = std::path::PathBuf::from("Programas").join("Summa").join("summa-nativo-tauri.exe");
+        assert_eq!(aumid_do_exe(&instalado), Some(detalhes_esperados(&instalado).aumid.as_str()));
+        let dev = std::path::PathBuf::from("target").join("debug").join("summa-nativo-tauri.exe");
+        assert_eq!(aumid_do_exe(&dev), None);
     }
 
     #[cfg(target_os = "windows")]

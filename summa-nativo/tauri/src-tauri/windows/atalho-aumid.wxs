@@ -15,7 +15,7 @@
                   Impersonate="no"
                   Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="DefinirAumidAtalhoSumma" After="InstallFiles" />
+      <Custom Action="DefinirAumidAtalhoSumma" After="CreateShortcuts" />
     </InstallExecuteSequence>
   </Fragment>
 </Wix>

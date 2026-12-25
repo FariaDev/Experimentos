@@ -2397,6 +2397,8 @@ pub fn run() {
     opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
     // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
+    #[cfg(windows)]
+    notificacao::declarar_aumid_do_processo();
     // a oferta de consentimento roda antes da janela e o processo sai
     // com o código dela, como o script de terminal da 1.5.3.
     let argumentos: Vec<String> = std::env::args().skip(1).collect();

@@ -78,8 +78,8 @@ tauri-plugin-single-instance = "2"
 # o equivalente do Carbon do macOS; o registro é só do Rust, sem comando JS.
 tauri-plugin-global-shortcut = "2"
 # Notificação fora do macOS (B.11 fatia 4, B9#5): no Mac a entrega segue pelo
-# UNUserNotificationCenter de `notificacao.rs`; nas outras plataformas o
-# plugin entrega (toast/notify-send) e o clique volta pela ação da notificação.
+# UNUserNotificationCenter de `notificacao.rs`; no Linux e no Windows, pelo
+# `notify-rust` direto. Do plugin só resta o registro em `lib.rs`.
 tauri-plugin-notification = "2"
 # arXiv (B.11 fatia 3): download do PDF e título do paper em Rust, como o
 # host Electron fazia em Node. Mesmo grafo do updater (rustls sem provedor
@@ -123,6 +123,9 @@ rfd = { version = "0.18", default-features = false }
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 webview2-com = "0.39"
+# Toast com o AUMID do atalho do Iniciar: o plugin manda o `identifier`. Já no
+# grafo pelo `tauri-plugin-notification`, mesma versão do Cargo.lock.
+notify-rust = "4.19.0"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
