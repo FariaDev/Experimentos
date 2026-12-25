@@ -335,6 +335,10 @@
    "pdf/pdf-notes-loader.mjs",
    "shortcut-mod.mjs",
    "sidechat/sidechat-attach.mjs"
+  ],
+  "Aviso de sem internet": [
+   "chat/chat-events.mjs",
+   "connection-notice.mjs"
   ]
  }
 }

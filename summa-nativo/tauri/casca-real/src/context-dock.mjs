@@ -9,6 +9,8 @@ import {setChatFull} from './chat/chat-full.mjs';
 import {passivityNotices} from './chat/passivity-notice.mjs';
 import {createExamContextNotice} from './study/exam-context-notice.mjs';
 import {roundLocked} from './study/no-hints-round.mjs';
+import {connectionNotice} from './connection-notice.mjs';
+import {FREE_COURSE_ID} from './study/free-study-base.mjs';
 import {openReviewToday,selectTab} from './header-tabs.mjs';
 
 /* "Vai junto": a linha embaixo da caixa de mensagem diz o que acompanha a
@@ -37,6 +39,9 @@ const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,o
  void selectTab('review','treino');
 }});
 
+/* Na aba Livre não entra aviso. */
+connectionNotice.allowWhen(()=>S.offlineNotice!==false&&S.currentCourseId!==FREE_COURSE_ID);
+
 /* Falha repetida ao salvar o desk.json (#falhas item 1): sai sozinho quando
    uma gravação der certo. */
 let deskSaveStuck=false;
@@ -63,7 +68,7 @@ function contextNotices(){
 
 function paintNotices(){
  /* Na rodada sem dicas a prova já está em curso: o aviso espera. */
- line.paint([...(roundLocked()?[]:exams.notices()),...passivityNotices(),...contextNotices(),...deskSaveNotices()]);
+ line.paint([...(roundLocked()?[]:exams.notices()),...passivityNotices(),...contextNotices(),...connectionNotice.notices(),...deskSaveNotices()]);
 }
 
 /** @type {{courseId: string, files: TutorContractFile[], signature: string} | null} */
@@ -448,6 +453,13 @@ function wire(){
  window.addEventListener('desk-context-notice',paintNotices);
  window.desk?.onDeskSaveStuck?.((stuck)=>setDeskSaveStuck(stuck));
  window.addEventListener('desk-round-changed',paintNotices);
+ /* `desk-tutor-link` sai em toda mudança de conexão; só o modelo diferente conta. */
+ let model=S.choice?.model;
+ window.addEventListener('desk-tutor-link',()=>{
+  if(S.choice?.model===model)return;
+  model=S.choice?.model;
+  connectionNotice.restored();
+ });
  for(const event of ['desk-workspace','desk-study-plan-changed','desk-review-summary','focus']){
   window.addEventListener(event,()=>exams.refresh());
  }
