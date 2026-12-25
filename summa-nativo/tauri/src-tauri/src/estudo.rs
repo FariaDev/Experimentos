@@ -1720,6 +1720,25 @@ fn resolver_binario_exportacao_caderno(
     Ok(binario)
 }
 
+/// Onde fica a pasta temporária que o Xournal++ lê e escreve. No Linux é o
+/// cache do usuário: o Flatpak tem um `/tmp` só dele, mesmo com acesso ao resto
+/// do disco, e não acharia a cópia nem devolveria a imagem.
+fn raiz_exportacao_caderno(
+    plataforma: &str,
+    xdg_cache: Option<PathBuf>,
+    casa: Option<PathBuf>,
+    temporaria: PathBuf,
+) -> PathBuf {
+    if plataforma != "linux" {
+        return temporaria;
+    }
+    xdg_cache
+        .filter(|pasta| pasta.is_absolute())
+        .or_else(|| casa.filter(|pasta| pasta.is_absolute()).map(|pasta| pasta.join(".cache")))
+        .map(|cache| cache.join("summa-nativo"))
+        .unwrap_or(temporaria)
+}
+
 /// Valida o teto de XML descomprimido (32 MiB) e ausência de `<!DOCTYPE`/`<!ENTITY`
 /// e higieniza `<background>` no host antes de gravar a cópia para o Xournal++.
 fn preparar_exportacao_caderno(
@@ -1804,7 +1823,13 @@ pub fn casca_caderno_exportar(
             .map(|d| d.as_nanos())
             .unwrap_or(0)
     );
-    let dir = std::env::temp_dir().join(&unico);
+    let dir = raiz_exportacao_caderno(
+        std::env::consts::OS,
+        std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from),
+        std::env::home_dir(),
+        std::env::temp_dir(),
+    )
+    .join(&unico);
     let resultado = (|| -> Result<ResultadoExportacaoCaderno, String> {
         std::fs::create_dir_all(&dir)
             .map_err(|_| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not read the notebook. Check the path and try again."))?;
@@ -1845,6 +1870,7 @@ pub fn casca_caderno_exportar(
                 "120".to_string(),
             ])
             .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -1975,6 +2001,21 @@ pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn exportacao_do_caderno_no_linux_sai_do_tmp_que_o_flatpak_nao_enxerga() {
+        let raiz = |plataforma, xdg: Option<&str>, casa: Option<&str>| {
+            raiz_exportacao_caderno(plataforma, xdg.map(PathBuf::from), casa.map(PathBuf::from), PathBuf::from("/tmp"))
+        };
+        // No Windows `/x` não é absoluto; a escolha do Linux só vale onde ela roda.
+        if cfg!(unix) {
+            assert_eq!(raiz("linux", None, Some("/home/ana")), PathBuf::from("/home/ana/.cache/summa-nativo"));
+            assert_eq!(raiz("linux", Some("/cache"), Some("/home/ana")), PathBuf::from("/cache/summa-nativo"));
+            assert_eq!(raiz("linux", Some("relativo"), Some("/home/ana")), PathBuf::from("/home/ana/.cache/summa-nativo"));
+        }
+        assert_eq!(raiz("linux", None, None), PathBuf::from("/tmp"));
+        assert_eq!(raiz("macos", Some("/cache"), Some("/Users/ana")), PathBuf::from("/tmp"));
+    }
 
     #[test]
     fn b3_loja_ilegivel_vai_para_a_copia_antes_de_ser_trocada() {
