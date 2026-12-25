@@ -1,7 +1,6 @@
-// F5 (M4+M5): adoção de pacote por importId opaco do host. O shim manda só
-// importId/nome ou importId/arquivo (nunca destino livre); o Rust resolve o
-// destino canônico no EstadoPacote e a bancada Node recusa args fora do
-// contrato. A fonte e o casca.html regenerado precisam falar o mesmo contrato.
+// F5 (M4+M5): adoção de pacote por importId opaco do host: o Rust resolve o
+// destino canônico e a bancada Node recusa args fora do contrato. O que o shim
+// manda é provado em `casca-adocao-pacote-fiel.test.mjs`; o Rust só se lê.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,16 +12,6 @@ import {criarFakeInvokeAdocaoNode} from './apoio-adocao-pacote.mjs';
 const RAIZ = new URL('..', import.meta.url);
 const ler = (relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8').replace(/\r\n/g, '\n');
 
-/** Bloco do objeto de argumentos de um `invoke('comando', { ... })`. */
-function blocoInvoke(fonte, comando) {
-  const marca = `invoke('${comando}', {`;
-  const inicio = fonte.indexOf(marca);
-  assert.ok(inicio >= 0, `fonte sem invoke de ${comando}`);
-  const fim = fonte.indexOf('})', inicio);
-  assert.ok(fim > inicio, `bloco de ${comando} sem fechamento`);
-  return fonte.slice(inicio, fim + 2);
-}
-
 function assinaturaRust(fonte, comando) {
   let inicio = fonte.indexOf(`pub fn ${comando}(`);
   if (inicio < 0) inicio = fonte.indexOf(`pub(crate) fn ${comando}(`);
@@ -30,32 +19,6 @@ function assinaturaRust(fonte, comando) {
   const fim = fonte.indexOf('{', inicio);
   assert.ok(fim > inicio, `Rust sem assinatura de ${comando}`);
   return fonte.slice(inicio, fim);
-}
-
-const ESPERADOS = [
-  ['casca_adocao_ler_loja_pacote', ['importId', 'nome']],
-  ['casca_adocao_conversa_dentro', ['arquivo', 'importId']],
-  ['casca_adocao_ler_conversa_pacote', ['arquivo', 'importId']],
-];
-
-for (const arquivo of ['casca-real/adocao-pacote.mjs', 'casca.html']) {
-  test(`F5 contrato: ${arquivo} usa importId e não destino livre nos comandos de adoção`, () => {
-    const fonte = ler(arquivo);
-    for (const [comando, chaves] of ESPERADOS) {
-      const bloco = blocoInvoke(fonte, comando);
-      for (const chave of chaves) {
-        assert.ok(bloco.includes(`${chave}:`) || bloco.includes(`${chave},`) || bloco.includes(`${chave}}`),
-          `${arquivo}: ${comando} sem ${chave}\n${bloco}`);
-      }
-      assert.ok(bloco.includes('importId'), `${arquivo}: ${comando} sem importId\n${bloco}`);
-      assert.ok(!bloco.includes('destino'), `${arquivo}: ${comando} ainda manda destino\n${bloco}`);
-    }
-    assert.ok(fonte.includes('resultado?.importId'), `${arquivo}: adotarPacote não lê resultado.importId`);
-    assert.ok(fonte.includes('host.lerLojaPacote(importId, nome)'), `${arquivo}: lerLojaPacote não usa importId`);
-    assert.ok(fonte.includes('host.conversaDentro(importId, arquivo)'), `${arquivo}: conversaDentro não usa importId`);
-    assert.ok(fonte.includes('host.lerConversaPacote(importId, arquivo)'), `${arquivo}: lerConversaPacote não usa importId`);
-    assert.ok(!fonte.includes('resultado?.destination'), `${arquivo}: ainda lê resultado.destination para o host`);
-  });
 }
 
 test('F5 contrato Rust: comandos com EstadoPacote/webview/import_id, guarda primeiro e sem destino livre', () => {
