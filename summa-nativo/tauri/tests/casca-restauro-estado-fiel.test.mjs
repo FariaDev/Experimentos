@@ -21,9 +21,10 @@ const PLANO_VAZIO = {tasks: [], notes: '', exams: [], examDismissedOn: ''};
 /**
  * Sobe o shim real com invoke fake, faz o boot e expõe o estado que o
  * `casca_copia_aplicar` planta como estado restaurado.
- * @param {{sufixo: string, estadoInicial: Record<string, any>, estadoDoBackup: Record<string, any>, conversas?: ConversasNativasFake}} opcoes
+ * @param {{sufixo: string, estadoInicial: Record<string, any>, estadoDoBackup: Record<string, any>, conversas?: ConversasNativasFake,
+ *   aoAplicar?: () => void, extra?: (comando: string, args: any) => any}} opcoes
  */
-async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conversas = new ConversasNativasFake('/sintetico')}) {
+async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conversas = new ConversasNativasFake('/sintetico'), aoAplicar = () => {}, extra = () => undefined}) {
   let estadoJson = JSON.stringify(estadoInicial);
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
@@ -31,6 +32,8 @@ async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conv
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      const outra = await extra(comando, args);
+      if (outra !== undefined) return outra;
       if (conversas.atende(comando)) return conversas.invoke(comando, args);
       if (comando === 'casca_config') {
         return {dir: '/sintetico', platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false,
@@ -44,6 +47,7 @@ async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, conv
       if (comando === 'casca_copia_confirmar_restauracao') return true;
       if (comando === 'casca_copia_aplicar') {
         estadoJson = JSON.stringify(estadoDoBackup);
+        aoAplicar();
         return {applied: true};
       }
       if (comando === 'casca_gravar_estado') {
@@ -446,4 +450,29 @@ test('restauro: estado válido do backup fica como está', async () => {
   assert.equal(estado.calcHeight, 320);
   assert.equal(estado.pdfSplit, .6);
   assert.equal(estado.referenceVisible, false);
+});
+
+test('restauro: a tela de antes não é gravada por cima do que acabou de voltar', async () => {
+  const doBackup = {pdfs: [], draft: 'do backup', studyPlan: {tasks: [], notes: 'plano do backup', exams: []}};
+  /** @type {any} */
+  let desk = null;
+  let aplicado = false;
+  const ambiente = await subirCascaDeRestauro({
+    sufixo: 'save-no-meio',
+    estadoInicial: {courseId: CURSO.id, activeCourseId: CURSO.id},
+    estadoDoBackup: {courseId: CURSO.id, activeCourseId: CURSO.id, ...doBackup, courseStates: {[CURSO.id]: doBackup}},
+    aoAplicar: () => { aplicado = true; },
+    /* O salvamento com atraso da tela dispara enquanto o app relê a configuração. */
+    extra: async (comando) => {
+      if (comando === 'casca_config_ler' && aplicado) await desk.save({draft: 'tela de antes', studyPlan: {tasks: [], notes: 'plano de antes', exams: []}});
+      return undefined;
+    },
+  });
+  desk = ambiente.desk;
+  const previa = await desk.backupRestorePreview('snap-sintetico');
+  const {state} = (await desk.backupRestoreApply(previa.planId)).data;
+  assert.equal(state.draft, 'do backup');
+  assert.equal(state.studyPlan.notes, 'plano do backup');
+  await desk.save({draft: 'depois'});
+  assert.equal(ambiente.gravacoes.at(-1)?.draft, 'depois', 'passado o restauro, a tela volta a gravar');
 });

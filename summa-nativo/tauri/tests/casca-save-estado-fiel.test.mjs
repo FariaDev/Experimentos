@@ -337,3 +337,20 @@ test('quadroPiece: na Livre, sessão corrente e id seguro atualizam quadro[free:
   await desk.save({quadroPiece: {session: 'outra-sessao', id: ''}});
   assert.equal(estadoPersistido().quadro[`free:${sessaoId}`].open, 'act-peca1', 'sessão diferente é ignorada');
 });
+
+test('matéria: o save guarda a matéria aberta em courseStates, como o persist() fiel', async () => {
+  const {desk, estadoPersistido} = await carregarCasca({
+    sufixo: 'curso-guardado',
+    estado: {pdfs: [], courseId: 'curso-b1', session: 'sessao-guardada'},
+  });
+  await desk.save({
+    draft: 'pergunta pela metade', pdfs: [{path: PDF_BIB, page: 7, zoom: 1}],
+    studyPlan: {tasks: [{id: 't1', text: 'Lista 3', done: false}], notes: '', exams: []},
+  });
+  const salvo = estadoPersistido();
+  const materia = salvo.courseStates[salvo.courseId];
+  assert.equal(materia.draft, 'pergunta pela metade');
+  assert.equal(materia.pdfs[0].page, 7);
+  assert.equal(materia.studyPlan.tasks[0].text, 'Lista 3');
+  assert.deepEqual(materia.studyPlan, salvo.studyPlan, 'o backup automático não persiste antes: o disco já tem de bastar');
+});

@@ -2215,6 +2215,12 @@ async function gravarEstadoImediato19() {
 /* O `live.deferredPersist` fiel (`desk-guards-host.cjs:31`): persist pedido
    durante uma mutação Livre só roda quando ela termina. */
 let persistirAdiadoLivre = false;
+let aplicandoRestauro = false;
+/** @template T @param {() => Promise<T>} run @returns {Promise<T>} */
+async function semGravarATela(run) {
+  aplicandoRestauro = true;
+  try { return await run(); } finally { aplicandoRestauro = false; }
+}
 
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
@@ -2726,14 +2732,16 @@ function capturarLayoutSessaoCurso(estado, estudoLimpo) {
   };
 }
 
-/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
- * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
-async function persistirCursoDaMesa() {
+/** A matéria aberta em `courseStates[<curso>]`, que é o que o restauro de um
+ * backup e a troca de matéria leem. Só memória; quem chama grava. */
+async function guardarCursoNoEstado() {
   const id = estadoEmMemoria.courseId;
   if (!id || id === ID_LIVRE) return;
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  /* A matéria trocou durante a espera: os campos soltos já são da outra. */
+  if (estadoEmMemoria.courseId !== id) return;
   const anterior = estadoEmMemoria.courseStates?.[id] && typeof estadoEmMemoria.courseStates[id] === 'object'
     && !Array.isArray(estadoEmMemoria.courseStates[id]) ? estadoEmMemoria.courseStates[id] : {};
-  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
   const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
   const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
   if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
@@ -2765,6 +2773,13 @@ async function persistirCursoDaMesa() {
     sessions,
   };
   estadoEmMemoria = {...estadoEmMemoria, courseStates: {...(estadoEmMemoria.courseStates || {}), [id]: entrada}};
+}
+
+/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
+ * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
+async function persistirCursoDaMesa() {
+  if (!estadoEmMemoria.courseId || estadoEmMemoria.courseId === ID_LIVRE) return;
+  await guardarCursoNoEstado();
   await gravarEstadoComAviso('persist', true);
 }
 
@@ -4768,9 +4783,12 @@ async function descarregarEFechar() {
      fechamento; a gravação dele corre junto com o flush, dentro do mesmo
      teto de 3 s que já existia. */
   const ciclo = encerrarCicloEstudo();
-  const flush = Promise.allSettled(
-    ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
-  );
+  const flush = Promise.allSettled([
+    ...ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
+    /* A resposta em curso só ia ao disco de 8 em 8 segundos. */
+    turnoPrincipal.flush().then(() => turnoPrincipal.aguardar()),
+    lateral.gravarEmCurso(),
+  ]);
   await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
@@ -5434,6 +5452,8 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
+    /* O backup acabou de entrar e a tela ainda é a de antes: gravá-la cobriria o que voltou. */
+    if (aplicandoRestauro) return undefined;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
     /* O `save-state` fiel (`desk/desk-state-host.cjs:42`): só os campos que
@@ -5468,6 +5488,10 @@ const deskReal = {
     }
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
+    } else {
+      /* O `persist()` fiel faz isto a cada save; sem ele o backup automático
+         levava o plano, os PDFs e o rascunho da última troca de matéria. */
+      await guardarCursoNoEstado();
     }
     /* Cor de fundo e ícone da janela antes de gravar (`aparencia.rs`). Falha de
        aparência não impede a gravação do estado. */
@@ -6811,8 +6835,12 @@ function backupPreguicoso() {
          antes da operação (`study-backup-host.cjs:9-10`). */
       mutar: (/** @type {string} */ rotulo, /** @type {() => Promise<any>} */ run) => livreSessoes.comMutacao(rotulo, run),
       persistir: () => persistirMesa(true),
-      recarregarAposRestaurar: async () => {
+      recarregarAposRestaurar: () => semGravarATela(async () => {
         await turnoPrincipal.aguardar();
+        /* O lateral guarda as conversas em memória e as regravaria por cima das
+           restauradas; a janela solta fecha pelo mesmo motivo. */
+        if (lateralSoltaViva) await invoke('casca_sidechat_fechar', {}).catch(() => {});
+        lateral.retomar();
         turnoPrincipal.reiniciarServico?.();
         /** @type {string | null} */
         let cursoSalvo = null;
@@ -6868,7 +6896,7 @@ function backupPreguicoso() {
         await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
-      },
+      }),
       adotarMaterial: async (resultado) => {
         const curso = resultado?.course || {};
         const cursoId = String(resultado?.courseId || curso.id || '');

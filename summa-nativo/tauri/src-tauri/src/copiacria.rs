@@ -468,17 +468,20 @@ pub(crate) fn criar_backup_host(
                     }
                     entradas.push(entrada);
                 }
-                Err(detalhe) => {
+                /* Disco de destino cheio ou removido: parar aqui, senão a versão
+                   incompleta passa por boa e a poda apaga uma completa. */
+                Err(FalhaCopia::Destino(detalhe)) => return Err(format!("falha ao gravar a versão: {detalhe}")),
+                Err(falha) => {
                     let _ = fs::remove_file(&destino_arq);
-                    if detalhe == "mudou durante a cópia" {
+                    if let FalhaCopia::Origem(detalhe) = &falha {
+                        avisos.push(format!("não foi possível ler {}: {detalhe}", fonte.rel));
+                        excluidos.push(json!({"path": fonte.rel, "reason": format!("falha de leitura: {detalhe}"), "size": 0, "sha256": ""}));
+                    } else {
                         avisos.push(format!(
                             "arquivo mudou durante a cópia e ficou fora: {}",
                             fonte.rel
                         ));
                         excluidos.push(json!({"path": fonte.rel, "reason": "mudou durante a cópia", "size": 0, "sha256": ""}));
-                    } else {
-                        avisos.push(format!("não foi possível ler {}: {detalhe}", fonte.rel));
-                        excluidos.push(json!({"path": fonte.rel, "reason": format!("falha de leitura: {detalhe}"), "size": 0, "sha256": ""}));
                     }
                 }
             }
@@ -613,16 +616,28 @@ pub(crate) fn criar_backup_host(
     resultado
 }
 
-fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), String> {
-    let (hash1, tamanho1) = crate::zipmin::hash_arquivo(origem)?;
+/// De que lado a cópia falhou: a origem fica fora com aviso, o destino derruba a versão.
+#[derive(Debug)]
+enum FalhaCopia {
+    Origem(String),
+    Destino(String),
+    Mudou,
+}
+
+fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), FalhaCopia> {
+    let (hash1, tamanho1) = crate::zipmin::hash_arquivo(origem).map_err(FalhaCopia::Origem)?;
     if let Some(pai) = destino.parent() {
-        fs::create_dir_all(pai).map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
+        fs::create_dir_all(pai)
+            .map_err(|e| FalhaCopia::Destino(format!("não foi possível criar {}: {e}", pai.display())))?;
     }
-    fs::copy(origem, destino)
-        .map_err(|e| format!("não foi possível copiar {}: {e}", origem.display()))?;
-    let (hash2, tamanho2) = crate::zipmin::hash_arquivo(destino)?;
+    fs::copy(origem, destino).map_err(|e| {
+        let detalhe = format!("não foi possível copiar {}: {e}", origem.display());
+        /* A origem acabou de ser lida inteira; se ainda abre, quem falhou foi o destino. */
+        if fs::File::open(origem).is_ok() { FalhaCopia::Destino(detalhe) } else { FalhaCopia::Origem(detalhe) }
+    })?;
+    let (hash2, tamanho2) = crate::zipmin::hash_arquivo(destino).map_err(FalhaCopia::Destino)?;
     if hash1 != hash2 || tamanho1 != tamanho2 {
-        return Err("mudou durante a cópia".to_string());
+        return Err(FalhaCopia::Mudou);
     }
     Ok((hash2, tamanho2))
 }
@@ -632,6 +647,22 @@ fn copiar_com_hash(origem: &Path, destino: &Path) -> Result<(String, u64), Strin
 mod testes {
     use super::*;
     use crate::copia::fakes_backup::{FakeConfigGuardada, FakeDestinoBackup, FakeRuntimeBackup};
+
+    #[test]
+    fn falha_no_destino_nao_se_confunde_com_falha_na_origem() {
+        let base = std::env::temp_dir().join(format!("summa-copia-lado-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let origem = base.join("origem.json");
+        fs::write(&origem, b"{}").unwrap();
+        /* Um arquivo no lugar da pasta: o destino não aceita a cópia. */
+        let tapado = base.join("tapado");
+        fs::write(&tapado, b"x").unwrap();
+        assert!(matches!(copiar_com_hash(&origem, &tapado.join("a.json")), Err(FalhaCopia::Destino(_))));
+        assert!(matches!(copiar_com_hash(&base.join("nada.json"), &base.join("b.json")), Err(FalhaCopia::Origem(_))));
+        assert!(copiar_com_hash(&origem, &base.join("c.json")).is_ok());
+        let _ = fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn versao_criada_depois_de_restaurar_outra_continua_valida() {

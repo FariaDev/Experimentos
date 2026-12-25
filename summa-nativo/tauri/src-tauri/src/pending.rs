@@ -384,10 +384,15 @@ fn normalizar_entrada(bruto: &Value) -> Entrada {
     }
 }
 
+/// Teto do arquivo inteiro. O de `MAX_STORED_BYTES` vale por conversa: com os
+/// dois iguais, duas bandejas grandes passavam na gravação e a leitura seguinte
+/// jogava fora as de todas as conversas.
+const MAX_LOJA_BYTES: usize = 4 * MAX_STORED_BYTES;
+
 fn ler_loja(dir: &str) -> HashMap<String, Entrada> {
     let caminho = caminho_de(dir);
     let Ok(meta) = std::fs::metadata(&caminho) else { return HashMap::new() };
-    if meta.len() as usize > MAX_STORED_BYTES {
+    if meta.len() as usize > MAX_LOJA_BYTES {
         return HashMap::new();
     }
     let Ok(texto) = crate::config::ler_texto_com_retry(std::path::Path::new(&caminho)) else { return HashMap::new() };
@@ -418,7 +423,10 @@ fn gravar_loja(dir: &str, loja: &HashMap<String, Entrada>) -> Result<(), String>
         mapa.insert(chave.clone(), entrada.como_json());
     }
     let carga = Value::Object(mapa).to_string();
-    {
+    /* Um backup restaurado troca o arquivo por baixo: a dedupe só vale se ele
+       ainda tem o tamanho do que gravamos. */
+    let no_disco = std::fs::metadata(caminho_de(dir)).map(|m| m.len() as usize).ok();
+    if no_disco == Some(carga.len()) {
         let ultima = ULTIMA_CARGA.lock().unwrap_or_else(|e| e.into_inner());
         if ultima.as_ref().and_then(|m| m.get(dir)).map(|s| s.as_str()) == Some(carga.as_str()) {
             return Ok(());
@@ -556,17 +564,30 @@ fn foi_tocada(sessao: &str) -> bool {
         .is_some_and(|s| s.contains(sessao))
 }
 
+/// Tira imagens da bandeja que está entrando até o arquivo inteiro caber.
+/// @returns se tirou alguma; a janela avisa que elas não ficaram guardadas.
+fn caber_na_loja(loja: &HashMap<String, Entrada>, sessao: &str, entrada: &mut Entrada, teto: usize) -> bool {
+    let outras: usize = loja.iter().filter(|(chave, _)| *chave != sessao).map(|(chave, e)| chave.len() + 8 + bytes_de(e)).sum();
+    let mut tirou = false;
+    while !entrada.attachments.is_empty() && outras + sessao.len() + 8 + bytes_de(entrada) > teto {
+        entrada.attachments.pop();
+        tirou = true;
+    }
+    tirou
+}
+
 fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> Result<ResultadoPending, String> {
     let mut loja = ler_loja(dir);
     let held_final = held.unwrap_or_else(|| loja.get(sessao).is_some_and(|e| e.held));
     let mut entrada = ajuste.entrada;
     entrada.held = held_final;
+    podar(&mut loja, sessao);
+    let tirou = caber_na_loja(&loja, sessao, &mut entrada, MAX_LOJA_BYTES);
     if entrada.vazia() {
         loja.remove(sessao);
     } else {
         loja.insert(sessao.to_string(), entrada.clone());
     }
-    podar(&mut loja, sessao);
     gravar_loja(dir, &loja)?;
     marcar_tocada(sessao);
     Ok(ResultadoPending {
@@ -576,7 +597,7 @@ fn firmar(dir: &str, sessao: &str, ajuste: Ajuste, held: Option<bool>) -> Result
         notebooks: entrada.notebooks,
         held: entrada.held,
         dropped: ajuste.dropped,
-        tray_dropped: ajuste.tray_dropped,
+        tray_dropped: ajuste.tray_dropped || tirou,
         pdfs_dropped: ajuste.pdfs_dropped,
         notebooks_dropped: ajuste.notebooks_dropped,
     })
@@ -808,6 +829,43 @@ mod testes_pending {
         assert_eq!(relido.attachments.len(), 1);
         assert_eq!(relido.pdfs[0]["pages"], json!(12));
         assert!(relido.live);
+    }
+
+    #[test]
+    fn duas_bandejas_grandes_nao_apagam_as_das_outras_conversas() {
+        let dir = dir_teste("soma");
+        let grande = |n: usize| json!([{"dataUrl": format!("data:image/png;base64,{}", "A".repeat(n)), "mimeType": "image/png", "name": "a.png"}]);
+        let vinte_mib = 20 * 1024 * 1024;
+        for sessao in ["s1", "s2", "s3"] {
+            let salvo = gravar_bandeja_teste(dir.clone(), sessao.into(), grande(vinte_mib), None, None).unwrap();
+            assert!(!salvo.tray_dropped);
+        }
+        for sessao in ["s1", "s2", "s3"] {
+            assert_eq!(ler(&dir, sessao).attachments.len(), 1, "{sessao} sumiu");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loja_no_teto_tira_so_da_bandeja_que_entra() {
+        let imagem = |n: usize| json!({"dataUrl": format!("data:image/png;base64,{}", "A".repeat(n)), "mimeType": "image/png", "name": "a.png"});
+        let com = |n: usize| Entrada {items: vec![], attachments: vec![imagem(n)], pdfs: vec![], notebooks: vec![], held: false};
+        let loja = HashMap::from([("outra".to_string(), com(600))]);
+        let mut entra = com(600);
+        assert!(!caber_na_loja(&loja, "nova", &mut entra, 4000));
+        assert!(caber_na_loja(&loja, "nova", &mut entra, 1000));
+        assert!(entra.attachments.is_empty());
+        assert_eq!(loja["outra"].attachments.len(), 1);
+    }
+
+    #[test]
+    fn dedupe_nao_pula_a_gravacao_quando_o_arquivo_mudou_por_baixo() {
+        let dir = dir_teste("restauro");
+        let imagem = json!([{"dataUrl": "data:image/png;base64,aGVsbG8=", "mimeType": "image/png", "name": "a.png"}]);
+        gravar_bandeja_teste(dir.clone(), "s".into(), imagem.clone(), None, None).unwrap();
+        std::fs::write(caminho_de(&dir), "{}").unwrap();
+        gravar_bandeja_teste(dir.clone(), "s".into(), imagem, None, None).unwrap();
+        assert_eq!(ler(&dir, "s").attachments.len(), 1);
     }
 
     #[test]

@@ -907,6 +907,15 @@ export function criarLateral(deps) {
     clearTimeout(relogio);
   }
 
+  /** Põe no disco o que as respostas em curso já trouxeram. */
+  async function gravarEmCurso() {
+    for (const turno of turnosNativos.values()) {
+      await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush da resposta em curso: ${erro}`));
+      await turno.aguardar();
+    }
+    await Promise.all([...gravacoes]);
+  }
+
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
   function entregaIncerta(entrada, descritor) {
     const status = descritor.delivery?.status;
@@ -1826,6 +1835,7 @@ export function criarLateral(deps) {
     /** O SSE está sendo escutado desde agora. */
     ouvindoSse: () => gravador.ouvindo(),
     concluirEnvios,
+    gravarEmCurso,
     /**
      * A janela solta vai ler o disco: o envio termina, tudo é gravado, e o turno
      * em curso passa a ser dela.
@@ -1841,13 +1851,7 @@ export function criarLateral(deps) {
           await salvarDescritor(entrada.descriptor);
         }
       }
-      do {
-        for (const turno of turnosNativos.values()) {
-          await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush na troca de janela: ${erro}`));
-          await turno.aguardar();
-        }
-        await Promise.all([...gravacoes]);
-      } while (gravacoes.size);
+      do await gravarEmCurso(); while (gravacoes.size);
       const turnos = gravador.exportar();
       largar();
       return turnos;

@@ -270,11 +270,11 @@ mod testes {
         let confirmou = AtomicUsize::new(0);
         let confirmar = |_: &TextosConfirmacao| -> bool { confirmou.fetch_add(1, Ordering::SeqCst); true };
         let erro = aplicar("pt-BR", "1.2.0", &check, &download, false, &confirmar).unwrap_err();
-        assert_eq!(erro, "A versão conhecida (v1.0.0) não é mais nova que a instalada (v1.2.0) — atualização recusada.");
+        assert_eq!(erro, "A versão conhecida (v1.0.0) não é mais nova que a instalada (v1.2.0). Atualização recusada.");
         assert_eq!(confirmou.load(Ordering::SeqCst), 0, "recusa antes do diálogo");
         assert_eq!((download.chamadas(), download.bytes()), (0, 0), "zero bytes baixados");
         let erro = decidir_aplicacao("en", "1.2.0", "1.2.0", false, &confirmar).unwrap_err();
-        assert_eq!(erro, "The known version (v1.2.0) is not newer than the installed one (v1.2.0) — update refused.");
+        assert_eq!(erro, "The known version (v1.2.0) is not newer than the installed one (v1.2.0). Update refused.");
         assert_eq!(confirmou.load(Ordering::SeqCst), 0, "igual também não confirma");
     }
 
@@ -442,7 +442,7 @@ mod testes {
             let check = FakeUpdaterCheck::novo(anunciada);
             let download = FakeDownloadContado::default();
             let erro = aplicar("pt-BR", instalada, &check, &download, true, &confirmar).unwrap_err();
-            assert_eq!(erro, format!("A versão conhecida (v{anunciada}) não é mais nova que a instalada (v{instalada}) — atualização recusada."));
+            assert_eq!(erro, format!("A versão conhecida (v{anunciada}) não é mais nova que a instalada (v{instalada}). Atualização recusada."));
             assert_eq!((download.chamadas(), download.bytes()), (0, 0));
         }
         assert_eq!(confirmou.load(Ordering::SeqCst), 0, "notNewer vence ocupado sem diálogo");

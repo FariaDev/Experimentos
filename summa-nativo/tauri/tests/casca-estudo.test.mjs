@@ -1312,3 +1312,25 @@ test('revisão na mesa livre: sem semente, fila vazia e escopo de curso fora do 
   assert.equal(hoje.summary.due, 0);
   assert.equal([...mundo.estudo.keys()].some((k) => k.includes('review.json')), false);
 });
+
+test('revisão: o tipo do erro volta marcado, fica no último registro e não vale para um registro antigo', async () => {
+  const mundo = criarMundo();
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'add', item: {question: 'Q', attempt: '', solution: '', difficulty: '', ref: {name: 'livro.pdf', page: 1, path: '/iso/livro.pdf'}}});
+  const item = (await estudo.metodos.studyReviewToday()).all[0];
+  const {at} = (await estudo.metodos.studyReviewGrade({id: item.id, result: 'errei'})).item.history[0];
+  assert.deepEqual(await estudo.metodos.studyReviewKind({id: item.id, at, kind: 'method'}), {kind: 'method'});
+  assert.equal(await estudo.metodos.studyReviewKind({id: item.id, at: at - 1, kind: 'reading'}), null);
+  assert.equal((await estudo.metodos.studyReviewToday()).all[0].history[0].kind, 'method');
+});
+
+test('simulado: o registro único antigo fica com a primeira sessão e não trava as outras', async () => {
+  const mundo = criarMundo();
+  mundo.estudo.set('exam-rounds.json', JSON.stringify({phase: 'Tentando', exam: {id: 'e1', name: 'Prova'}, questions: ['Q']}));
+  let sessao = 'antiga';
+  const estudo = criarMetodosEstudo({...depsEstudo(mundo), sessaoAtual: () => ({sessionId: sessao, conversationId: sessao})});
+  assert.equal(await estudo.rodadaTravada(), true);
+  await estudo.metodos.examRound('abandon');
+  sessao = 'outra';
+  assert.equal(await estudo.rodadaTravada(), false);
+});

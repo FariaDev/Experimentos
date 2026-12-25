@@ -1053,11 +1053,16 @@ function criarMetodosEstudo(deps) {
     const balde = store.courses[key];
     const item = balde?.items.find((one) => one.id === id);
     if (!item || !balde) throw new Error(MSG.searchUnknown);
-    item.errorKind = tag;
-    if (item.history[0]) item.history = [{...item.history[0], kind: tag}, ...item.history.slice(1)];
-    await gravarAgendaStore(store);
-    const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    return visaoItem(item, agora(), autorizados);
+    /* O `amendKind` fiel (`review-schedule.cjs:470-483`): só o último registro,
+       e só se ele ainda é o que a pessoa está classificando. O renderer marca o
+       botão pelo `kind` da resposta. */
+    const ultimo = item.history[0];
+    if (!item.active || !ultimo || ultimo.at !== payload.at) return null;
+    if (ultimo.kind !== tag) {
+      item.history = [{...ultimo, kind: tag}, ...item.history.slice(1)];
+      await gravarAgendaStore(store);
+    }
+    return {kind: tag};
   }
 
   /** "Rever amanhã" no fim do treino: a única gravação do treino, e só a data
@@ -1779,6 +1784,9 @@ function criarMetodosEstudo(deps) {
   async function gravarRodadaNaVez(registro, chave) {
     const mapa = await lerMapaRodadas();
     mapa[chave] = registro;
+    /* O registro único antigo não tem dono: fica com a primeira sessão que
+       gravar, em vez de travar o tutor em todas as que vierem depois. */
+    delete mapa[''];
     await gravarStore('exam-rounds.json', mapa);
   }
 

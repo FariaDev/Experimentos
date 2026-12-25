@@ -2172,7 +2172,7 @@ mod testes_pacote {
 
         let vazio_pasta =
             preparar_pacote_em(&host, &concessoes, bom.to_str().unwrap(), "", "").unwrap_err();
-        assert!(vazio_pasta.contains("Escolha onde a matéria nova vai morar"));
+        assert!(vazio_pasta.contains("Escolha a pasta onde a matéria nova vai ficar"));
         let _ = std::fs::remove_dir_all(&base);
     }
 

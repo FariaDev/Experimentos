@@ -473,6 +473,8 @@ pub fn gravar_livro(dir: &Path, id: &str, nome: &str, base64: &str) -> Result<()
             std::fs::create_dir_all(pai)
                 .map_err(|e| format!("casca_livro_gravar: criar {} falhou: {e}", pai.display()))?;
         }
+        crate::config_corrompida::preservar_ilegivel(dir, &caminho)
+            .map_err(|e| format!("casca_livro_gravar: {e}"))?;
         return gravar_atomico(&caminho, texto.as_bytes())
             .map_err(|e| format!("casca_livro_gravar: escrita de {nome} falhou: {e}"));
     }
