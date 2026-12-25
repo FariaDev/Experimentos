@@ -43,7 +43,8 @@ fn ler_info_tem_prazo_e_usa_ps_ou_powershell_com_os_mesmos_argumentos() {
         assert_eq!(&c[0].1[..2], ["-NoProfile", "-Command"]);
         assert!(c[0].1[2].contains("ProcessId=4242"));
         assert_eq!(c[0].1[2], script_powershell(4242));
-        assert!(c[0].3 <= Duration::from_millis(5000) && !c[0].3.is_zero());
+        assert!(c[0].1[2].contains("OutputEncoding=[Text.UTF8Encoding]"));
+        assert_eq!(c[0].3, Duration::from_millis(5000));
     }
 }
 
@@ -71,7 +72,7 @@ fn interpretadores_de_ps_e_powershell_precisam_dos_campos() {
 }
 
 #[test]
-fn taskkill_windows_leva_prazo_e_argumentos_da_153() {
+fn taskkill_windows_leva_prazo_e_argumentos() {
     let mut chamada: Option<(String, Vec<String>, Duration)> = None;
     let res = matar_grupo_com(
         &AlvoSinal {
@@ -92,5 +93,23 @@ fn taskkill_windows_leva_prazo_e_argumentos_da_153() {
     let (prog, args, prazo) = chamada.unwrap();
     assert_eq!(prog, "taskkill");
     assert_eq!(args, vec!["/PID", "4242", "/T", "/F"]);
-    assert_eq!(prazo, Duration::from_millis(1000));
+    assert_eq!(prazo, Duration::from_millis(3000));
+}
+
+/// Prova de campo no Windows: o acento da linha de comando chega inteiro.
+#[cfg(windows)]
+#[test]
+fn linha_de_comando_com_acento_chega_inteira_do_powershell() {
+    let mut filho = Command::new("powershell")
+        .args(["-NoProfile", "-Command", "Start-Sleep 60 # João Álgebra"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("processo de prova");
+    let lido = (0..4).find_map(|_| ler_info_processo(filho.id()));
+    let _ = filho.kill();
+    let _ = filho.wait();
+    let linha = lido.expect("leitura do processo de prova").command_line;
+    assert!(linha.contains("João Álgebra"), "recebido {linha:?}");
 }

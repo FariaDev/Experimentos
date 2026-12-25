@@ -102,6 +102,8 @@ mod opencode_processo;
 mod opencode_processo_so;
 #[cfg(unix)]
 mod opencode_sinais;
+#[cfg(windows)]
+mod processo_tarefa;
 mod vista;
 
 use serde::Serialize;
