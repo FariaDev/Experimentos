@@ -287,7 +287,8 @@ function criarMetodosLivros(deps) {
      o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
   async function regenerarIndiceSeAntigo(id, livro, bytes) {
     if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
-    const {indice: gerado} = await deps.indexar(bytes, () => {});
+    /* Refazer repete a numeração do livro: marcas, tentativas e conversas guardam o número do trecho. */
+    const {indice: gerado} = await deps.indexar(bytes, () => {}, {formulas: livro.base.formulas === true});
     return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
@@ -993,7 +994,7 @@ function criarMetodosLivros(deps) {
       if (await existeLivroCompleto(id)) return {estado: 'concluido', livro: await resumoLivro(id)};
       const restaurado = await lerIndiceBruto(id).catch(() => null);
       if (typeof deps.indexar !== 'function') throw new Error('livros: indexador indisponível nesta casca');
-      const {indice, capa} = await deps.indexar(bytes, (pagina, total) => avisa({titulo, pagina, total}));
+      const {indice, capa} = await deps.indexar(bytes, (pagina, total) => avisa({titulo, pagina, total}), {formulas: true});
       if (restaurado) {
         await invoke('casca_livro_gravar', {id, nome: 'livro.pdf', base64: b64DeBytes(bytes)});
         if (capa) await invoke('casca_livro_gravar', {id, nome: 'capa.png', base64: capa});

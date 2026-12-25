@@ -12,7 +12,7 @@ import {corrido} from './hifenizacao.mjs';
    da mesma página, com a mesma cortina por passo e a mesma interface da
    montarPagina para o leitor. */
 
-/** @typedef {import('./leitura-dados.mjs').Bloco} Bloco */
+/** @typedef {import('./leitura-dados.mjs').Bloco & {formula?:boolean}} Bloco */
 /** @typedef {import('pdfjs-dist').PDFPageProxy} PDFPage */
 
 const SIMBOLOS=/[∑∏∫∮√∂∞≤≥≈≠±∓×÷→←↔⇒⇔∈∉⊂⊆∪∩∀∃∇∆πθλμσφψωαβγδε]/u;
@@ -61,7 +61,7 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver,_escala=1,centrar=
  const dentro=(/** @type {number[]} */ [x,y,w,h])=>figuras.some(([fx,fy,fw,fh])=>x>=fx-2&&y>=fy-2&&x+w<=fx+fw+2&&y+h<=fy+fh+2);
  for(const bloco of blocos){
   if(bloco.tipo!=='figura'&&dentro(bloco.caixa))continue;
-  const recortar=bloco.tipo==='figura'||(bloco.tipo==='texto'&&pareceFormula(bloco.texto||''));
+  const recortar=bloco.tipo==='figura'||(bloco.tipo==='texto'&&(bloco.formula||pareceFormula(bloco.texto||'')));
   /** @type {HTMLElement} */
   let el;
   /** @type {HTMLImageElement|undefined} */

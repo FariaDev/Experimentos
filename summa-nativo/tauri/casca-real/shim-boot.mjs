@@ -3561,7 +3561,7 @@ function obterLivrosB7() {
     idiomaUi: idiomaUiNavegacao,
     conversasLivro,
     idiomaTutor: () => idiomaTutorAtual(),
-    indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
+    indexar: async (bytes, progresso, opcoes) => ajudantes.indexarLivro(bytes, progresso, opcoes),
     emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
       try { return await invoke('casca_abrir_pdf'); } catch { return null; }

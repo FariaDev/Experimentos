@@ -182,7 +182,9 @@
    "livros/exercicio-recorte.mjs",
    "livros/exercicio-view.mjs",
    "livros/falha-geracao.mjs",
+   "livros/indice-formulas.mjs",
    "livros/indice-linhas.mjs",
+   "livros/indice-livro.mjs",
    "livros/indice-paragrafos.mjs",
    "livros/indice-versao.mjs"
   ],

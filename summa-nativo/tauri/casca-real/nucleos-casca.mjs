@@ -71,7 +71,7 @@ const nucleos = {
 /* Indexador de importação (B.11 fatia 3): o mesmo `montarIndice` que a
    1.5.3 roda na janela oculta (`indice-render.mjs`), aqui no documento da
    casca — pdf.js e canvas da própria página, sem janela extra. */
-async function indexarLivro(bytes, progresso) {
+async function indexarLivro(bytes, progresso, {formulas = false} = {}) {
   const pdfjs = await loadPdfjs();
   const loading = pdfjs.getDocument({
     data: new Uint8Array(bytes), ...pdfjsDataUrls(document.baseURI), cMapPacked: true,
@@ -79,7 +79,7 @@ async function indexarLivro(bytes, progresso) {
   });
   try {
     const doc = await loading.promise;
-    return await montarIndice(doc, {rasterizar: rasterizarPagina, progresso});
+    return await montarIndice(doc, {rasterizar: rasterizarPagina, progresso, formulas});
   } finally {
     await loading.destroy();
   }

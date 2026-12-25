@@ -21,7 +21,7 @@ const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 const PDF = gerarPdfSintetico();
 
 /** O indexador fiel em Node: pdf.js real, raster em branco (só o texto importa). */
-async function indexarNoNode(bytes, progresso) {
+async function indexarNoNode(bytes, progresso, opcoes) {
   const pdfjs = await import(pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href);
   const loading = pdfjs.getDocument({
     data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0, useSystemFonts: false,
@@ -37,7 +37,7 @@ async function indexarNoNode(bytes, progresso) {
         capa: primeira ? 'ZmFrZS1jYXBh' : null,
       };
     };
-    return await montarIndice(doc, {rasterizar, progresso});
+    return await montarIndice(doc, {rasterizar, progresso, ...opcoes});
   } finally {
     await loading.destroy();
   }
@@ -107,7 +107,7 @@ function depsLivros(mundo, extras = {}) {
       pararTutor: async () => null,
       emitirTutorLivro: () => null,
       escolherPdf: async () => ({name: 'importado-teste.pdf', path: '/iso/importado-teste.pdf'}),
-      indexar: async (bytes, progresso) => { indexacoes++; return indexarNoNode(bytes, progresso); },
+      indexar: async (bytes, progresso, opcoes) => { indexacoes++; return indexarNoNode(bytes, progresso, opcoes); },
       emitirProgressoLivros: (progresso) => progressos.push(progresso),
       lerItensLivro: async () => [],
       ...extras,
@@ -151,6 +151,7 @@ test('importar: diálogo → indexa → confirmar publica → texto no índice b
 
   const aberto = await livros.livrosAbrir(montagem.id);
   const textos = aberto.indice.blocos.map((b) => b.texto || '').join('\n');
+  assert.equal(aberto.indice.formulas, true, 'livro novo entra com cada fórmula num trecho só');
   assert.match(textos, /termoBuscavelZebra/, 'o texto do PDF arbitrário está no corpus do porte');
   assert.equal(mundo.livros.get(`${montagem.id}/livro.pdf`) != null, true, 'pdf publicado na loja');
 });

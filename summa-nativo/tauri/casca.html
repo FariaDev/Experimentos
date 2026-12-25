@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UKF4lf2/SHWnFB4bnxc+26oAT/olg/gbIiM65CbCUdc=' 'wasm-unsafe-eval' 'sha256-UKF4lf2/SHWnFB4bnxc+26oAT/olg/gbIiM65CbCUdc=' 'sha256-UKF4lf2/SHWnFB4bnxc+26oAT/olg/gbIiM65CbCUdc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94=' 'wasm-unsafe-eval' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94=' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -13466,7 +13466,8 @@ function criarMetodosLivros(deps) {
      o ponto lido é remapeado e o índice novo é gravado antes de abrir. */
   async function regenerarIndiceSeAntigo(id, livro, bytes) {
     if (typeof deps.indexar !== 'function' || !(livro.base.versao < ajudantes.VERSAO_INDICE)) return livro;
-    const {indice: gerado} = await deps.indexar(bytes, () => {});
+    /* Refazer repete a numeração do livro: marcas, tentativas e conversas guardam o número do trecho. */
+    const {indice: gerado} = await deps.indexar(bytes, () => {}, {formulas: livro.base.formulas === true});
     return guardarIndice(livro, indiceRemontado(livro.base, gerado));
   }
 
@@ -14172,7 +14173,7 @@ function criarMetodosLivros(deps) {
       if (await existeLivroCompleto(id)) return {estado: 'concluido', livro: await resumoLivro(id)};
       const restaurado = await lerIndiceBruto(id).catch(() => null);
       if (typeof deps.indexar !== 'function') throw new Error('livros: indexador indisponível nesta casca');
-      const {indice, capa} = await deps.indexar(bytes, (pagina, total) => avisa({titulo, pagina, total}));
+      const {indice, capa} = await deps.indexar(bytes, (pagina, total) => avisa({titulo, pagina, total}), {formulas: true});
       if (restaurado) {
         await invoke('casca_livro_gravar', {id, nome: 'livro.pdf', base64: b64DeBytes(bytes)});
         if (capa) await invoke('casca_livro_gravar', {id, nome: 'capa.png', base64: capa});
@@ -46991,7 +46992,7 @@ function obterLivrosB7() {
     idiomaUi: idiomaUiNavegacao,
     conversasLivro,
     idiomaTutor: () => idiomaTutorAtual(),
-    indexar: async (bytes, progresso) => ajudantes.indexarLivro(bytes, progresso),
+    indexar: async (bytes, progresso, opcoes) => ajudantes.indexarLivro(bytes, progresso, opcoes),
     emitirProgressoLivros: (progresso) => dispararOuvintes('onLivrosProgresso', progresso),
     escolherPdf: async () => {
       try { return await invoke('casca_abrir_pdf'); } catch { return null; }

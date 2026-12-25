@@ -39,10 +39,14 @@ function criarInvokeLivroFake(arquivos, gravacoes) {
 /** @param {any} indiceGerado */
 function criarIndexadorFake(indiceGerado) {
   let chamadas = 0;
+  /** @type {any} */
+  let opcoes;
   return {
     chamadas: () => chamadas,
-    indexar: async (/** @type {Uint8Array} */ bytes) => {
+    opcoes: () => opcoes,
+    indexar: async (/** @type {Uint8Array} */ bytes, /** @type {unknown} */ _progresso, /** @type {any} */ pedidas) => {
       chamadas += 1;
+      opcoes = pedidas;
       assert.ok(bytes instanceof Uint8Array && bytes.length > 0, 'indexador recebe os bytes do PDF');
       return {indice: indiceGerado, capa: ''};
     },
@@ -129,4 +133,42 @@ test('sem indexador ligado, versão antiga abre com o índice gravado', async ()
   const {metodos} = montarMetodos(indiceAntigo(), undefined);
   const aberto = await metodos.livrosAbrir(ID_LIVRO);
   assert.equal(aberto.indice.versao, 2, 'sem indexador, nada é refeito (guarda do abrir fiel)');
+});
+
+test('refazer o índice repete a numeração com que o livro entrou na estante', async () => {
+  for (const [gravado, pedido] of [[{}, false], [{formulas: true}, true]]) {
+    const indexador = criarIndexadorFake(indiceRegenerado());
+    const {metodos} = montarMetodos({...indiceAntigo(), ...(/** @type {object} */ (gravado))}, indexador);
+    await metodos.livrosAbrir(ID_LIVRO);
+    assert.deepEqual(indexador.opcoes(), {formulas: pedido});
+  }
+});
+
+test('livro já indexado, com fórmula partida, continua igual ao ser reaberto', async () => {
+  const bloco = (/** @type {number} */ passo, /** @type {string} */ tipo, /** @type {string} */ texto, /** @type {object} */ mais = {}) =>
+    ({pagina: 1, passo, tipo, texto, caixa: [60, 100 + passo * 20, 200, 12], exercicio: null, ...mais});
+  const gravado = {
+    ...indiceAntigo(), versao: VERSAO_INDICE,
+    blocos: [bloco(1, 'texto', 'x'.repeat(200)), bloco(2, 'nota', 'n'), bloco(3, 'texto', 'b − a n'),
+      bloco(4, 'texto', 'S_n = ∑ f(x_i)'), bloco(5, 'nota', 'i=1'), bloco(6, 'texto', 'Um aviso solto.'),
+      bloco(7, 'exercicio', '1.1 Calcule.', {exercicio: '1.1', exercicioId: '1:7'})],
+    operacoes: [{pagina: 1, tipo: 'tirar', alvos: [{tipo: 'texto', caixa: [60, 220, 200, 12]}]}],
+  };
+  const indexador = criarIndexadorFake(indiceRegenerado());
+  const {metodos, arquivos, gravacoes} = montarMetodos(gravado, indexador);
+  arquivos.set('leitura.json', b64DeJson({pagina: 1, leuAte: {pagina: 1, passo: 4}}));
+  arquivos.set('marcas.json', b64DeJson({paginas: [], trechos: [{id: 'a'.repeat(36), pagina: 1, passo: 4, texto: 'S_n = ∑ f(x_i)', nota: 'rever'}]}));
+  arquivos.set('exercicios.json', b64DeJson({'1:7': {hints: [], attempts: [{text: '2', correct: false}], seen: false, noted: true}}));
+  const antes = new Map(arquivos);
+  const primeira = await metodos.livrosAbrir(ID_LIVRO);
+  const segunda = await metodos.livrosAbrir(ID_LIVRO);
+  assert.deepEqual(segunda, primeira);
+  assert.equal(indexador.chamadas(), 0);
+  assert.deepEqual(gravacoes, [], 'abrir não grava nada');
+  assert.deepEqual(arquivos, antes);
+  assert.deepEqual(segunda.leitura.leuAte, {pagina: 1, passo: 4});
+  assert.equal(segunda.indice.blocos.find((/** @type {any} */ b) => b.passo === 4).texto, 'S_n = ∑ f(x_i)');
+  assert.equal(segunda.indice.blocos.length, 6, 'a correção à mão continua valendo');
+  const {trechos} = await metodos.livrosMarcas(ID_LIVRO);
+  assert.deepEqual(trechos.map((/** @type {any} */ x) => [x.passo, x.nota]), [[4, 'rever']]);
 });

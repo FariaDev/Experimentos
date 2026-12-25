@@ -77,7 +77,7 @@ test('o caminho de produção da indexação não abre janela nem iframe', () =>
     assert.ok(!nucleos.includes(proibido), `nucleos-casca.mjs sem ${proibido}`);
     assert.ok(!indiceCanvas.includes(proibido), `indice-canvas.mjs sem ${proibido}`);
   }
-  assert.match(nucleos, /montarIndice\(doc, \{rasterizar: rasterizarPagina, progresso\}\)/);
+  assert.match(nucleos, /montarIndice\(doc, \{rasterizar: rasterizarPagina, progresso, formulas\}\)/);
 });
 
 test('a janela solta do porte diz se está por cima', () => {

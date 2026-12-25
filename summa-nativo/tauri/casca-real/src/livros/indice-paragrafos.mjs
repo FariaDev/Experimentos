@@ -2,6 +2,7 @@
 import {envolver} from './indice-caixas.mjs';
 import {tipoLinha} from './indice-tipos.mjs';
 import {juntarLinhas} from './hifenizacao.mjs';
+import {reunirFormulas,textoDaFormula} from './indice-formulas.mjs';
 
 const novoItem=/^\s*\d+\.\d+(?=\s|[.):]|$)/;
 /* Item de lista numerada ("1. Look carefully…") abre parágrafo quando a linha
@@ -98,11 +99,15 @@ function itensEmCadeia(linhas,corpoTexto) {
 /**
  * Quebra parágrafos acima de 1,4 corpos e conserva as quebras do código.
  * @param {Array<{base:number,corpo:number,mono:boolean,caixa:number[],texto:string,desce?:number,sobe?:number}>} linhas
+ * @param {{formulas?:boolean}} [opcoes] `formulas` junta num bloco a fórmula em
+ *  destaque que o PDF partiu; muda a numeração dos trechos (ver `montarIndice`)
  * @example const blocos=agruparParagrafos(linhas);
  */
-export function agruparParagrafos(linhas) {
+export function agruparParagrafos(linhas,{formulas=false}={}) {
  const grupos=[],corpoTexto=corpoDoTexto(linhas),emLista=itensEmCadeia(linhas,corpoTexto);
+ const reunidas=formulas?reunirFormulas(linhas,corpoTexto):[],naFormula=new Set(reunidas.flat());
  for(const [i,linha] of linhas.entries()){
+  if(naFormula.has(linha))continue;
   const tipo=tipoLinha(linha,corpoTexto,emLista.has(i)||continuaEmMinuscula(linhas,i)||abreEmLista(linhas,i));
   /* Em duas colunas as linhas chegam intercaladas pela altura (esquerda,
      direita, esquerda…): cada uma procura o parágrafo aberto da sua coluna,
@@ -114,10 +119,13 @@ export function agruparParagrafos(linhas) {
  /* Linhas mais juntas que o corpo da letra são fração ou limite de soma: em
     texto corrido, numerador e denominador perdem a barra. */
  const incerta=linhas=>linhas.some((l,i)=>l.incerta||i>0&&Math.abs(l.base-linhas[i-1].base)<.95*Math.max(l.corpo,linhas[i-1].corpo));
- return grupos.map(({tipo,linhas})=>{
+ const blocos=reunidas.map(formula=>({tipo:'texto',caixa:envolver(formula.map(l=>l.caixa)),
+  texto:textoDaFormula(formula,corpoTexto),exercicio:null,incerta:true,formula:true,
+  linhas:formula.map(l=>({caixa:l.caixa,texto:l.texto}))}));
+ return [...blocos,...grupos.map(({tipo,linhas})=>{
   const textos=tipo==='codigo'?textoCodigo(linhas).split('\n'):linhas.map(l=>l.texto);
   return {tipo,caixa:envolver(linhas.map(l=>l.caixa)),
    texto:tipo==='codigo'?textos.join('\n'):juntarLinhas(textos),exercicio:null,...(tipo!=='codigo'&&incerta(linhas)?{incerta:true}:{}),
    ...(linhas.length>1?{linhas:linhas.map((l,i)=>({caixa:l.caixa,texto:textos[i]}))}:{})};
- });
+ })];
 }
