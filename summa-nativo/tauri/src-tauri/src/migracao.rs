@@ -1,7 +1,8 @@
 //! Migração para a pasta própria do porte (`Summa Nativo`, ao lado da
 //! `Mesa de Estudos` da 1.5.3): na primeira abertura, cópia completa da
 //! pasta efetiva da 1.5.3 — `config.json` da raiz de `Mesa de Estudos`
-//! mais o runtime (`config.runtimePath` ou, vazio, `<Mesa>/runtime`).
+//! mais o runtime (`config.runtimePath` ou, vazio, `<Mesa>/runtime`; sem
+//! `config.json`, o que a 1.5.4 anotou em `runtime-em-uso.json`).
 //!
 //! A origem é só lida: nada é criado, alterado ou apagado nela. A cópia
 //! nasce numa pasta temporária irmã, é conferida (contagem, tamanho e
@@ -117,12 +118,26 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
         }
         return Ok(OrigemRuntime::Runtime(mesa.join("runtime")));
     }
+    if let Some(anotado) = runtime_anotado(mesa) {
+        return Ok(OrigemRuntime::Runtime(anotado));
+    }
     let padrao = mesa.join("runtime");
     if padrao.is_dir() {
         Ok(OrigemRuntime::Runtime(padrao))
     } else {
         Ok(OrigemRuntime::Fresca)
     }
+}
+
+/// Zip ou clone que nunca salvou a config guarda os estudos dentro da própria
+/// pasta de código (`desk/.runtime`). A 1.5.4 anota essa pasta a cada abertura,
+/// fora do `config.json`: lá, prenderia a antiga a ela. Anotação ilegível ou de
+/// uma pasta que sumiu não conta.
+fn runtime_anotado(mesa: &Path) -> Option<PathBuf> {
+    let bytes = std::fs::read(mesa.join("runtime-em-uso.json")).ok()?;
+    let valor: Value = serde_json::from_slice(sem_bom_bytes(&bytes)).ok()?;
+    let runtime = PathBuf::from(valor.get("runtimePath")?.as_str()?);
+    (runtime.is_absolute() && runtime.is_dir()).then_some(runtime)
 }
 
 /// O runtime da 1.5.3 para reescrever caminhos depois da cópia; sem config
