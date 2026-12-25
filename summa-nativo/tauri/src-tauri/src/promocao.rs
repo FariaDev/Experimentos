@@ -1768,7 +1768,7 @@ pub(crate) fn commit_em(dir_host: &Path, token: &str) -> Result<PlanoPromocao, S
 }
 
 /// Confirma a promoção do token carregando o plano do host.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_livre_promover_commit(
     estado: tauri::State<'_, crate::EstadoConfig>,
     webview: tauri::Webview,

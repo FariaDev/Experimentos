@@ -101,7 +101,8 @@ impl EstadoMesa {
             format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
         })?;
         let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
-        crate::config::gravar_atomico(
+        /* Tem o token: só o dono da conta lê. */
+        crate::config::gravar_atomico_privado(
             std::path::Path::new(ponte),
             serde_json::json!({"port": porta, "token": token}).to_string().as_bytes(),
         )
@@ -285,32 +286,55 @@ fn responder_http(fluxo: &mut std::net::TcpStream, status: u16, corpo: &serde_js
     }
 }
 
+/// Tetos do pedido: qualquer programa do computador alcança a porta, e a leitura
+/// vem antes de conferir o token.
+const TETO_CABECA: usize = 64 * 1024;
+const TETO_CORPO: usize = 32 * 1024 * 1024;
+
 /// Lê um pedido HTTP inteiro (cabeça + corpo por `Content-Length`).
 fn ler_pedido_http(fluxo: &mut std::net::TcpStream) -> Option<(String, String, serde_json::Value)> {
     fluxo.set_read_timeout(Some(Duration::from_secs(10))).ok();
+    analisar_pedido_http(&ler_pedido_cru(fluxo)?)
+}
+
+/// Os bytes do pedido. Conta em bytes: contar no texto convertido errava quando
+/// um acento caía partido entre duas leituras.
+fn ler_pedido_cru(fluxo: &mut impl Read) -> Option<Vec<u8>> {
     let mut cru: Vec<u8> = Vec::new();
     let mut buf = [0u8; 8192];
+    let mut esperado: Option<usize> = None;
     loop {
+        if esperado.is_some_and(|total| cru.len() >= total) {
+            return Some(cru);
+        }
         match fluxo.read(&mut buf) {
-            Ok(0) => break,
+            Ok(0) => return Some(cru),
             Ok(n) => cru.extend_from_slice(&buf[..n]),
             Err(_) => return None,
         }
-        let txt = String::from_utf8_lossy(&cru).into_owned();
-        let Some((cabeca, corpo_txt)) = txt.split_once("\r\n\r\n") else { continue };
-        let mut tamanho = 0usize;
-        for linha in cabeca.lines() {
-            if let Some((nome, valor)) = linha.split_once(':') {
-                if nome.trim().eq_ignore_ascii_case("content-length") {
-                    tamanho = valor.trim().parse().unwrap_or(0);
+        if esperado.is_none() {
+            match cru.windows(4).position(|janela| janela == b"\r\n\r\n") {
+                Some(fim) => {
+                    let corpo = tamanho_do_corpo(&String::from_utf8_lossy(&cru[..fim]));
+                    if fim > TETO_CABECA || corpo > TETO_CORPO {
+                        return None;
+                    }
+                    esperado = Some(fim + 4 + corpo);
                 }
+                None if cru.len() > TETO_CABECA => return None,
+                None => {}
             }
         }
-        if corpo_txt.len() >= tamanho {
-            return analisar_pedido_http(&cru);
-        }
     }
-    analisar_pedido_http(&cru)
+}
+
+fn tamanho_do_corpo(cabeca: &str) -> usize {
+    cabeca
+        .lines()
+        .filter_map(|linha| linha.split_once(':'))
+        .filter(|(nome, _)| nome.trim().eq_ignore_ascii_case("content-length"))
+        .last()
+        .map_or(0, |(_, valor)| valor.trim().parse().unwrap_or(0))
 }
 
 /// Um pedido da ponte: confere o token, emite à janela e espera a resposta.
@@ -469,6 +493,37 @@ mod test_mesa {
             serde_json::from_str::<serde_json::Value>(corpo_txt).unwrap()["data"].as_str().unwrap().len(),
             4 * 1024 * 1024
         );
+    }
+
+    /// Entrega o pedido em pedaços, como a rede faz.
+    struct EmPedacos(std::collections::VecDeque<Vec<u8>>);
+    impl std::io::Read for EmPedacos {
+        fn read(&mut self, saida: &mut [u8]) -> std::io::Result<usize> {
+            let Some(pedaco) = self.0.pop_front() else { return Ok(0) };
+            saida[..pedaco.len()].copy_from_slice(&pedaco);
+            Ok(pedaco.len())
+        }
+    }
+
+    #[test]
+    fn acento_partido_entre_leituras_nao_corta_o_pedido() {
+        let corpo = r#"{"t":"função"}"#.as_bytes();
+        let cabeca = format!("POST /x HTTP/1.1\r\nContent-Length: {}\r\n\r\n", corpo.len());
+        let corte = corpo.iter().position(|b| *b == 0xc3).unwrap() + 1;
+        let tres = corpo.len() - 3;
+        for em in [corte, tres] {
+            let mut fluxo = EmPedacos([cabeca.as_bytes().to_vec(), corpo[..em].to_vec(), corpo[em..].to_vec()].into());
+            let (_, _, lido) = analisar_pedido_http(&ler_pedido_cru(&mut fluxo).unwrap()).unwrap();
+            assert_eq!(lido["t"], "função");
+        }
+    }
+
+    #[test]
+    fn pedido_grande_demais_e_recusado_antes_de_ler_o_corpo() {
+        let declara = format!("POST /x HTTP/1.1\r\nContent-Length: {}\r\n\r\n", TETO_CORPO + 1);
+        assert!(ler_pedido_cru(&mut declara.as_bytes()).is_none());
+        let sem_fim = vec![b'a'; TETO_CABECA + 9000];
+        assert!(ler_pedido_cru(&mut sem_fim.as_slice()).is_none());
     }
 
     #[test]

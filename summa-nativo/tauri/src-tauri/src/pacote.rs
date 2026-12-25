@@ -111,7 +111,7 @@ pub fn nome_pasta_seguro(nome: &str, fallback: &str) -> String {
     let limpo: String = nome
         .chars()
         .map(|c| {
-            if "/\\:*?\"<>".contains(c) || (c as u32) < 0x20 {
+            if "/\\:*?\"<>|".contains(c) || (c as u32) < 0x20 {
                 '-'
             } else {
                 c
@@ -133,10 +133,13 @@ pub fn nome_pasta_seguro(nome: &str, fallback: &str) -> String {
         }
     }
     let cortado: String = colapsado.trim().chars().take(80).collect();
-    if cortado.is_empty() {
+    /* O Windows recusa pasta terminada em ponto ou espaço e nomes de dispositivo;
+       o pacote feito no Mac também é aberto lá. */
+    let cortado = cortado.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    if cortado.is_empty() || crate::estudo::nome_reservado_windows(cortado) {
         fallback.to_string()
     } else {
-        cortado
+        cortado.to_string()
     }
 }
 
@@ -849,7 +852,7 @@ pub(crate) fn preparar_pacote_em(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_pacote_preparar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -1540,7 +1543,7 @@ pub(crate) fn exportar_pacote_em(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_pacote_exportar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -1635,7 +1638,7 @@ pub(crate) fn importar_pacote_em(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_pacote_importar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -1830,6 +1833,9 @@ mod testes_pacote {
         assert_eq!(nome_pasta_seguro("  Aula/1: teste  ", "x"), "Aula-1- teste");
         assert_eq!(nome_pasta_seguro("...", "Matéria importada"), "Matéria importada");
         assert_eq!(nome_pasta_seguro("a  b", "x"), "a b");
+        assert_eq!(nome_pasta_seguro("Cálculo | Lista 1", "x"), "Cálculo - Lista 1");
+        assert_eq!(nome_pasta_seguro("Aula . ", "x"), "Aula");
+        assert_eq!(nome_pasta_seguro("con", "Matéria importada"), "Matéria importada");
     }
 
     #[test]

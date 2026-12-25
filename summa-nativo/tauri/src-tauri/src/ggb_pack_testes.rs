@@ -363,3 +363,21 @@ fn ggb04_pin_fixado_coerente() {
     assert!(PACK_BYTES > 1_000_000, "o zip do Math Apps Bundle passa de 1 MB");
     assert!(verificar_zip(b"zip", &PACK_ESPERADO).is_err(), "outro arquivo não confere");
 }
+
+#[test]
+fn troca_que_falha_devolve_o_pacote_anterior() {
+    let base = std::env::temp_dir().join(format!("summa-ggb-troca-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("pacote");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("velho.txt"), b"velho").unwrap();
+    assert!(super::trocar_pasta_final(&dir, &base.join("nao-existe")).is_err());
+    assert!(dir.join("velho.txt").is_file(), "o que funcionava continua no lugar");
+    let nova = base.join("nova");
+    std::fs::create_dir_all(&nova).unwrap();
+    std::fs::write(nova.join("novo.txt"), b"novo").unwrap();
+    super::trocar_pasta_final(&dir, &nova).unwrap();
+    assert!(dir.join("novo.txt").is_file() && !dir.join("velho.txt").exists());
+    assert!(!base.join("pacote.anterior").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}

@@ -2212,7 +2212,7 @@ pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
         diag!("[casca-abrir-pasta] sem abrir caminho={caminho}");
         return Ok(String::new());
     }
-    crate::abrir_so::abrir_caminho(alvo)
+    crate::abrir_so::abrir_pasta(alvo)
         .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado abertura pelo sistema: {e}"))?;
     diag!("[casca-abrir-pasta] aberto caminho={caminho}");
     Ok(String::new())

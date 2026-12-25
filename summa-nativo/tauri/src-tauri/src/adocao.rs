@@ -198,7 +198,7 @@ pub(crate) fn desfazer(dir: &Path, estado: &mut EstadoAdocao) {
                     let _ = fs::remove_file(&caminho);
                 }
                 Some(bytes) => {
-                    let _ = fs::write(&caminho, bytes);
+                    let _ = crate::config::gravar_atomico_privado(&caminho, bytes);
                 }
             }
         }

@@ -835,9 +835,9 @@ mod testes_pending {
     fn duas_bandejas_grandes_nao_apagam_as_das_outras_conversas() {
         let dir = dir_teste("soma");
         let grande = |n: usize| json!([{"dataUrl": format!("data:image/png;base64,{}", "A".repeat(n)), "mimeType": "image/png", "name": "a.png"}]);
-        let vinte_mib = 20 * 1024 * 1024;
+        let grande_mas_valida = 15 * 1024 * 1024;
         for sessao in ["s1", "s2", "s3"] {
-            let salvo = gravar_bandeja_teste(dir.clone(), sessao.into(), grande(vinte_mib), None, None).unwrap();
+            let salvo = gravar_bandeja_teste(dir.clone(), sessao.into(), grande(grande_mas_valida), None, None).unwrap();
             assert!(!salvo.tray_dropped);
         }
         for sessao in ["s1", "s2", "s3"] {

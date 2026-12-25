@@ -237,12 +237,12 @@ export function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () 
     readImage: async (caminho) => {
       if (typeof caminho !== 'string') return null;
       registrarReal('readImage', caminho);
-      return await invoke('casca_midia_imagem_ler', {dirCasca: dirCasca(), caminho});
+      return await invoke('casca_midia_imagem_ler', {caminho});
     },
     historyMediaRead: async (id) => {
       const validado = validarIdMidiaHistorico(id);
       registrarReal('historyMediaRead', validado);
-      return await invoke('casca_midia_historico_ler', {dirCasca: dirCasca(), id: validado});
+      return await invoke('casca_midia_historico_ler', {id: validado});
     },
     /* O preload fiel passa o valor cru ao canal; não-string não encontra
        candidato (`readableImage` devolve null) e o host lança o texto de
@@ -253,7 +253,7 @@ export function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () 
       }
       registrarReal('openImage', caminho);
       try {
-        await invoke('casca_midia_imagem_abrir', {dirCasca: dirCasca(), caminho});
+        await invoke('casca_midia_imagem_abrir', {caminho});
       } catch (erro) {
         throw erroDeAberturaImagem(erro, idioma());
       }

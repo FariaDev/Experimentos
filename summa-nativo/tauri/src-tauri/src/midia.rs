@@ -378,33 +378,28 @@ pub fn ler_midia_historico(dir: &Path, id: &str) -> Result<MidiaHistorico, Strin
     Ok(MidiaHistorico { text: Some(texto.to_string()), ..base })
 }
 
-pub(crate) fn dir_dos_argumentos(dir_casca: &str) -> PathBuf {
-    if dir_casca.trim().is_empty() {
-        PathBuf::from(crate::dir_casca())
-    } else {
-        PathBuf::from(dir_casca)
-    }
-}
+/* A pasta vem do host. Aceitar a da janela deixaria um conteúdo hostil ler ou
+   abrir imagem de qualquer lugar do disco. */
 
 /// `readImage` do shim: o canal `read-image` fiel devolve hit ou `null`.
 #[tauri::command(async)]
-pub fn casca_midia_imagem_ler(dir_casca: String, caminho: String) -> Option<ImagemLida> {
-    let dir = dir_dos_argumentos(&dir_casca);
-    ler_imagem(&dir, &caminho)
+pub fn casca_midia_imagem_ler(estado: tauri::State<'_, crate::EstadoConfig>, caminho: String) -> Option<ImagemLida> {
+    let dir = crate::casca_dir_do_estado(&estado, "casca_midia_imagem_ler").ok()?;
+    ler_imagem(Path::new(&dir), &caminho)
 }
 
 /// `openImage` do shim: o canal `open-image` fiel abre no sistema.
 #[tauri::command]
-pub fn casca_midia_imagem_abrir(dir_casca: String, caminho: String) -> Result<(), String> {
-    let dir = dir_dos_argumentos(&dir_casca);
-    abrir_imagem(&dir, &caminho)
+pub fn casca_midia_imagem_abrir(estado: tauri::State<'_, crate::EstadoConfig>, caminho: String) -> Result<(), String> {
+    let dir = crate::casca_dir_do_estado(&estado, "casca_midia_imagem_abrir")?;
+    abrir_imagem(Path::new(&dir), &caminho)
 }
 
 /// `historyMediaRead` do shim: o canal `history-media-read` fiel.
 #[tauri::command]
-pub fn casca_midia_historico_ler(dir_casca: String, id: String) -> Result<MidiaHistorico, String> {
-    let dir = dir_dos_argumentos(&dir_casca);
-    ler_midia_historico(&dir, &id)
+pub fn casca_midia_historico_ler(estado: tauri::State<'_, crate::EstadoConfig>, id: String) -> Result<MidiaHistorico, String> {
+    let dir = crate::casca_dir_do_estado(&estado, "casca_midia_historico_ler")?;
+    ler_midia_historico(Path::new(&dir), &id)
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 //! (`ler_midia_historico`, R8) e não muda: os tetos por tipo e de
 //! resposta seguem recusando na leitura, como no host fiel.
 
-use crate::midia::{dir_dos_argumentos, id_historico_valido, MAX_RESPONSE_CHARS};
+use crate::midia::{id_historico_valido, MAX_RESPONSE_CHARS};
 use std::path::Path;
 
 /// Tetos do registro do host fiel (`register`): entradas e bytes totais,
@@ -68,6 +68,8 @@ fn entrada_para_registro(item: &serde_json::Value, posicao: usize) -> Result<Ent
         }
     }
     enxuta.insert(campo_valor.to_string(), serde_json::Value::String(valor_texto.to_string()));
+    /* O teto total conta o que vai ao disco, não só o que a janela declarou. */
+    let bytes = bytes.max(valor_texto.len() as u64);
     Ok(EntradaRegistro { id: id.to_string(), valor: serde_json::Value::Object(enxuta), bytes })
 }
 
@@ -119,9 +121,9 @@ pub fn gravar_midia_historico(dir: &Path, entradas_json: &str) -> Result<usize, 
 /// O `register` do host fiel, na abertura da conversa: persiste o registro
 /// das mídias markerizadas (`entradas_json` = array de entradas do shim).
 #[tauri::command]
-pub fn casca_midia_historico_gravar(dir_casca: String, entradas_json: String) -> Result<usize, String> {
-    let dir = dir_dos_argumentos(&dir_casca);
-    gravar_midia_historico(&dir, &entradas_json)
+pub fn casca_midia_historico_gravar(estado: tauri::State<'_, crate::EstadoConfig>, entradas_json: String) -> Result<usize, String> {
+    let dir = crate::casca_dir_do_estado(&estado, "casca_midia_historico_gravar")?;
+    gravar_midia_historico(Path::new(&dir), &entradas_json)
 }
 
 #[cfg(test)]
@@ -193,17 +195,20 @@ mod testes_midia_registro {
             })
         };
         let itens = vec![
-            item("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 10),
-            item("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 10),
-            item("cccccccccccccccccccccccccccccccc", 10),
+            item("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 100),
+            item("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 100),
+            item("cccccccccccccccccccccccccccccccc", 100),
         ];
         // Teto de entradas: ficam as duas mais novas.
         let por_contagem = monte_registro(&itens, 2, u64::MAX).expect("montar");
         assert!(!por_contagem.contains_key("hm-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
         assert!(por_contagem.contains_key("hm-cccccccccccccccccccccccccccccccc"));
-        // Teto de bytes: 30 > 25 despeja a mais antiga (20 ≤ 25).
-        let por_bytes = monte_registro(&itens, 20000, 25).expect("montar");
+        // Teto de bytes: 300 > 250 despeja a mais antiga (200 ≤ 250).
+        let por_bytes = monte_registro(&itens, 20000, 250).expect("montar");
         assert_eq!(por_bytes.len(), 2);
         assert!(!por_bytes.contains_key("hm-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        // Declarar menos do que manda não fura o teto.
+        let mentiu = vec![item("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0), item("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 0)];
+        assert_eq!(monte_registro(&mentiu, 20000, 30).expect("montar").len(), 1);
     }
 }

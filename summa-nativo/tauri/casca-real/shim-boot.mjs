@@ -5036,7 +5036,7 @@ const metodosMidia = criarMetodosMidia({
    próprio payload, como quando a gravação falha. */
 const markerizarHistorico = chamadoraEhLateral ? async (/** @type {any} */ mensagens) => mensagens : criarMarkerizadorHistorico({
   gravarRegistro: async (entradas) => await invoke('casca_midia_historico_gravar', {
-    dirCasca: configCasca?.dir || '', entradasJson: JSON.stringify(entradas),
+    entradasJson: JSON.stringify(entradas),
   }),
   registrarReal,
   registrarChamada,

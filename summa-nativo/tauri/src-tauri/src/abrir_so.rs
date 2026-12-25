@@ -33,9 +33,26 @@ pub fn abrir_caminho(caminho: &Path) -> Result<(), String> {
     abrir_caminho_unix(caminho, false)
 }
 
-#[cfg(windows)]
-pub fn abrir_pasta_no_explorer(caminho: &Path) -> Result<(), String> {
-    windows::abrir_pasta(caminho)
+/// Abre uma pasta no gerenciador de arquivos. No Mac um `.app` também é pasta, e
+/// o `open` puro o executaria; pelo Finder ele só aparece.
+pub fn abrir_pasta(caminho: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    return windows::abrir_pasta(caminho);
+    #[cfg(not(windows))]
+    {
+        let caminho = std::path::absolute(caminho).map_err(|e| e.to_string())?;
+        executar(comando_pasta_unix(caminho.as_os_str()))
+    }
+}
+
+#[cfg(not(windows))]
+fn comando_pasta_unix(alvo: &OsStr) -> std::process::Command {
+    if !cfg!(target_os = "macos") {
+        return comando_unix(alvo, false);
+    }
+    let mut comando = std::process::Command::new("/usr/bin/open");
+    comando.args([OsStr::new("-a"), OsStr::new("Finder"), OsStr::new("--"), alvo]);
+    comando
 }
 
 pub fn abrir_url(url: &str) -> Result<(), String> {
@@ -351,5 +368,17 @@ mod testes {
             assert_eq!(comando.get_program(), programa);
             assert_eq!(comando.get_args().collect::<Vec<_>>(), argumentos);
         }
+    }
+
+    #[test]
+    fn pasta_abre_no_gerenciador_e_nunca_executa_um_app() {
+        let pasta = OsStr::new("/curso sintético/Pasta.app");
+        let comando = comando_pasta_unix(pasta);
+        let esperado = if cfg!(target_os = "macos") {
+            vec![OsStr::new("-a"), OsStr::new("Finder"), OsStr::new("--"), pasta]
+        } else {
+            vec![pasta]
+        };
+        assert_eq!(comando.get_args().collect::<Vec<_>>(), esperado);
     }
 }

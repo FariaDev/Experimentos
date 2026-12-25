@@ -116,9 +116,9 @@ fn pedir(porta: u16, pedido: &[u8]) -> (u16, String, Duration) {
 }
 
 /// Monta um pedido HTTP com Host/token/content-type como o cliente externo.
-fn pedido_http(metodo: &str, caminho: &str, token: &str, content_type: &str, corpo: &[u8]) -> Vec<u8> {
+fn pedido_http(porta: u16, metodo: &str, caminho: &str, token: &str, content_type: &str, corpo: &[u8]) -> Vec<u8> {
     let mut pedido = format!(
-        "{metodo} {caminho} HTTP/1.1\r\nhost: 127.0.0.1\r\nx-summa-token: {token}\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\n\r\n",
+        "{metodo} {caminho} HTTP/1.1\r\nhost: 127.0.0.1:{porta}\r\nx-summa-token: {token}\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\n\r\n",
         corpo.len()
     )
     .into_bytes();
@@ -241,7 +241,7 @@ fn produtor_sintetico_poll_mandar_e_atual_de_ponta_a_ponta() {
     let porta_poll = mundo.porta;
     let token_poll = token.clone();
     std::thread::spawn(move || {
-        let pedido = pedido_http("GET", "/pedido-pagina", &token_poll, "", b"");
+        let pedido = pedido_http(porta_poll, "GET", "/pedido-pagina", &token_poll, "", b"");
         tx_poll.send(pedir(porta_poll, &pedido)).expect("devolve o poll");
     });
     let evento_poll = mundo.proximo_evento();
@@ -271,6 +271,7 @@ fn produtor_sintetico_poll_mandar_e_atual_de_ponta_a_ponta() {
     let token_mandar = token.clone();
     std::thread::spawn(move || {
         let pedido = pedido_http(
+            porta_mandar,
             "POST",
             "/mandar-pagina",
             &token_mandar,
@@ -307,6 +308,7 @@ fn produtor_sintetico_poll_mandar_e_atual_de_ponta_a_ponta() {
     let token_atual = token.clone();
     std::thread::spawn(move || {
         let pedido = pedido_http(
+            porta_atual,
             "POST",
             "/pagina-atual",
             &token_atual,
@@ -343,7 +345,7 @@ fn ler_tinta_corpo_binario_e_token_errado_atravessam_para_o_shim() {
     let porta = mundo.porta;
     let token2 = token.clone();
     std::thread::spawn(move || {
-        let pedido = pedido_http("POST", "/ler-tinta", &token2, "image/png", png_fake);
+        let pedido = pedido_http(porta, "POST", "/ler-tinta", &token2, "image/png", png_fake);
         tx.send(pedir(porta, &pedido)).expect("devolve a tinta");
     });
     let evento = mundo.proximo_evento();
@@ -361,16 +363,17 @@ fn ler_tinta_corpo_binario_e_token_errado_atravessam_para_o_shim() {
     assert_eq!(status, 200);
     assert!(corpo.contains("lido"), "{corpo}");
 
-    // Token errado: o transporte entrega como veio; quem recusa é o shim
+    // Token errado: o transporte entrega o pedido sem o corpo; quem recusa é o shim
     // (a auth fiel mora nele) — aqui o fake responde 403 e ele atravessa.
     let (tx2, rx2) = channel();
     let porta2 = mundo.porta;
     std::thread::spawn(move || {
-        let pedido = pedido_http("POST", "/ler-tinta", "token-errado", "image/png", png_fake);
+        let pedido = pedido_http(porta2, "POST", "/ler-tinta", "token-errado", "image/png", png_fake);
         tx2.send(pedir(porta2, &pedido)).expect("devolve o 403");
     });
     let evento2 = mundo.proximo_evento();
     assert_eq!(evento2.token, "token-errado");
+    assert!(evento2.corpo_base64.is_empty(), "sem o token, o corpo não chega à janela");
     assert!(responder_pendente(
         &mundo.interno,
         &evento2.id,
@@ -391,7 +394,7 @@ fn cliente_que_cai_no_poll_aborta_e_resposta_tardia_e_ignorada() {
     let token = mundo.token();
     let mut fluxo = TcpStream::connect(("127.0.0.1", mundo.porta)).expect("conecta");
     fluxo
-        .write_all(&pedido_http("GET", "/pedido-pagina", &token, "", b""))
+        .write_all(&pedido_http(mundo.porta, "GET", "/pedido-pagina", &token, "", b""))
         .expect("escreve o poll");
     let evento = mundo.proximo_evento();
     drop(fluxo);

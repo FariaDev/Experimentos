@@ -450,18 +450,25 @@ fn ler_corpo(
     Some(corpo)
 }
 
+/// Uma linha de até `TETO_CABECALHOS` bytes; `None` é erro ou linha maior. A
+/// leitura vem antes do token, e uma linha sem fim encheria a memória.
+fn ler_linha(leitor: &mut impl BufRead, linha: &mut String) -> Option<usize> {
+    let lidos = leitor.by_ref().take(TETO_CABECALHOS as u64 + 1).read_line(linha).ok()?;
+    (lidos <= TETO_CABECALHOS).then_some(lidos)
+}
+
 /// Lê um corpo `chunked` até o fim ou o teto (prefixo maior que o teto volta).
-fn ler_corpo_chunked(leitor: &mut BufReader<TcpStream>) -> Option<Vec<u8>> {
+fn ler_corpo_chunked(leitor: &mut impl BufRead) -> Option<Vec<u8>> {
     let mut corpo: Vec<u8> = Vec::new();
     loop {
         let mut linha = String::new();
-        leitor.read_line(&mut linha).ok()?;
+        ler_linha(leitor, &mut linha)?;
         let tamanho =
             usize::from_str_radix(linha.trim().split(';').next()?.trim(), 16).ok()?;
         if tamanho == 0 {
             return Some(corpo);
         }
-        let fim = (corpo.len() + tamanho).min(TETO_CORPO + 1);
+        let fim = corpo.len().saturating_add(tamanho).min(TETO_CORPO + 1);
         let antes = corpo.len();
         corpo.resize(fim, 0);
         leitor.read_exact(&mut corpo[antes..]).ok()?;
@@ -478,7 +485,7 @@ fn ler_pedido_http(fluxo: &TcpStream) -> Option<PedidoHttpAmbitus> {
     let _ = fluxo.set_read_timeout(Some(Duration::from_secs(30)));
     let mut leitor = BufReader::new(fluxo.try_clone().ok()?);
     let mut linha_inicial = String::new();
-    leitor.read_line(&mut linha_inicial).ok()?;
+    ler_linha(&mut leitor, &mut linha_inicial)?;
     let mut partes = linha_inicial.split_whitespace();
     let metodo = partes.next()?.to_string();
     let caminho = partes.next()?.to_string();
@@ -486,7 +493,7 @@ fn ler_pedido_http(fluxo: &TcpStream) -> Option<PedidoHttpAmbitus> {
     let mut total = linha_inicial.len();
     loop {
         let mut linha = String::new();
-        let lidos = leitor.read_line(&mut linha).ok()?;
+        let lidos = ler_linha(&mut leitor, &mut linha)?;
         total += lidos;
         if lidos == 0 || total > TETO_CABECALHOS {
             return None;
@@ -718,9 +725,13 @@ fn atender_fluxo(
     emissor_abort: EmissorAbortAmbitus,
     concessoes: Option<crate::concessoes::EstadoConcessoes>,
 ) {
-    let Some(pedido) = ler_pedido_http(&fluxo) else {
+    let Some(mut pedido) = ler_pedido_http(&fluxo) else {
         return;
     };
+    /* A janela responde a recusa; sem o token, o corpo nem sai daqui. */
+    if !pedido_ambitus_autenticado(&pedido, &interno) {
+        pedido.corpo.clear();
+    }
     if let Some(concessoes) = concessoes.as_ref() {
         conceder_xopp_de_pedido_ambitus(&pedido, &interno, concessoes);
     }

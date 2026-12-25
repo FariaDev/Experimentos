@@ -970,11 +970,7 @@ pub fn pasta_abrir_validar(pasta: &str) -> Result<String, String> {
 pub fn casca_curso_pasta_abrir(pasta: String) -> Result<(), String> {
     let pasta = pasta_abrir_validar(&pasta)?;
     let caminho = Path::new(&pasta);
-    #[cfg(windows)]
-    let resultado = crate::abrir_so::abrir_pasta_no_explorer(caminho);
-    #[cfg(not(windows))]
-    let resultado = crate::abrir_so::abrir_caminho(caminho);
-    resultado.map_err(|e| {
+    crate::abrir_so::abrir_pasta(caminho).map_err(|e| {
         format!(
             "casca_curso_pasta_abrir: abrir {pasta:?} falhou: {e}; esperado abrir a pasta no gerenciador."
         )
@@ -1640,7 +1636,7 @@ fn codigo_erro_spawn(erro: &std::io::Error) -> &'static str {
     }
 }
 
-fn nome_reservado_windows(nome: &str) -> bool {
+pub(crate) fn nome_reservado_windows(nome: &str) -> bool {
     let base = nome
         .split('.')
         .next()

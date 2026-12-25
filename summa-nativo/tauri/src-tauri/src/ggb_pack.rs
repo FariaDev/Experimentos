@@ -206,16 +206,30 @@ fn instalar_em_staging(
     trocar_pasta_final(dir, &unpacked)
 }
 
-/// Apaga a pasta final e renomeia a vizinha para o lugar dela (a troca
-/// do `installPack` fiel; a pasta-mãe é criada se ainda não existir).
+/// Põe a pasta nova no lugar da final (a pasta-mãe é criada se ainda não
+/// existir). A anterior só é apagada depois: se a troca falhar, ela volta.
 fn trocar_pasta_final(dir: &Path, unpacked: &Path) -> Result<(), String> {
-    let _ = std::fs::remove_dir_all(dir);
     if let Some(pai) = dir.parent() {
         std::fs::create_dir_all(pai)
             .map_err(|erro| format!("pasta-mãe do pacote não criada: {erro}"))?;
     }
-    crate::config::renomear_com_retry(unpacked, dir)
-        .map_err(|erro| format!("pacote do GeoGebra não instalado em {}: {erro}", dir.display()))
+    let mut nome = dir.file_name().unwrap_or_default().to_os_string();
+    nome.push(".anterior");
+    let anterior = dir.with_file_name(nome);
+    let havia = dir.exists();
+    if havia {
+        let _ = std::fs::remove_dir_all(&anterior);
+        crate::config::renomear_com_retry(dir, &anterior)
+            .map_err(|erro| format!("pacote anterior do GeoGebra não saiu de {}: {erro}", dir.display()))?;
+    }
+    if let Err(erro) = crate::config::renomear_com_retry(unpacked, dir) {
+        if havia {
+            let _ = crate::config::renomear_com_retry(&anterior, dir);
+        }
+        return Err(format!("pacote do GeoGebra não instalado em {}: {erro}", dir.display()));
+    }
+    let _ = std::fs::remove_dir_all(&anterior);
+    Ok(())
 }
 
 /// O `pack.json` gravado na instalação (mesma forma do `installPack`

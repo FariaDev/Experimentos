@@ -2181,6 +2181,10 @@ async fn instalar_atualizacao(
         use std::sync::atomic::{AtomicU64, Ordering};
         use tauri::Emitter;
         use tauri_plugin_updater::UpdaterExt;
+        /* Dois cliques baixariam e trocariam os mesmos arquivos ao mesmo tempo. */
+        let _vez = atualizacao_segura::VezDeInstalar::tomar()
+            .ok_or("instalar_atualizacao: já há uma instalação em andamento; esperado o fim dela.")?;
+        let versao_atual = app.package_info().version.to_string();
         let updater = app
             .updater()
             .map_err(|e| format!("instalar_atualizacao: updater indisponível: {e}"))?;
@@ -2194,6 +2198,11 @@ async fn instalar_atualizacao(
                     .to_string()
             })?;
         let versao = update.version.clone();
+        if !atualizacao_segura::is_newer(&versao, &versao_atual) {
+            return Err(format!(
+                "instalar_atualizacao: recebido {versao:?}; esperado X.Y.Z maior que a instalada ({versao_atual})."
+            ));
+        }
         eprintln!("[atualizador] baixando {} …", update.download_url);
         let recebidos = std::sync::Arc::new(AtomicU64::new(0));
         let app_progresso = app.clone();

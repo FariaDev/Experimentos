@@ -200,7 +200,7 @@ test('R8: readImage com caminho dentro da raiz devolve {name, dataUrl} com os by
   assert.deepEqual(Buffer.from(hit.dataUrl.split(',')[1], 'base64'), PNG_BYTES, 'os bytes atravessam iguais');
   const chamada = comandos.find(([c]) => c === 'casca_midia_imagem_ler');
   assert.ok(chamada, 'o comando do Rust foi chamado');
-  assert.equal(chamada[1].dirCasca, RAIZ, 'a raiz isolada-fixture manda no comando');
+  assert.equal('dirCasca' in chamada[1], false, 'a pasta é a do host, não a que a janela manda');
   assert.equal(chamada[1].caminho, CAMINHO_PNG);
 });
 

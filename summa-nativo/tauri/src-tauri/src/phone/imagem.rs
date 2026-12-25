@@ -130,7 +130,9 @@ fn clean_jpeg(bytes: &[u8]) -> Result<(Vec<u8>, u8), String> {
                 bytes[at]
             ));
         }
-        let marker = bytes[at + 1];
+        let Some(&marker) = bytes.get(at + 1) else {
+            return Err("JPEG malformado: terminou no meio de um marcador.".to_string());
+        };
         if marker == 0xff {
             at += 1;
             continue;
@@ -270,6 +272,13 @@ mod test_imagem {
         seg(&mut v, 0xda, &[1, 2, 3, 4]);
         v.extend_from_slice(&[9, 9, 9, 0xff, 0xd9]);
         v
+    }
+
+    #[test]
+    fn jpeg_cortado_no_marcador_e_recusado_sem_derrubar_o_servidor() {
+        for cortado in [&[0xff, 0xd8, 0xff][..], &[0xff, 0xd8, 0xff, 0xff][..]] {
+            assert!(super::clean_jpeg(cortado).is_err());
+        }
     }
 
     #[test]

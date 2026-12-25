@@ -19,6 +19,7 @@ pub mod rede;
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,8 @@ const MAX_FOTOS: u32 = 12;
 const MAX_SESSAO_BYTES: u64 = 104_857_600; // 100 MiB
 const IDLE_MS: u64 = 600_000; // 10 minutos
 const TIMEOUT_CABECALHO: Duration = Duration::from_secs(15);
+/// Conexões ao mesmo tempo; um celular usa duas ou três.
+const MAX_CONEXOES: usize = 24;
 const TIMEOUT_CORPO: Duration = Duration::from_secs(120);
 const TETO_CABECALHOS: usize = 65_536;
 const TETO_CORPO_DESCARTE: u64 = 4 * MAX_FOTO_BYTES as u64;
@@ -375,6 +378,7 @@ impl PhoneEstado {
     fn subir_threads(self: &Arc<Self>, listener: TcpListener, geracao: u64) {
         let aceitadora = self.clone();
         std::thread::spawn(move || {
+            let abertas = Arc::new(AtomicUsize::new(0));
             loop {
                 let viva = {
                     let interno = aceitadora.interno.lock().expect("lock do phone");
@@ -385,8 +389,17 @@ impl PhoneEstado {
                 }
                 match listener.accept() {
                     Ok((stream, _)) => {
+                        /* Outro aparelho da rede pode abrir conexões e largá-las
+                           presas; sem teto, a falta de threads derrubava o servidor. */
+                        if abertas.load(Ordering::SeqCst) >= MAX_CONEXOES {
+                            continue;
+                        }
+                        let vaga = Vaga::ocupar(&abertas);
                         let dona = aceitadora.clone();
-                        std::thread::spawn(move || atender_conexao(dona, stream, geracao));
+                        let _ = std::thread::Builder::new().spawn(move || {
+                            let _vaga = vaga;
+                            atender_conexao(dona, stream, geracao);
+                        });
                     }
                     Err(ref erro) if erro.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(20));
@@ -528,6 +541,7 @@ struct PedidoHttp {
 /// veio do corpo no mesmo pacote.
 fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
     let _ = stream.set_read_timeout(Some(TIMEOUT_CABECALHO));
+    let limite = Instant::now() + TIMEOUT_CABECALHO;
     let mut buffer: Vec<u8> = Vec::new();
     let mut bloco = [0u8; 8192];
     let fim = loop {
@@ -537,7 +551,8 @@ fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
         if let Some(pos) = encontrar(&buffer, b"\n\n") {
             break pos + 2;
         }
-        if buffer.len() > TETO_CABECALHOS {
+        /* O prazo é do cabeçalho inteiro: um byte a cada 14 s segurava a conexão. */
+        if buffer.len() > TETO_CABECALHOS || Instant::now() > limite {
             return None;
         }
         match stream.read(&mut bloco) {
@@ -579,6 +594,22 @@ fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
     })
 }
 
+/// Um lugar entre as conexões abertas; sai junto com a thread que o segura.
+struct Vaga(Arc<AtomicUsize>);
+
+impl Vaga {
+    fn ocupar(abertas: &Arc<AtomicUsize>) -> Self {
+        abertas.fetch_add(1, Ordering::SeqCst);
+        Self(abertas.clone())
+    }
+}
+
+impl Drop for Vaga {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 fn encontrar(buffer: &[u8], padrao: &[u8]) -> Option<usize> {
     buffer.windows(padrao.len()).position(|janela| janela == padrao)
 }
@@ -589,7 +620,7 @@ fn json_negado() -> Value {
 
 /// Atende uma conexão: o `onRequest` fiel (`phone-host.cjs:76-205`) —
 /// portão do token, página com nonce, upload com veredicto da Bend.
-fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, _geracao: u64) {
+fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64) {
     let _ = stream.set_nodelay(true);
     // No macOS o socket aceito herda o O_NONBLOCK do listener; sem isto a
     // leitura do corpo voltaria WouldBlock e encerraria a foto no meio.
@@ -654,7 +685,7 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, _geracao: u6
             let csp = csp_da_pagina(&nonce);
             responder(&mut stream, 200, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
         }
-        Rota::Foto => atender_upload(&estado, &mut stream, pedido),
+        Rota::Foto => atender_upload(&estado, &mut stream, pedido, geracao),
         Rota::Outra => {
             responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
         }
@@ -715,7 +746,7 @@ fn ler_corpo(stream: &mut TcpStream, pedido: &PedidoHttp) -> Option<(Vec<u8>, u6
 /// `phone-host.cjs:163-196`): reenvio mesmo id devolve 200 sem duplicar; o
 /// veredicto da Bend decide 201/413/415; a foto limpa sai no evento antes
 /// do `{status}` de `received`.
-fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHttp) {
+fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHttp, geracao: u64) {
     let Some((guardado, _total, transbordou)) = ler_corpo(stream, &pedido) else {
         return; // acima de 4x o teto: fecha sem responder, como o `destroy` fiel
     };
@@ -790,6 +821,10 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
     let tipo = kind.expect("aceita sempre tem tipo reconhecido");
     let numero = {
         let mut interno = estado.interno.lock().expect("lock do phone");
+        /* A pessoa pode ter encerrado enquanto a foto subia. */
+        if !interno.rodando || interno.geracao != geracao {
+            return;
+        }
         interno.photos += 1;
         interno.total += guardado.len() as u64;
         if id_valido {

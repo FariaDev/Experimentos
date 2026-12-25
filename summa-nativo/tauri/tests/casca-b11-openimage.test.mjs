@@ -123,7 +123,7 @@ test('openImage: PNG absoluto sob a raiz resolve undefined e abre o caminho real
   assert.deepEqual(fake.aberturas, [fs.realpathSync(CAMINHO_PNG)]);
   const chamada = fake.comandos.find(([c]) => c === 'casca_midia_imagem_abrir');
   assert.ok(chamada, 'o comando do Rust foi chamado');
-  assert.equal(chamada[1].dirCasca, RAIZ, 'a raiz isolada-fixture manda no comando');
+  assert.equal('dirCasca' in chamada[1], false, 'a pasta é a do host, não a que a janela manda');
   assert.equal(chamada[1].caminho, CAMINHO_PNG);
 });
 
@@ -210,7 +210,7 @@ test('openImage fiado no shim-boot: desk.openImage abre o PNG da fixture (sem st
   assert.deepEqual(fakeBoot.aberturas, [fs.realpathSync(CAMINHO_PNG)]);
   const chamada = fakeBoot.comandos.find(([c]) => c === 'casca_midia_imagem_abrir');
   assert.ok(chamada, 'o caminho do chamador `chat-assets.mjs:119` chega ao comando do Rust');
-  assert.equal(chamada[1].dirCasca, RAIZ);
+  assert.equal('dirCasca' in chamada[1], false);
 });
 
 test('openImage fiado no shim-boot: SVG e ausente recusam com texto localizado (toast do chamador)', async () => {

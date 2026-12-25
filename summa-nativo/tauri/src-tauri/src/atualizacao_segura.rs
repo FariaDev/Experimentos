@@ -8,6 +8,25 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+static INSTALANDO: AtomicBool = AtomicBool::new(false);
+
+/// Uma instalação por vez; a vez volta quando o valor sai de escopo, também em erro.
+#[cfg_attr(not(feature = "atualizador"), allow(dead_code))]
+pub struct VezDeInstalar(());
+
+#[cfg_attr(not(feature = "atualizador"), allow(dead_code))]
+impl VezDeInstalar {
+    pub fn tomar() -> Option<Self> {
+        (!INSTALANDO.swap(true, Ordering::SeqCst)).then_some(Self(()))
+    }
+}
+
+impl Drop for VezDeInstalar {
+    fn drop(&mut self) {
+        INSTALANDO.store(false, Ordering::SeqCst);
+    }
+}
+
 /// `semverParse` fiel (`updater-core.cjs:42-45`): só `X.Y.Z` (com `v` opcional)
 /// com três componentes numéricos ASCII; prerelease, build, sufixo ou forma
 /// incompleta não parseiam. Componente acima de `u64` é recusado (fail-closed).
@@ -261,6 +280,14 @@ mod testes {
         let decisao = decidir_aplicacao_com_trava(idioma, instalada, alvo, ocupado, confirmar, &TravaDialogo::nova())?;
         if matches!(&decisao, DecisaoAplicacao::Aplicar { .. }) { download.baixar(4096); }
         Ok(decisao)
+    }
+
+    #[test]
+    fn uma_instalacao_por_vez() {
+        let vez = VezDeInstalar::tomar().expect("livre");
+        assert!(VezDeInstalar::tomar().is_none());
+        drop(vez);
+        assert!(VezDeInstalar::tomar().is_some());
     }
 
     #[test]
