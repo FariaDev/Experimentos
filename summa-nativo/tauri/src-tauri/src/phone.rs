@@ -3,6 +3,8 @@
 //! `desk/phone-host.cjs` + `src/generated/phonedrop.core.js` da 1.5.3:
 //! servidor HTTP na rede local que serve a página do QR code e recebe as
 //! fotos, com token por sessão, tetos da Bend e desligamento por ociosidade.
+//! Diferente da 1.5.3, a recepção segue ligada com a janela do QR fechada; quem
+//! desliga é a pessoa, 2 horas sem uso, a troca de rede ou o fim do app.
 //!
 //! Contratos (fiel × porte): `desk/phone-host.cjs:139-146` é o snapshot
 //! (`{state,count,seen,url,address,candidates,qr}`) que o renderer lê;
@@ -30,15 +32,27 @@ use tauri::{AppHandle, Emitter};
 /// Tetos da Bend (`phonedrop.core.js:95-106`): por foto, por sessão e a
 /// ociosidade que desliga a recepção.
 const MAX_FOTO_BYTES: usize = 15_728_640; // 15 MiB
-const MAX_FOTOS: u32 = 12;
-const MAX_SESSAO_BYTES: u64 = 104_857_600; // 100 MiB
-const IDLE_MS: u64 = 600_000; // 10 minutos
+const MAX_FOTOS: u32 = 200;
+const MAX_SESSAO_BYTES: u64 = 1_073_741_824; // 1 GiB
+const IDLE_MS: u64 = 7_200_000; // 2 horas: a recepção segue com a janela do QR fechada
+/// De quanto em quanto tempo se confere se o endereço da recepção ainda é
+/// deste computador, e por quanto tempo ele pode sumir (o Wi-Fi cai e volta).
+const VIGIA_REDE: VigiaRede = VigiaRede {
+    intervalo: Duration::from_secs(5),
+    tolerancia: Duration::from_secs(60),
+};
 const TIMEOUT_CABECALHO: Duration = Duration::from_secs(15);
 /// Conexões ao mesmo tempo; um celular usa duas ou três.
 const MAX_CONEXOES: usize = 24;
 const TIMEOUT_CORPO: Duration = Duration::from_secs(120);
 const TETO_CABECALHOS: usize = 65_536;
 const TETO_CORPO_DESCARTE: u64 = 4 * MAX_FOTO_BYTES as u64;
+
+#[derive(Debug, Clone, Copy)]
+struct VigiaRede {
+    intervalo: Duration,
+    tolerancia: Duration,
+}
 
 /// Estado da recepção (`Flow` da Bend, `phonedrop.core.js:107-129`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -195,8 +209,9 @@ pub struct PhoneEstado {
     emitir: Arc<dyn Fn(&str, Value) + Send + Sync>,
     logar: Arc<dyn Fn(&str, &str, &str) + Send + Sync>,
     idle_ms: u64,
+    vigia_rede: VigiaRede,
     token_fixo: Option<String>,
-    candidatos_fixos: Option<Vec<rede::CandidatoPhone>>,
+    candidatos_fixos: Mutex<Option<Vec<rede::CandidatoPhone>>>,
 }
 
 impl PhoneEstado {
@@ -246,8 +261,9 @@ impl PhoneEstado {
             emitir,
             logar: Arc::new(|_, _, _| {}),
             idle_ms,
+            vigia_rede: VIGIA_REDE,
             token_fixo,
-            candidatos_fixos,
+            candidatos_fixos: Mutex::new(candidatos_fixos),
         }
     }
 
@@ -370,7 +386,7 @@ impl PhoneEstado {
     }
 
     fn candidatos_da_rede(&self) -> Vec<rede::CandidatoPhone> {
-        if let Some(fixos) = &self.candidatos_fixos {
+        if let Some(fixos) = self.candidatos_fixos.lock().expect("redes fixas").as_ref() {
             return fixos.clone();
         }
         if let Some(forcado) = candidato_forcado_da_prova_phone() {
@@ -413,8 +429,19 @@ impl PhoneEstado {
             }
         });
         let vigilante = self.clone();
+        let mut conferida = Instant::now();
+        let mut sumiu_em: Option<Instant> = None;
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(200));
+            if conferida.elapsed() >= vigilante.vigia_rede.intervalo {
+                conferida = Instant::now();
+                if vigilante.endereco_ainda_existe() {
+                    sumiu_em = None;
+                } else if sumiu_em.get_or_insert(conferida).elapsed() >= vigilante.vigia_rede.tolerancia {
+                    vigilante.perder_rede(geracao);
+                    return;
+                }
+            }
             let ocioso = {
                 let interno = vigilante.interno.lock().expect("lock do phone");
                 if !interno.rodando || interno.geracao != geracao {
@@ -427,6 +454,27 @@ impl PhoneEstado {
                 return;
             }
         });
+    }
+
+    /// O endereço em que a recepção escuta ainda é de uma rede deste computador?
+    fn endereco_ainda_existe(&self) -> bool {
+        let endereco = self.interno.lock().expect("lock do phone").address.clone();
+        self.candidatos_da_rede().iter().any(|c| c.address == endereco)
+    }
+
+    /// Trocou de rede: ninguém mais chega ao endereço do QR. Desliga e avisa,
+    /// para o indicador não dizer "ligado" sobre um servidor inalcançável.
+    fn perder_rede(&self, geracao: u64) {
+        {
+            let mut interno = self.interno.lock().expect("lock do phone");
+            if !interno.rodando || interno.geracao != geracao {
+                return;
+            }
+            interno.fechar_servidor();
+            interno.flow = Fluxo::Off;
+        }
+        (self.logar)("phone", "info", "o endereço da recepção saiu do ar: a rede mudou");
+        self.passo(EventoFluxo::Falha);
     }
 
     fn tocar_idle(&self) {
@@ -1221,23 +1269,23 @@ mod test_integracao_http {
     }
 
     #[test]
-    fn sessao_cheia_recusa_a_decima_terceira() {
+    fn sessao_cheia_recusa_a_seguinte() {
         let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
         let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
         let porta = porta_do_status(&ligado);
         let caminho = format!("/{TOKEN_TESTE}/photo");
         let foto = jpeg_sintetico();
-        for i in 0..12 {
+        for i in 0..super::MAX_FOTOS {
             let (status, _, _) = post_foto(porta, &caminho, &foto, Some(&format!("foto-num-{i:02}")));
             assert_eq!(status, 201, "foto {i}");
         }
-        let (status, _, corpo) = post_foto(porta, &caminho, &foto, Some("foto-num-13"));
+        let (status, _, corpo) = post_foto(porta, &caminho, &foto, Some("foto-num-extra"));
         assert_eq!(status, 413);
         assert_eq!(
             serde_json::from_slice::<Value>(&corpo).unwrap(),
             json!({ "ok": false, "reason": "full" })
         );
-        assert_eq!(estado.status()["count"], 12);
+        assert_eq!(estado.status()["count"], super::MAX_FOTOS);
     }
 
     #[test]
@@ -1251,6 +1299,47 @@ mod test_integracao_http {
         assert_eq!((falhou["state"].as_str(), falhou["url"].as_str()), (Some("error"), Some("")));
         let voltou = estado.start("192.168.77.7", None, None, None);
         assert_eq!((voltou["state"].as_str(), voltou["address"].as_str()), (Some("waiting"), Some("127.0.0.1")));
+        estado.stop(false);
+    }
+
+    #[test]
+    fn rede_que_muda_desliga_e_a_que_pisca_nao() {
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> = Arc::new(|_, _| {});
+        let rede = |address: &str| vec![rede::CandidatoPhone { name: "en0".to_string(), address: address.to_string() }];
+        let mut estado = PhoneEstado::montar(emitir, 600_000, None, Some(rede("127.0.0.1")));
+        estado.vigia_rede = super::VigiaRede { intervalo: Duration::from_millis(1), tolerancia: Duration::from_millis(900) };
+        let estado = Arc::new(estado);
+        assert_eq!(estado.start("", None, None, None)["state"], "waiting");
+        *estado.candidatos_fixos.lock().unwrap() = Some(rede("192.168.0.9"));
+        std::thread::sleep(Duration::from_millis(400));
+        *estado.candidatos_fixos.lock().unwrap() = Some(rede("127.0.0.1"));
+        std::thread::sleep(Duration::from_millis(1200));
+        assert_eq!(estado.status()["state"], "waiting", "o Wi-Fi que cai e volta não desliga");
+        *estado.candidatos_fixos.lock().unwrap() = Some(rede("192.168.0.9"));
+        std::thread::sleep(Duration::from_millis(2000));
+        let caiu = estado.status();
+        assert_eq!((caiu["state"].as_str(), caiu["url"].as_str()), (Some("error"), Some("")));
+    }
+
+    /// Sobe o servidor de verdade para abrir a página num navegador:
+    /// `SUMMA_PHONE_PAGINA=<segundos> cargo test --lib pagina_no_navegador -- --ignored --nocapture`.
+    /// Cada foto que chega vai para `foto-N` em `SUMMA_PHONE_FOTOS`.
+    #[test]
+    #[ignore = "abre a página para ver no navegador"]
+    fn pagina_no_navegador() {
+        let segundos = std::env::var("SUMMA_PHONE_PAGINA").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+        let pasta = std::env::var("SUMMA_PHONE_FOTOS").ok();
+        let (estado, eventos) = estado_de_teste(600_000, None);
+        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        println!("PAGINA {}", ligado["url"].as_str().unwrap());
+        for _ in 0..segundos {
+            std::thread::sleep(Duration::from_secs(1));
+            let Some(pasta) = &pasta else { continue };
+            for (n, evento) in eventos.lock().unwrap().iter().filter(|e| e.get("photo").is_some()).enumerate() {
+                let bytes: Vec<u8> = serde_json::from_value(evento["photo"]["bytes"].clone()).unwrap();
+                std::fs::write(format!("{pasta}/foto-{n}"), bytes).unwrap();
+            }
+        }
         estado.stop(false);
     }
 

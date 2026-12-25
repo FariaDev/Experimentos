@@ -44,6 +44,10 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 #side-sessions{flex:none;display:flex;flex-direction:column}
 .side-gap{flex:1;min-height:var(--space-5)}
 #update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 7px;border-radius:var(--r-round);background:var(--subject)}
+/* Foto do celular ligada: o ponto verde fica sobre o ícone, também só com ícones. */
+#phone-live .icon{overflow:visible}
+#phone-live.on::before{content:"";position:absolute;left:25px;top:8px;width:8px;height:8px;border-radius:var(--r-round);background:var(--success);box-shadow:0 0 0 2px var(--nav)}
+.phone-live-count{margin-left:auto;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 .side-foot{flex:none;display:flex;align-items:center;gap:var(--space-1)}
 .side-foot .side-row{width:auto;flex:1;min-width:0}
 

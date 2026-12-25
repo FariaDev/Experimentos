@@ -241,6 +241,14 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 #phone-network-field{display:flex;align-items:center;gap:var(--space-3);margin:var(--space-3) 0 0}
 #phone-network-field select{flex:1;min-width:0}
 #phone-hint p{margin:var(--space-3) 0 0}
+#phone-keep{margin:var(--space-3) 0 0}
+/* Parar e Reiniciar à esquerda; Fechar, o caminho de sempre, à direita. */
+#phone-pop #phone-renew{margin-right:auto}
+/* Servidor de pé: ponto verde no clipe e no item do menu. */
+.composer-actions #attach{position:relative}
+.composer-actions #attach.phone-on::after,.attach-pop #phone-photo.phone-on::after{content:"";width:8px;height:8px;border-radius:var(--r-round);background:var(--success)}
+.composer-actions #attach.phone-on::after{position:absolute;top:5px;right:5px;box-shadow:0 0 0 2px var(--bg)}
+.attach-pop #phone-photo.phone-on::after{margin-left:auto}
 .composer-actions .label-short{display:none}
 /* Enviar (ou Parar, no mesmo lugar) fecha a fileira à direita. */
 .composer-actions #send,.composer-actions #stop:not([hidden]){margin-left:auto}

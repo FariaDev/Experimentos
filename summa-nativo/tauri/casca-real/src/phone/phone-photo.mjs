@@ -2,7 +2,7 @@
 import {$,S,toast} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
-import {addAttachments} from '../chat/chat-attachments.mjs';
+import {addAttachments,MAX_ATTACH} from '../chat/chat-attachments.mjs';
 import {closeTutorPops} from '../tutor/tutor-header.mjs';
 import {orientationSize,orientationMatrix} from './phone-orientation.mjs';
 import {createPhoneQueue} from './phone-queue.mjs';
@@ -10,16 +10,16 @@ import {createPhoneQueue} from './phone-queue.mjs';
 /* Foto do celular (#36), no renderer: o item do menu Anexar, o diálogo com o QR
    code e a entrada das fotos na bandeja de anexos.
 
-   O servidor só existe enquanto o diálogo está aberto: abrir chama `phoneStart`;
-   fechar (Esc, Fechar, recolher a coluna, trocar de conversa) chama `phoneStop`.
-   As fotos que chegam vão para a bandeja, várias por vez, e o diálogo diz
-   quantas.
+   Abrir o diálogo liga o servidor (`phoneStart`) e fechar não o desliga: as
+   fotos seguem chegando. Quem desliga é o Parar, 2 horas sem uso, a troca de
+   rede ou o fim do app. Enquanto está de pé, a linha `#phone-live` da lateral e
+   o ponto no clipe dizem, e a linha reabre o diálogo.
 
    Cada foto chega sem EXIF e com a rotação à parte (`phone-host.cjs`); aqui ela
    é desenhada já em pé, reduzida ao lado máximo da bandeja e entregue a
-   `addAttachments`, que comprime, persiste por conversa e nunca envia. Durante
-   a resposta do tutor o Anexar fica travado; as fotos que chegam esperam o fim
-   da resposta e entram depois, na ordem. */
+   `addAttachments`, que comprime, persiste por conversa e nunca envia. Ela entra
+   na conversa que está aberta quando chega. Com a bandeja cheia ela espera lugar
+   nessa mesma conversa (o celular já disse "enviada"), sem ir para outra. */
 
 const MAX_EDGE=1568; // o mesmo lado máximo da bandeja (`chat-attachments.mjs`)
 const ISOLATION_MS=30000;
@@ -57,6 +57,8 @@ function paintQr(qr){
 
 /* ---------- estado ---------- */
 
+const isLive=(status=phone.status)=>status?.state==='waiting'||status?.state==='received';
+
 function stateText(status){
  if(phone.starting||!status)return t('phone.state.starting');
  if(status.state==='received')return t('phone.state.received',{count:status.count});
@@ -79,7 +81,7 @@ function paintNetworks(status){
 }
 
 function paint(){
- const status=phone.status,live=status?.state==='waiting'||status?.state==='received';
+ const status=phone.status,live=isLive(status);
  $('#phone-state').textContent=stateText(status);
  paintQr(live?status.qr:null);
  $('#phone-qr').hidden=!live;
@@ -88,6 +90,24 @@ function paint(){
  paintNetworks(status);
  $('#phone-restart').hidden=live||phone.starting;
  $('#phone-hint').hidden=!(live&&!status.seen&&status.isolated);
+ for(const id of ['#phone-keep','#phone-stop','#phone-renew'])$(id).hidden=!live;
+ paintLive(live);
+}
+
+/* O aviso de que o servidor está de pé: a linha da lateral e o ponto no clipe. */
+function paintLive(live){
+ const waiting=held.size(),heldText=waiting?t('phone.held',{count:waiting}):'';
+ $('#phone-held').textContent=heldText;$('#phone-held').hidden=!waiting;
+ const row=$('#phone-live'),label=document.createElement('span'),count=document.createElement('span');
+ row.hidden=!live&&!waiting;
+ label.textContent=t(live?'phone.live':'phone.button');
+ count.className='phone-live-count';count.textContent=waiting?String(waiting):'';
+ row.innerHTML=icon('phone');row.append(label,count);
+ row.classList.toggle('on',live);
+ const title=[live?t('phone.liveTitle'):'',heldText].filter(Boolean).join(' ');
+ row.title=title;row.setAttribute('aria-label',`${label.textContent}. ${title}`);
+ $('#attach').classList.toggle('phone-on',live);
+ $('#phone-photo').classList.toggle('phone-on',live);
 }
 
 /* Sem nenhum celular em 30 s, a rede pode estar isolando os aparelhos (eduroam). */
@@ -112,14 +132,15 @@ function stop(){
 
 /* ---------- diálogo ---------- */
 
+/** Abre o diálogo; o servidor que já está de pé segue com o mesmo código. */
 export function openPhonePop(){
  if(isOpen())return;
  closeTutorPops();
  dialog().showModal();
- start('');
+ if(isLive()||phone.starting)paint();else start('');
 }
 
-/** Fecha o diálogo; o servidor desliga no `close`. */
+/** Fecha o diálogo; o servidor segue ligado. */
 export function closePhonePop(){
  if(isOpen())dialog().close();
 }
@@ -148,26 +169,46 @@ async function uprightFile(photo){
  }finally{bitmap.close?.();}
 }
 
-async function attachPhoto(photo){
- /* A foto é da conversa em que chegou: trocar no meio não a leva para a outra. */
- const gen=S.attachGen;let file;
- try{file=await uprightFile(photo);}catch{toast(t('phone.unreadable'));return;}
- if(gen!==S.attachGen)return;
+const hasRoom=()=>S.attachments.length<MAX_ATTACH;
+
+/** @returns {Promise<boolean>} `false` devolve a foto à fila: a conversa mudou no meio ou a bandeja encheu */
+async function attachPhoto(entry){
+ if(!entry.file){
+  try{entry.file=await uprightFile(entry.photo);entry.photo=null;}catch{toast(t('phone.unreadable'));return true;}
+ }
+ if(!canAttach(entry))return false;
+ const gen=S.attachGen,added=await addAttachments([entry.file]);
  /* Com o diálogo aberto o toast ficaria atrás dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
- if(await addAttachments([file])&&!isOpen())toast(t('phone.attached'));
+ if(added&&!isOpen())toast(t('phone.attached'));
+ return added>0||(gen===S.attachGen&&hasRoom());
 }
 
-/* Uma foto de cada vez, na ordem de chegada; durante a resposta do tutor elas esperam. */
-const held=createPhoneQueue({run:attachPhoto,canRun:()=>!S.busy});
+const settled=()=>!S.switching&&!S.trayMoving;
+/* No meio de uma troca a foto ainda não tem conversa: fica com a que abrir. */
+function canAttach(entry){
+ if(!settled())return false;
+ entry.session??=S.currentSession;
+ return entry.session===S.currentSession&&hasRoom();
+}
+/* Uma foto de cada vez, na ordem de chegada. */
+const held=createPhoneQueue({run:attachPhoto,canRun:canAttach,changed:()=>paintLive(isLive())});
 
 function onPhoneEvent(event){
  if(event?.status){
   const isolated=!!phone.status?.isolated&&!event.status.seen;
+  const was=isLive();
   phone.status={...event.status,isolated};
+  if(was&&!isLive()&&!isOpen()&&!phone.starting){
+   if(event.status.state==='error')toast(t('phone.lost'));
+   else if(event.status.state==='expired')toast(t('phone.expiredToast'));
+  }
   if(event.status.seen)clearTimeout(phone.isolation);
   paint();
  }
- if(event?.photo)held.push(event.photo);
+ if(event?.photo){
+  if(!hasRoom()&&!isOpen())toast(t('phone.heldToast',{max:MAX_ATTACH}));
+  held.push({photo:event.photo,file:null,session:settled()?S.currentSession:null});
+ }
 }
 
 /* ---------- ligação ---------- */
@@ -185,11 +226,13 @@ export function initPhonePhoto(languageEvent){
  paintLabels();
  window.addEventListener(languageEvent,paintLabels);
  $('#phone-photo').onclick=openPhonePop;
+ $('#phone-live').onclick=openPhonePop;
  $('#phone-close').onclick=closePhonePop;
- dialog().addEventListener('close',()=>{stop();$('#prompt')?.focus();});
+ $('#phone-stop').onclick=stop;
+ $('#phone-renew').onclick=()=>start(phone.status?.address||'');
+ dialog().addEventListener('close',()=>$('#prompt')?.focus());
  $('#phone-restart').onclick=()=>start($('#phone-network').value);
  $('#phone-network').onchange=()=>start($('#phone-network').value);
  window.desk.onPhoneEvent(onPhoneEvent);
- window.addEventListener('desk-busy',()=>held.release());
- window.addEventListener('desk-conversation-changed',()=>{held.clear();closePhonePop();});
+ window.addEventListener('desk-tray-changed',()=>held.release());
 }

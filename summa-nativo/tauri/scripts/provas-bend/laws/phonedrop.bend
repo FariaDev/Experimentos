@@ -10,7 +10,7 @@ import ../phonedrop.bend as P
 #   2. porta: servidor parado, token errado ou caminho desconhecido dão o mesmo
 #      "fechado" (404); só a página e o envio abrem;
 #   3. foto: só JPEG, PNG e WebP, nunca vazia; teto por arquivo (15 MB) e por
-#      sessão (12 fotos, 100 MB); servidor parado no meio do envio é 404.
+#      sessão (200 fotos, 1 GB); servidor parado no meio do envio é 404.
 #
 # O que o enunciado NÃO prova: comparar o token em tempo constante, reconhecer
 # a imagem pelos primeiros bytes, contar os bytes do corpo, ler o relógio,
@@ -126,17 +126,17 @@ law phone_foto_no_teto_aceita:
 law phone_foto_um_byte_acima_recusa:
   {P.photo(True{}, P.KindJpeg{}, 15728641, 0, 0) == P.PhotoTooLarge{} : P.Verdict}
 
-law phone_sessao_decima_segunda_aceita:
-  {P.photo(True{}, P.KindPng{}, 5000, 11, 0) == P.PhotoAccept{} : P.Verdict}
+law phone_sessao_ultima_vaga_aceita:
+  {P.photo(True{}, P.KindPng{}, 5000, 199, 0) == P.PhotoAccept{} : P.Verdict}
 
-law phone_sessao_decima_terceira_recusa:
-  {P.photo(True{}, P.KindPng{}, 5000, 12, 0) == P.PhotoFull{} : P.Verdict}
+law phone_sessao_cheia_recusa:
+  {P.photo(True{}, P.KindPng{}, 5000, 200, 0) == P.PhotoFull{} : P.Verdict}
 
 law phone_sessao_bytes_no_teto_aceita:
-  {P.photo(True{}, P.KindJpeg{}, 5000, 3, 104852600) == P.PhotoAccept{} : P.Verdict}
+  {P.photo(True{}, P.KindJpeg{}, 5000, 3, 1073736824) == P.PhotoAccept{} : P.Verdict}
 
 law phone_sessao_bytes_acima_recusa:
-  {P.photo(True{}, P.KindJpeg{}, 5001, 3, 104852600) == P.PhotoFull{} : P.Verdict}
+  {P.photo(True{}, P.KindJpeg{}, 5001, 3, 1073736824) == P.PhotoFull{} : P.Verdict}
 
 # ---------- limites e status ----------
 
@@ -144,13 +144,13 @@ law phone_teto_por_foto_15mb:
   {P.maxFileBytes() == 15728640 : U32}
 
 law phone_teto_de_fotos_por_sessao:
-  {P.maxSessionPhotos() == 12 : U32}
+  {P.maxSessionPhotos() == 200 : U32}
 
 law phone_teto_de_bytes_por_sessao:
-  {P.maxSessionBytes() == 104857600 : U32}
+  {P.maxSessionBytes() == 1073741824 : U32}
 
-law phone_desliga_com_10_minutos:
-  {P.idleMs() == 600000 : U32}
+law phone_desliga_com_2_horas:
+  {P.idleMs() == 7200000 : U32}
 
 law phone_status_aceita_201:
   {P.verdictStatus(P.PhotoAccept{}) == 201 : U32}

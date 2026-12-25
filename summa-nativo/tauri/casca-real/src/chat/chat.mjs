@@ -34,7 +34,7 @@ import {freeLimitMessageKey,showFreeLimitNote} from '../study/free-limit-notice.
    `markup` é reexportado pela compatibilidade dos imports antigos. */
 export {markup,markupInline};
 /* Os importadores antigos (main, pdf, queue, state, ggb, testes) seguem pelo chat. */
-export {MAX_ATTACH,MAX_ATTACH_BYTES,persistTray,addAttachments,resetAttachments,restoreAttachments} from './chat-attachments.mjs';
+export {MAX_ATTACH,MAX_ATTACH_BYTES,persistTray,addAttachments,resetAttachments,restoreAttachments,holdTray} from './chat-attachments.mjs';
 export {tutorNotebooksSnapshot,queuedNotebooks} from '../tutor/tutor-notebooks.mjs';
 export {hideQuoteButton,insertMainDraft} from './chat-quote.mjs';
 import {createShownHistory} from '../history/history-shown.mjs';

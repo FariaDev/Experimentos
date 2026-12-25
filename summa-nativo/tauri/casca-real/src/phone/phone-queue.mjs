@@ -11,19 +11,19 @@
  * @typedef {Record<string, any>} PhoneQueue
  * @property {(item: T) => Promise<void>} push guarda e entrega (se um laço já roda, ele leva o item e esta promessa resolve logo)
  * @property {() => Promise<void>} release retoma depois que `canRun` voltou a valer
- * @property {() => void} clear esquece as que esperam
  * @property {() => number} size quantas esperam
  */
 
 /**
- * Cria a fila. `run` entrega um item; `canRun` diz se pode entregar agora
- * (durante a resposta do tutor, não pode: os itens esperam o `release`).
+ * Cria a fila. `run` entrega um item (`false` = não entrou, volta ao começo da
+ * fila); `canRun` diz se aquele item pode entrar agora (com a bandeja cheia, ou de
+ * outra conversa, não: ele espera o `release` sem segurar os de trás); `changed` avisa que mudou o número dos que esperam.
  * @template T
- * @param {{run: (item: T) => Promise<void>, canRun?: () => boolean}} options
+ * @param {{run: (item: T) => Promise<boolean | void>, canRun?: (item: T) => boolean, changed?: () => void}} options
  * @returns {PhoneQueue<T>}
- * @example const queue=createPhoneQueue({run:attachPhoto,canRun:()=>!S.busy});queue.push(photo);
+ * @example const queue=createPhoneQueue({run:attachPhoto,canRun:hasRoom});queue.push(photo);
  */
-export function createPhoneQueue({run, canRun = () => true}) {
+export function createPhoneQueue({run, canRun = () => true, changed = () => {}}) {
   /** @type {T[]} */
   const held = [];
   /* Liga e desliga no mesmo tique da checagem: um item que chega durante o
@@ -34,14 +34,15 @@ export function createPhoneQueue({run, canRun = () => true}) {
     if (running) return;
     running = true;
     try {
-      while (held.length && canRun()) await run(/** @type {T} */ (held.shift()));
-    } finally { running = false; }
+      for (let item; (item = held.find((one) => canRun(one))) !== undefined;) {
+        if (await run(item) !== false) held.splice(held.indexOf(item), 1);
+      }
+    } finally { running = false; changed(); }
   }
 
   return {
     push(item) { held.push(item); return release(); },
     release,
-    clear() { held.length = 0; },
     size: () => held.length,
   };
 }

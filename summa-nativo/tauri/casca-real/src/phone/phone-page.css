@@ -72,3 +72,42 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 /* ---------- rodapé ---------- */
 .privacy{display:flex;align-items:flex-start;gap:10px;margin:auto 0 0;font-size:14px;line-height:1.4}
 .privacy .icon{width:16px;height:16px;margin-top:1px}
+
+/* ---------- revisão da foto: enviar, cortar e digitalizar ---------- */
+.review{display:none}
+.phone-main[data-review=on]{height:100vh;height:100dvh;min-height:0;padding:14px 20px 18px}
+.phone-main[data-review=on]>:not(.review){display:none!important}
+.phone-main[data-review=on] .review{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.review.busy{cursor:progress}
+.review button:disabled{opacity:.55}
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.review-head h2{margin:0;font-size:20px;line-height:1.2;font-weight:600;color:var(--fg-strong);outline:none}
+.link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--fg);font:inherit;font-size:16px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* A foto cabe inteira no espaço que sobra; a folga em volta deixa pegar o canto na borda. */
+.review-room{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
+#review-stage{position:relative;display:flex}
+#review-view{display:block;width:auto;height:auto;max-width:100%;max-height:60vh;max-width:100cqw;max-height:100cqh;border-radius:4px}
+.review[data-mode=corners] #review-view{max-width:calc(100cqw - 20px);max-height:calc(100cqh - 28px)}
+.review[data-mode=corners] #review-stage{touch-action:none;-webkit-user-select:none;user-select:none}
+#review-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#review-frame path{fill:rgb(0 0 0/.45);stroke:var(--brand);stroke-width:2;vector-effect:non-scaling-stroke}
+.corner{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;pointer-events:none}
+.corner::before{content:"";position:absolute;inset:11px;border:3px solid var(--brand);border-radius:var(--r-round);background:rgb(255 255 255/.85)}
+.corner:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:var(--r-round)}
+#review-loupe{display:none;position:absolute;top:8px;left:8px;width:116px;height:116px;border:3px solid var(--card);border-radius:var(--r-round);pointer-events:none}
+#review-loupe.right{left:auto;right:8px}
+.dragging #review-loupe{display:block}
+#review-hint{min-height:1.45em;text-align:center;font-size:15px}
+.review:not([data-mode=corners]) :is(#review-frame,.corner,#review-hint,#review-back,#review-done,#review-whole){display:none}
+.review[data-mode=corners] :is(#review-scan,#review-send,#review-drop){display:none}
+.review:not([data-mode=result]) :is(.clean,#review-original){display:none}
+.review [hidden]{display:none}
+.review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.review-actions .btn{min-height:56px;padding:0 10px;font-size:16px;line-height:1.2;font-family:inherit}
+.review-links{display:flex;justify-content:center;min-height:44px}
+.clean{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px}
+.clean input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:32px;margin:0;border:1px solid var(--line);border-radius:16px;background:var(--layer);cursor:pointer}
+.clean input::before{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:var(--r-round);background:var(--muted);transition:transform var(--t-fast) var(--ease-out)}
+.clean input:checked{border-color:var(--accent);background:var(--accent)}
+.clean input:checked::before{background:var(--on-accent);transform:translateX(20px)}
+.clean input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
