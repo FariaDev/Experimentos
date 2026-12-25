@@ -58,17 +58,36 @@ pub(crate) fn detectar(dir: &Path) -> Option<PathBuf> {
     let config = arquivo_config(dir);
     let home = std::env::home_dir().unwrap_or_default();
     let runtime = raiz_runtime(dir, &config);
-    candidatos(
-        &std::env::var_os("LEARNING_DESK_OPENCODE").unwrap_or_default(),
-        OsStr::new(config["opencodePath"].as_str().unwrap_or_default()),
-        &runtime, &home, cfg!(windows),
-    ).into_iter().find(|p| p.is_file()).or_else(buscar_na_plataforma).or_else(|| {
+    let sobrescrito = std::env::var_os("LEARNING_DESK_OPENCODE").unwrap_or_default();
+    let configurado = OsStr::new(config["opencodePath"].as_str().unwrap_or_default());
+    let escolhidos: Vec<_> = [&*sobrescrito, configurado].into_iter().filter_map(|p| caminho_absoluto(p, &home)).collect();
+    let achado = candidatos(&sobrescrito, configurado, &runtime, &home, cfg!(windows))
+        .into_iter().find(|p| p.is_file()).or_else(buscar_na_plataforma);
+    /* O que a pessoa escolheu vale sempre; um OpenCode velho demais do sistema
+       não esconde o que a 1.5.3 baixou. */
+    if achado.as_ref().is_some_and(|p| escolhidos.contains(p)) { return achado; }
+    let da_153 = || {
         /* Pasta de teste não olha a instalação da pessoa. */
         if std::env::var_os("SUMMA_NATIVO_CASCA_DIR").is_some_and(|v| !v.is_empty()) { return None; }
         let mesa = crate::dir_legado_de(std::env::var("HOME").ok(), std::env::var("APPDATA").ok(),
             std::env::var("XDG_CONFIG_HOME").ok(), std::env::consts::OS);
         baixado_pela_153(&crate::migracao::runtime_da_mesa(Path::new(&mesa)))
-    })
+    };
+    match (achado, da_153()) {
+        (Some(p), Some(outro)) => Some(if velho_demais(&p) { outro } else { p }),
+        (achado, outro) => achado.or(outro),
+    }
+}
+
+/// `versao_antiga` abre o programa; a resposta vale enquanto o arquivo não mudar.
+fn velho_demais(binario: &Path) -> bool {
+    type Vistos = std::collections::HashMap<(PathBuf, Option<std::time::SystemTime>), bool>;
+    static VISTOS: std::sync::Mutex<Option<Vistos>> = std::sync::Mutex::new(None);
+    let chave = (binario.to_path_buf(), std::fs::metadata(binario).and_then(|m| m.modified()).ok());
+    if let Some(&velho) = VISTOS.lock().unwrap().as_ref().and_then(|v| v.get(&chave)) { return velho; }
+    let velho = versao_antiga(binario).is_some();
+    VISTOS.lock().unwrap().get_or_insert_default().insert(chave, velho);
+    velho
 }
 
 /// O OpenCode que a Summa 1.5.3 baixou para dentro da pasta dela. A migração não
@@ -79,7 +98,11 @@ fn baixado_pela_153(runtime: &Path) -> Option<PathBuf> {
         .filter_map(|pasta| {
             let versao: Vec<u32> = pasta.file_name().to_str()?.split('.').map(str::parse).collect::<Result<_, _>>().ok()?;
             let binario = pasta.path().join("bin").join(nome);
-            binario.is_file().then_some((versao, binario))
+            #[cfg(unix)]
+            let serve = executavel(&binario);
+            #[cfg(windows)]
+            let serve = binario.is_file();
+            serve.then_some((versao, binario))
         })
         .max().map(|(_, binario)| binario)
 }
@@ -487,6 +510,11 @@ mod testes {
             let bin = dir.path().join("opencode").join(versao).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
             std::fs::write(bin.join(nome), b"").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(bin.join(nome), std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
         }
         std::fs::create_dir_all(dir.path().join("opencode/3.0.0/bin")).unwrap();
         assert_eq!(baixado_pela_153(dir.path()), Some(dir.path().join("opencode").join("2.10.0").join("bin").join(nome)));

@@ -88,3 +88,8 @@ test('o Caderno sai pela janela de salvar do app, e cancelar não é erro', asyn
     assert.deepEqual(await desk.reviewExport({name: 'C, Anki.txt', text: 'x'}), {saved: false});
   } finally { await encerrar(); }
 });
+
+test('a etiqueta é o tipo do último Errei, como na vista Erros', () => {
+  const [linha] = linhas([{id: 'a', question: 'q', errorKind: 'none', history: [{result: 'errei', kind: 'method'}], ref}]);
+  assert.match(linha[3], /Método/);
+});

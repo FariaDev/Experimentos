@@ -92,6 +92,8 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  let editing = false, saving = false, caret = 0;
  /** @type {HTMLTextAreaElement|null} */
  let editor = null;
+ /** Texto que não deu para gravar, por matéria e nota. @type {Map<string, string>} */
+ const kept = new Map();
  const dirty = () => editing && !!editor && editor.value !== documentNote?.content;
  const leaveEdit = () => !dirty() || window.confirm(t('notebook.discardEdit'));
  search.type = 'search';
@@ -115,8 +117,11 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  search.addEventListener('input', paintRows);
  window.addEventListener(LANGUAGE_EVENT, () => { paintTabs(); paintRows(); paintReader(); });
  window.addEventListener('desk-workspace', () => {
-  if (active && openedCourse !== course()) open();
+  if (openedCourse === course()) return;
+  void keepEdit();
+  if (active) open();
  });
+ api.onSaveFlush?.(keepEdit);
 
  const shownView = () => (notes ? 'notes' : all ? 'all' : errors ? 'errors' : 'review');
 
@@ -268,6 +273,22 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   finally { saving = false; }
  }
 
+ /** Trocar de matéria ou fechar a janela grava a edição em curso, como o Esc.
+     Se a nota mudou fora, o texto fica guardado e volta quando ela for aberta. */
+ async function keepEdit() {
+  const note = documentNote, content = editor?.value ?? '';
+  if (saving || !note || !dirty()) return;
+  const request = {courseId:openedCourse, rel:note.rel}, key = `${openedCourse}\n${note.rel}`;
+  kept.set(key, content);
+  saving = true;
+  try {
+   const saved = await api.courseNotesWrite({...request, content, mtime:note.mtime, revision:note.revision});
+   kept.delete(key);
+   if (note === documentNote) documentNote = {...note, content, mtime:saved.mtime, revision:saved.revision};
+  } catch (reason) { report(reason); }
+  finally { saving = false; }
+ }
+
  function report(reason) { error(String(reason?.message || reason)); }
 
  async function select(rel, focus = false, reopening = false) {
@@ -295,7 +316,11 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
    const note = await api.courseNotesRead({courseId, rel});
    if (id !== reading || courseId !== course() || !active || !notes) return;
    documentNote = note;
+   const key = `${courseId}\n${rel}`, draft = kept.get(key);
+   kept.delete(key);
+   if (draft !== undefined && draft !== note.content) { caret = draft.length; editing = true; }
    paintReader();
+   if (editing && editor && draft !== undefined) { editor.value = draft; editor.dispatchEvent(new Event('input')); }
   } catch (reason) { if (id === reading && active && notes) report(reason); }
  }
 
@@ -344,6 +369,8 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   entries = [];
   if (!reopening) {
    selected = '';
+   editing = false;
+   editor = null;
    documentNote = null;
    paintReader();
   }

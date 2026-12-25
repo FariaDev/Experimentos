@@ -240,7 +240,7 @@ html.i18n-pending svg text{fill:transparent}
  input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],.palette-input,.material-search-input,#expression,.livros-arxiv input,.find-field input),
  select,textarea:not(#prompt,#sidechat-prompt,.livros-tutor-caixa textarea,.inline-in textarea,.notebook-note-editor,.queue-edit,.study-plan-text),
  .find-field,.livros-arxiv,.field-button,.review-ref-trigger,.op-select,
- .settings-body .set-btn,.op-provider>[data-action],.keys-kbd,.setup-choices button,.check-row,.plan-pill,
+ .settings-body .set-btn,.op-provider>[data-action],.keys-kbd,.setup-choices button,.check-row:not([aria-pressed=true]),.plan-pill,
  .review-actions button,.review-kind-next,.review-show-all,.review-kind-chip,.treino-tomorrow,.notebook-note-actions button,
  .figure-choices button[aria-checked=true],.set-pills button[aria-pressed=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
  .livros-exercicio-form button,.livros-exercicio-acoes button,.livros-quiz-opcoes button,.livros-quiz-foot button,.livros-resolver

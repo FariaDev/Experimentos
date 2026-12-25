@@ -3,6 +3,7 @@
    complemento (Arquivo > Importar). Só lê os itens: não grava no Caderno e não
    leva data de revisão. */
 import kindCore from './generated/errorkind.core.js';
+import {kindOf} from './erros-resumo.mjs';
 import {mathMatches} from './chat/stream-blocks.mjs';
 import {t, text as uiText} from './ui-text.mjs';
 
@@ -83,7 +84,7 @@ export function ankiItems(items) {
 export function ankiText(items, course) {
   const rows = items.map((item) => {
     const home = plain(fromBook(item.ref) && item.ref.name || course) || 'Summa';
-    const kind = kindCore.kindFromTag(String(item.errorKind || ''));
+    const kind = kindCore.kindFromTag(kindOf(item));
     const tags = [tag(home), kindCore.kindTag(kind) !== 'none' && tag(uiText(String(kindCore.kindLabel(kind))))];
     return [ankiField(item.question), backOf(item), `Summa::${home}`, tags.filter(Boolean).join(' '), `summa-${item.id}`].join('\t');
   });

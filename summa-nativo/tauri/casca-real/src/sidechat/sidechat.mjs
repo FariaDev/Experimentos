@@ -55,6 +55,8 @@ const state={id:'',engine:'',model:'',runId:'',scope:null,messages:[],cards:[],d
 let root=null,promptEl=null,msgsEl=null,activityEl=null,sendEl=null,stopEl=null,ctxPop=null,morePop=null;
 /* O cartão montado de cada fala: a lista só monta o que é novo ou mudou. */
 let messageCards=new WeakMap(),introEl=null;
+/** O aviso de sem internet no cartão da resposta em curso. @type {HTMLElement|null} */
+let retryNote=null;
 let paintTimer=0,liveText='',liveEl=null,sideScroll=null,attach=null;
 /* O aviso do limite do grátis no LATERAL (#144), com a troca de modelo da
    própria sessão lateral: o componente é o mesmo do tutor. */
@@ -525,11 +527,21 @@ function handleEvent(event){
   paintBusy();
   return;
  }
+ /* Sem internet o pedido continua tentando; só o aviso aparece, junto do "Pensando". */
+ if(type==='desk_retry'){
+  ensureLive();
+  retryNote??=h('p',{class:'muted',role:'status'});
+  retryNote.textContent=uiText(String(event.message||''));
+  liveEl.append(retryNote);
+  sideScroll?.scrollBottom(sideScroll?.isFollowing()??true);
+  return;
+ }
  if(type==='message_update'){
   const delta=event.assistantMessageEvent?.delta??event.delta??event.text??'';
   const kind=event.assistantMessageEvent?.type||event.deltaType||'text_delta';
   if(kind!=='text_delta'||!delta)return;
   liveText+=String(delta);
+  retryNote?.remove();retryNote=null;
   ensureLive();
   schedulePaint();
   return;
@@ -607,6 +619,7 @@ function handleEvent(event){
 }
 
 function finishTurn(event){
+ retryNote=null;
  const cancelled=event.cancelled===true;
  const failed=event.isError===true&&!cancelled;
  const uncertain=event.uncertain===true;

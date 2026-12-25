@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-a21Wr+zG4o9B91+4L22ILA0XG7U83l+S2q8cGkXklnQ=' 'wasm-unsafe-eval' 'sha256-a21Wr+zG4o9B91+4L22ILA0XG7U83l+S2q8cGkXklnQ=' 'sha256-a21Wr+zG4o9B91+4L22ILA0XG7U83l+S2q8cGkXklnQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-N0WzyCwtPHposYjoQIPdxsc0M2Y4AkSruNeLn2feQwo=' 'wasm-unsafe-eval' 'sha256-N0WzyCwtPHposYjoQIPdxsc0M2Y4AkSruNeLn2feQwo=' 'sha256-N0WzyCwtPHposYjoQIPdxsc0M2Y4AkSruNeLn2feQwo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -18229,7 +18229,8 @@ function criarMetodosEstudo(deps) {
       if ((registro.captures || []).length >= 4) throw new Error(MSG.examCapturesFull);
       const shot = await deps.capturarTela();
       const dataUrl = typeof shot === 'string' ? shot : shot?.dataUrl;
-      if (!dataUrl) throw new Error(MSG.examCaptureMissing);
+      /* Sem o Xournal++ aberto a captura explica o que falta. */
+      if (!dataUrl) throw new Error(shot?.message || MSG.examCaptureMissing);
       const captures = [...(registro.captures || []), dataUrl];
       registro = {...registro, captures};
       await gravarRodada(registro, chave);
@@ -21303,11 +21304,16 @@ function ateAbortarPdf(promise, signal, lateText) {
 }
 
 /** Anexa o PNG da página respeitando o teto de caracteres (fiel). */
-async function anexarImagemPdf(page, file, doc, renderPage, view, signal) {
+async function anexarImagemPdf(page, file, entry, renderPage, view, signal) {
   const copy = {...page};
   const lateText = `a imagem da página ${copy.page} não ficou pronta a tempo; peça só essa página`;
   try {
-    const image = await ateAbortarPdf(renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal, doc}), signal, lateText);
+    /* O desenho que passou do tempo ainda usa o documento: ele só pode ser
+       fechado quando o desenho largar. */
+    entry.pins += 1;
+    const drawing = Promise.resolve().then(() => renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal, doc: entry.doc}))
+      .finally(() => { entry.pins -= 1; });
+    const image = await ateAbortarPdf(drawing, signal, lateText);
     if (typeof image !== 'string' || !image) copy.imageError = 'a Mesa não devolveu a imagem';
     else if (image.length > MAX_IMAGE_CHARS_PDF) copy.imageError = `imagem com ${image.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`;
     else copy.image = image;
@@ -21413,7 +21419,7 @@ function desenharMarcasPdf(ctx, marcas, viewport, crop) {
 /**
  * Renderiza a página em PNG base64 com giro/recorte/ampliação/marcas
  * (porta de `pdf-render.html`, canvas da própria janela).
- * @param {{doc: any}} entrada @param {number} pageNumber @param {{girar?: number, recorte?: any, ampliar?: number, marcas?: any[]}} [opcoes]
+ * @param {{doc: any}} entrada @param {number} pageNumber @param {{girar?: number, recorte?: any, ampliar?: number, marcas?: any[], signal?: AbortSignal}} [opcoes] `signal` para o desenho no meio
  */
 async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
   const girar = Number(opcoes.girar) || 0;
@@ -21436,7 +21442,11 @@ async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const transform = crop ? [1, 0, 0, 1, -crop.x, -crop.y] : undefined;
-    await page.render({canvasContext: ctx, viewport, intent: 'display', ...(transform ? {transform} : {})}).promise;
+    opcoes.signal?.throwIfAborted();
+    const task = page.render({canvasContext: ctx, viewport, intent: 'display', ...(transform ? {transform} : {})});
+    const parar = () => task.cancel?.();
+    opcoes.signal?.addEventListener('abort', parar, {once: true});
+    try { await task.promise; } finally { opcoes.signal?.removeEventListener('abort', parar); }
     desenharMarcasPdf(ctx, marcas, viewport, crop);
     return pngAteTetoPdf(canvas);
   } finally {
@@ -21494,7 +21504,12 @@ function criarLeitorPaginasPdf(deps) {
 
   /** O pdf.js não destrói junto com o documento um worker que recebeu pronto. */
   function workerDoLeitorPdf(pdfjs) {
-    if (pdfjs.PDFWorker && (!worker || worker.destroyed)) worker = new pdfjs.PDFWorker({name: 'tutor-pdf'});
+    if (pdfjs.PDFWorker && (!worker || worker.destroyed)) {
+      const criado = new pdfjs.PDFWorker({name: 'tutor-pdf'});
+      worker = criado;
+      /* O que não subiu não serve para o próximo PDF. */
+      criado.promise?.catch(() => { if (worker === criado) worker = null; criado.destroy?.(); });
+    }
     return worker;
   }
 
@@ -21549,7 +21564,7 @@ function criarLeitorPaginasPdf(deps) {
     const inspected = await Promise.all(numbers.map((number) => paginaEmCachePdf(entry, number)));
     const wants = (page) => querImagemPdf(page, mode, typeof renderPage === 'function', view.visual);
     const {included, imageLimitHit} = paginasComImagemPdf(inspected, wants);
-    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, entry.doc, renderPage, view, signal) : page)));
+    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, entry, renderPage, view, signal) : page)));
     const lastPage = pages.length ? pages[pages.length - 1].page : range.first;
     return {
       file: nomeBasePdf(file), total, requested: {first: range.first, last: range.requestedLast},
@@ -30036,7 +30051,7 @@ function criarConversasLivro(deps) {
       engine: 'opencode', mensagens: [...conversa.antigas, ...comParadas(conversa, falas(lido.messages), lido.busy === true)],
       ocupado: lido.busy === true, incerto: lido.uncertain === true,
       modelo: lido.model || '', esforco: lido.effort || '',
-      erro: conversa.erro || (marca && frase(marca)),
+      erro: conversa.erro || (lido.busy && conversa.semRede) || (marca && frase(marca)),
       parcial: lido.busy ? conversa.parcial : '',
     };
   }
@@ -30120,11 +30135,15 @@ function criarConversasLivro(deps) {
     if (tipo === 'message_update') {
       if (evento.assistantMessageEvent?.type !== 'text_delta' || !conversa.lateral.tradutorOcupado()) return;
       conversa.parcial += evento.assistantMessageEvent.delta;
+      if (conversa.semRede) { conversa.semRede = ''; avisar(conversa); return; }
       if (conversa.ultimo && correntes.get(conversa.livro) === conversa) {
         deps.emitir(conversa.livro, {...conversa.ultimo, ocupado: true, parcial: conversa.parcial});
       }
       return;
     }
+    /* Sem internet o pedido continua tentando; só o aviso aparece. */
+    if (tipo === 'desk_retry') { conversa.semRede = frase(evento.message); avisar(conversa); return; }
+    if (tipo === 'agent_settled' || tipo === 'desk_error') conversa.semRede = '';
     if (tipo === 'message_start' || tipo === 'message_end' || tipo === 'agent_settled') conversa.parcial = '';
     if (tipo === 'agent_settled' && conversa.pediuParar) {
       conversa.parou = Date.now() - conversa.inicio;
@@ -47739,7 +47758,7 @@ function obterLeitorPdf12() {
       carregarPdfjs: carregarPdfjsExecutor,
       lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()})),
       statArquivo: (file) => statPdf12.get(file) || null,
-      renderPage: ({page, girar, recorte, ampliar, marcas}, {doc}) => renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas}),
+      renderPage: ({page, girar, recorte, ampliar, marcas}, {doc, signal}) => renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas, signal}),
       urlsPdfjs: urlsPdfjsExecutor(),
     });
   }

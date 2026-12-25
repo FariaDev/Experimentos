@@ -237,3 +237,40 @@ test('o tutor lê páginas com imagem abrindo o arquivo uma vez, num worker só'
   assert.deepEqual([conta.aberturas, conta.workers, conta.fechados], [3, 1, 1]);
   assert.ok(conta.usados.every((worker) => worker && worker === conta.usados[0]));
 });
+
+test('worker que não subiu não estraga o próximo PDF', async () => {
+  const {pdfjs, conta} = pdfjsContado();
+  let falhar = true;
+  const Bom = pdfjs.PDFWorker;
+  /** @type {any} */ (pdfjs).PDFWorker = class extends Bom {
+    constructor() { super(); this.ruim = falhar; this.promise = falhar ? Promise.reject(Error('não subiu')) : Promise.resolve(); }
+    destroy() { this.destroyed = true; }
+  };
+  const abrir = pdfjs.getDocument;
+  pdfjs.getDocument = (/** @type {any} */ pedido) => (pedido.worker.ruim ? {promise: Promise.reject(Error('não subiu')), destroy: async () => {}} : abrir(pedido));
+  const tutor = criarLeitorPaginasPdf({carregarPdfjs: async () => pdfjs, lerBytes: async () => new Uint8Array(1), statArquivo: () => ({mtimeMs: 1, size: 1})});
+  await assert.rejects(tutor.ler({file: '/m/a.pdf', first: 1}), /não subiu/);
+  falhar = false;
+  assert.equal((await tutor.ler({file: '/m/a.pdf', first: 1})).total, 20);
+  assert.equal(conta.workers, 2);
+});
+
+test('imagem que passou do tempo é cancelada, e o PDF só fecha depois que ela larga', async () => {
+  const {pdfjs, conta} = pdfjsContado();
+  /** @type {() => void} */
+  let largar = () => {};
+  let abortado = false;
+  const tutor = criarLeitorPaginasPdf({
+    carregarPdfjs: async () => pdfjs, lerBytes: async () => new Uint8Array(1), statArquivo: () => ({mtimeMs: 1, size: 1}), readBudgetMs: 20,
+    renderPage: ({file}, {signal}) => (file.endsWith('a.pdf') ? new Promise((ok) => { largar = () => ok('data:'); signal.addEventListener('abort', () => { abortado = true; }); }) : Promise.resolve('data:image/png;base64,eA==')),
+  });
+  const lido = await tutor.ler({file: '/m/a.pdf', first: 1, imagem: 'sim'});
+  assert.match(lido.pages[0].imageError, /a tempo/);
+  assert.equal(abortado, true);
+  for (const nome of ['b', 'c', 'd']) await tutor.ler({file: `/m/${nome}.pdf`, first: 1, imagem: 'sim'});
+  assert.equal(conta.fechados, 2, 'fechou o b e o c, não o a, que ainda desenha');
+  largar();
+  await new Promise((ok) => setTimeout(ok, 5));
+  await tutor.ler({file: '/m/e.pdf', first: 1, imagem: 'sim'});
+  assert.equal(conta.fechados, 3);
+});

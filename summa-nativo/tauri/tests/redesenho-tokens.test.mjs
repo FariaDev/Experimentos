@@ -91,7 +91,9 @@ test('com o mouse em cima, a cor da matéria clareia no claro: Conferir e botão
 });
 
 test('nenhum texto abaixo de 13px', () => {
-  for (const [, nome, px] of style.matchAll(/--(fs-[\w-]+):([\d.]+)px/g)) {
+  const tamanhos = [...style.matchAll(/--(fs-[\w-]+)\s*:\s*([\d.]+)px/g)];
+  assert.ok(tamanhos.length > 3);
+  for (const [, nome, px] of tamanhos) {
     assert.ok(Number(px) >= 13, `--${nome}: ${px}px`);
   }
 });

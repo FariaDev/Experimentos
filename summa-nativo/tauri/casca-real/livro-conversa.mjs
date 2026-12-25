@@ -122,7 +122,7 @@ export function criarConversasLivro(deps) {
       engine: 'opencode', mensagens: [...conversa.antigas, ...comParadas(conversa, falas(lido.messages), lido.busy === true)],
       ocupado: lido.busy === true, incerto: lido.uncertain === true,
       modelo: lido.model || '', esforco: lido.effort || '',
-      erro: conversa.erro || (marca && frase(marca)),
+      erro: conversa.erro || (lido.busy && conversa.semRede) || (marca && frase(marca)),
       parcial: lido.busy ? conversa.parcial : '',
     };
   }
@@ -206,11 +206,15 @@ export function criarConversasLivro(deps) {
     if (tipo === 'message_update') {
       if (evento.assistantMessageEvent?.type !== 'text_delta' || !conversa.lateral.tradutorOcupado()) return;
       conversa.parcial += evento.assistantMessageEvent.delta;
+      if (conversa.semRede) { conversa.semRede = ''; avisar(conversa); return; }
       if (conversa.ultimo && correntes.get(conversa.livro) === conversa) {
         deps.emitir(conversa.livro, {...conversa.ultimo, ocupado: true, parcial: conversa.parcial});
       }
       return;
     }
+    /* Sem internet o pedido continua tentando; só o aviso aparece. */
+    if (tipo === 'desk_retry') { conversa.semRede = frase(evento.message); avisar(conversa); return; }
+    if (tipo === 'agent_settled' || tipo === 'desk_error') conversa.semRede = '';
     if (tipo === 'message_start' || tipo === 'message_end' || tipo === 'agent_settled') conversa.parcial = '';
     if (tipo === 'agent_settled' && conversa.pediuParar) {
       conversa.parou = Date.now() - conversa.inicio;

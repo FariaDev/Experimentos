@@ -196,6 +196,10 @@ test('resposta de mais de 8 s chega inteira, e o texto aparece enquanto vem', as
   const aceito = await desk.livrosTutorEnviar(D, {text: 'stream longo', ponto: null});
   assert.equal(aceito.ocupado, true);
   assert.ok(Date.now() - comeco < 3000, 'o envio volta no aceite, sem esperar a resposta');
+  /* Sem internet o OpenCode tenta de novo por minutos: o aviso aparece já e some quando a resposta anda. */
+  ouvintes.get('casca-tutor-sse')?.({payload: {type: 'session.retry.scheduled', data: {sessionID: sessaoDe(envios().at(-1)), attempt: 1, error: {type: 'provider.transport', message: 'fetch failed'}}}});
+  await ate(() => vistos.some((v) => v.id === D && v.state.ocupado && v.state.erro), 'o aviso de sem internet');
+  await ate(() => telas.get(D).parcial && !telas.get(D).erro, 'o aviso sair');
   const estado = await pronta(D);
   assert.ok(Date.now() - comeco > 8000);
   assert.match(estado.mensagens.at(-1).text, /Fim da resposta longa do tutor\.$/);

@@ -65,6 +65,9 @@ test('gráfico aceita nomes em português, vírgula decimal e pi nas faixas', ()
   assert.equal(spec.functions[0].curve(0), 2);
   assert.deepEqual(spec.points.map(({x, y}) => [x, y]), [[1.5, 2.5], [1.5, -0.5], [1, 0]]);
   assert.equal(spec.lines[0].at, Math.PI / 2);
+  assert.deepEqual(parsePlot('x: -1,5, 2,5\nfuncao: x').x, {min: -1.5, max: 2.5});
+  const pontos = parsePlot('x: 0..10\nponto: 1,5 2,5\nponto: pi / 2,1\nponto: 1 ,2\nponto: (3, 4)\nponto: 5 6').points;
+  assert.deepEqual(pontos.map(({x, y}) => [x, y]), [[1.5, 2.5], [Math.PI / 2, 1], [1, 2], [3, 4], [5, 6]]);
   assert.throws(() => parsePlot('x: -x..3\nfuncao: x'));
   assert.deepEqual(parsePlot('x: -3, 3\nfuncao: x').x, {min: -3, max: 3});
 });

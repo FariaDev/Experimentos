@@ -222,7 +222,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!pop.hidden){e.preventDefault();popAberto(false);chip.focus();}
  },{signal});
- window.addEventListener(LANGUAGE_EVENT,()=>{atualizar();viva.replaceChildren();if(dados)historico(mensagens,dados.mensagens);if(ponto&&!pop.hidden)pop.replaceChildren(...painelDoChip(titulo,ponto));},{signal});
+ window.addEventListener(LANGUAGE_EVENT,()=>{atualizar();viva.replaceChildren();if(dados){historico(mensagens,dados.mensagens);mostrarParcial(dados.parcial);}if(ponto&&!pop.hidden)pop.replaceChildren(...painelDoChip(titulo,ponto));},{signal});
  /* O catálogo chega com a conexão do tutor principal; quando ele atualiza, o
     seletor do livro repinta sem esperar um evento do livro. */
  window.addEventListener('desk-tutor-link',()=>{if(!signal.aborted)pintarEscolha();},{signal});

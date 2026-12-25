@@ -1957,7 +1957,8 @@ function criarMetodosEstudo(deps) {
       if ((registro.captures || []).length >= 4) throw new Error(MSG.examCapturesFull);
       const shot = await deps.capturarTela();
       const dataUrl = typeof shot === 'string' ? shot : shot?.dataUrl;
-      if (!dataUrl) throw new Error(MSG.examCaptureMissing);
+      /* Sem o Xournal++ aberto a captura explica o que falta. */
+      if (!dataUrl) throw new Error(shot?.message || MSG.examCaptureMissing);
       const captures = [...(registro.captures || []), dataUrl];
       registro = {...registro, captures};
       await gravarRodada(registro, chave);

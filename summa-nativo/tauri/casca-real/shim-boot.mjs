@@ -4357,7 +4357,7 @@ function obterLeitorPdf12() {
       carregarPdfjs: carregarPdfjsExecutor,
       lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()})),
       statArquivo: (file) => statPdf12.get(file) || null,
-      renderPage: ({page, girar, recorte, ampliar, marcas}, {doc}) => renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas}),
+      renderPage: ({page, girar, recorte, ampliar, marcas}, {doc, signal}) => renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas, signal}),
       urlsPdfjs: urlsPdfjsExecutor(),
     });
   }

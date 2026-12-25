@@ -175,7 +175,7 @@ function criarInvokeDisco(dir) {
     if (comando === 'casca_estudo_gravar') {
       const alvo = path.join(dir, 'estudo', args.nome);
       await fs.promises.mkdir(path.dirname(alvo), {recursive: true});
-      await fs.promises.writeFile(alvo, args.conteudo, 'utf8');
+      await fs.promises.writeFile(alvo, args.texto, 'utf8');
       return null;
     }
     if (comando === 'casca_livros_listar') {

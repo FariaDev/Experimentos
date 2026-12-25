@@ -72,7 +72,7 @@ function criarInvokeDisco(dir) {
     if (comando === 'casca_estudo_gravar') {
       const alvo = path.join(dir, 'estudo', args.nome);
       fs.mkdirSync(path.dirname(alvo), {recursive: true});
-      fs.writeFileSync(alvo, args.conteudo, 'utf8');
+      fs.writeFileSync(alvo, args.texto, 'utf8');
       return null;
     }
     if (comando === 'casca_livros_listar') {
@@ -111,6 +111,11 @@ test('shims reais leem estudo e livros da cópia migrada e preservam o progresso
   assert.equal(notas.items[0].note, 'Limite sintetico');
   const revisao = await estudo.lerItensReview('calc-sintetico');
   assert.equal(revisao[0].question, 'Derivada de x^2');
+
+  // Escrever sobre a cópia migrada: a questão antiga fica e a nova chega ao disco.
+  await estudo.salvarItemReview('calc-sintetico', {question: 'Questão nova', attempt: 'Tentei.', difficulty: 'Travei.', errorKind: 'none', ref: {name: 'a.pdf', path: '/iso/a.pdf', page: 1}});
+  const gravado = JSON.parse(fs.readFileSync(path.join(base, 'estudo', 'review.json'), 'utf8'));
+  assert.deepEqual(gravado['calc-sintetico'].map((/** @type {any} */ i) => i.question).toSorted(), ['Derivada de x^2', 'Questão nova']);
 
   const livros = criarMetodosLivros({invoke, nucleos, ajudantes, sementeDeProva: () => false});
   const {livros: lista} = await livros.metodos.livrosListar();

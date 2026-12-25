@@ -388,11 +388,16 @@ function ateAbortarPdf(promise, signal, lateText) {
 }
 
 /** Anexa o PNG da página respeitando o teto de caracteres (fiel). */
-async function anexarImagemPdf(page, file, doc, renderPage, view, signal) {
+async function anexarImagemPdf(page, file, entry, renderPage, view, signal) {
   const copy = {...page};
   const lateText = `a imagem da página ${copy.page} não ficou pronta a tempo; peça só essa página`;
   try {
-    const image = await ateAbortarPdf(renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal, doc}), signal, lateText);
+    /* O desenho que passou do tempo ainda usa o documento: ele só pode ser
+       fechado quando o desenho largar. */
+    entry.pins += 1;
+    const drawing = Promise.resolve().then(() => renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal, doc: entry.doc}))
+      .finally(() => { entry.pins -= 1; });
+    const image = await ateAbortarPdf(drawing, signal, lateText);
     if (typeof image !== 'string' || !image) copy.imageError = 'a Mesa não devolveu a imagem';
     else if (image.length > MAX_IMAGE_CHARS_PDF) copy.imageError = `imagem com ${image.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`;
     else copy.image = image;
@@ -498,7 +503,7 @@ export function desenharMarcasPdf(ctx, marcas, viewport, crop) {
 /**
  * Renderiza a página em PNG base64 com giro/recorte/ampliação/marcas
  * (porta de `pdf-render.html`, canvas da própria janela).
- * @param {{doc: any}} entrada @param {number} pageNumber @param {{girar?: number, recorte?: any, ampliar?: number, marcas?: any[]}} [opcoes]
+ * @param {{doc: any}} entrada @param {number} pageNumber @param {{girar?: number, recorte?: any, ampliar?: number, marcas?: any[], signal?: AbortSignal}} [opcoes] `signal` para o desenho no meio
  */
 export async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
   const girar = Number(opcoes.girar) || 0;
@@ -521,7 +526,11 @@ export async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const transform = crop ? [1, 0, 0, 1, -crop.x, -crop.y] : undefined;
-    await page.render({canvasContext: ctx, viewport, intent: 'display', ...(transform ? {transform} : {})}).promise;
+    opcoes.signal?.throwIfAborted();
+    const task = page.render({canvasContext: ctx, viewport, intent: 'display', ...(transform ? {transform} : {})});
+    const parar = () => task.cancel?.();
+    opcoes.signal?.addEventListener('abort', parar, {once: true});
+    try { await task.promise; } finally { opcoes.signal?.removeEventListener('abort', parar); }
     desenharMarcasPdf(ctx, marcas, viewport, crop);
     return pngAteTetoPdf(canvas);
   } finally {
@@ -579,7 +588,12 @@ export function criarLeitorPaginasPdf(deps) {
 
   /** O pdf.js não destrói junto com o documento um worker que recebeu pronto. */
   function workerDoLeitorPdf(pdfjs) {
-    if (pdfjs.PDFWorker && (!worker || worker.destroyed)) worker = new pdfjs.PDFWorker({name: 'tutor-pdf'});
+    if (pdfjs.PDFWorker && (!worker || worker.destroyed)) {
+      const criado = new pdfjs.PDFWorker({name: 'tutor-pdf'});
+      worker = criado;
+      /* O que não subiu não serve para o próximo PDF. */
+      criado.promise?.catch(() => { if (worker === criado) worker = null; criado.destroy?.(); });
+    }
     return worker;
   }
 
@@ -634,7 +648,7 @@ export function criarLeitorPaginasPdf(deps) {
     const inspected = await Promise.all(numbers.map((number) => paginaEmCachePdf(entry, number)));
     const wants = (page) => querImagemPdf(page, mode, typeof renderPage === 'function', view.visual);
     const {included, imageLimitHit} = paginasComImagemPdf(inspected, wants);
-    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, entry.doc, renderPage, view, signal) : page)));
+    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, entry, renderPage, view, signal) : page)));
     const lastPage = pages.length ? pages[pages.length - 1].page : range.first;
     return {
       file: nomeBasePdf(file), total, requested: {first: range.first, last: range.requestedLast},

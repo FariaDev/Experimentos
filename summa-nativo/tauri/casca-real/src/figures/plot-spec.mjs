@@ -65,8 +65,8 @@ function number(text, what, line, expected) {
 /** @param {string} text @param {string} key @param {number} line @returns {Range} */
 function range(text, key, line) {
   const expected = `\`${key}: mín..máx\` com mín < máx (ex.: \`${key}: -3..3\`)`;
-  const clear = /\s*(?:\.\.|…|;|\s+até\s+|\s+to\s+)\s*/;
-  /* Com `..` no meio, a vírgula é decimal. */
+  const clear = /\s*(?:\.\.|…|;|,\s+|\s+até\s+|\s+to\s+)\s*/;
+  /* Com outro separador no meio, a vírgula colada é decimal. */
   const parts = text.split(clear.test(text) ? clear : /\s*,\s*/);
   if (parts.length !== 2) throw new PlotError('domain', {line, received: `${key}: ${text}`, expected});
   const min = number(parts[0], 'domain', line, expected);
@@ -121,8 +121,9 @@ function parsePoint(value, line) {
   const expected = '`ponto: x, y` (ex.: `ponto: 1, 0 | rotulo=A`)';
   const body = options.body.replace(/^\(|\)$/g, '').trim();
   /* `1,5; 2,5` e `1,5, 2,5`: a vírgula colada nos dois algarismos é decimal. */
-  const clear = /\s*;\s*|,\s+/;
-  const pair = body.split(clear.test(body) ? clear : /\s*,\s*|\s+/).filter(Boolean);
+  const clear = /\s*;\s*|\s*,\s+|\s+,/;
+  const words = body.split(/\s+/);
+  const pair = (clear.test(body) ? body.split(clear) : words.length === 2 ? words : body.split(',')).filter(Boolean);
   if (pair.length !== 2) throw new PlotError('point', {line, received: `ponto: ${options.body}`, expected});
   return {x: number(pair[0], 'point', line, expected), y: number(pair[1], 'point', line, expected), label: options.label, color: options.color};
 }
