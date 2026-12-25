@@ -98,6 +98,8 @@ fn semear(base: &Path, runtime_fora: bool) -> (PathBuf, PathBuf, PathBuf) {
     // electron/ e opencode/ dentro do runtime também não copiam.
     gravar(&runtime, "electron/perfil/x.log", b"perfil do runtime nao copiar\n");
     gravar(&runtime, "opencode/9.9/bin/opencode", b"binario baixado nao copiar\n");
+    gravar(&runtime, "update-installer/Summa-Setup-2.0.0.exe", b"instalador baixado nao copiar\n");
+    gravar(&runtime, "update-dmg/Summa-2.0.0.dmg", b"instalador baixado nao copiar\n");
     // Trava conhecida do app (runtime/update.lock) não copia; .lock do aluno copia.
     gravar(&runtime, "update.lock", b"trava do app\n");
     // O ledger aponta servidores que a 1.5.3 abriu: copiado, a recolha da partida do porte poderia encerrá-los.
@@ -147,6 +149,7 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         assert!(!destino.join("compile-cache").exists(), "compile-cache nao copia");
         assert!(!destino.join("electron").exists(), "perfil Chromium (raiz e runtime) nao copia");
         assert!(!destino.join("opencode").exists(), "opencode baixado nao copia");
+        assert!(!destino.join("update-installer").exists() && !destino.join("update-dmg").exists(), "instalador baixado nao copia");
         assert!(!destino.join("update.lock").exists(), "trava do app nao copia");
         assert!(!destino.join(crate::opencode_orfaos::ARQUIVO_LEDGER).exists(), "ledger de servidores da 1.5.3 nao copia");
         assert!(runtime.join(crate::opencode_orfaos::ARQUIVO_LEDGER).is_file(), "ledger da 1.5.3 fica na origem");
