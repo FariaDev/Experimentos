@@ -15,7 +15,7 @@
 .livros-trilha i{flex:0 1 auto;width:14px;min-width:3px;height:4px;border-radius:var(--r-round);background:var(--border)}
 .livros-trilha .is-seen{background:var(--subject)}
 .livros-trilha[hidden]{display:none}
-.livros-trilha~.icon-btn:nth-of-type(3){margin-inline-start:auto}
+.livros-anterior{margin-inline-start:auto}
 @container leitor (max-width:560px){.livros-trilha{display:none}}
 .livros-vista{flex:1;min-height:0;overflow:auto;padding:8px 32px 90px;background:var(--surface);scrollbar-width:thin;container-type:size}
 .livros-vista:focus{outline:0}
@@ -207,18 +207,18 @@
 .livros-tutor-aviso{margin:0 0 var(--space-2);font-size:var(--fs-lg);color:var(--muted)}
 .livros-tutor-form>button{margin-bottom:var(--space-2)}
 /* Coluna recolhida: só a caixa, como a da sessão. */
-body.chat-collapsed .livros-tutor{display:block;background:none}
-body.chat-collapsed .livros-tutor[hidden]{display:none}
-body.chat-collapsed .livros-tutor>:not(.livros-tutor-form),body.chat-collapsed .livros-tutor-pe{display:none}
-body.chat-collapsed .livros-tutor-form{padding:0}
+body.chat-collapsed #sidebar .livros-tutor{display:block;background:none}
+body.chat-collapsed #sidebar .livros-tutor[hidden]{display:none}
+body.chat-collapsed #sidebar .livros-tutor>:not(.livros-tutor-form),body.chat-collapsed #sidebar .livros-tutor-pe{display:none}
+body.chat-collapsed #sidebar .livros-tutor-form{padding:0}
 /* A fileira se abre na linha do campo: Mostrar o tutor vem antes dele. */
-body.chat-collapsed .livros-tutor-caixa{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
-body.chat-collapsed .livros-tutor-chips{flex:0 0 auto;margin-inline-end:50%}
-body.chat-collapsed .livros-tutor-caixa textarea{flex:1;order:2;width:auto;min-width:0;max-height:120px;padding:0 var(--space-2)}
-body.chat-collapsed .livros-tutor-rodape{display:contents}
-body.chat-collapsed .livros-tutor-rodape>*{order:3}
+body.chat-collapsed #sidebar .livros-tutor-caixa{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
+body.chat-collapsed #sidebar .livros-tutor-chips{flex:0 0 auto;margin-inline-end:50%}
+body.chat-collapsed #sidebar .livros-tutor-caixa textarea{flex:1;order:2;width:auto;min-width:0;max-height:120px;padding:0 var(--space-2)}
+body.chat-collapsed #sidebar .livros-tutor-rodape{display:contents}
+body.chat-collapsed #sidebar .livros-tutor-rodape>*{order:3}
 body.chat-collapsed .livros-vista{padding-bottom:130px}
-body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;order:1}
+body.chat-collapsed #sidebar .livros-tutor-rodape .livros-tutor-mostrar{display:grid;order:1}
 .livros-resolver{position:absolute;z-index:1;display:inline-flex;align-items:center;justify-content:center;translate:0 -50%;height:28px;padding:0 12px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:0 0 0 1px var(--border);color:var(--fg);font-size:var(--fs-lg);font-weight:400}
 .livros-resolver .icon{display:none;width:16px;height:16px}
 .livros-resolver[hidden]{display:none}
@@ -277,3 +277,79 @@ body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;orde
 .livros-quiz-foot button:hover{background:var(--selected)}
 .livros-quiz-foot .primary{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .livros-quiz-foot .primary:hover{background:var(--subject-hover)}
+
+/* ---------- Leitura em tela cheia ----------
+   O leitor cobre a janela; o resto some também do Tab e do leitor de tela. */
+body.livro-cheio>:is(header,main,#side-edge,.skip-link){visibility:hidden}
+body.livro-cheio .livros-leitura-layout{position:fixed;inset:0;z-index:20;visibility:visible;background:var(--surface)}
+.livros-leitor-cab [hidden]{display:none}
+.livros-cheia .livros-leitor-cab{padding-inline:calc(14px + var(--lights-w)) 14px}
+body.custom-titlebar .livros-cheia .livros-leitor-cab{padding-inline-end:calc(14px + var(--titlebar-reserve,138px))}
+.livros-modo{display:flex;align-items:center;gap:6px;flex:none;height:34px;margin-inline-start:8px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
+.livros-modo svg{width:16px;height:16px;color:var(--muted)}
+.livros-modo:hover{background:var(--hover)}
+.livros-modo[aria-expanded=true]{background:var(--selected)}
+.livros-menu.livros-modos{right:calc(14px + var(--titlebar-reserve,0px));width:min(340px,calc(100% - 28px))}
+.livros-menu>.livros-modo-item{gap:12px;height:auto;padding-block:8px;white-space:normal}
+.livros-modo-item>span{display:grid;gap:2px;min-width:0}
+.livros-modo-item strong{font-weight:600}
+.livros-modo-item small{color:var(--muted);font-size:var(--fs-sm);line-height:1.4}
+@container leitor (max-width:860px){.livros-cheia .livros-trilha{display:none}}
+
+/* O tutor fora da coluna: sem o rodapé dela, só a conversa e o campo. */
+.livros-tutor-seguir{align-self:flex-start;height:32px;margin:4px 0 0 4px;padding:0 10px;border:0;border-radius:var(--r-round);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);font-weight:400}
+.livros-tutor-seguir:hover{background:var(--hover);color:var(--fg)}
+.livros-tutor-seguir[hidden]{display:none}
+.livros-cheia .livros-tutor{flex:none;background:none;font-family:var(--font-sans)}
+.livros-cheia .livros-tutor-pe{display:none}
+.livros-cheia .livros-tutor-form{padding:0}
+.livros-cheia .livros-tutor-chat{flex:0 1 auto;max-height:min(46vh,480px);padding:0 4px 8px 0}
+.livros-cheia .livros-tutor-chat:not(:has([role=log]>*,.livros-exercicio:not([hidden]))){display:none}
+.livros-cheia .livros-tutor-fala:last-child{margin-bottom:4px}
+.livros-cheia .livros-tutor-caixa{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;padding:5px 5px 5px 8px}
+.livros-cheia .livros-tutor-chips{grid-column:1/-1;margin:0 0 2px}
+.livros-cheia .livros-tutor-caixa textarea{min-width:0;min-height:36px;padding-top:6px}
+.livros-cheia .livros-tutor-rodape{padding:0}
+.livros-cheia .livros-tutor-head{height:40px;padding:0}
+.livros-aqui.livros-aqui-aberto{display:none}
+
+/* Solto sobre a página que não está em uso. */
+.livros-leitor>.livros-tutor{position:absolute;z-index:4;bottom:22px;width:min(460px,calc(50% - 44px));max-height:calc(100% - 96px);padding:8px 18px 18px;border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-pop)}
+.livros-leitor>.livros-tutor[data-lado=direita]{right:max(22px,calc(25% - 230px))}
+.livros-leitor>.livros-tutor[data-lado=esquerda]{left:max(22px,calc(25% - 230px))}
+.livros-leitor>.livros-tutor .livros-tutor-seguir{display:none}
+.livros-leitor>.livros-tutor .livros-tutor-head button{margin-inline-end:-6px}
+:is(.livros-margem,.livros-texto)>.livros-tutor>.livros-tutor-head{display:none}
+@media (max-width:900px){.livros-leitor>.livros-tutor{width:min(460px,calc(100% - 44px))}}
+
+/* Página com margem: a página perde a largura da margem, e as notas andam com ela. */
+.cheia-margem .livros-vista{--margem:clamp(260px,38cqw,460px);padding:8px 28px 40px}
+.cheia-margem .livros-folha{--folha:min(100% - var(--margem) - 32px,max(620px,(100cqh - 24px)*var(--livros-razao,.77)));width:calc(var(--folha)*var(--livros-zoom,1));margin-inline:max(0px,(100% - var(--folha) - var(--margem) - 32px)/2) 0}
+.cheia-margem .livros-pe{max-width:calc(100% - var(--margem) - 32px);margin-inline-start:0}
+.livros-margem{position:absolute;top:0;left:calc(100% + 32px);width:var(--margem)}
+.livros-margem>*{position:absolute;top:0;inset-inline:0}
+.livros-margem>.livros-tutor{z-index:2;padding-inline-start:14px;border-inline-start:3px solid var(--subject)}
+.livros-margem>.livros-aqui{margin-inline-start:-10px}
+.livros-margem .livros-aqui[hidden]{display:none}
+.livros-fio{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:2px;width:100%;height:auto;padding:2px 8px 2px 12px;border:0;border-inline-start:3px solid var(--border);border-radius:0;background:none;box-shadow:none;color:var(--muted);font:400 var(--fs-lg)/1.45 var(--font-sans);text-align:start;white-space:normal}
+.livros-fio:hover{border-color:var(--subject);background:none;color:var(--fg)}
+.livros-fio small{font-size:var(--fs-sm)}
+.livros-fio span{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+
+/* Livro aberto: duas páginas inteiras, encostadas. */
+.cheia-aberto .livros-vista{padding:8px 24px 24px}
+.livros-par{display:flex;justify-content:safe center;margin:0 auto}
+.cheia-aberto .livros-folha{flex:none;width:calc(min(50%,(100cqh - 24px)*var(--livros-razao,.77))*var(--livros-zoom,1));margin:0}
+.cheia-aberto .livros-vista>.livros-folha{margin:0 auto}
+/* Página sozinha (a capa, a última): sai do meio quando o tutor abre. */
+.cheia-aberto:has(>.livros-tutor:not([hidden])) .livros-vista>.livros-folha{margin-inline:0 auto}
+.livros-vizinha .livros-passo-atual{display:none}
+
+/* Trecho a trecho: letra grande, o trecho atual no meio e o já lido mais claro. */
+.cheia-trecho .livros-vista{padding:8px 32px 45cqh}
+.cheia-trecho .livros-texto{max-width:680px;padding-top:12cqh;font-size:calc(var(--fs-2xl)*1.3*var(--livros-zoom,1));line-height:1.55}
+.cheia-trecho:not(.leitura-livre) .livros-texto>[data-passo]:not(.livros-texto-atual,.livros-oculto):not(:hover,:focus-within){opacity:max(.6,var(--dim-min,0))}
+.livros-texto>.livros-tutor{margin:0 0 1em;padding:16px 20px 12px;border-radius:var(--r-card);background:var(--raised);font-size:var(--fs-xl);line-height:1.5}
+.livros-texto>.livros-tutor :is(.livros-tutor-user>div,.livros-tutor-caixa){background:var(--surface)}
+.livros-texto>.livros-tutor .livros-tutor-user{background:var(--surface)}
+.livros-texto>.livros-fio{margin-bottom:1.4em}
