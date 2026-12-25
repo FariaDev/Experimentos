@@ -12,6 +12,10 @@ const COM_PROVA: bool = cfg!(any(
     debug_assertions
 ));
 
+/// O manifesto padrão do `tauri-build` (Common Controls 6, que os diálogos
+/// nativos usam) mais o `longPathAware`: `app_manifest` troca o padrão inteiro.
+const MANIFESTO_WINDOWS: &str = "windows/app.manifest.xml";
+
 /// O `tauri-build` lê a pasta inteira: a permissão de um comando que saiu da
 /// lista continuaria valendo.
 fn limpar_permissoes_antigas() {
@@ -26,12 +30,14 @@ fn limpar_permissoes_antigas() {
 
 fn main() {
     limpar_permissoes_antigas();
-    for caminho in ["build.rs", "comandos_app.rs", "capabilities", "capabilities-prova", "permissions-prova"] {
+    for caminho in ["build.rs", "comandos_app.rs", MANIFESTO_WINDOWS, "capabilities", "capabilities-prova", "permissions-prova"] {
         assert!(Path::new(caminho).exists(), "{caminho} ausente em src-tauri/");
         println!("cargo:rerun-if-changed={caminho}");
     }
     let mut manifesto = tauri_build::AppManifest::new().commands(COMANDOS);
-    let mut atributos = tauri_build::Attributes::new();
+    let manifesto_windows = std::fs::read_to_string(MANIFESTO_WINDOWS).expect("ler o manifesto do Windows");
+    let mut atributos = tauri_build::Attributes::new()
+        .windows_attributes(tauri_build::WindowsAttributes::new().app_manifest(manifesto_windows));
     if COM_PROVA {
         manifesto = manifesto.permissions_path_pattern("./permissions-prova/*.toml");
         atributos = atributos.capabilities_path_pattern("./capabilities*/*.json");
