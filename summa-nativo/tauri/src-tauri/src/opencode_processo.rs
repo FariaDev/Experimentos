@@ -129,6 +129,8 @@ enum Identidade {
 pub(crate) struct FilhoServe {
     filho: Child,
     ledger: Option<LedgerVivo>,
+    #[cfg(windows)]
+    _tarefa: Option<crate::processo_tarefa::Tarefa>,
 }
 
 impl FilhoServe {
@@ -138,7 +140,15 @@ impl FilhoServe {
             use std::os::unix::process::CommandExt;
             comando.process_group(0);
         }
-        crate::processo::sem_console(comando).spawn().map(|filho| Self { filho, ledger: None })
+        let filho = crate::processo::sem_console(comando).spawn()?;
+        Ok(Self {
+            #[cfg(windows)]
+            _tarefa: crate::processo_tarefa::prender(&filho)
+                .inspect_err(|erro| diag!("[opencode] servidor sem tarefa do Windows: {erro}"))
+                .ok(),
+            filho,
+            ledger: None,
+        })
     }
 
     fn esta_vivo(&mut self) -> bool {
@@ -167,6 +177,11 @@ impl FilhoServe {
     fn identidade(&mut self) -> Identidade {
         if !self.esta_vivo() {
             return Identidade::NaoNossa;
+        }
+        /* O Windows não reusa o pid enquanto o identificador do filho está
+           aberto: a prova já existe, e o PowerShell gastaria os 3 s da saída. */
+        if cfg!(windows) {
+            return Identidade::Nossa;
         }
         let Some(ledger) = &self.ledger else { return Identidade::Nossa };
         if ledger.entrada.start_time.is_empty() {

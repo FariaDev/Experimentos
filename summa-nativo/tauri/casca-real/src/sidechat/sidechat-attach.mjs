@@ -13,6 +13,7 @@ import {notebookCardOf, notebookSendFacts} from '../ambitus-page.mjs';
 import {notebookCardNode} from '../notebook-card.mjs';
 import {notebookPageImages} from '../notebook-send.mjs';
 import {notebookCardKey} from '../notebook-facts.mjs';
+import {hasMod} from '../shortcut-mod.mjs';
 
 /* Clipe e bandeja de anexos do chat lateral: o MESMO desenho do compositor do
    tutor (`.attach-pop`, `#attachments`, `.attachment`, o × e a leitura da
@@ -315,7 +316,7 @@ export function bindSidechatAttach(parts, {prompt, root, onChange = () => {}}) {
   /* Ctrl/⌘+Shift+C com o foco no lateral confere para a bandeja dele. */
   root.addEventListener('keydown', (/** @type {Event} */ raw) => {
     const event = /** @type {KeyboardEvent} */ (raw);
-    if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || String(event.key).toLowerCase() !== 'c') return;
+    if (!hasMod(event) || !event.shiftKey || String(event.key).toLowerCase() !== 'c') return;
     event.preventDefault();
     event.stopPropagation();
     void runConferir();

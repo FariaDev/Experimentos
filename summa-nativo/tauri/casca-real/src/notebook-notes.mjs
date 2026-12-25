@@ -4,6 +4,7 @@ import {installMessageLinks} from './chat/message-links.mjs';
 import {composerField} from './composer/composer-field.mjs';
 import {formatDate, t, LANGUAGE_EVENT} from './ui-text.mjs';
 import stateCore from './generated/state.core.js';
+import {hasMod} from './shortcut-mod.mjs';
 
 const STORE = 'mesa.notebookView';
 /** Preenche a caixa de mensagem sem enviar. @param {string} text
@@ -219,7 +220,7 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   hint.id = 'notebook-note-edit-hint';
   const done = button('notebook-note-done', t('notebook.save'), () => void saveEdit(request));
   field.addEventListener('keydown', event => {
-   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void saveEdit(request); }
+   if (hasMod(event) && event.key.toLowerCase() === 's') { event.preventDefault(); void saveEdit(request); }
    else if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); void saveEdit(request, true); }
   });
   const actions = node('div', 'notebook-note-actions');

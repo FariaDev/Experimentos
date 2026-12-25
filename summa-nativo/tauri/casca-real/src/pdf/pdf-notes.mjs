@@ -5,6 +5,7 @@ import {t, text, LANGUAGE_EVENT} from '../ui-text.mjs';
 import {toNat, wholeNat} from '../bend-nat.mjs';
 import {icon} from '../../icons.mjs';
 import {readerSelectionSnapshot} from './reader-selection.mjs';
+import {hasMod} from '../shortcut-mod.mjs';
 
 /* ---------------------------------------------------------------------------
    Anotações de página (Mesa): guarda trecho/observação/dúvida de um PDF, por
@@ -538,7 +539,7 @@ export function closePdfNotes() {
 
 function onKeydown(event) {
   if (event.defaultPrevented) return;
-  const combo = (event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key || '').toLowerCase() === 'n';
+  const combo = hasMod(event) && event.shiftKey && String(event.key || '').toLowerCase() === 'n';
   if (!combo) return;
   event.preventDefault();
   if (state.open) closePdfNotes();

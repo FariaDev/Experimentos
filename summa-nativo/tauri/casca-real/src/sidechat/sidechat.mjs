@@ -1,6 +1,7 @@
 // @ts-check
 import {S,toast,labelBtn} from '../state.mjs';
 import {icon} from '../../icons.mjs';
+import {growField} from '../field-grow.mjs';
 import sidechatCore from '../generated/sidechat.core.js';
 import {t as uiT,text as uiText,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {message as uiMessage} from '../i18n.mjs';
@@ -117,7 +118,7 @@ export function mountSidechat(container){
  labelBtn(root.querySelector('#sidechat-always-on-top'),'pin');
  labelBtn(root.querySelector('#sidechat-return'),'maximize2');
  labelBtn(root.querySelector('#sidechat-stop'),'square');
- promptEl=root.querySelector('#sidechat-prompt');attach=bindSidechatAttach(attachParts,{prompt:promptEl,root,onChange:()=>paintSend()});
+ promptEl=root.querySelector('#sidechat-prompt');growField(promptEl);attach=bindSidechatAttach(attachParts,{prompt:promptEl,root,onChange:()=>paintSend()});
  msgsEl=root.querySelector('#sidechat-messages');
  activityEl=root.querySelector('#sidechat-activity');
  sendEl=root.querySelector('#sidechat-send');

@@ -1988,6 +1988,7 @@ pub async fn casca_escolher(
 /// nos chamadores.
 #[tauri::command]
 pub async fn casca_confirmar(
+    janela: tauri::WebviewWindow,
     titulo: String,
     mensagem: String,
     confirmar: String,
@@ -2001,7 +2002,9 @@ pub async fn casca_confirmar(
         }
     }
     let texto_cancelar = cancelar.unwrap_or_else(|| "Cancelar".to_string());
-    let resultado = dialogo_confirmar_nativo(titulo, mensagem, texto_cancelar, confirmar.clone(), None).await;
+    // O diálogo GTK precisa da janela que pediu; nos outros sistemas ele segue solto.
+    let pai = cfg!(target_os = "linux").then_some(janela);
+    let resultado = dialogo_confirmar_nativo(titulo, mensagem, texto_cancelar, confirmar.clone(), pai).await;
     let rotulo = rotulo_do_resultado_confirmacao(&resultado);
     let confirmado = interpretar_clique_confirmacao(rotulo, &confirmar);
     diag!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
@@ -2046,34 +2049,19 @@ async fn dialogo_confirmar_nativo(
     dialogo.show().await
 }
 
-/// Diálogo de confirmação nativo no Linux (GTK3): o `AsyncMessageDialog`
-/// do rfd 0.18 mapeia TANTO o clique do 2º botão (`GTK_RESPONSE_CANCEL`)
-/// quanto Esc/fechar (`GTK_RESPONSE_DELETE_EVENT`) para `Cancel`
-/// (`gtk3/message_dialog.rs:218-224`), então não distingue confirmar de
-/// cancelar. O `MessageDialog` síncrono (`GtkMessageDialog::run`,
-/// `gtk3/message_dialog.rs:130-150`) devolve `Custom(texto)` no clique
-/// dos dois botões e só cai em `Cancel` no DELETE_EVENT (Esc/fechar);
-/// roda no `spawn_blocking` para não prender uma thread do runtime.
+/// No Linux o diálogo é o GTK da thread principal (`confirmacao_nativa.rs`): o
+/// `rfd` 0.18 abre o dele em outra thread, e o assíncrono devolve `Cancel`
+/// tanto no 2º botão quanto em Esc/fechar.
 #[cfg(target_os = "linux")]
 async fn dialogo_confirmar_nativo(
     titulo: String,
     mensagem: String,
     texto_cancelar: String,
     confirmar: String,
-    _janela: Option<tauri::WebviewWindow>,
+    janela: Option<tauri::WebviewWindow>,
 ) -> rfd::MessageDialogResult {
-    use rfd::{MessageButtons, MessageDialog, MessageLevel};
-    let botoes = MessageButtons::OkCancelCustom(texto_cancelar, confirmar.clone());
-    tauri::async_runtime::spawn_blocking(move || {
-        MessageDialog::new()
-            .set_title(titulo)
-            .set_description(mensagem)
-            .set_level(MessageLevel::Warning)
-            .set_buttons(botoes)
-            .show()
-    })
-    .await
-    .unwrap_or(rfd::MessageDialogResult::Cancel)
+    let Some(janela) = janela else { return rfd::MessageDialogResult::Cancel };
+    crate::confirmacao_nativa::dialogo_gtk(titulo, mensagem, texto_cancelar, confirmar, janela).await
 }
 
 /// Diz se o clique do diálogo destrutivo foi o botão de confirmar, pelo
@@ -2446,7 +2434,7 @@ mod testes_janela {
         );
         assert!(
             corpo.contains("dialogo_confirmar_nativo("),
-            "casca_confirmar deve usar o provedor direto do rfd nos 3 SO"
+            "casca_confirmar deve usar o provedor direto, sem o plugin, nos 3 SO"
         );
         let provedores = &fonte[fonte
             .find("async fn dialogo_confirmar_nativo(")
@@ -2459,13 +2447,13 @@ mod testes_janela {
             "macOS/Windows usam rfd::AsyncMessageDialog: clique devolve Custom(rótulo), Esc/fechar devolve Cancel"
         );
         assert!(
-            provedores.contains("MessageDialog::new()"),
-            "Linux/GTK3 usa rfd::MessageDialog síncrono: o async do GTK3 colapsa clique do 2º botão e Esc/fechar em Cancel; o síncrono devolve Custom no clique e Cancel só no DELETE_EVENT (Esc/fechar)"
+            provedores.contains("confirmacao_nativa::dialogo_gtk(") && !provedores.contains("spawn_blocking"),
+            "Linux usa o GtkMessageDialog na thread principal: o rfd abre o dele em outra thread, e o async dele colapsa clique do 2º botão e Esc/fechar em Cancel"
         );
         assert_eq!(
             provedores.matches("OkCancelCustom(texto_cancelar, confirmar.clone())").count(),
-            2,
-            "ordem fiel [cancelar, confirmar] preservada nos dois provedores (Enter = cancelar)"
+            1,
+            "ordem fiel [cancelar, confirmar] preservada no macOS e no Windows (Enter = cancelar)"
         );
         let mapeador = &fonte[fonte
             .find("fn rotulo_do_resultado_confirmacao(")
@@ -2488,10 +2476,8 @@ mod testes_janela {
            - Windows: TaskDialogIndirect (`win_cid/message_dialog.rs`)
              devolve `Custom` nos botões custom e `Cancel` em `IDCANCEL`
              (Esc/fechar);
-           - Linux: `GtkMessageDialog::run` síncrono
-             (`gtk3/message_dialog.rs:130-150`) devolve `Custom` nos dois
-             botões (2º = GTK_RESPONSE_CANCEL) e `Cancel` só no
-             DELETE_EVENT (Esc/fechar).
+           - Linux: `resultado_da_resposta_gtk` (`confirmacao_nativa.rs`)
+             devolve `Custom` nos dois botões e `Cancel` em Esc/fechar.
            Só `Custom(texto_confirmar)` confirma; nos 3 SO Esc, fechar e
            o clique em Cancelar nunca confirmam. */
         use rfd::MessageDialogResult;

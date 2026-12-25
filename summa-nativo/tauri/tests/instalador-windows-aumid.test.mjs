@@ -50,6 +50,7 @@ test('hook NSIS e fragmento WiX chamam o script do recurso após criar os atalho
   const fragmento = lerSrc(config.bundle.windows.wix.fragmentPaths[0]);
   assert.ok(fragmento.includes('DefinirAumidAtalhoSumma') && fragmento.includes('definir-aumid-atalho.ps1'),
     'atalho-aumid.wxs tem de agendar a CustomAction que roda definir-aumid-atalho.ps1');
+  assert.match(fragmento, /After="CreateShortcuts"/, 'antes de CreateShortcuts o MSI ainda não tem atalho para mudar');
 });
 
 test('runtime Windows garante o atalho do Iniciar com o AUMID fiel na abertura (opção A)', () => {

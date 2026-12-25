@@ -10,7 +10,10 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 const PRAZO_INFO_MS: u64 = 2000;
-const PRAZO_TASKKILL_MS: u64 = 1000;
+/// O PowerShell frio, com antivírus, passa dos 2 s da 1.5.3; sem a leitura o
+/// registro sai sem prova e o servidor órfão nunca é recolhido.
+const PRAZO_INFO_WINDOWS_MS: u64 = 5000;
+const PRAZO_TASKKILL_MS: u64 = 3000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct InfoProcesso {
@@ -92,9 +95,11 @@ fn executar_com_prazo(
     })
 }
 
+/// O PowerShell 5.1 escreve na página de código do console (850 no Brasil):
+/// sem o UTF-8, um acento no caminho do usuário chega trocado.
 fn script_powershell(pid: u32) -> String {
     format!(
-        "$p=Get-CimInstance Win32_Process -Filter \"ProcessId={pid}\"; if($p){{[pscustomobject]@{{commandLine=$p.CommandLine;startTime=[string]$p.CreationDate.ToFileTimeUtc()}}|ConvertTo-Json -Compress}}"
+        "try{{[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)}}catch{{}};$p=Get-CimInstance Win32_Process -Filter \"ProcessId={pid}\"; if($p){{[pscustomobject]@{{commandLine=$p.CommandLine;startTime=[string]$p.CreationDate.ToFileTimeUtc()}}|ConvertTo-Json -Compress}}"
     )
 }
 
@@ -168,7 +173,7 @@ fn ler_info_com(pid: u32, windows: bool, executar: &Executor<'_>) -> Option<Info
     if pid == 0 {
         return None;
     }
-    let prazo = Duration::from_millis(PRAZO_INFO_MS);
+    let prazo = Duration::from_millis(if windows { PRAZO_INFO_WINDOWS_MS } else { PRAZO_INFO_MS });
     if windows {
         let script = script_powershell(pid);
         let saida = executar(

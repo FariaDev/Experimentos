@@ -995,11 +995,66 @@ pub fn linux_xournal_path() -> String {
     linux_xournal_path_de(path_env.as_deref(), home.as_deref(), None)
 }
 
+/// Onde procurar o `xournalpp.exe`: pastas absolutas do `PATH`, depois as do
+/// instalador oficial (`<Arquivos de Programas>\Xournal++\bin`). Monta texto,
+/// não `Path`, para dar o mesmo resultado nos três sistemas.
+#[cfg(any(windows, test))]
+fn xournal_candidatos_windows(path_env: &str, programas: &[String]) -> Vec<String> {
+    let absoluta = |pasta: &str| {
+        let b = pasta.as_bytes();
+        pasta.starts_with(r"\\") || (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/'))
+    };
+    let no_path = path_env
+        .split(';')
+        .map(|pasta| pasta.trim().trim_matches('"'))
+        .filter(|pasta| absoluta(pasta))
+        .map(|pasta| format!(r"{}\xournalpp.exe", pasta.trim_end_matches(['\\', '/'])));
+    let instalados = programas
+        .iter()
+        .filter(|pasta| absoluta(pasta))
+        .map(|pasta| format!(r"{}\Xournal++\bin\xournalpp.exe", pasta.trim_end_matches(['\\', '/'])));
+    no_path.chain(instalados).collect()
+}
+
+/// O `xournalpp.exe` instalado neste Windows, ou vazio.
+#[cfg(windows)]
+fn windows_xournal_path() -> String {
+    let variavel = |nome: &str| std::env::var(nome).unwrap_or_default();
+    let mut programas: Vec<String> = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map(variavel).into();
+    let local = variavel("LOCALAPPDATA");
+    if !local.is_empty() {
+        programas.push(format!(r"{local}\Programs"));
+    }
+    xournal_candidatos_windows(&variavel("PATH"), &programas)
+        .into_iter()
+        .find(|arquivo| Path::new(arquivo).is_file())
+        .unwrap_or_default()
+}
+
+/// O Xournal++ achado neste computador; vazio no macOS, onde o alvo é o `.app`
+/// padrão, e quando não há nenhum.
+pub(crate) fn xournal_detectado() -> String {
+    #[cfg(windows)]
+    return windows_xournal_path();
+    #[cfg(not(windows))]
+    if cfg!(target_os = "linux") {
+        linux_xournal_path()
+    } else {
+        String::new()
+    }
+}
+
+/// Os sistemas em que o caminho do Xournal++ é procurado (a 1.5.3 só
+/// procurava no Linux; no Windows a pessoa tinha de escolher o arquivo).
+pub(crate) fn procura_xournal(plataforma: &str) -> bool {
+    matches!(plataforma, "linux" | "windows")
+}
+
 /// `applyEnvOverrides` fiel (`desk/src/desk-boot-config.mts:25-26`): só no
-/// Linux e só quando a config não tem `xournalPath` salvo, a config viva
-/// recebe o caminho detectado (o disco não é tocado aqui).
-pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detectado: &str) {
-    if plataforma != "linux" {
+/// Linux e no Windows, e só quando a config não tem `xournalPath` salvo, a
+/// config viva recebe o caminho detectado (o disco não é tocado aqui).
+pub fn preencher_xournal_path(config: &mut Value, plataforma: &str, detectado: &str) {
+    if !procura_xournal(plataforma) {
         return;
     }
     let Some(objeto) = config.as_object_mut() else { return; };
@@ -1014,10 +1069,10 @@ pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detect
 }
 
 /// Monta o `ConfigLida` de `dir`: o config cru de `config.json`, os fatos do
-/// disco e — no Linux — o `xournalpp` detectado. Com config presente, a
+/// disco e, no Linux e no Windows, o `xournalpp` detectado. Com config presente, a
 /// autodetecção preenche `config.xournalPath` vazio (`applyEnvOverrides`
 /// fiel); sem config (instalação virgem), o caminho vai em
-/// `xournal_path_linux` sem trocar `existe: false` nem `config: null`, como
+/// `xournal_path_linux` (nome antigo, vale também no Windows) sem trocar `existe: false` nem `config: null`, como
 /// o `seedConfig` fiel que já nasce com `detectXournalPath()`
 /// (`desk/config.cjs:335`).
 fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> Result<ConfigLida, String> {
@@ -1033,10 +1088,8 @@ fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> R
         }
         _ => None,
     };
-    if plataforma == "linux" {
-        if let Some(cfg) = config.as_mut() {
-            preencher_xournal_path_linux(cfg, plataforma, detectado_xournal);
-        }
+    if let Some(cfg) = config.as_mut() {
+        preencher_xournal_path(cfg, plataforma, detectado_xournal);
     }
     let existe = config.is_some();
     let vault_existe = config
@@ -1046,7 +1099,7 @@ fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> R
         .map(|p| !p.trim().is_empty() && Path::new(p).is_dir())
         .unwrap_or(false);
     let caminhos_cursos_existentes = caminhos_cursos_existentes(config.as_ref());
-    let xournal_path_linux = if plataforma == "linux" && !existe {
+    let xournal_path_linux = if procura_xournal(plataforma) && !existe {
         Some(detectado_xournal.to_string())
     } else {
         None
@@ -1061,10 +1114,8 @@ pub fn casca_config_ler(
 ) -> Result<ConfigLida, String> {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let plataforma = std::env::consts::OS;
-    let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
-    if plataforma == "linux" {
-        executaveis.lembrar("xournalPath", &detectado);
-    }
+    let detectado = xournal_detectado();
+    executaveis.lembrar("xournalPath", &detectado);
     config_lida_do_dir(&dir, plataforma, &detectado)
 }
 
@@ -1298,9 +1349,7 @@ fn gravar_config_normalizado(
         .map_err(|erro| ErroConfigGravar::novo(erro, String::new()))?;
     /* O caminho detectado é entregue pelo próprio host; lembrar aqui cobre
        a primeira gravação antes de qualquer `casca_config_ler`. */
-    if plataforma == "linux" {
-        executaveis.lembrar("xournalPath", detectado_xournal);
-    }
+    executaveis.lembrar("xournalPath", detectado_xournal);
     crate::executaveis::keep_saved(&mut normalizado, raw.as_ref(), executaveis, dir);
     let valor = mesclar_extras_config(raw.as_ref(), normalizado);
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
@@ -1324,7 +1373,7 @@ pub fn casca_config_gravar(
         .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let plataforma = std::env::consts::OS;
-    let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
+    let detectado = xournal_detectado();
     gravar_config_normalizado(
         &dir,
         normalizado,
@@ -3145,34 +3194,61 @@ mod testes {
     }
 
     #[test]
-    fn preencher_xournal_path_linux_so_no_linux_e_so_quando_vazio() {
+    fn preencher_xournal_path_so_onde_procura_e_so_quando_vazio() {
         let mut vazio = serde_json::json!({"vaultPath": "/v", "xournalPath": ""});
-        preencher_xournal_path_linux(&mut vazio, "linux", "/usr/bin/xournalpp");
+        preencher_xournal_path(&mut vazio, "linux", "/usr/bin/xournalpp");
         assert_eq!(vazio["xournalPath"], "/usr/bin/xournalpp");
 
         let mut ausente = serde_json::json!({"vaultPath": "/v"});
-        preencher_xournal_path_linux(&mut ausente, "linux", "/snap/bin/xournalpp");
+        preencher_xournal_path(&mut ausente, "linux", "/snap/bin/xournalpp");
         assert_eq!(ausente["xournalPath"], "/snap/bin/xournalpp");
 
         let mut nulo = serde_json::json!({"xournalPath": null});
-        preencher_xournal_path_linux(&mut nulo, "linux", "/usr/local/bin/xournalpp");
+        preencher_xournal_path(&mut nulo, "linux", "/usr/local/bin/xournalpp");
         assert_eq!(nulo["xournalPath"], "/usr/local/bin/xournalpp");
 
         let mut espacos = serde_json::json!({"xournalPath": "   "});
-        preencher_xournal_path_linux(&mut espacos, "linux", "/usr/bin/xournalpp");
+        preencher_xournal_path(&mut espacos, "linux", "/usr/bin/xournalpp");
         assert_eq!(espacos["xournalPath"], "/usr/bin/xournalpp", "só espaços conta como vazio");
 
         let mut salvo = serde_json::json!({"xournalPath": "/opt/xournalpp"});
-        preencher_xournal_path_linux(&mut salvo, "linux", "/usr/bin/xournalpp");
+        preencher_xournal_path(&mut salvo, "linux", "/usr/bin/xournalpp");
         assert_eq!(salvo["xournalPath"], "/opt/xournalpp", "salvo vence a autodetecção");
 
         let mut mac = serde_json::json!({"xournalPath": ""});
-        preencher_xournal_path_linux(&mut mac, "darwin", "/usr/bin/xournalpp");
+        preencher_xournal_path(&mut mac, "darwin", "/usr/bin/xournalpp");
         assert_eq!(mac["xournalPath"], "", "fora do Linux não autodetecta");
 
         let mut nao_objeto = serde_json::json!(["x"]);
-        preencher_xournal_path_linux(&mut nao_objeto, "linux", "/usr/bin/xournalpp");
+        preencher_xournal_path(&mut nao_objeto, "linux", "/usr/bin/xournalpp");
         assert_eq!(nao_objeto, serde_json::json!(["x"]));
+    }
+
+    #[test]
+    fn xournal_no_windows_vem_do_path_absoluto_e_do_instalador_oficial() {
+        let programas = [r"C:\Program Files".to_string(), String::new(), r"C:\Users\ana\AppData\Local\Programs".to_string()];
+        assert_eq!(
+            xournal_candidatos_windows(r#".;relativa;"D:\Portátil\bin\";C:\Windows"#, &programas),
+            [
+                r"D:\Portátil\bin\xournalpp.exe",
+                r"C:\Windows\xournalpp.exe",
+                r"C:\Program Files\Xournal++\bin\xournalpp.exe",
+                r"C:\Users\ana\AppData\Local\Programs\Xournal++\bin\xournalpp.exe",
+            ]
+        );
+        assert!(xournal_candidatos_windows("", &[]).is_empty());
+    }
+
+    #[test]
+    fn config_lida_no_windows_leva_o_xournal_detectado() {
+        let exe = r"C:\Program Files\Xournal++\bin\xournalpp.exe";
+        let dir = dir_temporario("config-lida-windows");
+        let virgem = config_lida_do_dir(&dir.to_string_lossy(), "windows", exe).expect("leitura");
+        assert_eq!(virgem.xournal_path_linux.as_deref(), Some(exe));
+        std::fs::write(caminho_config(&dir.to_string_lossy()), r#"{"xournalPath":""}"#).unwrap();
+        let com_config = config_lida_do_dir(&dir.to_string_lossy(), "windows", exe).expect("leitura");
+        assert_eq!(com_config.config.unwrap()["xournalPath"], exe);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

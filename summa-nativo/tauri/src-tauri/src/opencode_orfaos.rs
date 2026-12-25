@@ -121,7 +121,7 @@ pub(crate) fn gravar_entrada(dir: &Path, entrada: &Entrada) -> Result<(), String
     tmp.push(format!(".{}.tmp", std::process::id()));
     let tmp = PathBuf::from(tmp);
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &file).map_err(|e| e.to_string())
+    crate::config::renomear_com_retry(&tmp, &file).map_err(|e| e.to_string())
 }
 pub(crate) fn limpar_entrada(dir: &Path) {
     let _ = fs::remove_file(caminho_ledger(dir));

@@ -329,6 +329,12 @@
   ],
   "Leitor de tela lê a fórmula da caixa de mensagem": [
    "composer/composer-math-view.mjs"
+  ],
+  "Windows e Linux": [
+   "field-grow.mjs",
+   "pdf/pdf-notes-loader.mjs",
+   "shortcut-mod.mjs",
+   "sidechat/sidechat-attach.mjs"
   ]
  }
 }

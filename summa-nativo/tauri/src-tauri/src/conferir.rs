@@ -184,75 +184,24 @@ pub struct ListaMundo {
     pub windows: Vec<JanelaBruta>,
 }
 
-/// CRC32 IEEE dos chunks PNG (bit a bit, sem tabela: PNG de janela é
-/// pequeno e o custo é irrelevante perto da captura).
-fn crc32_png(dados: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &byte in dados {
-        crc ^= byte as u32;
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
+/// Põe na ordem RGBA, opacos, os pixels que o `GetDIBits` devolve em BGRX: o
+/// GDI não usa o 4º byte e o deixa em 0, que no PNG seria imagem transparente.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn bgrx_para_rgba_opaco(pixels: &mut [u8]) {
+    for pixel in pixels.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+        pixel[3] = 255;
     }
-    !crc
 }
 
-fn adler32(dados: &[u8]) -> u32 {
-    let (mut a, mut b) = (1u32, 0u32);
-    for &byte in dados {
-        a = (a + byte as u32) % 65521;
-        b = (b + a) % 65521;
+/// O nome do programa sem o `.exe`, em qualquer caixa (`XOURNALPP.EXE`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn nome_sem_exe(base: &str) -> &str {
+    let corte = base.len().saturating_sub(4);
+    match base.get(corte..) {
+        Some(fim) if fim.eq_ignore_ascii_case(".exe") => &base[..corte],
+        _ => base,
     }
-    (b << 16) | a
-}
-
-/// Codifica RGBA em PNG válido (profundidade 8, sem filtro, blocos
-/// DEFLATE armazenados — zlib `78 01`). Sem crate nova: a captura do
-/// Windows precisava de um encoder e o grafo não tinha um direto.
-pub fn png_codificar(rgba: &[u8], largura: u32, altura: u32) -> Vec<u8> {
-    fn bloco(saida: &mut Vec<u8>, tipo: &[u8; 4], dados: &[u8]) {
-        saida.extend_from_slice(&(dados.len() as u32).to_be_bytes());
-        saida.extend_from_slice(tipo);
-        saida.extend_from_slice(dados);
-        let mut crc_dados = Vec::with_capacity(4 + dados.len());
-        crc_dados.extend_from_slice(tipo);
-        crc_dados.extend_from_slice(dados);
-        saida.extend_from_slice(&crc32_png(&crc_dados).to_be_bytes());
-    }
-    let mut bruto = Vec::with_capacity((largura as usize * 4 + 1) * altura as usize);
-    for linha in rgba.chunks_exact(largura as usize * 4) {
-        bruto.push(0);
-        bruto.extend_from_slice(linha);
-    }
-    let mut zlib = vec![0x78, 0x01];
-    let mut pos = 0;
-    loop {
-        let fim = (pos + 65535).min(bruto.len());
-        let bloco = &bruto[pos..fim];
-        zlib.push(u8::from(fim == bruto.len()));
-        let n = bloco.len() as u16;
-        zlib.extend_from_slice(&n.to_le_bytes());
-        zlib.extend_from_slice(&(!n).to_le_bytes());
-        zlib.extend_from_slice(bloco);
-        pos = fim;
-        if pos >= bruto.len() {
-            break;
-        }
-    }
-    zlib.extend_from_slice(&adler32(&bruto).to_be_bytes());
-    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    let mut ihdr = Vec::with_capacity(13);
-    ihdr.extend_from_slice(&largura.to_be_bytes());
-    ihdr.extend_from_slice(&altura.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
-    bloco(&mut png, b"IHDR", &ihdr);
-    bloco(&mut png, b"IDAT", &zlib);
-    bloco(&mut png, b"IEND", &[]);
-    png
 }
 
 /// PNG de verdade: ao menos 100 bytes e a assinatura `\x89PNG` — a mesma
@@ -351,7 +300,7 @@ fn escala_da_janela(app: &tauri::AppHandle) -> f64 {
 /// nome do processo; `PrintWindow` recusou → render do catálogo.
 #[cfg(target_os = "windows")]
 mod nativo_win {
-    use super::{png_codificar, JanelaBruta, LimitesJanela, ListaMundo, TextosConferir};
+    use super::{bgrx_para_rgba_opaco, nome_sem_exe, JanelaBruta, LimitesJanela, ListaMundo, TextosConferir};
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
@@ -446,9 +395,7 @@ mod nativo_win {
         }
         let caminho = String::from_utf16_lossy(&buf[..tamanho as usize]);
         let base = caminho.rsplit(['\\', '/']).next().unwrap_or(&caminho);
-        base.strip_suffix(".exe")
-            .map(str::to_owned)
-            .unwrap_or_else(|| base.to_owned())
+        nome_sem_exe(base).to_owned()
     }
 
     fn processo_vivo(pid: u32) -> bool {
@@ -525,9 +472,7 @@ mod nativo_win {
             if linhas == 0 {
                 return None;
             }
-            for pixel in pixels.chunks_exact_mut(4) {
-                pixel.swap(0, 2);
-            }
+            bgrx_para_rgba_opaco(&mut pixels);
             Some(pixels)
         }
     }
@@ -575,7 +520,7 @@ mod nativo_win {
         }
         let rgba = renderizar(alvo.hwnd, largura, altura)
             .ok_or_else(|| textos.render.replace("{app}", &nome))?;
-        Ok(png_codificar(&rgba, largura as u32, altura as u32))
+        Ok(crate::vista::codificar_png(largura as u32, altura as u32, &rgba))
     }
 
     #[cfg(test)]
@@ -917,7 +862,7 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel_de, capturar_disponivel_em, deve_registrar_global, png_codificar,
+        capturar_disponivel_de, capturar_disponivel_em, deve_registrar_global,
         validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL,
         ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
     };
@@ -1028,25 +973,27 @@ mod test_conferir {
         assert_eq!(TextosConferir::do_idioma(Some("es")), pt);
     }
 
-    /// PNG dourado: 1×1 vermelho opaco, byte a byte (zlib stored gerado
-    /// por Python `zlib.compress(..., 0)` — o encoder tem de casar).
+    /// O GDI entrega BGRX com o 4º byte em 0: a captura tem de sair opaca e
+    /// comprimida, senão some na bandeja e passa do limite do modelo.
     #[test]
-    fn png_um_pixel_vermelho_confere_o_dourado() {
-        fn de_hex(texto: &str) -> Vec<u8> {
-            (0..texto.len())
-                .step_by(2)
-                .map(|i| u8::from_str_radix(&texto[i..i + 2], 16).unwrap())
-                .collect()
-        }
-        let png = png_codificar(&[255, 0, 0, 255], 1, 1);
-        assert_eq!(
-            png,
-            de_hex(concat!(
-                "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489",
-                "00000010494441547801010500faff00ff0000ff050001fffa5c88d1",
-                "0000000049454e44ae426082"
-            ))
-        );
+    fn captura_do_gdi_vira_png_opaco_e_comprimido() {
+        let (largura, altura) = (640u32, 480u32);
+        let mut pixels = [30u8, 20, 200, 0].repeat((largura * altura) as usize);
+        super::bgrx_para_rgba_opaco(&mut pixels);
+        assert_eq!(pixels[..4], [200, 20, 30, 255]);
+        let png = crate::vista::codificar_png(largura, altura, &pixels);
+        assert!(png.len() < pixels.len() / 50, "PNG sem compressão: {} bytes", png.len());
+        let lida = crate::vista::decodificar_png(&png).unwrap();
+        assert_eq!((lida.largura, lida.altura), (largura, altura));
+        assert_eq!(lida.pixels, pixels);
+    }
+
+    #[test]
+    fn nome_do_programa_perde_o_exe_em_qualquer_caixa() {
+        assert_eq!(super::nome_sem_exe("xournalpp.exe"), "xournalpp");
+        assert_eq!(super::nome_sem_exe("XOURNALPP.EXE"), "XOURNALPP");
+        assert_eq!(super::nome_sem_exe("xournalpp"), "xournalpp");
+        assert_eq!(super::nome_sem_exe("ção"), "ção");
     }
 
     #[test]

@@ -81,20 +81,20 @@ pub fn keep_saved(
     }
 }
 
-/// O `xournalTarget` fiel: config explícita, autodetecção do Linux, `.app`
-/// padrão no macOS; fora desses casos, nenhum alvo.
+/// O `xournalTarget` fiel: config explícita, o achado no Linux ou no Windows,
+/// `.app` padrão no macOS; fora desses casos, nenhum alvo.
 pub fn resolver_xournal_alvo(
     config: Option<&Value>,
     plataforma: &str,
-    detectado_linux: &str,
+    detectado: &str,
 ) -> String {
     if let Some(caminho) = texto_aparado(config.and_then(|cfg| cfg.get("xournalPath")))
         .filter(|caminho| !caminho.is_empty())
     {
         return caminho.to_string();
     }
-    if plataforma == "linux" && !detectado_linux.is_empty() {
-        return detectado_linux.to_string();
+    if crate::config::procura_xournal(plataforma) && !detectado.is_empty() {
+        return detectado.to_string();
     }
     if plataforma == "macos" || plataforma == "darwin" {
         return "/Applications/Xournal++.app".to_string();
@@ -102,20 +102,13 @@ pub fn resolver_xournal_alvo(
     String::new()
 }
 
-/// Plataforma do processo e o `xournalpp` autodetectado no Linux (vazio
-/// fora dele). Uma fonte só evita divergir o resolvedor do open do painel.
+/// Plataforma do processo e o `xournalpp` detectado (vazio no macOS). Uma fonte só evita divergir o resolvedor do open do painel.
 pub(crate) fn ambiente_xournal() -> (&'static str, String) {
-    let plataforma = std::env::consts::OS;
-    let detectado = if plataforma == "linux" {
-        crate::config::linux_xournal_path()
-    } else {
-        String::new()
-    };
-    (plataforma, detectado)
+    (std::env::consts::OS, crate::config::xournal_detectado())
 }
 
 /// Lê o `config.json` da casca e resolve o alvo do Xournal++ no sistema
-/// atual. A detecção do Linux é lembrada porque o próprio host a entregou.
+/// atual. O caminho detectado é lembrado porque o próprio host o entregou.
 pub(crate) fn resolver_xournal_alvo_do_dir(dir: &str, executaveis: &EstadoExecutaveis) -> String {
     let (plataforma, detectado) = ambiente_xournal();
     executaveis.lembrar("xournalPath", &detectado);
@@ -242,8 +235,8 @@ mod testes_executaveis {
     fn ambiente_xournal_reflete_a_plataforma_do_processo() {
         let (plataforma, detectado) = ambiente_xournal();
         assert_eq!(plataforma, std::env::consts::OS);
-        if plataforma != "linux" {
-            assert_eq!(detectado, "", "detecção de xournalpp é exclusiva do Linux");
+        if !crate::config::procura_xournal(plataforma) {
+            assert_eq!(detectado, "", "no macOS o alvo é o .app padrão, sem detecção");
         }
     }
 
@@ -271,6 +264,8 @@ mod testes_executaveis {
         assert_eq!(resolver_xournal_alvo(None, "macos", ""), "/Applications/Xournal++.app");
         assert_eq!(resolver_xournal_alvo(None, "darwin", ""), "/Applications/Xournal++.app");
         assert_eq!(resolver_xournal_alvo(None, "windows", ""), "");
+        let exe = r"C:\Program Files\Xournal++\bin\xournalpp.exe";
+        assert_eq!(resolver_xournal_alvo(Some(&vazio), "windows", exe), exe);
     }
 
     #[test]

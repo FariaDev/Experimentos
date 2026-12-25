@@ -63,6 +63,7 @@ import {readingInline} from './tutor/inline-answer.mjs';
 import {initPopSpace} from './tutor/pop-space.mjs';
 import {composerField,composerText} from './composer/composer-field.mjs';
 import {composerEnterAction} from './composer/composer-enter.mjs';
+import {hasMod} from './shortcut-mod.mjs';
 /* "Pedir PDF ao tutor" é da aba Livre (#desempenho); a falha de carga vira toast. */
 function openTutorPdf(seed){return openTutorPdfDialog(seed).catch(error=>toast(error.message));}
 /* Configurações (#desempenho): o núcleo `settingsview.core.js` (133 KiB) e o
@@ -235,11 +236,11 @@ window.addEventListener('keydown',e=>{
   if(S.connecting){e.preventDefault();cancelConnect().catch(()=>{});return;}
   return;
  }
- if((e.metaKey||e.ctrlKey)&&e.key===','){e.preventDefault();openSettings();return;}
- if((e.metaKey||e.ctrlKey)&&e.key==='/'){e.preventDefault();openHelp();return;}
- if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();if(!S.busy)conferir();return;}
- if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='g'){e.preventDefault();conferirGeogebra();return;}
- if((e.metaKey||e.ctrlKey)&&!e.altKey){
+ if(hasMod(e)&&e.key===','){e.preventDefault();openSettings();return;}
+ if(hasMod(e)&&e.key==='/'){e.preventDefault();openHelp();return;}
+ if(hasMod(e)&&e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();if(!S.busy)conferir();return;}
+ if(hasMod(e)&&e.shiftKey&&e.key.toLowerCase()==='g'){e.preventDefault();conferirGeogebra();return;}
+ if(hasMod(e)){
   if(e.key==='Tab'){e.preventDefault();cycleToTab(e.shiftKey?-1:1);return;}
   if(!e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();openSettings();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();const panel=S.panels.find(p=>p.el.contains(document.activeElement))||S.panels[0];if(panel&&panel.doc)panel.toggleInvert();return;}
@@ -340,7 +341,7 @@ const backupIpc={
  abrirPasta:directory=>window.desk.backupOpenFolder(directory),enviarGit:()=>window.desk.backupGitPush()
 };
 const studyBackup=mountBackupPanelBoot(document,backupIpc);
-window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.shiftKey&&['f','n'].includes(event.key.toLowerCase())&&document.querySelector('dialog[open]'))event.preventDefault();},true);
+window.addEventListener('keydown',event=>{if(hasMod(event)&&event.shiftKey&&['f','n'].includes(event.key.toLowerCase())&&document.querySelector('dialog[open]'))event.preventDefault();},true);
 function openStudyStatsPanel(){preparePlanStats();showStagePanel('plan');}
 window.addEventListener('desk-plan-stats',event=>{studyStatsModule.load().then(module=>module.showStudyStats(/** @type {CustomEvent} */ (event).detail.host)).catch(error=>toast(error.message));});
 Object.assign(menuHandlers,studyToolHandlers({search:()=>openPalette(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),tutorPdf:()=>openTutorPdf()}));
