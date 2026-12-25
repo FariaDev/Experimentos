@@ -59,7 +59,9 @@ export async function renderPeekPage(doc, number, rotation, dpr) {
   const base = page.getViewport({scale: 1, rotation: turned});
   const viewport = page.getViewport({scale: PEEK_WIDTH / base.width, rotation: turned});
   const {canvas, transform} = pageCanvas(viewport, Math.min(2, dpr || 1));
-  await page.render({canvasContext: canvas.getContext('2d', {alpha: false}), viewport, transform}).promise;
+  try {
+    await page.render({canvasContext: canvas.getContext('2d', {alpha: false}), viewport, transform}).promise;
+  } finally { page.cleanup(); }
   canvas.style.width = '';
   canvas.style.height = '';
   return {canvas, aspect: viewport.height / viewport.width};
@@ -70,13 +72,13 @@ export async function renderPeekPage(doc, number, rotation, dpr) {
  * @param {{
  *  doc: Document, win: Window,
  *  resolve: (ref: HTMLElement) => ({path: string, page: number, key: string, dark: boolean, label: string}|null),
- *  load: (target: {path: string, page: number}) => Promise<{canvas: HTMLElement, aspect: number}|null>,
+ *  load: (target: {path: string, page: number}) => Promise<{canvas: HTMLCanvasElement, aspect: number}|null>,
  * }} deps
  * @returns {{hide: () => boolean}}
  * @example bindCitePeek({doc: document, win: window, resolve, load})
  */
 export function bindCitePeek({doc, win, resolve, load}) {
-  /** @type {Map<string, Promise<{canvas: HTMLElement, aspect: number}|null>>} */
+  /** @type {Map<string, Promise<{canvas: HTMLCanvasElement, aspect: number}|null>>} */
   const drawn = new Map();
   let anchor = /** @type {any} */ (null);
   let box = /** @type {any} */ (null);
@@ -99,8 +101,17 @@ export function bindCitePeek({doc, win, resolve, load}) {
     if (job) drawn.delete(target.key);
     else job = load(target).catch(() => null).then((shot) => { if (!shot) drawn.delete(target.key); return shot; });
     drawn.set(target.key, job);
-    if (drawn.size > CACHE) drawn.delete(drawn.keys().next().value);
+    if (drawn.size > CACHE) {
+      const [oldest, dropped] = drawn.entries().next().value;
+      drawn.delete(oldest);
+      dropped.then(erase);
+    }
     return job;
+  }
+
+  /* Zerar solta a memória do desenho agora, não na coleta de lixo. */
+  function erase(shot) {
+    if (shot) shot.canvas.width = shot.canvas.height = 0;
   }
 
   function place() {
@@ -115,8 +126,10 @@ export function bindCitePeek({doc, win, resolve, load}) {
   async function show(ref) {
     const target = resolve(ref);
     if (!target) return;
-    const shot = await drawing(target);
-    if (!shot || anchor !== ref || !ref.isConnected) return;
+    const job = drawing(target);
+    const shot = await job;
+    /* Desenho que já saiu do cache foi zerado: quem voltou à citação pediu outro. */
+    if (!shot || drawn.get(target.key) !== job || anchor !== ref || !ref.isConnected) return;
     aspect = shot.aspect;
     box = doc.createElement('div');
     box.className = `cite-peek${target.dark ? ' inverted' : ''}`;

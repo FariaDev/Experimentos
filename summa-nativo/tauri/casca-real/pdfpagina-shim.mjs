@@ -335,9 +335,9 @@ const nomeBasePdf = (file) => String(file).split(/[\\/]/).pop() || String(file);
 
 /**
  * Abre o PDF autorizado com o pdf.js injetado.
- * @param {any} pdfjs @param {string} file @param {(file: string) => Promise<Uint8Array>} lerBytes @param {Record<string, any>} urls
+ * @param {any} pdfjs @param {string} file @param {(file: string) => Promise<Uint8Array>} lerBytes @param {Record<string, any>} urls @param {any} [worker] worker que os documentos do leitor dividem
  */
-async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls) {
+async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls, worker) {
   let bytes;
   try {
     bytes = await lerBytes(file);
@@ -346,7 +346,7 @@ async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls) {
   }
   const loading = pdfjs.getDocument({
     data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false, verbosity: 0,
-    fontExtraProperties: true, ...urls,
+    fontExtraProperties: true, ...urls, ...(worker ? {worker} : {}),
   });
   try {
     return {loading, doc: await loading.promise};
@@ -370,6 +370,9 @@ async function inspecionarPaginaPdf({pdfjs, doc, number}) {
     page.imageRatio = stats.imageRatio;
   } catch {
     page.kind = tipoPaginaPdf(page.text, 0, 0, contagemGlifosMatematicos(content.items));
+  } finally {
+    // O documento fica aberto entre leituras; as operações e imagens da página, não.
+    pdfPage.cleanup?.();
   }
   return page;
 }
@@ -385,11 +388,11 @@ function ateAbortarPdf(promise, signal, lateText) {
 }
 
 /** Anexa o PNG da página respeitando o teto de caracteres (fiel). */
-async function anexarImagemPdf(page, file, renderPage, view, signal) {
+async function anexarImagemPdf(page, file, doc, renderPage, view, signal) {
   const copy = {...page};
   const lateText = `a imagem da página ${copy.page} não ficou pronta a tempo; peça só essa página`;
   try {
-    const image = await ateAbortarPdf(renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal}), signal, lateText);
+    const image = await ateAbortarPdf(renderPage({file, page: copy.page, girar: view.girar, recorte: view.recorte, ampliar: view.ampliar, marcas: view.marcas}, {signal, doc}), signal, lateText);
     if (typeof image !== 'string' || !image) copy.imageError = 'a Mesa não devolveu a imagem';
     else if (image.length > MAX_IMAGE_CHARS_PDF) copy.imageError = `imagem com ${image.length} caracteres; o teto é ${MAX_IMAGE_CHARS_PDF}`;
     else copy.image = image;
@@ -503,8 +506,9 @@ export async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
   const recorte = opcoes.recorte || null;
   const marcas = Array.isArray(opcoes.marcas) ? opcoes.marcas : [];
   let canvas = null;
+  let page = null;
   try {
-    const page = await doc.getPage(pageNumber);
+    page = await doc.getPage(pageNumber);
     const rotation = ((Number(page.rotate) || 0) + girar) % 360;
     const base = page.getViewport({scale: 1, rotation});
     const longEdge = Math.max(base.width, base.height) || 1;
@@ -521,6 +525,7 @@ export async function renderizarPaginaPdf({doc}, pageNumber, opcoes = {}) {
     desenharMarcasPdf(ctx, marcas, viewport, crop);
     return pngAteTetoPdf(canvas);
   } finally {
+    page?.cleanup?.();
     if (canvas) { canvas.width = 0; canvas.height = 0; }
   }
 }
@@ -557,7 +562,8 @@ export function pngAteTetoPdf(canvas) {
 
 /**
  * Leitor de páginas com pdf.js e render injetados (fiel a
- * `createPdfPageReader`, sem warm/count).
+ * `createPdfPageReader`, sem warm/count). O `renderPage` recebe em `doc` o
+ * documento já aberto, e todos os documentos dividem um worker só.
  * @param {{carregarPdfjs: () => Promise<any>, lerBytes: (file: string) => Promise<Uint8Array>, statArquivo?: (file: string) => ({mtimeMs: number, size: number} | null), renderPage?: ((pedido: any, opcoes?: any) => Promise<string>) | null, urlsPdfjs?: Record<string, any>, readBudgetMs?: number}} deps
  */
 export function criarLeitorPaginasPdf(deps) {
@@ -568,6 +574,14 @@ export function criarLeitorPaginasPdf(deps) {
   const docs = new Map();
   /** @type {Map<string, Promise<any>>} */
   const opening = new Map();
+  /** @type {any} */
+  let worker = null;
+
+  /** O pdf.js não destrói junto com o documento um worker que recebeu pronto. */
+  function workerDoLeitorPdf(pdfjs) {
+    if (pdfjs.PDFWorker && (!worker || worker.destroyed)) worker = new pdfjs.PDFWorker({name: 'tutor-pdf'});
+    return worker;
+  }
 
   function chaveCachePdf(file) {
     let stat = null;
@@ -592,7 +606,7 @@ export function criarLeitorPaginasPdf(deps) {
     if (pending) { const hit2 = await pending; hit2.pins += 1; return hit2; }
     const job = (async () => {
       const pdfjs = await deps.carregarPdfjs();
-      const opened = await abrirDocumentoPdf(pdfjs, file, deps.lerBytes, urls);
+      const opened = await abrirDocumentoPdf(pdfjs, file, deps.lerBytes, urls, workerDoLeitorPdf(pdfjs));
       const entry = {key, pdfjs, doc: opened.doc, loading: opened.loading, pages: new Map(), pins: 1};
       docs.set(key, entry);
       despejarDocsPdf(entry);
@@ -620,7 +634,7 @@ export function criarLeitorPaginasPdf(deps) {
     const inspected = await Promise.all(numbers.map((number) => paginaEmCachePdf(entry, number)));
     const wants = (page) => querImagemPdf(page, mode, typeof renderPage === 'function', view.visual);
     const {included, imageLimitHit} = paginasComImagemPdf(inspected, wants);
-    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, renderPage, view, signal) : page)));
+    const pages = await Promise.all(included.map((page) => (wants(page) ? anexarImagemPdf(page, file, entry.doc, renderPage, view, signal) : page)));
     const lastPage = pages.length ? pages[pages.length - 1].page : range.first;
     return {
       file: nomeBasePdf(file), total, requested: {first: range.first, last: range.requestedLast},

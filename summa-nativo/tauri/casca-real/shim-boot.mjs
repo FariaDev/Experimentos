@@ -4348,24 +4348,6 @@ async function contarPaginasChatPdf(caminho) {
   }
 }
 
-/** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
-async function renderizarPaginaExecutor({file, page, girar, recorte, ampliar, marcas}) {
-  const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()}));
-  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
-  try {
-    const doc = await loading.promise;
-    try {
-      return await renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas});
-    } finally {
-      await doc.destroy?.().catch(() => {});
-    }
-  } catch (erro) {
-    await loading.destroy?.().catch(() => {});
-    throw erro;
-  }
-}
-
 let leitorPdf12 = null;
 /** @type {Map<string, {mtimeMs: number, size: number}>} */
 const statPdf12 = new Map();
@@ -4375,7 +4357,7 @@ function obterLeitorPdf12() {
       carregarPdfjs: carregarPdfjsExecutor,
       lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()})),
       statArquivo: (file) => statPdf12.get(file) || null,
-      renderPage: renderizarPaginaExecutor,
+      renderPage: ({page, girar, recorte, ampliar, marcas}, {doc}) => renderizarPaginaPdf({doc}, page, {girar, recorte, ampliar, marcas}),
       urlsPdfjs: urlsPdfjsExecutor(),
     });
   }

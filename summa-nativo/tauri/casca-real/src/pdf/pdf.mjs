@@ -151,6 +151,7 @@ export class PdfPanel {
   /** @type {number} */ this.index=index;
   /** @type {string} */ this.configuredLabel=configuredLabel;
   /** @type {Map<number, any>} */ this.renderTasks=new Map();
+  /** Páginas do pdf.js que este leitor desenhou e ainda não soltou. @type {Map<number, any>} */ this.drawnPages=new Map();
   /** @type {number} */ this.version=0;
   /** @type {number} */ this._renderSeq=0;
   this._findRevision=0;
@@ -520,7 +521,7 @@ export class PdfPanel {
   }catch(e){toast(e.message);}finally{if(canvas){canvas.width=0;canvas.height=0;}}
  }
  /** A página `n` em 2× para o tutor (#252); quem chama zera. @param {number} n @returns {Promise<HTMLCanvasElement|null>} */
- async exportCanvas(n){const doc=this.doc;if(!doc)return null;const viewport=this.pageEls[n-1]?._viewport||await measuredViewport(this,n).catch(()=>null);return viewport&&this.doc===doc?exportPageCanvas(await doc.getPage(n),viewport,window.devicePixelRatio||1):null;}
+ async exportCanvas(n){const doc=this.doc;if(!doc)return null;const viewport=this.pageEls[n-1]?._viewport||await measuredViewport(this,n).catch(()=>null);if(!viewport||this.doc!==doc)return null;const page=await doc.getPage(n);try{return await exportPageCanvas(page,viewport,window.devicePixelRatio||1);}finally{page.cleanup();}}
  fitWidth(){const ratio=1/this.zoom;this.zoom=1;this.scrollY=zoomedScrollTop(this.scrollY,ratio,this._pageHead);this.render();save(true);}
  async find(e){
   e.preventDefault();
@@ -600,13 +601,13 @@ export class PdfPanel {
    orientação. O mapa só decide quando o snapshot é legado (sem o campo). */
 const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation');const previous=this.path;this.loading=true;this.failReason='';this.path=path;backPanelLoads(this,path);readerLoads(this,previous);
   if(this.index===0&&inFreeSpace())window.dispatchEvent(new Event('desk-free-reader'));
-  this.page=Math.max(1,use.page||1);this.zoom=use.zoom||1;this.rotation=normalizeRotation(memo?memo.rotation:explicitRotation?settings.rotation:pdfRotationFor(path));this.scrollX=use.scrollX||0;this.scrollY=use.scrollY||0;this.findTerm='';this.findPages=[];this.findTotal=0;this.findActive=0;this.findOcc=null;this._revealHit=false;this._gotoPending=null;this.q('.pdf-select').value=path;this.updateFindCount();this.paintPaper();this.paintRotationBtn();this.paintPrinted();this.paintViewport();this.loadPageOffset(path,id);try{const {doc}=await cachedPdf(path);if(id!==this.version)return false;this.doc=doc;this._shown=false;this.failReason='';this.page=Math.max(1,Math.min(doc.numPages,this.page));this.capturePageLabels(doc,id);await this.render();tempoMark('summa:pdf-loaded',String(this.index));this.loading=false;updateWindowTitle();save();return true;}catch(e){
+  this.page=Math.max(1,use.page||1);this.zoom=use.zoom||1;this.rotation=normalizeRotation(memo?memo.rotation:explicitRotation?settings.rotation:pdfRotationFor(path));this.scrollX=use.scrollX||0;this.scrollY=use.scrollY||0;this.findTerm='';this.findPages=[];this.findTotal=0;this.findActive=0;this.findOcc=null;this._revealHit=false;this._gotoPending=null;this.q('.pdf-select').value=path;this.updateFindCount();this.paintPaper();this.paintRotationBtn();this.paintPrinted();this.paintViewport();this.loadPageOffset(path,id);try{const {doc}=await cachedPdf(path);if(id!==this.version)return false;this.dropDrawnPages();this.doc=doc;this._shown=false;this.failReason='';this.page=Math.max(1,Math.min(doc.numPages,this.page));this.capturePageLabels(doc,id);await this.render();tempoMark('summa:pdf-loaded',String(this.index));this.loading=false;updateWindowTitle();save();return true;}catch(e){
    /* Falha ao ler/abrir: o leitor sai do estado de carregamento e mostra o
       motivo no próprio painel (#90). A base só trocava o rodapé; sem ele, o
       toast sozinho deixava o miolo em "carregando" para sempre. */
    if(id!==this.version)return false;
    this.loading=false;
-   this.doc=null;
+   this.dropDrawnPages();this.doc=null;
    /* A tela mostra a frase classificada do catálogo (#falhas, cenário 4);
       o erro cru (pdf.js/Node) fica no log, sem caminho pessoal. */
    this.failReason=pdfFailText(e);this.failKind=pdfFailKind(e);
@@ -649,6 +650,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.keepPlace();backPanelLoads(this,null);
   this.version++;this.cancelRenders();this.clearFind();
   for(const el of this.pageEls)this.releasePageCanvas(el);
+  this.dropDrawnPages();
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});
   this.paintPaper();
   this.populate();this.paintViewport();updateContextSummary();updateWindowTitle();
@@ -728,6 +730,17 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   const layer=el.querySelector(':scope > .textLayer');
   if(layer)layer.remove();
  }
+ /* O pdf.js guarda a lista de operações e as imagens decodificadas de cada
+    página desenhada até alguém chamar `cleanup`. Solta as que não estão em
+    `keep`; página ainda desenhando é solta por ele quando o desenho acaba. O
+    zoom não passa por aqui: redesenha a folha à vista com o que já foi lido. */
+ /** @param {Set<number>} [keep] páginas que continuam no leitor @returns {void} */
+ dropDrawnPages(keep){
+  for(const [n,page] of this.drawnPages){
+   if(keep?.has(n))continue;
+   this.drawnPages.delete(n);page.cleanup();
+  }
+ }
  evictPages(box,bandTop,bandBottom){
   if(!this.doc||box.clientHeight<=0)return;
   const keepTop=box.scrollTop-box.clientHeight*PDF_KEEP_UP,keepBottom=box.scrollTop+box.clientHeight*PDF_KEEP_DOWN;
@@ -743,15 +756,17 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   // A banda pintada é intocável e conta primeiro no orçamento; fora dela,
   // retém do mais perto para o mais longe enquanto couber no orçamento.
   let kept=0,keptPixels=0;
-  for(const item of retained)if(item.inBand){kept++;keptPixels+=item.pixels;}
+  const keptPages=new Set();
+  for(const item of retained)if(item.inBand){kept++;keptPixels+=item.pixels;keptPages.add(item.n);}
   retained.sort((a,b)=>a.distance-b.distance);
   for(const item of retained){
    if(item.inBand)continue;
-   if(item.inKeep&&kept<PDF_MAX_RETAINED_CANVASES&&keptPixels+item.pixels<=PDF_MAX_RETAINED_PIXELS){kept++;keptPixels+=item.pixels;continue;}
+   if(item.inKeep&&kept<PDF_MAX_RETAINED_CANVASES&&keptPixels+item.pixels<=PDF_MAX_RETAINED_PIXELS){kept++;keptPixels+=item.pixels;keptPages.add(item.n);continue;}
    const task=this.renderTasks.get(item.n);
    if(task){try{task.cancel();}catch{}this.renderTasks.delete(item.n);}
    this.releasePageCanvas(item.el);
   }
+  this.dropDrawnPages(keptPages);
  }
  renderVisible(){if(!this.doc||!this.pageEls.length)return;cancelAnimationFrame(this._visibleFrame);this._visibleFrame=requestAnimationFrame(()=>{if(!this.el.isConnected)return;const box=this.q('.pdf-viewport'),top=box.scrollTop-box.clientHeight*PDF_RENDER_UP,bottom=box.scrollTop+box.clientHeight*PDF_RENDER_DOWN;for(let i=0;i<this.pageEls.length;i++){const el=this.pageEls[i];if(el.offsetTop+el.offsetHeight>=top&&el.offsetTop<=bottom)this.renderPage(i+1,el);}this.evictPages(box,top,bottom);});}
  async renderPage(n,el){
@@ -770,6 +785,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    if(!el._viewport){await measuredViewport(this,n);if(stale())return;}
    const page=await doc.getPage(n);
    if(stale())return;
+   this.drawnPages.set(n,page);
    const viewport=el._viewport,drawn=pageCanvas(viewport,window.devicePixelRatio||1);canvas=drawn.canvas;// escala da tela (#252)
    (el._pendingCanvases??=new Set()).add(canvas);
    task=page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport,transform:drawn.transform,intent:'display'});

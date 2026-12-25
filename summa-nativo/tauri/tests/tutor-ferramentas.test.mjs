@@ -66,7 +66,11 @@ test('buscar_material só acha nos PDFs da matéria da conversa, e o caminho abr
 
 test('a imagem que falha não derruba a leitura: o texto vem e o tutor sabe que faltou', async () => {
   /* O palco não tem canvas, então desenhar a página falha de verdade. */
+  let leituras = 0;
+  P.comandosExtras.ler_pdf = (a) => { leituras++; return Buffer.from(JSON.stringify(P.pdfs.get(a.caminho))).toString('base64'); };
   const lido = await P.chamar(pastas.calculo, 'ler_pdf', {caminho: `${CALCULO}/Lista.pdf`, pagina: 1, imagem: 'sim'});
+  delete P.comandosExtras.ler_pdf;
+  assert.equal(leituras, 1, 'texto e imagem saem do mesmo arquivo aberto');
   assert.equal(lido.erro, false, lido.texto);
   assert.match(lido.texto, /Derivada da soma no cálculo/);
   assert.match(lido.texto, /\(a imagem não foi produzida: (?!erro is not defined).+\)/);
