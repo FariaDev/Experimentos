@@ -25,6 +25,8 @@ class FormulaWidget extends WidgetType{
  toDOM(){
   const box=document.createElement('span');
   box.className=this.display?'composer-math composer-math-display':'composer-math';
+  /* Sem papel, o leitor de tela ignora o rótulo de um span. */
+  box.setAttribute('role','math');
   box.setAttribute('aria-label',this.source);
   box.dataset.tex=this.source;
   const drawing=document.createElement('span');

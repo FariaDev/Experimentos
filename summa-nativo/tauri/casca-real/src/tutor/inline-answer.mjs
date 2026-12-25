@@ -129,6 +129,8 @@ export function openInlineAnswer(spot, send) {
       if (elsewhere || (!parts.length && !live)) parts.push(note(t(elsewhere ? 'inline.card' : 'inline.none')));
       else if (!parts.length) parts.push(note(t('tutor.thinking')));
       turn.el.setAttribute('aria-busy', String(live));
+      /* Como na conversa: o leitor de tela lê a resposta pronta, uma vez. */
+      turn.el.setAttribute('aria-live', live ? 'off' : 'polite');
       turn.el.replaceChildren(...parts);
     }
     paintGo();
@@ -159,7 +161,7 @@ export function openInlineAnswer(spot, send) {
     }
     const el = document.createElement('div');
     el.className = 'message';
-    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-live', 'off');
     list.append(el);
     const turn = {bubble: null, question, el};
     turns.push(turn);

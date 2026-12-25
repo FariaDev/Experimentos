@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-076vL/G0mr7yf0JYsGAyx4lgtOlMKflWgJSpZDCd5Hs=' 'wasm-unsafe-eval' 'sha256-076vL/G0mr7yf0JYsGAyx4lgtOlMKflWgJSpZDCd5Hs=' 'sha256-076vL/G0mr7yf0JYsGAyx4lgtOlMKflWgJSpZDCd5Hs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q4XHnDGV7nHv+ekTWb/NhPWpyj8dhYtLH4/QgEUaJdg=' 'wasm-unsafe-eval' 'sha256-q4XHnDGV7nHv+ekTWb/NhPWpyj8dhYtLH4/QgEUaJdg=' 'sha256-q4XHnDGV7nHv+ekTWb/NhPWpyj8dhYtLH4/QgEUaJdg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -314,7 +314,7 @@
               <div class="guide-key" data-key="chat-full" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>E</kbd></span><span data-i18n="guide.atalhos.row.chat-full">Tutor na tela inteira ou ao lado</span></div>
               <div class="guide-key" data-key="mini-mode" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>M</kbd></span><span data-i18n="guide.atalhos.row.mini-mode">Modo mini do tutor (janela pequena, sempre por cima)</span></div>
               <div class="guide-key" data-key="tab-number" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd></span><span data-i18n="guide.atalhos.row.tab-number">Ir para a matéria</span></div>
-              <div class="guide-key" data-key="tab-cycle" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>Tab</kbd></span><span data-i18n="guide.atalhos.row.tab-cycle">Próxima ou anterior matéria</span></div>
+              <div class="guide-key" data-key="tab-cycle" data-search><span class="guide-combo"><kbd>⌃</kbd><kbd>Tab</kbd></span><span data-i18n="guide.atalhos.row.tab-cycle">Próxima ou anterior matéria</span></div>
               <div class="guide-key" data-key="new-course" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>T</kbd></span><span data-i18n="guide.atalhos.row.new-course">Nova matéria (Configurações)</span></div>
               <div class="guide-key" data-key="reopen-tab" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>T</kbd></span><span data-i18n="guide.atalhos.row.reopen-tab">Reabrir a última aba fechada</span></div>
               <div class="guide-key" data-key="density" data-search><span class="guide-combo"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>D</kbd></span><span data-i18n="guide.atalhos.row.density">Modo compacto</span></div>
@@ -17303,11 +17303,16 @@ function criarMetodosEstudo(deps) {
     const balde = store.courses[key];
     const item = balde?.items.find((one) => one.id === id);
     if (!item || !balde) throw new Error(MSG.searchUnknown);
-    item.errorKind = tag;
-    if (item.history[0]) item.history = [{...item.history[0], kind: tag}, ...item.history.slice(1)];
-    await gravarAgendaStore(store);
-    const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    return visaoItem(item, agora(), autorizados);
+    /* O `amendKind` fiel (`review-schedule.cjs:470-483`): só o último registro,
+       e só se ele ainda é o que a pessoa está classificando. O renderer marca o
+       botão pelo `kind` da resposta. */
+    const ultimo = item.history[0];
+    if (!item.active || !ultimo || ultimo.at !== payload.at) return null;
+    if (ultimo.kind !== tag) {
+      item.history = [{...ultimo, kind: tag}, ...item.history.slice(1)];
+      await gravarAgendaStore(store);
+    }
+    return {kind: tag};
   }
 
   /** "Rever amanhã" no fim do treino: a única gravação do treino, e só a data
@@ -18029,6 +18034,9 @@ function criarMetodosEstudo(deps) {
   async function gravarRodadaNaVez(registro, chave) {
     const mapa = await lerMapaRodadas();
     mapa[chave] = registro;
+    /* O registro único antigo não tem dono: fica com a primeira sessão que
+       gravar, em vez de travar o tutor em todas as que vierem depois. */
+    delete mapa[''];
     await gravarStore('exam-rounds.json', mapa);
   }
 
@@ -28865,6 +28873,15 @@ function criarLateral(deps) {
     clearTimeout(relogio);
   }
 
+  /** Põe no disco o que as respostas em curso já trouxeram. */
+  async function gravarEmCurso() {
+    for (const turno of turnosNativos.values()) {
+      await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush da resposta em curso: ${erro}`));
+      await turno.aguardar();
+    }
+    await Promise.all([...gravacoes]);
+  }
+
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
   function entregaIncerta(entrada, descritor) {
     const status = descritor.delivery?.status;
@@ -29784,6 +29801,7 @@ function criarLateral(deps) {
     /** O SSE está sendo escutado desde agora. */
     ouvindoSse: () => gravador.ouvindo(),
     concluirEnvios,
+    gravarEmCurso,
     /**
      * A janela solta vai ler o disco: o envio termina, tudo é gravado, e o turno
      * em curso passa a ser dela.
@@ -29799,13 +29817,7 @@ function criarLateral(deps) {
           await salvarDescritor(entrada.descriptor);
         }
       }
-      do {
-        for (const turno of turnosNativos.values()) {
-          await turno.flush().catch((/** @type {unknown} */ erro) => deps.registrarChamada('sidechatTurno', `flush na troca de janela: ${erro}`));
-          await turno.aguardar();
-        }
-        await Promise.all([...gravacoes]);
-      } while (gravacoes.size);
+      do await gravarEmCurso(); while (gravacoes.size);
       const turnos = gravador.exportar();
       largar();
       return turnos;
@@ -38543,12 +38555,12 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-
     readImage: async (caminho) => {
       if (typeof caminho !== 'string') return null;
       registrarReal('readImage', caminho);
-      return await invoke('casca_midia_imagem_ler', {dirCasca: dirCasca(), caminho});
+      return await invoke('casca_midia_imagem_ler', {caminho});
     },
     historyMediaRead: async (id) => {
       const validado = validarIdMidiaHistorico(id);
       registrarReal('historyMediaRead', validado);
-      return await invoke('casca_midia_historico_ler', {dirCasca: dirCasca(), id: validado});
+      return await invoke('casca_midia_historico_ler', {id: validado});
     },
     /* O preload fiel passa o valor cru ao canal; não-string não encontra
        candidato (`readableImage` devolve null) e o host lança o texto de
@@ -38559,7 +38571,7 @@ function criarMetodosMidia({invoke, registrarReal, dirCasca, idioma = () => 'pt-
       }
       registrarReal('openImage', caminho);
       try {
-        await invoke('casca_midia_imagem_abrir', {dirCasca: dirCasca(), caminho});
+        await invoke('casca_midia_imagem_abrir', {caminho});
       } catch (erro) {
         throw erroDeAberturaImagem(erro, idioma());
       }
@@ -45478,6 +45490,12 @@ async function gravarEstadoImediato19() {
 /* O `live.deferredPersist` fiel (`desk-guards-host.cjs:31`): persist pedido
    durante uma mutação Livre só roda quando ela termina. */
 let persistirAdiadoLivre = false;
+let aplicandoRestauro = false;
+/** @template T @param {() => Promise<T>} run @returns {Promise<T>} */
+async function semGravarATela(run) {
+  aplicandoRestauro = true;
+  try { return await run(); } finally { aplicandoRestauro = false; }
+}
 
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
@@ -45989,14 +46007,16 @@ function capturarLayoutSessaoCurso(estado, estudoLimpo) {
   };
 }
 
-/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
- * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
-async function persistirCursoDaMesa() {
+/** A matéria aberta em `courseStates[<curso>]`, que é o que o restauro de um
+ * backup e a troca de matéria leem. Só memória; quem chama grava. */
+async function guardarCursoNoEstado() {
   const id = estadoEmMemoria.courseId;
   if (!id || id === ID_LIVRE) return;
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  /* A matéria trocou durante a espera: os campos soltos já são da outra. */
+  if (estadoEmMemoria.courseId !== id) return;
   const anterior = estadoEmMemoria.courseStates?.[id] && typeof estadoEmMemoria.courseStates[id] === 'object'
     && !Array.isArray(estadoEmMemoria.courseStates[id]) ? estadoEmMemoria.courseStates[id] : {};
-  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
   const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
   const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
   if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
@@ -46028,6 +46048,13 @@ async function persistirCursoDaMesa() {
     sessions,
   };
   estadoEmMemoria = {...estadoEmMemoria, courseStates: {...(estadoEmMemoria.courseStates || {}), [id]: entrada}};
+}
+
+/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
+ * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
+async function persistirCursoDaMesa() {
+  if (!estadoEmMemoria.courseId || estadoEmMemoria.courseId === ID_LIVRE) return;
+  await guardarCursoNoEstado();
   await gravarEstadoComAviso('persist', true);
 }
 
@@ -48031,9 +48058,12 @@ async function descarregarEFechar() {
      fechamento; a gravação dele corre junto com o flush, dentro do mesmo
      teto de 3 s que já existia. */
   const ciclo = encerrarCicloEstudo();
-  const flush = Promise.allSettled(
-    ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
-  );
+  const flush = Promise.allSettled([
+    ...ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
+    /* A resposta em curso só ia ao disco de 8 em 8 segundos. */
+    turnoPrincipal.flush().then(() => turnoPrincipal.aguardar()),
+    lateral.gravarEmCurso(),
+  ]);
   await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
@@ -48281,7 +48311,7 @@ const metodosMidia = criarMetodosMidia({
    próprio payload, como quando a gravação falha. */
 const markerizarHistorico = chamadoraEhLateral ? async (/** @type {any} */ mensagens) => mensagens : criarMarkerizadorHistorico({
   gravarRegistro: async (entradas) => await invoke('casca_midia_historico_gravar', {
-    dirCasca: configCasca?.dir || '', entradasJson: JSON.stringify(entradas),
+    entradasJson: JSON.stringify(entradas),
   }),
   registrarReal,
   registrarChamada,
@@ -48697,6 +48727,8 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
+    /* O backup acabou de entrar e a tela ainda é a de antes: gravá-la cobriria o que voltou. */
+    if (aplicandoRestauro) return undefined;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
     /* O `save-state` fiel (`desk/desk-state-host.cjs:42`): só os campos que
@@ -48731,6 +48763,10 @@ const deskReal = {
     }
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
+    } else {
+      /* O `persist()` fiel faz isto a cada save; sem ele o backup automático
+         levava o plano, os PDFs e o rascunho da última troca de matéria. */
+      await guardarCursoNoEstado();
     }
     /* Cor de fundo e ícone da janela antes de gravar (`aparencia.rs`). Falha de
        aparência não impede a gravação do estado. */
@@ -50074,8 +50110,12 @@ function backupPreguicoso() {
          antes da operação (`study-backup-host.cjs:9-10`). */
       mutar: (/** @type {string} */ rotulo, /** @type {() => Promise<any>} */ run) => livreSessoes.comMutacao(rotulo, run),
       persistir: () => persistirMesa(true),
-      recarregarAposRestaurar: async () => {
+      recarregarAposRestaurar: () => semGravarATela(async () => {
         await turnoPrincipal.aguardar();
+        /* O lateral guarda as conversas em memória e as regravaria por cima das
+           restauradas; a janela solta fecha pelo mesmo motivo. */
+        if (lateralSoltaViva) await invoke('casca_sidechat_fechar', {}).catch(() => {});
+        lateral.retomar();
         turnoPrincipal.reiniciarServico?.();
         /** @type {string | null} */
         let cursoSalvo = null;
@@ -50131,7 +50171,7 @@ function backupPreguicoso() {
         await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
-      },
+      }),
       adotarMaterial: async (resultado) => {
         const curso = resultado?.course || {};
         const cursoId = String(resultado?.courseId || curso.id || '');

@@ -46,7 +46,7 @@ const CATALOG=[
  {id:'newline',label:'keys.action.newline',group:'keys.group.tutor',combo:null,fixed:true,note:'⇧⏎'},
  {id:'stop',label:'keys.action.stop',group:'keys.group.tutor',combo:'Esc',fixed:true},
  {id:'page-nav',label:'keys.action.page-nav',group:'keys.group.tutor',combo:null,fixed:true,note:'← →'},
- {id:'tab-cycle',label:'keys.action.tab-cycle',group:'keys.group.file',combo:'Mod+Tab',fixed:true},
+ {id:'tab-cycle',label:'keys.action.tab-cycle',group:'keys.group.file',combo:'Ctrl+Tab',fixed:true},
  {id:'tab-number',label:'keys.action.tab-number',group:'keys.group.file',combo:null,fixed:true,note:'⌘1…⌘9'},
 ];
 

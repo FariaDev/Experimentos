@@ -163,9 +163,15 @@ function paint() {
  panel.dataset.phase = panel.hidden || !active ? '' : roundLocked() ? 'trying' : talking ? 'talking' : 'graded';
  window.dispatchEvent(new Event('desk-round-changed'));
  if (panel.hidden || !active) {panel.replaceChildren(); return;}
+ const focused = panel.contains(document.activeElement);
  panel.replaceChildren(...(roundLocked() ? trying(active) : talking ? [
   button(msg('seeGrade'), () => {talking = false; paint();}, 'plan-quiet'),
  ] : delivered(active)));
+ /* O botão acionado saiu da tela; sem isto o teclado volta ao começo da página. */
+ if (focused) {
+  panel.tabIndex = -1;
+  (/** @type {HTMLElement|null} */ (panel.querySelector('.round-actions button:not(:disabled)')) ?? panel).focus({preventScroll: true});
+ }
 }
 
 /** O relógio conta desde que o simulado ficou pronto. Rodada antiga não guardou a hora: fica sem ele. @param {Round} active @returns {Node[]} */

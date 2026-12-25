@@ -326,6 +326,9 @@
   ],
   "Tempo por questão no simulado": [
    "generated/temposimulado.core.js"
+  ],
+  "Leitor de tela lê a fórmula da caixa de mensagem": [
+   "composer/composer-math-view.mjs"
   ]
  }
 }

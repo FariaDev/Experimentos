@@ -87,10 +87,10 @@
  --user:var(--raised);
  --code:var(--raised);
  --code-str:light-dark(#0f766e,#5eead4);
- --code-num:light-dark(#a16207,#fbbf24);
+ --code-num:light-dark(#985c06,#fbbf24);
  --code-kw:light-dark(#a626a4,#c678dd);
  --code-fn:light-dark(#3b6ea5,#61afef);
- --code-type:light-dark(#8a6f00,#e5c07b);
+ --code-type:light-dark(#836900,#e5c07b);
  /* Séries das figuras do tutor (#60): escuras no claro, claras no escuro. */
  --plot-1:light-dark(#2548c7,#8fa8ff);--plot-2:light-dark(#c2410c,#fb923c);--plot-3:light-dark(#0f7b55,#34d399);
  --plot-4:light-dark(#a21caf,#e879f9);--plot-5:light-dark(#6d28d9,#a78bfa);--plot-6:light-dark(#a16207,#facc15);--plot-bg:var(--surface);
@@ -226,6 +226,8 @@ html.i18n-pending svg text{fill:transparent}
    que é link ou botão com cara de link fica sublinhado o tempo todo, não só no
    hover. A redução de movimento escolhida fica em motion.css. */
 :root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}
+/* O pedido do sistema vale sem precisar ligar aqui, como em Reduzir movimento. */
+@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}}
 /* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo
    mesmo caminho de Reduzir movimento. */
 :root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
@@ -323,6 +325,23 @@ input[type=checkbox]:not(.set-check>*):hover{border-color:var(--fg)}
 input[type=checkbox]:not(.set-check>*):checked{background:var(--primary);border-color:var(--primary)}
 input[type=checkbox]:not(.set-check>*):checked::before{opacity:1}
 input[type=checkbox]:disabled{opacity:.65;cursor:default}
+/* Alto contraste do Windows: o que só mudava de cor de fundo ou de sombra some.
+   As cores do sistema mantêm o estado à vista. */
+@media (forced-colors:active){
+ input[type=checkbox]:not(.set-check>*){forced-color-adjust:none;background:Canvas;border-color:CanvasText}
+ input[type=checkbox]:not(.set-check>*):checked{background:Highlight;border-color:Highlight}
+ input[type=checkbox]:not(.set-check>*)::before{border-color:HighlightText}
+ .quiz-option[aria-checked=true],#window-dialog .check-row[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-3px}
+ .quiz-option.correct,.quiz-option.wrong{outline:3px solid Highlight;outline-offset:-3px}
+ .quiz-option.wrong{outline-style:dashed}
+ :is(.review-bar-track,.livros-barra){forced-color-adjust:none;background:Canvas;border:1px solid CanvasText}
+ :is(.review-bar-track,.livros-barra)::-webkit-progress-bar{background:Canvas}
+ :is(.review-bar-track,.livros-barra)::-webkit-progress-value{background:Highlight}
+ #context-dock .switch,#context-dock .switch::after{forced-color-adjust:none;border-color:CanvasText}
+ #context-dock .switch::after{background:CanvasText}
+ #context-dock [aria-checked=true] .switch{background:Highlight;border-color:Highlight}
+ #context-dock [aria-checked=true] .switch::after{background:HighlightText}
+}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}
 /* Só para leitor de tela (o status "N resultados" dos Cadernos). */

@@ -197,7 +197,7 @@ $('#chat-restore').innerHTML=icon('panelRightClose');
    abre sozinha para a pessoa ler. */
 window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying&&!readingInline())setChatCollapsed(false);replying=!!event.detail?.busy;});
 window.addEventListener('desk-ask-pdf',()=>openTutorPdf());
-function typingTarget(el){return el?.closest?.('input,textarea,select')||['INPUT','TEXTAREA','SELECT'].includes(el?.tagName);}
+function typingTarget(el){return el?.closest?.('input,textarea,select,[contenteditable]')||['INPUT','TEXTAREA','SELECT'].includes(el?.tagName);}
 // Os closers de document (bubble) mudam o DOM antes do handler de window.
 // Congela a decisão em capture para o mesmo Esc nunca fechar e abortar.
 const escapeDecisions=new WeakMap();
@@ -251,7 +251,7 @@ window.addEventListener('keydown',e=>{
  }
  if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Home'||e.key==='End')&&/** @type {HTMLElement|null} */ (e.target)?.closest?.('#course-tabs')){e.preventDefault();if(e.key==='Home'||e.key==='End')focusEdgeTab(e.key==='End'?'last':'first');else moveTabFocus(e.key==='ArrowDown'?1:-1);return;}
  if(typingTarget(e.target)||e.target===document.getElementById('divider')||(e.target instanceof Element&&(e.target.classList.contains('pdf-divider')||e.target.closest('[role="dialog"],:popover-open'))))return;
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst)return;e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst||!inst.el.getClientRects().length)return;e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
 });
 initModelPicker({pick:async({provider,id,zenPaid})=>{
  /* Modelo pago do Zen (#44): a primeira escolha pede confirmação; voltar restaura o que estava em uso. */
