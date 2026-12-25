@@ -319,7 +319,8 @@ function persist(){
  try{
   if(Object.keys(overrides).length)localStorage.setItem(STORE,JSON.stringify({v:VERSION,overrides}));
   else localStorage.removeItem(STORE);
- }catch{}
+  return true;
+ }catch{return false;}
 }
 
 /* ---------- main ---------- */
@@ -401,6 +402,7 @@ function applyAll(){
 function conflictFor(accel,id){
  const reserved=reservedHit(accel);
  if(reserved)return message('keys.conflict.reserved',{action:reserved.label});
+ if(/^Mod\+[1-9]$/.test(accel)){const tabs=actionOf('tab-number');return message('keys.conflict.used',{action:tabs.label,shortcut:platformKeyText(tabs.note)});}
  for(const action of CATALOG){
   if(action.id===id)continue;
   const current=effective(action.id);
@@ -478,9 +480,18 @@ export async function openEditor(){
  window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'atalhos'}}));
 }
 
+/* Gravando, a página inteira fica surda ao teclado: ir a outro lugar encerra a gravação. */
+function leaveCapture(event){
+ if(event.type!=='blur'&&/** @type {Element|null} */ (event.target)?.closest?.('#keys-panel'))return;
+ if(event.type==='blur'&&event.target!==window)return;
+ cancelCapture(message('keys.status.cancelled'));
+}
+const LEAVE=['pointerdown','focusin','blur'];
+
 function startCapture(id){
  if(capturing&&capturing!==id)cancelCapture('');
  capturing=id;
+ for(const type of LEAVE)window.addEventListener(type,leaveCapture,true);
  setCapture(true);
  refresh();
  setStatus(message('keys.status.press',{action:labelOf(id)}),'info');
@@ -495,6 +506,7 @@ function cancelCapture(message=''){
 
 function stopCapture(){
  capturing=null;
+ for(const type of LEAVE)window.removeEventListener?.(type,leaveCapture,true);
  setCapture(false);
 }
 
@@ -505,9 +517,10 @@ function commit(id,accel){
  if(!value)return;
  if(same(action,value,action.combo))delete overrides[id];
  else overrides[id]=value;
- persist();
+ const saved=persist();
  stopCapture();
  applyAll();
+ if(!saved){setStatus(message('keys.status.notSaved'),'error');return;}
  setStatus(message('keys.status.now',{action:action.label,shortcut:format(accel)}),'ok');
 }
 

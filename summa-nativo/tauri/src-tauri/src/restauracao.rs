@@ -2154,12 +2154,17 @@ fn rollback_interno(runtime: &Path, plan_id: &str) -> Value {
 }
 
 #[tauri::command]
-pub fn casca_copia_cancelar(runtime: String, plan_id: String) -> Result<Value, String> {
+pub async fn casca_copia_cancelar(runtime: String, plan_id: String) -> Result<Value, String> {
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let plan_id = assert_plan_id(&plan_id)?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    drop_plan(&runtime_real, &plan_id);
-    Ok(json!({"cancelled": true, "planId": plan_id}))
+    crate::copia::fora_da_principal(move || {
+        /* Uma restauração em curso lê desta pasta: apagá-la espera a vez. */
+        let _trava = crate::copia::trava_backup();
+        drop_plan(&runtime_real, &plan_id);
+        Ok(json!({"cancelled": true, "planId": plan_id}))
+    })
+    .await
 }
 
 #[tauri::command]

@@ -282,11 +282,15 @@ impl PhoneEstado {
             candidatos
                 .iter()
                 .find(|c| c.address == pedido_address)
+                /* A rede de antes sumiu: vale a que existe agora. */
+                .or_else(|| candidatos.first())
                 .cloned()
         };
         {
             let mut interno = self.interno.lock().expect("lock do phone");
             interno.fechar_servidor();
+            /* Sem servidor, uma falha daqui em diante aparece como erro. */
+            interno.flow = Fluxo::Off;
             interno.candidates = candidatos;
             interno.photos = 0;
             interno.total = 0;
@@ -1234,6 +1238,20 @@ mod test_integracao_http {
             json!({ "ok": false, "reason": "full" })
         );
         assert_eq!(estado.status()["count"], 12);
+    }
+
+    #[test]
+    fn rede_que_nao_liga_vira_erro_e_a_que_sumiu_cai_na_atual() {
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> = Arc::new(|_, _| {});
+        let rede = |name: &str, address: &str| rede::CandidatoPhone { name: name.to_string(), address: address.to_string() };
+        let redes = vec![rede("lo", "127.0.0.1"), rede("fora", "203.0.113.9")];
+        let estado = Arc::new(PhoneEstado::montar(emitir, 600_000, None, Some(redes)));
+        assert_eq!(estado.start("", None, None, None)["state"], "waiting");
+        let falhou = estado.start("203.0.113.9", None, None, None);
+        assert_eq!((falhou["state"].as_str(), falhou["url"].as_str()), (Some("error"), Some("")));
+        let voltou = estado.start("192.168.77.7", None, None, None);
+        assert_eq!((voltou["state"].as_str(), voltou["address"].as_str()), (Some("waiting"), Some("127.0.0.1")));
+        estado.stop(false);
     }
 
     #[test]

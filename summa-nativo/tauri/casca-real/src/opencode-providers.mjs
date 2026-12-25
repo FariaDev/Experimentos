@@ -98,6 +98,9 @@ function createPanel(root,variant){
  let keyHint='';
  let genericId='';
  let timer=0,fallbackTimer=0;
+ /* Cada login é uma vez: a resposta de um que ficou para trás não mexe no de agora. */
+ let turn=0,sendingCode=false,typedFor='';
+ const dropStale=(next)=>{if(next?.attemptID)window.desk.opencodeProviderLoginCancel({attemptID:String(next.attemptID)}).catch(()=>{});else if(next?.kind==='complete'||next?.status==='complete')void reloadStatuses();};
 
  /** @param {string} messageKey */
  const fail=(messageKey)=>{login={.../** @type {LoginState} */(login),phase:'failed',message:messageKey};clearTimer();repaint();};
@@ -114,10 +117,11 @@ function createPanel(root,variant){
   timer=0;
   if(!login||login.phase!=='waiting')return;
   if(Date.now()>=login.deadline){await timeoutLogin();return;}
+  const mine=turn;
   let next;
   try{next=await window.desk.opencodeProviderLoginStatus({attemptID:login.attemptID});}
-  catch{fail('opencodeProviders.unreachable');return;}
-  if(!login)return;
+  catch{if(mine===turn&&login?.phase==='waiting')fail('opencodeProviders.unreachable');return;}
+  if(mine!==turn||login?.phase!=='waiting')return;
   if(next?.status==='pending'){schedule();return;}
   if(next?.status==='complete'){await finish(next);return;}
   if(next?.status==='expired'){fail('opencodeProviders.expiredAttempt');return;}
@@ -152,6 +156,7 @@ function createPanel(root,variant){
 
  async function cancelLogin({quiet=false}={}){
   const attempt=login?.attemptID;
+  turn++;
   clearTimer();
   if(attempt){try{await window.desk.opencodeProviderLoginCancel({attemptID:attempt});}catch{/* já saiu */}}
   if(quiet){login=null;return;}
@@ -163,9 +168,11 @@ function createPanel(root,variant){
   if(login&&login.phase!=='complete'&&login.phase!=='failed'&&login.phase!=='cancelled')await cancelLogin({quiet:true});
   keyFor='';keyHint='';login={phase:'starting',kind:'oauth',provider:providerId,methodID,attemptID:'',url:'',instructions:'',mode:'auto',browser:true,deadline:0,busy:false,message:'',needCode:false};
   repaint();
+  const mine=++turn;
   let next;
   try{next=await window.desk.opencodeProviderLoginStart({integrationID:providerId,methodID});}
-  catch{fail('opencodeProviders.unreachable');return;}
+  catch{if(mine===turn)fail('opencodeProviders.unreachable');return;}
+  if(mine!==turn){dropStale(next);return;}
   if(!next?.ok){fail(LOGIN_MESSAGES[String(next?.outcome||'')]||'opencodeProviders.failed');return;}
   if(next.kind==='complete'){await finish(next);return;}
   if(!next.attemptID){fail('opencodeProviders.server');return;}
@@ -179,9 +186,11 @@ function createPanel(root,variant){
   keyFor='';keyHint='';
   login={phase:'starting',kind:'key',provider:providerId,methodID:'',attemptID:'',url:'',instructions:'',mode:'auto',browser:true,deadline:0,busy:false,message:'',needCode:false};
   repaint();
+  const mine=++turn;
   let next;
   try{next=await window.desk.opencodeProviderLoginStart({integrationID:providerId,key});}
-  catch{fail('opencodeProviders.unreachable');return;}
+  catch{if(mine===turn)fail('opencodeProviders.unreachable');return;}
+  if(mine!==turn){dropStale({kind:next?.ok?'complete':''});return;}
   if(!next?.ok){fail(LOGIN_MESSAGES[String(next?.outcome||'')]||'opencodeProviders.failed');return;}
   await finish(next);
  }
@@ -195,14 +204,17 @@ function createPanel(root,variant){
  }
 
  async function submitCode(){
-  if(!login)return;
+  if(login?.phase!=='waiting'||sendingCode)return;
   const field=/** @type {HTMLInputElement|null} */(root.querySelector('[data-role="code-input"]'));
   const code=String(field?.value||'').trim();
   if(!code){login={...login,needCode:true};repaint();/** @type {HTMLElement|null} */(root.querySelector('[data-role="code-input"]'))?.focus();return;}
-  const current=login;
+  const current=login,mine=turn;
+  sendingCode=true;clearTimer();
   let next;
   try{next=await window.desk.opencodeProviderLoginComplete({attemptID:current.attemptID,code});}
-  catch{fail('opencodeProviders.unreachable');return;}
+  catch{if(mine===turn)fail('opencodeProviders.unreachable');return;}
+  finally{sendingCode=false;}
+  if(mine!==turn){if(next?.ok)void reloadStatuses();return;}
   if(!next?.ok){fail(LOGIN_MESSAGES[String(next?.outcome||'')]||'opencodeProviders.failed');return;}
   await finish(next);
  }
@@ -405,7 +417,13 @@ function createPanel(root,variant){
    list.append(...result.providers.map(rowNode));
    nodes.push(list,genericBlock());
   }
+  /* Trocar o idioma ou reler a lista não apaga a chave ou o código sendo digitado. */
+  const secret=()=>/** @type {HTMLInputElement|null} */(root.querySelector('[data-role="key-input"],[data-role="code-input"]'));
+  const typed=secret()?.value||'',scope=`${keyFor}\n${login?.attemptID||''}`;
   root.replaceChildren(...nodes);
+  const field=secret();
+  if(field&&typed&&scope===typedFor)field.value=typed;
+  typedFor=scope;
   /* A primeira abertura lê este sinal para manter o painel visível com o tutor ligado enquanto nada estiver conectado. */
   if(result.state==='ready'){const anyConnected=String(result.providers.some(p=>p.status==='connected')||result.others.some(p=>p.status==='connected'));if(root.dataset.connected!==anyConnected){root.dataset.connected=anyConnected;window.dispatchEvent(new CustomEvent('desk-providers-result',{detail:{anyConnected:anyConnected==='true'}}));}}
  }

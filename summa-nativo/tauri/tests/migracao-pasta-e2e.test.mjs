@@ -241,7 +241,8 @@ async function abrirEEsperarCopia(iso, binario, destino) {
   return copiou;
 }
 
-test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem da cópia', async (t) => {
+/** O binário para o E2E, ou `null` depois de pular (ou reprovar) o teste. */
+function binarioDoE2E(/** @type {import('node:test').TestContext} */ t) {
   const binario = acharBinario();
   const exigir = process.env.E2E_MIGRACAO_EXIGIR === '1';
   if (!binario) {
@@ -249,20 +250,26 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
       assert.fail('binário do porte não encontrado nos caminhos usuais (build antes?)');
     }
     t.skip('binário do porte não construído localmente; o CI roda depois do build');
-    return;
+    return null;
   }
   /* No `npm test` comum (antes do build) um target em cache pode ter o
      binário; não lança app dentro da suíte Node: o passo E2E do CI (e o
      uso local explícito) pede a execução. */
   if (!exigir && process.env.SUMMA_NATIVO_BINARIO_E2E === undefined) {
     t.skip('E2E só roda com E2E_MIGRACAO_EXIGIR=1 ou SUMMA_NATIVO_BINARIO_E2E (passo após o build)');
-    return;
+    return null;
   }
   if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
     if (exigir) assert.fail('Linux sem display: rode sob xvfb-run -a');
     t.skip('Linux sem display; o CI roda o E2E sob xvfb-run');
-    return;
+    return null;
   }
+  return binario;
+}
+
+test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem da cópia', async (t) => {
+  const binario = binarioDoE2E(t);
+  if (!binario) return;
   const iso = criarBaseIsolada('migracao-pasta-e2e');
   t.after(() => fs.rmSync(iso.base, {recursive: true, force: true}));
   const {mesa, destino} = semear153(iso);
@@ -318,4 +325,147 @@ test('E2E: binário copia a 1.5.3 sintética para Summa Nativo e os shims leem d
   assert.equal(fs.readFileSync(path.join(destino, 'estudo/review.json'), 'utf8'),
     '{"marcado":"pelo porte"}');
   assert.deepEqual(inventarioSha256(mesa), antes, 'origem segue intacta após a segunda abertura');
+});
+
+/* Conversas, conversa à parte, simulados e cartões: o binário copia e converte,
+   e o shim inteiro (`shim-boot.mjs`) abre a Mesa sobre a pasta nova, como a
+   pessoa na primeira vez depois da 1.5.3. */
+
+const CONVERSA_A = '11111111-1111-4111-8111-111111111111';
+const CONVERSA_B = '22222222-2222-4222-8222-222222222222';
+const CONVERSA_LATERAL = '33333333-3333-4333-8333-333333333333';
+const LATERAL = 'sc-44444444-4444-4444-8444-444444444444';
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const PNG_SHA = crypto.createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex');
+const sha256 = (/** @type {string} */ texto) => crypto.createHash('sha256').update(texto).digest('hex');
+const fala = (/** @type {string} */ role, /** @type {string} */ text) => ({role, content: [{type: 'text', text}]});
+
+/** Acrescenta à semente o que a pessoa tinha no tutor da 1.5.3, com os
+ * caminhos absolutos da pasta antiga, como o app antigo gravava. */
+function semearTutor153(/** @type {string} */ runtime) {
+  const gravar = (/** @type {string} */ rel, /** @type {unknown} */ conteudo) => {
+    const alvo = path.join(runtime, rel);
+    fs.mkdirSync(path.dirname(alvo), {recursive: true});
+    fs.writeFileSync(alvo, Buffer.isBuffer(conteudo) ? conteudo : JSON.stringify(conteudo));
+  };
+  const conversa = (/** @type {string} */ id) => path.join(runtime, 'conversations', `opencode-${id}.json`);
+  const materia = path.join(runtime, 'learning/Courses/calculo');
+  const descritor = (/** @type {string} */ id, /** @type {string} */ preview, /** @type {any[]} */ messages) => gravar(`conversations/opencode-${id}.json`, {
+    schemaVersion: 1, engine: 'opencode', id, nativeSessionId: `ses_inventada${id.slice(0, 8)}`, nativeEstablished: true,
+    courseId: 'calculo', started: 1734134400000, preview, messages,
+  });
+  descritor(CONVERSA_A, 'O que é uma derivada?', [
+    {role: 'user', content: [{type: 'text', text: 'O que é uma derivada?'}, {type: 'image', attachment: `${PNG_SHA}.png`, mimeType: 'image/png', bytes: Buffer.from(PNG, 'base64').length}]},
+    fala('assistant', 'É a taxa de variação instantânea.'),
+  ]);
+  gravar(`conversations/attachments/opencode-${CONVERSA_A}/${PNG_SHA}.png`, Buffer.from(PNG, 'base64'));
+  descritor(CONVERSA_B, 'Resuma o teorema inventado', [fala('user', 'Resuma o teorema inventado'), fala('assistant', 'Resumo do teorema.')]);
+  descritor(CONVERSA_LATERAL, 'E por partes?', [fala('user', 'E por partes?')]);
+
+  gravar(`sidechats/${LATERAL}.json`, {
+    schemaVersion: 1, id: LATERAL, engine: 'opencode', mainSession: conversa(CONVERSA_A), courseId: 'calculo', createdAt: 1, updatedAt: 2,
+    draft: 'rascunho da conversa à parte', delivery: null, contextDeliveredKey: '',
+    messages: [fala('user', 'E por partes?'), fala('assistant', 'Por partes também vale.')],
+    context: {mainSession: conversa(CONVERSA_A), refs: [], study: {title: '', xopp: ''}, at: 1, digest: '', key: 'k'},
+    claude: conversa(CONVERSA_LATERAL),
+  });
+  gravar('sidechats/index.json', {version: 1, mapping: {[conversa(CONVERSA_A)]: LATERAL}});
+
+  const pdf = path.join(materia, 'Materiais da Mesa/Simulado Prova 1.pdf');
+  gravar('learning/Courses/calculo/Materiais da Mesa/Simulado Prova 1.pdf', Buffer.from('%PDF-1.4 inventado'));
+  const rodada = (/** @type {string} */ id, /** @type {object} */ registro) =>
+    gravar(`exam-rounds/${sha256(JSON.stringify(['calculo', `opencode-${id}.json`]))}.json`,
+      {exam: {id: 'p1', name: 'Prova 1', date: '2024-12-20'}, pdf: {path: pdf, name: 'Simulado Prova 1.pdf'}, ...registro});
+  rodada(CONVERSA_A, {phase: 'Entregue', captures: [`data:image/png;base64,${PNG}`], questions: ['Questão inventada um.'],
+    key: ['Gabarito um.'], grade: [{correct: false, feedback: 'Faltou justificar.', errorKind: 'method'}]});
+  rodada(CONVERSA_B, {phase: 'Tentando', captures: [`data:image/png;base64,${PNG}`], questions: ['Questão ainda aberta.']});
+
+  const cartao = (/** @type {string} */ sufixo, /** @type {object} */ resto) =>
+    ({schemaVersion: 1, id: `card-00000000-0000-4000-8000-00000000000${sufixo}`, session: conversa(CONVERSA_A), createdAt: 1734134400000 + Number(sufixo), ...resto});
+  gravar(`cards/${sha256(conversa(CONVERSA_A)).slice(0, 40)}.json`, {schemaVersion: 1, session: conversa(CONVERSA_A), cards: [
+    cartao('1', {kind: 'quiz', question: 'Quanto é a derivada de x^2?', options: [{label: '2x'}, {label: 'x'}], correctValues: ['2x'],
+      state: {$: 'Card', answered: true, correct: true, dismissed: false, send: {$: 'SendState.Sent'}, choice: '2x'}, answer: {selected: ['2x']}}),
+    cartao('2', {kind: 'note', title: 'Regra da potência', content: 'Desce o expoente.', state: {$: 'NoteStatus.Pending'}, answer: {}}),
+  ]});
+
+  gravar('desk.json', {theme: 'dark', uiLanguage: 'pt-BR', courseId: 'calculo', session: conversa(CONVERSA_A),
+    courseStates: {calculo: {session: conversa(CONVERSA_A), sessions: [
+      {path: conversa(CONVERSA_A), started: 1734134400000, preview: 'O que é uma derivada?'},
+      {path: conversa(CONVERSA_B), started: 1734134400000, preview: 'Resuma o teorema inventado'},
+    ]}}});
+  fs.writeFileSync(path.join(path.dirname(runtime), 'config.json'), JSON.stringify({
+    vaultPath: '', runtimePath: '', courses: [{id: 'calculo', name: 'Cálculo', path: materia}],
+  }));
+}
+
+/** Os arquivos de uma pasta da cópia como o `Map` da bancada: nome → texto. */
+function carregar(/** @type {Map<string, string>} */ mapa, /** @type {string} */ pasta, prefixo = '') {
+  for (const nome of fs.existsSync(pasta) ? fs.readdirSync(pasta) : []) {
+    const caminho = path.join(pasta, nome);
+    if (fs.statSync(caminho).isFile()) mapa.set(`${prefixo}${nome}`, fs.readFileSync(caminho, 'utf8'));
+  }
+}
+
+test('E2E: depois da cópia, conversas, conversa à parte, simulados e cartões abrem na Mesa', async (t) => {
+  const binario = binarioDoE2E(t);
+  if (!binario) return;
+  const iso = criarBaseIsolada('migracao-pasta-tutor-e2e');
+  t.after(() => fs.rmSync(iso.base, {recursive: true, force: true, maxRetries: 5}));
+  const {mesa, runtime, destino} = semear153(iso);
+  semearTutor153(runtime);
+  const antes = inventarioSha256(mesa);
+  await abrirEEsperarCopia(iso, binario, destino);
+  assert.deepEqual(inventarioSha256(mesa), antes, 'origem 1.5.3 intacta');
+
+  /* A bancada de sempre, com os discos cheios pelo que o binário deixou. */
+  const bancada = await import('./apoio-tutor-ferramentas.mjs');
+  t.after(bancada.encerrar);
+  carregar(bancada.conversas, path.join(destino, 'conversations'));
+  carregar(bancada.estudo, path.join(destino, 'estudo'));
+  carregar(bancada.laterais, path.join(destino, 'sidechats'), 'sidechats/');
+  bancada.estado.salvo = fs.readFileSync(path.join(destino, 'estado.json'), 'utf8');
+  const config = JSON.parse(fs.readFileSync(path.join(destino, 'config.json'), 'utf8'));
+  Object.assign(bancada.comandosExtras, {
+    casca_config: () => ({dir: destino, platform: process.platform, estadoJson: bancada.estado.salvo, pdf: null, medir: false, tutorFake: false, tutorReal: true, tutorBinario: '/fake/opencode', capturarDisponivel: true}),
+    casca_config_ler: () => ({existe: true, vault_existe: false, config}),
+    casca_legado_ler_base64: (/** @type {any} */ a) => {
+      try { return fs.readFileSync(path.join(destino, a.relativo)).toString('base64'); } catch { return null; }
+    },
+  });
+  await import('../casca-real/shim-boot.mjs?migrado');
+  const {desk} = /** @type {any} */ (globalThis).window;
+  const texto = (/** @type {any[]} */ mensagens) => JSON.stringify(mensagens);
+
+  const aberta = await desk.init();
+  assert.equal(aberta.courseId, 'calculo');
+  assert.equal(path.basename(aberta.session), `opencode-${CONVERSA_A}.json`, 'abre na conversa em que a pessoa estava');
+  /* `realpath` nos dois lados: no macOS o `/var` é um link para `/private/var`. */
+  const naCopia = (/** @type {string} */ p) => fs.realpathSync(p).startsWith(fs.realpathSync(destino) + path.sep);
+  assert.ok(naCopia(aberta.session), aberta.session);
+  /* A tela recebe as mensagens e os cartões do `connect`, logo depois do `init`. */
+  const conectada = await desk.connect();
+  assert.match(texto(conectada.messages), /O que é uma derivada\?.*taxa de variação/);
+  const imagem = conectada.messages[0].content.find((/** @type {any} */ p) => p.type === 'image');
+  assert.equal(imagem?.historyMedia?.bytes, Buffer.from(PNG, 'base64').length, 'a imagem enviada continua na conversa');
+  assert.deepEqual(conectada.cards.map((/** @type {any} */ c) => c.kind), ['quiz', 'note']);
+  assert.match(texto(conectada.cards), /derivada de x\^2.*Regra da potência/);
+
+  const entregue = await desk.examRound('view');
+  assert.equal(entregue.phase, 'Entregue');
+  assert.equal(entregue.grade[0].feedback, 'Faltou justificar.');
+  assert.deepEqual(entregue.captures, [`data:image/png;base64,${PNG}`]);
+  assert.ok(naCopia(entregue.pdf.path), entregue.pdf.path);
+
+  const lateral = await desk.sidechatOpen({refs: []});
+  assert.match(texto(lateral.messages), /E por partes\?.*Por partes também vale/);
+  assert.equal(lateral.draft, 'rascunho da conversa à parte');
+
+  const outra = conectada.sessions.find((/** @type {any} */ s) => path.basename(s.path) === `opencode-${CONVERSA_B}.json`);
+  assert.ok(outra, `a outra conversa está na lista: ${texto(conectada.sessions)}`);
+  const segunda = await desk.openSession(outra.path);
+  assert.match(texto(segunda.messages), /Resumo do teorema/);
+  const tentando = await desk.examRound('view');
+  assert.equal(tentando.phase, 'Tentando');
+  assert.deepEqual(tentando.questions, ['Questão ainda aberta.']);
+  assert.equal(tentando.grade, undefined);
 });

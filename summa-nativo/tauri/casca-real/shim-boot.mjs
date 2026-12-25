@@ -159,6 +159,8 @@ const ouvintesSaveFlush = [];
 let falhasSaveSeguidas = 0;
 let avisoSaveStuckAtivo = false;
 let fechamentoEmCurso = false;
+/** As atividades seguem gravando durante o fechamento; só depois a porta delas fecha. */
+let atividadesEncerradas = false;
 
 /** @param {string} nome @param {unknown} detalhe */
 function registrarChamada(nome, detalhe) {
@@ -1184,6 +1186,7 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     tradutorTutor.fecharSse();
     lateral?.reiniciarPonte();
     conversasLivro?.reiniciarPonte();
+    if (estadoEmMemoria.sidechatDetached === true) avisarLateralSolta('tutorReligado', {});
     dialogosPendentesTutor.clear();
   },
 });
@@ -1498,7 +1501,7 @@ const depsLateral = {
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
   idiomaTutor: () => idiomaTutorAtual(),
   instrucoesFatos: async () => fatosDasInstrucoesTutor(),
-  modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
+  modeloPrincipal: modeloDaConversaTutor,
   cartao: () => obterCartaoB7(),
   definirSessaoCartaoForcada: (sessao) => { sessaoCartaoForcada = sessao; },
   /* DECISÃO B.11 nº 28: a mesma recusa do host fiel ao lateral
@@ -1651,6 +1654,12 @@ async function selecaoCorrenteTutor(modelos) {
      selecionada (o nome vira o id até o refresh do seletor trazer o nome). */
   selecaoTutor = provider && id ? {provider, id, name: achado?.name || id, effort: salva.effort} : null;
   return selecaoTutor;
+}
+
+/** O modelo da conversa aberta, lido do descritor dela se ainda não estava em memória. @returns {Promise<string | null>} */
+async function modeloDaConversaTutor() {
+  const selecao = await selecaoCorrenteTutor(Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []).catch(() => null);
+  return selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
 }
 
 /** @param {Array<Record<string, any>>} modelos @returns {string[]} níveis do connect/settings */
@@ -4599,7 +4608,7 @@ function obterCartaoB7() {
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
-    emEncerramento: () => fechamentoEmCurso,
+    emEncerramento: () => atividadesEncerradas,
     geracaoAtividade: () => geracaoAtividade,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
@@ -4789,6 +4798,7 @@ async function descarregarEFechar() {
   await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. Só
      agora, porque antes ele recusava a última gravação das atividades. */
+  atividadesEncerradas = true;
   invalidarEscopoAtividade(false);
   try {
     await invoke('casca_fechar_janela');
@@ -5673,7 +5683,7 @@ const deskReal = {
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
     aoPararPonte: () => { invalidarEscopoAtividade(true); hostRevisao?.cancelarTudo('session'); },
-    modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
+    modeloPrincipal: modeloDaConversaTutor,
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
@@ -6830,7 +6840,7 @@ function backupPreguicoso() {
       invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => { invalidarConnectTutor?.(motivo || 'restauração de backup', opcoes); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
-      ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
+      ocupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando() || conversasLivro?.tradutorOcupado() === true ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       registrarLogFiel,
       /* Fiel `main.cjs:270-271` (`mutate:freeMutate`, `persist:()=>persist(true)`):
@@ -6840,6 +6850,7 @@ function backupPreguicoso() {
       persistir: () => persistirMesa(true),
       recarregarAposRestaurar: () => semGravarATela(async () => {
         selecaoTutor = null;
+        conversasLivro?.reiniciarPonte();
         await turnoPrincipal.aguardar();
         /* O lateral guarda as conversas em memória e as regravaria por cima das
            restauradas; a janela solta fecha pelo mesmo motivo. */
@@ -10358,6 +10369,7 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
+    if (aviso?.assunto === 'tutorReligado') lateral.reiniciarPonte();
     if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {

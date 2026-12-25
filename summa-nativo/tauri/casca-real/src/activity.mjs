@@ -368,7 +368,7 @@ export function createActivityHost({
       refreshScope();
     };
     /* Fechar o app espera o que foi respondido no último instante. */
-    desk.onSaveFlush?.(() => Promise.all([...host.cards.values()].filter((ctl) => ctl.dirty || ctl.saveInFlight)
+    desk.onSaveFlush?.(() => Promise.all([...host.cards.values()].filter((ctl) => ctl.dirty || ctl.saveInFlight || ctl.pendingState !== undefined)
       .map((ctl) => settleActivityState(ctl, flushState))));
     for (const target of [doc, typeof window !== 'undefined' ? window : null]) {
       if (target && typeof target.addEventListener === 'function') {

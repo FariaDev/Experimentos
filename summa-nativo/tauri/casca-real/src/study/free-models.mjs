@@ -211,9 +211,11 @@ export async function paintFreeSettings() {
   /* Guardada: a máscara à vista num campo só de leitura (completa se a chave
      já foi lida nesta execução; senão o `••••` genérico); sem chave, campo de
      senha para colar. */
+  const masked = field.readOnly;
   field.type = info.saved ? 'text' : 'password';
   field.readOnly = info.saved;
-  field.value = info.saved ? info.masked : '';
+  /* Sem chave guardada, repintar não apaga a que está sendo colada. */
+  if (info.saved || masked) field.value = info.saved ? info.masked : '';
   field.placeholder = info.saved ? '' : t('freeModels.settings.paste');
   $('#cfg-opencode-test').hidden = !info.saved;
   $('#cfg-opencode-remove').hidden = !info.saved;

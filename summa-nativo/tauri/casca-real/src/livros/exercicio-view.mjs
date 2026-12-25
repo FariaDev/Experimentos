@@ -64,16 +64,18 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
   registros.replaceChildren(...linhas);controles();
  }
  async function pedir(acao){
-  const atual=vez;
+  const atual=vez,alvo=exercicioId;
   ocupado=true;aviso=undefined;pintar();
   try{
-   const resultado=await window.desk.livrosExercicio(id,exercicioId,acao,acao==='conferir'?campo.value:undefined);
+   const resultado=await window.desk.livrosExercicio(id,alvo,acao,acao==='conferir'?campo.value:undefined);
+   const conferida=acao==='conferir'&&(!resultado.status||resultado.status.startsWith('notebook'));
+   if(conferida)guardarRascunho(id,`exercicio:${alvo}`,'');
    if(signal.aborted)return;
    if(resultado.review)review(resultado.review);
    if(atual!==vez)return;
    estado=resultado.card;aviso=resultado.status;
    if(estado)registrarExercicioAberto({id,titulo,pagina:estado.page,exercicio:exercicioId,numero:estado.number,pergunta:estado.question});
-   if(acao==='conferir'&&(!aviso||aviso.startsWith('notebook'))){campo.value='';rascunho();}
+   if(conferida)campo.value='';
   }catch{if(atual===vez)aviso='retry';}
   finally{
    if(!signal.aborted&&atual===vez){ocupado=false;pintar();}

@@ -213,6 +213,8 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
     turn++;
     if (at === 'installError') { await runInstall(); return; }
     if (at === 'silent') {
+      /* O tutor calou antes da escolha: a lista de serviços volta. */
+      if (account?.how === 'any' && !account.id) { await openCatalog(); return; }
       const mine = turn;
       login.waiting = 'tutor';
       paint();

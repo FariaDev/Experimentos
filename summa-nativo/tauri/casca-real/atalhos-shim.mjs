@@ -109,11 +109,11 @@ export function decidirTecla(combo, entradas, capturando) {
   if (capturando) return null;
   for (const entrada of entradas) {
     if (!mesmoInitTecla(combo, entrada.current, entrada.loose)) continue;
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) return null;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, entrada.loose))) return null;
     return {replay: entrada.defaults[0]};
   }
   for (const entrada of entradas) {
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) continue;
+    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, entrada.loose))) continue;
     if (entrada.defaults.some((padrao) => mesmoInitTecla(combo, padrao, entrada.loose))) return {replay: null};
   }
   return null;

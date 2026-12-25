@@ -238,6 +238,8 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   enviando=true;mostrarErro('');atualizar();
   try{
    const state=await window.desk.livrosTutorEnviar(id,{text:pergunta,ponto:anexo&&{pagina:anexo.pagina,passo:anexo.passo,recorte:anexo.recorte}});
+   /* A pergunta foi: o rascunho dela sai mesmo com o livro já fechado. */
+   if(state&&lerRascunho(id,'tutor').trim()===pergunta)guardarRascunho(id,'tutor','');
    if(!state||signal.aborted)return;
    if(campo.value.trim()===pergunta)campo.value='';
    if(ponto===anexo)ponto=null;

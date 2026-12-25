@@ -127,13 +127,15 @@ window.__summaGerarMaterialPdf = async (payload) => {
        o DOM como na tela). Medido no CI (RESULTADO-PDF-ESCALA.md). */
     if ('margensNoFluxo' in document.documentElement.dataset) {
       for (const titulo of [...doc.querySelectorAll('.pdf-doc :is(h1,h2,h3,h4,h5,h6)')]) {
-        const seguinte = titulo.nextElementSibling;
-        if (!seguinte || titulo.parentNode.classList.contains('pdf-keep')) continue;
+        if (titulo.parentNode.classList.contains('pdf-keep')) continue;
+        /* Títulos seguidos vão todos com o primeiro bloco que não é título. */
+        const juntos = [titulo];
+        while (juntos.at(-1)?.nextElementSibling && (juntos.length === 1 || juntos.at(-1).matches('h1,h2,h3,h4,h5,h6'))) juntos.push(juntos.at(-1).nextElementSibling);
+        if (juntos.length === 1) continue;
         const grupo = document.createElement('div');
         grupo.className = 'pdf-keep';
         titulo.parentNode.insertBefore(grupo, titulo);
-        grupo.appendChild(titulo);
-        grupo.appendChild(seguinte);
+        grupo.append(...juntos);
       }
     }
     const modelInfo = modelMeasure

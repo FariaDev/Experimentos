@@ -1782,7 +1782,11 @@ function criarMetodosEstudo(deps) {
     /* O registro único antigo não tem dono: fica com a primeira sessão que
        gravar, em vez de travar o tutor em todas as que vierem depois. */
     delete mapa[''];
-    await gravarStore('exam-rounds.json', mapa);
+    try { await gravarStore('exam-rounds.json', mapa); }
+    catch (erro) {
+      deps.registrarFalhaTutor?.(`simulado (gravar): ${erro instanceof Error ? erro.message : erro}`);
+      throw new Error('\u{E000}exam.round.saveFailed');
+    }
   }
 
   /* Espelho do `locked()` fiel (`desk/no-hints-host.cjs`): a rodada da

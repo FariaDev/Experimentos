@@ -11,6 +11,7 @@
  * @typedef {Record<string, any>} PhoneQueue
  * @property {(item: T) => Promise<void>} push guarda e entrega (se um laço já roda, ele leva o item e esta promessa resolve logo)
  * @property {() => Promise<void>} release retoma depois que `canRun` voltou a valer
+ * @property {() => void} clear esquece as que esperam
  * @property {() => number} size quantas esperam
  */
 
@@ -40,6 +41,7 @@ export function createPhoneQueue({run, canRun = () => true}) {
   return {
     push(item) { held.push(item); return release(); },
     release,
+    clear() { held.length = 0; },
     size: () => held.length,
   };
 }

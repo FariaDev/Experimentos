@@ -80,6 +80,8 @@ function rowText(item){
  return item.payload.images.length?t('attach.altImage'):'';
 }
 
+const hasAttachment=item=>[item.payload.images,item.payload.pdfs,item.payload.notebooks].some(list=>list?.length>0);
+
 function rowOf(item){
  const sending=item.id===sendingId;
  const editing=item.id===editingId;
@@ -96,7 +98,9 @@ function idFromEvent(e){
 /* O que vai para o arquivo: texto, referências e anexos do item (o snapshot do
    composer no momento do enqueue), nunca o estado vivo do DOM. */
 function snapshot(){
- return queue.map(item=>({id:item.id,text:(item.id===editingId&&editDraft.trim())||item.text,refs:item.payload.refs,images:item.payload.images,pdfs:item.payload.pdfs||[],notebooks:item.payload.notebooks||[],mentions:item.payload.mentions,pieceAsk:item.payload.pieceAsk||null}));
+ /* Em edição vale o que está no campo; vazio só quando sobra um anexo para mandar. */
+ const textOf=item=>item.id===editingId&&(editDraft.trim()||hasAttachment(item))?editDraft.trim():item.text;
+ return queue.map(item=>({id:item.id,text:textOf(item),refs:item.payload.refs,images:item.payload.images,pdfs:item.payload.pdfs||[],notebooks:item.payload.notebooks||[],mentions:item.payload.mentions,pieceAsk:item.payload.pieceAsk||null}));
 }
 
 /* Escrita imediata nas mudanças discretas (enfileirar, remover, enviar, limpar)
@@ -302,8 +306,7 @@ function finishEdit(keep,refocus){
  editJustStarted=false;
  if(keep&&item&&input){
   const next=/** @type {HTMLInputElement} */ (input).value.trim();
-  const {images,pdfs,notebooks}=item.payload;
-  if(!next&&!images?.length&&!pdfs?.length&&!notebooks?.length){
+  if(!next&&!hasAttachment(item)){
    const at=queue.indexOf(item);
    if(at>=0)queue.splice(at,1);
   }else item.text=next;

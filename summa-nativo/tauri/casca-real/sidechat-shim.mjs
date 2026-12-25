@@ -172,7 +172,7 @@ function dispararCargaLateral(carga) {
  *   estudoAtual: () => {title: string, xopp: string}, estudoDesligado: () => boolean,
  *   nomeCurso: () => string, caminhosAutorizados: () => string[],
  *   xoppPermitido: (xopp: string) => boolean, idioma: () => string,
- *   modeloPrincipal: () => string | null,
+ *   modeloPrincipal: () => string | null | Promise<string | null>,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
  *   instrucoesFatos?: () => Record<string, unknown> | Promise<Record<string, unknown>>,
@@ -1520,7 +1520,7 @@ export function criarLateral(deps) {
       const nativeId = uuid();
       const lateralId = `sc-${uuid()}`;
       if (!ID_LATERAL_RE.test(lateralId)) throw Error(mensagemTutor('err.sidechat.createFail'));
-      const modeloPrincipal = deps.modeloPrincipal();
+      const modeloPrincipal = await deps.modeloPrincipal();
       const nativo = criarDescritorNativo({
         id: nativeId, courseId: ctx.courseId, started: agora(), preview: '',
         model: typeof modeloPrincipal === 'string' ? modeloPrincipal : null,

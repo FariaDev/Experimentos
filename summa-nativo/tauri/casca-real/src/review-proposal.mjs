@@ -86,9 +86,9 @@ export function finishProposal(dialog, item, {respond, toast, message, onItems, 
   const status = proposalDecision({returnValue: dialog.returnValue, dirty: (dialog._dirty?.size || 0) > 0})
   const approved = status === 'approved' || status === 'edited'
   respond({id, status, item}).then((result) => {
-    if (approved && !result?.ok) onFailed?.(item)
     if (result?.ok && Array.isArray(result.items)) onItems(result.items)
     if (!result || result.stale) return
+    if (approved && !result.ok) onFailed?.(item)
     if (result.ok && approved) toast(message(status === 'edited' ? 'review.updated' : 'review.saved'))
     else if (!result.ok && result.error) toast(result.error)
   }).catch((error) => {

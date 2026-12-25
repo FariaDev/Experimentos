@@ -410,7 +410,8 @@ export function criarLojaDeSessoes(deps) {
     const estado = deps.lerEstado() || {};
     const padrao = motor === 'opencode' ? escolhaPadraoDoEstado(estado) : null;
     const model = typeof modelo === 'string' && modelo ? modelo : padrao?.model;
-    const effort = typeof esforco === 'string' && esforco ? esforco : padrao?.effort;
+    /* O esforço do padrão é do modelo do padrão. */
+    const effort = typeof esforco === 'string' && esforco ? esforco : (modelo || extra.model ? undefined : padrao?.effort);
     const started = agora();
     const id = novoUuid();
     const descritor = criarConversaNativa({

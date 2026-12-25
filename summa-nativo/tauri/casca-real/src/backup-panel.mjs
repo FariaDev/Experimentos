@@ -561,7 +561,9 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
 
   async function applyRestore() {
     const planId = state.planId;
-    if (!planId) return;
+    /* Uma restauração por vez: o segundo clique ou o Esc apagavam a cópia que ela lê. */
+    if (!planId || state.busy) return;
+    state.busy = true;
     const remap = !!find('#mesa-bkp-remap')?.checked;
     live(t('backup.msg.restoring'));
     try {
@@ -585,6 +587,8 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
       await refresh();
     } catch (error) {
       live(t('backup.msg.restoreFail', {error: text(error.message)}), 'error');
+    } finally {
+      state.busy = false;
     }
   }
 
@@ -755,7 +759,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
     await refresh();
   }
   function fechar() {
-    if (!dialog.open) return;
+    if (!dialog.open || state.busy) return;
     if (state.planId) {
       api.cancelarRestauracao(state.planId).catch(() => {});
       state.planId = '';

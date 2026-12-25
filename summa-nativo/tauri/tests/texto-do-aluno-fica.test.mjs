@@ -53,6 +53,8 @@ test('card do tutor aprovado que não gravou volta com o texto; descartado, não
   assert.equal(voltou.length, 2);
   await fechar('ok', async () => ({ok: true, items: []}));
   await fechar('', async () => ({ok: false, error: 'x'}));
+  /* Proposta vencida pode ser de outra matéria: não volta para gravar no lugar errado. */
+  await fechar('ok', async () => ({ok: false, stale: true}));
   assert.equal(voltou.length, 2);
 });
 
@@ -93,4 +95,25 @@ test('redesenhar a conversa à parte reaproveita o cartão que o aluno está pre
 test('o raciocínio do OpenCode de verdade continua no histórico', () => {
   const lista = /** @type {any[]} */ (converterHistoricoTutor(/** @type {any} */ ({data: [{id: 'm1', type: 'assistant', time: {created: 1}, content: [{type: 'reasoning', text: 'penso'}, {type: 'text', text: 'digo'}]}]})));
   assert.deepEqual(lista[0].content.map((/** @type {any} */ p) => p.type), ['thinking', 'text']);
+});
+
+test('atalho que só ganha ou perde o Shift passa a valer, e o antigo para', async () => {
+  const {decidirTecla} = await import('../casca-real/atalhos-shim.mjs');
+  const tecla = (/** @type {boolean} */ shiftKey) => ({key: 'd', code: 'KeyD', metaKey: true, ctrlKey: false, altKey: false, shiftKey});
+  const entradas = [{id: 'density', current: tecla(false), defaults: [tecla(true)], loose: false}];
+  assert.deepEqual(decidirTecla(tecla(false), entradas, false), {replay: tecla(true)});
+  assert.deepEqual(decidirTecla(tecla(true), entradas, false), {replay: null});
+});
+
+test('trocar de conversa esquece as fotos do celular que ainda esperavam', async () => {
+  const {createPhoneQueue} = await import('../casca-real/src/phone/phone-queue.mjs');
+  let livre = false;
+  /** @type {string[]} */
+  const anexadas = [];
+  const fila = createPhoneQueue({run: async (/** @type {string} */ foto) => { anexadas.push(foto); }, canRun: () => livre});
+  await fila.push('da outra matéria');
+  fila.clear();
+  livre = true;
+  await fila.push('desta');
+  assert.deepEqual(anexadas, ['desta']);
 });

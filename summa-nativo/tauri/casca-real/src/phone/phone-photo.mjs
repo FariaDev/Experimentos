@@ -149,8 +149,10 @@ async function uprightFile(photo){
 }
 
 async function attachPhoto(photo){
- let file;
+ /* A foto é da conversa em que chegou: trocar no meio não a leva para a outra. */
+ const gen=S.attachGen;let file;
  try{file=await uprightFile(photo);}catch{toast(t('phone.unreadable'));return;}
+ if(gen!==S.attachGen)return;
  /* Com o diálogo aberto o toast ficaria atrás dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
  if(await addAttachments([file])&&!isOpen())toast(t('phone.attached'));
 }
@@ -189,5 +191,5 @@ export function initPhonePhoto(languageEvent){
  $('#phone-network').onchange=()=>start($('#phone-network').value);
  window.desk.onPhoneEvent(onPhoneEvent);
  window.addEventListener('desk-busy',()=>held.release());
- window.addEventListener('desk-conversation-changed',()=>closePhonePop());
+ window.addEventListener('desk-conversation-changed',()=>{held.clear();closePhonePop();});
 }

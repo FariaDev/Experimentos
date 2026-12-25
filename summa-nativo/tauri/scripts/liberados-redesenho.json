@@ -366,10 +366,12 @@
    "cards-view.mjs",
    "composer/composer-field.mjs",
    "livros/rascunho.mjs",
+   "phone/phone-queue.mjs",
    "queue/queue.mjs",
    "review-proposal.mjs",
    "sidechat/sidechat-cards.mjs",
-   "study/exam-composer.mjs"
+   "study/exam-composer.mjs",
+   "study/free-models.mjs"
   ]
  }
 }

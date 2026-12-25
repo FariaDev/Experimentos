@@ -1717,7 +1717,7 @@ export function criarMetodosTutor(deps) {
           };
         }
       }
-      const modeloAtual = typeof deps.modeloPrincipal === 'function' ? deps.modeloPrincipal() : null;
+      const modeloAtual = typeof deps.modeloPrincipal === 'function' ? await deps.modeloPrincipal() : null;
       if (typeof modeloAtual === 'string' && modeloAtual) {
         const esforco = (await selecaoCorrenteTutor([]).catch(() => null))?.effort;
         extra = {...extra, model: modeloAtual, ...(esforco ? {effort: esforco} : {})};
