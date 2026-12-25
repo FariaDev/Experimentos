@@ -35,7 +35,9 @@ const DRAWINGS = {
 };
 export const THINKING_KINDS = Object.keys(DRAWINGS);
 export const SCENE_MS = 12000;
-const PHRASES = 3;
+/* Frases de espera (`thinking.1`…): nunca citam matéria nem o que o tutor faz,
+   para ninguém achar que ele está trabalhando naquilo (Lucas, 25/12). */
+const PHRASES = 12;
 
 /**
  * O SVG de um desenho; sem nome, a marca.
@@ -61,7 +63,9 @@ export function thinkingScene(startedAt, now = Date.now()) {
   /* 1 e 5 são primos com 6: a volta passa pelos seis antes de repetir. */
   const kind = THINKING_KINDS[(seed + scene * (seed % 2 ? 1 : 5)) % THINKING_KINDS.length];
   if (scene % 4 === 0) return {kind, key: 'work.live.thinking'};
-  return {kind, key: `thinking.${kind}.${(Math.floor(start / 1000) + Math.floor(scene / THINKING_KINDS.length)) % PHRASES + 1}`};
+  /* 5 é primo com 12: passam as doze antes de repetir. */
+  const said = scene - Math.floor(scene / 4) - 1;
+  return {kind, key: `thinking.${(Math.floor(start / 1000) + said * 5) % PHRASES + 1}`};
 }
 
 /**

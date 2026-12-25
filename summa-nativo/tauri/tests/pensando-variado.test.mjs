@@ -18,6 +18,12 @@ test('começa em "Pensando…" e passa pelos seis desenhos antes de repetir', ()
   }
 });
 
+test('nenhuma frase se repete antes de passarem todas', () => {
+  const frases = cenas(INICIO, 16).map((c) => c.key).filter((k) => k !== 'work.live.thinking');
+  assert.equal(frases.length, 12);
+  assert.equal(new Set(frases).size, 12);
+});
+
 test('esperas diferentes começam por desenhos diferentes, e repintar não troca a cena', () => {
   const primeiros = new Set(Array.from({length: 60}, (_, i) => thinkingScene(INICIO + i * 1237).kind));
   assert.equal(primeiros.size, THINKING_KINDS.length);
