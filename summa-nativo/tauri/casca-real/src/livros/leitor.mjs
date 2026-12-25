@@ -308,6 +308,8 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    },alvo=>{
     const trechos=enunciadoDesenhado(blocos,alvo);
     if(cheia){
+     /* O tutor abre do outro lado do exercício, e não por cima dele. */
+     if(n!==pagina)void navegar(n);
      const bloco=blocos.find(b=>b.exercicioId===alvo);
      telaCheia.abrir(bloco&&n===pagina?{pagina:n,passo:bloco.passo}:null,{anexar:false,focar:false});
     }
@@ -318,12 +320,12 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   /** Troca a página do livro aberto que recebe os trechos, sem redesenhar nenhuma. */
   function trocarLado(){
    if(!vizinha||!folha)return false;
-   const antiga={pagina,folha};
+   const antiga={pagina,folha},focava=document.activeElement===c.revelar;
    if(quiz.aberto())quiz.fechar();
    if(prova.aberto())prova.fechar();
    geracao++;carregando?.render.cancel();carregando=undefined;c.vista.removeAttribute('aria-busy');
    ({pagina,folha}=vizinha);vizinha=antiga;passo=lidoNa(pagina);
-   assentar();
+   pintarImagem();assentar(focava);
    return true;
   }
   /** O que toda página recém-posta na tela precisa. @param {boolean} [focava] */
@@ -370,7 +372,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    }
   }
   function revelar(alvo=passo+1){
-   if(inspetor||!ativa||!folha||quiz.aberto()||c.vista.getAttribute('aria-busy')==='true'||alvo<=passo)return;
+   if(inspetor||!ativa||!folha||quiz.aberto()||prova.aberto()||c.vista.getAttribute('aria-busy')==='true'||alvo<=passo)return;
    const proxima=passo===totais[pagina],fim=(secoes[atual()+1]?.pagina??indice.paginas+1)-1;
    const limite={$:'Ponto',pagina:fim,passo:totais[fim]};
    const destino={$:'Ponto',pagina:proxima?pagina+1:pagina,passo:proxima?1:Math.min(alvo,totais[pagina])};
@@ -378,7 +380,10 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    if(permitido.pagina!==destino.pagina){quiz.abrir();return;}
    if(proxima){
     if(pagina===fim)quiz.dispensar();
-    void navegar(permitido.pagina);return;
+    /* No livro aberto o trecho seguinte já está à vista: um clique o revela. */
+    const aoLado=vizinha?.pagina===permitido.pagina;
+    void navegar(permitido.pagina).then(()=>{if(aoLado&&pagina===permitido.pagina)revelar(permitido.passo);});
+    return;
    }
    passo=permitido.passo;
    barra();ancorar(document.activeElement===c.revelar);folha.pintar(passo,true);salvar();
@@ -399,6 +404,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   }
   /* Página sem texto no índice: a folha diz por que não há trecho a revelar. */
   function pintarImagem(){
+   c.vista.querySelector('.livros-pagina-imagem')?.remove();
    if(!(indice.semTexto||[]).includes(pagina))return;
    const aviso=no('div','livros-pagina-imagem');
    aviso.append(texto('strong','','livros.paginaImagem.titulo'),texto('span','','livros.paginaImagem.corpo'));
@@ -531,7 +537,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    pintar();
    await navegar(pagina,false);
    if(signal.aborted||cheia!==sim)return;
-   (sim?c.vista:c.cheiaBtn).focus({preventScroll:true});
+   if(!document.body.classList.contains('chat-full'))(sim?c.vista:c.cheiaBtn).focus({preventScroll:true});
   }
   /** @param {import('./cheia.mjs').Modo} novo */
   async function trocarModo(novo){
@@ -553,8 +559,13 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
   };
   const alternarTutor=()=>{if(telaCheia.aberto())telaCheia.recolher();else telaCheia.abrir(null);};
   c.tutorBtn.onclick=alternarTutor;
-  /* O tutor em tela cheia esconde a área dos livros: um modo encerra o outro. */
-  window.addEventListener('desk-chat-full-changed',e=>{if(/** @type {CustomEvent} */ (e).detail?.full)void alternarCheia(false);},{signal});
+  /* A conversa em tela inteira é a da sessão, com o botão de sair dela: a do
+     livro sai da frente e volta depois. */
+  let conversaAntes=false;
+  window.addEventListener('desk-chat-full-changed',e=>{
+   if(/** @type {CustomEvent} */ (e).detail?.full){void alternarCheia(false);conversaAntes=tutor.visivel();tutor.conversa(false);}
+   else if(conversaAntes){conversaAntes=false;tutor.conversa(true);}
+  },{signal});
   c.ativa.onchange=()=>{
    if(c.ativa.checked)marcarVisivel();
    else{quiz.fechar();prova.fechar();}
@@ -630,7 +641,8 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
  window.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
    if(inspetor||!ativa||!c.sumario.hidden||!c.menu.hidden||!c.marcasPop.hidden||!c.modoPop.hidden||!(e.target instanceof Element))return;
-   if(e.target!==document.body&&!c.leitor.contains(e.target))return;
+   /* Em tela cheia o tutor mora no leitor: as setas dentro dele rolam a conversa. */
+   if(e.target!==document.body&&(!c.leitor.contains(e.target)||tutor.el.contains(e.target)))return;
    if(e.target.closest('button,a[href],input,textarea,select,summary,[contenteditable],[role="button"],[role="link"]'))return;
    if(e.key==='ArrowDown'||e.key===' '){e.preventDefault();revelar();}
    if(e.key==='PageDown'){

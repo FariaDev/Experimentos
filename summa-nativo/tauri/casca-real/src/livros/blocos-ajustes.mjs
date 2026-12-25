@@ -50,7 +50,9 @@ export function linhaDoCorte(bloco,y){
 
 /** @param {Bloco} bloco @param {Linha[]} linhas @returns {Bloco} */
 function parte(bloco,linhas){
- return {...bloco,linhas,caixa:envolver(linhas.map(l=>l.caixa)),
+ /* Uma linha só, separada da fórmula, volta a ser texto; o modo texto decide pelo que ela diz. */
+ const {formula,...resto}=/** @type {Bloco & {formula?:boolean}} */ (bloco);
+ return {...resto,...(formula&&linhas.length>1?{formula}:{}),linhas,caixa:envolver(linhas.map(l=>l.caixa)),
   texto:linhas.map(l=>l.texto).join(bloco.tipo==='codigo'?'\n':' ')};
 }
 

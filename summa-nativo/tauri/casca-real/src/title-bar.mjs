@@ -7,6 +7,7 @@ import {icon} from '../icons.mjs';
 
 /** Faixas que ficam no topo, da mais específica para a geral. */
 const TOP_BARS = [
+  {selector: '.livros-cheia .livros-leitor-cab', when: body => body.classList.contains('livro-cheio')},
   {selector: '#mini-head', when: body => body.classList.contains('mini-mode')},
   {selector: '.setup-bar', when: body => body.hasAttribute('data-first-run')},
   /* A última faixa até a borda direita: o cabeçalho do tutor ou, sem ele ao
@@ -84,7 +85,7 @@ export function initTitleBar({doc, desk, label, languageEvent}) {
   const win = /** @type {any} */ (doc.defaultView);
   doc.body.classList.add('custom-titlebar');
   const menuButton = addMenuButton(doc, desk, label);
-  watchLoneAlt(win, () => { if (menuButton.offsetParent) openMenu(menuButton, desk); });
+  watchLoneAlt(win, () => { if (menuButton.offsetParent && !doc.body.classList.contains('livro-cheio')) openMenu(menuButton, desk); });
   win.addEventListener(languageEvent, () => paintMenuLabel(menuButton, label));
   let last = '';
   let queued = false;

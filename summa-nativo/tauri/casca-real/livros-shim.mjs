@@ -892,6 +892,8 @@ function criarMetodosLivros(deps) {
    * `criarLeituraTutor`): portão `podeLer`/`podeLerResposta`, sumário sempre,
    * motivos pagina/adiantada/resposta e a marca de fórmulas.
    */
+  /* A fórmula reunida perde o traço da fração no texto, mesmo com poucos símbolos. */
+  const comFormula = (/** @type {any[]} */ blocos, /** @type {string} */ texto) => blocos.some((b) => b.formula) || temSinaisDeFormula(texto);
   async function livroLeituraTutor(id, pagina) {
     const {livro, leitura} = await livroComLeitura(id);
     const indice = livro.indice;
@@ -907,13 +909,12 @@ function criarMetodosLivros(deps) {
     if ((indice.paginasRespostas || []).includes(pagina)) {
       const todos = (await lerJsonLivro(id, 'exercicios.json', {})) || {};
       const tentativas = (/** @type {any} */ exercicioId) => (todos[exercicioId]?.attempts?.length || 0);
-      const texto = lidos
-        .filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)))
-        .map((b) => b.texto).filter(Boolean).join('\n\n');
-      return texto ? {...base, texto, ...(temSinaisDeFormula(texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
+      const abertos = lidos.filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)));
+      const texto = abertos.map((b) => b.texto).filter(Boolean).join('\n\n');
+      return texto ? {...base, texto, ...(comFormula(abertos, texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
     }
     const texto = lidos.map((b) => b.texto).filter(Boolean).join('\n\n');
-    return temSinaisDeFormula(texto) ? {...base, texto, formulas: true} : {...base, texto};
+    return comFormula(lidos, texto) ? {...base, texto, formulas: true} : {...base, texto};
   }
 
   /** O turno da 1.5.3 (`tutor-host.cjs` `enviar`): pergunta, ponto lido e, com trecho, o texto e o recorte dele. */

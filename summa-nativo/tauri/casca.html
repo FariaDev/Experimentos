@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94=' 'wasm-unsafe-eval' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94=' 'sha256-HYvlokvlkYp45WL5hzanxS8MR+ovOotllIWfvc1Nz94='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OcaVBJuPkzFF8cHzOdU6iL5qO8cFrCBEaMOdfWE4v/c=' 'wasm-unsafe-eval' 'sha256-OcaVBJuPkzFF8cHzOdU6iL5qO8cFrCBEaMOdfWE4v/c=' 'sha256-OcaVBJuPkzFF8cHzOdU6iL5qO8cFrCBEaMOdfWE4v/c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -14071,6 +14071,8 @@ function criarMetodosLivros(deps) {
    * `criarLeituraTutor`): portão `podeLer`/`podeLerResposta`, sumário sempre,
    * motivos pagina/adiantada/resposta e a marca de fórmulas.
    */
+  /* A fórmula reunida perde o traço da fração no texto, mesmo com poucos símbolos. */
+  const comFormula = (/** @type {any[]} */ blocos, /** @type {string} */ texto) => blocos.some((b) => b.formula) || temSinaisDeFormula(texto);
   async function livroLeituraTutor(id, pagina) {
     const {livro, leitura} = await livroComLeitura(id);
     const indice = livro.indice;
@@ -14086,13 +14088,12 @@ function criarMetodosLivros(deps) {
     if ((indice.paginasRespostas || []).includes(pagina)) {
       const todos = (await lerJsonLivro(id, 'exercicios.json', {})) || {};
       const tentativas = (/** @type {any} */ exercicioId) => (todos[exercicioId]?.attempts?.length || 0);
-      const texto = lidos
-        .filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)))
-        .map((b) => b.texto).filter(Boolean).join('\n\n');
-      return texto ? {...base, texto, ...(temSinaisDeFormula(texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
+      const abertos = lidos.filter((b) => b.respostaPara && livrosCore.podeLerResposta(pagina, ponto, tentativas(b.respostaPara)));
+      const texto = abertos.map((b) => b.texto).filter(Boolean).join('\n\n');
+      return texto ? {...base, texto, ...(comFormula(abertos, texto) ? {formulas: true} : {})} : {...base, motivo: 'resposta'};
     }
     const texto = lidos.map((b) => b.texto).filter(Boolean).join('\n\n');
-    return temSinaisDeFormula(texto) ? {...base, texto, formulas: true} : {...base, texto};
+    return comFormula(lidos, texto) ? {...base, texto, formulas: true} : {...base, texto};
   }
 
   /** O turno da 1.5.3 (`tutor-host.cjs` `enviar`): pergunta, ponto lido e, com trecho, o texto e o recorte dele. */
@@ -35641,13 +35642,14 @@ function aplicarCorrecaoFocoEnvioWebKit(documento, plataforma, registrarReal = (
 /**
  * O centro da faixa em que os botões caem: sobre a lateral, ou antes da
  * primeira aba no Minimal. Na lateral de ícones (62px) os três só cabem mais juntos.
- * @param {{largura: number, primeiraVez?: boolean, mini?: boolean, minimal?: boolean, icones?: boolean, tutorInteiro?: boolean}} janela
+ * @param {{largura: number, primeiraVez?: boolean, mini?: boolean, minimal?: boolean, icones?: boolean, tutorInteiro?: boolean, livroCheio?: boolean}} janela
  * @returns {PontoDasLuzes}
  * @example pontoDasLuzes({largura: 1440}) // {x: 20, y: 27}
  */
-function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = false, icones = false, tutorInteiro = false}) {
+function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = false, icones = false, tutorInteiro = false, livroCheio = false}) {
   if (primeiraVez) return {x: 20, y: 32};
   if (mini) return {x: 14, y: 23};
+  if (livroCheio) return {x: 20, y: 27};
   if (minimal) return {x: tutorInteiro ? 16 : 24, y: 36};
   return icones || largura <= 900 ? {x: 4, y: 27, passo: 20} : {x: 20, y: 27};
 }
@@ -54336,6 +54338,7 @@ function garantirBotaoMenuBarra() {
 function alturaBarraTitulo() {
   if (typeof document === 'undefined' || !document.body) return 0;
   const faixas = [
+    {seletor: '.livros-cheia .livros-leitor-cab', visivel: document.body.classList.contains('livro-cheio')},
     {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
     {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
     {seletor: '.chat-head', visivel: !document.body.classList.contains('chat-collapsed') && (document.body.classList.contains('chat-full') || window.innerWidth > 900)},
@@ -54452,6 +54455,7 @@ function posicionarLuzes() {
     minimal: classes.contains('nav-minimal'),
     icones: classes.contains('nav-rail'),
     tutorInteiro: classes.contains('chat-full'),
+    livroCheio: classes.contains('livro-cheio'),
   });
   const chave = `${ponto.x},${ponto.y},${ponto.passo ?? ''}`;
   if (chave === luzesAtuais) return;

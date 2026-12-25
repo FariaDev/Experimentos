@@ -94,5 +94,6 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
    else if(!estado&&!ocupado){void pedir('abrir');}
    card.hidden=false;card.scrollIntoView({block:'nearest'});card.focus({preventScroll:true});
   },
+  fechar(){card.hidden=true;},
  };
 }

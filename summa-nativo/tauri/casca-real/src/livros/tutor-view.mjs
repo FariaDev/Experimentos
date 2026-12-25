@@ -12,7 +12,7 @@ import {installCodeCopy} from '../chat/chat-assets.mjs';
 import {formatDuration} from '../worklog/worklog.mjs';
 import {platformKeyText} from '../platform-key-text.mjs';
 import {montarExercicio} from './exercicio-view.mjs';
-import {perguntasPorTrecho,trechosDasFalas} from './cheia.mjs';
+import {chaveDoPonto,perguntasPorTrecho,trechosDasFalas} from './cheia.mjs';
 
 /** @typedef {{pagina:number,passo:number,total:number,capitulo:number,secao:string,trecho:string,recorte:string,leuAte:{pagina:number,passo:number}}} Contexto */
 
@@ -212,12 +212,19 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   historicoVisto=state.mensagens;
   dados=state;ocupado=state.ocupado;incerto=state.incerto;motor.textContent=state.engine==='claude'?'Claude':state.engine==='opencode'?'OpenCode':'';
   historico(mensagens,falas());mostrarParcial(state.parcial);chat.scrollTop=chat.scrollHeight;mostrarErro(state.erro||'');
-  if(!ocupado&&!incerto&&ultimoEnvio){
-   if(state.erro&&!campo.value.trim()){campo.value=ultimoEnvio.pergunta;ponto??=ultimoEnvio.anexo;}
-   ultimoEnvio=null;
-  }
+  devolverEnvio();
   atualizar();
   tutor.dispatchEvent(new Event('livros-conversa-mudou'));
+ }
+ /* A pergunta que falhou volta para o campo; com outro trecho aberto, espera a nota dela. */
+ function devolverEnvio(){
+  if(ocupado||incerto||!ultimoEnvio)return;
+  const {pergunta,anexo}=ultimoEnvio;
+  if(dados?.erro){
+   if(trecho&&anexo&&trecho!==chaveDoPonto(anexo))return;
+   if(!campo.value.trim()){campo.value=pergunta;ponto??=anexo;}
+  }
+  ultimoEnvio=null;
  }
  /* A troca vai ao host, que a aplica SÓ a esta conversa e grava no descritor.
     Recusada (modelo fora do catálogo, turno em voo), o estado antigo volta ao
@@ -296,24 +303,29 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   /** O tutor sai da coluna, recolhido, até alguém o chamar. @param {()=>void} aoRecolher */
   entrarCheia(aoRecolher){
    cheia={recolher:aoRecolher,visivel:!tutor.hidden};
+   popAberto(false);
    tutor.hidden=true;seguir.hidden=false;recolher.innerHTML=icones.cheia;atualizar();
   },
   /** @param {string|null} chave trecho da conversa a mostrar; null mostra toda */
-  abrirCheia(chave){trecho=chave;tutor.hidden=false;repintar();},
-  recolherCheia(){tutor.hidden=true;},
+  abrirCheia(chave){trecho=chave;tutor.hidden=false;repintar();devolverEnvio();atualizar();},
+  recolherCheia(){popAberto(false);tutor.hidden=true;},
   sairCheia(){
    if(!cheia)return;
    const visivel=cheia.visivel;
    cheia=null;trecho=null;seguir.hidden=true;recolher.innerHTML=icones.normal;
-   coluna.append(tutor);mostrarConversa(visivel);repintar();atualizar();
+   coluna.append(tutor);mostrarConversa(visivel);repintar();devolverEnvio();atualizar();
   },
   exercicio(alvo,recorte=''){mostrarConversa(true);if(recolhida())alternarColuna();exercicio.abrir(alvo,recorte);},
+  fecharExercicio(){exercicio.fechar();},
   /** Até onde o livro vai junto com a pergunta. @param {number} pagina */
   local(pagina){leuAte=pagina;atualizar();},
   visivel:()=>!tutor.hidden,
+  /** Põe ou tira a conversa do livro da frente, sem mexer na coluna. @param {boolean} sim */
+  conversa:mostrarConversa,
   /** Troca entre a conversa do livro e a da sessão. @param {boolean} sim */
   mostrar(sim){mostrarConversa(sim);if(recolhida())alternarColuna();},
-  limparAnexo(pagina){if(ponto?.pagina===pagina){ponto=null;atualizar();}},
+  /** @param {number} [pagina] sem ela, tira o anexo de qualquer página */
+  limparAnexo(pagina){if(ponto&&(pagina===undefined||ponto.pagina===pagina)){ponto=null;atualizar();}},
   /** @param {Contexto} contexto */
   anexar(contexto){mostrarConversa(true);ponto=contexto;popAberto(false);atualizar();campo.focus();}
  };

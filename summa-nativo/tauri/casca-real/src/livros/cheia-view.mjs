@@ -29,7 +29,7 @@ export function montarCheia({leitor,vista,aqui,tutor,signal,estado,anexar,mudou}
 
  function arrumar(){
   const {modo,folha,passo}=estado();
-  if(modo!=='margem'||!folha||!margem.isConnected)return;
+  if(modo!=='margem'||!folha?.topoDe||!margem.isConnected)return;
   const altura=folha.folha.clientHeight;
   const notas=/** @type {HTMLElement[]} */ ([...margem.children]).filter(el=>el.offsetHeight>0).map(el=>({el,altura:el.offsetHeight,
    topo:el===tutor.el?(naPagina(aberto?.ponto)?folha.topoDe(aberto?.ponto?.passo)*altura:aberto?.topo||0):
@@ -75,7 +75,8 @@ export function montarCheia({leitor,vista,aqui,tutor,signal,estado,anexar,mudou}
 
  function atualizar(){
   const {modo,folha,passo,pagina}=estado();
-  if(!modo||!folha){margem.remove();return;}
+  /* Ao trocar de modo, a folha antiga (só texto) ainda está na tela por um instante. */
+  if(!modo||!folha||(modo==='margem'&&!folha.topoDe)){margem.remove();return;}
   if(modo==='margem'){
    if(margem.parentElement!==folha.folha)folha.folha.append(margem);
    if(aqui.parentElement!==margem){aqui.style.left='';margem.append(aqui);}
@@ -96,12 +97,14 @@ export function montarCheia({leitor,vista,aqui,tutor,signal,estado,anexar,mudou}
   const solto=modo==='aberto'||(modo==='trecho'&&!folha.depoisDe);
   const topo=Math.max(0,vista.getBoundingClientRect().top-folha.folha.getBoundingClientRect().top+8);
   aberto={ponto,topo};
+  /* O exercício é da nota em que foi aberto; o rascunho dele fica guardado. */
+  if(junto)tutor.fecharExercicio();
   tutor.abrirCheia(ponto&&!solto?chaveDoPonto(ponto):null);
   /* A pergunta sem trecho continua a anterior: se a última foi noutro trecho,
      este vai junto; se já é deste, não precisa ir de novo. */
   if(ponto&&junto){
    if(solto||tutor.ultimoTrecho()!==chaveDoPonto(ponto))anexar(ponto.passo);
-   else tutor.limparAnexo(ponto.pagina);
+   else tutor.limparAnexo();
   }
   atualizar();mudou();
   if(focar)tutor.focar();
