@@ -18,6 +18,7 @@ import {ensureActivityHost} from '../activity-loader.mjs';
 import {showDialog,cancelDialogRequest} from './chat-dialogs.mjs';
 import {showCompactionFailure} from './chat-compact.mjs';
 import {addChatSearchEntry} from './chat-search-view.mjs';
+import {connectionNotice} from '../connection-notice.mjs';
 import {settlePassivity} from './passivity-notice.mjs';
 import {setComposerText} from '../composer/composer-field.mjs';
 
@@ -80,6 +81,7 @@ function handleChatEvent(e){
  }
  if(e.type==='message_update'&&staleEvent(e))return;
  if(e.type==='message_update'&&e.assistantMessageEvent){
+  connectionNotice.restored();
   const ame=e.assistantMessageEvent;
   const blockMessageId=ame.messageId??turnState.assistantId??(ame.contentIndex!=null?ensureAssistantId():null);
   const key=ame.contentIndex!=null?(blockMessageId!=null?`${blockMessageId}#${ame.contentIndex}`:''):'';
@@ -332,8 +334,9 @@ function handleChatEvent(e){
   /* Queda de verdade: a coluna do tutor escreve o motivo logo abaixo, com as
      saídas — o aviso só repetiria o texto (#27). Erro que não derruba segue
      como aviso, a não ser que o cartão do diário já o mostre (G7 da
-     auditoria de UI: sem conexão saía no cartão e no aviso). */
-  if(!fatal&&!diaryShows)toast(e.message);
+     auditoria de UI: sem conexão saía no cartão e no aviso) ou a linha de sem internet já o diga. */
+  const noticeShows=!fatal&&connectionNotice.failed(e.message);
+  if(!fatal&&!diaryShows&&!noticeShows)toast(e.message);
   if(fatal){
    settlePassivity(false);
    if(turnState.turnLog)settleTurn({reason:'error'});

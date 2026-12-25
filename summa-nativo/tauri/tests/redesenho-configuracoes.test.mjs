@@ -77,7 +77,7 @@ test('toda opção das Configurações antigas continua existindo', () => {
   const html = ler('casca.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const js = ['settings/settings-pdfs.mjs', 'settings/settings-backup.mjs', 'nova-materia.mjs', 'opencode-providers.mjs', 'backup-panel.mjs'].map((f) => ler(`casca-real/src/${f}`)).join('\n') + ler('scripts/provas-bend/conferir.bend') + ler('scripts/provas-bend/shortcutview.bend');
   const noHtml = `cfg-add-course cfg-import-course cfg-desk-notebookTab cfg-desk-geogebraTab cfg-desk-booksTab cfg-desk-freeTab cfg-desk-planTab
-    cfg-title cfg-desk-endDay cfg-desk-studyContext cfg-desk-calculator cfg-desk-xournal cfg-desk-conferir cfg-desk-refsToggle cfg-passivity-notice cfg-web-search cfg-composer-along cfg-ambitus-ink
+    cfg-title cfg-desk-endDay cfg-desk-studyContext cfg-desk-calculator cfg-desk-xournal cfg-desk-conferir cfg-desk-refsToggle cfg-passivity-notice cfg-offline-notice cfg-web-search cfg-composer-along cfg-ambitus-ink
     ui-language tutor-language theme-mode nav-mode nav-all accent-mode density-mode notify-sound notify-desktop notify-focused reading-size reading-width code-size pdf-dark
     a11y-motion a11y-scale a11y-contrast a11y-underline cfg-vault cfg-vault-browse cfg-xournal cfg-xournal-browse cfg-xournal-clear cfg-conferir cfg-conferir-global
     cfg-opencode-providers cfg-opencode-key cfg-opencode-save cfg-opencode-test cfg-opencode-create cfg-opencode-remove cfg-opencode-usefile
