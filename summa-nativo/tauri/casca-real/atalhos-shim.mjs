@@ -146,7 +146,8 @@ export function intencaoZoomJanela(evento) {
 
 /**
  * No WebKitGTK, a busca vazia ainda impede Esc de cancelar o modal.
- * `requestClose` preserva o veto de `cancel` em Configurações.
+ * `requestClose` preserva o veto de `cancel` em Configurações; antes do
+ * WebKitGTK 2.48 ele não existe, e o mesmo pedido sai à mão.
  * @param {KeyboardEvent} evento
  */
 function cancelarModalDaBusca(evento) {
@@ -154,9 +155,10 @@ function cancelarModalDaBusca(evento) {
   const campo = /** @type {HTMLInputElement | null} */ (evento.target);
   if (!campo?.matches?.('input[type="search"]') || campo.value !== '') return;
   const dialogo = /** @type {HTMLDialogElement | null} */ (campo.closest('dialog:modal'));
-  if (typeof dialogo?.requestClose !== 'function') return;
+  if (!dialogo) return;
   evento.preventDefault();
-  dialogo.requestClose();
+  if (typeof dialogo.requestClose === 'function') dialogo.requestClose();
+  else if (dialogo.dispatchEvent(new Event('cancel', {cancelable: true}))) dialogo.close();
 }
 
 /** @param {KeyboardEvent} evento */

@@ -326,6 +326,12 @@
   ],
   "Tempo por questão no simulado": [
    "generated/temposimulado.core.js"
+  ],
+  "Windows e Linux": [
+   "field-grow.mjs",
+   "pdf/pdf-notes-loader.mjs",
+   "shortcut-mod.mjs",
+   "sidechat/sidechat-attach.mjs"
   ]
  }
 }

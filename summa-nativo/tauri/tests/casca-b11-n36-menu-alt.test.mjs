@@ -76,8 +76,8 @@ test('N36: ehAltSemRepetir só aceita o Alt isolado, sem repetição nem modific
   assert.equal(ehAltSemRepetir('Alt'), false);
 });
 
-test('Linux: Alt na barra própria não disputa o menu ≡; a barra do sistema continua recebendo Alt', () => {
-  const alvo = criarAlvoTecladoFalso({navigator: {platform: 'Linux x86_64'}});
+for (const platform of ['Linux x86_64', 'Win32']) test(`${platform}: Alt na barra própria não disputa o menu ≡; a barra do sistema continua recebendo Alt`, () => {
+  const alvo = criarAlvoTecladoFalso({navigator: {platform}});
   const invocador = criarInvocadorMenuAltFalso();
   let modo = 'overlay';
   instalarMenuAlt({invocar: invocador.invocar, alvo, modoBarra: () => modo});
@@ -301,11 +301,13 @@ test('N36: bloco embutido do casca.html liga o Alt isolado a casca_menu_alt', as
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_menu_alt') return true;
+      if (comando === 'casca_barra_modo') return 'system';
       return undefined;
     },
   };
   vm.createContext(contexto);
   vm.runInContext(bloco, contexto, {filename: 'bloco-n36.js', timeout: 20000});
+  await descarregarMicrotarefas();
 
   const nossos = (/** @type {string} */ tipo) =>
     (ouvintesBloco.get(tipo) ?? []).filter((fn) => String(fn).includes('altAbaixo'));

@@ -55,6 +55,17 @@ test('Linux: Esc na busca do diálogo cancela o modal em vez de limpar a busca',
   assert.equal(dialogo.pedidos, 1);
 });
 
+test('Linux sem requestClose: Esc na busca ainda fecha o diálogo e respeita o veto', t => {
+  const pressionar = janelaTecladoFalsa(t);
+  for (const comEdicao of [false, true]) {
+    const {campo, dialogo} = campoEmDialogoFalso({comEdicao});
+    delete dialogo.requestClose;
+    dialogo.close = () => { dialogo.open = false; };
+    assert.equal(pressionar(campo).defaultPrevented, true);
+    assert.equal(dialogo.open, comEdicao);
+  }
+});
+
 test('Linux: Configurações pode vetar o cancelamento com edição pendente', t => {
   const pressionar = janelaTecladoFalsa(t);
   const {campo, dialogo} = campoEmDialogoFalso({comEdicao: true});

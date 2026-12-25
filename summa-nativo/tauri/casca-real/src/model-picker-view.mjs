@@ -277,7 +277,7 @@ export function createModelPicker({root, idPrefix = '', defaultField = true, pro
     }
     const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
     const mod = isMac ? event.metaKey : event.ctrlKey;
-    if (mod && event.shiftKey && (key === 'd' || key === 'D')) {
+    if (mod && !event.altKey && event.shiftKey && (key === 'd' || key === 'D')) {
       event.preventDefault();
       event.stopPropagation();
       flipDefault(picker.active);

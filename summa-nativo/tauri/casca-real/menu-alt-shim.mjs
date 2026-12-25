@@ -60,7 +60,6 @@ export function instalarMenuAlt(deps) {
   if (typeof plataforma === 'string' && /mac/i.test(plataforma)) {
     return true;
   }
-  const linux = typeof plataforma === 'string' && /^Linux\b/i.test(plataforma);
   /** Última visibilidade conhecida (retorno do Rust): evita mandar clique
    * quando a barra já está escondida; começa visível para o primeiro clique
    * sempre perguntar ao Rust. */
@@ -72,7 +71,9 @@ export function instalarMenuAlt(deps) {
    * @param {string} [tecla]
    */
   const enviar = (evento, tecla) => {
-    if (linux && !deps.janelaLateral && deps.modoBarra?.() === 'overlay') return;
+    /* Na barra própria o Alt já abre o menu do ≡ (`title-bar.mjs`): pedir
+       também a barra do sistema abria os dois. */
+    if (!deps.janelaLateral && deps.modoBarra?.() === 'overlay') return;
     const args = tecla === undefined ? {evento} : {evento, tecla};
     return deps.invocar(COMANDO_MENU_ALT, args)
       .then((resultado) => {

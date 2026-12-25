@@ -12,6 +12,7 @@ import {icon} from '../../icons.mjs';
 import {t, formatDate} from '../ui-text.mjs';
 import {draftExamPrompt} from './exam-composer.mjs';
 import {openRowMenu} from './row-menu.mjs';
+import {growField} from '../field-grow.mjs';
 import {startExamRound} from './no-hints-round.mjs';
 import {isoOfDay, localDayOf} from './study-stats-range.mjs';
 import * as plan from './study-plan.mjs';
@@ -118,10 +119,12 @@ function toolButton(action, key, iconName, id, disabled = false) {
  */
 function taskRow(task, nowId, index, total) {
   const classes = ['study-plan-row', task.done ? 'done' : '', task.id === nowId ? 'now' : ''].filter(Boolean).join(' ');
+  const text = /** @type {HTMLTextAreaElement} */ (make('textarea', {class: 'study-plan-text', rows: '1', value: task.text, maxlength: String(plan.PLAN_LIMITS.text), 'data-action': 'text', 'data-id': task.id, 'aria-label': t('plan.task')}));
+  growField(text);
   const reference = task.pdf ? t('plan.linked', {name: baseName(task.pdf).replace(/\.pdf$/i, ''), page: task.page}) : '';
   return make('div', {class: classes}, [
     make('input', {type: 'checkbox', checked: task.done, 'data-action': 'done', 'data-id': task.id, 'aria-label': task.text || t('plan.done')}),
-    make('textarea', {class: 'study-plan-text', rows: '1', value: task.text, maxlength: String(plan.PLAN_LIMITS.text), 'data-action': 'text', 'data-id': task.id, 'aria-label': t('plan.task')}),
+    text,
     make('div', {class: 'study-plan-tools'}, [
       toolButton('up', 'plan.up', 'chevronUp', task.id, index === 0),
       toolButton('down', 'plan.down', 'chevronDown', task.id, index === total - 1),

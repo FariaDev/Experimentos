@@ -4,6 +4,7 @@
    capturados cedo; o init do módulo roda no primeiro uso. */
 import {createLazyModule} from '../lazy-module.mjs';
 import {readerSelectionSnapshot} from './reader-selection.mjs';
+import {hasMod} from '../shortcut-mod.mjs';
 
 export {readerSelectionSnapshot};
 
@@ -58,7 +59,7 @@ export function mountPdfNotesBoot(options = {}, loader = pdfNotes) {
   const open = (preset = {}) => loader.open(preset).catch((error) => { notify(error?.message || String(error)); });
   const onKey = (event) => {
     if (loader.current() || event.defaultPrevented) return;
-    if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || String(event.key || '').toLowerCase() !== 'n') return;
+    if (!hasMod(event) || !event.shiftKey || String(event.key || '').toLowerCase() !== 'n') return;
     event.preventDefault();
     open({});
   };

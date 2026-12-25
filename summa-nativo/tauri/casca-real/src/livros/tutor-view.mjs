@@ -2,6 +2,7 @@
 import {icon} from '../../icons.mjs';
 import {t,text,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {S, save} from '../state.mjs';
+import {growField} from '../field-grow.mjs';
 import {montarEscolhaDoLivro} from './tutor-escolha.mjs';
 import {markup,markupLive,hydrateMathIn,decorateCode} from '../markdown.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
@@ -103,7 +104,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  let ultimoEnvio=null;
  const viva=no('div','livros-tutor-fala livros-tutor-assistant');
  tutor.setAttribute('aria-label',t('livros.tutor.nome'));mensagens.setAttribute('role','log');
- erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;chip.type='button';enviar.type='submit';
+ erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;growField(campo);chip.type='button';enviar.type='submit';
  aviso.setAttribute('role','status');novo.type='button';
  pop.hidden=true;linha.hidden=true;parar.hidden=true;chip.setAttribute('aria-expanded','false');
  /* A escolha mora no rodapé do campo, na linha do antigo selo do motor: sem

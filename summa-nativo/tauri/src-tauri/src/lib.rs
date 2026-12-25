@@ -464,8 +464,6 @@ fn primeiro_locale_preferido(preferidas: &[String], fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_string())
 }
 
-/// O locale do sistema do processo (o `systemLocale` fiel:
-/// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai da
 /// As línguas de uma lista do Windows: textos UTF-16 seguidos, cada um
 /// terminado em zero, com um zero a mais no fim (`pt-BR\0en-US\0\0`).
 #[cfg(any(windows, test))]
@@ -497,6 +495,8 @@ fn linguas_da_interface_windows() -> Vec<String> {
     linguas_da_lista_windows(&lista)
 }
 
+/// O locale do sistema do processo (o `systemLocale` fiel:
+/// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai da
 /// primeira língua preferida do Foundation (sem subprocesso); no Windows, da
 /// lista de línguas da interface; no Linux, do ambiente da sessão.
 fn locale_sistema_do_processo() -> String {
@@ -518,8 +518,6 @@ fn locale_sistema_do_processo() -> String {
             return escolhido;
         }
     }
-    for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(valor) = std::env::var(nome) {
     #[cfg(windows)]
     {
         let escolhido = primeiro_locale_preferido(&linguas_da_interface_windows(), "");
@@ -527,6 +525,8 @@ fn locale_sistema_do_processo() -> String {
             return escolhido;
         }
     }
+    for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(valor) = std::env::var(nome) {
             if !valor.trim().is_empty() {
                 return valor;
             }
@@ -2397,10 +2397,10 @@ fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, 
 
 pub fn run() {
     opencode_orfaos::marcar_inicio();
-    // Espelho terminal do `npm run geogebra:offline` fiel
-    // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
     #[cfg(windows)]
     notificacao::declarar_aumid_do_processo();
+    // Espelho terminal do `npm run geogebra:offline` fiel
+    // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
     // a oferta de consentimento roda antes da janela e o processo sai
     // com o código dela, como o script de terminal da 1.5.3.
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
@@ -3086,10 +3086,6 @@ mod test_idioma_e_saida {
     use super::{primeiro_locale_preferido, resolver_idioma_ui, saida_precisa_de_flush};
 
     #[test]
-    fn idioma_resolve_salvo_manda_e_virgem_segue_o_sistema() {
-        /* P2-5/P2-6: o `resolveUi` fiel, nos dois locales do virgem. */
-        assert_eq!(resolver_idioma_ui(Some("en"), "pt-BR"), "en");
-    #[test]
     fn lista_de_linguas_do_windows_vira_textos_na_ordem() {
         let lista: Vec<u16> = "pt-BR\0en-US\0\0lixo".encode_utf16().collect();
         assert_eq!(crate::linguas_da_lista_windows(&lista), ["pt-BR", "en-US"]);
@@ -3104,6 +3100,10 @@ mod test_idioma_e_saida {
         assert!(linguas.first().is_some_and(|l| l.len() >= 2), "recebido {linguas:?}; esperado ao menos uma língua");
     }
 
+    #[test]
+    fn idioma_resolve_salvo_manda_e_virgem_segue_o_sistema() {
+        /* P2-5/P2-6: o `resolveUi` fiel, nos dois locales do virgem. */
+        assert_eq!(resolver_idioma_ui(Some("en"), "pt-BR"), "en");
         assert_eq!(resolver_idioma_ui(Some("pt-BR"), "en-US"), "pt-BR");
         assert_eq!(resolver_idioma_ui(None, "en-US"), "en");
         assert_eq!(resolver_idioma_ui(None, "pt-BR"), "pt-BR");
