@@ -124,9 +124,11 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver,_escala=1,centrar=
   * @param {number} p @param {HTMLElement} el */
  function depoisDe(p,el){
   const deste=itens.filter(i=>i.passo===p).at(-1)?.el;
-  if(!deste){folha.append(el);return;}
+  /* Mover um nó que já está no lugar tiraria o foco e a rolagem dele. */
+  if(!deste){if(folha.lastElementChild!==el)folha.append(el);return;}
   const botoes=deste.nextElementSibling;
-  (botoes&&botoes!==el&&botoes.classList.contains('livros-aqui')?botoes:deste).after(el);
+  const antes=botoes&&botoes!==el&&botoes.classList.contains('livros-aqui')?botoes:deste;
+  if(antes.nextElementSibling!==el)antes.after(el);
  }
  return {folha,render,pintar,ancorar,depoisDe,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
   recorteDe:(/** @type {number[][]} */ caixas)=>recorteDoPasso(canvas,caixas,escala),

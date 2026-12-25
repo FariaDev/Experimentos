@@ -8,6 +8,8 @@ import {extrairLinhas} from '../casca-real/src/livros/indice-linhas.mjs';
 import {agruparParagrafos} from '../casca-real/src/livros/indice-paragrafos.mjs';
 import {atribuirPassos} from '../casca-real/src/livros/indice-passos.mjs';
 import {montarIndice} from '../casca-real/src/livros/indice-livro.mjs';
+import {semTracos} from '../casca-real/src/livros/indice-formulas.mjs';
+import {ajustarBlocos, linhaDoCorte} from '../casca-real/src/livros/blocos-ajustes.mjs';
 import {pareceFormula} from '../casca-real/src/livros/leitura-texto.mjs';
 
 const viewport = {height: 800, width: 480, scale: 1, convertToViewportPoint: (/** @type {number} */ x, /** @type {number} */ y) => [x, 800 - y]};
@@ -95,6 +97,66 @@ test('em duas colunas, fórmulas na mesma altura não atravessam o corredor', ()
   const formulas = blocos.filter((b) => /** @type {any} */ (b).formula);
   assert.equal(formulas.length, 1);
   assert.ok(formulas[0].caixa[0] + formulas[0].caixa[2] < 250);
+});
+
+const textos = (/** @type {any[]} */ itens) => blocosDe([prosa(100), ...itens, prosa(300)]).slice(1, -1);
+const umaFormula = (/** @type {any[]} */ itens, /** @type {string} */ texto) => {
+  const blocos = textos(itens);
+  assert.deepEqual(blocos.map((b) => [Boolean(/** @type {any} */ (b).formula), b.texto]), [[true, texto]]);
+};
+
+test('valor negativo em tabela ou eixo não faz uma fórmula', () => {
+  const eixo = ['2', '1', '0', '−1', '−2'].map((s, i) => t(s, 200, 175 + 13 * i, 9.5));
+  const tabela = [['x', '−2', '−1', '0'], ['f(x)', '4', '−1', '0'], ['g(x)', '−4', '−2', '0']]
+    .flatMap((l, i) => l.map((s, k) => t(s, 80 + 35 * k, 150 + 15 * i)));
+  for (const itens of [eixo, tabela]) assert.ok(textos(itens).every((b) => !(/** @type {any} */ (b).formula)));
+});
+
+test('fração sai de cima para baixo, mesmo com o denominador mais largo', () => {
+  umaFormula([t('z =', 170, 150), t('x', 200, 142), t('y', 200, 157)], 'z = x y');
+  umaFormula([t('y =', 170, 150), t('1', 215, 142), t('b − a', 200, 157)], 'y = 1 b − a');
+});
+
+test('número com ponto no numerador é conta; lista com marcador ou número de três dígitos não é fórmula', () => {
+  umaFormula([t('a =', 170, 150), t('9.8 − 0.5', 200, 142), t('2.5', 212, 157)], 'a = 9.8 − 0.5 2.5');
+  assert.equal(textos([t('• x = 1', 70, 130), t('• y = 2', 70, 144), t('• z = 3', 70, 158)]).some((b) => /** @type {any} */ (b).formula), false);
+  assert.equal(textos([t('100. x + 1 = 2', 60, 130), t('101. y + 2 = 3', 60, 144)]).some((b) => /** @type {any} */ (b).formula), false);
+});
+
+test('definição por casos fica inteira, com a condição sem conta', () => {
+  for (const [se, senao] of [['se x < 0', 'caso contrário'], ['if x < 0', 'otherwise'], ['when x < 0', 'otherwise']]) {
+    const blocos = textos([t('f(x) =', 140, 157), t('−x', 180, 150), t(se, 198, 150), t('x', 180, 165), t(senao, 198, 165)]);
+    assert.equal(blocos.length, 1, se);
+    assert.equal(/** @type {any} */ (blocos[0]).formula, true);
+    assert.ok(blocos[0].texto.includes(senao));
+  }
+});
+
+test('unidade entra na conta; frase curta e código ficam de fora', () => {
+  umaFormula([t('n =', 170, 150), t('25 g', 200, 142), t('18 g/mol', 194, 157)], 'n = 25 g 18 g/mol');
+  for (const frase of ['Se x = 0,', 'if x < 0:', 'Para todo x > 0:']) {
+    const blocos = blocosDe([prosa(150), ...riemann(200), t(frase, 200, 226), prosa(260)]);
+    assert.ok(blocos.some((b) => b.texto === frase), frase);
+  }
+});
+
+test('o número da equação é de uma fórmula só, a mais próxima à esquerda', () => {
+  const fracao = (/** @type {number} */ x) => [t('a =', x, 180), t('x + 1', x + 25, 172), t('y', x + 34, 187)];
+  const blocos = blocosDe([...fracao(60), t('(1)', 215, 180), ...fracao(270)]);
+  assert.deepEqual(blocos.map((b) => b.texto.includes('(1)')), [true, false]);
+});
+
+test('figura entre a fórmula e o número dela continua no índice', () => {
+  const formula = {caixa: [100, 163, 340, 30], formula: true, linhas: [{caixa: [100, 163, 60, 30], texto: 'F = G'}, {caixa: [420, 170, 20, 12], texto: '(2.1)'}]};
+  assert.equal(semTracos([{caixa: [260, 165, 80, 25]}], [formula]).length, 1);
+  assert.equal(semTracos([{caixa: [120, 176, 30, 4]}], [formula]).length, 0);
+});
+
+test('linha separada à mão da fórmula volta a ser texto', () => {
+  const linhas = [{caixa: [100, 100, 60, 10], texto: 'S = ∑ x'}, {caixa: [100, 112, 20, 8], texto: 'i=1'}, {caixa: [100, 126, 90, 10], texto: 'Logo vale.'}];
+  const bloco = /** @type {any} */ ({pagina: 1, passo: 1, tipo: 'texto', caixa: [100, 100, 90, 36], texto: 'S = ∑ x i=1 Logo vale.', exercicio: null, formula: true, linhas});
+  const saida = /** @type {any[]} */ (ajustarBlocos([bloco], /** @type {any} */ ({pagina: 1, tipo: 'separar', alvos: [{tipo: 'texto', caixa: bloco.caixa}], linha: linhaDoCorte(bloco, 131)})));
+  assert.deepEqual(saida.map((b) => [Boolean(b.formula), b.texto]), [[true, 'S = ∑ x i=1'], [false, 'Logo vale.']]);
 });
 
 /** Documento de uma página: a fórmula e o traço da fração desenhado. */

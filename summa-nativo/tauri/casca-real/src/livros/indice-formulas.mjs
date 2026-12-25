@@ -9,12 +9,19 @@ import {envolver} from './indice-caixas.mjs';
 /** @typedef {{base:number,corpo:number,mono:boolean,caixa:number[],texto:string,desce?:number,sobe?:number,incerta?:boolean}} Linha */
 
 const LETRA_MATEMATICA=/[\u{1D400}-\u{1D7FF}]/gu;
-const FUNCAO=/^(?:lim|sup|inf|limsup|liminf|max|min|máx|mín|sen|sin|cos|tan|cot|sec|csc|cossec|cotg|arcsen|arcsin|arccos|arctan|arctg|senh|sinh|cosh|tanh|log|exp|det|dim|ker|mod|mdc|mmc|gcd|lcm|deg|arg|argmax|argmin|div|rot|grad|var|cov|d\p{L}(?:d\p{L})+)$/iu;
+const FUNCAO=/^(?:mol|rad|atm|kPa|MPa|kHz|MHz|GHz|keV|MeV|GeV|const|cte|sgn|rank|span|curl|lim|sup|inf|limsup|liminf|max|min|máx|mín|sen|sin|cos|tan|cot|sec|csc|cossec|cotg|arcsen|arcsin|arccos|arctan|arctg|senh|sinh|cosh|tanh|log|exp|det|dim|ker|mod|mdc|mmc|gcd|lcm|deg|arg|argmax|argmin|div|rot|grad|var|cov|d\p{L}(?:d\p{L})+)$/iu;
 /* Ligações de uma definição por casos; sozinhas são texto. */
-const LIGACAO=/^(?:caso|contrário|senão|para|todo|quando|if|for|all|otherwise|else)$/iu;
+const LIGACAO=/^(?:caso|contrário|senão|para|todo|quando|when|if|for|all|otherwise|else)$/iu;
 const OPERADOR=/[=<>≤≥≠≈∼≡∝±×÷→↦⇒⇔∑∏∫∬∮√∂∇∈∉⊂⊆∪∩+−∞]|\blim\b/u;
-/* "1.2 …", "3. …", "b) …": abre um item e não é pedaço da fórmula de cima. */
-const ITEM=/^\s*(?:\d+\.\d+(?=\s|[.):]|$)|\d{1,2}[.)]\s|\(?[a-z]\)\s)/iu;
+/* Sinal colado ao número ("−2") não basta para ser conta: é valor de tabela ou de eixo. */
+const SINAL=/(^|\s)[+−]\d+(?:[.,]\d+)?(?=\s|$)/gu;
+const temOperador=(/** @type {string} */ texto)=>OPERADOR.test(texto.replace(SINAL,'$1').replace(SINAL,'$1'));
+/* "1.2 …", "30. …", "b) …", "• …": abre um item e não é pedaço da fórmula de cima. */
+const ITEM=/^\s*(?:\d+\.\d+(?=\s|[.):]|$)|\d{1,3}[.)]\s|\(?[a-z]\)\s|[•◦▪‣])/iu;
+/* "2.5" ou "9.8 − 0.5" longe da margem é número com ponto, não item. */
+const DECIMAL=/^\s*\d+\.\d+\s*(?:$|[+−×·=<>≤≥])/u;
+/* "Se x = 0," e "if x < 0:" são frase ou código, mesmo com palavras curtas. */
+const FRASE=/^\s*(?:Se|If|Ou|Or|So|We|By|Em|Para|For|Quando|When|Todo|Caso)\s|:\s*$/u;
 const NUMERO_DA_EQUACAO=/^\s*[([]\s*\p{Lu}?\d+(?:[.–-]\d+)*\s*\p{Ll}?\s*[)\]]\s*$/u;
 
 /** @param {string} texto */
@@ -25,6 +32,12 @@ function palavras(texto){
 function soFormula({texto}){
  const ditas=palavras(texto),ligacoes=ditas.filter(p=>LIGACAO.test(p));
  return ditas.every(p=>FUNCAO.test(p)||LIGACAO.test(p))&&(!ligacoes.length||/[^\p{L}\s.,;:]/u.test(texto));
+}
+
+/** Só a condição de um caso, sem conta: "caso contrário", "x otherwise". @param {Linha} linha */
+function soCondicao({texto}){
+ const ditas=palavras(texto);
+ return ditas.length>0&&ditas.every(p=>LIGACAO.test(p))&&texto.trim().split(/\s+/u).length<=4&&!soFormula(/** @type {Linha} */ ({texto}));
 }
 
 /** Distância entre dois intervalos; negativa quando se cruzam.
@@ -57,6 +70,14 @@ function doParagrafo(linha,prosa){
  });
 }
 
+/** @param {Linha} linha @param {Linha[]} linhas */
+function abreItem(linha,linhas){
+ if(!ITEM.test(linha.texto))return false;
+ if(!DECIMAL.test(linha.texto))return true;
+ const margens=linhas.filter(l=>palavras(l.texto).length>=3&&vaoX(l.caixa,linha.caixa)<0).map(l=>l.caixa[0]);
+ return !margens.length||linha.caixa[0]-Math.min(...margens)<=3*linha.corpo;
+}
+
 /** Limite ou fração escritos no meio de uma linha de texto.
  * @param {Linha} linha @param {Linha[]} prosa */
 function dentroDoTexto(linha,prosa){
@@ -66,6 +87,10 @@ function dentroDoTexto(linha,prosa){
   return x>0&&y>0&&x*y>.3*area;
  });
 }
+
+/** Linha do tamanho do texto que faz conta: é ela que torna o grupo uma fórmula.
+ * @param {Linha} linha @param {number} corpoTexto */
+const principal=(linha,corpoTexto)=>linha.corpo>=corpoTexto*.85&&temOperador(linha.texto);
 
 /** @param {Linha} a @param {Linha} b @param {number|null} meio */
 function coladas(a,b,meio){
@@ -85,31 +110,57 @@ function coladas(a,b,meio){
  */
 export function reunirFormulas(linhas,corpoTexto){
  const dePartida=linhas.filter(l=>!l.mono);
- const candidatas=dePartida.filter(l=>soFormula(l)&&!ITEM.test(l.texto)&&l.corpo<Math.max(13,corpoTexto*1.3));
- const prosa=dePartida.filter(l=>!candidatas.includes(l));
+ const candidatas=dePartida.filter(l=>soFormula(l)&&!FRASE.test(l.texto)&&!abreItem(l,dePartida)&&l.corpo<Math.max(13,corpoTexto*1.3));
+ const condicoes=dePartida.filter(l=>!candidatas.includes(l)&&soCondicao(l));
+ const prosa=dePartida.filter(l=>!candidatas.includes(l)&&!condicoes.includes(l));
  const meio=corredor(prosa);
  const numeros=candidatas.filter(l=>NUMERO_DA_EQUACAO.test(l.texto));
- const pedacos=candidatas.filter(l=>!numeros.includes(l)&&!doParagrafo(l,prosa)&&!dentroDoTexto(l,prosa));
- const livres=new Set(pedacos),formulas=[];
+ const destaque=(/** @type {Linha} */ l)=>!doParagrafo(l,prosa)&&!dentroDoTexto(l,prosa);
+ const ramos=new Set(condicoes.filter(destaque));
+ const pedacos=candidatas.filter(l=>!numeros.includes(l)&&destaque(l));
+ /** @type {Linha[][]} */
+ const grupos=[];
+ const livres=new Set(pedacos);
  for(const inicio of pedacos){
   if(!livres.has(inicio))continue;
   livres.delete(inicio);
   const grupo=[inicio];
-  for(const atual of grupo)for(const outra of livres)if(coladas(atual,outra,meio)){livres.delete(outra);grupo.push(outra);}
-  if(!grupo.some(l=>l.corpo>=corpoTexto*.85&&OPERADOR.test(l.texto)))continue;
-  /* O número da equação fica na margem, na altura da fórmula. */
-  const caixa=envolver(grupo.map(l=>l.caixa));
-  for(const numero of numeros){
-   const altura=numero.caixa[1]+numero.caixa[3]/2;
-   if(altura<caixa[1]||altura>caixa[1]+caixa[3]||grupo.includes(numero))continue;
-   if(meio!==null&&(numero.caixa[0]<meio)!==(caixa[0]+caixa[2]/2<meio))continue;
-   const entre=dePartida.some(l=>l!==numero&&!grupo.includes(l)&&vaoY(l.caixa,numero.caixa)<0
-    &&l.caixa[0]>=Math.min(caixa[0],numero.caixa[0])&&l.caixa[0]<Math.max(caixa[0],numero.caixa[0]));
-   if(!entre)grupo.push(numero);
+  for(const atual of grupo){
+   for(const outra of livres)if(coladas(atual,outra,meio)){livres.delete(outra);grupo.push(outra);}
+   /* A condição só entra ao lado da conta; embaixo dela é texto. */
+   for(const ramo of ramos)if(vaoY(atual.caixa,ramo.caixa)<0&&coladas(atual,ramo,meio)){ramos.delete(ramo);grupo.push(ramo);}
   }
-  if(grupo.length>1)formulas.push(grupo.sort((a,b)=>a.base-b.base||a.caixa[0]-b.caixa[0]));
+  if(grupo.some(l=>principal(l,corpoTexto)))grupos.push(grupo);
  }
- return formulas;
+ /* O número da equação fica na margem, na altura da fórmula, e é só da mais próxima. */
+ const caixas=grupos.map(g=>envolver(g.map(l=>l.caixa)));
+ for(const numero of numeros){
+  const altura=numero.caixa[1]+numero.caixa[3]/2;
+  const donos=grupos.map((grupo,i)=>({grupo,caixa:caixas[i]})).filter(({grupo,caixa})=>{
+   if(altura<caixa[1]||altura>caixa[1]+caixa[3])return false;
+   if(meio!==null&&(numero.caixa[0]<meio)!==(caixa[0]+caixa[2]/2<meio))return false;
+   return !dePartida.some(l=>l!==numero&&!grupo.includes(l)&&vaoY(l.caixa,numero.caixa)<0
+    &&l.caixa[0]>=Math.min(caixa[0],numero.caixa[0])&&l.caixa[0]<Math.max(caixa[0],numero.caixa[0]));
+  });
+  /* À direita da fórmula é o lugar comum; à esquerda, só se não houver outra. */
+  const longe=(/** @type {{caixa:number[]}} */ {caixa})=>vaoX(caixa,numero.caixa)+(caixa[0]>numero.caixa[0]?1e4:0);
+  donos.sort((a,b)=>longe(a)-longe(b))[0]?.grupo.push(numero);
+ }
+ return grupos.filter(g=>g.length>1).map(g=>g.sort((a,b)=>a.base-b.base||a.caixa[0]-b.caixa[0]));
+}
+
+/** Uma fileira da esquerda para a direita. Linhas de tamanho normal empilhadas são
+ * fração ou coluna de matriz: ficam juntas, de cima para baixo.
+ * @param {Linha[]} fileira @param {number} corpoTexto */
+function emOrdem(fileira,corpoTexto){
+ /** @type {Linha[][]} */
+ const pilhas=[];
+ for(const linha of [...fileira].sort((a,b)=>a.caixa[0]-b.caixa[0]||b.base-a.base)){
+  const pilha=linha.corpo<corpoTexto*.85?undefined:pilhas.find(p=>p.every(l=>l.corpo>=corpoTexto*.85
+   &&vaoX(l.caixa,linha.caixa)<0&&vaoY(l.caixa,linha.caixa)>-.3*Math.min(l.caixa[3],linha.caixa[3])));
+  if(pilha)pilha.push(linha);else pilhas.push([linha]);
+ }
+ return pilhas.flatMap(p=>p.sort((a,b)=>a.base-b.base));
 }
 
 /**
@@ -121,7 +172,7 @@ export function reunirFormulas(linhas,corpoTexto){
 export function textoDaFormula(formula,corpoTexto){
  const numeros=formula.filter(l=>NUMERO_DA_EQUACAO.test(l.texto));
  const partes=formula.filter(l=>!numeros.includes(l));
- const principais=partes.filter(l=>l.corpo>=corpoTexto*.85&&OPERADOR.test(l.texto));
+ const principais=partes.filter(l=>principal(l,corpoTexto));
  /** @type {Linha[][]} */
  const fileiras=[];
  for(const linha of principais){
@@ -137,19 +188,23 @@ export function textoDaFormula(formula,corpoTexto){
   fileiras[perto].push(linha);
  }
  const ordem=fileiras.map((f,i)=>({f,y:alturas[i]})).sort((a,b)=>a.y-b.y);
- return [...ordem.flatMap(({f})=>f.sort((a,b)=>a.caixa[0]-b.caixa[0]||b.base-a.base)),...numeros].map(l=>l.texto).join(' ');
+ return [...ordem.flatMap(({f})=>emOrdem(f,corpoTexto)),...numeros].map(l=>l.texto).join(' ');
 }
 
 /**
  * Tira as figuras que são só o traço da fração ou da raiz de uma fórmula.
  * @template {{caixa:number[]}} F
- * @param {F[]} figuras @param {{caixa:number[],formula?:boolean}[]} blocos
+ * @param {F[]} figuras @param {{caixa:number[],formula?:boolean,linhas?:{caixa:number[],texto:string}[]}[]} blocos
  * @returns {F[]}
  * @example const figuras=semTracos(detectarFiguras(imagem,mascaras),blocos);
  */
 export function semTracos(figuras,blocos){
  /* A figura vem arredondada para a grade de 8 px (10,7 pt). */
- const folga=11,formulas=blocos.filter(b=>b.formula).map(b=>b.caixa);
+ const folga=11,formulas=blocos.filter(b=>b.formula).map(b=>{
+  /* Entre a conta e o número dela na margem pode haver uma figura de verdade. */
+  const conta=(b.linhas||[]).filter(l=>!NUMERO_DA_EQUACAO.test(l.texto));
+  return conta.length?envolver(conta.map(l=>l.caixa)):b.caixa;
+ });
  return figuras.filter(({caixa:[x,y,w,h]})=>!formulas.some(([a,b,c,d])=>
   x>=a-folga&&y>=b-folga&&x+w<=a+c+folga&&y+h<=b+d+folga));
 }

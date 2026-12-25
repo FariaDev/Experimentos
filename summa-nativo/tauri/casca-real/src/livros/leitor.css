@@ -291,6 +291,8 @@ body.custom-titlebar .livros-cheia .livros-leitor-cab{padding-inline-end:calc(14
 .livros-modo svg{width:16px;height:16px;color:var(--muted)}
 .livros-modo:hover{background:var(--hover)}
 .livros-modo[aria-expanded=true]{background:var(--selected)}
+.livros-cheia .livros-menu{right:calc(14px + var(--titlebar-reserve,0px))}
+.livros-cheia .livros-marcas{right:calc(44px + var(--titlebar-reserve,0px))}
 .livros-menu.livros-modos{right:calc(14px + var(--titlebar-reserve,0px));width:min(340px,calc(100% - 28px))}
 .livros-menu>.livros-modo-item{gap:12px;height:auto;padding-block:8px;white-space:normal}
 .livros-modo-item>span{display:grid;gap:2px;min-width:0}

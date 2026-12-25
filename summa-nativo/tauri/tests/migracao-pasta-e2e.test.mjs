@@ -226,7 +226,8 @@ async function abrirEEsperarCopia(iso, binario, destino) {
   filho.on('error', () => {});
   let saidaCodigo = 'vivo';
   filho.once('exit', (c, s) => { saidaCodigo = `code=${c} signal=${s}`; });
-  const copiou = await esperar(() => fs.existsSync(path.join(destino, 'estado.json')), 60_000);
+  /* A cópia aparece antes de cartões e simulados serem convertidos: a marca é o fim de tudo. */
+  const copiou = await esperar(() => ['estado.json', 'conversao-lojas-153.json'].every((n) => fs.existsSync(path.join(destino, n))), 60_000);
   if (!copiou) {
     const saida = fs.readFileSync(path.join(iso.base, 'filho.log'), 'utf8');
     const linhas = saida.split('\n').filter((l) => /migr|Summa Nativo:|panic|erro|Exception|reason:|Thread|Crashed/i.test(l)).slice(0, 12);

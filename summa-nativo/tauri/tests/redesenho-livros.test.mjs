@@ -61,6 +61,10 @@ class No {
   append(...nos) { for (const n of nos) { n.remove?.(); n.pai = this; this.filhos.push(n); } }
   after(n) { n.remove(); n.pai = this.pai; this.pai.filhos.splice(this.pai.filhos.indexOf(this) + 1, 0, n); }
   before(n) { n.remove(); n.pai = this.pai; this.pai.filhos.splice(this.pai.filhos.indexOf(this), 0, n); }
+  get nextElementSibling() { return this.pai?.filhos[this.pai.filhos.indexOf(this) + 1] ?? null; }
+  get parentElement() { return this.pai; }
+  get isConnected() { return !!this.pai; }
+  get lastElementChild() { return this.filhos.at(-1) ?? null; }
   querySelectorAll(s) { return this.filhos.flatMap((n) => [...(n.classes.has(s.slice(1)) ? [n] : []), ...n.querySelectorAll(s)]); }
 }
 
@@ -86,10 +90,43 @@ test('no texto, os botões cercam o trecho e o escondido sai do leitor de tela',
     revelar.remove();
     folha.ancorar(aqui, null, 3);
     assert.equal(ordem(), '1 2 3 aqui');
+    const nota = new No('div');
+    folha.depoisDe(2, nota);
+    assert.equal(ordem(), '1 2  3 aqui');
+    let movida = 0;
+    passo('2').after = () => { movida++; };
+    folha.depoisDe(2, nota);
+    assert.equal(movida, 0, 'a nota já no lugar não sai do DOM: perderia o foco e a rolagem');
+    nota.remove();
     assert.equal(passo('3').attrs['aria-hidden'], undefined);
     assert.equal(passo('3').querySelectorAll('.livros-resolver')[0].hidden, false);
   } finally {
     globalThis.document = antes.document;
     globalThis.devicePixelRatio = antes.dpr;
+  }
+});
+
+test('em tela cheia, a nota aberta não leva o anexo nem o exercício de outra, e a folha de texto não vai para a margem', async () => {
+  const antes = {document: globalThis.document, ResizeObserver: globalThis.ResizeObserver};
+  globalThis.document = {createElement: (tag) => new No(tag), activeElement: null};
+  globalThis.ResizeObserver = /** @type {any} */ (class { observe() {} disconnect() {} });
+  try {
+    const {montarCheia} = await import('../casca-real/src/livros/cheia-view.mjs');
+    const feito = [], el = new No('section'), vista = new No('div'), folha = {folha: new No('article'), depoisDe() {}};
+    el.scrollIntoView = () => {};
+    for (const n of [vista, folha.folha]) n.getBoundingClientRect = () => ({top: 0});
+    const tutor = {el, perguntas: () => [], ultimoTrecho: () => '2:1', abrirCheia: (c) => feito.push('abrir ' + c), fecharExercicio: () => feito.push('fecha exercício'),
+      limparAnexo: (p) => feito.push('limpa ' + p), focar() {}};
+    let modo = 'trecho';
+    const cheia = montarCheia(/** @type {any} */ ({leitor: new No('section'), vista, aqui: new No('div'), tutor, signal: new AbortController().signal,
+      estado: () => ({modo, pagina: 2, passo: 1, total: 4, ativa: true, folha}), anexar: (p) => feito.push('anexa ' + p), mudou() {}}));
+    cheia.abrir({pagina: 2, passo: 1});
+    assert.deepEqual(feito, ['fecha exercício', 'abrir 2:1', 'limpa undefined']);
+    modo = 'margem';
+    cheia.atualizar();
+    assert.equal(folha.folha.filhos.some((n) => n.classes.has('livros-margem')), false);
+  } finally {
+    globalThis.document = antes.document;
+    globalThis.ResizeObserver = antes.ResizeObserver;
   }
 });

@@ -10905,6 +10905,7 @@ function garantirBotaoMenuBarra() {
 function alturaBarraTitulo() {
   if (typeof document === 'undefined' || !document.body) return 0;
   const faixas = [
+    {seletor: '.livros-cheia .livros-leitor-cab', visivel: document.body.classList.contains('livro-cheio')},
     {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
     {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
     {seletor: '.chat-head', visivel: !document.body.classList.contains('chat-collapsed') && (document.body.classList.contains('chat-full') || window.innerWidth > 900)},
@@ -11021,6 +11022,7 @@ function posicionarLuzes() {
     minimal: classes.contains('nav-minimal'),
     icones: classes.contains('nav-rail'),
     tutorInteiro: classes.contains('chat-full'),
+    livroCheio: classes.contains('livro-cheio'),
   });
   const chave = `${ponto.x},${ponto.y},${ponto.passo ?? ''}`;
   if (chave === luzesAtuais) return;
