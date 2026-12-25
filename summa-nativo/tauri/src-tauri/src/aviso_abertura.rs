@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const VARIAVEL: &str = if cfg!(target_os = "linux") { "SUMMA_APPIMAGE_READY_FILE" } else { "SUMMA_READY_FILE" };
 
 /* Sem o arquivo, a 1.5.3 no Linux mata o processo em 60 s e desfaz a troca
-   (`linux-appimage-update.cjs`); a 1.6.0, no Linux e no Windows, volta à antiga
+   (`linux-appimage-update.cjs`); a 1.5.4, no Linux e no Windows, volta à antiga
    se este app sair com erro (`src/native-next.mts`). */
 /// Os dois fatos que a troca espera, em qualquer ordem: dados abertos e janela
 /// principal carregada. Só quem completa o par recebe `true`, uma vez.

@@ -43,7 +43,7 @@ Por isso a ponte precisa sair e ficar um tempo como `releases/latest` antes da
 
 Para publicar (com a chave do Lucas):
 
-1. Número da ponte (sugestão 1.6.0), entrada no CHANGELOG e release normal.
+1. Número da ponte (sugestão 1.5.4), entrada no CHANGELOG e release normal.
 2. Release 2.0.0 com `mesa-manifest-v2.0.0.json` + `.sig` no formato atual. O
    manifesto continua exigindo `zipSha256/zipBytes`, então precisa de um zip.
 3. Sem certificado da Apple a troca funciona em princípio: o DMG é baixado

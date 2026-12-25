@@ -2,7 +2,7 @@
 //! `Mesa de Estudos` da 1.5.3): na primeira abertura, cópia completa da
 //! pasta efetiva da 1.5.3 — `config.json` da raiz de `Mesa de Estudos`
 //! mais o runtime (`config.runtimePath` ou, vazio, `<Mesa>/runtime`; sem
-//! `config.json`, o que a 1.6.0 anotou em `runtime-em-uso.json`).
+//! `config.json`, o que a 1.5.4 anotou em `runtime-em-uso.json`).
 //!
 //! A origem é só lida: nada é criado, alterado ou apagado nela. A cópia
 //! nasce numa pasta temporária irmã, é conferida (contagem, tamanho e
@@ -130,7 +130,7 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
 }
 
 /// Zip ou clone que nunca salvou a config guarda os estudos dentro da própria
-/// pasta de código (`desk/.runtime`). A 1.6.0 anota essa pasta a cada abertura,
+/// pasta de código (`desk/.runtime`). A 1.5.4 anota essa pasta a cada abertura,
 /// fora do `config.json`: lá, prenderia a antiga a ela. Anotação ilegível ou de
 /// uma pasta que sumiu não conta.
 fn runtime_anotado(mesa: &Path) -> Option<PathBuf> {
