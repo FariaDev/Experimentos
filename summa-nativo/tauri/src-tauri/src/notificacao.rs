@@ -542,7 +542,7 @@ mod testes_notificacao {
         let esperado = detalhes_esperados(&exe);
         assert!(mesmo_atalho(&esperado, &esperado));
         let mut identificador = esperado.clone();
-        identificador.aumid = "dev.fariaexperiments.summa-nativo-tauri".to_string();
+        identificador.aumid = "outro.identificador".to_string();
         assert!(!mesmo_atalho(&identificador, &esperado));
         let mut outro_exe = esperado.clone();
         outro_exe.alvo = std::path::PathBuf::from("outro").join("summa-nativo-tauri.exe");

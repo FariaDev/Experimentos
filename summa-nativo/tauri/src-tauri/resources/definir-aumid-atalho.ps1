@@ -2,7 +2,7 @@
 # instalador (NSIS via instalador-hooks.nsh, MSI via atalho-aumid.wxs).
 # O AUMID é o WINDOWS_APP_ID da fiel (windows-shortcut.cjs:9), o mesmo do
 # processo (main.cjs:73). O instalador do Tauri grava o bundle identifier
-# (dev.fariaexperiments.summa-nativo-tauri) no atalho; este script troca
+# (o `identifier` do tauri.conf.json) no atalho; este script troca
 # pelo da fiel para o Iniciar, a barra de tarefas e as notificações
 # mostrarem a identidade Summa da 1.5.3. Sem atalho, não faz nada.
 # O IPropertyStore é chamado com buffers crus (IntPtr): passar a struct

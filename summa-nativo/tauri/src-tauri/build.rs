@@ -28,7 +28,15 @@ fn limpar_permissoes_antigas() {
     }
 }
 
+/// O identificador mora só no `tauri.conf.json`; o Rust o recebe daqui.
+fn exportar_identificador() {
+    let conf = std::fs::read_to_string("tauri.conf.json").expect("ler tauri.conf.json");
+    let id = conf.split_once("\"identifier\"").and_then(|(_, resto)| resto.split('"').nth(1));
+    println!("cargo:rustc-env=SUMMA_IDENTIFICADOR={}", id.expect("identifier em tauri.conf.json"));
+}
+
 fn main() {
+    exportar_identificador();
     limpar_permissoes_antigas();
     for caminho in ["build.rs", "comandos_app.rs", MANIFESTO_WINDOWS, "capabilities", "capabilities-prova", "permissions-prova"] {
         assert!(Path::new(caminho).exists(), "{caminho} ausente em src-tauri/");

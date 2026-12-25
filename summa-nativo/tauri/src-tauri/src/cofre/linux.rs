@@ -101,7 +101,7 @@ mod testes {
         let ss = conectar().expect("Secret Service ativo");
         assert!(matches!(ss.get_default_collection(), Err(Error::NoResult)));
 
-        let servico = "dev.fariaexperiments.summa-nativo-tauri-teste-colecao-padrao";
+        let servico = concat!(env!("SUMMA_IDENTIFICADOR"), "-teste-colecao-padrao");
         let chave = "sk-teste-a3-0123456789abcd";
         gravar(servico, chave).expect("criar coleção padrão e gravar chave");
 

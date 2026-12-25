@@ -50,15 +50,26 @@ pub fn desfecho(status: i64) -> &'static str {
     }
 }
 
+/// Nome das builds anteriores à publicação: a chave salva nele continua valendo.
+const SERVICO_ANTIGO: &str = "dev.fariaexperiments.summa-nativo-tauri";
+
 /// Serviço do item no cofre: derivado da pasta isolada (fnv1a), para
 /// cada prova guardar a sua chave sem tocar a de outra.
 fn servico(dir: &str) -> String {
+    servico_com(env!("SUMMA_IDENTIFICADOR"), dir)
+}
+
+fn servico_antigo(dir: &str) -> String {
+    servico_com(SERVICO_ANTIGO, dir)
+}
+
+fn servico_com(prefixo: &str, dir: &str) -> String {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in dir.bytes() {
         hash ^= u32::from(byte);
         hash = hash.wrapping_mul(0x0100_0193);
     }
-    format!("dev.fariaexperiments.summa-nativo-tauri-{hash:08x}")
+    format!("{prefixo}-{hash:08x}")
 }
 
 const CONTA: &str = "opencode-zen-key";
@@ -242,9 +253,27 @@ mod chaveiro {
     }
 }
 
+/// O achado no nome atual vale; sem ele, procura no antigo.
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
+    allow(dead_code)
+)]
+fn ou_antigo<T>(
+    atual: Option<T>,
+    antigo: impl FnOnce() -> Result<Option<T>, String>,
+) -> Result<Option<T>, String> {
+    match atual {
+        Some(achado) => Ok(Some(achado)),
+        None => antigo(),
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_gravar(dir: &str, chave: &str) -> Result<(), String> {
-    chaveiro::gravar(&servico(dir), chave)
+    chaveiro::gravar(&servico(dir), chave)?;
+    /* A nova já vale; sobra da antiga não impede salvar. */
+    let _ = chaveiro::apagar(&servico_antigo(dir));
+    Ok(())
 }
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_gravar(_dir: &str, _chave: &str) -> Result<(), String> {
@@ -253,7 +282,7 @@ fn cofre_gravar(_dir: &str, _chave: &str) -> Result<(), String> {
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_ler(dir: &str) -> Result<Option<String>, String> {
-    chaveiro::ler(&servico(dir))
+    ou_antigo(chaveiro::ler(&servico(dir))?, || chaveiro::ler(&servico_antigo(dir)))
 }
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_ler(_dir: &str) -> Result<Option<String>, String> {
@@ -262,7 +291,9 @@ fn cofre_ler(_dir: &str) -> Result<Option<String>, String> {
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn cofre_apagar(dir: &str) -> Result<bool, String> {
-    chaveiro::apagar(&servico(dir))
+    let nova = chaveiro::apagar(&servico(dir))?;
+    let antiga = chaveiro::apagar(&servico_antigo(dir))?;
+    Ok(nova || antiga)
 }
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn cofre_apagar(_dir: &str) -> Result<bool, String> {
@@ -393,12 +424,16 @@ fn apagar_chave_com(
 /// erro como `saved:false` em `status_de_existe` (achado A3).
 fn status_do_cofre(dir: &str) -> Result<CofreStatus, String> {
     #[cfg(target_os = "linux")]
-    return match chaveiro::estado_do_item(&servico(dir))? {
+    return match ou_antigo(chaveiro::estado_do_item(&servico(dir))?, || {
+        chaveiro::estado_do_item(&servico_antigo(dir))
+    })? {
         Some(readable) => Ok(CofreStatus { readable, ..status_de_existe(Ok(true)) }),
         None => Ok(status_de_existe(Ok(false))),
     };
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    return chaveiro::existe(&servico(dir)).map(|existe| status_de_existe(Ok(existe)));
+    return chaveiro::existe(&servico(dir))
+        .and_then(|existe| Ok(existe || chaveiro::existe(&servico_antigo(dir))?))
+        .map(|existe| status_de_existe(Ok(existe)));
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     Err("cofre indisponível nesta plataforma".into())
 }
@@ -974,6 +1009,15 @@ mod testes_cofre {
         assert_eq!(chaveiro::ler(&servico_teste).expect("ler").as_deref(), Some(chave));
         assert!(chaveiro::apagar(&servico_teste).expect("apagar"));
         assert!(!chaveiro::existe(&servico_teste).expect("existe após apagar"));
+    }
+
+    #[test]
+    fn nome_do_cofre_segue_o_identificador_e_ainda_acha_o_antigo() {
+        use super::{ou_antigo, servico, servico_antigo};
+        assert!(servico("d").starts_with(concat!(env!("SUMMA_IDENTIFICADOR"), "-")));
+        assert_eq!(servico_antigo("d"), servico("d").replace(env!("SUMMA_IDENTIFICADOR"), super::SERVICO_ANTIGO));
+        assert_eq!(ou_antigo(None, || Ok(Some("velha"))), Ok(Some("velha")));
+        assert_eq!(ou_antigo(Some("nova"), || panic!("não consulta o antigo")), Ok(Some("nova")));
     }
 
     fn status_falso(saved: bool, readable: bool) -> CofreStatus {
