@@ -186,6 +186,7 @@ async function refresh(){
   board.data={items:all,summary:data?.summary||null,errorPattern:String(data?.errorPattern?.text||'')};
   paint();
   if(trainingWaits){trainingWaits=false;if(trainingShown())focusTraining();}
+  if(errorsWait){errorsWait=false;if(notebook.shownView()==='errors')focusErrors();}
   window.dispatchEvent(new CustomEvent('desk-review-summary',{detail:{due:data?.summary?.due}}));
  }catch(error){
   if(sequence!==board.sequence)return;
@@ -222,11 +223,16 @@ function openTraining(again=false){
  focusTraining();
 }
 const trainingShown=()=>treino.showing()&&!['all','errors'].includes(notebook.shownView());
-/* A escolha só aparece com a agenda lida: o foco espera por ela. */
-let trainingWaits=false;
+/* A escolha e os erros só aparecem com a agenda lida: o foco espera por ela. */
+let trainingWaits=false,errorsWait=false;
 
 function showErrors(){
  notebook.showErrors();
+ errorsWait=!board.data;
+ focusErrors();
+}
+
+function focusErrors(){
  const view=$('#review-view');
  /** @type {HTMLElement|null} */(view?.querySelector('.review-question,.review-empty-title')||null)?.focus({preventScroll:true});
  if(view)view.scrollTop=0;
