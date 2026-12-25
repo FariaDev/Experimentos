@@ -110,8 +110,11 @@ test('workflows: builds de teste usam prova-harness + shim; instaladores fixam r
   assert.match(builds, /cargo test --locked --release --features tauri\/custom-protocol,prova-harness/,
     'passada positiva de cargo test logo abaixo da negativa');
   const instaladores = ler(path.join(RAIZ_TAURI, '..', '..', '.github', 'workflows', 'summa-nativo-tauri-instaladores.yml'));
-  assert.ok(!instaladores.includes('prova-harness') && !instaladores.includes('--features'),
-    'instaladores nunca recebem feature alguma');
+  /* A única feature aceita é a do atualizador, e só com o overlay de produção. */
+  const deProducao = '--features atualizador --config src-tauri/tauri.updater.conf.json';
+  const semAtualizador = instaladores.split(deProducao).join('');
+  assert.ok(!instaladores.includes('prova-harness') && !instaladores.includes('atualizador-teste') && !semAtualizador.includes('--features'),
+    'instaladores só recebem a feature do atualizador');
   assert.match(instaladores, /SUMMA_INSTALLADOR_RELEASE: "1"/);
   assert.match(instaladores, /SUMMA_TAURI_FEATURES: ""/);
   assert.match(instaladores, /SUMMA_SHIM_PROVA: "0"/);

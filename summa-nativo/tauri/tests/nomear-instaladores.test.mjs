@@ -10,6 +10,7 @@ function cena(pasta, arquivos) {
   const bundle = mkdtempSync(join(tmpdir(), 'summa-nomear-'));
   mkdirSync(join(bundle, pasta));
   for (const nome of arquivos) writeFileSync(join(bundle, pasta, nome), nome);
+  if (pasta === 'dmg') mkdirSync(join(bundle, 'macos', 'Summa.app'), {recursive: true});
   return bundle;
 }
 
@@ -23,6 +24,7 @@ for (const [plataforma, pasta, gerado, esperado] of [
     try {
       nomearInstalador({plataforma, bundle, versao: '1.2.3'});
       assert.deepEqual(readdirSync(join(bundle, pasta)).sort(), [esperado, `${esperado}.sig`]);
+      if (plataforma === 'macos') assert.ok(readdirSync(join(bundle, 'macos')).includes('Summa-1.2.3.app.tar.gz'));
     } finally {
       rmSync(bundle, {recursive: true, force: true});
     }

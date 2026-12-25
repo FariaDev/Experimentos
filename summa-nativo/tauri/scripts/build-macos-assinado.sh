@@ -119,6 +119,11 @@ fi
 override=$(printf '{"bundle":{"macOS":{"signingIdentity":"%s"}}}' "$identidade")
 extra_features=""
 if [ -n "${SUMMA_TAURI_FEATURES:-}" ]; then extra_features="--features $SUMMA_TAURI_FEATURES"; fi
+# Instalador com atualizador (chave pública real no overlay): os scripts do CI
+# pedem por esta env, separada de SUMMA_TAURI_FEATURES, que o release recusa.
+if [ "${SUMMA_ATUALIZADOR:-0}" = "1" ]; then
+  extra_features="--features atualizador --config src-tauri/tauri.updater.conf.json"
+fi
 ../comum/pesado.sh ./node_modules/.bin/tauri build $extra_features --config "$override" --bundles $bundles_args
 
 echo "artefatos:"

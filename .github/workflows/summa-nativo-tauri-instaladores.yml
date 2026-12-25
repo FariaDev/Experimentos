@@ -34,6 +34,8 @@ on:
       - "summa-nativo/tauri/scripts/prova-instalador-windows.*"
       - "summa-nativo/tauri/scripts/provar-dmg.sh"
       - "summa-nativo/tauri/scripts/nomear-instaladores.mjs"
+      - "summa-nativo/tauri/scripts/gerar-zip-ponte.mjs"
+      - "summa-nativo/tauri/scripts/atualizador-ligado.mjs"
       - "summa-nativo/tauri/src-tauri/src/atalho_linux.rs"
       - "summa-nativo/tauri/scripts/provar-atualizador-local.mjs"
       - "summa-nativo/tauri/scripts/capturar-153-atualizador-local.mjs"
@@ -173,6 +175,13 @@ jobs:
             echo "todos os segredos de assinatura/notarizacao estao presentes"
           fi
 
+      - name: Instalador com atualizador?
+        shell: bash
+        run: |
+          ligado=$(node summa-nativo/tauri/scripts/atualizador-ligado.mjs)
+          echo "SUMMA_ATUALIZADOR=$ligado" >> "$GITHUB_ENV"
+          [ "$ligado" = "1" ] || echo "::warning::sem chave pública em tauri.updater.conf.json: instalador SEM atualizador, não publicar"
+
       # macOS usa o mesmo script do build local: ele resolve a identidade
       # (secret > keychain > ad-hoc "-") e passa pela trava pesado.sh.
       - name: Build macOS assinado (.app + .dmg)
@@ -193,7 +202,9 @@ jobs:
         # tentaria assinar com thumbprint vazio em vez de pular a assinatura.
         run: |
           [ -n "$WINDOWS_CERTIFICATE_THUMBPRINT" ] || unset WINDOWS_CERTIFICATE_THUMBPRINT
-          npx tauri build --bundles ${{ matrix.bundles }}
+          extra=()
+          [ "$SUMMA_ATUALIZADOR" != "1" ] || extra=(--features atualizador --config src-tauri/tauri.updater.conf.json)
+          npx tauri build ${extra[@]+"${extra[@]}"} --bundles ${{ matrix.bundles }}
 
       # Fatia notificacoes-instalador-win: instala NSIS e MSI recém-gerados
       # no runner descartável, confere o AppUserModelID do atalho do menu
@@ -224,7 +235,10 @@ jobs:
       - name: Build Linux (deb + AppImage + rpm)
         if: runner.os == 'Linux'
         working-directory: summa-nativo/tauri
-        run: npx tauri build --bundles ${{ matrix.bundles }}
+        run: |
+          extra=()
+          [ "$SUMMA_ATUALIZADOR" != "1" ] || extra=(--features atualizador --config src-tauri/tauri.updater.conf.json)
+          npx tauri build "${extra[@]}" --bundles ${{ matrix.bundles }}
 
       - name: Scan release sem harness (macOS)
         if: runner.os == 'macOS'
@@ -244,6 +258,7 @@ jobs:
           path: |
             summa-nativo/tauri/src-tauri/target/release/bundle/macos/*.app
             summa-nativo/tauri/src-tauri/target/release/bundle/dmg/*.dmg
+            summa-nativo/tauri/src-tauri/target/release/bundle/macos/*.app.tar.gz
           if-no-files-found: error
 
       - name: Scan release sem harness (Windows)
@@ -276,6 +291,10 @@ jobs:
         shell: bash
         run: node summa-nativo/tauri/scripts/nomear-instaladores.mjs linux
 
+      - name: Zip que a 1.5.x exige no manifesto
+        if: runner.os == 'Linux'
+        run: node summa-nativo/tauri/scripts/gerar-zip-ponte.mjs summa-nativo/tauri/src-tauri/target/release/bundle/zip
+
       - name: Artefatos Linux
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -285,4 +304,5 @@ jobs:
             summa-nativo/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
             summa-nativo/tauri/src-tauri/target/release/bundle/deb/*.deb
             summa-nativo/tauri/src-tauri/target/release/bundle/rpm/*.rpm
+            summa-nativo/tauri/src-tauri/target/release/bundle/zip/*.zip
           if-no-files-found: error

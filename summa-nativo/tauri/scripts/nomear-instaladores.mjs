@@ -5,6 +5,7 @@
    A versão vem do tauri.conf.json. Uso:
      node scripts/nomear-instaladores.mjs macos|windows|linux [pasta-bundle] */
 
+import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, renameSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -34,7 +35,15 @@ export function nomearInstalador({plataforma, bundle, versao}) {
   const origem = join(pasta, achados[0]);
   renameSync(origem, destino);
   if (existsSync(`${origem}.sig`)) renameSync(`${origem}.sig`, `${destino}.sig`);
+  if (plataforma === 'macos') empacotarApp(join(bundle, 'macos'), versao);
   return destino;
+}
+
+/* O pacote que o atualizador do Mac baixa: o mesmo `.app` do dmg num tar.gz,
+   sem os arquivos `._` que o tar do macOS criaria. */
+function empacotarApp(pasta, versao) {
+  const r = spawnSync('tar', ['-czf', `Summa-${versao}.app.tar.gz`, 'Summa.app'], {cwd: pasta, encoding: 'utf8', env: {...process.env, COPYFILE_DISABLE: '1'}});
+  if (r.status !== 0) throw new Error(`tar do Summa.app em ${pasta} falhou: ${r.stderr ?? r.error?.message}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
