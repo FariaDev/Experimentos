@@ -13,7 +13,7 @@
 .pdf-panel .pdf-printed .printed-offset-editor{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pdf-panel .pdf-printed .printed-offset-label{display:flex;flex:1 0 100%;align-items:center;justify-content:space-between}
 .pdf-panel .pdf-printed .printed-offset{width:72px;text-align:right}
-.pdf-panel .pdf-printed .printed-offset-editor.disabled{opacity:.55}
+.pdf-panel .pdf-printed .printed-offset-editor.disabled{opacity:max(.55,var(--dim-min,0))}
 
 /* Onde o PDF arrastado vai cair. */
 .pdf-panel .pdf-drop-hint{

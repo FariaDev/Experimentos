@@ -49,7 +49,7 @@
 .livros-folha>.livros-aqui button{border-radius:var(--r-round)}
 .livros-aqui button:hover{background:var(--hover);color:var(--fg)}
 /* Desabilitado com motivo (#628): o `title` é quem fala. */
-.livros-aqui button[aria-disabled="true"]{opacity:.45;cursor:default}
+.livros-aqui button[aria-disabled="true"]{opacity:max(.45,var(--dim-min,0));cursor:default}
 .livros-aqui button[aria-disabled="true"]:hover{background:none;color:var(--muted)}
 :is(.livros-revelar,.livros-aqui)[hidden]{display:none}
 .livros-pe{max-width:640px;margin:0 auto}
@@ -251,7 +251,7 @@ body.chat-collapsed .livros-tutor-rodape .livros-tutor-mostrar{display:grid;orde
 .livros-exercicio :is(.livros-exercicio-form,.livros-exercicio-acoes) button:hover:not(:disabled){background:var(--selected)}
 .livros-exercicio .livros-exercicio-form .primary{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .livros-exercicio .livros-exercicio-form .primary:hover:not(:disabled){background:var(--subject-hover)}
-.livros-exercicio button:disabled{opacity:.5}
+.livros-exercicio button:disabled{opacity:max(.5,var(--dim-min,0))}
 .livros-exercicio-status{margin:10px 0 0;color:var(--muted);font-size:var(--fs-lg)}
 
 /* Pergunta da seção e prova do capítulo: um cartão no fim da página. */

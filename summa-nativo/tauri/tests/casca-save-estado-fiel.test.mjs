@@ -282,11 +282,11 @@ test('a11y: normalizeAccessibility com corrente (inválido herda o corrente/padr
     },
   });
   await desk.save({a11y: {reduceMotion: 'sim', uiScale: 2, moreContrast: false}});
-  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.25, moreContrast: false, underlineLinks: false});
-  await desk.save({a11y: {uiScale: '1.5', underlineLinks: true, extra: 'x'}});
-  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.5, moreContrast: false, underlineLinks: true});
+  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.25, moreContrast: false, underlineLinks: false, textSpacing: false});
+  await desk.save({a11y: {uiScale: '1.5', underlineLinks: true, textSpacing: true, extra: 'x'}});
+  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.5, moreContrast: false, underlineLinks: true, textSpacing: true});
   await desk.save({});
-  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.5, moreContrast: false, underlineLinks: true}, 'ausente mantém');
+  assert.deepEqual(estadoPersistido().a11y, {reduceMotion: true, uiScale: 1.5, moreContrast: false, underlineLinks: true, textSpacing: true}, 'ausente mantém');
 });
 
 test('materialFolders: normaliza chaves e só booleanos; ausente mantém', async () => {

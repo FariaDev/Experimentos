@@ -1,5 +1,5 @@
 // @ts-check
-/* Acessibilidade (pedido do Lucas em 2026-12-04): quatro escolhas de estado de
+/* Acessibilidade (pedido do Lucas em 2026-12-04): cinco escolhas de estado de
    interface, no `desk.json` e nunca no `config.json`. Os padrões são o que a
    Summa já fazia; quem não mexe não vê diferença.
 
@@ -9,7 +9,10 @@
      do sistema iria contra quem precisa dele.
    - uiScale: tamanho da interface inteira (zoom da janela), 90% a 150%.
    - moreContrast: textos secundários e bordas mais escuros (ou claros no escuro).
+     Desligado, a Summa segue o sistema (`prefers-contrast`).
    - underlineLinks: links e botões com cara de link sempre sublinhados.
+   - textSpacing: mais entrelinha e mais espaço entre parágrafos na conversa,
+     nos Livros e no Caderno (style.css). Não vale para PDF nem fórmula.
 
    A parte pura (`normalizeAccessibility`) também roda no processo principal
    (desk-state-sanitize.cjs), para o desk.json nunca guardar valor estranho. */
@@ -19,10 +22,10 @@ import {paintChoiceStrip} from './choice-strip.mjs';
 
 export const UI_SCALES = /** @type {const} */ ([0.9, 1, 1.1, 1.25, 1.5]);
 
-/** @typedef {{reduceMotion: boolean, uiScale: number, moreContrast: boolean, underlineLinks: boolean}} Accessibility */
+/** @typedef {{reduceMotion: boolean, uiScale: number, moreContrast: boolean, underlineLinks: boolean, textSpacing: boolean}} Accessibility */
 
 /** @type {Readonly<Accessibility>} */
-export const DEFAULT_ACCESSIBILITY = Object.freeze({reduceMotion: false, uiScale: 1, moreContrast: false, underlineLinks: false});
+export const DEFAULT_ACCESSIBILITY = Object.freeze({reduceMotion: false, uiScale: 1, moreContrast: false, underlineLinks: false, textSpacing: false});
 
 /**
  * Normaliza o que veio do desk.json ou de um controle; o que faltar ou vier
@@ -30,7 +33,7 @@ export const DEFAULT_ACCESSIBILITY = Object.freeze({reduceMotion: false, uiScale
  * @param {unknown} value
  * @param {Partial<Accessibility>} [current]
  * @returns {Accessibility}
- * @example normalizeAccessibility({uiScale: 1.25}) // {reduceMotion:false, uiScale:1.25, moreContrast:false, underlineLinks:false}
+ * @example normalizeAccessibility({uiScale: 1.25}) // {reduceMotion:false, uiScale:1.25, moreContrast:false, underlineLinks:false, textSpacing:false}
  */
 export function normalizeAccessibility(value, current = DEFAULT_ACCESSIBILITY) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : {};
@@ -43,6 +46,7 @@ export function normalizeAccessibility(value, current = DEFAULT_ACCESSIBILITY) {
     uiScale: UI_SCALES.includes(/** @type {any} */ (scale)) ? scale : fallbackScale,
     moreContrast: flag('moreContrast'),
     underlineLinks: flag('underlineLinks'),
+    textSpacing: flag('textSpacing'),
   };
 }
 
@@ -57,16 +61,33 @@ export function applyAccessibility(value, doc = document) {
   const next = normalizeAccessibility(value);
   const root = doc.documentElement;
   toggle(root, 'motion', next.reduceMotion || lightEffects() ? 'reduce' : '');
-  toggle(root, 'contrast', next.moreContrast ? 'more' : '');
+  toggle(root, 'contrast', next.moreContrast || systemContrast(doc, next) ? 'more' : '');
   toggle(root, 'underlineLinks', next.underlineLinks ? 'true' : '');
+  toggle(root, 'textSpacing', next.textSpacing ? 'wide' : '');
   globalThis.window?.desk?.setUiScale?.(next.uiScale);
   /* Os controles das Configurações acompanham (como os seletores de leitura). */
-  for (const [id, on] of /** @type {const} */ ([['a11y-motion', next.reduceMotion], ['a11y-contrast', next.moreContrast], ['a11y-underline', next.underlineLinks]])) {
+  for (const [id, on] of /** @type {const} */ ([['a11y-motion', next.reduceMotion], ['a11y-contrast', next.moreContrast], ['a11y-underline', next.underlineLinks], ['a11y-spacing', next.textSpacing]])) {
     const input = /** @type {HTMLInputElement | null} */ (doc.getElementById(id));
     if (input) input.checked = on;
   }
   paintChoiceStrip(doc.getElementById('a11y-scale'), String(next.uiScale));
   return next;
+}
+
+/** Documento → a última escolha e o pedido do sistema, ouvido uma vez só. */
+const contrastQueries = /** @type {WeakMap<Document, {query: MediaQueryList | undefined, moreContrast: boolean}>} */ (new WeakMap());
+
+/** O sistema pede mais contraste? Se o pedido mudar com o app aberto, a tela acompanha.
+ * @param {Document} doc @param {Accessibility} next @returns {boolean} */
+function systemContrast(doc, next) {
+  let seen = contrastQueries.get(doc);
+  if (!seen) {
+    const entry = {query: doc.defaultView?.matchMedia?.('(prefers-contrast: more)'), moreContrast: false};
+    entry.query?.addEventListener?.('change', (event) => toggle(doc.documentElement, 'contrast', entry.moreContrast || event.matches ? 'more' : ''));
+    contrastQueries.set(doc, seen = entry);
+  }
+  seen.moreContrast = next.moreContrast;
+  return !!seen.query?.matches;
 }
 
 /** @param {HTMLElement} root @param {string} key @param {string} value */

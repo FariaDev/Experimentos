@@ -8,6 +8,6 @@
  border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);
 }
 .work-error-actions .msg-retry:hover{background:var(--hover);color:var(--fg)}
-.work-error-actions .msg-retry:disabled{opacity:.4;pointer-events:none}
+.work-error-actions .msg-retry:disabled{opacity:max(.4,var(--dim-min,0));pointer-events:none}
 .work-error-actions .msg-retry .icon{width:14px;height:14px}
 .work-error-actions .work-model-action{color:var(--accent-text)}

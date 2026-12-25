@@ -79,7 +79,7 @@ test('toda opção das Configurações antigas continua existindo', () => {
   const noHtml = `cfg-add-course cfg-import-course cfg-desk-notebookTab cfg-desk-geogebraTab cfg-desk-booksTab cfg-desk-freeTab cfg-desk-planTab
     cfg-title cfg-desk-endDay cfg-desk-studyContext cfg-desk-calculator cfg-desk-xournal cfg-desk-conferir cfg-desk-refsToggle cfg-passivity-notice cfg-offline-notice cfg-web-search cfg-composer-along cfg-ambitus-ink
     ui-language tutor-language theme-mode nav-mode nav-all accent-mode density-mode notify-sound notify-desktop notify-focused reading-size reading-width code-size pdf-dark
-    a11y-motion a11y-scale a11y-contrast a11y-underline cfg-vault cfg-vault-browse cfg-xournal cfg-xournal-browse cfg-xournal-clear cfg-conferir cfg-conferir-global
+    a11y-motion a11y-scale a11y-contrast a11y-underline a11y-spacing cfg-vault cfg-vault-browse cfg-xournal cfg-xournal-browse cfg-xournal-clear cfg-conferir cfg-conferir-global
     cfg-opencode-providers cfg-opencode-key cfg-opencode-save cfg-opencode-test cfg-opencode-create cfg-opencode-remove cfg-opencode-usefile
     layout-presets-open cfg-printed cfg-stats-erase about-news about-report about-update about-origin about-installer-switch about-notices component-rows about-credits cfg-opencode-log settings-search settings-notices`.split(/\s+/);
   for (const id of noHtml) assert.ok(html.includes(`id="${id}"`), id);

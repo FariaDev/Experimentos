@@ -1,6 +1,6 @@
 /* A lateral (redesenho, fatia 5): busca, ferramentas, matérias, sessões e
    Configurações. Só com os ícones, ela fica estreita; no Minimal ela sai do fluxo e desliza por cima da folha. */
-:root{--sheet-edge:light-dark(var(--border),transparent)}
+:root{--sheet-edge:light-dark(var(--border),var(--sheet-edge-dark,transparent))}
 body>header{
  position:fixed;inset:0 auto 0 0;z-index:8;width:var(--side-w);box-sizing:border-box;
  display:flex;flex-direction:column;padding:0 10px 10px;overflow:hidden;

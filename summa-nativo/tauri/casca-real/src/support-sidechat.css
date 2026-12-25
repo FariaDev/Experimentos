@@ -68,7 +68,7 @@
 #sidechat-composer:has(.sidechat-model:not([hidden])){padding-bottom:var(--space-1)}
 #sidechat-composer .attach-pop{left:32px;bottom:calc(100% - var(--space-2))}
 #sidechat-composer[hidden],#sidechat-new[hidden]{display:none}
-#sidechat[data-state="unavailable"] #sidechat-composer{opacity:.5;pointer-events:none}
+#sidechat[data-state="unavailable"] #sidechat-composer{opacity:max(.5,var(--dim-min,0));pointer-events:none}
 
 /* ---------- a janela solta: barra de 46px, conversa e caixa ---------- */
 body.sidechat-window #sidechat{--sidechat-col:760px;background:var(--side)}

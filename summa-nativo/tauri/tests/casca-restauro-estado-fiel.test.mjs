@@ -232,7 +232,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.equal(estado.passivityNotice, true);
   assert.equal(estado.webSearch, false);
   assert.deepEqual(estado.composerPins, ['check', 'attach-file']);
-  assert.deepEqual(estado.a11y, {reduceMotion: false, uiScale: 1.25, moreContrast: true, underlineLinks: false});
+  assert.deepEqual(estado.a11y, {reduceMotion: false, uiScale: 1.25, moreContrast: true, underlineLinks: false, textSpacing: false});
   assert.equal(estado.composerAlong, true);
   assert.equal(estado.releaseNotesSeen, 'v'.repeat(24));
   assert.deepEqual(estado.courseStates.curso1, {
@@ -365,7 +365,7 @@ test('restauro: estado válido do backup fica como está', async () => {
     passivityNotice: false,
     webSearch: true,
     composerPins: ['attach-file', 'phone-photo'],
-    a11y: {reduceMotion: true, uiScale: 1.1, moreContrast: true, underlineLinks: true},
+    a11y: {reduceMotion: true, uiScale: 1.1, moreContrast: true, underlineLinks: true, textSpacing: true},
     composerAlong: false,
     releaseNotesSeen: '1.5.3',
     courseStates: {

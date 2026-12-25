@@ -225,13 +225,38 @@ html.i18n-pending svg text{fill:transparent}
    secundário ≥ 7:1, borda ≥ 3:1 sobre a superfície). Sublinhar links: tudo o
    que é link ou botão com cara de link fica sublinhado o tempo todo, não só no
    hover. A redução de movimento escolhida fica em motion.css. */
-:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}
-/* O pedido do sistema vale sem precisar ligar aqui, como em Reduzir movimento. */
-@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8)}}
+:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}
+/* O pedido do sistema vale sem precisar ligar aqui, como em Reduzir movimento.
+   Aqui só as cores da primeira pintura: accessibility-preferences.mjs põe
+   `data-contrast` também quando o pedido é do sistema, e o resto vem por ele. */
+@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}}
+/* Foco mais grosso. Onde o foco era só um fio na borda da caixa, a caixa ganha o anel. */
+:root[data-contrast=more] :focus-visible{outline-width:3px!important}
+:root[data-contrast=more] :is(.livros-tutor-caixa,#sidechat-box,.livros-arxiv,.inline-in,.material-search):focus-within,
+:root[data-contrast=more] :is(#expression,.conv-search,.livros-exercicio-form input,.notebook-note-editor):focus-visible{outline:3px solid var(--ring)!important;outline-offset:-1px}
+/* Campo e botão cheio não têm contorno, só um cinza perto do fundo. A linha é
+   por dentro: nada muda de tamanho. */
+:root[data-contrast=more] :is(
+ input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],.palette-input,.material-search-input,#expression,.livros-arxiv input,.find-field input),
+ select,textarea:not(#prompt,#sidechat-prompt,.livros-tutor-caixa textarea,.inline-in textarea,.notebook-note-editor,.queue-edit,.study-plan-text),
+ .find-field,.livros-arxiv,.field-button,.review-ref-trigger,.op-select,
+ .settings-body .set-btn,.op-provider>[data-action],.keys-kbd,.setup-choices button,.check-row,.plan-pill,
+ .review-actions button,.review-kind-next,.review-show-all,.review-kind-chip,.treino-tomorrow,.notebook-note-actions button,
+ .figure-choices button[aria-checked=true],.set-pills button[aria-pressed=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
+ .livros-exercicio-form button,.livros-exercicio-acoes button,.livros-quiz-opcoes button,.livros-quiz-foot button,.livros-resolver
+):not([aria-invalid=true]){box-shadow:inset 0 0 0 1px var(--border-strong)!important}
 /* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo
    mesmo caminho de Reduzir movimento. */
 :root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
 :root[data-effects=light] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* Texto espaçado: entrelinha e vão entre parágrafos na conversa, nos Livros e no
+   Caderno. Título, código e fórmula têm a entrelinha deles e não mudam; a
+   página do PDF é desenho. */
+:root[data-text-spacing] :is(.message,.message.user .body,.livros-texto,.livros-tutor-chat,.livros-exercicio,.livros-exercicio-pergunta,.livros-quiz,.livros-quiz-pergunta,.notebook-note-document,.notebook-note-editor,.review-main,.review-all){line-height:1.9}
+:root[data-text-spacing] :is(.message,.livros-tutor-fala,.livros-exercicio,.livros-quiz,.notebook-note-markdown,.review-main) :is(p,ul,ol,blockquote,.codeblock):not(:last-child){margin-bottom:1.4em}
+:root[data-text-spacing] :is(.message,.livros-tutor-fala,.notebook-note-markdown) li+li{margin-top:.5em}
+:root[data-text-spacing] .livros-texto>:is(p,figure,pre){margin-bottom:1.5em}
+:root[data-text-spacing] .livros-texto-atual:has(+ .livros-texto-atual)::before{bottom:-1.5em}
 :root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link){text-decoration:underline;text-underline-offset:.18em}
 [data-subject]{--subject-fg:#161616}
 [data-subject=calc]{--subject:var(--sub-calc)}

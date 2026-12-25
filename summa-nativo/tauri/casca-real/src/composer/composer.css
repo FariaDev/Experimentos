@@ -172,7 +172,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 }
 .composer-actions button:hover{background:var(--hover);color:var(--fg)}
 .composer-actions button:active{background:var(--active)}
-.composer-actions button:disabled{opacity:.45;background:transparent}
+.composer-actions button:disabled{opacity:max(.45,var(--dim-min,0));background:transparent}
 /* Anexar é só o clipe (o nome acessível vem do aria-label); as outras duas
    mantêm o rótulo enquanto cabem. */
 .composer-actions #attach{width:32px;padding:0}
@@ -195,7 +195,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .attach-pop[hidden]{display:none}
 .attach-pop button{display:flex;align-items:center;gap:var(--space-2);justify-content:flex-start;width:100%;height:38px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;font-size:var(--fs-md);color:var(--fg);text-align:left;white-space:nowrap}
 .attach-pop button:hover{background:var(--selected)}
-.attach-pop button:disabled{opacity:.45;background:transparent}
+.attach-pop button:disabled{opacity:max(.45,var(--dim-min,0));background:transparent}
 .attach-pop button .icon{flex:none;color:var(--muted)}
 .attach-pop #phone-photo[hidden]{display:none}
 .attach-pop :is(#check,#sidechat-check) .label-short{display:none}
@@ -344,7 +344,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .queue-item>span[role=button]:focus-visible{outline:2px solid var(--ring);outline-offset:1px;border-radius:var(--r-sm)}
 .queue-edit{flex:1;min-width:0;height:20px;margin:0;padding:0 var(--space-2);border:1px solid var(--ring);border-radius:var(--r-sm);background:var(--surface);font:inherit;font-size:var(--fs-sm);color:var(--fg)}
 .queue-edit:focus{outline:none}
-.queue-item button:disabled{opacity:.35;pointer-events:none}
+.queue-item button:disabled{opacity:max(.35,var(--dim-min,0));pointer-events:none}
 /* Revisão do Lucas (2026-12-04: "a fila tá meio feia"): dentro da caixa as
    mensagens guardadas pareciam texto digitado, separadas do campo por um fio.
    Agora cada uma é uma linha com fundo próprio e um relógio, o "Enviar agora"

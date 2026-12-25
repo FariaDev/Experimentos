@@ -16,7 +16,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .plan-pill:hover{background:var(--selected)}
 .plan-pill.primary{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .plan-pill.primary:hover{background:var(--subject-hover)}
-.plan-pill:disabled{opacity:.5}
+.plan-pill:disabled{opacity:max(.5,var(--dim-min,0))}
 /* A cor da matéria a meia força não se lia em nenhum dos dois temas. */
 .plan-pill.primary:disabled{opacity:1;background:var(--raised);color:var(--muted)}
 .plan-quiet{height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg)}
@@ -45,7 +45,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .study-plan-tool,.plan-more{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted)}
 :is(.study-plan-tool,.plan-more):is(:hover,[aria-expanded=true]):not(:disabled){background:var(--hover);color:var(--fg)}
 .study-plan-row.now .study-plan-tool:hover:not(:disabled){background:var(--selected)}
-.study-plan-tool:disabled{opacity:.35}
+.study-plan-tool:disabled{opacity:max(.35,var(--dim-min,0))}
 :is(.study-plan-tool,.plan-more) .icon{width:18px;height:18px}
 .study-plan-icon{display:inline-flex}
 :is(.study-plan-ref,.round-link){flex:none;height:auto;max-width:45%;padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font:inherit;font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px}

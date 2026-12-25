@@ -52,7 +52,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 }
 .pdf-panel:is([data-no-material],.finding)>.pdf-title,.pdf-panel[data-no-material]>.pdf-find,.pdf-panel>.pdf-find[hidden]{display:none}
 .pdf-panel>:is(.pdf-title,.pdf-find) .icon-btn{flex:none;width:32px;height:32px}
-.pdf-panel .icon-btn:disabled{opacity:.35}
+.pdf-panel .icon-btn:disabled{opacity:max(.35,var(--dim-min,0))}
 .pdf-title .icon-btn[aria-expanded=true]{background:var(--hover);color:var(--fg)}
 /* "Voltar para a p. X" (back-point.mjs): na pílula, para não cobrir mais folha. */
 .back-slot{display:flex;flex:none;align-items:center;margin-right:6px;border-radius:var(--r-inner);background:var(--raised)}

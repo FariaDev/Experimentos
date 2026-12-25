@@ -70,7 +70,7 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
 }
 
 const PLANO_VAZIO = {tasks: [], notes: '', exams: [], examDismissedOn: ''};
-const A11Y_PADRAO = {reduceMotion: false, uiScale: 1, moreContrast: false, underlineLinks: false};
+const A11Y_PADRAO = {reduceMotion: false, uiScale: 1, moreContrast: false, underlineLinks: false, textSpacing: false};
 
 test('carga: campos inválidos do estado gravado voltam saneados como na fiel', async () => {
   const gravado = {
@@ -223,7 +223,7 @@ test('carga: campos inválidos do estado gravado voltam saneados como na fiel', 
   assert.equal(estado.passivityNotice, true);
   assert.equal(estado.webSearch, false);
   assert.deepEqual(estado.composerPins, ['check', 'attach-file']);
-  assert.deepEqual(estado.a11y, {reduceMotion: false, uiScale: 1.25, moreContrast: true, underlineLinks: false});
+  assert.deepEqual(estado.a11y, {reduceMotion: false, uiScale: 1.25, moreContrast: true, underlineLinks: false, textSpacing: false});
   assert.equal(estado.composerAlong, true);
   assert.equal(estado.releaseNotesSeen, 'v'.repeat(24));
   assert.equal(Object.hasOwn(estado.courseStates, '__proto__'), false);
@@ -302,7 +302,7 @@ test('carga: estado válido fica como está', async () => {
     passivityNotice: false,
     webSearch: true,
     composerPins: ['attach-file', 'phone-photo'],
-    a11y: {reduceMotion: true, uiScale: 1.1, moreContrast: true, underlineLinks: true},
+    a11y: {reduceMotion: true, uiScale: 1.1, moreContrast: true, underlineLinks: true, textSpacing: true},
     composerAlong: false,
     releaseNotesSeen: '1.5.3',
     courseStates: {'curso-1': curso},

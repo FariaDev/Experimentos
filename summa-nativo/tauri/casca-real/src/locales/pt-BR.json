@@ -75,6 +75,8 @@
   "settings.a11y.motion": "Reduzir movimento",
   "settings.a11y.motion.note": "Desligado, a Summa segue o sistema.",
   "settings.a11y.scale": "Tamanho da interface",
+  "settings.a11y.spacing": "Texto espaçado",
+  "settings.a11y.spacing.note": "Na conversa, nos Livros e no Caderno.",
   "settings.a11y.underline": "Sublinhar links",
   "settings.keys.hints": "Segurar ⌘ mostra os atalhos",
   "update.switch.exe": "Instalar a versão para Windows (.exe)",

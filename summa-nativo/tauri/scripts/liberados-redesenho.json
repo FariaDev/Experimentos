@@ -355,6 +355,9 @@
   ],
   "Resposta nos Livros e no chat lateral sem redesenhar tudo": [
    "chat/chat-stream-view.mjs"
+  ],
+  "Mais contraste e texto espaçado": [
+   "tutor/tutor-work.css"
   ]
  }
 }

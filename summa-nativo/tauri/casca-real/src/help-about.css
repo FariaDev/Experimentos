@@ -21,7 +21,7 @@
 .about-update button:not(.icon-btn,.btn-layer):hover{text-decoration:underline}
 .about-update button.primary{padding:0 14px;background:var(--accent-fill);color:var(--accent-fg);border-radius:var(--r-round)}
 .about-update button.primary:hover{text-decoration:none;background:var(--primary-hover)}
-.about-update button.primary[disabled]{opacity:.55}
+.about-update button.primary[disabled]{opacity:max(.55,var(--dim-min,0))}
 .about-update .icon-btn{width:30px;height:30px;color:var(--muted)}
 .update-icon[data-state="download"]{background:transparent;border:2px solid var(--border);border-top-color:var(--accent-text);box-sizing:border-box;animation:update-spin var(--t-loop) linear infinite}
 .update-about-steps{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-size:var(--fs-xs);color:var(--muted);line-height:1.2}
@@ -91,7 +91,7 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 .component-link:hover,.component-update:hover{text-decoration:underline}
 .component-ahead{font-size:var(--fs-xs);color:var(--warn-text)}
 .component-wait{flex-basis:100%;font-size:var(--fs-xs);color:var(--faint)}
-.component-update[disabled]{opacity:.55;cursor:not-allowed}
+.component-update[disabled]{opacity:max(.55,var(--dim-min,0));cursor:not-allowed}
 .component-update[disabled]:hover{text-decoration:none}
 /* Confirmação e saída do "Atualizar": ocupa a largura da linha, embaixo. */
 .component-run{flex-basis:100%;min-width:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--code)}

@@ -75,6 +75,8 @@
   "settings.a11y.motion": "Reduce motion",
   "settings.a11y.motion.note": "When off, Summa follows the system.",
   "settings.a11y.scale": "Interface size",
+  "settings.a11y.spacing": "Spaced text",
+  "settings.a11y.spacing.note": "In the conversation, Books and Notebook.",
   "settings.a11y.underline": "Underline links",
   "settings.keys.hints": "Hold ⌘ to show shortcuts",
   "update.switch.exe": "Install the Windows version (.exe)",

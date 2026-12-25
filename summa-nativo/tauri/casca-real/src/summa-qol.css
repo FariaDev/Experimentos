@@ -54,7 +54,7 @@
 #layout-preset-apply:disabled,
 #layout-preset-save:disabled,
 #layout-preset-rename:disabled,
-#layout-preset-delete:disabled{opacity:.5}
+#layout-preset-delete:disabled{opacity:max(.5,var(--dim-min,0))}
 
 
 /* Atalhos à vista enquanto ⌘/Ctrl fica segurado (`key-hints.mjs`). */

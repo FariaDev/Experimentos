@@ -1,6 +1,6 @@
 // @ts-check
-/* Leitura e acesso: reduzir movimento, tamanho da interface, mais contraste e
-   sublinhar links (accessibility-preferences.mjs). Como o tema, cada escolha
+/* Leitura e acesso: reduzir movimento, tamanho da interface, mais contraste,
+   sublinhar links e texto espaçado (accessibility-preferences.mjs). Como o tema, cada escolha
    vale na hora e fica no `desk.json`. */
 
 import {$, S, save} from '../state.mjs';
@@ -18,7 +18,7 @@ export function initAccessibilitySettings() {
     S.a11y = applyAccessibility({...S.a11y, ...change});
     save(true);
   };
-  for (const [id, key] of /** @type {const} */ ([['#a11y-motion', 'reduceMotion'], ['#a11y-contrast', 'moreContrast'], ['#a11y-underline', 'underlineLinks']])) {
+  for (const [id, key] of /** @type {const} */ ([['#a11y-motion', 'reduceMotion'], ['#a11y-contrast', 'moreContrast'], ['#a11y-underline', 'underlineLinks'], ['#a11y-spacing', 'textSpacing']])) {
     $(id)?.addEventListener('change', (event) => choose({[key]: /** @type {HTMLInputElement} */ (event.currentTarget).checked}));
   }
   initChoiceStrip($('#a11y-scale'), {
