@@ -69,6 +69,20 @@ export function paintSessionTitle(){
  title.setAttribute('aria-label',t('session.aria',{name:text}));
  window.dispatchEvent(new Event('desk-sessions-painted'));
 }
+/* Sessão nova nasce sem assunto, e o host só o tira da primeira mensagem. Sem
+   isto, o topo e a barra lateral ficavam em "Sessão de <data>" até reconectar,
+   enquanto a lista já mostrava a pergunta. */
+export async function refreshSessionName(){
+ const path=S.currentSession,course=S.currentCourseId;
+ const nameless=()=>S.sessions.find(s=>s.path===path&&!sessionNameParts(s).subject);
+ if(!nameless()||typeof window.desk?.conversations!=='function')return;
+ const rows=await window.desk.conversations().catch(()=>null);
+ const row=Array.isArray(rows)?rows.find(r=>(r.id||r.path)===path):null;
+ const label=String(row?.title||row?.label||''),session=course===S.currentCourseId&&nameless();
+ if(!session||!label||!sessionNameParts({label}).subject)return;
+ session.label=label;session.preview=String(row.preview||'');
+ paintSessionTitle();
+}
 export function fillSessions(data){
  /* Metadados do motor (engine/capabilities) entram ANTES do
     connect: o título, o menu de sessão nova e os controles gated dependem da

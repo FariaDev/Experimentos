@@ -1,6 +1,7 @@
 // @ts-check
 import * as queue from './queue/queue.mjs';
 import {readableMath} from './readable-math.mjs';
+import {refreshSessionName} from './session-labels.mjs';
 import {$,S,toast,toastFailure,connectionState,layoutSnapshot,fillSessions,sessionNameParts,applyStudy,connect,invalidateConnect,loadCourse} from './state.mjs';
 import {setLegacySession,visibleEngines} from './visible-engines-ui.mjs';
 import {resetAttachments,restoreAttachments,showHistory} from './chat/chat.mjs';
@@ -201,5 +202,7 @@ async function renderConversations(){
   list.append(button);
  }
 }
+
+window.addEventListener('desk-idle',()=>void refreshSessionName());
 
 export {newSession,sessionSwitchBlocked,continueSession,openConversation,renderConversations};
