@@ -58,10 +58,12 @@ const CALC_ERROS = {
 };
 export function calcularExpressao(source, degrees = false) {
   const fail = (/** @type {keyof typeof CALC_ERROS} */ chave) => { throw Error(CALC_ERROS[chave]); };
-  const tokens = source.replace(/,/g, '.').match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z]+|[+\-*/^()%]|\S/g) || [];
+  const tokens = source.replace(/,/g, '.').replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/').match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z]+|[+\-*/^()%]|\S/g) || [];
   let i = 0; const peek = () => tokens[i]; const take = () => tokens[i++];
   const undef = () => fail('undefined');
-  const finite = (/** @type {number} */ v) => Number.isFinite(v) ? v : undef();
+  /* Só inteiros exatos no caminho todo: aí o resultado sai com todos os algarismos. */
+  let exato = true;
+  const finite = (/** @type {number} */ v) => { exato &&= Number.isSafeInteger(v); return Number.isFinite(v) ? v : undef(); };
   const rad = (/** @type {number} */ x) => degrees ? x * Math.PI / 180 : x;
   const quad = (/** @type {number} */ x) => {
     if (degrees) return x % 90 === 0 ? ((Math.round(x / 90) % 4) + 4) % 4 : null;
@@ -79,6 +81,7 @@ export function calcularExpressao(source, degrees = false) {
     csc: (/** @type {number} */ x) => sinOf(x) === 0 ? undef() : 1 / sinOf(x),
     cot: (/** @type {number} */ x) => sinOf(x) === 0 ? undef() : cosOf(x) / sinOf(x),
     asin: arc(Math.asin), acos: arc(Math.acos), atan: arc(Math.atan),
+    sen: sinOf, tg: (/** @type {number} */ x) => functions.tan(x),
     sqrt: Math.sqrt, abs: Math.abs, ln: Math.log, log: Math.log10, exp: Math.exp,
   };
   function atom() {
@@ -91,12 +94,12 @@ export function calcularExpressao(source, degrees = false) {
     return fail('invalid');
   }
   function power() { let v = atom(); if (peek() === '^') { take(); v = finite(v ** unary()); } return v; }
-  function unary() { if (peek() === '+') { take(); return unary(); } if (peek() === '-') { take(); return -power(); } return power(); }
+  function unary() { if (peek() === '+') { take(); return unary(); } if (peek() === '-') { take(); return -unary(); } return power(); }
   function product() { let v = unary(); while (['*', '/', '%'].includes(peek())) { const op = take(); v = finite(op === '*' ? v * unary() : op === '/' ? v / unary() : v % unary()); } return v; }
   function sum() { let v = product(); while (['+', '-'].includes(peek())) { const op = take(); v = finite(op === '+' ? v + product() : v - product()); } return v; }
   if (source.length > 500) fail('tooLong');
   const result = sum(); if (i !== tokens.length) undef();
-  return Number(result.toPrecision(12)).toString();
+  return exato && Number.isSafeInteger(result) ? String(result + 0) : Number(result.toPrecision(12)).toString();
 }
 
 /* ---- geogebra (mesa-geogebra/guide.mjs) ---- */
