@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {motivoDoGabarito} from '../src-tauri/src/guia-conferir.mjs';
 import {mesaTools} from '../src-tauri/src/mesa-mcp.mjs';
+import {semEscapeEmDobro} from '../src-tauri/src/mesa-guias.mjs';
 import * as P from './apoio-tutor-ferramentas.mjs';
 
 const {desk} = await P.abrirApp();
@@ -84,4 +85,19 @@ test('conjunto com vírgula colada não recusa o cartão certo', async () => {
   assert.equal(motivo(['$\\{-2,2\\}$', '$\\{3\\}$'], 'x^2=4'), '');
   assert.match(motivo(['{3}', '{-2, 2}'], 'x^2=4'), /opção 1/);
   assert.match(motivo(['x = 2,6', 'x = 2,5'], '2x=5'), /opção 1/);
+});
+
+test('LaTeX e quebra de linha com escape em dobro chegam certos ao cartão', async () => {
+  const pasta = P.ultimaPasta();
+  /* Forma medida com um tutor de verdade: a explicação mistura \ln certo com \\int e "\n\n" por extenso. */
+  const resposta = await P.chamar(pasta, 'quiz', {
+    ...quiz(['$0$', '$\\dfrac{1}{2}$'], '$\\\\dfrac{1}{2}$'),
+    explanation: String.raw`Com $u=\ln x$:\n\n$$\\int \\nabla u$$\nPronto.`,
+  });
+  assert.match(resposta.texto, /^Mostrado ao aluno\./);
+  /* A explicação só vem com a resposta. */
+  const {id} = /** @type {any} */ ((await desk.cardList()).at(-1));
+  const cartao = await desk.cardAnswer({id, answer: {selected: [1]}});
+  assert.equal(cartao.explanation, 'Com $u=\\ln x$:\n\n$$\\int \\nabla u$$\nPronto.');
+  for (const certo of ['$x \\neq 0$ e $\\nu$', '$\\begin{matrix}a\\\\b\\end{matrix}$', 'linha\n\\\\outra', '2 + 2']) assert.equal(semEscapeEmDobro(certo), certo);
 });

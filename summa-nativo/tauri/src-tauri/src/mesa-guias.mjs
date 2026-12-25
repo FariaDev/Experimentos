@@ -249,7 +249,7 @@ const CARD = {MAX_QUESTION: 4000, MAX_DETAILS: 2000, MAX_NOTE: 2000, MAX_LABEL: 
 export const QUIZ_DESCRIPTION = [
   'Show a multiple-choice quiz card in the conversation. The desk validates it, shows it to the student and the tool returns immediately: do NOT wait for the answer and do NOT ask the quiz again in text. End your reply; the student answers when they want, and the result arrives in the next message.',
   'The desk grades it without calling you: the student sees correct/incorrect and the explanation right away. correctAnswer uses an option value (for multiSelect, send a list of values). LaTeX is rendered in the question, options and explanation.',
-  'Write one question, 2 to 10 options, the correct answer, and a short explanation. The card numbers the options 1, 2, 3… in the order you send: in the explanation, refer to them by number, never by letter. The question and `details` are on screen before the student answers: unless the method is what you are asking about, do not name the rule or the first step there; that goes in the explanation. If you need to ask something open-ended, use `perguntar` instead.',
+  'Write one question, 2 to 10 options, the correct answer, and a short explanation. The card numbers the options 1, 2, 3… in the order you send: in the explanation, refer to them by number, never by letter. The question and `details` are on screen before the student answers: unless the method is what you are asking about, do not name the rule or the first step there, nor in the message you write next to the card; that goes in the explanation. If you need to ask something open-ended, use `perguntar` instead.',
 ].join('\n\n');
 export const QUIZ_FIELDS = {
   question: {type: 'string', min: 1, max: CARD.MAX_QUESTION, trim: true, description: 'Question shown to the student. LaTeX with $...$ or $$...$$ is rendered.'},
@@ -266,6 +266,31 @@ export const QUIZ_FIELDS = {
   ], description: 'Value of the correct option (or list of values when multiSelect is true).'},
   explanation: {type: 'string', max: CARD.MAX_EXPLANATION, optional: true, description: 'Explanation shown after the student answers. LaTeX is rendered.'},
 };
+/* `\n` que é quebra de linha por extenso, e não o começo de \neq, \nabla ou \nu. */
+const QUEBRA_ESCRITA = /\\n(?!(?:abla|atural|cong|e|earrow|eg|eq|exists|geq|i|leq|mid|ot|otin|parallel|subseteq|u|warrow)(?![A-Za-z]))/;
+const PAR_OU_QUEBRA = new RegExp(`\\\\\\\\|${QUEBRA_ESCRITA.source}`, 'g');
+
+/**
+ * Desfaz o escape em dobro que o modelo às vezes manda no JSON: `\n` por extenso e
+ * `\\frac` no lugar de `\frac`. Só age com prova: `\n\n` por extenso, que não existe
+ * em LaTeX, ou nenhum comando com uma barra só no texto.
+ * @param {string} texto @returns {string}
+ */
+export function semEscapeEmDobro(texto) {
+  if (texto.includes('\n')) return texto;
+  const quebraDupla = /\\n\\n/.test(texto);
+  if (!quebraDupla && (!/\\\\[A-Za-z]/.test(texto) || texto.replace(PAR_OU_QUEBRA, '').includes('\\'))) return texto;
+  return texto.replace(PAR_OU_QUEBRA, (par) => (par === '\\n' ? '\n' : '\\'));
+}
+
+/** O mesmo em todos os textos de um cartão. @param {any} valor @returns {any} */
+export function cartaoSemEscapeEmDobro(valor) {
+  if (typeof valor === 'string') return semEscapeEmDobro(valor);
+  if (Array.isArray(valor)) return valor.map(cartaoSemEscapeEmDobro);
+  if (valor && typeof valor === 'object') return Object.fromEntries(Object.entries(valor).map(([nome, item]) => [nome, cartaoSemEscapeEmDobro(item)]));
+  return valor;
+}
+
 export const ASK_DESCRIPTION = [
   'Ask the student one or more structured questions in a card. The desk shows the card and the tool returns immediately: do NOT wait for the answer and do NOT repeat the questions in text. End your reply; the student answers when they want, and the result arrives in the next message.',
   'Each question may have options (label plus optional description) or be answered freely; the card always accepts a free answer that replaces the options. Use it when the answer changes what you do next (diagnosis, preference, next step). For a graded question, use `quiz` instead.',

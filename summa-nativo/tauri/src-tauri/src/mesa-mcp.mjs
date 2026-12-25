@@ -11,7 +11,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {
   jsonSchemaOf, calcularExpressao, calcText, CALC_DESCRIPTION, CALC_FIELDS,
-  guiaGeogebra, QUIZ_DESCRIPTION, QUIZ_FIELDS, ASK_DESCRIPTION, ASK_FIELDS, CARTAO_MOSTRADO,
+  guiaGeogebra, QUIZ_DESCRIPTION, QUIZ_FIELDS, ASK_DESCRIPTION, ASK_FIELDS, CARTAO_MOSTRADO, cartaoSemEscapeEmDobro,
   NOTES_DESCRIPTION, NOTES_FIELDS, noteText, SEARCH_DESCRIPTION, SEARCH_FIELDS, searchText,
   MATERIALS_DESCRIPTION, MATERIALS_FIELDS, materialsText, PROGRESS_DESCRIPTION, PROGRESS_FIELDS, progressText,
   REVIEW_DESCRIPTION, REVIEW_FIELDS, proposalText, FIGURE_DESCRIPTION, FIGURE_FIELDS, figureText, figureLimitError,
@@ -299,16 +299,17 @@ export function mesaTools(env) {
   let recusasSeguidas = 0;
   const ferramentasCartao = () => [
     {name: 'quiz', description: QUIZ_DESCRIPTION, inputSchema: jsonSchemaOf({...QUIZ_FIELDS, conferir: GABARITO_FIELD}), async call(/** @type {any} */ args) {
-      const {conferir: _conferir, ...cartao} = args || {};
+      const pedido = cartaoSemEscapeEmDobro(args || {});
+      const {conferir: _conferir, ...cartao} = pedido;
       /* Recusa não é erro: `isError` poria uma falha à vista do aluno. */
-      const motivo = motivoDoGabarito(args || {}, idioma);
+      const motivo = motivoDoGabarito(pedido, idioma);
       recusasSeguidas = motivo ? recusasSeguidas + 1 : 0;
       if (motivo) return text(textoDaRecusa(motivo, recusasSeguidas, idioma));
       try { const r = await mostrarCartao(concessaoCartao, 'quiz', cartao); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
       catch (error) { return erroTexto(error); }
     }},
     {name: 'perguntar', description: ASK_DESCRIPTION, inputSchema: jsonSchemaOf(ASK_FIELDS), async call(/** @type {any} */ args) {
-      try { const r = await mostrarCartao(concessaoCartao, 'ask', args); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
+      try { const r = await mostrarCartao(concessaoCartao, 'ask', cartaoSemEscapeEmDobro(args)); return text(CARTAO_MOSTRADO, {details: {cardId: r.id}}); }
       catch (error) { return erroTexto(error); }
     }},
   ];
