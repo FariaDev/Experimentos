@@ -6,10 +6,12 @@ import {message} from './src/i18n.mjs';
 const fail=(text)=>{throw Error(text);};
 
 export function calculate(source, degrees = false) {
- const tokens=source.replace(/,/g,'.').match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z]+|[+\-*/^()%]|\S/g)||[];
+ const tokens=source.replace(/,/g,'.').replace(/[−–]/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/').match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z]+|[+\-*/^()%]|\S/g)||[];
  let i=0; const peek=()=>tokens[i]; const take=()=>tokens[i++];
  const undef=()=>fail(message('calc.err.undefined'));
- const finite=v=>Number.isFinite(v)?v:undef();
+ /* Só inteiros exatos no caminho todo: aí o resultado sai com todos os algarismos. */
+ let exato=true;
+ const finite=v=>{exato&&=Number.isSafeInteger(v);return Number.isFinite(v)?v:undef();};
  const rad=x=>degrees?x*Math.PI/180:x;
  /* Ângulos exatos: em GRAUS o teste é exato no valor digitado (90, 450, -90);
     em RAD é a igualdade exata com k·pi/2 (`pi/2`, `pi` e companhia chegam lá,
@@ -32,6 +34,7 @@ export function calculate(source, degrees = false) {
   sec:x=>cosOf(x)===0?undef():1/cosOf(x),
   csc:x=>sinOf(x)===0?undef():1/sinOf(x),
   cot:x=>sinOf(x)===0?undef():cosOf(x)/sinOf(x),
+  sen:sinOf,tg:x=>functions.tan(x),
   asin:arc(Math.asin),acos:arc(Math.acos),atan:arc(Math.atan),
   sqrt:Math.sqrt,abs:Math.abs,ln:Math.log,log:Math.log10,exp:Math.exp
  };
@@ -46,5 +49,5 @@ export function calculate(source, degrees = false) {
  function sum(){let v=product();while(['+','-'].includes(peek())){const op=take(),r=product();v=finite(op==='+'?v+r:v-r);}return v;}
  if(source.length>500)fail(message('calc.err.tooLong'));
  const result=sum();if(i!==tokens.length)undef();
- return Number(result.toPrecision(12)).toString();
+ return exato&&Number.isSafeInteger(result)?String(result+0):Number(result.toPrecision(12)).toString();
 }

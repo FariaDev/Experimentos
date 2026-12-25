@@ -49,7 +49,7 @@ const FUNCOES = /** @type {Record<string, string>} */ ({
 });
 const INVERSAS = /** @type {Record<string, string>} */ ({sin: 'asin', cos: 'acos', tan: 'atan'});
 const GREGAS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta', 'kappa', 'lambda',
-  'mu', 'nu', 'xi', 'rho', 'sigma', 'tau', 'phi', 'varphi', 'chi', 'psi', 'omega'];
+  'mu', 'nu', 'xi', 'rho', 'sigma', 'tau', 'phi', 'varphi', 'chi', 'psi', 'omega', 'Theta', 'Lambda', 'Phi', 'Psi', 'Omega'];
 const SEM_SUPORTE = ['int', 'iint', 'oint', 'lim', 'sum', 'prod', 'infty', 'infinito', 'max', 'min', 'mod', 'det', 'partial', 'nabla',
   'pm', 'mp', 'vec', 'begin', 'matrix', 'pmatrix', 'binom', 'floor', 'ceil', 'lfloor', 'lceil', 'dots', 'ldots', 'cdots'];
 /* `acos x` pode ser "a · cos x" e `senh`, "sen h": se a letra solta aparece na
@@ -57,23 +57,35 @@ const SEM_SUPORTE = ['int', 'iint', 'oint', 'lim', 'sum', 'prod', 'infty', 'infi
 const LETRA_SUSPEITA = /** @type {Record<string, string>} */ ({
   asin: 'a', acos: 'a', atan: 'a', senh: 'h', sinh: 'h', cosh: 'h', tanh: 'h', tgh: 'h',
 });
+/* `asen(x)` colado pode ser arco-seno ou `a · sen(x)`. */
+const TRIGONOMETRICAS = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh'];
 /* `mu`, `nu` e `xi` sem barra são produtos de letras: `m·u`. */
 const NOMES = [...Object.keys(FUNCOES), ...GREGAS.filter((nome) => nome.length > 2), ...SEM_SUPORTE, 'pi'].sort((a, b) => b.length - a.length);
 const LETRAS_GREGAS = /** @type {Record<string, string>} */ ({
   π: 'pi', α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', θ: 'theta', κ: 'kappa', λ: 'lambda', μ: 'mu', ν: 'nu',
   ρ: 'rho', σ: 'sigma', τ: 'tau', φ: 'phi', ψ: 'psi', ω: 'omega',
+  Δ: 'Delta', Θ: 'Theta', Λ: 'Lambda', Φ: 'Phi', Ψ: 'Psi', Ω: 'Omega',
 });
 const SOBRESCRITOS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/* Derivada escrita no meio da conta: lida como fração, `d/dx` viraria `1/x`. */
+const DERIVADA_ESCRITA = /\\frac\s*\{\s*d\s*(?:\^\s*(?:\d|\{\s*\d\s*\})\s*)?(?:\\?[A-Za-z]+\s*)?\}\s*\{\s*d\s*\\?[A-Za-z]|(?<![A-Za-z\\])d(?:\^\d|\\?[A-Za-z]+)?\s*\/\s*d\\?[A-Za-z]/;
+
+/* `\left|` e `\right|` dizem quem abre e quem fecha; a barra sozinha, não. */
+const ABRE_MODULO = '‹';
+const FECHA_MODULO = '›';
 
 /** @param {string} bruto */
 function normalizar(bruto) {
   return bruto
-    .replace(/[πα-ω]/g, (letra) => LETRAS_GREGAS[letra] ? ` \\${LETRAS_GREGAS[letra]} ` : letra)
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (algarismos) => `^{${[...algarismos].map((c) => SOBRESCRITOS.indexOf(c)).join('')}}`)
+    .replace(/[πα-ωΔΘΛΦΨΩ]/g, (letra) => LETRAS_GREGAS[letra] ? ` \\${LETRAS_GREGAS[letra]} ` : letra)
+    .replace(/⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (algarismos) => `^{${[...algarismos].map((c) => c === '⁻' ? '-' : SOBRESCRITOS.indexOf(c)).join('')}}`)
     .replace(/\$/g, ' ')
+    .replace(/(?<![A-Za-z\\])Delta(?![A-Za-z])/g, ' \\Delta ')
+    .replace(/\\mathrm\s*\{\s*([de])\s*\}/g, ' $1 ')
     .replace(/\\(?:operatorname|mathrm|text|mathit)\s*\*?\s*\{\s*([A-Za-z]+)\s*\}/g, ' \\$1 ')
+    .replace(/\\left\s*(?:\||\\[lr]?vert(?![A-Za-z]))|\\lvert(?![A-Za-z])/g, ABRE_MODULO)
+    .replace(/\\right\s*(?:\||\\[lr]?vert(?![A-Za-z]))|\\rvert(?![A-Za-z])/g, FECHA_MODULO)
     .replace(/\\(?:left|right|big|Big|bigg|Bigg|displaystyle|limits)(?![A-Za-z])/g, ' ')
-    .replace(/\\[lr]vert(?![A-Za-z])/g, '|')
     .replace(/\\(?:quad|qquad)(?![A-Za-z])|\\[,;:! ]|~/g, ' ')
     .replace(/\\(?:cdot|times)(?![A-Za-z])|[·×∙⋅]/g, '*')
     .replace(/\\div(?![A-Za-z])|÷/g, '/')
@@ -81,30 +93,38 @@ function normalizar(bruto) {
     .replace(/\*\*/g, '^')
     .replace(/(\d)\{,\}(\d)/g, '$1,$2')
     .replace(/\^\s*(?:\{\s*)?\\circ(?:\s*\})?/g, '°')
-    .replace(/\\[dt]?frac(?![A-Za-z])\s*([\dA-Za-z])\s*([\dA-Za-z])(?!\d)/g, '\\frac{$1}{$2}')
+    .replace(/\\[dt]?frac(?![A-Za-z])\s*([\dA-Za-z])\s*(\d(?!\d)|[A-Za-z](?![A-Za-z]))/g, '\\frac{$1}{$2}')
     .replace(/\\[dt]?frac\s*(\d)\s*\{/g, '\\frac{$1}{')
     .replace(/\\[dt]frac(?![A-Za-z])/g, '\\frac')
     .replace(/√/g, ' \\sqrt ');
 }
 
-/** @param {string} texto @param {ReadonlySet<string>} declaradas @returns {Peca[]} */
+/**
+ * @typedef {{pecas: Peca[], suspeitas: {letra: string, nome: string, produto: boolean}[], soltas: Set<string>}} Lida
+ *   `suspeitas`: nomes que só a presença da letra decide se são função ou produto; `soltas`: as letras fora deles
+ */
+/** @param {string} texto @param {ReadonlySet<string>} declaradas @returns {Lida} */
 function separar(texto, declaradas) {
+  if (DERIVADA_ESCRITA.test(texto)) recusar('semSuporte', 'd/dx');
   /** @type {Peca[]} */
   const pecas = [];
-  const suspeitas = new Map();
+  /** @type {Lida['suspeitas']} */
+  const suspeitas = [];
+  const soltas = new Set();
   const nomear = (/** @type {string} */ nome) => {
     if (nome === 'pi') { pecas.push({k: 'const', nome}); return; }
     if (SEM_SUPORTE.includes(nome)) recusar('semSuporte', nome);
     if (Object.hasOwn(FUNCOES, nome)) {
-      if (LETRA_SUSPEITA[nome]) suspeitas.set(LETRA_SUSPEITA[nome], nome);
+      if (LETRA_SUSPEITA[nome]) suspeitas.push({letra: LETRA_SUSPEITA[nome], nome, produto: false});
       pecas.push({k: 'fn', nome: FUNCOES[nome]});
       return;
     }
-    pecas.push({k: 'id', nome: nome + indiceAqui()});
+    letra(nome + indiceAqui());
   };
+  const letra = (/** @type {string} */ nome) => { pecas.push({k: 'id', nome}); soltas.add(nome); };
   let i = 0;
   const indiceAqui = () => {
-    const achado = /^_(?:\{([A-Za-z0-9]{1,8})\}|([A-Za-z0-9]))/.exec(texto.slice(i));
+    const achado = /^\s*_(?:\{([A-Za-z0-9]{1,8})\}|([A-Za-z0-9]))/.exec(texto.slice(i));
     if (!achado) return '';
     i += achado[0].length;
     return `_${achado[1] || achado[2]}`;
@@ -132,6 +152,13 @@ function separar(texto, declaradas) {
       const nome = comando[1];
       i += comando[0].length;
       if (nome === 'frac') pecas.push({k: 'cmd', nome});
+      else if (nome === 'Delta') {
+        /* `Δx` é uma grandeza só: lido como produto, `Δx/Δt` viraria `x/t`. */
+        const alvo = /^\s*(?:\\([a-z]+)|([A-Za-z]+))/.exec(texto.slice(i));
+        if (alvo && !(alvo[1] ? GREGAS.includes(alvo[1]) : alvo[2].length === 1)) recusar('semSuporte', '\\Delta');
+        i += alvo ? alvo[0].length : 0;
+        letra(`Δ${alvo ? alvo[1] || alvo[2] : ''}${indiceAqui()}`);
+      }
       else if (nome === 'pi' || Object.hasOwn(FUNCOES, nome) || GREGAS.includes(nome)) nomear(nome);
       else recusar('semSuporte', `\\${nome}`);
       continue;
@@ -140,78 +167,135 @@ function separar(texto, declaradas) {
     if (letras) {
       let palavra = letras[0];
       i += palavra.length;
+      /* `Cos(0)` não é C·o·s·0, e `Ln` pode ser L·n. */
+      const minuscula = palavra.toLowerCase();
+      if (/^[A-Z]/.test(palavra) && Object.keys(FUNCOES).some((nome) => minuscula === nome || nome.length > 2 && minuscula.startsWith(nome))) recusar('nomeAmbiguo', palavra);
+      const colada = palavra[0] === 'a' && NOMES.find((item) => palavra.startsWith(item, 1));
+      if (colada && TRIGONOMETRICAS.includes(FUNCOES[colada]) && !NOMES.some((item) => palavra.startsWith(item))) {
+        suspeitas.push({letra: 'a', nome: `a${colada}`, produto: true});
+        pecas.push({k: 'id', nome: 'a'});
+        palavra = palavra.slice(1);
+      }
       while (palavra) {
         const nome = NOMES.find((item) => palavra.startsWith(item));
         if (nome) { palavra = palavra.slice(nome.length); nomear(nome); continue; }
-        const letra = palavra[0];
+        const inicial = palavra[0];
         palavra = palavra.slice(1);
-        if (letra === 'e' && !declaradas.has('e')) { pecas.push({k: 'const', nome: 'e'}); continue; }
+        if (inicial === 'e' && !declaradas.has('e')) { pecas.push({k: 'const', nome: 'e'}); continue; }
         /* `i` costuma ser a unidade imaginária: tratada como letra qualquer,
            `i^2 = -1` sairia "não bate". */
-        if ((letra === 'i' || letra === 'j') && !declaradas.has(letra)) recusar('complexo', letra);
-        pecas.push({k: 'id', nome: palavra ? letra : letra + indiceAqui()});
+        if ((inicial === 'i' || inicial === 'j') && !declaradas.has(inicial)) recusar('complexo', inicial);
+        letra(palavra ? inicial : inicial + indiceAqui());
       }
       continue;
     }
-    if (/^[+\-*/^()[\]{}|!°_]/.test(resto)) { pecas.push({k: 'op', c: resto[0]}); i += 1; continue; }
+    if (/^[+\-*/^()[\]{}|‹›!°_]/.test(resto)) { pecas.push({k: 'op', c: resto[0]}); i += 1; continue; }
     recusar('simbolo', resto[0]);
   }
-  for (const [letra, nome] of suspeitas) {
-    if (pecas.some((peca) => peca.k === 'id' && peca.nome === letra)) recusar('nomeAmbiguo', nome);
-  }
-  return pecas;
+  return {pecas, suspeitas, soltas};
 }
 
 const num = (/** @type {number} */ v) => /** @type {No} */ ({t: 'n', v, casas: 0});
 const FECHA = /** @type {Record<string, string>} */ ({'(': ')', '[': ']', '{': '}'});
 
+/** As maneiras de casar `pares` pares de barras; a primeira é uma ao lado da outra. @param {number} pares @returns {string[]} */
+function casamentos(pares) {
+  /** @type {string[]} */
+  const todos = [];
+  const seguir = (/** @type {string} */ feito, /** @type {number} */ abertos) => {
+    if (feito.length === 2 * pares) { if (!abertos) todos.push(feito); return; }
+    if (abertos) seguir(feito + FECHA_MODULO, abertos - 1);
+    if (abertos < 2 * pares - feito.length) seguir(feito + ABRE_MODULO, abertos + 1);
+  };
+  seguir('', 0);
+  return todos;
+}
+
+/**
+ * A barra `|` abre e fecha com o mesmo sinal: em `|x|y|+1|` cabem duas leituras. Testa todas.
+ * @param {Peca[]} pecas @returns {No}
+ */
+function montarComModulos(pecas) {
+  const barras = pecas.flatMap((peca, i) => peca.k === 'op' && peca.c === '|' ? [i] : []);
+  if (!barras.length) return montar(pecas);
+  if (barras.length % 2) return recusar('faltaFechar', '|');
+  if (barras.length > 12) return recusar('moduloAmbiguo');
+  /** @type {{no: No, casadas: Peca[]}[]} */
+  const leituras = [];
+  /** @type {unknown} */
+  let primeiroErro;
+  const [ladoALado, ...aninhadas] = casamentos(barras.length / 2);
+  for (const sinais of [ladoALado, ...aninhadas]) {
+    const casadas = pecas.map((peca, i) => barras.includes(i) ? /** @type {Peca} */ ({k: 'op', c: sinais[barras.indexOf(i)]}) : peca);
+    try { leituras.push({no: montar(casadas), casadas}); }
+    catch (erro) {
+      if (!(erro instanceof ErroDeLeitura)) throw erro;
+      primeiroErro ??= erro;
+    }
+  }
+  if (!leituras.length) throw primeiroErro;
+  if (leituras.length === 1) return leituras[0].no;
+  /* `|x| − 2|y|` se lê de um jeito só. Letra colada depois da barra que fecha, ou sinal
+     logo depois da que abre colada, já não. */
+  const [{no, casadas}] = leituras;
+  const e = (/** @type {number} */ i, /** @type {string} */ sinais) => { const peca = casadas[i]; return peca?.k === 'op' && sinais.includes(peca.c); };
+  const estranha = barras.some((i, k) => k % 2 ? i + 1 < casadas.length && (casadas[i + 1].k !== 'op' || e(i + 1, '([{'))
+    : i > 0 && (casadas[i - 1].k !== 'op' || e(i - 1, ')]}!°')) && e(i + 1, '+-'));
+  const plana = barras.every((i, k) => e(i, k % 2 ? FECHA_MODULO : ABRE_MODULO));
+  return plana && !estranha ? no : recusar('moduloAmbiguo');
+}
+
 /** @param {Peca[]} pecas @returns {No} */
 function montar(pecas) {
   let i = 0;
   let nivel = 0;
-  let modulos = 0;
   const ver = () => pecas[i];
   const eOp = (/** @type {string} */ c, em = i) => { const peca = pecas[em]; return peca?.k === 'op' && peca.c === c; };
-  const exigir = (/** @type {string} */ c) => { if (!eOp(c)) recusar('faltaFechar', c); i += 1; };
+  const exigir = (/** @type {string} */ c) => { if (!eOp(c)) recusar('faltaFechar', c === FECHA_MODULO ? '|' : c); i += 1; };
   const abre = () => eOp('(') || eOp('[') || eOp('{');
   const comecaFator = () => {
     const peca = ver();
     if (!peca) return false;
     if (peca.k !== 'op') return true;
-    return abre() || (peca.c === '|' && modulos === 0);
+    return abre() || peca.c === ABRE_MODULO;
   };
 
   function grupo() {
     const peca = ver();
     if (peca?.k !== 'op' || !FECHA[peca.c]) return recusar('faltaGrupo');
     i += 1;
-    const foraDoModulo = modulos;
-    modulos = 0;
     const dentro = soma();
-    modulos = foraDoModulo;
     exigir(FECHA[peca.c]);
     return dentro;
   }
 
-  /** O argumento de `sen x` sem parênteses: `2x`, `x^2`, `\frac{x}{2}`. */
+  /** O argumento de `sen x` sem parênteses: `2x`, `x^2`, `\frac{x}{2}`. @returns {No} */
   function argumentoSolto() {
-    if (!comecaFator() || abre() || ver()?.k === 'fn') {
-      if (ver()?.k !== 'fn') return abre() ? grupo() : recusar('faltaArgumento');
-      return potencia();
+    if (abre()) return grupo();
+    if (eOp('-')) {
+      i += 1;
+      const a = argumentoSolto();
+      if (comecaFator() || eOp('/')) recusar('argumentoAmbiguo');
+      return {t: 'neg', a};
     }
+    if (!comecaFator()) return recusar('faltaArgumento');
+    const composto = ver().k === 'fn' || ver().k === 'cmd';
     let no = potencia();
-    while (comecaFator() && ver().k !== 'fn') {
-      if (ver().k === 'op') recusar('argumentoAmbiguo');
+    while (comecaFator()) {
+      const peca = ver();
+      if (peca.k === 'fn' && peca.nome !== 'sqrt') break;
+      /* `sen 2x` e `sen πx` se leem de um jeito só; `sen √2 x` e `sen x e^x`, não. */
+      if (composto || !(peca.k === 'num' || peca.k === 'id' || peca.k === 'const' && peca.nome === 'pi')) recusar('argumentoAmbiguo');
       no = {t: '*', a: no, b: potencia()};
     }
     if (eOp('/')) recusar('argumentoAmbiguo');
     return no;
   }
 
-  /** `√2`, `\sqrt x`. Em `√2x` não dá para saber onde a raiz acaba. */
+  /** `√2`, `\sqrt x`. Em `√2x` e `√x^2` não dá para saber onde a raiz acaba. */
   function radicandoSolto() {
     const no = atomo();
-    if (['num', 'id', 'const'].includes(ver()?.k)) recusar('argumentoAmbiguo');
+    if (eOp('^') || ['num', 'id', 'const'].includes(ver()?.k)) recusar('argumentoAmbiguo');
     return no;
   }
 
@@ -257,15 +341,13 @@ function montar(pecas) {
     if (peca.k === 'fn') { i += 1; return funcao(peca.nome); }
     if (peca.k === 'cmd') { i += 1; const a = grupo(); return {t: '/', a, b: grupo()}; }
     if (abre()) return grupo();
-    if (peca.c === '|' && modulos === 0) {
+    if (peca.c === ABRE_MODULO) {
       i += 1;
-      modulos += 1;
       const a = soma();
-      modulos -= 1;
-      exigir('|');
+      exigir(FECHA_MODULO);
       return {t: 'f', nome: 'abs', a};
     }
-    return recusar('incompleta', peca.c);
+    return recusar('incompleta', nomeDaPeca(peca));
   }
 
   /** @returns {No} */
@@ -281,6 +363,8 @@ function montar(pecas) {
     if (nivel > TETO_DE_NIVEIS) recusar('longa');
     let base = atomo();
     while (eOp('!') || eOp('°')) {
+      /* `5!!` é o fatorial duplo, não o fatorial do fatorial. */
+      if (eOp('!') && eOp('!', i + 1)) recusar('semSuporte', '!!');
       base = eOp('!') ? {t: '!', a: base} : {t: '*', a: base, b: {t: '/', a: {t: 'c', nome: 'pi'}, b: num(180)}};
       i += 1;
     }
@@ -291,6 +375,9 @@ function montar(pecas) {
       const solto = ['num', 'id', 'const'].includes(pecas[primeira]?.k);
       const numerica = base.t === 'n' || base.t === 'c';
       const expoente = expoenteDe();
+      /* Ninguém escreve `x^1`: em `x^1/2` a fração inteira costuma ser o expoente. */
+      const um = pecas[primeira];
+      if (um?.k === 'num' && um.v === 1 && i === primeira + 1 && eOp('/')) recusar('expoenteAmbiguo');
       /* `e^2x`: e²·x ou e^(2x)? Em `x^2y` e `e^x cos x` a leitura comum é uma só. */
       const depois = ver();
       if (solto && numerica && (depois?.k === 'id' || depois?.k === 'const' && depois.nome !== 'e')) recusar('expoenteAmbiguo');
@@ -342,32 +429,72 @@ function montar(pecas) {
 }
 
 /** @param {Peca} peca */
-const nomeDaPeca = (peca) => peca.k === 'op' ? peca.c : peca.k === 'num' ? String(peca.v) : peca.nome;
+const nomeDaPeca = (peca) => peca.k === 'op' ? (peca.c === ABRE_MODULO || peca.c === FECHA_MODULO ? '|' : peca.c) : peca.k === 'num' ? String(peca.v) : peca.nome;
 
 /**
- * Lê uma expressão. `f(x) = ...` e `y' = ...` na frente são aceitos e tirados.
- * @param {string} bruto @param {{variaveis?: readonly string[]}} [opcoes] `variaveis` libera `i`, `j` e `e` como letras comuns
- * @returns {No}
- * @example lerExpressao('\\frac{\\sen 2x}{x^2}')
+ * @typedef {{nome: string, ordem: number, variavel: string}} Cabeca o que vem antes do `=`: em `f'(t) = …`, `f`, 1 e `t`
+ * @param {string} bruto @param {ReadonlySet<string>} declaradas @returns {Lida & {no: No, cabeca: Cabeca | null}}
  */
-export function lerExpressao(bruto, {variaveis = []} = {}) {
+function ler(bruto, declaradas) {
   const texto = String(bruto ?? '').trim();
   if (!texto) return recusar('vazia');
   if (texto.length > TETO_DE_LETRAS) return recusar('longa');
   const partes = texto.split('=');
   if (partes.length > 2) return recusar('igualdadeDentro');
   let corpo = partes[0];
-  let nome = '';
+  /** @type {Cabeca | null} */
+  let cabeca = null;
   if (partes.length === 2) {
     const esquerda = partes[0].replace(/[\s$]/g, '');
-    nome = /^([A-Za-z])'{0,3}(?:\((?:[A-Za-z]|\\[a-z]+)\))?$/.exec(esquerda)?.[1]
-      || /^d([A-Za-z])\/d[A-Za-z]$/.exec(esquerda)?.[1] || /^\\[dt]?frac\{d([A-Za-z])\}\{d[A-Za-z]\}$/.exec(esquerda)?.[1] || '';
-    if (!nome) return recusar('igualdadeDentro');
+    const funcao = /^([A-Za-z])('{0,3})(?:\(([A-Za-zα-ω]|\\[a-z]+)\))?$/.exec(esquerda);
+    const razao = /^d([A-Za-z])\/d([A-Za-z])$/.exec(esquerda) || /^\\[dt]?frac\{d([A-Za-z])\}\{d([A-Za-z])\}$/.exec(esquerda);
+    if (funcao) cabeca = {nome: funcao[1], ordem: funcao[2].length, variavel: funcao[3] ? nomeDeVariavel(funcao[3]) : ''};
+    else if (razao) cabeca = {nome: razao[1], ordem: 1, variavel: razao[2]};
+    else return recusar('igualdadeDentro');
     corpo = partes[1];
   }
-  const no = montar(separar(normalizar(corpo), new Set(variaveis)));
-  if (nome && variaveisDe(no).includes(nome)) return recusar('igualdadeDentro');
-  return no;
+  const lida = separar(normalizar(corpo), declaradas);
+  const no = montarComModulos(lida.pecas);
+  if (cabeca && variaveisDe(no).includes(cabeca.nome)) return recusar('igualdadeDentro');
+  return {...lida, no, cabeca};
+}
+
+/**
+ * Lê as expressões de uma mesma conferência. `acos x` numa e `a cos x` na outra
+ * deixam o nome ambíguo, e isso só se vê com as duas juntas.
+ * @param {string[]} brutos @param {{variaveis?: readonly string[]}} [opcoes] `variaveis` libera `i`, `j` e `e` como letras comuns
+ * @returns {{no: No, cabeca: Cabeca | null}[]}
+ * @example lerJuntas(['f(t) = t^2', "f'(t) = 2t"])[1].cabeca // {nome: 'f', ordem: 1, variavel: 't'}
+ */
+export function lerJuntas(brutos, {variaveis = []} = {}) {
+  const declaradas = new Set(variaveis);
+  const lidas = brutos.map((bruto) => ler(bruto, declaradas));
+  for (const {letra, nome, produto} of lidas.flatMap(({suspeitas}) => suspeitas)) {
+    /* Com a letra à vista, `asen` é produto e `acos` não dá para saber. */
+    if (lidas.some(({soltas}) => soltas.has(letra)) !== produto) recusar('nomeAmbiguo', nome);
+  }
+  return lidas;
+}
+
+/**
+ * Lê uma expressão. `f(x) = ...` e `y' = ...` na frente são aceitos e tirados.
+ * @param {string} bruto @param {{variaveis?: readonly string[]}} [opcoes]
+ * @returns {No}
+ * @example lerExpressao('\\frac{\\sen 2x}{x^2}')
+ */
+export const lerExpressao = (bruto, opcoes) => lerJuntas([bruto], opcoes)[0].no;
+
+/**
+ * O nome da variável como a leitura a guarda: `\theta`, `θ` e `x_{1}` têm várias escritas.
+ * @param {string} texto @returns {string}
+ * @example nomeDeVariavel('x_{1}') // 'x_1'
+ */
+export function nomeDeVariavel(texto) {
+  const limpo = String(texto).replace(/[\s$]/g, '');
+  if (/^[A-Za-z]$/.test(limpo)) return limpo;
+  const {pecas} = separar(normalizar(limpo), new Set());
+  const [peca] = pecas;
+  return pecas.length === 1 && peca.k === 'id' ? peca.nome : recusar('variavelInvalida', limpo);
 }
 
 /** @param {No} no @returns {No[]} */
@@ -492,9 +619,14 @@ const exato = (a, b, v) => a.erro === 0 && b.erro === 0 && [a.v, b.v, v].every(N
 /** Zero que só apareceu porque o número ficou pequeno demais. */
 const sumiu = (/** @type {number} */ v, /** @type {boolean} */ deveriaSerZero) => v === 0 && !deveriaSerZero;
 
+/* Sem erro na entrada, estes valores são exatos: uma raiz por cima não estraga a régua. */
+const EM_ZERO = /** @type {Record<string, number>} */ ({sin: 0, cos: 1, tan: 0, sec: 1, asin: 0, atan: 0, sinh: 0, cosh: 1, tanh: 0, exp: 1});
+
 /** @param {string} nome @param {Valor} a @returns {Valor} */
 function avaliarFuncao(nome, a) {
   const {v, erro} = a;
+  const certo = erro !== 0 ? undefined : v === 0 ? EM_ZERO[nome] : v === 1 && (nome === 'ln' || nome === 'log') ? 0 : undefined;
+  if (certo !== undefined) return {v: certo, erro: 0, maior: Math.max(1, a.maior)};
   /* A escala natural de uma função é 1: `sen 0 = 0` precisa de uma régua. */
   const maior = Math.max(1, a.maior);
   const s = Math.sin(v);
@@ -511,8 +643,8 @@ function avaliarFuncao(nome, a) {
       const sobra = 1 - v * v;
       if (Math.abs(v) > 1 + 4 * erro + ARREDONDAMENTO) return INDEFINIDO;
       const dentro = Math.max(-1, Math.min(1, v));
-      const desvio = erro + ARREDONDAMENTO;
-      return pronto(nome === 'asin' ? Math.asin(dentro) : Math.acos(dentro), Math.min(Math.sqrt(2 * desvio), desvio / Math.sqrt(Math.max(sobra, desvio))) + ARREDONDAMENTO, maior);
+      const desvio = erro && Math.min(Math.sqrt(2 * erro), erro / Math.sqrt(Math.max(sobra, erro)));
+      return pronto(nome === 'asin' ? Math.asin(dentro) : Math.acos(dentro), desvio + ARREDONDAMENTO, maior);
     }
     case 'atan': return pronto(Math.atan(v), erro / (1 + v * v) + ARREDONDAMENTO, maior);
     case 'sinh': return pronto(Math.sinh(v), Math.cosh(v) * (erro + ARREDONDAMENTO), maior);
@@ -536,12 +668,15 @@ function avaliarPotencia(a, b, fracao) {
   const quaseZero = Math.abs(a.v) <= 4 * a.erro;
   if (a.v === 0 && a.erro === 0) return b.v > 0 ? pronto(0, 0, maior) : INDEFINIDO;
   if (quaseZero && b.v <= 0) return INDEFINIDO;
+  /* `(sen 0)²`: o zero é da conta, não de número pequeno demais. */
+  if (quaseZero && inteiro) return pronto(a.v ** b.v, (5 * a.erro) ** b.v, maior);
   let v;
   if (inteiro) v = a.v ** b.v;
   else if (a.v > 0) v = a.v ** b.v;
   /* Raiz ímpar de negativo é real no curso, embora o computador diga que não. */
   else if (fracao && fracao.q % 2 === 1) v = (fracao.p % 2 === 0 ? 1 : -1) * Math.abs(a.v) ** (fracao.p / fracao.q);
   else return quaseZero && b.v > 0 ? pronto(0, a.erro ** b.v, maior) : INDEFINIDO;
+  if (exato(a, b, v)) return {v, erro: 0, maior: Math.max(maior, Math.abs(v))};
   if (sumiu(v, false)) return ESTOURO;
   const relativo = Math.abs(b.v) * (a.erro / Math.abs(a.v)) + (inteiro ? Math.abs(b.v) * ARREDONDAMENTO : Math.abs(Math.log(Math.abs(a.v))) * (b.erro + ARREDONDAMENTO * Math.abs(b.v)));
   return pronto(v, Math.abs(v) * (relativo + ARREDONDAMENTO), maior);

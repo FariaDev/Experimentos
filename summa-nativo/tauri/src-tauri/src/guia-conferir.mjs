@@ -1,6 +1,7 @@
 // @ts-check
 /* A ferramenta `conferir_conta` do tutor: o que ele lê para usar e o que volta.
    Os textos de volta dizem só o fato conferido; como explicar é com o tutor. */
+import {ErroDeLeitura, avaliar, lerExpressao, nomeDeVariavel, variaveisDe} from './expressao.mjs';
 import {conferirDerivada, conferirIgualdade, conferirIntegral, conferirPrimitiva, conferirSolucao} from './conferir-conta.mjs';
 
 /** @typedef {import('./conferir-conta.mjs').Desfecho} Desfecho */
@@ -54,11 +55,13 @@ const FRASES = {
       qualVariavel: 'há várias letras ({trecho}); diga qual é a variável', ordem: 'só vão derivadas de primeira a quarta ordem', semValor: 'falta o valor de {trecho}', semDerivada: 'essa função não é derivada aqui',
       poucosPontos: 'a conta quase não existe nos valores testados; mande o domínio', contaInstavel: 'os números ficam grandes ou próximos demais para decidir',
       naoExiste: 'um dos lados não existe', integralNaoConverge: 'a função explode ou não existe no intervalo; a integral pode divergir', limiteComLetra: 'a integral precisa de números nos limites e uma letra só',
+      moduloAmbiguo: 'não dá para saber qual barra fecha cada módulo; use abs(...)', variavelInvalida: '"{trecho}" não é o nome de uma variável',
+      solucaoConfusa: 'não dá para separar as soluções; escreva como "x=1, y=2; x=2, y=1"',
       dominio: 'escreva o domínio como "0 < x" ou "-1 < x < 1"', faltaLimite: 'faltam os limites da integral',
     },
     avisos: {
       sinalTrocado: 'O sinal está trocado.', fatorConstante: 'A resposta é {valor} vez(es) a conta.', sobraConstante: 'A diferença é sempre {valor}.',
-      bateEmParte: 'Bate em parte dos valores, como {em}: pode faltar um módulo ou uma condição.', arredondado: 'A resposta está arredondada.',
+      bateEmParte: 'Bate em parte dos valores, como {em}: pode faltar um módulo ou uma condição.', arredondado: 'Só bate com arredondamento.',
       soParaInteiros: 'Vale para {trecho} inteiro.', recebidoNaoExiste: 'Em {em}, a resposta não existe e a conta existe.', certoNaoExiste: 'Em {em}, a resposta existe e a conta não.',
       semConstante: 'Falta a constante de integração.', primitivaNaoExiste: 'Em {em}, a função existe e a primitiva não: pode faltar um módulo.',
       naoEhSolucao: '{trecho} não satisfaz a equação.', haOutraSolucao: 'Há outra solução perto de {valor}.', faltaSolucao: 'Falta uma solução perto de {valor}.',
@@ -90,11 +93,13 @@ const FRASES = {
       qualVariavel: 'there are several letters ({trecho}); say which is the variable', ordem: 'only first to fourth derivatives', semValor: 'the value of {trecho} is missing', semDerivada: 'this function is not differentiated here',
       poucosPontos: 'the expression barely exists on the tested values; send the domain', contaInstavel: 'the numbers are too large or too close to decide',
       naoExiste: 'one side does not exist', integralNaoConverge: 'the function blows up or does not exist on the interval; the integral may diverge', limiteComLetra: 'the integral needs numeric limits and a single letter',
+      moduloAmbiguo: 'it is unclear which bar closes each absolute value; use abs(...)', variavelInvalida: '"{trecho}" is not a variable name',
+      solucaoConfusa: 'the solutions cannot be told apart; write them as "x=1, y=2; x=2, y=1"',
       dominio: 'write the domain as "0 < x" or "-1 < x < 1"', faltaLimite: 'the integral limits are missing',
     },
     avisos: {
       sinalTrocado: 'The sign is flipped.', fatorConstante: 'The answer is {valor} times the work.', sobraConstante: 'The difference is always {valor}.',
-      bateEmParte: 'It matches on some values, such as {em}: an absolute value or a condition may be missing.', arredondado: 'The answer is rounded.',
+      bateEmParte: 'It matches on some values, such as {em}: an absolute value or a condition may be missing.', arredondado: 'It matches only after rounding.',
       soParaInteiros: 'It holds for integer {trecho}.', recebidoNaoExiste: 'At {em}, the answer does not exist and the work does.', certoNaoExiste: 'At {em}, the answer exists and the work does not.',
       semConstante: 'The constant of integration is missing.', primitivaNaoExiste: 'At {em}, the function exists and the antiderivative does not: an absolute value may be missing.',
       naoEhSolucao: '{trecho} does not satisfy the equation.', haOutraSolucao: 'There is another solution near {valor}.', faltaSolucao: 'A solution near {valor} is missing.',
@@ -138,35 +143,65 @@ export function textoDaConferencia(desfecho, idioma = 'pt-BR') {
   return [f.naoBate, exemplo, ...avisos].filter(Boolean).join(' ');
 }
 
+/* A vírgula entre algarismos é decimal; as outras separam. */
+const VIRGULA = /,(?!\d)|(?<!\d),/;
+
 /** @param {string} texto @returns {Record<string, [number | null, number | null]> | null} */
 function lerDominio(texto) {
-  const n = '(-?\\d+(?:[.,]\\d+)?)';
-  const valor = (/** @type {string | undefined} */ v) => v === undefined ? null : Number(v.replace(',', '.'));
-  const limpo = texto.replace(/\s|\$/g, '').replace(/\\?(?:leq?|le)(?![a-z])|≤/g, '<').replace(/\\?(?:geq?|ge)(?![a-z])|≥/g, '>').replace(/=/g, '');
-  let m = new RegExp(`^(?:${n}<)?([A-Za-z]\\w*)(?:<${n})?$`).exec(limpo);
-  if (m && (m[1] || m[3])) return {[m[2]]: [valor(m[1]), valor(m[3])]};
-  m = new RegExp(`^([A-Za-z]\\w*)>${n}$`).exec(limpo);
-  return m ? {[m[1]]: [valor(m[2]), null]} : null;
+  /** @type {Record<string, [number | null, number | null]>} */
+  const lido = {};
+  const limpo = texto.replace(/\\?(?:leq?|le)(?![a-z])|≤|<=/g, '<').replace(/\\?(?:geq?|ge)(?![a-z])|≥|>=/g, '>');
+  for (const parte of limpo.split(/;|\s(?:e|and)\s/).flatMap((item) => item.split(VIRGULA))) {
+    const termos = parte.split(/[<>]/);
+    const sinais = new Set(parte.match(/[<>]/g));
+    if (sinais.size !== 1 || termos.length > 3) return null;
+    if (sinais.has('>')) termos.reverse();
+    try {
+      const valores = termos.map((termo) => {
+        const no = lerExpressao(termo);
+        return variaveisDe(no).length ? null : avaliar(no, {}).v;
+      });
+      const onde = valores.indexOf(null);
+      if (valores.filter((v) => v === null).length !== 1 || termos.length === 3 && onde !== 1 || valores.some((v) => v !== null && !Number.isFinite(v))) return null;
+      const nome = nomeDeVariavel(termos[onde]);
+      const [min, max] = lido[nome] || [null, null];
+      const [de, ate] = [valores[onde - 1] ?? null, valores[onde + 1] ?? null];
+      lido[nome] = [min === null || de === null ? min ?? de : Math.max(min, de), max === null || ate === null ? max ?? ate : Math.min(max, ate)];
+    } catch (erro) {
+      if (erro instanceof ErroDeLeitura) return null;
+      throw erro;
+    }
+  }
+  return lido;
 }
+
+/**
+ * "x = 2 ou x = -2" com os separadores da ferramenta. O `e` só junta quando vem algo colado
+ * depois: em `2 e - 1` ele é o número.
+ * @param {string} texto @param {boolean} sistema @returns {string}
+ */
+const semConjuncao = (texto, sistema) => texto.replace(/\\(?:text|mathrm)\{\s*(ou|e|or|and)\s*\}/g, ' $1 ')
+  .replace(/\s(?:ou|or)\s/g, ' ; ').replace(/\s(?:e|and)\s+(?=[-−]?[^\s+\-−*/^=])/g, sistema ? ', ' : '; ');
 
 /**
  * As soluções como o modelo as escreve. "x=2; y=1" é uma solução só, com duas letras: lida
  * como duas, a resposta certa de um sistema saía como errada. Em "x=2; -2", o segundo valor
- * é da mesma letra.
- * @param {string} resposta @returns {Array<string | Record<string, string>>}
+ * é da mesma letra, e em "x=3, x=2" também são duas. O que não dá para separar vira `null`.
+ * @param {string} resposta @returns {Array<string | Record<string, string>> | null}
  * @example lerSolucoes('x=2; y=1') // [{x: '2', y: '1'}]
  */
 function lerSolucoes(resposta) {
-  const partes = resposta.split(';').map((parte) => parte.trim()).filter(Boolean);
-  if (!resposta.includes('=')) return partes;
-  const lidas = partes.map((parte) => parte.split(/,(?=\s*[A-Za-z]\w*\s*=)/).map((par) => {
+  const lidas = resposta.split(';').map((parte) => parte.split(VIRGULA).map((par) => par.trim()).filter(Boolean).map((par) => {
     const [nome, ...valor] = par.split('=');
-    return valor.length ? [nome.trim(), valor.join('=').trim()] : ['', nome.trim()];
-  }));
-  const nomes = lidas.flat().map(([nome]) => nome).filter(Boolean);
-  const letras = new Set(nomes);
-  if (lidas.every((uma) => uma.length === 1 && uma[0][0]) && letras.size === nomes.length) return [Object.fromEntries(lidas.flat())];
-  return lidas.map((uma) => Object.fromEntries(uma.map(([nome, valor]) => [nome || (letras.size === 1 ? nomes[0] : ''), valor])));
+    return valor.length ? [nomeDeVariavel(nome), valor.join('=').trim()] : ['', par];
+  })).filter((uma) => uma.length);
+  const nomes = lidas.flat().map(([nome]) => nome);
+  const letras = new Set(nomes.filter(Boolean));
+  if (!letras.size) return lidas.flat().map(([, valor]) => valor);
+  if (letras.size === 1) return lidas.flat().map(([, valor]) => ({[[...letras][0]]: valor}));
+  if (nomes.includes('')) return null;
+  if (letras.size === nomes.length) return [Object.fromEntries(lidas.flat())];
+  return lidas.every((uma) => uma.length === letras.size && new Set(uma.map(([nome]) => nome)).size === uma.length) ? lidas.map((uma) => Object.fromEntries(uma)) : null;
 }
 
 /**
@@ -180,7 +215,7 @@ export function conferirConta(pedido) {
   const campo = (/** @type {'tipo' | 'conta' | 'resposta' | 'variavel' | 'de' | 'ate' | 'dominio'} */ nome) => String(pedido?.[nome] ?? '').trim();
   const [tipo, conta, resposta, variavel, de, ate, dominio] = [campo('tipo'), campo('conta'), campo('resposta'), campo('variavel'), campo('de'), campo('ate'), campo('dominio')];
   /** @returns {Desfecho} */
-  const naoDeu = (/** @type {string} */ motivo) => ({resultado: 'nao_deu', motivo, avisos: []});
+  const naoDeu = (/** @type {string} */ motivo, trecho = '') => ({resultado: 'nao_deu', motivo, ...(trecho ? {trecho} : {}), avisos: []});
   const lido = dominio ? lerDominio(dominio) : undefined;
   if (lido === null) return naoDeu('dominio');
   const opcoes = {...(variavel ? {variavel} : {}), ...(lido ? {dominio: lido} : {})};
@@ -191,7 +226,13 @@ export function conferirConta(pedido) {
     case 'integral': return de && ate ? conferirIntegral(conta, de, ate, resposta, opcoes) : naoDeu('faltaLimite');
     case 'solucao': {
       const equacoes = conta.split(';').map((parte) => parte.trim()).filter(Boolean);
-      return conferirSolucao(equacoes, lerSolucoes(resposta), opcoes);
+      try {
+        const solucoes = lerSolucoes(semConjuncao(resposta, equacoes.length > 1));
+        return solucoes ? conferirSolucao(equacoes, solucoes, opcoes) : naoDeu('solucaoConfusa');
+      } catch (erro) {
+        if (erro instanceof ErroDeLeitura) return naoDeu(erro.codigo, erro.trecho);
+        throw erro;
+      }
     }
     default: return naoDeu('semSuporte');
   }
@@ -208,8 +249,7 @@ function respostaDaOpcao(rotulo, {tipo, conta}) {
   const limpo = String(rotulo ?? '').replace(/\$|\\[()[\]]|\\[,;!]/g, ' ').trim().replace(/\.$/, '');
   if (tipo !== 'solucao') return limpo;
   const sistema = String(conta ?? '').includes(';');
-  const partes = limpo.replace(/^S\s*=\s*/, '').replace(/\\[{}]/g, ' ').replace(/^\s*\{(.*)\}\s*$/, '$1')
-    .replace(/\\(?:text|mathrm)\{\s*(ou|e|or|and)\s*\}/g, ' $1 ').replace(/\s(?:ou|e|or|and)\s/g, sistema ? ', ' : ';');
+  const partes = semConjuncao(limpo.replace(/^S\s*=\s*/, '').replace(/\\[{}]/g, ' ').replace(/^\s*\{(.*)\}\s*$/, '$1'), sistema);
   if (sistema) return partes.trim();
   /* Em "{-2,2}", a vírgula colada pode ser decimal: sem certeza, não se recusa o cartão. */
   if (/^S?\s*=?\s*\\?\{[^{}]*\d,[-+\d][^{}]*\}$/.test(limpo) && !/;|,\s/.test(limpo)) return '';

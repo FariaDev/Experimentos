@@ -8,12 +8,13 @@
      resposta é "não deu para checar", nunca "bate" por falta de prova.
    Os valores são sempre os mesmos: a mesma conta tem sempre a mesma resposta. */
 import {
-  ErroDeLeitura, ESTOURO, INDEFINIDO, avaliar, derivar, lerExpressao, numerosDe, substituir, variaveisDe,
+  ErroDeLeitura, ESTOURO, INDEFINIDO, avaliar, derivar, lerJuntas, nomeDeVariavel, numerosDe, substituir, variaveisDe,
 } from './expressao.mjs';
 import nucleo from './contaconferida.core.mjs';
 
 /** @typedef {import('./expressao.mjs').No} No */
 /** @typedef {import('./expressao.mjs').Valor} Valor */
+/** @typedef {import('./expressao.mjs').Cabeca} Cabeca */
 /** @typedef {Record<string, number>} Ponto */
 /**
  * @typedef {{codigo: string, em?: Ponto, valor?: number, trecho?: string}} Aviso
@@ -34,7 +35,7 @@ function decidir({diferente, temLetra, iguais, duvidas}) {
 }
 /* Valores que a pessoa refaz de cabeça vêm primeiro: são os do contraexemplo. */
 const REDONDOS = [2, 3, 1, -1, 0, -2, 4, 0.5, -3, 5, -0.5];
-const INTEIROS = [1, 2, 3, 4, 5, 6, 7, 0, 8, 9, 10, 11, 12];
+const INTEIROS = [1, 2, 3, 4, 5, 6, 7, 0, 8, 9, 10, 11, 12, -1, -2, -3, -5, -13, 25, 100];
 
 /** @param {string} motivo @param {string} [trecho] @returns {Desfecho} */
 const naoDeu = (motivo, trecho) => ({resultado: 'nao_deu', motivo, ...(trecho ? {trecho} : {}), avisos: []});
@@ -64,6 +65,15 @@ function pontos(nomes, {dominio = {}}, inteiras, alcance, contas) {
     const [min, max] = dominio[nome] || [null, null];
     return (min === null || v > min) && (max === null || v < max);
   };
+  /* `n > 50` deixa quase todos os inteiros de fora: entram os vizinhos do limite. */
+  const inteirosDe = Object.fromEntries(nomes.filter((nome) => inteiras.has(nome)).map((nome) => {
+    const [min, max] = dominio[nome] || [null, null];
+    const passos = INTEIROS.slice(0, 7);
+    const vizinhos = [...(min === null ? [] : passos.map((k) => Math.floor(min) + k)), ...(max === null ? [] : passos.map((k) => Math.ceil(max) - k))];
+    const cabem = [...new Set([...INTEIROS, ...vizinhos])].filter((v) => cabe(nome, v));
+    return [nome, cabem.length ? cabem : INTEIROS];
+  }));
+  const inteiro = (/** @type {string} */ nome) => inteirosDe[nome][Math.floor(acaso() * inteirosDe[nome].length)];
   const espalhado = (/** @type {string} */ nome, /** @type {number} */ escala) => {
     const [min, max] = dominio[nome] || [null, null];
     if (min !== null && max !== null) return min + (max - min) * (0.001 + 0.998 * acaso());
@@ -82,26 +92,30 @@ function pontos(nomes, {dominio = {}}, inteiras, alcance, contas) {
   for (const escala of [1, 1, 1, 5, 5, 5, 5, 20, 20, alcance, alcance]) {
     for (let k = 0; k < 6; k += 1) {
       lista.push(Object.fromEntries(nomes.map((nome) => [nome, inteiras.has(nome)
-        ? INTEIROS[Math.floor(acaso() * INTEIROS.length)] : espalhado(nome, escala)])));
+        ? inteiro(nome) : espalhado(nome, escala)])));
     }
   }
   const escritos = [...new Set(contas.flatMap(numerosDe).map(({v}) => v))].sort((a, b) => a - b).slice(0, 24);
   const marcos = escritos.flatMap((v, i) => [v * 1.03, -v * 1.03, v * 0.97, ...(i ? [(v + escritos[i - 1]) / 2] : [])]);
-  for (const nome of nomes.filter((item) => !inteiras.has(item))) {
-    for (const marco of marcos) {
-      const ponto = Object.fromEntries(nomes.map((item) => [item, inteiras.has(item) ? INTEIROS[Math.floor(acaso() * INTEIROS.length)] : espalhado(item, 5)]));
+  const marcosInteiros = [...new Set(escritos.flatMap((v) => [Math.floor(v) + 1, Math.ceil(v) - 1, -Math.floor(v) - 1]))];
+  for (const nome of nomes) {
+    for (const marco of inteiras.has(nome) ? marcosInteiros : marcos) {
+      const ponto = Object.fromEntries(nomes.map((item) => [item, inteiras.has(item) ? inteiro(item) : espalhado(item, 5)]));
       lista.push({...ponto, [nome]: marco});
     }
   }
-  return lista.filter((ponto) => nomes.every((nome) => cabe(nome, ponto[nome])));
+  const cabem = lista.filter((ponto) => nomes.every((nome) => cabe(nome, ponto[nome])));
+  /* Só com inteiros os valores se repetem, e o mesmo ponto dez vezes não são dez provas. */
+  return nomes.every((nome) => inteiras.has(nome)) ? [...new Map(cabem.map((ponto) => [JSON.stringify(ponto), ponto])).values()] : cabem;
 }
 
-/** @param {Valor} a @param {Valor} b @returns {'igual' | 'difere' | 'nada'} */
+/** `quase`: a diferença passa do erro da conta, mas é pequena demais para apontar. @param {Valor} a @param {Valor} b @returns {'igual' | 'difere' | 'quase' | 'nada'} */
 function comparar(a, b) {
   const distancia = Math.abs(a.v - b.v);
   const tamanho = Math.max(Math.abs(a.v), Math.abs(b.v));
   const limite = 1000 * (a.erro + b.erro);
-  if (distancia > limite) return distancia > 1e-9 * tamanho ? 'difere' : 'nada';
+  if (distancia > limite && distancia > 1e-9 * tamanho) return 'difere';
+  if (distancia > limite / 50) return 'quase';
   /* Erro grande demais perto do valor: o ponto não distingue nada. */
   const regua = Math.max(tamanho, Math.min(1, a.maior, b.maior || a.maior));
   return limite <= 1e-7 * regua || distancia === 0 && limite === 0 ? 'igual' : 'nada';
@@ -132,7 +146,7 @@ function difereEmVolta(certo, recebido, ponto, inteiras) {
 function varrer(certo, recebido, {opcoes, inteiras, onde}) {
   const nomes = [...new Set([...variaveisDe(certo), ...variaveisDe(recebido), ...(onde ? variaveisDe(onde) : [])])].sort();
   const soma = {nomes, iguais: 0, igualEm: /** @type {Ponto | null} */ (null), diferente: /** @type {{em: Ponto, a: Valor, b: Valor} | null} */ (null),
-    soCerto: /** @type {Ponto | null} */ (null), soRecebido: /** @type {Ponto | null} */ (null), duvidas: 0,
+    soCerto: /** @type {Ponto | null} */ (null), soRecebido: /** @type {Ponto | null} */ (null), duvidas: 0, quase: 0, juntos: 0,
     razoes: /** @type {number[]} */ ([]), sobras: /** @type {number[]} */ ([])};
   for (const alcance of [100, 10000]) {
     for (const ponto of pontos(nomes, opcoes, inteiras, alcance, [certo, recebido])) {
@@ -145,7 +159,9 @@ function varrer(certo, recebido, {opcoes, inteiras, onde}) {
         if (a !== b && b === INDEFINIDO) soma.soCerto ||= ponto;
         continue;
       }
+      soma.juntos += 1;
       const veredito = comparar(a, b);
+      if (veredito === 'quase') soma.quase += 1;
       if (veredito === 'igual') { soma.iguais += 1; soma.igualEm ||= ponto; }
       else if (veredito === 'difere' && difereEmVolta(certo, recebido, ponto, inteiras)) soma.diferente ||= {em: ponto, a, b};
       else soma.duvidas += 1;
@@ -165,35 +181,46 @@ function constanteDe(valores) {
   return perto >= valores.length - 1 ? Number(meio.toPrecision(10)) : null;
 }
 
-/** Bate se os decimais escritos (0,33) forem arredondamento? @param {No} certo @param {No} recebido @param {Opcoes} opcoes @param {ReadonlySet<string>} inteiras @param {No} [onde] */
-function bateArredondado(certo, recebido, opcoes, inteiras, onde) {
-  const chave = (/** @type {{v: number}} */ d) => String(d.v);
-  const doCerto = new Set(numerosDe(certo).map(chave));
-  const doRecebido = new Set(numerosDe(recebido).map(chave));
-  /* Decimal que aparece dos dois lados é dado do problema (g = 9,81), não arredondamento. */
-  const folga = (/** @type {{v: number, casas: number}} */ d) => d.casas >= 2 && doCerto.has(chave(d)) !== doRecebido.has(chave(d)) ? 0.5 * 10 ** -d.casas : 0;
-  if (![...numerosDe(certo), ...numerosDe(recebido)].some((d) => folga(d) > 0)) return false;
-  const nomes = [...new Set([...variaveisDe(certo), ...variaveisDe(recebido)])].sort();
-  let iguais = 0;
-  for (const ponto of pontos(nomes, opcoes, inteiras, 100, [certo, recebido])) {
-    if (onde && !existe(avaliar(onde, ponto))) continue;
-    const a = avaliar(certo, ponto, folga);
-    const b = avaliar(recebido, ponto, folga);
-    if (!existe(a) || !existe(b)) continue;
-    const distancia = Math.abs(a.v - b.v);
-    if (distancia > 1.02 * (a.erro + b.erro) || distancia > 0.02 * Math.max(Math.abs(a.v), Math.abs(b.v))) return false;
-    iguais += 1;
+/**
+ * Bate se os decimais escritos (0,33) forem arredondamento? A folga vale para um lado de
+ * cada vez: nos dois juntos, `0,50` e `0,51` se encontrariam no meio.
+ * @param {No} certo @param {No} recebido @param {Opcoes} opcoes @param {ReadonlySet<string>} inteiras
+ * @param {{onde?: No, soltos?: No[], dados?: No[]}} como `soltos`: os únicos que podem estar arredondados, fora os que também são `dados`
+ */
+function bateArredondado(certo, recebido, opcoes, inteiras, {onde, soltos, dados}) {
+  return soltos ? bateComFolga(soltos, dados || []) : bateComFolga([recebido], [certo]) || bateComFolga([certo], [recebido]);
+
+  /** @param {No[]} arredondados @param {No[]} exatos */
+  function bateComFolga(arredondados, exatos) {
+    const chaves = (/** @type {No[]} */ nos) => new Set(nos.flatMap(numerosDe).filter(({casas}) => casas >= 2).map(({v}) => v));
+    /* Decimal que aparece dos dois lados é dado do problema (g = 9,81), não arredondamento. */
+    const dado = chaves(exatos);
+    const livres = chaves(arredondados);
+    for (const v of dado) livres.delete(v);
+    if (!livres.size) return false;
+    const folga = (/** @type {{v: number, casas: number}} */ d) => d.casas >= 2 && livres.has(d.v) ? 0.5 * 10 ** -d.casas : 0;
+    const nomes = [...new Set([...variaveisDe(certo), ...variaveisDe(recebido)])].sort();
+    let iguais = 0;
+    for (const ponto of pontos(nomes, opcoes, inteiras, 100, [certo, recebido])) {
+      if (onde && !existe(avaliar(onde, ponto))) continue;
+      const a = avaliar(certo, ponto, folga);
+      const b = avaliar(recebido, ponto, folga);
+      if (!existe(a) || !existe(b)) continue;
+      const distancia = Math.abs(a.v - b.v);
+      if (distancia > 1.02 * (a.erro + b.erro) || distancia > 0.02 * Math.max(Math.abs(a.v), Math.abs(b.v))) return false;
+      iguais += 1;
+    }
+    return decidir({diferente: false, temLetra: nomes.length > 0, iguais, duvidas: 0}) === 'bate';
   }
-  return decidir({diferente: false, temLetra: nomes.length > 0, iguais, duvidas: 0}) === 'bate';
 }
 
 /**
  * Compara a conta certa com a recebida e monta o desfecho.
  * @param {No} certo @param {No} recebido @param {Opcoes} opcoes
- * @param {{onde?: No, dominios?: boolean, fator?: boolean}} [como]
+ * @param {{onde?: No, dominios?: boolean, fator?: boolean, soltos?: No[], dados?: No[]}} [como]
  * @returns {Desfecho}
  */
-function confrontar(certo, recebido, opcoes, {onde, dominios = true, fator = true} = {}) {
+function confrontar(certo, recebido, opcoes, {onde, dominios = true, fator = true, soltos, dados} = {}) {
   const declaradas = new Set(opcoes.inteiras || []);
   let inteiras = declaradas;
   let soma = varrer(certo, recebido, {opcoes, inteiras, onde});
@@ -203,17 +230,27 @@ function confrontar(certo, recebido, opcoes, {onde, dominios = true, fator = tru
   const comCaraDeInteiro = soma.nomes.filter((nome) => /^[nkm]$/.test(nome) && !declaradas.has(nome));
   if (comCaraDeInteiro.length && (soma.diferente || soma.soCerto || soma.soRecebido || soma.iguais < PONTOS_MINIMOS)) {
     const comInteiros = new Set([...declaradas, ...comCaraDeInteiro]);
-    const outra = varrer(certo, recebido, {opcoes, inteiras: comInteiros, onde});
-    const limpa = !outra.diferente && !outra.soCerto && !outra.soRecebido && outra.iguais >= PONTOS_MINIMOS;
-    if (limpa) avisos.push({codigo: 'soParaInteiros', trecho: comCaraDeInteiro.join(', ')});
+    let outra = varrer(certo, recebido, {opcoes, inteiras: comInteiros, onde});
+    const limpa = () => !outra.diferente && !outra.quase && !outra.soCerto && !outra.soRecebido && outra.iguais >= PONTOS_MINIMOS;
+    let trecho = comCaraDeInteiro.join(', ');
+    if (!limpa() && !outra.diferente) {
+      /* `(n+1)! = (n+1)n!` só falha em n = −1, onde n! não existe. `|n| = n` não entra aqui: lá os valores diferem. */
+      const dominio = Object.fromEntries(comCaraDeInteiro.map((nome) => {
+        const [min, max] = opcoes.dominio?.[nome] || [null, null];
+        return [nome, /** @type {[number, number | null]} */ ([Math.max(min ?? -0.5, -0.5), max])];
+      }));
+      outra = varrer(certo, recebido, {opcoes: {...opcoes, dominio: {...opcoes.dominio, ...dominio}}, inteiras: comInteiros, onde});
+      trecho = comCaraDeInteiro.map((nome) => `${nome} ≥ 0`).join(', ');
+    }
+    if (limpa()) avisos.push({codigo: 'soParaInteiros', trecho});
     /* `(-1)^n` não existe fora dos inteiros: é neles que a diferença aparece. */
-    if (limpa || outra.diferente && !soma.diferente) {
+    if (limpa() || outra.diferente && !soma.diferente) {
       soma = outra;
       inteiras = comInteiros;
     }
   }
   const temLetra = soma.nomes.length > 0;
-  if (soma.diferente && bateArredondado(certo, recebido, opcoes, inteiras, onde)) {
+  if ((soma.diferente || soma.quase) && bateArredondado(certo, recebido, opcoes, inteiras, {onde, soltos, dados})) {
     return {resultado: 'bate', avisos: [...avisos, {codigo: 'arredondado'}]};
   }
   const decisao = decidir({diferente: soma.diferente !== null, temLetra, iguais: soma.iguais, duvidas: soma.duvidas});
@@ -222,11 +259,12 @@ function confrontar(certo, recebido, opcoes, {onde, dominios = true, fator = tru
     const razao = fator ? constanteDe(soma.razoes) : null;
     const sobra = constanteDe(soma.sobras);
     if (razao === -1) avisos.push({codigo: 'sinalTrocado'});
-    else if (razao !== null && razao !== 0) avisos.push({codigo: 'fatorConstante', valor: razao});
+    else if (razao !== null && razao !== 0 && razao !== 1) avisos.push({codigo: 'fatorConstante', valor: razao});
     else if (sobra !== null && sobra !== 0 && temLetra) avisos.push({codigo: 'sobraConstante', valor: sobra});
     if (soma.iguais >= PONTOS_MINIMOS && soma.igualEm) avisos.push({codigo: 'bateEmParte', em: soma.igualEm});
     return {resultado: 'nao_bate', exemplo: {em, certo: a.v, recebido: b.v}, avisos};
   }
+  if (decisao === 'bate' && soma.quase) return naoDeu('contaInstavel');
   if (decisao !== 'bate') {
     /* Existe um lado e nunca o outro: não é falta de ponto, é conta sem sentido. */
     if (!temLetra && !soma.iguais && (soma.soCerto || soma.soRecebido)) return naoDeu('naoExiste');
@@ -246,9 +284,11 @@ function semEstourar(conferir) {
   }
 }
 
-/** @param {No[]} nos @param {string | undefined} pedida @returns {string} */
-function variavelDaConta(nos, pedida) {
-  if (pedida) return pedida;
+/** @param {No[]} nos @param {string | undefined} pedida @param {(Cabeca | null)[]} [cabecas] `dy/dt` e `f(t)` já dizem a letra @returns {string} */
+function variavelDaConta(nos, pedida, cabecas = []) {
+  const ditas = [...new Set([pedida ? nomeDeVariavel(pedida) : '', ...cabecas.map((cabeca) => cabeca?.variavel || '')].filter(Boolean))];
+  if (ditas.length > 1) throw new ErroDeLeitura('qualVariavel', ditas.join(', '));
+  if (ditas.length) return ditas[0];
   const nomes = [...new Set(nos.flatMap(variaveisDe))];
   if (nomes.length === 1) return nomes[0];
   const usual = ['x', 't', 'theta'].find((nome) => nomes.includes(nome));
@@ -263,7 +303,13 @@ function variavelDaConta(nos, pedida) {
  * @example conferirIgualdade('\\sen(2x)', '2\\sen x\\cos x').resultado // 'bate'
  */
 export function conferirIgualdade(certo, recebido, opcoes = {}) {
-  return semEstourar(() => confrontar(lerExpressao(certo, opcoes), lerExpressao(recebido, opcoes), opcoes));
+  return semEstourar(() => {
+    const [a, b] = lerJuntas([certo, recebido], opcoes);
+    /* `y = x²` e `z = x²`, ou `f(x)` e `f'(x)`, não são a mesma coisa. */
+    if (a.cabeca && b.cabeca && (a.cabeca.nome !== b.cabeca.nome || a.cabeca.ordem !== b.cabeca.ordem
+      || a.cabeca.variavel && b.cabeca.variavel && a.cabeca.variavel !== b.cabeca.variavel)) return naoDeu('igualdadeDentro');
+    return confrontar(a.no, b.no, opcoes);
+  });
 }
 
 /**
@@ -274,11 +320,11 @@ export function conferirIgualdade(certo, recebido, opcoes = {}) {
  */
 export function conferirDerivada(funcao, derivada, opcoes = {}) {
   return semEstourar(() => {
-    const f = lerExpressao(funcao, opcoes);
-    const proposta = lerExpressao(derivada, opcoes);
-    const ordem = opcoes.ordem ?? 1;
+    const [{no: f, cabeca: antes}, {no: proposta, cabeca: depois}] = lerJuntas([funcao, derivada], opcoes);
+    /* `f''(x) = …` pede a segunda derivada de `f(x) = …`, e a primeira de `f'(x) = …`. */
+    const ordem = opcoes.ordem ?? (depois?.ordem ? depois.ordem - (antes?.ordem || 0) : 1);
     if (!Number.isInteger(ordem) || ordem < 1 || ordem > 4) return naoDeu('ordem');
-    const x = variavelDaConta([f, proposta], opcoes.variavel);
+    const x = variavelDaConta([f, proposta], opcoes.variavel, [antes, depois]);
     let certa = f;
     for (let k = 0; k < ordem; k += 1) certa = derivar(certa, x);
     /* A fórmula 1/x existe em x < 0, mas ali ln x não existe: esses pontos não contam. */
@@ -294,16 +340,19 @@ export function conferirDerivada(funcao, derivada, opcoes = {}) {
  */
 export function conferirPrimitiva(integrando, primitiva, opcoes = {}) {
   return semEstourar(() => {
-    const f = lerExpressao(integrando, opcoes);
-    const F = lerExpressao(primitiva, opcoes);
-    const x = variavelDaConta([f], opcoes.variavel);
+    const [{no: f, cabeca: antes}, {no: F, cabeca: depois}] = lerJuntas([integrando, primitiva], opcoes);
+    const x = variavelDaConta([f], opcoes.variavel, [antes, depois]);
     const desfecho = confrontar(f, derivar(F, x), opcoes, {dominios: false});
     if (desfecho.resultado !== 'bate') return desfecho;
+    const constantes = variaveisDe(F).filter((nome) => !variaveisDe(f).includes(nome) && nome !== x && /^[CcKk](_\w+)?$/.test(nome));
+    /* Um valor qualquer para a constante: em `ln|Cx|`, C = 0 não é defeito da primitiva. */
+    const comValor = constantes.reduce((no, nome) => substituir(no, nome, {t: 'n', v: 1.37, casas: 0}), F);
+    const {soCerto: falta, juntos} = varrer(f, comValor, {opcoes, inteiras: new Set(opcoes.inteiras || [])});
+    /* Derivar apaga `1/0` e `√−1`: a derivada existe e a primitiva, em lugar nenhum. */
+    if (!juntos) return naoDeu('naoExiste');
     /* ∫1/x = ln x perde os negativos: é o módulo que falta. */
-    const falta = varrer(f, F, {opcoes, inteiras: new Set(opcoes.inteiras || [])}).soCerto;
     if (falta) desfecho.avisos.push({codigo: 'primitivaNaoExiste', em: falta});
-    const novas = variaveisDe(F).filter((nome) => !variaveisDe(f).includes(nome) && nome !== x);
-    if (!novas.some((nome) => /^[CcKk](_\w+)?$/.test(nome))) desfecho.avisos.push({codigo: 'semConstante'});
+    if (!constantes.length) desfecho.avisos.push({codigo: 'semConstante'});
     return desfecho;
   });
 }
@@ -342,7 +391,7 @@ function integrar(f, a, b) {
     const erro = trechos.reduce((s, t) => s + t.erro, 0);
     const tamanho = trechos.reduce((s, t) => s + t.tamanho, 0);
     if (![valor, erro, tamanho].every(Number.isFinite)) return null;
-    if (erro <= 1e-10 * Math.max(tamanho, 1e-30)) return {valor, erro: erro + 1e-13 * tamanho};
+    if (erro <= 1e-10 * tamanho) return {valor, erro: erro + 1e-13 * tamanho, tamanho};
     trechos.sort((m, n) => n.erro - m.erro);
     const pior = /** @type {{a: number, b: number}} */ (trechos.shift());
     const corte = pior.a + 0.4783 * (pior.b - pior.a);
@@ -360,24 +409,28 @@ function integrar(f, a, b) {
  */
 export function conferirIntegral(integrando, de, ate, valor, opcoes = {}) {
   return semEstourar(() => {
-    const f = lerExpressao(integrando, opcoes);
-    const nos = [de, ate, valor].map((texto) => lerExpressao(texto, opcoes));
+    const [{no: f, cabeca}, ...resto] = lerJuntas([integrando, de, ate, valor], opcoes);
+    const nos = resto.map(({no}) => no);
     const letra = nos.flatMap(variaveisDe)[0];
     if (letra) return naoDeu('limiteComLetra', letra);
-    const x = variavelDaConta([f], opcoes.variavel);
+    const x = variavelDaConta([f], opcoes.variavel, [cabeca]);
     const outra = variaveisDe(f).find((nome) => nome !== x);
     if (outra) return naoDeu('limiteComLetra', outra);
     const [a, b, proposto] = nos.map((no) => avaliar(no, {}));
     if (![a, b, proposto].every(existe)) return naoDeu('naoExiste');
     let furou = false;
     const y = (/** @type {number} */ em) => { const v = avaliar(f, {[x]: em}); if (!existe(v)) furou = true; return existe(v) ? v.v : NaN; };
-    const conta = a.v === b.v ? {valor: 0, erro: 0} : integrar(y, a.v, b.v);
+    /* Limites iguais dão zero, mas só se a função existir ali. */
+    const conta = a.v === b.v ? {valor: 0 * y(a.v), erro: 0, tamanho: 0} : integrar(y, a.v, b.v);
     if (furou || !conta) return naoDeu('integralNaoConverge');
     const distancia = Math.abs(conta.valor - proposto.v);
     const tamanho = Math.max(Math.abs(conta.valor), Math.abs(proposto.v));
-    if (distancia <= 1e-8 * Math.max(tamanho, 1e-3) + 10 * conta.erro) return {resultado: 'bate', avisos: []};
+    /* Perto de zero, quem dá a escala é a própria conta: um piso fixo engoliria G = 6,67·10⁻¹¹. */
+    const zero = Math.abs(proposto.v) <= 10 * proposto.erro;
+    if (distancia <= 1e-8 * tamanho || zero && distancia <= 10 * (conta.erro + proposto.erro)) return {resultado: 'bate', avisos: []};
     const comFolga = avaliar(nos[2], {}, (d) => d.casas >= 2 ? 0.5 * 10 ** -d.casas : 0);
     if (distancia <= 1.02 * comFolga.erro && distancia <= 0.02 * tamanho) return {resultado: 'bate', avisos: [{codigo: 'arredondado'}]};
+    if (distancia <= Math.max(1e-8 * conta.tamanho, 10 * conta.erro)) return naoDeu('contaInstavel');
     const avisos = Math.abs(conta.valor + proposto.v) <= 1e-8 * tamanho ? [{codigo: 'sinalTrocado'}] : [];
     return {resultado: 'nao_bate', exemplo: {em: {}, certo: Number(conta.valor.toPrecision(10)), recebido: proposto.v}, avisos};
   });
@@ -385,11 +438,11 @@ export function conferirIntegral(integrando, de, ate, valor, opcoes = {}) {
 
 /* ---- solução de equação ---- */
 
-/** @param {string} equacao @param {Opcoes} opcoes */
-function lados(equacao, opcoes) {
+/** @param {string} equacao @returns {string[]} */
+function lados(equacao) {
   const partes = String(equacao ?? '').split('=');
   if (partes.length !== 2) throw new ErroDeLeitura('faltaIgual', equacao);
-  return /** @type {[No, No]} */ (partes.map((parte) => lerExpressao(parte, opcoes)));
+  return partes;
 }
 
 /** Procura raízes que ninguém citou, por troca de sinal. @param {No} diferenca @param {string} x @param {number[]} citadas @param {Opcoes} opcoes */
@@ -405,14 +458,15 @@ function outrasRaizes(diferenca, x, citadas, {dominio = {}}) {
     let ye = y(e);
     const yd = y(d);
     if (!(ye * yd < 0)) continue;
+    const menor = Math.min(Math.abs(ye), Math.abs(yd));
     for (let k = 0; k < 60; k += 1) {
       const m = (e + d) / 2;
       const ym = y(m);
       if (ye * ym <= 0) d = m; else { e = m; ye = ym; }
     }
     const raiz = (e + d) / 2;
-    /* Troca de sinal num polo (1/x) não é raiz: ali o valor explode. */
-    if (!(Math.abs(y(raiz)) < 1e-6 * (1 + Math.abs(yd)))) continue;
+    /* Troca de sinal num polo (1/x) ou num salto (x/|x|) não é raiz: ali o valor não some. */
+    if (!(Math.abs(y(raiz)) < 1e-4 * menor)) continue;
     if (citadas.every((v) => Math.abs(v - raiz) > 1e-5 * (1 + Math.abs(v)))) achadas.push(Number(raiz.toPrecision(8)));
   }
   return achadas;
@@ -428,31 +482,44 @@ function outrasRaizes(diferenca, x, citadas, {dominio = {}}) {
  */
 export function conferirSolucao(equacoes, solucoes, opcoes = {}) {
   return semEstourar(() => {
-    const pares = (Array.isArray(equacoes) ? equacoes : [equacoes]).map((equacao) => lados(equacao, opcoes));
-    if (!pares.length || !solucoes.length) return naoDeu('vazia');
-    const x = solucoes.some((s) => typeof s === 'string') ? variavelDaConta(pares.flat(), opcoes.variavel) : '';
+    const equacoesLidas = (Array.isArray(equacoes) ? equacoes : [equacoes]).map(lados);
+    if (!equacoesLidas.length || !solucoes.length) return naoDeu('vazia');
+    const valoresEscritos = solucoes.map((s) => typeof s === 'string' ? [/** @type {[string, string]} */ (['', s])] : Object.entries(s));
+    /* Tudo numa leitura só: `acos x` na equação e `a` na solução tornam o nome ambíguo. */
+    const nos = lerJuntas([...equacoesLidas.flat(), ...valoresEscritos.flat().map(([, texto]) => texto)], opcoes).map(({no}) => no);
+    const pares = equacoesLidas.map(() => /** @type {[No, No]} */ (nos.splice(0, 2)));
+    const letras = new Set(pares.flat().flatMap(variaveisDe));
+    const solta = solucoes.some((s) => typeof s === 'string');
+    /* "2; 1" num sistema não diz qual é o x. */
+    if (solta && pares.length > 1 && letras.size > 1 && !opcoes.variavel) return naoDeu('solucaoConfusa');
+    const daConta = solta ? variavelDaConta(pares.flat(), opcoes.variavel) : '';
+    const atribuidas = valoresEscritos.map((uma) => uma.map(([nome, texto]) => ({nome: nome ? nomeDeVariavel(nome) : daConta, texto, no: /** @type {No} */ (nos.shift())})));
+    if (atribuidas.some((uma) => new Set(uma.map(({nome}) => nome)).size < uma.length)) return naoDeu('solucaoConfusa');
     /** @type {Aviso[]} */
     const avisos = [];
+    /** @type {{nome: string, v: number}[]} */
     const citadas = [];
-    for (const solucao of solucoes) {
-      const valores = Object.entries(typeof solucao === 'string' ? {[x]: solucao} : solucao)
-        .map(([nome, texto]) => /** @type {[string, No]} */ ([nome, lerExpressao(texto, opcoes)]));
+    for (const valores of atribuidas) {
+      /* O valor pode citar outra letra (`x = -b/a`): troca-se a letra antes de comparar. */
+      const trocar = (/** @type {No} */ no) => valores.reduce((atual, {nome, no: valor}) => substituir(atual, nome, valor), no);
+      const qual = valores.map(({nome, texto}) => `${nome} = ${texto}`).join(', ');
+      const citam = valores.flatMap(({nome, no}) => [nome, ...variaveisDe(no)]);
       for (const [esquerda, direita] of pares) {
-        /* O valor pode citar outra letra (`x = -b/a`): troca-se a letra antes de comparar. */
-        const trocar = (/** @type {No} */ no) => valores.reduce((atual, [nome, valor]) => substituir(atual, nome, valor), no);
-        const [e, d] = [trocar(esquerda), trocar(direita)];
-        const desfecho = confrontar(e, d, opcoes, {dominios: false, fator: false});
-        const qual = valores.map(([nome]) => `${nome} = ${typeof solucao === 'string' ? solucao : solucao[nome]}`).join(', ');
+        const desfecho = confrontar(trocar(esquerda), trocar(direita), opcoes, {dominios: false, fator: false, soltos: valores.map(({no}) => no), dados: pares.flat()});
         if (desfecho.resultado === 'nao_deu') return {...desfecho, trecho: desfecho.trecho || qual};
-        if (desfecho.resultado === 'nao_bate') return {...desfecho, avisos: [{codigo: 'naoEhSolucao', trecho: qual}]};
+        if (desfecho.resultado === 'nao_bate') {
+          /* `x = 2` num sistema em x e y pode estar certo e só incompleto. */
+          const falta = pares.length > 1 && [...letras].find((letra) => !citam.includes(letra));
+          return falta ? naoDeu('semValor', falta) : {...desfecho, avisos: [{codigo: 'naoEhSolucao', trecho: qual}]};
+        }
         avisos.push(...desfecho.avisos);
       }
-      if (typeof solucao === 'string' && !variaveisDe(valores[0][1]).length) citadas.push(avaliar(valores[0][1], {}).v);
+      if (valores.length === 1 && !variaveisDe(valores[0].no).length) citadas.push({nome: valores[0].nome, v: avaliar(valores[0].no, {}).v});
     }
     const [par] = pares;
-    const umaLetra = new Set(par.flatMap(variaveisDe)).size === 1;
-    if (x && pares.length === 1 && umaLetra) {
-      const [falta] = outrasRaizes({t: '-', a: par[0], b: par[1]}, x, citadas, opcoes);
+    const [x] = letras;
+    if (pares.length === 1 && letras.size === 1 && citadas.length === solucoes.length && citadas.every(({nome}) => nome === x)) {
+      const [falta] = outrasRaizes({t: '-', a: par[0], b: par[1]}, x, citadas.map(({v}) => v), opcoes);
       if (falta !== undefined) {
         if (opcoes.todas) return {resultado: 'nao_bate', exemplo: {em: {[x]: falta}, certo: null, recebido: null}, avisos: [{codigo: 'faltaSolucao', valor: falta}]};
         avisos.push({codigo: 'haOutraSolucao', valor: falta});
