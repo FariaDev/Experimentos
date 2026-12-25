@@ -1921,7 +1921,7 @@ function criarMetodosEstudo(deps) {
   /** @type {Set<string>} */
   const rodadasOcupadas = new Set();
 
-  /** Uma ação por vez em cada rodada (`pending` do no-hints-host.cjs). `questao` só vale em `mark`. */
+  /** Uma ação por vez em cada rodada (`pending` do no-hints-host.cjs). `questao` é a questão em `mark` e a página em `remove`. */
   async function examRound(action, questao) {
     const chave = chaveRodada();
     if (action === 'view') return visaoRodada(await lerRodada());
@@ -1966,6 +1966,13 @@ function criarMetodosEstudo(deps) {
       const captures = [...(registro.captures || []), dataUrl];
       registro = {...registro, captures};
       await gravarRodada(registro, chave);
+    } else if (action === 'remove' && registro.phase === 'Tentando') {
+      const captures = registro.captures || [];
+      const pagina = Number(questao);
+      if (Number.isInteger(pagina) && pagina >= 1 && pagina <= captures.length) {
+        registro = {...registro, captures: captures.filter((/** @type {string} */ _, /** @type {number} */ i) => i !== pagina - 1)};
+        await gravarRodada(registro, chave);
+      }
     } else if (action === 'mark' && registro.phase === 'Tentando') {
       const marcada = tocarQuestao(registro, questao);
       if (marcada !== registro) { registro = marcada; await gravarRodada(registro, chave); }

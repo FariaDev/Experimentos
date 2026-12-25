@@ -3376,6 +3376,7 @@
   "exam.round.grading": "Corrigindo…",
   "exam.round.pages": "Páginas enviadas",
   "exam.round.page": "Página {n}",
+  "exam.round.removePage": "Tirar a página {n}",
   "exam.round.add": "Conferir",
   "exam.round.took": "Você entregou em {time}.",
   "exam.round.score": "{right} de {total} certas",

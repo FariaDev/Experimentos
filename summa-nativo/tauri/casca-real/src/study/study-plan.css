@@ -157,10 +157,17 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .round-clock,.round-clock:is(:hover,:active){padding:0;border:0;border-radius:var(--r-xs);background:none;box-shadow:none}
 .round-clock{font-family:var(--serif);font-weight:600;font-size:var(--fs-clock);line-height:1.1;font-variant-numeric:lining-nums tabular-nums;color:var(--fg)}
 .round-score{font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.2}
+/* O ponto diz que a questão já tem tempo contado. */
+.round-number{position:relative}
+.round-number.timed::after{content:"";position:absolute;left:50%;bottom:1px;width:3px;height:3px;margin-left:-1.5px;border-radius:var(--r-round);background:currentColor}
 .round-pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
 .round-pages figure{position:relative;box-sizing:border-box;height:104px;margin:0;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--hover);overflow:hidden}
 .round-pages img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .round-pages figcaption{position:absolute;inset:auto 0 0;padding:4px 12px;background:var(--raised);font-size:var(--fs-sm);color:var(--muted)}
+/* Sempre à vista: quem usa toque ou teclado não tem o passar do mouse. */
+.round-remove{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid var(--border);border-radius:var(--r-xs);background:var(--raised);box-shadow:none;color:var(--fg)}
+.round-remove:hover{background:var(--hover)}
+.round-remove .icon{width:14px;height:14px}
 .round-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:104px;border:1px solid var(--border-strong);border-radius:var(--r-lg);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-sm);font-weight:400}
 .round-add:hover{background:var(--hover)}
 .round-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:20px}

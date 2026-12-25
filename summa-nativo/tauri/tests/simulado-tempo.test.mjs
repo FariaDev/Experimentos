@@ -60,6 +60,18 @@ async function pronto(opcoes) {
   return {...m, agir: (/** @type {string} */ acao, /** @type {any} */ questao) => rodada.metodos.examRound(acao, questao)};
 }
 
+test('tirar uma página enviada por engano deixa as outras na ordem', async () => {
+  let n = 0;
+  const m = await pronto({capturarTela: async () => `data:image/png;base64,${n++}`});
+  for (let i = 0; i < 3; i += 1) await m.agir('capture');
+  const paginas = async (/** @type {any} */ acao, /** @type {any} */ qual) => (await m.agir(acao, qual)).captures.map((/** @type {string} */ uri) => uri.at(-1));
+  assert.deepEqual(await paginas('remove', 2), ['0', '2']);
+  assert.deepEqual(await paginas('remove', 5), ['0', '2'], 'página que não existe não mexe em nada');
+  assert.equal(m.registro().captures.length, 2);
+  await m.agir('submit');
+  assert.equal((await m.agir('remove', 1)).captures.length, 2, 'depois de entregar, a página fica');
+});
+
 test('tocar conta, tocar em outra troca, tocar na mesma para; voltar soma', async () => {
   const m = await pronto();
   assert.deepEqual((await m.agir('view')).timing, {at: INICIO, current: 0, times: [0, 0, 0]});

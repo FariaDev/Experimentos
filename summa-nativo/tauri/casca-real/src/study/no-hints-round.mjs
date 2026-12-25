@@ -42,10 +42,11 @@ export function roundLocked() {
 }
 
 /** Request a round action for the visible session.
- * @param {'view'|'open'|'generate'|'capture'|'submit'|'grade'|'abandon'} action
+ * @param {'view'|'open'|'generate'|'capture'|'remove'|'submit'|'grade'|'abandon'} action
+ * @param {number} [page] a página que sai, em `remove`
  * @example void roundAction('capture');
  */
-export async function roundAction(action) {
+export async function roundAction(action, page) {
  const key = identity(), changesRound = action !== 'view';
  /* O host recusa duas ações juntas; Entregar logo depois de tocar num número espera a marca. */
  while (marking && changesRound) await marking;
@@ -57,7 +58,7 @@ export async function roundAction(action) {
  if (key !== scope) {round = null; talking = false; scope = key;}
  paint();
  try {
-  const next = await window.desk.examRound(action);
+  const next = await window.desk.examRound(action, page);
   if (key !== identity() || request !== revision) return;
   round = next;
  } catch (error) {
@@ -190,8 +191,6 @@ function timing({startedAt, questions}) {
  total.id = 'round-total';
  const numbers = questions.map((_, index) => {
   const one = button(String(index + 1), () => markQuestion(index + 1), 'round-number');
-  one.title = msg('markQuestion', {n: index + 1});
-  one.setAttribute('aria-label', one.title);
   return one;
  });
  const tick = () => {
@@ -211,7 +210,13 @@ function timing({startedAt, questions}) {
   if (!clockShown) clock.textContent = label;
   else if (total.parentNode !== clock) clock.replaceChildren(total);
   spent.hidden = !clockShown;
-  numbers.forEach((one, index) => one.setAttribute('aria-pressed', String(index + 1 === round?.timing?.current)));
+  numbers.forEach((one, index) => {
+   const time = round?.timing?.times[index] || 0;
+   one.setAttribute('aria-pressed', String(index + 1 === round?.timing?.current));
+   one.classList.toggle('timed', time > 0);
+   one.title = msg('markQuestion', {n: index + 1}) + (time && clockShown ? ` (${roundClock(time)})` : '');
+   one.setAttribute('aria-label', one.title);
+  });
   if (!clockShown) return;
   tick();
   ticking = setInterval(tick, 1000);
@@ -255,7 +260,11 @@ function trying(active) {
   const image = /** @type {HTMLImageElement} */ (node('img'));
   image.src = source;
   image.alt = '';
-  return node('figure', '', [image, node('figcaption', '', [msg('page', {n: index + 1})])]);
+  const remove = button('', () => void roundAction('remove', index + 1), 'round-remove');
+  remove.innerHTML = icon('close');
+  remove.title = msg('removePage', {n: index + 1});
+  remove.setAttribute('aria-label', remove.title);
+  return node('figure', '', [image, node('figcaption', '', [msg('page', {n: index + 1})]), remove]);
  }));
  if (captures.length < PAGE_LIMIT) {
   const add = act('add', 'capture', 'round-add');
