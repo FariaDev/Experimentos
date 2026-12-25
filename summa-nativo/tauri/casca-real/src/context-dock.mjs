@@ -35,6 +35,10 @@ const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,o
  closeContextDock();
  setChatFull(false);
  void selectTab('review','treino');
+},openErrors:()=>{
+ closeContextDock();
+ setChatFull(false);
+ void selectTab('review','erros');
 }});
 
 /* Falha repetida ao salvar o desk.json (#falhas item 1): sai sozinho quando

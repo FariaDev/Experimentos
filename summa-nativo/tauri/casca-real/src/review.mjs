@@ -24,6 +24,7 @@ import {paintMathText} from './math-text.mjs';
 import {subjectFigure} from './subject.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {createTreino} from './treino.mjs';
+import {errosView} from './erros-resumo.mjs';
 import {composerField} from './composer/composer-field.mjs';
 
 /* ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ const notebook=createNotebookNotes({
 /* Treinar para a prova (`treino.mjs`): a rodada não passa pelo `grading`. */
 const treino=createTreino({
  course:()=>S.workspace?.kind==='course'?S.currentCourseId:'',
- items:()=>board.data?board.data.items.filter(item=>item.active!==false):null,
+ items:activeItems,
  tomorrow:async id=>{
   try{await window.desk.studyReviewTomorrow({id});await refresh();}catch(error){toast(error.message);}
  },
@@ -90,6 +91,11 @@ window.addEventListener('desk-workspace',()=>{
 function scheduleItems(){
  if(board.data)return board.data.items;
  return items().map((item,index)=>({...item,id:`item-${index}`,dueNow:true,active:true,nextLabel:message('review.when.today')}));
+}
+
+/** Os itens ativos da matéria, ou null enquanto a agenda carrega. */
+function activeItems(){
+ return board.data?board.data.items.filter(item=>item.active!==false):null;
 }
 
 function toList(array){
@@ -140,6 +146,12 @@ function paint(){
   restoreFocus(key);
   return;
  }
+ if(notebook.shownView()==='errors'){
+  renderChildren(view,errosView(activeItems(),!treino.active()));
+  view.classList.add('is-list');
+  dressBoard(view);
+  return;
+ }
  const list=toList(entries),selected=String(board.selected||'');
  const current=reviewCore.currentId(reviewCore.currentEntry(list,selected));
  const revealed=!!current&&current===board.revealed;
@@ -157,7 +169,7 @@ function dressBoard(view){
  const figure=course&&subjectFigure(course);
  if(figure)view.querySelector('.review-done')?.prepend(figure);
  /* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
- paintMathText(view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title'));
+ paintMathText(view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title,.erros-question'));
  /* Como nas abas, o material aparece sem a extensão; `data-name` guarda o nome inteiro. */
  for(const node of view.querySelectorAll('.review-ref,.review-row-src'))node.textContent=(node.textContent||'').replace(/\.pdf(?=,)/i,'');
  for(const kid of view.querySelectorAll('.review-card .review-question'))kid.tabIndex=-1;
@@ -209,9 +221,16 @@ function openTraining(again=false){
  trainingWaits=!board.data;
  focusTraining();
 }
-const trainingShown=()=>treino.showing()&&!notebook.all();
+const trainingShown=()=>treino.showing()&&!['all','errors'].includes(notebook.shownView());
 /* A escolha só aparece com a agenda lida: o foco espera por ela. */
 let trainingWaits=false;
+
+function showErrors(){
+ notebook.showErrors();
+ const view=$('#review-view');
+ /** @type {HTMLElement|null} */(view?.querySelector('.review-question,.review-empty-title')||null)?.focus({preventScroll:true});
+ if(view)view.scrollTop=0;
+}
 
 /** Leva o foco ao que a etapa pede: a primeira escolha, a questão ou o placar. */
 function focusTraining(){
@@ -235,22 +254,23 @@ function entryItem(id){
 /* ---------- a aba ---------- */
 
 /** Abre o Notebook, opcionalmente direto na revisão ou em uma nota.
- * @param {string} [target] 'review', 'treino' ou o caminho de uma nota @example activateReview('Notas/Indução.md');
+ * @param {string} [target] 'review', 'treino', 'erros' ou o caminho de uma nota @example activateReview('Notas/Indução.md');
  */
 export function activateReview(target){
  if(target==='review')treino.setAside();
- if(S.reviewActive&&target){if(target==='review')notebook.showReview();else if(target==='treino')openTraining(true);else notebook.showNote(target);return;}
+ if(S.reviewActive&&target){if(target==='review')notebook.showReview();else if(target==='treino')openTraining(true);else if(target==='erros')showErrors();else notebook.showNote(target);return;}
  S.reviewActive=true;
  $('#references')?.classList.add('review');
  const bar=$('#review-bar'),view=$('#review-view');
  if(bar)bar.hidden=false;
- const section=target==='review'||target==='treino';
+ const section=['review','treino','erros'].includes(target||'');
  if(view)notebook.open(section?'':target);
  if(section)notebook.showReview();
  markCourseTab('review');
  updateContextSummary();
  loadReviewBoard();
  if(target==='treino')openTraining(true);
+ if(target==='erros')showErrors();
 }
 
 function loadReviewBoard(){
@@ -500,6 +520,7 @@ const reviewHandlers={
  GradeReview:event=>grading.grade(event.currentTarget.dataset.id,event.currentTarget.dataset.result),
  OpenTraining:()=>openTraining(),
  StartTraining:event=>{treino.start(event.currentTarget.dataset.pick==='all');focusTraining();},
+ TrainErrors:()=>{treino.open();treino.start(false);notebook.showReview();focusTraining();},
  GradeTraining:event=>{treino.answer(event.currentTarget.dataset.result==='missed');focusTraining();},
  LeaveTraining:()=>{treino.leave();$('#review-bar .review-training')?.focus({preventScroll:true});},
  TrainingTomorrow:async event=>{
@@ -527,6 +548,7 @@ function handlerFrom(node){
  if(fromAttr)return fromAttr;
  if(node.classList?.contains('review-training'))return reviewHandlers.OpenTraining;
  if(node.classList?.contains('treino-pick'))return reviewHandlers.StartTraining;
+ if(node.classList?.contains('erros-train'))return reviewHandlers.TrainErrors;
  if(node.classList?.contains('treino-grade'))return reviewHandlers.GradeTraining;
  if(node.classList?.contains('treino-leave'))return reviewHandlers.LeaveTraining;
  if(node.classList?.contains('treino-tomorrow'))return reviewHandlers.TrainingTomorrow;

@@ -47,7 +47,7 @@ export function noteOpenLabelKey(obsidianInstalled) {
 }
 
 /** Cria a vista de notas e mantém as leituras ligadas à abertura e à matéria correntes.
- * @param {{course:()=>string, api:any, ask:(text:string)=>void, review:(note:any)=>void, error:(text:string)=>void, shown:(all:boolean)=>void}} deps `shown`: o item do dia ou a lista inteira entrou na tela
+ * @param {{course:()=>string, api:any, ask:(text:string)=>void, review:(note:any)=>void, error:(text:string)=>void, shown:()=>void}} deps `shown`: o item do dia, a lista inteira ou os erros entraram na tela
  * @example const notebook = createNotebookNotes(deps); notebook.open();
  */
 /** Onde pôr o cursor: o começo do trecho clicado no Markdown, ou o fim.
@@ -76,11 +76,11 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  const rows = node('div', 'notebook-notes-rows');
  const reader = node('div', 'notebook-notes-reader');
  const segment = node('div', 'notebook-segment');
- /** As três vistas do Caderno: o item do dia, a lista inteira e as notas. */
- const VIEWS = ['review', 'all', 'notes'];
+ /** As vistas do Caderno: o item do dia, a lista inteira, os erros e as notas. */
+ const VIEWS = ['review', 'all', 'errors', 'notes'];
  const tabs = VIEWS.map((id) => Object.assign(button('', '', () => switchView(id)), {role:'tab'}));
  const empty = node('p', 'notebook-notes-empty');
- let active = false, notes = false, all = false, opening = 0, reading = 0, selected = '', openedCourse = '';
+ let active = false, notes = false, all = false, errors = false, opening = 0, reading = 0, selected = '', openedCourse = '';
  let obsidianInstalled = false;
  /** @type {{rel:string,title:string,mtime:number}[]} */
  let entries = [];
@@ -118,8 +118,10 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   if (active && openedCourse !== course()) open();
  });
 
+ const shownView = () => (notes ? 'notes' : all ? 'all' : errors ? 'errors' : 'review');
+
  function paintTabs() {
-  const here = notes ? 'notes' : all ? 'all' : 'review';
+  const here = shownView();
   segment.setAttribute('aria-label', t('tabs.review'));
   tabs.forEach((tab, at) => {
    tab.textContent = t(`notebook.${VIEWS[at]}`);
@@ -129,7 +131,8 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   search.placeholder = t('notebook.search');
   search.setAttribute('aria-label', search.placeholder);
   empty.textContent = t('notebook.empty');
-  tabs[2].hidden = !course();
+  /* Livre não tem matéria: nem notas, nem erros. */
+  tabs[2].hidden = tabs[3].hidden = !course();
  }
 
  function paintRows() {
@@ -321,12 +324,13 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  function switchView(view, preferred = '') {
   notes = view === 'notes' && Boolean(course());
   all = view === 'all';
+  errors = view === 'errors' && Boolean(course());
   localStorage.setItem(STORE, notes ? 'notes' : 'review');
   reading++;
   if (preferred) search.value = '';
   sync();
   if (notes) void reload(preferred);
-  else shown(all);
+  else shown();
  }
 
  function open(preferred = '') {
@@ -345,7 +349,7 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   }
   search.value = '';
   paintRows();
-  all = false;
+  all = errors = false;
   notes = Boolean(openedCourse) && Boolean(preferred || localStorage.getItem(STORE) === 'notes');
   if (preferred && notes) localStorage.setItem(STORE, 'notes');
   sync();
@@ -358,7 +362,8 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   showNote: (rel) => switchView('notes', rel),
   showReview: () => switchView('review'),
   showAll: () => switchView('all'),
+  showErrors: () => switchView('errors'),
   all: () => all,
-  shownView: () => (notes ? 'notes' : all ? 'all' : 'review'),
+  shownView,
  };
 }
