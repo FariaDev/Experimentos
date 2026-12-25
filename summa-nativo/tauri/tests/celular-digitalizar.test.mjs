@@ -73,3 +73,10 @@ test('quadro cruzado, com canto para dentro ou fino demais não vale', () => {
   assert.equal(quadroValido([FOLHA[0], FOLHA[1], [60, 80], FOLHA[3]], 180, 240), false);
   assert.equal(quadroValido([[0, 0], [180, 0], [180, 1], [0, 1]], 180, 240), false);
 });
+
+test('a página manda a foto no lado que a Summa aceita sem comprimir de novo', () => {
+  const ler = (/** @type {string} */ caminho) => fs.readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8');
+  const lado = Number(ler('src-tauri/src/phone/revisao.js').match(/LADO_ENVIO = (\d+)/)?.[1]);
+  assert.ok(lado > 0);
+  assert.equal(Number(ler('casca-real/src/phone/phone-photo.mjs').match(/const MAX_EDGE=(\d+);/)?.[1]), lado);
+});

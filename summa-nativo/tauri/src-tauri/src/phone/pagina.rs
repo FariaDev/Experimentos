@@ -1,7 +1,7 @@
 //! A página que o celular abre pelo QR code (B.11 phone, DECISÃO D23):
 //! porte fiel de `desk/phone-page.cjs` + `phone-look.cjs` + `phone-cast.cjs`
 //! da 1.5.3, montada em memória a cada pedido. Os bytes embutidos (fontes,
-//! `style.css`, `motion.css`, `trio.css`, `phone-page.css` e os catálogos)
+//! `style.css`, `motion.css`, `phone-page.css` e os catálogos)
 //! são os do `casca-real/` byte-fiel via `include_str!`/`include_bytes!` —
 //! o renderer não muda; só o servidor que os serve é outro processo.
 
@@ -10,7 +10,6 @@ use std::sync::OnceLock;
 
 const STYLE_CSS: &str = include_str!("../../../casca-real/style.css");
 const MOTION_CSS: &str = include_str!("../../../casca-real/src/motion.css");
-const TRIO_CSS: &str = include_str!("../../../casca-real/src/mascote/trio.css");
 const PAGE_CSS: &str = include_str!("../../../casca-real/src/phone/phone-page.css");
 const LOCALE_PT: &str = include_str!("../../../casca-real/src/locales/pt-BR.json");
 const LOCALE_EN: &str = include_str!("../../../casca-real/src/locales/en.json");
@@ -170,7 +169,11 @@ function showPhase(name,{done,total,verdict}){
  showProgress(fill(texts.sent,{n:done,total}),done,total);
 }
 const uploader=(__UPLOADER__)({
- post:(file,signal,id)=>fetch(location.pathname.replace(/\/$/,'')+'/photo',{method:'POST',body:file,headers:{'Content-Type':file.type||'application/octet-stream','X-Mesa-Photo-Id':id},signal}).then(async(reply)=>({ok:reply.ok,status:reply.status,reason:reply.ok?'':(await reply.json().catch(()=>({}))).reason})),
+ post:async(file,signal,id)=>{
+  /* A foto encolhe na vez dela; o prazo e a volta à página interrompem também essa espera. */
+  const body=await new Promise((ready,fail)=>{if(signal.aborted)fail(signal.reason);signal.addEventListener('abort',()=>fail(signal.reason));revisao.leve(file).then(ready);});
+  return fetch(location.pathname.replace(/\/$/,'')+'/photo',{method:'POST',body,headers:{'Content-Type':body.type||'application/octet-stream','X-Mesa-Photo-Id':id},signal}).then(async(reply)=>({ok:reply.ok,status:reply.status,reason:reply.ok?'':(await reply.json().catch(()=>({}))).reason}));
+ },
  newController:()=>new AbortController(),
  setTimer:(run,ms)=>setTimeout(run,ms),
  clearTimer:(id)=>clearTimeout(id),
@@ -297,7 +300,6 @@ const BASE_TOKENS: [(&str, &str); 5] = [
 ];
 /// A página do celular ainda não mostra a cor da matéria: fica em Grafite.
 const ACENTOS: [&str; 1] = ["graphite"];
-const TRIO_PARTS: [&str; 5] = ["corpo", "claro", "membro", "sinal", "tinta"];
 const BAD: (&str, &str) = ("#bd1c67", "#e78eaa"); // (light, dark) do mock P1
 
 /// Lê do `style.css` os tons claro/escuro de cada `--nome:light-dark(a,b)`
@@ -387,17 +389,6 @@ fn tone_vars(palette: &HashMap<String, (String, String)>, accent: &str, dark: bo
     let marca = palette.get("sub-calc").ok_or("style.css sem --sub-calc; esperado --sub-calc:light-dark(...)")?;
     vars.push(format!("--brand:{}", tom(marca)));
     vars.push(format!("--bad:{}", if dark { BAD.1 } else { BAD.0 }));
-    for part in TRIO_PARTS {
-        let token = palette
-            .get(&format!("trio-{id}-{part}"))
-            .ok_or_else(|| {
-                format!(
-                    "style.css sem --trio-{id}-{part}: recebido {} tokens, esperado --trio-<acento>-<parte>:light-dark(...)",
-                    palette.len()
-                )
-            })?;
-        vars.push(format!("--trio-{part}:{}", tom(token)));
-    }
     Ok(vars.join(";"))
 }
 
@@ -479,10 +470,11 @@ fn reduced_motion_rule(motion_css: &str) -> Result<String, String> {
     )
 }
 
-/// O CSS fixo da página: tokens de movimento, o âmbar, o trio e o layout.
+/// O CSS fixo da página: tokens de movimento, o âmbar e o layout. O
+/// `trio.css` da 1.5.3 não entra: a página não desenha mais o mascote.
 pub fn phone_cast_css() -> Result<String, String> {
     Ok(format!(
-        ":root{{{motion};--amber:{AMBAR}}}{reduced}\n{TRIO_CSS}\n{PAGE_CSS}",
+        ":root{{{motion};--amber:{AMBAR}}}{reduced}\n{PAGE_CSS}",
         motion = motion_tokens(STYLE_CSS)?,
         reduced = reduced_motion_rule(MOTION_CSS)?
     ))

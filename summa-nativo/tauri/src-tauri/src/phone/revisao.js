@@ -1,14 +1,18 @@
 /* Revisão da foto antes de enviar, na página do celular: mandar como está (um
    toque) ou cortar pelos cantos da folha, endireitar e clarear. A foto original
-   fica guardada até o envio. As contas moram em `digitalizar.js`. */
+   fica guardada até o envio, e o que viaja é a versão `leve` dela. As contas
+   moram em `digitalizar.js`. */
 function criarRevisao({enviar, textos, preencher}) {
-  const LADO_FONTE = 2600, LADO_FOLHA = 2200, LADO_BUSCA = 240, PERTO = 56, LUPA = 116;
+  /* `LADO_ENVIO` é o maior lado que o OpenCode entrega ao modelo sem reduzir de novo, e o que a
+     Summa aceita como está (`MAX_EDGE` em `phone-photo.mjs`): os dois números andam juntos. */
+  const LADO_ENVIO = 2000, QUALIDADE = 0.85, TETO_PNG = 1048576;
+  const LADO_FONTE = 3200, LADO_BUSCA = 240, PERTO = 56, LUPA = 116;
   const el = (id) => document.getElementById(id);
   const main = document.querySelector('main'), secao = el('review'), palco = el('review-stage'), vista = el('review-view'), lupa = el('review-loupe');
   const moldura = el('review-frame').firstElementChild, cantos = [...palco.querySelectorAll('.corner')], botoes = [...secao.querySelectorAll('button')];
   const fila = [];
   let vistas = 0, clarearLigado = true, aberta = false;
-  /* `fonte`: a foto em pé, num canvas; `quadro`: os quatro cantos em pixels dela; `folha`: a versão endireitada. */
+  /* `tela`: a foto em pé, do tamanho do envio; `fonte`: ela maior, só para cortar; `quadro`: os quatro cantos em pixels da fonte; `folha`: a versão endireitada. */
   let atual = null;
 
   const desenhar = (imagem) => {
@@ -20,16 +24,36 @@ function criarRevisao({enviar, textos, preencher}) {
   const reduzida = (fonte, lado) => {
     const escala = Math.min(1, lado / Math.max(fonte.width, fonte.height)), canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(fonte.width * escala)); canvas.height = Math.max(1, Math.round(fonte.height * escala));
-    canvas.getContext('2d').drawImage(fonte, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(fonte, 0, 0, canvas.width, canvas.height);
     return canvas;
   };
   const pixels = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-  const foto = (arquivo) => new Promise((pronta, falhou) => {
+  const foto = (arquivo, lado) => new Promise((pronta, falhou) => {
     const url = URL.createObjectURL(arquivo), img = new Image();
-    img.onload = () => { try { pronta(reduzida(img, LADO_FONTE)); } catch (erro) { falhou(erro); } finally { URL.revokeObjectURL(url); } };
+    img.onload = () => { try { pronta({canvas: reduzida(img, lado), cabe: Math.max(img.width, img.height) <= lado}); } catch (erro) { falhou(erro); } finally { URL.revokeObjectURL(url); } };
     img.onerror = () => { URL.revokeObjectURL(url); falhou(Error('foto ilegível')); };
     img.src = url;
   });
+  const emBlob = (canvas, tipo) => new Promise((pronto) => canvas.toBlob(pronto, tipo, QUALIDADE));
+
+  /* ---------- o que viaja ---------- */
+  const leves = new WeakMap();
+  async function encolher(arquivo, pronta) {
+    const serve = ['image/jpeg', 'image/png'].includes(arquivo.type), {canvas, cabe} = await (pronta || foto(arquivo, LADO_ENVIO));
+    if (serve && cabe) return arquivo;
+    /* Captura de tela segue PNG, que não borra a letra; foto guardada em PNG pesaria demais. */
+    let menor = arquivo.type === 'image/png' ? await emBlob(canvas, 'image/png') : null;
+    if (!menor || menor.size > TETO_PNG) menor = await emBlob(canvas, 'image/jpeg');
+    return menor && (!serve || menor.size < arquivo.size) ? menor : arquivo;
+  }
+  /** A foto no tamanho do envio, feita uma vez só. A que o celular não desenha vai como está, e a Summa responde se o tipo não serve. */
+  function leve(arquivo, pronta) {
+    if (!leves.has(arquivo)) leves.set(arquivo, encolher(arquivo, pronta).catch(() => arquivo));
+    return leves.get(arquivo);
+  }
 
   function modo(nome) {
     secao.dataset.mode = nome;
@@ -45,20 +69,22 @@ function criarRevisao({enviar, textos, preencher}) {
   }
 
   async function proxima() {
+    if (atual?.fonte) atual.fonte.width = atual.fonte.height = 0;
     atual = null;
     if (!fila.length) { fechar(); return; }
     const arquivo = fila.shift();
     vistas++;
     ocupar(true);
     try {
-      atual = {arquivo, fonte: await foto(arquivo), quadro: null, achou: false, folha: null, clara: null};
+      const pronta = await foto(arquivo, LADO_ENVIO);
+      atual = {arquivo, tela: pronta.canvas, fonte: null, quadro: null, achou: false, folha: null, clara: null};
+      leve(arquivo, pronta);
     } catch {
-      /* O celular não desenha a foto: ela vai como está, e a Summa responde se o tipo não serve. */
       enviar([arquivo]);
       return proxima();
     } finally { ocupar(false); }
     main.dataset.review = 'on';
-    desenhar(atual.fonte);
+    desenhar(atual.tela);
     modo('photo');
   }
   function fechar() {
@@ -69,7 +95,7 @@ function criarRevisao({enviar, textos, preencher}) {
   }
   const ocupar = (sim) => { secao.classList.toggle('busy', sim); for (const botao of botoes) botao.disabled = sim; };
   /* Deixa a tela mostrar "ocupado" antes da conta, que segura o navegador por um instante. */
-  const pensar = (conta) => { ocupar(true); setTimeout(() => { try { conta(); } finally { ocupar(false); } }, 40); };
+  const pensar = (conta) => { ocupar(true); setTimeout(async () => { try { await conta(); } finally { ocupar(false); } }, 40); };
 
   /* ---------- cantos ---------- */
   function pintarQuadro() {
@@ -81,7 +107,8 @@ function criarRevisao({enviar, textos, preencher}) {
       canto.style.setProperty('top', `${atual.quadro[i][1] / height * 100}%`);
     });
   }
-  function abrirCantos() {
+  async function abrirCantos() {
+    atual.fonte ??= await foto(atual.arquivo, LADO_FONTE).then(({canvas}) => canvas, () => reduzida(atual.tela, LADO_FONTE));
     const {width: w, height: h} = atual.fonte;
     if (!atual.quadro) {
       const menor = reduzida(atual.fonte, LADO_BUSCA), achado = acharCantos(pixels(menor));
@@ -157,13 +184,19 @@ function criarRevisao({enviar, textos, preencher}) {
     desenhar(clarearLigado ? atual.clara : atual.folha);
     vista.setAttribute('aria-label', textos.resultAlt);
   }
-  const comoArquivo = () => new Promise((pronto) => vista.toBlob((blob) => pronto(blob && new File([blob], 'folha.jpg', {type: 'image/jpeg'})), 'image/jpeg', 0.92));
+  async function comoArquivo() {
+    const blob = await emBlob(vista, 'image/jpeg');
+    if (!blob) return atual.arquivo;
+    const arquivo = new File([blob], 'folha.jpg', {type: 'image/jpeg'});
+    leves.set(arquivo, Promise.resolve(arquivo));
+    return arquivo;
+  }
 
   el('review-send').addEventListener('click', async () => {
     if (secao.dataset.mode !== 'result') enviar([atual.arquivo]);
     else {
       ocupar(true);
-      enviar([(await comoArquivo()) || atual.arquivo]);
+      enviar([await comoArquivo()]);
     }
     proxima();
   });
@@ -171,7 +204,7 @@ function criarRevisao({enviar, textos, preencher}) {
   el('review-scan').addEventListener('click', () => pensar(abrirCantos));
   el('review-drop').addEventListener('click', proxima);
   el('review-done').addEventListener('click', () => pensar(() => {
-    atual.folha = endireitar(pixels(atual.fonte), atual.quadro, LADO_FOLHA);
+    atual.folha = endireitar(pixels(atual.fonte), atual.quadro, LADO_ENVIO);
     atual.clara = null;
     pintarFolha();
     modo('result');
@@ -181,10 +214,11 @@ function criarRevisao({enviar, textos, preencher}) {
     atual.quadro = [[0, 0], [w, 0], [w, h], [0, h]];
     pintarQuadro();
   });
-  for (const id of ['review-back', 'review-original']) el(id).addEventListener('click', () => { desenhar(atual.fonte); vista.setAttribute('aria-label', textos.reviewTitle); modo('photo'); });
+  for (const id of ['review-back', 'review-original']) el(id).addEventListener('click', () => { desenhar(atual.tela); vista.setAttribute('aria-label', textos.reviewTitle); modo('photo'); });
   el('review-clean').addEventListener('change', (troca) => { clarearLigado = troca.target.checked; pensar(pintarFolha); });
 
   return {
+    leve,
     abrir(arquivos) {
       if (!arquivos.length) return;
       fila.push(...arquivos);
