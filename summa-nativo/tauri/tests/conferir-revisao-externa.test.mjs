@@ -124,3 +124,11 @@ test('2.5 símbolos de Física: Δx é uma letra só', () => {
   saem('bate', pares([['\\frac{\\Delta x}{\\Delta t}\\Delta t', 'Δx'], ['θ_0', '\\theta_0'], ['2\\Omega', 'Ω + Ω'], ['\\mathrm{e}^x', 'e^x'], ['x⁻¹', '1/x'], ['\\sen -x', '-\\sen x']]));
   saem('nao_bate', pares([['\\frac{\\Delta x}{\\Delta t}', 'x/t'], ['\\mathrm{e}^x', 'e^{-x}'], ['x⁻²', '1/x']]));
 });
+
+test('o dx escrito no integrando diz a variável e não vira letra', () => {
+  saem('bate', [['2x dx', P('2x dx', 'x^2 + C')], ['\\,dx', P('\\cos x\\,dx', '\\sen x + C')], ['\\mathrm{d}t', P('a t\\,\\mathrm{d}t', 'a t^2/2 + C')],
+    ['dx sozinho', P('dx', 'x + C')], ['dθ', P('\\cos\\theta\\,d\\theta', '\\sen\\theta + C')], ['d é parâmetro', P('d x', 'd x^2/2 + C', {variavel: 'x'})],
+    ['definida', N('2x dx', '0', '1', '1')]]);
+  saem('nao_bate', [['errada', P('2x dx', 'x^3 + C')], ['definida', N('2x dx', '0', '1', '2')]]);
+  saem('nao_deu', [['dx na fração', P('\\frac{dx}{x}', '\\ln|x| + C')], ['definida', N('\\frac{dx}{x}', '1', 'e', '1')]]);
+});

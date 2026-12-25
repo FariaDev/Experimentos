@@ -333,6 +333,20 @@ export function conferirDerivada(funcao, derivada, opcoes = {}) {
 }
 
 /**
+ * `2x dx`: o diferencial do fim diz a variável e sai da conta. Lido como letra, o `d` fazia
+ * uma primitiva certa dar "não bate". Se a resposta também tem `d`, ele é um parâmetro e fica.
+ * @param {string} texto @param {string} [resposta] @returns {{texto: string, variavel: string}}
+ */
+function semDiferencial(texto, resposta = '') {
+  if (/(?<![A-Za-z\\])d/.test(resposta)) return {texto, variavel: ''};
+  const m = /^(.*?)(?<![A-Za-z\\]d|\\[A-Za-z]*)(?:\\mathrm\s*\{\s*d\s*\}|\\?d)\s*([A-Za-zα-ω]|\\[a-z]+)\s*\$*\s*$/s.exec(texto);
+  return m ? {texto: m[1].replace(/(?:\\[,;:! ]|\\q?quad|\s)+$/, '').trim() || '1', variavel: nomeDeVariavel(m[2])} : {texto, variavel: ''};
+}
+
+/** Sobrou um `d` que a resposta não tem, como em `\frac{dx}{x}`? @param {No} f @param {No[]} resto */
+const sobrouDiferencial = (f, resto) => variaveisDe(f).includes('d') && !resto.some((no) => variaveisDe(no).includes('d'));
+
+/**
  * A primitiva proposta serve? Confere derivando.
  * @param {string} integrando @param {string} primitiva @param {Opcoes & {variavel?: string}} [opcoes]
  * @returns {Desfecho}
@@ -340,8 +354,10 @@ export function conferirDerivada(funcao, derivada, opcoes = {}) {
  */
 export function conferirPrimitiva(integrando, primitiva, opcoes = {}) {
   return semEstourar(() => {
-    const [{no: f, cabeca: antes}, {no: F, cabeca: depois}] = lerJuntas([integrando, primitiva], opcoes);
-    const x = variavelDaConta([f], opcoes.variavel, [antes, depois]);
+    const {texto, variavel} = semDiferencial(integrando, primitiva);
+    const [{no: f, cabeca: antes}, {no: F, cabeca: depois}] = lerJuntas([texto, primitiva], opcoes);
+    if (sobrouDiferencial(f, [F])) return naoDeu('semSuporte', 'dx');
+    const x = variavelDaConta([f], opcoes.variavel || variavel, [antes, depois]);
     const desfecho = confrontar(f, derivar(F, x), opcoes, {dominios: false});
     if (desfecho.resultado !== 'bate') return desfecho;
     const constantes = variaveisDe(F).filter((nome) => !variaveisDe(f).includes(nome) && nome !== x && /^[CcKk](_\w+)?$/.test(nome));
@@ -409,11 +425,13 @@ function integrar(f, a, b) {
  */
 export function conferirIntegral(integrando, de, ate, valor, opcoes = {}) {
   return semEstourar(() => {
-    const [{no: f, cabeca}, ...resto] = lerJuntas([integrando, de, ate, valor], opcoes);
+    const {texto, variavel} = semDiferencial(integrando);
+    const [{no: f, cabeca}, ...resto] = lerJuntas([texto, de, ate, valor], opcoes);
+    if (sobrouDiferencial(f, [])) return naoDeu('semSuporte', 'dx');
     const nos = resto.map(({no}) => no);
     const letra = nos.flatMap(variaveisDe)[0];
     if (letra) return naoDeu('limiteComLetra', letra);
-    const x = variavelDaConta([f], opcoes.variavel, [cabeca]);
+    const x = variavelDaConta([f], opcoes.variavel || variavel, [cabeca]);
     const outra = variaveisDe(f).find((nome) => nome !== x);
     if (outra) return naoDeu('limiteComLetra', outra);
     const [a, b, proposto] = nos.map((no) => avaliar(no, {}));
