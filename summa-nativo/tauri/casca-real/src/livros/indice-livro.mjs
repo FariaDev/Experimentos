@@ -37,7 +37,7 @@ function finalizar({paginas,marcadores,marcadoresRecusados,titulos,semTexto,tota
   const exercicioId=porCaixa.get(questao.caixa).exercicioId;
   return [exercicioId,Object.assign(porCaixa.get(resposta.caixa),{respostaPara:exercicioId})];
  }));
- return {versao:VERSAO_INDICE,...(formulas?{formulas:true}:{}),paginas:total,secoes,origemSumario:marcadores.length?'marcadores':secoes.length?'titulos':null,
+ return {versao:VERSAO_INDICE,...(formulas?{formulas}:{}),paginas:total,secoes,origemSumario:marcadores.length?'marcadores':secoes.length?'titulos':null,
   marcadoresRecusados:!!marcadoresRecusados,
   semTexto,blocos,paginasRespostas:[...paginasRespostas].sort((a,b)=>a-b),respostas:ligacoes,
   capitulos:secoes.filter(abreCapitulo).length,figuras:blocos.filter(b=>b.tipo==='figura').length};
@@ -46,8 +46,9 @@ function finalizar({paginas,marcadores,marcadoresRecusados,titulos,semTexto,tota
 /**
  * Constrói o índice local e a capa da primeira página; libera cada página após uso.
  * @param {import('pdfjs-dist').PDFDocumentProxy} doc documento pdf.js aberto
- * @param {{rasterizar:Function,progresso?:Function,formulas?:boolean}} deps `formulas`
- *  junta cada fórmula em destaque num trecho só. Isso muda a numeração dos
+ * @param {{rasterizar:Function,progresso?:Function,formulas?:boolean|2}} deps `formulas`
+ *  junta cada fórmula em destaque num trecho só; em 2, também a que fica na
+ *  linha de um item ("c) ∫ x dx"). Isso muda a numeração dos
  *  trechos, e as marcas, as tentativas dos exercícios e as conversas guardam o
  *  número: só vale para livro novo. Ao refazer o índice de um livro que já
  *  estava na estante, repete o `formulas` gravado no índice dele.

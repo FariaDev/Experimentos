@@ -17,7 +17,7 @@ const viewport = {height: 800, width: 480, scale: 1, convertToViewportPoint: (/*
 const t = (/** @type {string} */ str, /** @type {number} */ x, /** @type {number} */ base, corpo = 11, larg = corpo * 0.45) =>
   ({str, width: [...str].length * larg, fontName: 'f', transform: [corpo, 0, 0, corpo, x, 800 - base]});
 /** @param {any[]} items */
-const blocosDe = (items, formulas = true) => atribuirPassos(
+const blocosDe = (items, /** @type {boolean | 2} */ formulas = 2) => atribuirPassos(
   /** @type {any} */ (agruparParagrafos(extrairLinhas({items, styles: {}}, /** @type {any} */ (viewport)).linhas, {formulas})), 1);
 
 const prosa = (/** @type {number} */ base, texto = 'Quando o número de retângulos cresce, a soma se aproxima da área', x = 60) => t(texto, x, base);
@@ -159,6 +159,44 @@ test('linha separada à mão da fórmula volta a ser texto', () => {
   assert.deepEqual(saida.map((b) => [Boolean(b.formula), b.texto]), [[true, 'S = ∑ x i=1'], [false, 'Logo vale.']]);
 });
 
+/** "c) ∫ x dx" com os dois limites, em linhas de base próprias. */
+const integral = (/** @type {string} */ marca, /** @type {number} */ x, /** @type {number} */ base) => [
+  t('1', x + 22, base - 9, 8), t(`${marca} ∫ x dx`, x, base), t('0', x + 18, base + 6, 8)];
+/** @param {any[]} blocos */
+const resumo = (blocos) => blocos.map((b) => [Boolean(b.formula), b.texto]);
+
+test('a fórmula na linha do item é um trecho só, com os limites e a fração dela', () => {
+  const itens = [...integral('c)', 60, 150), t('d)', 60, 180), t('x + 1', 76, 172), t('x − 1', 76, 188),
+    t('e) lim', 60, 212), t('x→0', 74, 221, 8), t('sen x', 92, 204), t('x', 102, 220)];
+  assert.deepEqual(resumo(textos(itens)), [[true, 'c) ∫ x dx 0 1'], [true, 'd) x + 1 x − 1'], /* "x→0" e o denominador têm a mesma base: o PDF os entrega numa linha só. */
+    [true, 'e) lim x→0 x sen x']]);
+  for (const bloco of textos(itens)) assert.ok(bloco.caixa[3] > 15, 'a caixa cobre os pedaços');
+});
+
+test('itens colados: cada limite fica com o item mais perto', () => {
+  const blocos = textos([...integral('a)', 60, 150), ...integral('b)', 60, 170), ...integral('c)', 60, 190)]);
+  assert.deepEqual(resumo(blocos), ['a)', 'b)', 'c)'].map((m) => [true, `${m} ∫ x dx 0 1`]));
+});
+
+test('itens lado a lado não trocam pedaços', () => {
+  const blocos = textos([...integral('a)', 60, 150), ...integral('b)', 160, 150)]);
+  assert.deepEqual(resumo(blocos), [[true, 'a) ∫ x dx 0 1'], [true, 'b) ∫ x dx 0 1']]);
+});
+
+test('item com texto antes e depois da conta fica inteiro, e o número do exercício continua no começo', () => {
+  const [bloco] = textos([t('1.3 Calcule ∫', 60, 150), t('x + 1', 128, 142), t('x − 1', 128, 158), t('dx e simplifique.', 156, 150)]);
+  assert.deepEqual(resumo([bloco]), [[true, '1.3 Calcule ∫ x + 1 x − 1 dx e simplifique.']]);
+});
+
+test('item sem pedaço solto, tabela numerada e texto comum saem como antes', () => {
+  const casos = [
+    [t('a) x = 4', 60, 150), t('b) x = 9', 60, 166), t('c) Um item de texto', 60, 182)],
+    [t('1.2', 60, 150), t('3.4', 80, 150), t('5', 104, 150), t('2.2', 60, 165), t('4.4', 80, 165), t('6', 104, 165)],
+    [t('a) Um item qualquer', 60, 150), ...riemann(200)],
+  ];
+  for (const itens of casos) assert.deepEqual(textos(itens), blocosDe([prosa(100), ...itens, prosa(300)], true).slice(1, -1));
+});
+
 /** Documento de uma página: a fórmula e o traço da fração desenhado. */
 function documento() {
   const items = [prosa(150), ...riemann(200), prosa(250), t('Fim.', 60, 300)];
@@ -173,11 +211,11 @@ function documento() {
 
 test('no índice, o traço da fração não vira trecho; a figura de verdade fica', async () => {
   const {doc, rasterizar} = documento();
-  const {indice} = await montarIndice(doc, {rasterizar, formulas: true});
+  const {indice} = await montarIndice(doc, {rasterizar, formulas: 2});
   assert.equal(indice.blocos.filter((b) => /** @type {any} */ (b).formula).length, 1);
   assert.equal(indice.figuras, 1);
   assert.deepEqual(indice.blocos.map((b) => b.passo), [1, 2, 3, 4, 5]);
-  assert.equal(/** @type {any} */ (indice).formulas, true, 'o índice lembra como foi numerado');
+  assert.equal(/** @type {any} */ (indice).formulas, 2, 'o índice lembra como foi numerado');
 });
 
 test('sem pedir, a numeração é a dos livros que já estão na estante', async () => {

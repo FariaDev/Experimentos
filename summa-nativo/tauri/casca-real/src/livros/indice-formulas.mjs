@@ -102,6 +102,58 @@ function coladas(a,b,meio){
  return y<0?x<=corpo*2.5:y<=corpo*.5&&x<=corpo*.5;
 }
 
+/* "e)" sozinho: a conta do item é só uma fração, com linhas de base próprias. */
+const MARCADOR=/^\s*(?:\(?[a-z]\)|\d{1,3}[.)])\s*$/iu;
+
+/**
+ * Devolve à linha do item ("c) ∫ x dx") os limites e as frações que o PDF pôs
+ * em outra linha de base. Quem está entre dois itens fica com o mais perto.
+ * @param {Linha[]} linhas de cima para baixo
+ * @returns {(Linha & {formula?:boolean})[]} as mesmas linhas, com as do item reunidas
+ * @example const inteiras=juntarItens(linhas);
+ */
+export function juntarItens(linhas){
+ const dePartida=linhas.filter(l=>!l.mono);
+ const itens=dePartida.filter(l=>MARCADOR.test(l.texto)||abreItem(l,dePartida));
+ if(!itens.length)return linhas;
+ const centro=(/** @type {Linha} */ l)=>l.caixa[1]+l.caixa[3]/2;
+ const fora=(/** @type {Linha} */ l,/** @type {Linha} */ item)=>Math.abs(l.base-item.base)>item.corpo*.3;
+ const texto=dePartida.filter(l=>!itens.includes(l)&&(!soFormula(l)||FRASE.test(l.texto)));
+ /** @type {Map<Linha,Linha[]>} */
+ const partes=new Map(itens.map(item=>[item,[]]));
+ for(const linha of dePartida){
+  if(itens.includes(linha))continue;
+  const dist=(/** @type {Linha} */ l)=>Math.abs(centro(l)-centro(linha));
+  const item=itens.filter(i=>i.caixa[0]<linha.caixa[0]+linha.caixa[2]&&linha.corpo<=i.corpo*1.15
+   &&!itens.some(o=>Math.abs(o.base-i.base)<i.corpo*.5&&o.caixa[0]>i.caixa[0]&&o.caixa[0]<=linha.caixa[0]+1))
+   .sort((a,b)=>dist(a)-dist(b))[0];
+  if(!item||dist(item)>item.corpo*(linha.corpo<item.corpo*.85?1.7:1.1))continue;
+  if(fora(linha,item)&&(texto.includes(linha)||texto.some(t=>vaoX(t.caixa,linha.caixa)<0&&dist(t)<dist(item))))continue;
+  partes.get(item)?.push(linha);
+ }
+ /** @type {Map<Linha,Linha>} */
+ const inteiras=new Map();
+ const usadas=new Set();
+ for(const [item,perto] of partes){
+  let fim=item.caixa[0]+item.caixa[2],empilhada=false;
+  const minhas=[item];
+  for(const linha of perto.sort((a,b)=>a.caixa[0]-b.caixa[0])){
+   const pequena=linha.corpo<item.corpo*.85,vao=linha.caixa[0]-fim;
+   if(vao>item.corpo*(pequena?1:2.5))continue;
+   /* Na mesma base, só o que vem depois de uma fração: senão é outra célula da tabela. */
+   if(!fora(linha,item)&&!pequena&&!empilhada)continue;
+   if(!pequena)empilhada=fora(linha,item);
+   minhas.push(linha);
+   fim=Math.max(fim,linha.caixa[0]+linha.caixa[2]);
+  }
+  if(minhas.length<2)continue;
+  for(const l of minhas)usadas.add(l);
+  inteiras.set(item,{...item,texto:emOrdem(minhas,item.corpo).map(l=>l.texto.trim()).join(' '),
+   caixa:envolver(minhas.map(l=>l.caixa)),incerta:true,formula:true});
+ }
+ return linhas.flatMap(l=>inteiras.has(l)?[/** @type {Linha} */ (inteiras.get(l))]:usadas.has(l)?[]:[l]);
+}
+
 /**
  * Reúne as linhas de cada fórmula em destaque partida em mais de uma linha.
  * @param {Linha[]} linhas @param {number} corpoTexto corpo do texto da página

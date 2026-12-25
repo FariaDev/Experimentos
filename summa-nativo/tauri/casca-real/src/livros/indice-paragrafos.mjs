@@ -2,7 +2,7 @@
 import {envolver} from './indice-caixas.mjs';
 import {tipoLinha} from './indice-tipos.mjs';
 import {juntarLinhas} from './hifenizacao.mjs';
-import {reunirFormulas,textoDaFormula} from './indice-formulas.mjs';
+import {juntarItens,reunirFormulas,textoDaFormula} from './indice-formulas.mjs';
 
 const novoItem=/^\s*\d+\.\d+(?=\s|[.):]|$)/;
 /* Item de lista numerada ("1. Look carefully…") abre parágrafo quando a linha
@@ -99,12 +99,15 @@ function itensEmCadeia(linhas,corpoTexto) {
 /**
  * Quebra parágrafos acima de 1,4 corpos e conserva as quebras do código.
  * @param {Array<{base:number,corpo:number,mono:boolean,caixa:number[],texto:string,desce?:number,sobe?:number}>} linhas
- * @param {{formulas?:boolean}} [opcoes] `formulas` junta num bloco a fórmula em
- *  destaque que o PDF partiu; muda a numeração dos trechos (ver `montarIndice`)
+ * @param {{formulas?:boolean|2}} [opcoes] `formulas` junta num bloco a fórmula em
+ *  destaque que o PDF partiu e, em 2, também a da linha de um item; muda a
+ *  numeração dos trechos (ver `montarIndice`)
  * @example const blocos=agruparParagrafos(linhas);
  */
 export function agruparParagrafos(linhas,{formulas=false}={}) {
- const grupos=[],corpoTexto=corpoDoTexto(linhas),emLista=itensEmCadeia(linhas,corpoTexto);
+ const corpoTexto=corpoDoTexto(linhas),grupos=[];
+ if(formulas===2)linhas=juntarItens(linhas);
+ const emLista=itensEmCadeia(linhas,corpoTexto);
  const reunidas=formulas?reunirFormulas(linhas,corpoTexto):[],naFormula=new Set(reunidas.flat());
  for(const [i,linha] of linhas.entries()){
   if(naFormula.has(linha))continue;
@@ -125,7 +128,7 @@ export function agruparParagrafos(linhas,{formulas=false}={}) {
  return [...blocos,...grupos.map(({tipo,linhas})=>{
   const textos=tipo==='codigo'?textoCodigo(linhas).split('\n'):linhas.map(l=>l.texto);
   return {tipo,caixa:envolver(linhas.map(l=>l.caixa)),
-   texto:tipo==='codigo'?textos.join('\n'):juntarLinhas(textos),exercicio:null,...(tipo!=='codigo'&&incerta(linhas)?{incerta:true}:{}),
+   texto:tipo==='codigo'?textos.join('\n'):juntarLinhas(textos),exercicio:null,...(tipo!=='codigo'&&incerta(linhas)?{incerta:true}:{}),...(linhas.some(l=>l.formula)?{formula:true}:{}),
    ...(linhas.length>1?{linhas:linhas.map((l,i)=>({caixa:l.caixa,texto:textos[i]}))}:{})};
  })];
 }

@@ -151,7 +151,7 @@ test('importar: diálogo → indexa → confirmar publica → texto no índice b
 
   const aberto = await livros.livrosAbrir(montagem.id);
   const textos = aberto.indice.blocos.map((b) => b.texto || '').join('\n');
-  assert.equal(aberto.indice.formulas, true, 'livro novo entra com cada fórmula num trecho só');
+  assert.equal(aberto.indice.formulas, 2, 'livro novo entra com cada fórmula num trecho só');
   assert.match(textos, /termoBuscavelZebra/, 'o texto do PDF arbitrário está no corpus do porte');
   assert.equal(mundo.livros.get(`${montagem.id}/livro.pdf`) != null, true, 'pdf publicado na loja');
 });

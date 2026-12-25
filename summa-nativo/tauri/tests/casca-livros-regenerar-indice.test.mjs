@@ -136,7 +136,7 @@ test('sem indexador ligado, versão antiga abre com o índice gravado', async ()
 });
 
 test('refazer o índice repete a numeração com que o livro entrou na estante', async () => {
-  for (const [gravado, pedido] of [[{}, false], [{formulas: true}, true]]) {
+  for (const [gravado, pedido] of [[{}, false], [{formulas: true}, true], [{formulas: 2}, 2]]) {
     const indexador = criarIndexadorFake(indiceRegenerado());
     const {metodos} = montarMetodos({...indiceAntigo(), ...(/** @type {object} */ (gravado))}, indexador);
     await metodos.livrosAbrir(ID_LIVRO);
