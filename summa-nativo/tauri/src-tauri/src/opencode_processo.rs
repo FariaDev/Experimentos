@@ -133,6 +133,17 @@ pub(crate) struct FilhoServe {
     _tarefa: Option<crate::processo_tarefa::Tarefa>,
 }
 
+/// O teste do órfão precisa de um servidor que sobreviva à dona, como quando o
+/// Windows recusa a tarefa; no app não há como desligar.
+#[cfg(windows)]
+fn prender_a_tarefa(filho: &Child) -> windows::core::Result<crate::processo_tarefa::Tarefa> {
+    #[cfg(test)]
+    if std::env::var_os("SUMMA_TESTE_SEM_TAREFA").is_some() {
+        return Err(windows::core::Error::from(windows::Win32::Foundation::E_ACCESSDENIED));
+    }
+    crate::processo_tarefa::prender(filho)
+}
+
 impl FilhoServe {
     fn subir(comando: &mut Command) -> std::io::Result<Self> {
         #[cfg(unix)]
@@ -143,7 +154,7 @@ impl FilhoServe {
         let filho = crate::processo::sem_console(comando).spawn()?;
         Ok(Self {
             #[cfg(windows)]
-            _tarefa: crate::processo_tarefa::prender(&filho)
+            _tarefa: prender_a_tarefa(&filho)
                 .inspect_err(|erro| diag!("[opencode] servidor sem tarefa do Windows: {erro}"))
                 .ok(),
             filho,

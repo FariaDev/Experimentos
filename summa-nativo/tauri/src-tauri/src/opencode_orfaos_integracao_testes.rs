@@ -72,11 +72,15 @@ impl Drop for GuardaOrfao {
     }
 }
 
-fn subir_dono_falso(dir: &Path, fake: &Path) -> (std::process::Child, u32) {
+fn subir_dono_falso(dir: &Path, fake: &Path, sem_tarefa: bool) -> (std::process::Child, u32) {
     let exe = std::env::current_exe().unwrap();
     let (_, modulo) = module_path!().split_once("::").unwrap();
     let nome = format!("{modulo}::ajudante_dono_falso");
-    let mut dono = Command::new(exe)
+    let mut comando = Command::new(exe);
+    if sem_tarefa {
+        comando.env("SUMMA_TESTE_SEM_TAREFA", "1");
+    }
+    let mut dono = comando
         .args(["--exact", &nome, "--nocapture"])
         .env("SUMMA_TESTE_ORFAOS_DONO", dir)
         .env("SUMMA_TESTE_ORFAOS_FAKE", fake)
@@ -118,6 +122,24 @@ fn matar_dono_e_esperar(guarda: &mut GuardaOrfao) {
     }
 }
 
+/// No Windows a queda da dona já leva o servidor, sem esperar a próxima abertura.
+#[cfg(windows)]
+#[test]
+fn queda_da_dona_leva_o_servidor_no_windows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (dono, pid) = subir_dono_falso(tmp.path(), &script_falso(), false);
+    let mut guarda = GuardaOrfao {
+        dir: tmp.path().to_path_buf(),
+        pid,
+        marcador: "fake-opencode.mjs".into(),
+        dono: Some(dono),
+        vizinho: None,
+    };
+    assert!(processo_existe(pid), "o servidor está vivo antes da queda");
+    matar_dono_e_esperar(&mut guarda);
+    assert!(esperar_ate(|| !processo_existe(pid), Duration::from_secs(10)), "o servidor sobreviveu à dona");
+}
+
 #[test]
 fn partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho() {
     let fake = script_falso();
@@ -125,7 +147,7 @@ fn partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho() {
     for tentativa in 0..4 {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
-        let (dono, pid) = subir_dono_falso(&dir, &fake);
+        let (dono, pid) = subir_dono_falso(&dir, &fake, true);
         let vizinho = Command::new("node")
             .arg(&fake)
             .args(ARGS_SERVE)
@@ -257,7 +279,7 @@ fn partida_seguinte_escala_para_sigkill_num_servidor_que_ignora_sigterm() {
         ),
     )
     .unwrap();
-    let (dono, pid) = subir_dono_falso(&dir, &fake);
+    let (dono, pid) = subir_dono_falso(&dir, &fake, true);
     let mut guarda = GuardaOrfao {
         dir: dir.clone(),
         pid,
