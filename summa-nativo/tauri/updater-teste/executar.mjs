@@ -1,9 +1,9 @@
 // @ts-check
 /* Harness do updater de teste (Etapa A.4): serve latest.json + .app.tar.gz
-   em 127.0.0.1, sobe cópias do .app 0.1.0 de teste dirigidas por env
+   em 127.0.0.1, sobe cópias do .app 2.0.0 de teste dirigidas por env
    (SUMMA_NATIVO_ATUALIZADOR / ATUALIZAR_INSTALAR / DEBUG), lê o espelho de
    estado do stderr e prova: update disponível → download → instalação →
-   relaunch em 0.1.1, sem atualização quando a versão não é nova, recusa
+   relaunch em 2.0.1, sem atualização quando a versão não é nova, recusa
    com assinatura corrompida e falha limpa sem rede (servidor desligado).
    Pressupõe os artefatos preservados dos builds de teste em
    SUMMA_ATUALIZADOR_WORK (ver RESULTADO-ATUALIZADOR.md).
@@ -27,10 +27,10 @@ const WORK = process.env.SUMMA_ATUALIZADOR_WORK ??
   join(homedir(), 'Library/Caches/summa-nativo/atualizador-teste-work');
 const SAIDA = join(DIR_TESTE, 'saida');
 const iso = criarBaseIsolada('updater-teste');
-const APP_010 = join(WORK, 'pacote-0.1.0.app');
-const TAR_011 = join(WORK, 'pacote-0.1.1.app.tar.gz');
-const SIG_011 = join(WORK, 'pacote-0.1.1.app.tar.gz.sig');
-const NOME_TAR_SERVIDO = 'summa-nativo-tauri_0.1.1_aarch64.app.tar.gz';
+const APP_010 = join(WORK, 'pacote-2.0.0.app');
+const TAR_011 = join(WORK, 'pacote-2.0.1.app.tar.gz');
+const SIG_011 = join(WORK, 'pacote-2.0.1.app.tar.gz.sig');
+const NOME_TAR_SERVIDO = 'summa-nativo-tauri_2.0.1_aarch64.app.tar.gz';
 const URL_TAR = `http://127.0.0.1:${PORTA}/summa-nativo-teste/${NOME_TAR_SERVIDO}`;
 const URL_LATEST = `http://127.0.0.1:${PORTA}/summa-nativo-teste/latest.json`;
 
@@ -234,7 +234,7 @@ async function esperarCondicao(sessao, tetoMs, predicado, esperado) {
 }
 
 /**
- * Roda um caso: escreve o latest.json da vez, copia o .app 0.1.0, sobe,
+ * Roda um caso: escreve o latest.json da vez, copia o .app 2.0.0, sobe,
  * afirma com o predicado do caso e limpa processo e cópia ao fim.
  * `semServidor` desliga o HTTP local antes da subida (o caso sem rede:
  * o endpoint configurado no binário não responde nada).
@@ -278,7 +278,7 @@ async function versaoDaCopia(copiaApp) {
 /** @returns {Promise<void>} */
 async function main() {
   mkdirSync(SAIDA, {recursive: true});
-  for (const [rotulo, caminho] of [['.app 0.1.0', APP_010], ['.app.tar.gz 0.1.1', TAR_011], ['.sig 0.1.1', SIG_011]]) {
+  for (const [rotulo, caminho] of [['.app 2.0.0', APP_010], ['.app.tar.gz 2.0.1', TAR_011], ['.sig 2.0.1', SIG_011]]) {
     afirmar(existsSync(caminho), `ausente: ${caminho}`,
       `artefato preservado (${rotulo}); ver RESULTADO-ATUALIZADOR.md para os builds`);
   }
@@ -294,8 +294,8 @@ async function main() {
   const assinaturaCorrompida = corromperAssinatura(assinaturaReal);
   const casos = [
     {
-      nome: 'atualiza-0.1.1',
-      versaoLatest: '0.1.1',
+      nome: 'atualiza-2.0.1',
+      versaoLatest: '2.0.1',
       assinatura: assinaturaReal,
       instalar: true,
       tetoMs: 90000,
@@ -303,38 +303,38 @@ async function main() {
         /* O relaunch no macOS reabre o app via LaunchServices (`open -n -g`,
            stdio em /dev/null — ver tauri::process::restart): o 2º boot não
            escreve nestes pipes. A prova do relaunch é externa e tripla:
-           plist da cópia vira 0.1.1, nasce pid novo do mesmo binário e o
+           plist da cópia vira 2.0.1, nasce pid novo do mesmo binário e o
            processo relançado faz o seu check (3º GET de latest.json). */
         await esperarCondicao(s, 90000, async (x) => {
-          if (!x.linhasAtualizador.some((l) => l.includes('[atualizador] instalado 0.1.1'))) return false;
-          const plistOk = (await versaoDaCopia(copiaApp).catch(() => '')) === '0.1.1';
+          if (!x.linhasAtualizador.some((l) => l.includes('[atualizador] instalado 2.0.1'))) return false;
+          const plistOk = (await versaoDaCopia(copiaApp).catch(() => '')) === '2.0.1';
           const pids = await x.pidsDoBinario();
           const getsLatest = pedidosServidor.slice(pedidosAntes).filter((p) => p.includes('latest.json')).length;
           return plistOk && pids.some((p) => p !== x.pidInicial) && getsLatest >= 3;
-        }, 'instalação 0.1.1 com relaunch (plist 0.1.1, pid novo, GET pós-relaunch)');
-        afirmar(s.linhasAtualizador.some((l) => l.includes('disponivel 0.1.1')), s.linhasAtualizador, 'linha disponivel 0.1.1');
-        afirmar(s.retrato?.versaoApp === '0.1.0', s.retrato, '1º boot na 0.1.0 (espelho pré-update)');
+        }, 'instalação 2.0.1 com relaunch (plist 2.0.1, pid novo, GET pós-relaunch)');
+        afirmar(s.linhasAtualizador.some((l) => l.includes('disponivel 2.0.1')), s.linhasAtualizador, 'linha disponivel 2.0.1');
+        afirmar(s.retrato?.versaoApp === '2.0.0', s.retrato, '1º boot na 2.0.0 (espelho pré-update)');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura do 1º boot');
         const versaoPlist = await versaoDaCopia(copiaApp);
-        afirmar(versaoPlist === '0.1.1', versaoPlist, 'CFBundleShortVersionString 0.1.1 na cópia');
+        afirmar(versaoPlist === '2.0.1', versaoPlist, 'CFBundleShortVersionString 2.0.1 na cópia');
         const pids = await s.pidsDoBinario();
         afirmar(pids.some((p) => p !== s.pidInicial), {pidInicial: s.pidInicial, pids}, 'pid novo pós-relaunch');
         const getsTar = pedidosServidor.slice(pedidosAntes).filter((p) => p.includes(NOME_TAR_SERVIDO)).length;
         afirmar(getsTar === 1, getsTar, 'exatamente um download do .app.tar.gz');
-        return `0.1.0 → download → instalado 0.1.1 → relaunch (pid ${s.pidInicial} → ${pids.join(',')}), plist ${versaoPlist}, GETs tar=${getsTar}`;
+        return `2.0.0 → download → instalado 2.0.1 → relaunch (pid ${s.pidInicial} → ${pids.join(',')}), plist ${versaoPlist}, GETs tar=${getsTar}`;
       },
     },
     {
       nome: 'sem-versao-nova',
-      versaoLatest: '0.1.0',
+      versaoLatest: '2.0.0',
       assinatura: assinaturaReal,
       instalar: true,
       tetoMs: 45000,
       verificar: async (/** @type {SessaoAtualizador} */ s, /** @type {string} */ _b, /** @type {string} */ copiaApp, /** @type {number} */ _pedidos, /** @type {number} */ tetoMs) => {
         await esperarCondicao(s, 45000, (x) =>
-          (x.retrato?.atualizador ?? '') === 'sem-update versao_atual=0.1.0' &&
-          x.retrato?.versaoApp === '0.1.0',
-          'sem-update na 0.1.0');
+          (x.retrato?.atualizador ?? '') === 'sem-update versao_atual=2.0.0' &&
+          x.retrato?.versaoApp === '2.0.0',
+          'sem-update na 2.0.0');
         afirmar(!s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'nenhum download');
         /* O estado do atualizador pode chegar antes do evento de
            pintura (2 falhas em 5 corridas): espera-se o evento
@@ -342,13 +342,13 @@ async function main() {
         await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
           'primeira_pintura');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura');
-        afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
-        return 'latest 0.1.0 = atual: sem download, app utilizável';
+        afirmar((await versaoDaCopia(copiaApp)) === '2.0.0', s.retrato, 'plist segue 2.0.0');
+        return 'latest 2.0.0 = atual: sem download, app utilizável';
       },
     },
     {
       nome: 'assinatura-invalida',
-      versaoLatest: '0.1.1',
+      versaoLatest: '2.0.1',
       assinatura: assinaturaCorrompida,
       instalar: true,
       tetoMs: 60000,
@@ -357,24 +357,24 @@ async function main() {
           (x.retrato?.atualizador ?? '').startsWith('erro instalar_atualizacao'),
           'erro de instalação recusada no espelho');
         afirmar(s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'download tentado');
-        afirmar(s.retrato?.versaoApp === '0.1.0', s.retrato, 'segue na 0.1.0');
+        afirmar(s.retrato?.versaoApp === '2.0.0', s.retrato, 'segue na 2.0.0');
         /* O estado do atualizador pode chegar antes do evento de
            pintura (2 falhas em 5 corridas): espera-se o evento
            dentro do mesmo teto do caso antes de afirmar. */
         await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
           'primeira_pintura');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura (app utilizável)');
-        afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
+        afirmar((await versaoDaCopia(copiaApp)) === '2.0.0', s.retrato, 'plist segue 2.0.0');
         return `recusado: ${s.retrato?.atualizador}`;
       },
     },
     {
       /* Sem rede (atualizador-ponta-a-ponta-local): o servidor local está
          desligado, o endpoint do binário recusa a conexão. O check falha
-         limpo — erro tratado no espelho, app utilizável na 0.1.0, nenhum
+         limpo — erro tratado no espelho, app utilizável na 2.0.0, nenhum
          download, nenhum relaunch. Vai por último: desliga o servidor. */
       nome: 'sem-rede',
-      versaoLatest: '0.1.1',
+      versaoLatest: '2.0.1',
       assinatura: assinaturaReal,
       instalar: true,
       tetoMs: 45000,
@@ -383,12 +383,12 @@ async function main() {
         await esperarCondicao(s, 45000, (x) =>
           (x.retrato?.atualizador ?? '').startsWith('erro verificar_atualizacao'),
           'erro de check sem rede no espelho');
-        afirmar(s.retrato?.versaoApp === '0.1.0', s.retrato, 'segue na 0.1.0');
+        afirmar(s.retrato?.versaoApp === '2.0.0', s.retrato, 'segue na 2.0.0');
         afirmar(!s.linhasAtualizador.some((l) => l.includes('[atualizador] baixando')), s.linhasAtualizador, 'nenhum download');
         await esperarCondicao(s, tetoMs, (x) => x.contarEventos('primeira_pintura') >= 1,
           'primeira_pintura');
         afirmar(s.contarEventos('primeira_pintura') >= 1, s.eventos, 'primeira_pintura (app utilizável)');
-        afirmar((await versaoDaCopia(copiaApp)) === '0.1.0', s.retrato, 'plist segue 0.1.0');
+        afirmar((await versaoDaCopia(copiaApp)) === '2.0.0', s.retrato, 'plist segue 2.0.0');
         return `sem rede falhou limpo: ${s.retrato?.atualizador}`;
       },
     },

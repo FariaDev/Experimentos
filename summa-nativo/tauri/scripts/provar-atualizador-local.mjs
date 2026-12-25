@@ -1,10 +1,10 @@
 // @ts-check
 /* Prova visual do atualizador ponta a ponta local (casca real):
-   cópia temporária do .app 0.1.0 (chave descartável fora do repo),
+   cópia temporária do .app 2.0.0 (chave descartável fora do repo),
    localhost próprio servindo latest.json + tar, fotos do Sobre por
    estado nos dois temas. Cenários: disponivel, baixar (clica
    Atualizar, fotografa Baixando, espera pronta, Reiniciar agora →
-   plist 0.1.1 + pid novo), invalida, semrede. Artefatos em
+   plist 2.0.1 + pid novo), invalida, semrede. Artefatos em
    SUMMA_ATUALIZADOR_LOCAL_WORK; saídas sanitizadas em
    capturas-atualizador-local/. Ver RESULTADO-ATUALIZADOR-PONTA-A-PONTA-LOCAL.md. */
 
@@ -29,14 +29,14 @@ if (!CENARIOS.includes(cenario)) {
 const PORTA = Number(process.env.SUMMA_ATUALIZADOR_PORTA ?? 18766);
 const WORK = process.env.SUMMA_ATUALIZADOR_LOCAL_WORK ?? '';
 if (!WORK) {
-  throw new Error('SUMMA_ATUALIZADOR_LOCAL_WORK vazio; esperado a pasta temporária com pacote-0.1.0.app e pacote-0.1.1.app.tar.gz/.sig');
+  throw new Error('SUMMA_ATUALIZADOR_LOCAL_WORK vazio; esperado a pasta temporária com pacote-2.0.0.app e pacote-2.0.1.app.tar.gz/.sig');
 }
 const SAIDA = process.env.SUMMA_ATUALIZADOR_LOCAL_SAIDA
   ?? join(resolve(RAIZ_SCRIPTS, '..'), 'capturas-atualizador-local');
-const APP_010 = join(WORK, 'pacote-0.1.0.app');
-const TAR_011 = join(WORK, 'pacote-0.1.1.app.tar.gz');
-const SIG_011 = join(WORK, 'pacote-0.1.1.app.tar.gz.sig');
-const NOME_TAR = 'summa-nativo-tauri_0.1.1_aarch64.app.tar.gz';
+const APP_010 = join(WORK, 'pacote-2.0.0.app');
+const TAR_011 = join(WORK, 'pacote-2.0.1.app.tar.gz');
+const SIG_011 = join(WORK, 'pacote-2.0.1.app.tar.gz.sig');
+const NOME_TAR = 'summa-nativo-tauri_2.0.1_aarch64.app.tar.gz';
 const URL_TAR = `http://127.0.0.1:${PORTA}/summa-nativo-teste/${NOME_TAR}`;
 const iso = criarBaseIsolada('provar-atualizador-local');
 
@@ -61,8 +61,8 @@ function sanitizar(texto) {
 function montarLatest(assinatura) {
   const plataforma = {signature: assinatura, url: URL_TAR};
   return {
-    version: '0.1.1',
-    notes: 'Atualização de teste local ponta a ponta: build 0.1.1.',
+    version: '2.0.1',
+    notes: 'Atualização de teste local ponta a ponta: build 2.0.1.',
     pub_date: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     platforms: {'darwin-aarch64': plataforma, 'darwin-aarch64-app': plataforma},
   };
@@ -156,7 +156,7 @@ class SubidaCasca {
     } else {
       mkdirSync(dirCasca, {recursive: true});
       writeFileSync(join(dirCasca, 'estado.json'), `${JSON.stringify({
-        uiLanguage: 'pt-BR', pdfs: [], releaseNotesSeen: '0.1.0',
+        uiLanguage: 'pt-BR', pdfs: [], releaseNotesSeen: '2.0.0',
       }, null, 2)}\n`);
     }
     const env = ambienteIsolado(iso, {
@@ -356,7 +356,7 @@ async function versaoDaCopia(copiaApp) {
 }
 
 /**
- * Prepara a cópia temporária do .app 0.1.0 do cenário e devolve a subida.
+ * Prepara a cópia temporária do .app 2.0.0 do cenário e devolve a subida.
  * @returns {{subida: SubidaCasca, copiaApp: string, binario: string}}
  */
 function prepararCopia() {
@@ -383,7 +383,7 @@ async function esperarLinha(subida, trecho) {
 
 /**
  * O caso baixar inteiro: Atualizar → foto Baixando → pronta → Reiniciar
- * agora → plist 0.1.1 com pid novo (prova do relaunch na versão nova).
+ * agora → plist 2.0.1 com pid novo (prova do relaunch na versão nova).
  * @param {SubidaCasca} subida @param {string} copiaApp
  */
 async function provarBaixar(subida, copiaApp) {
@@ -392,7 +392,7 @@ async function provarBaixar(subida, copiaApp) {
     (n) => n >= 1, 30000, 'GET do tar no servidor local');
   await dormir(3500);
   await subida.fotografar(join(SAIDA, `porte-baixando-${tema}.png`));
-  await esperarLinha(subida, '[atualizador] instalado 0.1.1');
+  await esperarLinha(subida, '[atualizador] instalado 2.0.1');
   await dormir(1200);
   await subida.fotografar(join(SAIDA, `porte-pronta-${tema}.png`));
   const pidAntes = subida.pid;
@@ -410,16 +410,16 @@ async function provarBaixar(subida, copiaApp) {
     const versao = await versaoDaCopia(copiaApp).catch(() => '');
     const pids = await subida.pidsDoBinario();
     return {versao, pidNovo: pids.some((p) => p !== pidAntes)};
-  }, (v) => v.versao === '0.1.1' && v.pidNovo, 45000, 'plist 0.1.1 com pid novo após Reiniciar agora');
+  }, (v) => v.versao === '2.0.1' && v.pidNovo, 45000, 'plist 2.0.1 com pid novo após Reiniciar agora');
   const pidNovo = (await subida.pidsDoBinario()).find((p) => p !== pidAntes);
   if (pidNovo) subida.pid = pidNovo;
   await dormir(6000);
   await subida.fotografar(join(SAIDA, `porte-pos-relaunch-${tema}.png`));
-  return `baixou, instalou, reiniciou (pid ${pidAntes} → novo), plist 0.1.1`;
+  return `baixou, instalou, reiniciou (pid ${pidAntes} → novo), plist 2.0.1`;
 }
 
 async function principal() {
-  for (const [rotulo, caminho] of [['.app 0.1.0', APP_010], ['tar 0.1.1', TAR_011], ['sig 0.1.1', SIG_011]]) {
+  for (const [rotulo, caminho] of [['.app 2.0.0', APP_010], ['tar 2.0.1', TAR_011], ['sig 2.0.1', SIG_011]]) {
     if (!existsSync(caminho)) {
       throw new Error(`artefato ausente (${rotulo}): ${caminho}; esperado o work da prova com os builds pela trava`);
     }
