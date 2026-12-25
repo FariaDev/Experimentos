@@ -129,7 +129,8 @@ export function bindCitePeek({doc, win, resolve, load}) {
     const job = drawing(target);
     const shot = await job;
     /* Desenho que já saiu do cache foi zerado: quem voltou à citação pediu outro. */
-    if (!shot || drawn.get(target.key) !== job || anchor !== ref || !ref.isConnected) return;
+    /* Sair e voltar antes de carregar chama isto duas vezes: uma caixa só. */
+    if (box || !shot || drawn.get(target.key) !== job || anchor !== ref || !ref.isConnected) return;
     aspect = shot.aspect;
     box = doc.createElement('div');
     box.className = `cite-peek${target.dark ? ' inverted' : ''}`;

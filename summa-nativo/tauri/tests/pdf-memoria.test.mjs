@@ -175,6 +175,30 @@ test('a prévia que sai do cache é zerada; voltar a ela desenha outra', async (
   assert.equal(naTela.canvas.width, 300);
 });
 
+test('sair da citação e voltar antes de a prévia carregar abre uma caixa só', async () => {
+  /** @type {Map<string, Function>} */
+  const ouvintes = new Map();
+  /** @type {Function[]} */
+  const esperas = [];
+  let caixas = 0;
+  /** @type {(shot: any) => void} */
+  let entregar = () => {};
+  const janela = {innerWidth: 1000, innerHeight: 800, setTimeout: (/** @type {Function} */ f) => esperas.push(f), clearTimeout() {}, addEventListener: (/** @type {string} */ nome, /** @type {Function} */ f) => ouvintes.set(nome, f)};
+  const doc = {createElement: () => ({style: {}, setAttribute() {}, append() {}, remove() { caixas--; }}), querySelectorAll: () => [], body: {append() { caixas++; }}};
+  bindCitePeek(/** @type {any} */ ({doc, win: janela, resolve: () => ({path: '/a.pdf', page: 1, key: 'a', dark: false, label: 'p. 1'}), load: () => new Promise((ok) => { entregar = ok; })}));
+  /** @type {any} */
+  const ref = {isConnected: true, setAttribute() {}, removeAttribute() {}, contains: () => false, getBoundingClientRect: () => ({left: 500, right: 580, top: 600, bottom: 618})};
+  ref.closest = () => ref;
+  const passar = () => { ouvintes.get('pointerover')?.({target: ref}); for (const f of esperas.splice(0)) f(); };
+  const sair = () => ouvintes.get('pointerout')?.({target: ref, relatedTarget: null});
+  passar(); sair(); passar();
+  entregar({canvas: novoCanvas(), aspect: 1.4});
+  for (let i = 0; i < 12; i++) await null;
+  assert.equal(caixas, 1);
+  sair();
+  assert.equal(caixas, 0, 'nada fica preso na tela');
+});
+
 /** pdf.js de mentira que conta aberturas e workers. */
 function pdfjsContado() {
   const conta = {aberturas: 0, workers: 0, fechados: 0, /** @type {any[]} */ usados: []};
