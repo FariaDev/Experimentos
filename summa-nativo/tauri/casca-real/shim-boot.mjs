@@ -34,7 +34,7 @@ import {criarLateral} from './sidechat-shim.mjs';
 import {criarTutorMateria} from './tutor-materia.mjs';
 import {criarCitacoesTutor} from './citacoes-tutor.mjs';
 import {criarConversasLivro} from './livro-conversa.mjs';
-import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
+import {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, criarPerguntaDeOcupado, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} from './lateral-solta-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
    free-* fiéis sobre o `free` do estado isolado). */
@@ -1173,10 +1173,13 @@ async function garantirTutor() {
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
+const tutorOcupadoAqui = () => tradutorTutor.ocupado() || tradutorTutor.compactando()
+  || lateral?.tradutorOcupado() === true || conversasLivro?.tradutorOcupado() === true;
+/** Ocupado aqui ou na conversa à parte solta; a de cá é relida, porque a pergunta à outra janela demora. */
+const tutorOcupadoNasDuas = async () => tutorOcupadoAqui() || await ocupadoNaSolta.perguntar() || tutorOcupadoAqui();
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
-  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando()
-    || lateral?.tradutorOcupado() === true || conversasLivro?.tradutorOcupado() === true,
+  tutorOcupado: tutorOcupadoNasDuas,
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
@@ -1193,8 +1196,23 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
 const relinkTutorPonte = async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
   const resultado = await relinkTutorPonteBase(motivo, opcoes);
   if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
+  if (resultado?.busy) void avisarQuandoDesocupar();
   return resultado;
 };
+
+/** Quem esperava para religar tenta de novo: a principal só ouve o fim das
+ *  próprias respostas, não o da conversa à parte. */
+let esperandoDesocupar = false;
+async function avisarQuandoDesocupar() {
+  if (esperandoDesocupar) return;
+  esperandoDesocupar = true;
+  try {
+    do {
+      await new Promise((resolver) => { /** @type {any} */ (setTimeout(resolver, 1000)).unref?.(); });
+    } while (await tutorOcupadoNasDuas());
+  } finally { esperandoDesocupar = false; }
+  window.dispatchEvent?.(new Event('desk-tutor-livre'));
+}
 
 let ultimoMsDaMensagem = 0;
 let contadorMensagemNoMs = 0;
@@ -10310,6 +10328,10 @@ const arbitroDeFerramentas = criarArbitroDeFerramentas({
   lateralSolta: () => lateralSoltaViva,
   daPrincipal: pedidoDaConversaNaTela,
 });
+const ocupadoNaSolta = criarPerguntaDeOcupado({
+  avisar: (assunto, dados) => avisarLateralSolta(assunto, dados),
+  lateralSolta: () => lateralSoltaViva,
+});
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
@@ -10321,7 +10343,7 @@ async function devolverLateralAPrincipal() {
   window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
-/** @param {'conversa' | 'aparencia' | 'preferencias'} assunto @param {any} dados */
+/** @param {'conversa' | 'aparencia' | 'preferencias' | 'tutorOcupado' | 'tutorReligado'} assunto @param {any} dados */
 function avisarLateralSolta(assunto, dados) {
   if (estadoEmMemoria.sidechatDetached !== true) return;
   void invoke('casca_sidechat_avisar', {assunto, dados})
@@ -10371,6 +10393,10 @@ if (ehLateralSoltado) {
       setTimeout(() => location.reload(), 0);
     }
     if (aviso?.assunto === 'tutorReligado') lateral.reiniciarPonte();
+    if (aviso?.assunto === 'tutorOcupado') {
+      void pedirAPrincipal('ocupado', {pergunta: aviso.dados.pergunta, ocupado: lateral.respondendo()})
+        .catch((erro) => registrarChamada('sidechatPedido', `ocupado: ${erro.message}`));
+    }
     if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
@@ -10431,6 +10457,7 @@ if (!ehLateralSoltado) {
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
       turno: () => lateral.entregarTurno(),
+      ocupado: (dados) => { ocupadoNaSolta.responder(dados); },
       ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },

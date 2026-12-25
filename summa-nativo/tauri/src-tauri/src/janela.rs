@@ -490,6 +490,10 @@ fn pedido_da_lateral(rotulo: &str, id: &str, acao: &str, dados: serde_json::Valu
         "peca" => texto("pecaId", 200) && dados.get("passo").is_some_and(|v| v.is_number()),
         "guia" => dados.get("secao").and_then(|v| v.as_str()).is_some_and(|v| v.len() <= 40),
         "ferramenta" => texto("id", 200) && dados.get("assumir").is_some_and(|v| v.is_boolean()),
+        "ocupado" => {
+            dados.get("pergunta").and_then(|v| v.as_str()).is_some_and(id_de_pedido)
+                && dados.get("ocupado").is_some_and(|v| v.is_boolean())
+        }
         "contexto" | "turno" | "voltar" => dados.is_null(),
         _ => false,
     };
@@ -527,7 +531,8 @@ pub fn casca_sidechat_responder(webview: tauri::Webview, id: String, ok: bool, v
 
 /// O que a principal conta à janela solta: outra conversa aberta, outra
 /// aparência (atributos do `<html>` e classes do corpo) ou outra escolha do
-/// tutor (idioma, busca na web e app do Conferir).
+/// tutor (idioma, busca na web e app do Conferir). Também pergunta se há
+/// resposta em andamento lá e conta que o tutor foi religado.
 fn aviso_a_lateral(assunto: &str, dados: serde_json::Value) -> Result<serde_json::Value, String> {
     let curto = |v: &serde_json::Value| v.as_str().is_some_and(|v| v.len() <= 4096);
     let aceito = match assunto {
@@ -543,11 +548,13 @@ fn aviso_a_lateral(assunto: &str, dados: serde_json::Value) -> Result<serde_json
                 && dados.get("webSearch").is_some_and(|v| v.is_boolean())
                 && dados.get("conferirApp").is_some_and(|v| v.is_null() || v.is_object())
         }
+        "tutorOcupado" => dados.get("pergunta").and_then(|v| v.as_str()).is_some_and(id_de_pedido),
+        "tutorReligado" => dados.as_object().is_some_and(|v| v.is_empty()),
         _ => false,
     };
     if !aceito {
         return Err(format!(
-            "casca_sidechat_avisar: recebido {assunto:?}; esperado conversa (path e courseId), aparencia (atributos e classes) ou preferencias (tutorLanguage, webSearch e conferirApp)."
+            "casca_sidechat_avisar: recebido {assunto:?}; esperado conversa (path e courseId), aparencia (atributos e classes), preferencias (tutorLanguage, webSearch e conferirApp), tutorOcupado (pergunta) ou tutorReligado (vazio)."
         ));
     }
     Ok(serde_json::json!({"assunto": assunto, "dados": dados}))
@@ -2586,13 +2593,15 @@ mod testes_janela {
         assert!(pedir("turno", json!({"id": "x"})).is_err());
         assert!(pedir("ferramenta", json!({"id": "7", "assumir": true})).is_ok());
         assert!(pedir("ferramenta", json!({"id": "7"})).is_err());
+        assert!(pedir("ocupado", json!({"pergunta": "o1", "ocupado": false})).is_ok());
+        assert!(pedir("ocupado", json!({"pergunta": "o1"})).is_err());
         assert!(pedir("apagar", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral("principal", "a1", "tutor", json!({"texto": "oi"})).is_err());
         assert!(pedido_da_lateral(ROTULO_LATERAL, "a 1", "tutor", json!({"texto": "oi"})).is_err());
     }
 
     #[test]
-    fn aviso_a_lateral_so_leva_conversa_aparencia_e_preferencias() {
+    fn aviso_a_lateral_so_leva_os_assuntos_conhecidos() {
         use serde_json::json;
         assert!(aviso_a_lateral("conversa", json!({"path": "a", "courseId": ""})).is_ok());
         assert!(aviso_a_lateral("conversa", json!({"path": "a"})).is_err());
@@ -2601,6 +2610,10 @@ mod testes_janela {
         assert!(aviso_a_lateral("aparencia", json!({"atributos": {}, "classes": [1]})).is_err());
         assert!(aviso_a_lateral("preferencias", json!({"tutorLanguage": "en", "webSearch": true, "conferirApp": null})).is_ok());
         assert!(aviso_a_lateral("preferencias", json!({"tutorLanguage": "en", "webSearch": "sim", "conferirApp": null})).is_err());
+        assert!(aviso_a_lateral("tutorOcupado", json!({"pergunta": "o1"})).is_ok());
+        assert!(aviso_a_lateral("tutorOcupado", json!({})).is_err());
+        assert!(aviso_a_lateral("tutorReligado", json!({})).is_ok());
+        assert!(aviso_a_lateral("tutorReligado", json!({"x": 1})).is_err());
         assert!(aviso_a_lateral("outro", json!({})).is_err());
     }
 

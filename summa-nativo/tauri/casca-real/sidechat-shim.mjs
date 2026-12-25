@@ -1885,6 +1885,8 @@ export function criarLateral(deps) {
     },
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
+    /** Resposta em andamento ou pergunta ainda saindo. */
+    respondendo: () => tradutorLateral.ocupado() || envios.size > 0,
     fecharSse: () => { gravador.limpar(); tradutorLateral.fecharSse(); },
     /* O servidor caiu para religar: o próximo envio sobe o canal de novo. */
     reiniciarPonte: () => {

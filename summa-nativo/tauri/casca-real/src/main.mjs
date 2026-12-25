@@ -449,9 +449,14 @@ async function chooseLanguage(request){
  await setUiLanguage(result.ui);
  if(request.tutor!==undefined)await relinkTutorForLanguage();
 }
-window.addEventListener('desk-busy',e=>{
- if(!e.detail?.busy&&tutorLanguageWaiting)relinkTutorForLanguage().catch(err=>toast(err.message));
-});
+function relinkWaitingLanguage(){
+ if(!tutorLanguageWaiting)return;
+ tutorLanguageWaiting=false;
+ relinkTutorForLanguage().catch(err=>toast(err.message));
+}
+window.addEventListener('desk-busy',e=>{if(!e.detail?.busy)relinkWaitingLanguage();});
+/* A resposta em curso podia ser da conversa à parte ou do livro, que não mexem no desk-busy. */
+window.addEventListener('desk-tutor-livre',relinkWaitingLanguage);
 /* Faixas de idioma (#625): mesma família do tema e do esforço. O valor
    inicial chega do `languageGet` no `fillSettingsForm`; a troca de idioma
    repinta os textos pelo ouvinte de `desk-language` logo abaixo. */
