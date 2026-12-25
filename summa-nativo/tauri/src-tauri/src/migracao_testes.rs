@@ -517,3 +517,22 @@ fn config_com_bom_migra_e_neutraliza_o_runtime() {
         &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
     assert_eq!(cfg["runtimePath"], destino.to_string_lossy().as_ref());
 }
+
+#[test]
+fn sem_config_usa_o_runtime_que_a_160_anotou() {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path();
+    let (mesa, runtime, destino) = semear(base, true);
+    std::fs::remove_file(mesa.join("config.json")).unwrap();
+    let anotar = |pasta: &Path| gravar(&mesa, "runtime-em-uso.json",
+        format!(r#"{{"runtimePath":"{}"}}"#, json_esc(pasta)).as_bytes());
+
+    // Pasta apagada: abre como app novo, sem erro.
+    anotar(&base.join("sumiu"));
+    assert!(migrar_para_pasta_propria(&destino, &mesa).unwrap().copiados.is_empty());
+    assert!(!destino.exists());
+
+    anotar(&runtime);
+    assert!(!migrar_para_pasta_propria(&destino, &mesa).unwrap().copiados.is_empty());
+    assert!(destino.join(format!("livros/{ID_LIVRO}/livro.pdf")).is_file());
+}
