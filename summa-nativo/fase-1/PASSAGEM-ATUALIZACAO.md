@@ -7,6 +7,52 @@
 > (mesma pasta), para o Lucas ou o orquestrador da Summa
 > aplicarem na última versão Electron.
 
+> **Atualizado em 25/12/2026. Não aplique o patch antigo.** O que vale está
+> nesta seção; o texto abaixo dela é o levantamento original, mantido como
+> histórico. O patch desta pasta renomeia os instaladores para nomes que o
+> app novo já não usa.
+
+## O que vale hoje
+
+A última versão Electron está preparada na branch `claude/project-thread-prj5ne`
+de `FariaDev/summa` (sem tag, release nem versão nova no `package.json`).
+
+O que mudou em relação ao plano original:
+
+- **Nomes:** o CI do app novo agora entrega `Summa-{v}.dmg`,
+  `Summa-Setup-{v}.exe` e `Summa-{v}-x86_64.AppImage`, os mesmos que a 1.5.3
+  já procura (`scripts/nomear-instaladores.mjs`). Nada a renomear no Electron.
+- **Versão:** o app novo é 2.0.0. A ponte trata `major >= 2` como app nativo.
+- **Mac:** a 1.5.3 exige `Contents/Resources/app` no DMG e recusaria o app
+  novo. A ponte confere a versão no `Info.plist`.
+- **Windows:** o Setup novo instala em `%LOCALAPPDATA%\Summa`, não grava
+  `Summa.ready` e, com `/UPDATE`, não cria atalho. A ponte roda `/S`, confere
+  o registro e abre o app depois de sair.
+- **Linux:** a troca espera `SUMMA_APPIMAGE_READY_FILE`; o app novo passou a
+  gravá-lo quando os dados abrem e a janela carrega (`atalho_linux.rs`).
+- **Zip e clone:** a ponte recusa a 2.x e aponta para o instalador.
+- **Dados:** o app novo não usa a pasta antiga no lugar. Ele copia
+  `Mesa de Estudos` para `Summa Nativo` na primeira abertura; a original fica.
+
+Quem está numa versão anterior à ponte e recebe direto a 2.0.0 não perde nada:
+no Mac a troca é recusada; no Windows o app novo é instalado ao lado e a antiga
+avisa erro; no Linux a antiga atualiza normalmente (o aviso existe no app novo).
+Por isso a ponte precisa sair e ficar um tempo como `releases/latest` antes da
+2.0.0.
+
+Para publicar (com a chave do Lucas):
+
+1. Número da ponte (sugestão 1.6.0), entrada no CHANGELOG e release normal.
+2. Release 2.0.0 com `mesa-manifest-v2.0.0.json` + `.sig` no formato atual. O
+   manifesto continua exigindo `zipSha256/zipBytes`, então precisa de um zip.
+3. Sem certificado da Apple a troca funciona em princípio: o DMG é baixado
+   pelo app, a ponte tira a quarentena e o `codesign --verify` aceita a
+   assinatura ad-hoc. A primeira instalação pelo site mostra o aviso do macOS.
+
+Só dá para ver em máquina de verdade: a troca ponte → 2.0.0 nos três sistemas,
+com os estudos aparecendo depois. No Windows, a pasta antiga
+`%LOCALAPPDATA%\Programs\Summa` sobra no disco.
+
 ## Como o atualizador da 1.5.3 funciona hoje
 
 É um updater próprio (não é `electron-updater`), em três camadas:

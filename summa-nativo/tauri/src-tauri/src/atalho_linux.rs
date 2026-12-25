@@ -4,9 +4,11 @@
 //! regravados quando mudam. Assim o atalho acompanha o arquivo que mudou de
 //! pasta; a atualização troca o AppImage no mesmo caminho.
 //! Deb e rpm trazem o próprio atalho: fora do AppImage nada é escrito.
+//! Aqui também mora o aviso de 'abri bem' à 1.5.3 que trocou o AppImage.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const ICONE: &[u8] = include_bytes!("../../casca-real/assets/app-icon/summa-light-256.png");
 /// Classe X11 da janela (nome do binário), para o menu juntar janela e atalho.
@@ -106,6 +108,40 @@ pub fn garantir_no_boot() {
     };
     if let Err(erro) = garantir(&ambiente) {
         eprintln!("[atalho] {erro}");
+    }
+}
+
+/* A 1.5.3 troca o AppImage, abre o novo e espera este arquivo; sem ele, em 60 s
+   mata o processo e volta à versão anterior (`linux-appimage-update.cjs`). */
+static BOOT_ACEITO: AtomicBool = AtomicBool::new(false);
+
+/// Os dados abriram: o próximo carregamento da janela principal confirma a troca.
+pub fn boot_aceito() {
+    BOOT_ACEITO.store(true, Ordering::SeqCst);
+}
+
+fn gravar_sinal(arquivo: &Path) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(arquivo)?
+        .write_all(b"ready")
+}
+
+/// Janela principal carregada: grava `SUMMA_APPIMAGE_READY_FILE`, se veio.
+pub fn janela_carregada() {
+    if !BOOT_ACEITO.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(arquivo) = std::env::var_os("SUMMA_APPIMAGE_READY_FILE").map(PathBuf::from) else {
+        return;
+    };
+    std::env::remove_var("SUMMA_APPIMAGE_READY_FILE");
+    if let Err(erro) = gravar_sinal(&arquivo) {
+        eprintln!("[atalho] não avisou a versão anterior: {erro}");
     }
 }
 

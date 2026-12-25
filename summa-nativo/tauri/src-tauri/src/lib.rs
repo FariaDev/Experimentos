@@ -2516,6 +2516,12 @@ pub fn run() {
     aparencia::configurar_fundo_inicial(&mut contexto);
     let casca = dir_casca_sem_criar();
     nascer_no_tamanho_salvo(&mut contexto, geometria::ler_guardados_do_estado(&casca).or_else(|| geometria::ler_guardados(&casca)));
+    #[cfg(target_os = "linux")]
+    let construtor = construtor.on_page_load(|webview, carga| {
+        if webview.label() == "principal" && carga.event() == tauri::webview::PageLoadEvent::Finished {
+            atalho_linux::janela_carregada();
+        }
+    });
     let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
@@ -2841,6 +2847,8 @@ pub fn run() {
             aparencia::aplicar_no_boot(app.handle());
             #[cfg(target_os = "linux")]
             atalho_linux::garantir_no_boot();
+            #[cfg(target_os = "linux")]
+            atalho_linux::boot_aceito();
             medicao::ligar(app.handle());
             Ok(())
         })
