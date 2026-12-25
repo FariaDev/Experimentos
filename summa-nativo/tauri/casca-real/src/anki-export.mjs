@@ -43,8 +43,12 @@ export function ankiField(source) {
 const plain = (/** @type {string} */ value) => value.replace(/"/g, "'").replace(/:{2,}/g, ':').replace(/\s+/g, ' ').trim();
 const tag = (/** @type {string} */ value) => plain(value).replace(/ /g, '_');
 
+const fromBook = (/** @type {any} */ ref) => String(ref?.path || '').startsWith('livro:');
+
 /** De onde a questão veio, sem o caminho no computador. @param {any} ref */
 function sourceOf(ref) {
+  /* O nome do livro é o título dele: a barra ali não é de caminho. */
+  if (fromBook(ref) && ref.name) return t('review.ref.named', {name: ref.name, page: Number(ref.page) || 1});
   const name = String(ref?.name || '').split(/[\\/]/).at(-1) || '';
   if (!name) return '';
   if (String(ref.path || '').startsWith('note:')) return name.replace(/\.md$/i, '');
@@ -62,25 +66,26 @@ function backOf(item) {
   return [...answer, source && `<small>${escapeHtml(source)}</small>`].filter(Boolean).join('<br><br>');
 }
 
-/** Os itens que são da matéria: os dos livros aparecem em todas e ficam de fora.
+/** Os itens que viram cartão: os da matéria e os dos livros, como na vista "Todos".
  * @param {ItemDoCaderno[]|null} items @returns {ItemDoCaderno[]}
- * @example ankiItems([{question: 'a', ref: {path: 'livro:x'}}]) // []
+ * @example ankiItems([{question: ' '}]) // []
  */
 export function ankiItems(items) {
-  return (items || []).filter((item) => String(item.question || '').trim() && !String(item.ref?.path || '').startsWith('livro:'));
+  return (items || []).filter((item) => String(item.question || '').trim());
 }
 
-/** O arquivo inteiro. O identificador do item vai na coluna do Anki que evita
+/** O arquivo inteiro: um baralho para a matéria e um para cada livro, que aparece
+ * em todas as matérias e por isso não entra no baralho de nenhuma. O identificador do item vai na coluna do Anki que evita
  * repetir: importar de novo atualiza a nota.
  * @param {ItemDoCaderno[]} items @param {string} course o nome da matéria @returns {string}
  * @example ankiText([{id: 'a', question: 'Derive x²'}], 'Cálculo')
  */
 export function ankiText(items, course) {
-  const deck = `Summa::${plain(course) || 'Summa'}`;
   const rows = items.map((item) => {
+    const home = plain(fromBook(item.ref) && item.ref.name || course) || 'Summa';
     const kind = kindCore.kindFromTag(String(item.errorKind || ''));
-    const tags = [tag(course), kindCore.kindTag(kind) !== 'none' && tag(uiText(String(kindCore.kindLabel(kind))))];
-    return [ankiField(item.question), backOf(item), deck, tags.filter(Boolean).join(' '), `summa-${item.id}`].join('\t');
+    const tags = [tag(home), kindCore.kindTag(kind) !== 'none' && tag(uiText(String(kindCore.kindLabel(kind))))];
+    return [ankiField(item.question), backOf(item), `Summa::${home}`, tags.filter(Boolean).join(' '), `summa-${item.id}`].join('\t');
   });
   return [...HEADER, ...rows, ''].join('\n');
 }

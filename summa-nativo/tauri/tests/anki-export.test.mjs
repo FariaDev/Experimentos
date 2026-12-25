@@ -45,10 +45,18 @@ test('o verso é a solução; sem ela, o que tentou e onde travou; e a fonte sem
   assert.doesNotMatch(ankiText([{id: 'a', question: 'q', ref}], 'C'), /segredo/);
 });
 
-test('só lê, e os cartões de livro ficam de fora', () => {
+test('cada livro tem o seu baralho, igual em qualquer matéria, com a resposta certa', () => {
+  const livro = {id: 'l', question: 'q', solution: 'R', attempt: 'T', errorKind: 'none', ref: {name: 'Circuitos AC/DC', page: 7, path: 'livro:x'}};
+  const [materia, doLivro] = linhas([{id: 'a', question: 'q', ref}, livro]);
+  assert.equal(materia[2], 'Summa::Cálculo I');
+  assert.deepEqual(doLivro, ['q', 'R<br><br><small>Circuitos AC/DC, p. 7</small>', 'Summa::Circuitos AC/DC', 'Circuitos_AC/DC', 'summa-l']);
+  assert.deepEqual(linhas([livro], 'Física'), [doLivro]);
+});
+
+test('só lê, e leva o que está na vista Todos', () => {
   const itens = [{id: 'a', question: 'q', due: 20, ref}, {id: 'l', question: 'livro', ref: {name: 'Limites', page: 1, path: 'livro:x'}}];
   const copia = structuredClone(itens);
-  assert.deepEqual(ankiItems(itens).map(({id}) => id), ['a']);
+  assert.deepEqual(ankiItems(itens).map(({id}) => id), ['a', 'l']);
   ankiText(itens, 'C');
   assert.deepEqual(itens, copia);
   assert.deepEqual(ankiItems(null), []);
