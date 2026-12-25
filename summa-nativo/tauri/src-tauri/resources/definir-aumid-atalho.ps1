@@ -2,7 +2,7 @@
 # instalador (NSIS via instalador-hooks.nsh, MSI via atalho-aumid.wxs).
 # O AUMID é o WINDOWS_APP_ID da fiel (windows-shortcut.cjs:9), o mesmo do
 # processo (main.cjs:73). O instalador do Tauri grava o bundle identifier
-# (dev.fariaexperiments.summa-nativo-tauri) no atalho; este script troca
+# (o `identifier` do tauri.conf.json) no atalho; este script troca
 # pelo da fiel para o Iniciar, a barra de tarefas e as notificações
 # mostrarem a identidade Summa da 1.5.3. Sem atalho, não faz nada.
 # O IPropertyStore é chamado com buffers crus (IntPtr): passar a struct
@@ -105,6 +105,28 @@ foreach ($pasta in $pastas) {
     ForEach-Object { $_.FullName }
 }
 $atalhos = $atalhos | Select-Object -Unique
+
+# A 1.5.x abria por electron.exe, e a instalacao em modo de atualizacao nao
+# recria atalho: o que ainda aponta para la passa a abrir esta Summa.
+$pastaDoApp = Split-Path -Parent $PSScriptRoot
+$exe = Join-Path $pastaDoApp 'summa-nativo-tauri.exe'
+if (Test-Path -LiteralPath $exe) {
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($atalho in $atalhos) {
+    try {
+      $link = $shell.CreateShortcut($atalho)
+      if ($link.TargetPath -notlike '*\electron.exe') { continue }
+      $link.TargetPath = $exe
+      $link.Arguments = ''
+      $link.WorkingDirectory = $pastaDoApp
+      $link.IconLocation = "$exe,0"
+      $link.Save()
+      Write-Output "atalho-antigo: $atalho -> $exe"
+    } catch {
+      Write-Output "atalho-antigo: $atalho nao atualizado: $($_.Exception.Message)"
+    }
+  }
+}
 
 foreach ($atalho in $atalhos) {
   if (-not (Test-Path -LiteralPath $atalho)) { continue }

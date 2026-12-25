@@ -20,10 +20,9 @@ const ler = (relativo) => fs.readFileSync(path.join(RAIZ_TAURI, relativo), 'utf8
 const lerSrc = (relativo) => fs.readFileSync(path.join(SRC_TAURI, relativo), 'utf8');
 const lerConfig = () => JSON.parse(lerSrc('tauri.conf.json'));
 
-test('identifier do bundle intacto; hook NSIS, fragmento WiX e recurso apontam para arquivos reais', () => {
+test('identifier difere do AUMID fiel; hook NSIS, fragmento WiX e recurso apontam para arquivos reais', () => {
   const config = lerConfig();
-  assert.equal(config.identifier, 'dev.fariaexperiments.summa-nativo-tauri',
-    `identifier recebido: ${JSON.stringify(config.identifier)}; esperado o mesmo de sempre`);
+  assert.notEqual(config.identifier, AUMID_FIEL, 'o AUMID fiel é outro: o script o grava no atalho');
   const hooks = config.bundle?.windows?.nsis?.installerHooks;
   assert.ok(hooks && fs.existsSync(path.join(SRC_TAURI, hooks)),
     `bundle.windows.nsis.installerHooks recebido: ${JSON.stringify(hooks)}; esperado caminho existente em src-tauri`);

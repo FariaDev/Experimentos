@@ -179,15 +179,9 @@ let bundleIdEmCache = null;
 /** @returns {string} */
 function bundleIdPadrao() {
   if (bundleIdEmCache !== null) return bundleIdEmCache;
-  bundleIdEmCache = 'dev.fariaexperiments.summa-nativo-tauri';
-  try {
-    const aqui = path.dirname(fileURLToPath(import.meta.url));
-    const conf = JSON.parse(readFileSync(
-      path.join(aqui, '..', 'src-tauri', 'tauri.conf.json'), 'utf8'));
-    if (typeof conf.identifier === 'string' && conf.identifier !== '') {
-      bundleIdEmCache = conf.identifier;
-    }
-  } catch { /* reserva acima */ }
+  const aqui = path.dirname(fileURLToPath(import.meta.url));
+  bundleIdEmCache = JSON.parse(readFileSync(
+    path.join(aqui, '..', 'src-tauri', 'tauri.conf.json'), 'utf8')).identifier;
   return bundleIdEmCache;
 }
 

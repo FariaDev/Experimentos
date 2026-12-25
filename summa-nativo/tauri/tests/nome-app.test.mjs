@@ -44,13 +44,13 @@ function arquivosAtivos() {
   return arquivos.sort();
 }
 
-test('productName é "Summa" (nome do menu) e o identifier não muda', () => {
+test('productName é "Summa" (nome do menu) e o identifier não é o de experimentos', () => {
   const config = JSON.parse(
     fs.readFileSync(path.join(RAIZ_TAURI, 'src-tauri/tauri.conf.json'), 'utf8'));
   assert.equal(config.productName, 'Summa',
     `productName recebido: ${JSON.stringify(config.productName)}; esperado "Summa"`);
-  assert.equal(config.identifier, 'dev.fariaexperiments.summa-nativo-tauri',
-    `identifier recebido: ${JSON.stringify(config.identifier)}; esperado o mesmo de sempre`);
+  assert.match(config.identifier, /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/);
+  assert.doesNotMatch(config.identifier, /experiments/);
   assert.equal(config.bundle?.active, true);
 });
 

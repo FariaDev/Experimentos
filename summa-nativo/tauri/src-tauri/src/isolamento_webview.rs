@@ -1,7 +1,7 @@
 //! Armazenamento webview isolado por base (`SUMMA_NATIVO_CASCA_DIR`).
 //!
 //! No macOS o `localStorage` do porte mora no WebKit por bundle-id
-//! (`~/Library/WebKit/dev.fariaexperiments.summa-nativo-tauri`), e nem
+//! (`~/Library/WebKit/<identificador>`), e nem
 //! `HOME` temporário nem a pasta da casca movem esse lugar: provas
 //! diferentes herdavam estado umas das outras. Com a pasta da casca
 //! isolada definida, toda janela passa a usar um perfil próprio —

@@ -9,7 +9,7 @@
    Uso: SUMMA_TESTE_BIN=<binário do .app> node scripts/prova-isolamento-webview.mjs
    Sai 0 só se todos os passos passarem. */
 import {spawn} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {homedir, tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -28,7 +28,7 @@ const iso = criarBaseIsolada('prova-isolamento-webview');
 const PROVA = mkdtempSync(path.join(tmpdir(), 'summa-iso-webview-'));
 const CASCA_A = path.join(PROVA, 'base-a', 'casca');
 const CASCA_B = path.join(PROVA, 'base-b', 'casca');
-const BUNDLE_ID = 'dev.fariaexperiments.summa-nativo-tauri';
+const BUNDLE_ID = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')).identifier;
 /* O compartilhado é o `WebsiteData` (loja padrão); os perfis por
    base moram ao lado, em `WebsiteDataStore/`, e são o objeto da
    limpeza — fora do manifesto de propósito. */
