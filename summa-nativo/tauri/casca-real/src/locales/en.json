@@ -3291,7 +3291,7 @@
   "notebook.discardEdit": "Discard the changes to this note?",
   "notebook.clickToEdit": "Click to edit",
   "notebook.save": "Save",
-  "notebook.editHint": "Markdown and LaTeX. Ctrl+S or Esc saves and goes back to reading.",
+  "notebook.editHint": "Markdown and LaTeX. ⌘S or Esc saves and goes back to reading.",
   "notebook.editLabel": "Text of the note {title}, in Markdown",
   "notebook.edit": "Edit",
   "notebook.obsidian": "Open in Obsidian",

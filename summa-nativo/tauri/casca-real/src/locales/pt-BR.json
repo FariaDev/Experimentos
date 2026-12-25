@@ -3291,7 +3291,7 @@
   "notebook.discardEdit": "Descartar as mudanças desta nota?",
   "notebook.clickToEdit": "Clique para editar",
   "notebook.save": "Guardar",
-  "notebook.editHint": "Markdown e LaTeX. Ctrl+S ou Esc guarda e volta à leitura.",
+  "notebook.editHint": "Markdown e LaTeX. ⌘S ou Esc guarda e volta à leitura.",
   "notebook.editLabel": "Texto da nota {title}, em Markdown",
   "notebook.edit": "Editar",
   "notebook.obsidian": "Abrir no Obsidian",

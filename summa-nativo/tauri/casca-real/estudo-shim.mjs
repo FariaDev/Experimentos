@@ -2019,13 +2019,13 @@ function criarMetodosEstudo(deps) {
     return courseId;
   }
 
-  /** @param {unknown} request */
-  function escopoDoPedido(request) {
+  /** @param {unknown} request @param {boolean} [outraMateria] aceita matéria que não é a aberta */
+  function escopoDoPedido(request, outraMateria = false) {
     const {courseId, rel} = /** @type {{courseId?: unknown, rel?: unknown}|null} */ (request) || {};
     if (typeof rel !== 'string' || !rel) {
       throw new Error(`course-notes: recebido ${String(JSON.stringify(request)).slice(0, 80)}; esperado {courseId, rel: string}`);
     }
-    return {courseId: validarCursoNotas(courseId), rel};
+    return {courseId: outraMateria && typeof courseId === 'string' && courseId && courseId !== ID_LIVRE_ESTUDO ? courseId : validarCursoNotas(courseId), rel};
   }
 
   async function courseNotesList(courseId) {
@@ -2044,8 +2044,10 @@ function criarMetodosEstudo(deps) {
   async function courseNotesWrite(request) {
     const {content, mtime, revision} = request || {};
     try {
+      /* A edição em curso é gravada quando a pessoa já passou a outra matéria:
+         vale a do pedido, e o Rust confere que ela existe. */
       const nota = await invoke('casca_curso_notas_gravar', {
-        ...escopoDoPedido(request), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
+        ...escopoDoPedido(request, true), conteudo: String(content ?? ''), mtime: mtime ?? null, revisao: revision ?? null,
       });
       return {title: nota.title, rel: nota.rel, mtime: nota.mtime, revision: nota.revision};
     } catch (e) {

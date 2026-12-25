@@ -205,6 +205,13 @@ test('pedidos de outra matéria ou da Livre não chegam ao disco', async () => {
   assert.ok(comandos.slice(antes).every(([c]) => !c.startsWith('casca_curso_notas_')));
 });
 
+test('só gravar aceita a matéria de onde a pessoa acabou de sair; a Livre, não', async () => {
+  const antes = comandos.length;
+  await desk.courseNotesWrite({courseId: 'outra', rel: 'Notas/Aula 1 — funções.md', content: 'x', mtime: 1, revision: 'r'}).catch(() => {});
+  assert.deepEqual(comandos.slice(antes).filter(([c]) => c === 'casca_curso_notas_gravar').map(([, args]) => args.courseId), ['outra']);
+  await assert.rejects(desk.courseNotesWrite({courseId: 'mesa-free', rel: 'Notas/a.md', content: 'x'}), /note\.error\.badPath/);
+});
+
 /* Mesma família de incompatibilidade (auditoria TASK-253): o renderer fiel
    manda o booleano cru e o host da 1.5.3 grava `enabled !== false` /
    `enabled === true`; o shim lia `payload.notice`/`payload.enabled` e

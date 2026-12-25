@@ -42,6 +42,8 @@ mod anexos_conversa;
 mod conversas;
 mod estudo;
 mod executaveis;
+#[cfg(target_os = "macos")]
+mod encerrar_macos;
 mod fechamento;
 mod primeira_abertura;
 mod atividade_loja;
@@ -1180,6 +1182,22 @@ fn casca_flush_em_curso(webview: tauri::Webview) -> Result<(), String> {
     Ok(())
 }
 
+/// Pede à página que grave o que falta. `false` quando não há o que esperar.
+#[cfg(target_os = "macos")]
+fn gravar_antes_de_sair(app: &tauri::AppHandle) -> bool {
+    use std::sync::atomic::Ordering::SeqCst;
+    use tauri::{Emitter, Manager};
+    if !saida_precisa_de_flush(casca_real_ligada(), FECHANDO_APOS_FLUSH.load(SeqCst), SAIDA_FORCADA.load(SeqCst)) {
+        return false;
+    }
+    let Some(janela) = app.get_webview_window("principal") else { return false };
+    if fechamento::ESPERA.pedir() {
+        emitir_ciclo_estudo(&janela, "freeze");
+        let _ = janela.emit_to("principal", "casca-save-flush", ());
+    }
+    true
+}
+
 /// O fim do fechamento, com o save concluído ou com o teto vencido.
 fn fechar_principal(app: &tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
@@ -1188,6 +1206,11 @@ fn fechar_principal(app: &tauri::AppHandle) -> Result<(), String> {
         if let Err(erro) = geometria::gravar_bounds_no_estado(&dir_casca(), limites) {
             diag!("[casca-janela] não gravou os bounds no fechamento: {erro}");
         }
+    }
+    #[cfg(target_os = "macos")]
+    if encerrar_macos::gravado() {
+        diag!("[casca-janela] flush concluído; encerrando pelo sistema");
+        return Ok(());
     }
     if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
         diag!("[casca-janela] flush concluído; saindo pelo menu");
@@ -3069,6 +3092,10 @@ pub fn run() {
     aplicacao.run(|app_handle, evento| {
             if boot_recusado::recusado() {
                 return;
+            }
+            #[cfg(target_os = "macos")]
+            if matches!(evento, tauri::RunEvent::Ready) {
+                encerrar_macos::instalar(app_handle);
             }
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;

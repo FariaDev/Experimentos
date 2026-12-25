@@ -5,6 +5,7 @@ import {composerField} from './composer/composer-field.mjs';
 import {formatDate, t, LANGUAGE_EVENT} from './ui-text.mjs';
 import stateCore from './generated/state.core.js';
 import {hasMod} from './shortcut-mod.mjs';
+import {platformKeyText} from './platform-key-text.mjs';
 
 const STORE = 'mesa.notebookView';
 /** Preenche a caixa de mensagem sem enviar. @param {string} text
@@ -224,7 +225,7 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   editor = field;
   const grow = () => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight + 2}px`; };
   field.addEventListener('input', grow);
-  const hint = node('span', 'notebook-note-edit-hint', t('notebook.editHint'));
+  const hint = node('span', 'notebook-note-edit-hint', platformKeyText(t('notebook.editHint')));
   hint.id = 'notebook-note-edit-hint';
   const done = button('notebook-note-done', t('notebook.save'), () => void saveEdit(request));
   field.addEventListener('keydown', event => {
