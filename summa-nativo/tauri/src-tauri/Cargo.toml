@@ -166,11 +166,9 @@ tempfile = "3"
 # da feature `png` do cairo-rs já transitivo do webkit2gtk (mesma versão
 # do lock; sem crate nova — CI Linux 49047668851 E0599 sem a feature).
 cairo-rs = { version = "0.22", features = ["png"] }
-# Confirmação nativa (DECISÃO nº 35): rfd 0.18 direto (já no grafo via
-# `tauri-plugin-dialog`, mesma versão do Cargo.lock, sem crate nova). No
-# Linux o `gtk3` usa o `GtkMessageDialog::run` síncrono, que distingue o
-# clique do 2º botão (`Custom`) de Esc/fechar (`Cancel`/DELETE_EVENT); o
-# async do rfd colapsa os dois em `Cancel`.
+# Só os tipos de resposta da confirmação nativa (DECISÃO nº 35): no Linux o
+# diálogo é o `gtk::MessageDialog` na thread principal (`confirmacao_nativa.rs`).
+# A feature acompanha o `tauri-plugin-dialog`, que abre os seletores de arquivo.
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 # Testes em todas as plataformas (geometria.rs do PR #7 usa

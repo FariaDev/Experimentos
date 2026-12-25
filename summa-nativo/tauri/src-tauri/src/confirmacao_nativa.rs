@@ -89,27 +89,83 @@ async fn dialogo_confirmar_nativo(
         .await
 }
 
+/// O que cada resposta do diálogo GTK quer dizer: só o clique nos botões leva
+/// rótulo; Esc, fechar e o resto são `Cancel`.
 #[cfg(target_os = "linux")]
-async fn dialogo_confirmar_nativo(
+fn resultado_da_resposta_gtk(
+    resposta: gtk::ResponseType,
+    texto_cancelar: &str,
+    confirmar: &str,
+) -> rfd::MessageDialogResult {
+    match resposta {
+        gtk::ResponseType::Accept => rfd::MessageDialogResult::Custom(confirmar.to_string()),
+        gtk::ResponseType::Cancel => rfd::MessageDialogResult::Custom(texto_cancelar.to_string()),
+        _ => rfd::MessageDialogResult::Cancel,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn abrir_dialogo_gtk(
+    janela: &tauri::WebviewWindow,
+    titulo: &str,
+    mensagem: &str,
+    texto_cancelar: String,
+    confirmar: String,
+    resposta: tokio::sync::oneshot::Sender<rfd::MessageDialogResult>,
+) {
+    use gtk::prelude::*;
+    let pai = janela.gtk_window().ok();
+    let dialogo = gtk::MessageDialog::new(
+        pai.as_ref(),
+        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
+        gtk::MessageType::Warning,
+        gtk::ButtonsType::None,
+        titulo,
+    );
+    dialogo.set_title(titulo);
+    dialogo.set_secondary_text(Some(mensagem));
+    dialogo.add_button(&texto_cancelar, gtk::ResponseType::Cancel);
+    dialogo.add_button(&confirmar, gtk::ResponseType::Accept);
+    dialogo.set_default_response(gtk::ResponseType::Cancel);
+    let resposta = std::cell::Cell::new(Some(resposta));
+    dialogo.connect_response(move |dialogo, clique| {
+        if let Some(resposta) = resposta.take() {
+            let _ = resposta.send(resultado_da_resposta_gtk(clique, &texto_cancelar, &confirmar));
+        }
+        unsafe { dialogo.destroy() };
+    });
+    dialogo.show_all();
+}
+
+/// Confirmação no Linux: o diálogo nasce na thread principal, a única que pode
+/// chamar o GTK, e a resposta volta pelo canal, sem laço aninhado. Não dá para
+/// pôr o `rfd` lá: o `show()` dele passa o diálogo a uma thread GTK própria e
+/// espera, e a principal, parada com o contexto do GLib na mão, trancaria as
+/// duas. Janela pai fechada solta o canal, e vale como recusa.
+#[cfg(target_os = "linux")]
+pub(crate) async fn dialogo_gtk(
     titulo: String,
     mensagem: String,
     texto_cancelar: String,
     confirmar: String,
-    _janela: tauri::WebviewWindow,
+    janela: tauri::WebviewWindow,
 ) -> rfd::MessageDialogResult {
-    use rfd::{MessageButtons, MessageDialog, MessageLevel};
-    let botoes = MessageButtons::OkCancelCustom(texto_cancelar, confirmar);
-    tauri::async_runtime::spawn_blocking(move || {
-        MessageDialog::new()
-            .set_title(titulo)
-            .set_description(mensagem)
-            .set_level(MessageLevel::Warning)
-            .set_buttons(botoes)
-            .show()
-    })
-    .await
-    .unwrap_or(rfd::MessageDialogResult::Cancel)
+    // Um NUL no texto faria o GTK entrar em pânico na thread principal.
+    let [titulo, mensagem, texto_cancelar, confirmar] =
+        [titulo, mensagem, texto_cancelar, confirmar].map(|texto| texto.replace('\0', ""));
+    let (envio, resposta) = tokio::sync::oneshot::channel();
+    let pai = janela.clone();
+    let agendado = janela.run_on_main_thread(move || {
+        abrir_dialogo_gtk(&pai, &titulo, &mensagem, texto_cancelar, confirmar, envio);
+    });
+    if agendado.is_err() {
+        return rfd::MessageDialogResult::Cancel;
+    }
+    resposta.await.unwrap_or(rfd::MessageDialogResult::Cancel)
 }
+
+#[cfg(target_os = "linux")]
+use dialogo_gtk as dialogo_confirmar_nativo;
 
 /// Trava RAII de `CONFIRMACAO_ABERTA`: soltar o guard (fim normal, cancelamento,
 /// drop do futuro ou panic) sempre devolve a flag para `false` (B4).
@@ -191,6 +247,19 @@ mod testes {
         assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Restaurar"));
         assert!(!interpretar_clique_confirmacao(Some("Restaurar "), "Restaurar"));
         assert!(interpretar_clique_confirmacao(Some("Restaurar"), "Restaurar"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn dialogo_gtk_so_confirma_no_clique_do_botao() {
+        let confirma = |resposta| {
+            let resultado = resultado_da_resposta_gtk(resposta, "Cancelar", "Restaurar");
+            interpretar_clique_confirmacao(rotulo_do_resultado_confirmacao(&resultado), "Restaurar")
+        };
+        assert!(confirma(gtk::ResponseType::Accept));
+        for resposta in [gtk::ResponseType::Cancel, gtk::ResponseType::DeleteEvent, gtk::ResponseType::None] {
+            assert!(!confirma(resposta), "{resposta:?} não pode confirmar");
+        }
     }
 
     #[test]
