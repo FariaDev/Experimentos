@@ -153,3 +153,31 @@ test('trocar o idioma leva junto o rascunho', async () => {
   await salvar();
   assert.deepEqual(host.notas.map((n) => [n.note, n.ref.name, n.ref.page]), [['guardada', 'series.pdf', 2], ['half written', 'limites.pdf', 3]]);
 });
+
+test('editar outra nota no meio de uma nova não perde a nova: ela volta ao cancelar ou salvar', async () => {
+  for (const terminar of [() => clicar('#study-note-cancel-edit'), salvar]) {
+    await abrir([nota('a', 'antiga')]);
+    await clicar('#study-note-new');
+    campo('note').value = 'pela metade';
+    campo('kind').value = 'duvida';
+    await clicar('.study-note-edit');
+    assert.equal(campo('note').value, 'antiga');
+    await terminar();
+    assert.deepEqual([campo('note').value, campo('kind').value], ['pela metade', 'duvida']);
+    await salvar();
+    assert.deepEqual(host.notas.map((n) => [n.note, n.ref.name, n.ref.page]), [['antiga', 'series.pdf', 2], ['pela metade', 'limites.pdf', 3]]);
+  }
+});
+
+test('passar da edição de uma nota para outra pergunta antes de descartar', async () => {
+  await abrir([nota('a', 'primeira'), nota('b', 'segunda', 5)]);
+  const editar = async (/** @type {number} */ i) => { dialogo().querySelectorAll('.study-note-edit')[i].dispatchEvent(new g.Event('click')); await assentar(); };
+  await editar(0);
+  campo('note').value = 'primeira mudada';
+  resposta.confirmar = false;
+  await editar(1);
+  assert.equal(campo('note').value, 'primeira mudada');
+  resposta.confirmar = true;
+  await editar(1);
+  assert.equal(campo('note').value, 'segunda');
+});

@@ -421,7 +421,8 @@ export function openReviewDialog(options={}){
  dialog._proposalId='';
  dialog._proposalSilent=false;
  fillReviewDialog(options);
- if(!dialog.open)dialog.showModal();
+ /* O Esc não muda o `returnValue`: sem isto valeria o Guardar da vez anterior. */
+ if(!dialog.open){dialog.returnValue='';dialog.showModal();}
 }
 
 /* O tutor propôs um card: o mesmo diálogo, preenchido (`review-proposal.mjs`).
@@ -511,7 +512,13 @@ $('#review-dialog')?.addEventListener('close',event=>{
  const mode=dialog._mode==='edit'?'edit':'add';
  const payload=mode==='edit'?{mode,key:dialog._key,item}:{mode:'add',item};
  saveReview(payload).then(saved=>{
-  if(!saved)return;
+  if(!saved){
+   /* Não gravou: o diálogo volta com o que foi escrito, para tentar de novo. */
+   if(dialog.open)return;
+   openReviewDialog({mode,item});
+   dialog._key=payload.key||null;dialog._fromMessage=fromMessage;
+   return;
+  }
   if(mode==='add')flashMark(fromMessage?.querySelector('.msg-review'),savedMark(),t('talk.saved'));
   toast(message(mode==='edit'?'review.updated':'review.saved'));
  });

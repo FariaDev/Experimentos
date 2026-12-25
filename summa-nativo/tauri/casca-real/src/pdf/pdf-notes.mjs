@@ -44,6 +44,8 @@ const state = {
   materialFilter: '',
   selection: null,
   editing: '',
+  /* O que estava sendo escrito quando a pessoa foi editar outra nota; volta no fim da edição. */
+  draft: null,
   /* O formulário só aparece para anotar (Nova anotação, Editar, trecho
      selecionado ou lista vazia): aberto, o painel mostra primeiro o que já
      foi guardado (pedido do Lucas, 2026-12-04). */
@@ -241,7 +243,14 @@ function startNote() {
 /* Cancelar (nova ou edição) fecha o formulário e devolve o foco a Nova anotação. */
 function stopNote() {
   if (!refs) return;
+  const draft = state.editing ? state.draft : null;
   state.editing = '';
+  state.draft = null;
+  if (draft) {
+    fillFields(draft);
+    startNote();
+    return;
+  }
   state.composing = false;
   refs.quote.value = '';
   refs.note.value = '';
@@ -346,8 +355,8 @@ function revealSaved(ref) {
   if (state.materialFilter && state.materialFilter !== ref.name) state.materialFilter = '';
 }
 
-function editItem(item) {
-  state.editing = item.id;
+/** @param {{kind: string, quote: string, note: string, ref: any}} item */
+function fillFields(item) {
   refs.quote.value = item.quote || '';
   refs.note.value = item.note || '';
   refs.kind.value = item.kind === 'duvida' ? 'duvida' : 'nota';
@@ -355,15 +364,28 @@ function editItem(item) {
   refs.quote.dataset.path = item.ref.path || '';
   refs.quote.dataset.name = item.ref.name || '';
   refs.quote.dataset.rel = item.ref.rel || '';
+}
+
+function editItem(item) {
+  const typed = draftFromFields();
+  if (state.editing) {
+    const before = state.items.find((entry) => entry.id === state.editing);
+    const same = before && typed.quote === String(before.quote || '').trim() && typed.note === String(before.note || '').trim();
+    if (state.editing === item.id || (before && !same && !deps.document.defaultView.confirm(t('notebook.discardEdit')))) {
+      refs.note.focus();
+      return;
+    }
+  } else if (typed.quote || typed.note) state.draft = typed;
+  state.editing = item.id;
+  fillFields(item);
   render();
   refs.note.focus();
 }
 
 async function removeItem(item) {
   if (!deps.document.defaultView.confirm(t('annot.confirmRemove', {page: item.ref.page}))) return;
-  await save({mode: 'remove', id: item.id});
-  if (state.editing === item.id) state.editing = '';
-  render();
+  if (await save({mode: 'remove', id: item.id}) && state.editing === item.id) stopNote();
+  else render();
 }
 
 /* ---------- abrir/fechar ---------- */

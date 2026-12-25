@@ -37,6 +37,7 @@ const host = {
   /** @type {any[]} */ cancelados: [],
   /** @type {(valor: any) => void} */ sugerir: () => {},
   pedida: '',
+  falhar: false,
 };
 let numero = 0;
 const agendado = (/** @type {any} */ item) => ({id: `r${++numero}`, dueNow: true, active: true, nextLabel: 'hoje', interval: 0, ...item});
@@ -51,6 +52,7 @@ instalarDeskFake({
   },
   studyReviewKind: async (/** @type {any} */ pedido) => { host.pedidos.push(pedido); return {kind: pedido.kind}; },
   reviewSave: async (/** @type {any} */ pedido) => {
+    if (host.falhar) throw Error('disco cheio');
     host.pedidos.push(pedido);
     const mesmo = (/** @type {any} */ i) => i.question === (pedido.key || pedido.item).question;
     if (pedido.mode === 'add') host.itens = [...host.itens, agendado(pedido.item)];
@@ -130,6 +132,17 @@ test('Cancelar o diálogo não guarda nada', async () => {
   assert.deepEqual(salvos(), []);
 });
 
+test('Esc depois de já ter guardado uma vez não guarda de novo', async () => {
+  await abrir();
+  openReviewDialog();
+  digitar('question', 'primeira');
+  await fechar('ok');
+  openReviewDialog();
+  digitar('question', 'desisti');
+  await fechar(dialogo.returnValue);
+  assert.deepEqual(host.itens.map((i) => i.question), ['primeira']);
+});
+
 test('editar abre com o texto guardado e salva sobre o mesmo cartão', async () => {
   await abrir([cartao('Derive x²')]);
   await clicar('.review-edit');
@@ -139,6 +152,24 @@ test('editar abre com o texto guardado e salva sobre o mesmo cartão', async () 
   const [p] = salvos();
   assert.deepEqual([p.mode, p.key.question, p.item.question, p.item.attempt, p.item.ref.page], ['edit', 'Derive x²', 'Derive x³', 'dividi por x', 3]);
   assert.deepEqual(host.itens.map((i) => i.question), ['Derive x³']);
+});
+
+test('se não deu para gravar, o diálogo volta com o texto e tentar de novo funciona', async () => {
+  await abrir([cartao('Derive x²')]);
+  host.falhar = true;
+  openReviewDialog();
+  digitar('question', 'Calcule o limite');
+  digitar('attempt', 'não pode sumir');
+  await fechar('ok');
+  assert.deepEqual([dialogo.open, campo('question').value, campo('attempt').value], [true, 'Calcule o limite', 'não pode sumir']);
+  await fechar('cancel');
+  await clicar('.review-edit');
+  digitar('question', 'Derive x³');
+  await fechar('ok');
+  assert.deepEqual([dialogo.open, campo('question').value], [true, 'Derive x³']);
+  host.falhar = false;
+  await fechar('ok');
+  assert.deepEqual([salvos().length, salvos()[0].key.question, host.itens.map((i) => i.question)], [1, 'Derive x²', ['Derive x³']]);
 });
 
 test('remover só apaga o cartão depois de confirmado', async () => {
