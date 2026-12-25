@@ -308,3 +308,32 @@ test('recuperação: padrão igual ao recusado não é saída e POST recusado re
   assert.equal(negado.selecao().model, 'openai/gpt-6.2-astra');
   assert.deepEqual(negado.avisos, [{turnKey: 'run-2', aplicado: false, selecaoNoAviso: 'openai/gpt-6.2-astra'}]);
 });
+
+/* Medido com o OpenCode 2.6.7 sem rede: ele agenda novas tentativas por minutos e
+   não falha o turno; e, sem alcançar a conta, diz que a credencial falta. */
+test('sem rede, a primeira nova tentativa já avisa, sem fechar o turno', () => {
+  const {eventos, tradutor} = tradutorComRegistro();
+  tradutor.abrirTurno('run-rede', 'opencode-go/modelo');
+  const tentar = (/** @type {string} */ message) => tradutor.receberSse('session.retry.scheduled', {sessionID: 'ses_1', attempt: 1, error: {type: 'provider.transport', message}});
+  tentar('Overloaded');
+  assert.equal(eventos.filter((e) => e.type === 'desk_retry').length, 0, 'servidor cheio não é falta de internet');
+  tentar("Can't reach opencode.ai. Check the network connection. (getaddrinfo ENOTFOUND opencode.ai)");
+  assert.equal(eventos.filter((e) => e.type === 'desk_retry').length, 1);
+  assert.equal(eventos.some((e) => ['agent_settled', 'desk_error'].includes(e.type)), false);
+});
+
+test('sem rede, a credencial que falta não vira pedido de login', (t) => {
+  const falta = {type: 'provider.auth', message: 'Missing auth credential: apiKey'};
+  const falhar = () => {
+    const {eventos, tradutor} = tradutorComRegistro();
+    tradutor.abrirTurno('run-conta', 'opencode-go/modelo');
+    tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: falta});
+    return eventos;
+  };
+  assert.doesNotMatch(String(falhar().find((e) => e.type === 'desk_error')?.message), /opencode\.event\.network/, 'com rede, não é a internet');
+  Object.defineProperty(globalThis.navigator, 'onLine', {value: false, configurable: true});
+  t.after(() => { delete (/** @type {any} */ (globalThis.navigator)).onLine; });
+  const semRede = falhar();
+  assert.equal(semRede.some((e) => e.type === 'turn_mark'), false);
+  assert.match(semRede.find((e) => e.type === 'desk_error')?.message, /opencode\.event\.network/);
+});

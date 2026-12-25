@@ -1296,6 +1296,24 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
     Some(bak.to_string_lossy().into_owned())
 }
 
+/// Os ajustes de numeração da 1.5.3 moram no estado copiado (`pdfPageOffsets`);
+/// aqui o arquivo é outro. Só importa enquanto ele não existe: depois, manda o
+/// que a pessoa ajustou no app novo.
+fn importar_rotulos_do_estado(dir: &std::path::Path) {
+    let destino = caminho_rotulos_em(dir);
+    if destino.exists() { return; }
+    let Some(estado) = config::ler_texto_com_retry(&dir.join("estado.json")).ok()
+        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok()) else { return };
+    let mut mapa = serde_json::Map::new();
+    for (caminho, valor) in estado["pdfPageOffsets"].as_object().into_iter().flatten() {
+        let _ = rotulos_aplicar(&mut mapa, caminho, valor.as_i64());
+    }
+    if mapa.is_empty() { return; }
+    if let Err(erro) = config::gravar_atomico(&destino, serde_json::Value::Object(mapa).to_string().as_bytes()) {
+        eprintln!("[rotulos] ajustes da 1.5.3 não importados: {erro}");
+    }
+}
+
 fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
     if caminho.trim().is_empty() || !caminho.to_lowercase().ends_with(".pdf") {
         return Err(format!(
@@ -2694,6 +2712,11 @@ pub fn run() {
                 boot_recusado::recusar(app.handle(), recusa);
                 return Ok(());
             }
+            /* Lido antes da cópia, o idioma guardado na 1.5.3 ainda não existia. */
+            if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
+                config.idioma_salvo = idioma_salvo_do_estado();
+                config.idioma_resolvido = idioma_resolvido_do_processo().to_string();
+            }
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
             /* #664/#684: o config ilegível sai para a cópia antes de qualquer
@@ -2716,6 +2739,7 @@ pub fn run() {
                 return Ok(());
             }
             converter_lojas_da_153();
+            importar_rotulos_do_estado(std::path::Path::new(&dir_boot));
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
@@ -3180,7 +3204,7 @@ mod test_abrir_pdf {
 #[cfg(test)]
 mod test_rotulos {
     use super::{
-        caminho_rotulos_em, mapa_rotulos_de, quarentenar_rotulos_em, rotulos_aplicar,
+        caminho_rotulos_em, importar_rotulos_do_estado, mapa_rotulos_de, quarentenar_rotulos_em, rotulos_aplicar,
         ROTULOS_MAX_ENTRADAS,
     };
 
@@ -3222,6 +3246,20 @@ mod test_rotulos {
         assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/0.pdf", Some(7)), Ok(Some(7)));
         assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/0.pdf", None), Ok(None));
         assert_eq!(rotulos_aplicar(&mut mapa, "/tmp/nova.pdf", Some(1)), Ok(Some(1)));
+    }
+
+    #[test]
+    fn ajustes_da_153_entram_uma_vez_e_nao_cobrem_os_do_app_novo() {
+        let dir = dir_rotulos_teste("importar");
+        let estado = r#"{"pdfPageOffsets":{"/tmp/livro.pdf":-16,"/tmp/x.txt":3,"/tmp/b.pdf":"7"}}"#;
+        std::fs::write(dir.join("estado.json"), estado).unwrap();
+        importar_rotulos_do_estado(&dir);
+        let (mapa, _) = mapa_rotulos_de(&dir);
+        assert_eq!(serde_json::Value::Object(mapa), serde_json::json!({"/tmp/livro.pdf": -16}));
+        std::fs::write(caminho_rotulos_em(&dir), "{}").unwrap();
+        importar_rotulos_do_estado(&dir);
+        assert!(mapa_rotulos_de(&dir).0.is_empty(), "o que a pessoa apagou não volta");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

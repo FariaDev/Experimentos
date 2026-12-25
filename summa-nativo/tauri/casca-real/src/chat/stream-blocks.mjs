@@ -270,9 +270,12 @@ export function splitStreamBlocks(text){
  const value=String(text??'');
  if(!value)return no('empty');
  if(REFERENCE_DEFINITION.test(value))return no('reference-definition');
- if(RAW_HTML.test(value)||RAW_HTML_LINE.test(value))return no('raw-html');
+ const codes=codeRanges(value);
+ /* `#include <iostream>` dentro de código não é HTML. */
+ const outside=codes.reduceRight((rest,{start,end})=>rest.slice(0,start)+' '.repeat(end-start)+rest.slice(end),value);
+ if(RAW_HTML.test(outside)||RAW_HTML_LINE.test(outside))return no('raw-html');
  const spans=mathSpans(value);
- if(blockOpenStart(value,spans,codeRanges(value))>=0)return no('open-math');
+ if(blockOpenStart(value,spans,codes)>=0)return no('open-math');
  const safeEnds=[];
  /** @type {ReturnType<typeof opensFence>} */
  let fence=null;

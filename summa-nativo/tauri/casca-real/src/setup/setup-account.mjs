@@ -41,12 +41,12 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
   let turn = 0;
   let program = {found: '', old: '', installable: false, platform: ''};
   const install = {phase: '', percent: -1, code: '', detail: '', running: false};
-  const login = {url: '', instructions: '', opened: false, waiting: /** @type {''|'opening'|'browser'|'testing'|'tutor'} */ (''), error: '', command: ''};
+  const login = {url: '', instructions: '', opened: false, byCode: false, waiting: /** @type {''|'opening'|'browser'|'testing'|'tutor'} */ (''), error: '', command: ''};
   let attempt = '';
   /** @type {ProviderRow[]} */
   let services = [];
 
-  const clearLogin = () => { Object.assign(login, {url: '', instructions: '', opened: false, waiting: '', error: '', command: ''}); attempt = ''; };
+  const clearLogin = () => { Object.assign(login, {url: '', instructions: '', opened: false, byCode: false, waiting: '', error: '', command: ''}); attempt = ''; };
   const failed = (/** @type {unknown} */ outcome) => { clearLogin(); show(FAILURE_SCREEN[String(outcome || '')] ?? 'signInFailed'); };
 
   /** @param {Account} next */
@@ -116,6 +116,7 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
     attempt = String(next.attemptID);
     Object.assign(login, {url: String(next.url || ''), opened: next.browser === true, instructions: String(next.instructions || '')});
     const byCode = next.mode === 'code';
+    login.byCode = byCode;
     login.waiting = byCode ? '' : 'browser';
     show(!login.opened ? 'noBrowser' : byCode ? 'code' : 'signIn');
     if (!byCode) await waitBrowser(mine, Date.now() + Number(next.expiresInMs || 600_000));
@@ -170,7 +171,7 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
   /** A chave ou o código do campo. @param {string} raw */
   async function submit(raw) {
     const value = raw.trim();
-    const at = screen();
+    const at = login.byCode ? 'code' : screen();
     if (login.waiting || !account) return;
     if (!value) { login.error = t(at === 'code' ? 'setup.code.needed' : 'setup.key.needed'); paint(); return; }
     const mine = turn;

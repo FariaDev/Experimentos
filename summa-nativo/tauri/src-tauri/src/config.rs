@@ -1599,6 +1599,9 @@ pub fn resolver_caminhos(brutos: &[String]) -> Result<ResolucaoPrimeira, String>
         }
     }
     if let Some(pasta) = pastas.first() {
+        if std::fs::read_dir(pasta).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) {
+            return Err("A Summa não tem permissão para ler essa pasta.".into());
+        }
         let dentro = listar_pdfs(pasta);
         let nomes = nomes_para_tela(pasta, &dentro);
         let fora = pdfs.iter().filter(|p| p.parent() != Some(pasta.as_path())).count();
@@ -1648,6 +1651,13 @@ pub fn preparar_pasta(
     if !caminho.is_dir() {
         return Err("A pasta de dados escolhida não é uma pasta.".into());
     }
+    /* Pasta que já existe pode ser só de leitura: melhor saber agora do que na primeira nota. */
+    let sonda = caminho.join(format!(".summa-escrita-{}", std::process::id()));
+    std::fs::write(&sonda, b"").map_err(|e| {
+        eprintln!("[primeira] {} recusou a escrita: {e}", caminho.display());
+        "A Summa não consegue gravar nessa pasta. Escolha outra ou libere a escrita nela.".to_string()
+    })?;
+    let _ = std::fs::remove_file(&sonda);
     Ok(folder.to_string())
 }
 

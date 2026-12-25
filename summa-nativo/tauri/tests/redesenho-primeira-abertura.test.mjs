@@ -166,6 +166,17 @@ function harness(desk = {}, program = {found: '/bin/opencode', installable: true
   return {flow, seen, calls, world, names: () => calls.map(([name]) => name)};
 }
 
+test('sem navegador, o código do site ainda tem onde entrar', async () => {
+  const start = async () => ({ok: true, kind: 'oauth', attemptID: 'a1', url: 'https://exemplo.com', mode: 'code', browser: false});
+  const {flow, world, calls} = harness({opencodeProviderLoginStart: start}, {found: '/bin/opencode'});
+  await flow.pick(ACCOUNTS.openai);
+  assert.equal(world.screen, 'noBrowser');
+  assert.equal(flow.login.byCode, true);
+  await flow.submit('1234');
+  assert.deepEqual(calls.find(([name]) => name === 'opencodeProviderLoginComplete'), ['opencodeProviderLoginComplete', {attemptID: 'a1', code: '1234'}]);
+  assert.equal(world.screen, 'connected');
+});
+
 test('escolher a conta instala o programa e segue para a entrada dela', async () => {
   const {flow, seen, world, names} = harness({}, {found: '', installable: true});
   await flow.pick(ACCOUNTS.openai);

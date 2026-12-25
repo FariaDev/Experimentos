@@ -313,7 +313,10 @@ fn registro_historico(dir: &Path) -> serde_json::Map<String, serde_json::Value> 
     let texto = crate::config::ler_texto_com_retry(&dir.join("history-media.json")).unwrap_or_default();
     serde_json::from_str::<serde_json::Value>(&texto)
         .ok()
-        .and_then(|v| v.as_object().cloned())
+        .and_then(|v| match v {
+            serde_json::Value::Object(mapa) => Some(mapa),
+            _ => None,
+        })
         .unwrap_or_default()
 }
 
@@ -396,7 +399,7 @@ pub fn casca_midia_imagem_abrir(estado: tauri::State<'_, crate::EstadoConfig>, c
 }
 
 /// `historyMediaRead` do shim: o canal `history-media-read` fiel.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_midia_historico_ler(estado: tauri::State<'_, crate::EstadoConfig>, id: String) -> Result<MidiaHistorico, String> {
     let dir = crate::casca_dir_do_estado(&estado, "casca_midia_historico_ler")?;
     ler_midia_historico(Path::new(&dir), &id)

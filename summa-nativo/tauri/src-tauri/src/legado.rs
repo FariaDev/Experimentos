@@ -199,7 +199,7 @@ pub fn casca_legado_ler(relativo: String) -> Result<Option<String>, String> {
 }
 
 /// Lê um anexo legado em base64; ausente vira `None`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_legado_ler_base64(relativo: String) -> Result<Option<String>, String> {
     ler_base64_em(&raiz_casca(), &relativo)
 }

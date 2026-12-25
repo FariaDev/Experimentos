@@ -831,6 +831,20 @@ function fatosDoTutor() {
     versaoAntiga: configCasca?.tutorVersaoAntiga || ''};
 }
 
+/** Relê o programa do tutor: quem instala o OpenCode com o app aberto não precisa reabrir. */
+async function redetectarTutor() {
+  if (configCasca?.tutorFake) return;
+  const lido = await invoke('casca_config').catch(() => null);
+  if (!lido || !configCasca) return;
+  const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
+  Object.assign(configCasca, lido);
+  /* Fiel `main.cjs:434`: `toolHost.relink` não tem chamador real na 1.5.3
+     (só fixtures/testes); salvar a config já loga `configuração salva`
+     (`boot-ipc-host.mts:153`). O religamento do porte mantém o efeito, sem
+     linha própria no desk.log. */
+  if (mudouBinario) await relinkTutorPonte('relink das ferramentas do tutor', {silencioso: true});
+}
+
 /* Ocupação do tutor compartilhada entre `apoio-shim` (envio/health) e
    `settings` (`_busy` fiel de `service.cjs:280`: envios, `_configuring`,
    turno aberto e compactação manual armada). */
@@ -3043,17 +3057,10 @@ const metodosConfig = criarMetodosConfig({
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
     turnoPrincipal.reiniciarServico?.();
-    if (!mudouOpenCode || configCasca?.tutorFake) return;
-    const lido = await invoke('casca_config').catch(() => null);
-    if (!lido || !configCasca) return;
-    const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
-    Object.assign(configCasca, lido);
-    /* Fiel `main.cjs:434`: `toolHost.relink` não tem chamador real na 1.5.3
-       (só fixtures/testes); salvar a config já loga `configuração salva`
-       (`boot-ipc-host.mts:153`). O religamento do porte mantém o efeito, sem
-       linha própria no desk.log. */
-    if (mudouBinario) await relinkTutorPonte('relink das ferramentas do tutor', {silencioso: true});
+    if (!mudouOpenCode && tutorLigado()) return;
+    await redetectarTutor();
   },
+  redetectarTutor,
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
   // B.11 fatia 13 (B1/B4): o restore do config limpa/autoriza o estudo e
@@ -5875,6 +5882,10 @@ const deskReal = {
     throw new Error('Não dá para cancelar o download agora: o atualizador reinicia a instalação do zero.');
   },
   updateRestart: async () => {
+    if (tradutorTutor.ocupado()) {
+      registrarChamada('updateRestart', 'adiado: tutor respondendo');
+      throw new Error(idioma === 'en' ? 'The tutor is still answering. Restart when it finishes.' : 'O tutor ainda está respondendo. Reinicie quando ele terminar.');
+    }
     try {
       await invoke('reiniciar_atualizacao');
       registrarReal('updateRestart', 'reiniciando na versão instalada');

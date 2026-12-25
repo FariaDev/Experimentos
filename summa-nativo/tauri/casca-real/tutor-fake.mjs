@@ -19,8 +19,8 @@
 
 import {
   MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
-  MSG_PERMISSAO_RECUSADA,
-  cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
+  MSG_PERMISSAO_RECUSADA, MSG_REDE,
+  cargaDeErroDoTurno, detalheDoErro, ehErroDeRede, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
   redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
 import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
@@ -713,6 +713,9 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
    * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
    */
   function falhaDoTurno(falha, codigo) {
+    /* Sem internet, o OpenCode não busca a credencial e diz que ela falta: a
+       conta está certa, e pedir login de novo mandaria a pessoa ao lugar errado. */
+    if (globalThis.navigator?.onLine === false && (ehRecusaDeConta(falha) || /missing auth credential/i.test(detalheDoErro(falha)))) falha = {code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND'};
     const recusa = ehRecusaDeModelo(falha);
     /* O `execution()` fiel (`opencode-events.cjs:220-226`) fecha as partes
        antes de emitir o erro/execução falha; a recusa de modelo pelo
@@ -858,6 +861,12 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return interrompida();
+    if (tipo === 'session.retry.scheduled') {
+      /* Sem rede o OpenCode tenta de novo por minutos antes de desistir: a tela
+         precisa saber já na primeira vez. */
+      if (aberto && ehErroDeRede(dados.error)) emitirPi({type: 'desk_retry', message: MSG_REDE});
+      return;
+    }
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;

@@ -1762,8 +1762,8 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
         "pasta" | "pasta-criar" => caminho.is_dir(),
         "executavel" => caminho.is_file(),
         // Salvar: o alvo ainda não existe (é o arquivo a gravar); vale o
-        // caminho absoluto `.md` que o `casca_exportar_chat` gravaria.
-        "salvar" => caminho.is_absolute() && ext.eq_ignore_ascii_case("md"),
+        // caminho absoluto `.md` ou `.txt` que o `casca_exportar_chat` gravaria.
+        "salvar" => caminho.is_absolute() && crate::estudo::extensao_de_exportacao(caminho),
         "mesa-materia" => caminho.is_file() && ext.eq_ignore_ascii_case("mesa-materia"),
         _ => false,
     };
@@ -2125,14 +2125,14 @@ pub async fn casca_exportar_chat(
 ) -> Result<ResultadoExportacao, String> {
     if !crate::estudo::nome_exportacao_valido(&nome) {
         return Err(format!(
-            "casca_exportar_chat: recebido nome {nome:?}; esperado nome de arquivo .md puro (sem caminho), como `Mesa — <curso> — <data> <hora.mm>.md`."
+            "casca_exportar_chat: recebido nome {nome:?}; esperado nome de arquivo .md ou .txt puro (sem caminho), como `Mesa — <curso> — <data> <hora.mm>.md`."
         ));
     }
     #[cfg(any(feature = "prova-dialogos", debug_assertions))]
     if let Some(alvo) = escolha_da_costura("salvar") {
         let Some(bruto) = alvo else {
             return Err(format!(
-                "casca_exportar_chat: recebido SUMMA_NATIVO_CASCA_ESCOLHA inválido; esperado caminho absoluto de arquivo .md."
+                "casca_exportar_chat: recebido SUMMA_NATIVO_CASCA_ESCOLHA inválido; esperado caminho absoluto de arquivo .md ou .txt."
             ));
         };
         let caminho = Path::new(&bruto).to_path_buf();
@@ -2154,10 +2154,11 @@ pub async fn casca_exportar_chat(
         )
     })?;
     use tauri_plugin_dialog::DialogExt;
+    let (rotulo, extensao) = if nome.to_ascii_lowercase().ends_with(".txt") { ("Anki", "txt") } else { ("Markdown", "md") };
     let escolhido = app
         .dialog()
         .file()
-        .add_filter("Markdown", &["md"])
+        .add_filter(rotulo, &[extensao])
         .set_directory(&dir_sugerido)
         .set_file_name(&nome)
         .blocking_save_file();

@@ -110,7 +110,7 @@ pub fn gravar_anexo(dir: &Path, nome: &str, anexo: &str, base64_texto: &str) -> 
 
 /// Grava um anexo da conversa em `<casca>/conversations/attachments/...` e
 /// devolve o caminho absoluto.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_conversa_anexo_gravar(nome: String, anexo: String, base64: String) -> Result<String, String> {
     let dir = PathBuf::from(crate::dir_casca());
     let caminho = gravar_anexo(&dir, &nome, &anexo, &base64)?;

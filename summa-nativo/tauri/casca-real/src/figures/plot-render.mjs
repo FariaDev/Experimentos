@@ -69,10 +69,27 @@ function yRangeOf(spec) {
   return autoRange(values);
 }
 
+/** O salto entre dois pontos vizinhos sobrevive a estreitar o intervalo? Numa curva só
+ * íngreme ele some; numa assíntota (tan, 1/x) ou num degrau (floor), não.
+ * @param {PlotFunction} entry @param {Frame} frame @param {number} from @param {number} to */
+function jumps(entry, frame, from, to) {
+  let low = {x: from, y: frame.sy(entry.curve(from))};
+  let high = {x: to, y: frame.sy(entry.curve(to))};
+  const start = Math.abs(high.y - low.y);
+  if (start < (frame.bottom - frame.top) / 50) return false;
+  for (let step = 0; step < 24; step += 1) {
+    const x = (low.x + high.x) / 2;
+    const middle = {x, y: frame.sy(entry.curve(x))};
+    if (!Number.isFinite(middle.y)) return true;
+    if (Math.abs(middle.y - low.y) > Math.abs(high.y - middle.y)) high = middle;
+    else low = middle;
+  }
+  return Math.abs(high.y - low.y) > start / 2;
+}
+
 /** Caminho SVG da função, cortado onde ela não existe ou salta (tan, 1/x…).
  * @param {PlotFunction} entry @param {Frame} frame */
 function pathOf(entry, frame) {
-  const reach = (frame.bottom - frame.top) * 2;
   let data = '';
   let previous = Number.NaN;
   for (let index = 0; index <= SAMPLES; index += 1) {
@@ -83,9 +100,9 @@ function pathOf(entry, frame) {
       continue;
     }
     const screenY = clampScreen(frame.sy(y));
-    const jump = Number.isNaN(previous) || Math.abs(screenY - previous) > reach;
+    const jump = Number.isNaN(previous) || jumps(entry, frame, previous, x);
     data += `${jump ? 'M' : 'L'}${fmt(frame.sx(x))} ${fmt(screenY)}`;
-    previous = screenY;
+    previous = x;
   }
   return data;
 }
@@ -135,8 +152,10 @@ function marksMarkup(spec, frame) {
 /** @param {PlotSpec} spec @param {Frame} frame */
 function pointsMarkup(spec, frame) {
   return spec.points.map((point, index) => {
+    /* Fora da faixa pedida, o ponto cairia sobre os eixos ou o título. */
+    if (point.x < frame.xMin || point.x > frame.xMax || point.y < frame.yMin || point.y > frame.yMax) return '';
     const x = frame.sx(point.x);
-    const y = clampScreen(frame.sy(point.y));
+    const y = frame.sy(point.y);
     const dot = `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="4" ${paint(slotOf(point.color, index), 'fill')} stroke="currentColor" stroke-opacity=".35"/>`;
     if (!point.label) return dot;
     const flip = x > frame.right - 60;

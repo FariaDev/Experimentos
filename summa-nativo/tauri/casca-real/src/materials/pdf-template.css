@@ -163,6 +163,7 @@
   margin:.8em 0;text-align:center;color:var(--ink);
   break-inside:avoid;page-break-inside:avoid;
 }
+.pdf-doc .plot-figure svg{max-width:100%;height:auto}
 .pdf-doc :is(p,div,li,td,th,blockquote)>svg[viewBox]:not([class]){
   display:block;margin:.8em auto;width:100%;max-width:min(100%,420px);height:auto;max-height:150mm;color:var(--ink);
   break-inside:avoid;page-break-inside:avoid;

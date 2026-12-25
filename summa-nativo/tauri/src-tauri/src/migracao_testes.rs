@@ -181,7 +181,7 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         // runtimePath neutralizado na cópia; caminho externo fica igual.
         let cfg: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(destino.join("config.json")).unwrap()).unwrap();
-        assert_eq!(cfg["runtimePath"], "", "runtimePath neutralizado (fora={fora})");
+        assert_eq!(cfg["runtimePath"], destino.to_string_lossy().as_ref(), "runtimePath é a pasta nova (fora={fora})");
         let externo = cfg["courses"][1]["path"].as_str().unwrap();
         assert!(externo.contains("materia-externa"), "curso externo intacto: {externo}");
         let curso_rt = cfg["courses"][0]["path"].as_str().unwrap();
@@ -382,8 +382,8 @@ fn config_so_com_runtime_path_neutraliza_na_copia() {
     migrar_para_pasta_propria(&destino, &mesa).unwrap();
     let cfg: serde_json::Value = serde_json::from_slice(
         &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
-    assert_eq!(cfg["runtimePath"], "",
-        "runtimePath neutralizado mesmo sem outra troca de caminho no config");
+    assert_eq!(cfg["runtimePath"], destino.to_string_lossy().as_ref(),
+        "runtimePath é a pasta nova mesmo sem outra troca de caminho no config");
 }
 
 #[cfg(unix)]
@@ -512,5 +512,5 @@ fn config_com_bom_migra_e_neutraliza_o_runtime() {
     migrar_para_pasta_propria(&destino, &mesa).unwrap();
     let cfg: serde_json::Value = serde_json::from_slice(
         &std::fs::read(destino.join("config.json")).unwrap()).unwrap();
-    assert_eq!(cfg["runtimePath"], "");
+    assert_eq!(cfg["runtimePath"], destino.to_string_lossy().as_ref());
 }

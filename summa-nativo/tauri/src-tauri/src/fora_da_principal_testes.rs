@@ -37,6 +37,10 @@ fn comando_pesado_responde_fora_da_thread_de_quem_chamou() {
             crate::sobre::casca_xournal_versao,
             crate::tutor::casca_tutor_perfil,
             crate::ler_pdf,
+            crate::anexos_conversa::casca_conversa_anexo_gravar,
+            crate::conversas::casca_conversa_ler,
+            crate::legado::casca_legado_ler_base64,
+            crate::midia::casca_midia_historico_ler,
         ])
         .build(mock_context(noop_assets()))
         .expect("app de teste");
@@ -50,6 +54,10 @@ fn comando_pesado_responde_fora_da_thread_de_quem_chamou() {
     let chamadora = std::thread::current().id();
     let mut na_principal = Vec::new();
     for comando in [
+        "casca_conversa_anexo_gravar",
+        "casca_conversa_ler",
+        "casca_legado_ler_base64",
+        "casca_midia_historico_ler",
         "casca_copia_criar",
         "casca_copia_atividade",
         "casca_copia_conferir",

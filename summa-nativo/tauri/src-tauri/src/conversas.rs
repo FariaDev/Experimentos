@@ -141,7 +141,7 @@ fn dir_casca() -> PathBuf {
 }
 
 /// Lê um descritor nativo de `<casca>/conversations/<nome>`; ausente vira `None`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_conversa_ler(nome: String) -> Result<Option<String>, String> {
     ler_conversa(&dir_casca(), &nome)
 }

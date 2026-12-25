@@ -196,7 +196,7 @@ export function criarMetodosProvedores(deps) {
     const configurado = deps.binarioConfigurado();
     if (configurado) return configurado;
     if (tutorLigado()) return deps.tutorBinario();
-    if (binarioDetectadoCache == null) {
+    if (!binarioDetectadoCache) {
       try {
         binarioDetectadoCache = String((await invoke('casca_opencode_detectado')) || '');
       } catch {

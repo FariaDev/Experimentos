@@ -280,7 +280,13 @@ export function semEscapeEmDobro(texto) {
   if (texto.includes('\n')) return texto;
   const quebraDupla = /\\n\\n/.test(texto);
   if (!quebraDupla && (!/\\\\[A-Za-z]/.test(texto) || texto.replace(PAR_OU_QUEBRA, '').includes('\\'))) return texto;
-  return texto.replace(PAR_OU_QUEBRA, (par) => (par === '\\n' ? '\n' : '\\'));
+  /* Com \frac de uma barra só no mesmo texto, `\\` só é escape em dobro antes de um comando;
+     solto, é a quebra de linha da matriz. */
+  const misturado = texto.replace(PAR_OU_QUEBRA, '').includes('\\');
+  return texto.replace(PAR_OU_QUEBRA, (par, posicao) => {
+    if (par === '\\n') return '\n';
+    return misturado && !/^[A-Za-z]{2}/.test(texto.slice(posicao + 2)) ? par : '\\';
+  });
 }
 
 /** O mesmo em todos os textos de um cartão. @param {any} valor @returns {any} */

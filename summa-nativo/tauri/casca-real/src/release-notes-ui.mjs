@@ -112,7 +112,7 @@ function paintInstall(box) {
     const copy = setupView.installErrorText(install.errorCode || '', '', t);
     box.append(make('p', 'release-install-error', `${copy.title}. ${copy.body}`));
   }
-  if (!facts.supported && !facts.oldVersion) {
+  if (!facts.supported) {
     box.append(make('p', 'release-install-status', t('firstrun.install.unsupported')));
     return;
   }

@@ -17,7 +17,7 @@ import {installErrorText, installPhaseText} from './install-text.mjs';
  * @property {boolean} recovered a parte legível voltou
  * @property {{phase: string, percent: number, code: string, detail: string, running: boolean}} install
  * @property {string} oldVersion
- * @property {{url: string, instructions: string, opened: boolean, waiting: ''|'opening'|'browser'|'testing'|'tutor', error: string, command: string}} login
+ * @property {{url: string, instructions: string, opened: boolean, byCode?: boolean, waiting: ''|'opening'|'browser'|'testing'|'tutor', error: string, command: string}} login
  * @property {Array<{id: string, name: string}>} services os outros serviços do OpenCode
  * @property {boolean} xournalFound
  * @property {boolean} canCapture
@@ -139,7 +139,9 @@ export function describeScreen(state, facts, t) {
         primary: {action: 'submit', label: say('code.go')}, secondary: cancel, link: {action: 'openAgain', label: say('signIn.again')},
       });
     case 'noBrowser':
-      return make({title: say('noBrowser.title'), body: say('noBrowser.body', {name: who}), ...(login.instructions ? {notice: {title: say('signIn.onPage'), note: login.instructions, alert: false}} : {}), copy: login.url, wait: waiting, secondary: cancel});
+      return make({title: say('noBrowser.title'), body: say('noBrowser.body', {name: who}), ...(login.instructions ? {notice: {title: say('signIn.onPage'), note: login.instructions, alert: false}} : {}), copy: login.url, wait: waiting, secondary: cancel,
+        /* O link copiado abre em outro lugar e devolve um código: ele entra aqui mesmo. */
+        ...(login.byCode ? {field: {label: say('code.field'), placeholder: '', secret: false}, error: login.error, primary: {action: 'submit', label: say('code.go')}} : {})});
     case 'expired':
       return make({title: say('expired.title'), body: say('expired.body'), primary: retry, secondary: back});
     case 'signInFailed':

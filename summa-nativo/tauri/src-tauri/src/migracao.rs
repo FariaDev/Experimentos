@@ -169,11 +169,12 @@ fn copiar_arquivo(
                 if rotulo == "config.json" {
                     if let Some(obj) = valor.as_object_mut() {
                         neutralizou_runtime = match obj.get("runtimePath") {
-                            None => false,
-                            Some(Value::String(s)) if s.is_empty() => false,
-                            Some(_) => true,
+                            Some(Value::String(s)) => Path::new(s) != destino,
+                            _ => true,
                         };
-                        obj.insert("runtimePath".to_string(), Value::String(String::new()));
+                        /* A pasta do app novo, a mesma que o primeiro Salvar grava: vazio
+                           poria os workspaces em outro lugar até lá. */
+                        obj.insert("runtimePath".to_string(), Value::String(destino.to_string_lossy().into_owned()));
                     }
                 }
                 let trocas = crate::migracao_reescrita::reescrever_valor(&mut valor, raizes, destino);

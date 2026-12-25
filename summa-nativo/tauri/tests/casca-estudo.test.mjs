@@ -888,7 +888,10 @@ test('estatísticas: contagens de uso no formato {available,count} da fiel somam
   }}};
   mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
   const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
-  assert.deepEqual(resumo.usage, {input: 10, output: 4, cache: 0});
+  assert.deepEqual(resumo.usage, {
+    input: {available: true, count: 10}, output: {available: true, count: 4}, cache: {available: false, count: 0},
+  });
+  assert.notEqual(resumo.labels.cache, '0', 'contador que o programa não informou não vira zero');
   assert.deepEqual(resumo.engines, ['pi']);
   assert.deepEqual(resumo.models, ['modelo-m']);
 });
@@ -1333,4 +1336,19 @@ test('simulado: o registro único antigo fica com a primeira sessão e não trav
   await estudo.metodos.examRound('abandon');
   sessao = 'outra';
   assert.equal(await estudo.rodadaTravada(), false);
+});
+
+test('estatísticas: revisão de livro conta no total e não vira linha da tabela de matérias', async () => {
+  const mundo = criarMundo();
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  const antes = await estudo.metodos.studyStatsSummary({period: '7'});
+  const at = JSON.parse(mundo.estudo.get('study-stats.json')).prompts[0].day;
+  const livro = `livro:${'a'.repeat(64)}`;
+  mundo.estudo.set('review-schedule.json', JSON.stringify({version: 1, meta: {}, courses: {[livro]: {items: [
+    {id: 'q1', question: 'Q1', due: at, history: [{day: at, at: 1, result: 'bom'}]},
+  ]}}}));
+  const depois = await estudo.metodos.studyStatsSummary({period: '7'});
+  assert.equal(depois.review.total, 1);
+  assert.deepEqual(depois.courses.map((c) => c.courseId), antes.courses.map((c) => c.courseId));
 });

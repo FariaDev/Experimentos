@@ -230,15 +230,22 @@ export function criarMetodosGgbQuadro(deps) {
       if (!pronto) {
         registrarReal('ggbPronto', `sem pronto em ${GGB_PRAZO_CARGA_MS} ms (época ${restauro.epocaAtual()})`);
         disparar('onGgbReady', {ok: false});
+        /* Sem internet o applet não vem: continua à espera, só que devagar. */
+        sondarPronto(10_000);
       }
     }, GGB_PRAZO_CARGA_MS);
+    sondarPronto(700);
+  }
+
+  /** @param {number} intervalo ms entre as perguntas ao applet */
+  function sondarPronto(intervalo) {
     if (sondaPronto) clearInterval(sondaPronto);
     sondaPronto = setInterval(() => {
       if (!ponte || pronto) return;
       void ponte.chamar('estado', {}, 1500).then((resposta) => {
         if (resposta?.pronto === true) aoPronto();
       }).catch(() => {});
-    }, 700);
+    }, intervalo);
   }
 
   /** @returns {HTMLIFrameElement | null} o iframe criado (ou null sem DOM) */

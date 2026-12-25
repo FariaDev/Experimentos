@@ -57,3 +57,10 @@ test('os textos existem nas duas línguas, com os mesmos dados', () => {
   const dados = (/** @type {string} */ frase) => (frase.match(/\{[^}]+\}/g) || []).sort();
   for (const chave of [...chaves, 'notebook.errors', 'context.exam.errors']) assert.deepEqual(dados(en[chave]), dados(pt[chave]), chave);
 });
+
+test('o tipo escolhido no último Errei vale mais que o de quando a questão foi guardada', () => {
+  const item = /** @type {any} */ ({id: 'a', question: 'Q', lapses: 1, active: true, errorKind: 'none',
+    history: [{result: 'bom', kind: 'none'}, {result: 'errei', kind: 'method'}]});
+  assert.equal(errosPorTipo([item])[0].kind, 'method');
+  assert.equal(errosPorTipo([{...item, history: []}])[0].kind, 'none');
+});

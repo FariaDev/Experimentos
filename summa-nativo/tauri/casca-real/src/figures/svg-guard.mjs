@@ -228,7 +228,7 @@ export function installSvgGuard(purify) {
       if (svgPositioned(value)) { data.keepAttr = false; return; }
       const filtered = svgStyleAllowed(value);
       if (!filtered) data.keepAttr = false;
-      else data.attrValue = filtered;
+      else data.attrValue = insideKatex(node) ? filtered : themeAttribute(name, filtered, slots);
       return;
     }
     const isLink = name === 'href' || name === 'xlink:href';

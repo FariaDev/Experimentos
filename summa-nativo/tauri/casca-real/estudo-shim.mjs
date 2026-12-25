@@ -839,7 +839,8 @@ function criarMetodosEstudo(deps) {
   function estadoRef(item, autorizados) {
     const ref = item.ref;
     if (!ref.path) return 'ok';
-    if (ehLivroKey(ref.path)) return 'ok';
+    /* Livro e nota não são PDF da biblioteca: quem abre a nota diz se ela sumiu. */
+    if (ehLivroKey(ref.path) || ref.path.startsWith('note:')) return 'ok';
     if (!existeArquivo(ref.path)) return 'missing';
     if (autorizados && !autorizados.has(ref.path)) return 'outside';
     return 'ok';
@@ -853,7 +854,7 @@ function criarMetodosEstudo(deps) {
       ref: {...item.ref, refState},
       dueNow: Boolean(scheduleCore.isDue(wholeNat(item.due), wholeNat(hoje))),
       refState,
-      refNote: textoBend(refState === 'missing' ? reviewCore.refMissingWarn : refState === 'outside' ? reviewCore.refOutsideWarn : ''),
+      refNote: textoBend(refState === 'missing' ? reviewCore.refMissingWarn() : refState === 'outside' ? reviewCore.refOutsideWarn() : ''),
       nextLabel: textoBend(scheduleCore.nextLabel(wholeNat(item.due), wholeNat(hoje))),
     };
   }
@@ -907,8 +908,7 @@ function criarMetodosEstudo(deps) {
     return itens;
   }
 
-  async function resumoAgenda(courseId, at, autorizados) {
-    const items = await sincronizarAgenda(courseId);
+  function resumoDosItens(items, at) {
     const hoje = diaLocalDe(at);
     let due = 0; let history = 0; let active = 0; let inactive = 0;
     for (const item of items) {
@@ -917,7 +917,6 @@ function criarMetodosEstudo(deps) {
       active++;
       if (scheduleCore.isDue(wholeNat(item.due), wholeNat(hoje))) due++;
     }
-    void autorizados;
     return {due, total: items.length, active, inactive, history};
   }
 
@@ -961,18 +960,9 @@ function criarMetodosEstudo(deps) {
       ...livros.flatMap(({key, items: lista}) => lista.map((item) => ({item, key}))),
     ].filter(({item}) => item.active)
       .sort((a, b) => (a.item.due - b.item.due) || a.item.question.localeCompare(b.item.question));
-    const vistosGrupo = new Map();
-    for (const {item, key} of todos) {
-      const grupo = vistosGrupo.get(key) || {due: 0, total: 0, active: 0, inactive: 0, history: 0};
-      grupo.total++;
-      const bucket = (await lerAgendaStore()).courses[key]?.items || [];
-      void bucket;
-      vistosGrupo.set(key, grupo);
-    }
     const resumo = {due: 0, total: 0, active: 0, inactive: 0, history: 0};
-    const escopos = [...(ehCursoLivreEstudo(curso.id) ? [] : [chaveCurso(curso.id)]), ...livros.map((l) => l.key)];
-    for (const escopo of escopos) {
-      const bucketResumo = await resumoAgenda(escopo, at, autorizados);
+    for (const lista of [items, ...livros.map((livro) => livro.items)]) {
+      const bucketResumo = resumoDosItens(lista, at);
       for (const k of Object.keys(resumo)) resumo[k] += bucketResumo[k];
     }
     return {
@@ -1205,7 +1195,7 @@ function criarMetodosEstudo(deps) {
 
   function bucketVazio() { return {seconds: 0, sessions: 0}; }
   function bucketUsoVazio() {
-    return {input: 0, output: 0, cache: 0, engine: '', model: '', engines: [], models: []};
+    return {input: contagemUso(0), output: contagemUso(0), cache: contagemUso(0), engine: '', model: '', engines: [], models: []};
   }
   function normalizarBucket(raw) {
     if (!ehObjetoB7(raw)) return bucketVazio();
@@ -1215,9 +1205,9 @@ function criarMetodosEstudo(deps) {
      `{available, count}` da fiel (`normalizeCount`/`tokenInput` em
      `statistics.cjs`) — arquivo migrado da 1.5.3 não pode zerar. */
   function contagemUso(valor) {
-    if (Array.isArray(valor)) return 0;
-    if (ehObjetoB7(valor)) return inteiroStats(valor.count);
-    return inteiroStats(valor);
+    if (ehObjetoB7(valor)) return {available: valor.available === true, count: inteiroStats(valor.count)};
+    const count = Array.isArray(valor) ? 0 : inteiroStats(valor);
+    return {available: count > 0, count};
   }
   function normalizarBucketUso(raw) {
     if (!ehObjetoB7(raw)) return bucketUsoVazio();
@@ -1430,7 +1420,8 @@ function criarMetodosEstudo(deps) {
       }
     }
     let usoCore = statsCore.usageEmpty();
-    const tokenDe = (n) => ({$: 'TokenCount', available: Number.isFinite(n), count: wholeNat(n || 0)});
+    const tokenDe = (uso) => ({$: 'TokenCount', available: uso.available, count: wholeNat(uso.count)});
+    const leituraDeUso = (token) => ({available: token?.available === true, count: token?.available ? Number(token.count) : 0});
     const motores = new Set();
     const modelos = new Set();
     for (const [diaBruto, cursos] of Object.entries(store.usage)) {
@@ -1472,6 +1463,11 @@ function criarMetodosEstudo(deps) {
       seconds: acc.seconds + dia.seconds, sessions: acc.sessions + dia.sessions, prompts: acc.prompts + dia.prompts,
     }), {seconds: 0, sessions: 0, prompts: 0});
     totais.prompts = promptsTotal;
+    /* O gráfico corta em `maxHistoryDays`; o total soma tudo, como a tabela de matérias. */
+    if (nomePeriodo === 'all') {
+      totais.seconds = 0; totais.sessions = 0;
+      for (const balde of baldes.values()) { totais.seconds += balde.seconds; totais.sessions += balde.sessions; }
+    }
     totais.attempts = tentativas.length;
     /* Exercícios com 2+ tentativas, do mais tentado ao menos (topo 3),
        como `summarizeAttempts` da fiel. */
@@ -1503,7 +1499,8 @@ function criarMetodosEstudo(deps) {
             if (!['errei', 'dificil', 'bom', 'facil'].includes(log.result)) continue;
             revisaoResumo[/** @type {'errei'} */ (log.result)] += 1;
             revisaoResumo.total += 1;
-            revisoesPorCurso.set(chave, (revisoesPorCurso.get(chave) || 0) + 1);
+            /* Livro não é matéria: entra no total, sem linha na tabela. */
+            if (!ehLivroKey(chave)) revisoesPorCurso.set(chave, (revisoesPorCurso.get(chave) || 0) + 1);
           }
         }
       }
@@ -1562,9 +1559,7 @@ function criarMetodosEstudo(deps) {
       attempts: exercicios,
       review: revisaoResumo,
       usage: {
-        input: usoCore.input?.available ? Number(usoCore.input.count) : 0,
-        output: usoCore.output?.available ? Number(usoCore.output.count) : 0,
-        cache: usoCore.cache?.available ? Number(usoCore.cache.count) : 0,
+        input: leituraDeUso(usoCore.input), output: leituraDeUso(usoCore.output), cache: leituraDeUso(usoCore.cache),
       },
       engines: [...motores].sort(),
       models: [...modelos].sort(),
@@ -1657,8 +1652,8 @@ function criarMetodosEstudo(deps) {
          tetos — evento repetido da fila não ressuscita o apagado. */
       const anterior = await lerStoreStats();
       const store = storeStatsVazio();
-      store.meta.createdAt = anterior.meta.createdAt || Math.floor(agora() / 1000);
-      store.meta.resetAt = Math.floor(agora() / 1000);
+      store.meta.createdAt = anterior.meta.createdAt || agora();
+      store.meta.resetAt = agora();
       store.meta.activeAt = Math.max(anterior.meta.activeAt, store.meta.resetAt);
       store.meta.seen = anterior.meta.seen.slice(-MAX_SEEN_STATS);
       store.meta.seenStable = anterior.meta.seenStable.slice(-MAX_SEEN_STABLE_STATS);

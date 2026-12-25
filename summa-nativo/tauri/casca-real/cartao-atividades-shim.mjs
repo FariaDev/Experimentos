@@ -1754,7 +1754,7 @@ function criarMetodosCartaoAtividades(deps) {
     const sessao = sessaoCartaoOuErro();
     let mudou = true;
     const publico = cartaoPublico(await mudarCartao(sessao, payload.id, (card) => {
-      if (card.kind === 'note' || card.state.answered || card.state.send?.$ === 'SendState.Sending') return (mudou = false);
+      if (card.kind === 'note' || card.state.answered || card.state.dismissed || card.state.send?.$ === 'SendState.Sending') return (mudou = false);
       const {answer, correct, choice} = respostaDoCartao(card, ehObjetoCartao(payload.answer) ? payload.answer : {});
       card.answer = answer;
       card.state = quizCore.answerCard(card.state, choice, correct);

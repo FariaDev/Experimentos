@@ -550,6 +550,8 @@ export function criarMetodosConfig(deps) {
   /** @type {Record<string, any>} */
   const metodos = {
     getConfig: async () => {
+      /* Sem tutor, quem pergunta de novo pode ter acabado de instalar o programa. */
+      if (!deps.fatosTutor?.().ligado) await deps.redetectarTutor?.();
       const dados = await construirDadosIniciais();
       /* As Configurações mandam de volta a config inteira que leem aqui. Montar o
          resto demora (lista os PDFs da pasta): vale a config do fim, com a

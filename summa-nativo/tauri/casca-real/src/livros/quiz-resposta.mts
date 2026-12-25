@@ -207,12 +207,13 @@ function valorObjeto(value) {
  * sai do texto (#662): a tela prefixa o índice e "A. três" viraria duplicado.
  * @param {unknown} item
  * @param {number} index
+ * @param {boolean} comPrefixo os textos vêm numerados (`numeradas`)
  * @returns {{texto: string, valor: string, marcador: string}}
  */
-function lerAlternativa(item, index) {
+function lerAlternativa(item, index, comPrefixo) {
   if (typeof item === 'string') {
     const rawTexto = texto(item);
-    const marcador = marcadorDePrefixo(rawTexto);
+    const marcador = comPrefixo ? marcadorDePrefixo(rawTexto) : '';
     return {texto: marcador ? textoSemPrefixo(rawTexto) : rawTexto, valor: '', marcador};
   }
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -224,15 +225,23 @@ function lerAlternativa(item, index) {
   const letterMarker = marcadorDeRotulo(raw.letter) || marcadorDeChave(raw.letter);
   const visible = textoVisivel(raw, index) || label;
   const explicitValue = texto(raw.value);
-  const prefixMarker = marcadorDePrefixo(visible);
+  const prefixMarker = comPrefixo ? marcadorDePrefixo(visible) : '';
   const marcador = letterMarker || labelMarker || prefixMarker;
   const textoFinal = !letterMarker && !labelMarker && prefixMarker ? textoSemPrefixo(visible) : visible;
   return {texto: textoFinal, valor: explicitValue, marcador};
 }
 
+/** Os prefixos são a numeração da lista (A, B, C… ou 1, 2, 3…)? Em "f: R → R" ou
+ * "v: 10 m/s" a letra é da matemática e fica no texto. @param {string[]} textos */
+function numeradas(textos) {
+  const marcas = textos.map(marcadorDePrefixo);
+  return marcas.every((_marca, index) => marcas.includes(String.fromCharCode(65 + index))) || marcas.every((_marca, index) => marcas.includes(String(index + 1)));
+}
+
 /** @param {any[]} options @returns {Array<{texto:string,valor:string,marcador:string}>} */
 function lerAlternativas(options) {
-  return options.map(lerAlternativa);
+  const crus = options.map((item, index) => lerAlternativa(item, index, false));
+  return numeradas(crus.map((option) => option.texto)) ? options.map((item, index) => lerAlternativa(item, index, true)) : crus;
 }
 
 /** @param {{texto:string,valor:string}} option @returns {string} */
@@ -279,6 +288,10 @@ function respostaCerta(raw, options) {
   const pelaChave = chaveDoRotuloDaAlternativa(answer);
   const byText = unicaPor(options, (option) => chaveDoRotuloDaAlternativa(option.texto) === pelaChave, answer);
   if (byText) return valorDaOpcao(byText);
+  /* A resposta repetiu a alternativa com a numeração que saiu do texto. */
+  const numerada = marcadorDePrefixo(answer);
+  const byPrefix = numerada && unicaPor(options, (option) => option.marcador === numerada && option.texto === textoSemPrefixo(answer), answer);
+  if (byPrefix) return valorDaOpcao(byPrefix);
   /* Sem correspondência, o núcleo recusa: a resposta certa precisa estar
      entre as alternativas. */
   return answer;

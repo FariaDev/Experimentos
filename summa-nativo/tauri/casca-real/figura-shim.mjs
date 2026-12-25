@@ -74,7 +74,7 @@ export function validarPedidoFigura(bruto) {
    e `var(--plot-N)` (séries) — sem `--plot-*` a série caía no hex do
    fallback, claro nos dois temas. */
 export const CSS_FIGURA = [
-  ':root{--fg:var(--mesa-fg);--muted:var(--mesa-muted);--warn:var(--mesa-warn);--code:var(--mesa-code-bg);--font-mono:var(--mesa-font-mono);--r-sm:4px;--fs-xs:11px;--space-2:6px;--space-3:8px;--plot-1:light-dark(#2548c7,#8fa8ff);--plot-2:light-dark(#c2410c,#fb923c);--plot-3:light-dark(#0f7b55,#34d399);--plot-4:light-dark(#a21caf,#e879f9);--plot-5:light-dark(#6d28d9,#a78bfa);--plot-6:light-dark(#a16207,#facc15);--plot-bg:var(--surface)}',
+  ':root{--fg:var(--mesa-fg);--muted:var(--mesa-muted);--warn:var(--mesa-warn);--code:var(--mesa-code-bg);--font-mono:var(--mesa-font-mono);--r-sm:4px;--fs-xs:11px;--space-2:6px;--space-3:8px;--plot-1:light-dark(#2548c7,#8fa8ff);--plot-2:light-dark(#c2410c,#fb923c);--plot-3:light-dark(#0f7b55,#34d399);--plot-4:light-dark(#a21caf,#e879f9);--plot-5:light-dark(#6d28d9,#a78bfa);--plot-6:light-dark(#a16207,#facc15);--plot-bg:var(--mesa-surface)}',
   '#mesa-activity-root .plot-figure{margin:var(--space-3) 0;color:var(--fg)}',
   '#mesa-activity-root .plot-figure svg{display:block;max-width:min(100%,720px);height:auto}',
   '#mesa-activity-root :is(p,div,li,td,th,blockquote)>svg[viewBox]:not([class]){display:block;width:100%;max-width:min(100%,480px);height:auto;max-height:min(78vh,600px)}',

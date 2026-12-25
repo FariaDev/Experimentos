@@ -12,6 +12,13 @@ import {array, button, el, list, treinoItem} from './treino.mjs';
 
 /** @typedef {import('./treino.mjs').ItemDoCaderno} ItemDoCaderno */
 
+/** O tipo escolhido no último Errei; sem ele, o do dia em que a questão foi guardada.
+ * @param {ItemDoCaderno} item */
+function kindOf(item) {
+  const history = /** @type {{result?: string, kind?: string}[]} */ (Array.isArray(item.history) ? item.history : []);
+  return history.find((entry) => entry.result === 'errei' && entry.kind && entry.kind !== 'none')?.kind || item.errorKind || '';
+}
+
 /** Os erros por tipo: o tipo com mais itens primeiro, "Sem tipo" no fim, e
  * dentro de cada um a ordem do treino, do mais frágil ao mais firme.
  * @param {ItemDoCaderno[]} items os itens ativos da matéria
@@ -27,7 +34,7 @@ export function errosPorTipo(items) {
   for (const {id} of missed) {
     const item = byId.get(id);
     if (!item) continue;
-    const tag = String(kindCore.kindTag(kindCore.kindFromTag(String(item.errorKind || ''))));
+    const tag = String(kindCore.kindTag(kindCore.kindFromTag(kindOf(item))));
     groups.find((group) => group.kind === tag)?.items.push(item);
   }
   const last = (/** @type {{kind: string}} */ group) => Number(group.kind === 'none');

@@ -37,6 +37,11 @@ function bytesDeBase64(texto) {
   return bytes;
 }
 
+/* A imagem do turno aberto passa por aqui a cada gravação parcial: a parte já
+   gravada nesta conversa devolve a mesma referência, sem refazer base64 e hash. */
+/** @type {WeakMap<object, {nomeConversa: string, referencia: Record<string, any>}>} */
+const partesGravadas = new WeakMap();
+
 /** @param {Uint8Array} bytes @returns {string} */
 function base64DeBytes(bytes) {
   /** @type {string[]} */
@@ -84,6 +89,8 @@ export async function externalizarMensagensDaConversa(invoke, nomeConversa, mens
         conteudo.push(parte);
         continue;
       }
+      const gravada = partesGravadas.get(parte);
+      if (gravada?.nomeConversa === nomeConversa) { conteudo.push({...gravada.referencia}); conteudoMudou = true; continue; }
       const bytes = bytesDeBase64(parte.data);
       if (!bytes.length || bytes.length > ANEXO_MAX_BYTES) { conteudo.push(parte); continue; }
       const mimeType = typeof parte.mimeType === 'string' && parte.mimeType ? parte.mimeType : 'image/png';
@@ -98,6 +105,7 @@ export async function externalizarMensagensDaConversa(invoke, nomeConversa, mens
       const proxima = {type: 'image', attachment, mimeType};
       if (typeof parte.source === 'string' && parte.source) proxima.source = parte.source;
       proxima.bytes = bytes.length;
+      partesGravadas.set(parte, {nomeConversa, referencia: {...proxima}});
       conteudo.push(proxima);
       conteudoMudou = true;
     }

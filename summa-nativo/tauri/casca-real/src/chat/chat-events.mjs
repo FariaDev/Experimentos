@@ -79,6 +79,8 @@ function handleChatEvent(e){
   turnState.assistant=null;turnState.assistantText='';turnState.assistantKey=null;turnState.assistantEnded=false;
   clearLatestAnswer();
  }
+ /* O pedido continua tentando; só o aviso muda. */
+ if(e.type==='desk_retry'){connectionNotice.failed(e.message);return;}
  if(e.type==='message_update'&&staleEvent(e))return;
  if(e.type==='message_update'&&e.assistantMessageEvent){
   connectionNotice.restored();

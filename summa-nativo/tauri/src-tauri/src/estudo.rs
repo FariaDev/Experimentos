@@ -1971,20 +1971,22 @@ pub fn nome_exportacao_valido(nome: &str) -> bool {
         && nome.len() <= 255
         && !nome.contains(['/', '\\'])
         && Path::new(nome).file_name().map(|n| n == nome).unwrap_or(false)
-        && nome.to_ascii_lowercase().ends_with(".md")
+        && extensao_de_exportacao(Path::new(nome))
 }
 
-/// Grava o Markdown da exportação em `caminho` (atômico): caminho absoluto
-/// de arquivo `.md` (nunca um diretório existente), texto dentro do teto.
+/// Conversa sai em `.md`; os cartões para o Anki, em `.txt`.
+pub(crate) fn extensao_de_exportacao(caminho: &Path) -> bool {
+    caminho.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("txt"))
+}
+
+/// Grava o texto da exportação em `caminho` (atômico): caminho absoluto
+/// de arquivo `.md` ou `.txt` (nunca um diretório existente), texto dentro do teto.
 pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
     let esperado = format!(
-        "caminho absoluto de arquivo .md com texto de até {MAX_EXPORTACAO_BYTES} bytes"
+        "caminho absoluto de arquivo .md ou .txt com texto de até {MAX_EXPORTACAO_BYTES} bytes"
     );
     if !caminho.is_absolute()
-        || !caminho
-            .extension()
-            .map(|e| e.eq_ignore_ascii_case("md"))
-            .unwrap_or(false)
+        || !extensao_de_exportacao(caminho)
         || caminho.is_dir()
     {
         return Err(format!(
@@ -2831,7 +2833,8 @@ mod testes {
         assert!(!nome_exportacao_valido("exportacao-chat.md/../config.json"));
         assert!(!nome_exportacao_valido("../fora.md"));
         assert!(!nome_exportacao_valido("pasta/conversa.md"));
-        assert!(!nome_exportacao_valido("conversa.txt"));
+        assert!(nome_exportacao_valido("Cálculo — Anki.txt"));
+        assert!(!nome_exportacao_valido("conversa.json"));
         assert!(!nome_exportacao_valido(""));
         assert!(!nome_exportacao_valido(&("a".repeat(260) + ".md")));
 
@@ -2840,6 +2843,9 @@ mod testes {
         let texto = "# Summa — Cálculo/1\n\nExportado em 2026-12-12T05:09:00.000Z\n\n## Você\n\nQuanto é?\n";
         gravar_exportacao(&alvo, texto).unwrap();
         assert_eq!(std::fs::read_to_string(&alvo).unwrap(), texto);
+        let anki = dir.join("exported").join("Cálculo — Anki.txt");
+        gravar_exportacao(&anki, "#separator:tab\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&anki).unwrap(), "#separator:tab\n");
         let sobras_exportacao: Vec<String> = std::fs::read_dir(dir.join("exported"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -2851,7 +2857,7 @@ mod testes {
         // Recusas: relativo, extensão errada, diretório como alvo, acima do teto.
         let relativo = gravar_exportacao(Path::new("conversa.md"), "texto").unwrap_err();
         assert!(relativo.contains("caminho absoluto"), "{relativo}");
-        let extensao = gravar_exportacao(&dir.join("conversa.txt"), "texto").unwrap_err();
+        let extensao = gravar_exportacao(&dir.join("conversa.json"), "texto").unwrap_err();
         assert!(extensao.contains("arquivo .md"), "{extensao}");
         let pasta = gravar_exportacao(&dir.join("exported"), "texto").unwrap_err();
         assert!(pasta.contains("arquivo .md"), "{pasta}");
