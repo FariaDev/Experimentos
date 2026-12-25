@@ -29,7 +29,7 @@ const fake = fileURLToPath(new URL('../testes-fakes/fake-opencode.mjs', import.m
 const bounds = {x: 80, y: 80, width: cenario === 'virgem' ? 1200 : 1100, height: 700};
 const estado = {
   courseId: cursoId, activeCourseId: cursoId, bounds, theme: tema === 'claro' ? 'light' : 'dark',
-  uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true,
+  uiLanguage: 'pt-BR', releaseNotesSeen: '2.0.0', passivityNotice: true,
 };
 const gravar = (nome, valor) => writeFileSync(path.join(runtime, `${nome}.json`), JSON.stringify(valor));
 if (cenario === 'curso') {

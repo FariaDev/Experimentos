@@ -55,7 +55,7 @@ function semearCasca(dir) {
     hiddenCourses: [],
   })}\n`);
   writeFileSync(path.join(dir, 'estado.json'), `${JSON.stringify({
-    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
+    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '2.0.0',
     bounds: {x: 69, y: 49, width: 1191, height: 763},
   })}\n`);
   conferirSementeSintetica(dir, 'Cálculo ILucas');

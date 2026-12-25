@@ -252,7 +252,7 @@ export function semearRuntime(iso, tema) {
   const estado = {
     courseId: 'curso-b9', activeCourseId: 'curso-b9', bounds,
     theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR',
-    releaseNotesSeen: '1.5.3', passivityNotice: true,
+    releaseNotesSeen: '2.0.0', passivityNotice: true,
     /* Mesa limpa dos dois lados: plano sem "agora" (tarefa marcada vazia)
        e revisão futura sem selo; sem isto o shim semeia B.7 e o nome do
        gatilho Plano diverge da fiel só por estado de semente. */

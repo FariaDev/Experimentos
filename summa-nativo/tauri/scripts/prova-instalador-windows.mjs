@@ -136,7 +136,7 @@ function semearRuntimeIsolado(runtime, marcador) {
   const fake = path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs');
   const estado = {courseId: cursoId, activeCourseId: cursoId,
     bounds: {x: 80, y: 80, width: 1100, height: 700},
-    theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true};
+    theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '2.0.0', passivityNotice: true};
   const gravar = (nome, valor) => writeFileSync(path.join(runtime, `${nome}.json`), JSON.stringify(valor));
   gravar('config', {vaultPath: runtime, runtimePath: runtime, opencodePath: fake,
     courses: [{id: cursoId, name: marcador, path: curso, color: '#4a4a4a'}]});

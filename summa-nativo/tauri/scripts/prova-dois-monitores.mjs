@@ -59,7 +59,7 @@ const marcador = 'Curso sintético B9';
 const cursoId = 'barra-b9';
 const fake = fileURLToPath(new URL('../testes-fakes/fake-opencode.mjs', import.meta.url));
 const estado = {courseId: cursoId, activeCourseId: cursoId, bounds, theme: tema === 'claro' ? 'light' : 'dark',
-  uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true};
+  uiLanguage: 'pt-BR', releaseNotesSeen: '2.0.0', passivityNotice: true};
 const gravar = (nome, valor) => writeFileSync(path.join(runtime, `${nome}.json`), JSON.stringify(valor));
 mkdirSync(path.join(runtime, cursoId));
 gravar('config', {vaultPath: runtime, runtimePath: runtime, opencodePath: fake,

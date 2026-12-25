@@ -274,7 +274,7 @@ function prepararRuntime(iso) {
     bounds: {x: 80, y: 80, width: 1100, height: 700},
     theme: 'light',
     uiLanguage: 'pt-BR',
-    releaseNotesSeen: '1.5.3',
+    releaseNotesSeen: '2.0.0',
     passivityNotice: true,
   };
   /** @param {string} nome @param {unknown} valor */

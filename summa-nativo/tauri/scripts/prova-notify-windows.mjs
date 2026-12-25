@@ -24,7 +24,7 @@ const curso = path.join(runtime, cursoId);
 const bounds = {x: 80, y: 80, width: 1100, height: 700};
 const estado = {courseId: cursoId, activeCourseId: cursoId, bounds,
   theme: tema === 'claro' ? 'light' : 'dark', uiLanguage: 'pt-BR',
-  releaseNotesSeen: '1.5.3', passivityNotice: true};
+  releaseNotesSeen: '2.0.0', passivityNotice: true};
 const msg = 'Resumo da matéria pronto para revisar.';
 const fake = fileURLToPath(new URL('../testes-fakes/fake-opencode.mjs', import.meta.url));
 mkdirSync(curso);

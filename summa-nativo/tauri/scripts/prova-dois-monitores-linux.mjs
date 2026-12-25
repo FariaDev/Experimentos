@@ -70,7 +70,7 @@ function prepararBaseDaProva(runtime, bounds) {
   mkdirSync(pastaCurso, {recursive: true});
   const estado = {
     courseId: CURSO_ID, activeCourseId: CURSO_ID, bounds,
-    theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true,
+    theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '2.0.0', passivityNotice: true,
   };
   writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
     vaultPath: runtime, runtimePath: runtime, opencodePath: FAKE_OPENCODE,

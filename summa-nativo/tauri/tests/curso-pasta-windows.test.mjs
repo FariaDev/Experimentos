@@ -19,7 +19,7 @@ test('Folder abre a pasta sintética no Explorer sem encerrar a Summa instalada'
   const courseId = 'curso-sintetico-pasta';
   const pasta = path.join(iso.runtimeDir, 'Notas, calculo & listas');
   mkdirSync(pasta, {recursive: true});
-  const estado = {courseId, activeCourseId: courseId, uiLanguage: 'en', releaseNotesSeen: '1.5.3'};
+  const estado = {courseId, activeCourseId: courseId, uiLanguage: 'en', releaseNotesSeen: '2.0.0'};
   const config = {vaultPath: iso.runtimeDir, runtimePath: iso.runtimeDir,
     courses: [{id: courseId, name: marcador, path: pasta, color: '#4a4a4a'}]};
   for (const [nome, valor] of Object.entries({config, estado, desk: estado})) {
