@@ -44,6 +44,7 @@ const dot = (k) => { const [x, y] = vertex(k); return `transform:translate(${n(x
 const steps = Array.from({length: 21}, (_, k) => k);
 const angle = [frames('think-side-1', steps.map((k) => [`${k * 5}%`, side(ends[0], k)])), frames('think-side-2', steps.map((k) => [`${k * 5}%`, side(ends[1], k)])), frames('think-vertex', steps.map((k) => [`${k * 5}%`, dot(k)]))];
 
+/* Todo ciclo (ida e volta) divide `FIRST_MS`, 6 s: a troca pega o desenho no começo. */
 const moving = '[data-lamp="thinking"] ';
 const css = `/* Gerado por scripts/gerar-marca-pensando.mjs: mude lá e rode de novo.
    Os seis desenhos do "Pensando…" (\`thinking-mark.mjs\`). Todos ocupam a mesma
@@ -69,10 +70,10 @@ ${moving}.tm-bar{animation:6s var(--ease-move) infinite}
 ${Array.from({length: BARS}, (_, i) => `${moving}.tm-bar:nth-of-type(${i + 1}){animation-name:think-bar-${i + 1}}`).join('\n')}
 ${moving}.tm-area{animation:think-area 6s var(--ease-move) infinite}
 ${moving}.tm-tangent{animation:think-tangent 3s linear infinite alternate}
-${moving}.tm-rod{animation:think-rod 1.2s ease-in-out infinite alternate}
+${moving}.tm-rod{animation:think-rod 1.5s ease-in-out infinite alternate}
 ${moving}.tm-spin{animation:think-spin 3s linear infinite}
 ${moving}.tm-wave{animation:think-wave 3s linear infinite}
-${moving}.tm-fit{animation:think-fit 4.8s var(--ease-move) infinite}
+${moving}.tm-fit{animation:think-fit 6s var(--ease-move) infinite}
 ${moving}.tm-side-1{animation:think-side-1 3s linear infinite alternate}
 ${moving}.tm-side-2{animation:think-side-2 3s linear infinite alternate}
 ${moving}.tm-vertex{animation:think-vertex 3s linear infinite alternate}

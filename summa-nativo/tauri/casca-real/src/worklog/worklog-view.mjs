@@ -19,7 +19,7 @@ import {STEP,formatDuration,headLine,isPdfRead,liveLabel as liveLabelBase,runnin
 import {hasPieceViewWarning} from '../extensions/mesa-peca/guide.mjs';
 import {shouldStartOpen} from './worklog-head.mjs';
 import {VIEW_KIND_CORE,VIEW_STATUS_CORE} from './worklog-tags.mjs';
-import {thinkingMarkMarkup,thinkingScene} from '../thinking-mark.mjs';
+import {fadeIn,thinkingMarkMarkup,thinkingScene} from '../thinking-mark.mjs';
 
 const STEP_ICON={
  [STEP.THINKING]:'thinking-integral',[STEP.SEARCH]:'search',[STEP.MATERIAL]:'book',[STEP.REFERENCE]:'book',
@@ -373,7 +373,7 @@ export function createWorkLogView({decorate=null}={}){
  const root=build(core.workLog(workRowFrom({steps:[]},{live:true,expanded:true})));
 
  const openIds=new Set();
- let log=null,live=false,timer=0,touched=false,expanded=true,note='',stepSeeded=false,freeLimit=false,shownScene='';
+ let log=null,live=false,timer=0,touched=false,expanded=true,note='',stepSeeded=false,freeLimit=false,/** @type {{kind:string,key:string}|null} */ shownScene=null;
 
  const handlers={
   toggleWork(){
@@ -398,8 +398,13 @@ export function createWorkLogView({decorate=null}={}){
   const distance=connected?distanceFromEnd():0;
   const fresh=build(decorateWorkTree(core.workLog(workRowFrom(log,{live,expanded,note,now,openIds})),log),handlers);
   fillIcons(fresh,log,live,now);
-  shownScene=live?sceneOf(log,now)?.kind||'':'';
+  const before=shownScene;
+  shownScene=live?sceneOf(log,now):null;
   preserveFocus(root,()=>patchTree(root,fresh,sameIconSlot));
+  if(before&&shownScene){
+   if(before.kind!==shownScene.kind)fadeIn(root.querySelector('.work-mark'));
+   if(before.key!==shownScene.key)fadeIn(root.querySelector('.work-title'));
+  }
   for(const s of log?.steps||[])if(s.resultMarker)root.querySelector(`.work-step[data-key="${CSS.escape(s.id)}"]`)?.setAttribute('data-history-media-output',s.resultMarker.id);
   /* O decorador do anfitrião (ações do turno falhado) roda depois do patch,
      a cada pintura: dobrar o diário repinta e não pode apagar a saída. */
@@ -418,7 +423,8 @@ export function createWorkLogView({decorate=null}={}){
   const meta=root.querySelector('.work-meta');
   if(meta)meta.textContent=formatDuration(now-(log.startedAt||now));
   /* Outra cena: aí sim repinta, e o patch só troca o desenho e a frase. */
-  if((sceneOf(log,now)?.kind||'')!==shownScene)paint(now);
+  const scene=sceneOf(log,now);
+  if(scene?.kind!==shownScene?.kind||scene?.key!==shownScene?.key)paint(now);
   applyChatScroll('stream',null,distance);
  }
  function ensureTimer(){

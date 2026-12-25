@@ -2,8 +2,8 @@
 /* Os desenhos do "Pensando…" e o que aparece a cada momento da espera.
 
    São seis: a soma por baixo da integral (a marca, do protótipo `Movimento12`) e
-   mais cinco ideias de aula. A cada `SCENE_MS` (a primeira vez, na metade) troca
-   o desenho e a frase; a primeira é sempre "Pensando…", que volta de quatro em quatro. O movimento é
+   mais cinco ideias de aula. Desenho e frase trocam cada um no seu tempo; a
+   primeira frase é sempre "Pensando…", que volta de quatro em quatro. O movimento é
    todo do `thinking-mark.css`, gerado por `scripts/gerar-marca-pensando.mjs`. */
 import {t} from './ui-text.mjs';
 
@@ -34,10 +34,17 @@ const DRAWINGS = {
   angle: () => ({box: SMALL, body: '<circle class="tm-ring" cx="14" cy="12.5" r="10"/><path class="tm-ink tm-side-1" d="M0 0H1"/><path class="tm-ink tm-side-2" d="M0 0H1"/><g class="tm-vertex"><circle class="tm-fill" r="2.8"/></g>'}),
 };
 export const THINKING_KINDS = Object.keys(DRAWINGS);
-export const SCENE_MS = 12000;
+/** Até a primeira troca, e o ciclo a que todo desenho volta ao começo: nenhum é cortado no meio. */
+export const FIRST_MS = 6000;
+/** Cada desenho faz dois ciclos. */
+export const DRAWING_MS = 2 * FIRST_MS;
+export const PHRASE_MS = 8000;
 /* Frases de espera (`thinking.1`…): nunca citam matéria nem o que o tutor faz,
    para ninguém achar que ele está trabalhando naquilo (Lucas, 25/12). */
-const PHRASES = 12;
+const PHRASES = 19;
+
+/** Quantas trocas já houve. @param {number} waited @param {number} every @returns {number} */
+const turns = (waited, every) => (waited < FIRST_MS ? 0 : 1 + Math.floor((waited - FIRST_MS) / every));
 
 /**
  * O SVG de um desenho; sem nome, a marca.
@@ -58,14 +65,23 @@ export function thinkingMarkMarkup(kind = 'sum') {
  */
 export function thinkingScene(startedAt, now = Date.now()) {
   const start = Math.max(0, Math.floor(startedAt) || 0);
-  const scene = Math.max(0, Math.floor((now - start + SCENE_MS / 2) / SCENE_MS));
+  const drawing = turns(now - start, DRAWING_MS), phrase = turns(now - start, PHRASE_MS);
   const seed = Math.floor(start / 7);
   /* 1 e 5 são primos com 6: a volta passa pelos seis antes de repetir. */
-  const kind = THINKING_KINDS[(seed + scene * (seed % 2 ? 1 : 5)) % THINKING_KINDS.length];
-  if (scene % 4 === 0) return {kind, key: 'work.live.thinking'};
-  /* 5 é primo com 12: passam as doze antes de repetir. */
-  const said = scene - Math.floor(scene / 4) - 1;
+  const kind = THINKING_KINDS[(seed + drawing * (seed % 2 ? 1 : 5)) % THINKING_KINDS.length];
+  if (phrase % 4 === 0) return {kind, key: 'work.live.thinking'};
+  /* 19 é primo: de cinco em cinco passam todas antes de repetir. */
+  const said = phrase - Math.floor(phrase / 4) - 1;
   return {kind, key: `thinking.${(Math.floor(start / 1000) + said * 5) % PHRASES + 1}`};
+}
+
+/**
+ * O que acabou de trocar aparece aos poucos.
+ * @param {Element|null|undefined} el @returns {void}
+ * @example fadeIn(mark)
+ */
+export function fadeIn(el) {
+  el?.animate?.([{opacity: 0}, {opacity: 1}], {duration: 350, easing: 'ease-out'});
 }
 
 /**
@@ -85,13 +101,18 @@ export function thinkingLine(startedAt = Date.now()) {
   const words = document.createElement('span');
   words.className = 'thinking-text';
   line.append(mark, words);
-  let shown = '';
+  let shown = {kind: '', key: ''};
   const paint = () => {
-    const {kind, key} = thinkingScene(startedAt);
-    if (shown === key + kind) return;
-    shown = key + kind;
-    mark.innerHTML = thinkingMarkMarkup(kind);
-    words.textContent = t(key);
+    const scene = thinkingScene(startedAt), before = shown;
+    shown = scene;
+    if (scene.kind !== before.kind) {
+      mark.innerHTML = thinkingMarkMarkup(scene.kind);
+      if (before.kind) fadeIn(mark);
+    }
+    if (scene.key !== before.key) {
+      words.textContent = t(scene.key);
+      if (before.key) fadeIn(words);
+    }
   };
   paint();
   const timer = /** @type {any} */ (setInterval(() => { if (line.isConnected) paint(); else clearInterval(timer); }, 1000));

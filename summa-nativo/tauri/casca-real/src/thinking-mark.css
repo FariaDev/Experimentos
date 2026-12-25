@@ -29,10 +29,10 @@
 [data-lamp="thinking"] .tm-bar:nth-of-type(8){animation-name:think-bar-8}
 [data-lamp="thinking"] .tm-area{animation:think-area 6s var(--ease-move) infinite}
 [data-lamp="thinking"] .tm-tangent{animation:think-tangent 3s linear infinite alternate}
-[data-lamp="thinking"] .tm-rod{animation:think-rod 1.2s ease-in-out infinite alternate}
+[data-lamp="thinking"] .tm-rod{animation:think-rod 1.5s ease-in-out infinite alternate}
 [data-lamp="thinking"] .tm-spin{animation:think-spin 3s linear infinite}
 [data-lamp="thinking"] .tm-wave{animation:think-wave 3s linear infinite}
-[data-lamp="thinking"] .tm-fit{animation:think-fit 4.8s var(--ease-move) infinite}
+[data-lamp="thinking"] .tm-fit{animation:think-fit 6s var(--ease-move) infinite}
 [data-lamp="thinking"] .tm-side-1{animation:think-side-1 3s linear infinite alternate}
 [data-lamp="thinking"] .tm-side-2{animation:think-side-2 3s linear infinite alternate}
 [data-lamp="thinking"] .tm-vertex{animation:think-vertex 3s linear infinite alternate}
