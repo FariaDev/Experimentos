@@ -352,6 +352,9 @@
   "Aviso de sem internet": [
    "chat/chat-events.mjs",
    "connection-notice.mjs"
+  ],
+  "Resposta nos Livros e no chat lateral sem redesenhar tudo": [
+   "chat/chat-stream-view.mjs"
   ]
  }
 }

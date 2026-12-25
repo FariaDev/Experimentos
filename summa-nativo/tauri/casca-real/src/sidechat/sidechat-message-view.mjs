@@ -5,7 +5,8 @@ import {thinkingMarkMarkup} from '../thinking-mark.mjs';
 import {copiedMark,flashMark} from '../icon-motion.mjs';
 import {insertMainDraft} from '../chat/chat.mjs';
 import {bendList} from '../chat/chat-assets.mjs';
-import {markup,decorateCode,hydrateMathIn} from '../markdown.mjs';
+import {markup,markupCached,decorateCode,hydrateMathIn} from '../markdown.mjs';
+import {paintMessageBody} from '../chat/chat-stream-view.mjs';
 import {build,htmlNode,applyIcons,renderChildren} from '../view-host.mjs';
 import talkCore from '../generated/talkview.core.js';
 import {t as uiT,text as uiText} from '../ui-text.mjs';
@@ -187,11 +188,13 @@ function paintNotebookChips(body,notebooks){
 }
 export function paintSidechatBody(body,text,live){
  if(!body)return;
- body.innerHTML=markup(String(text||''));
+ /* No vivo, só o último trecho é redesenhado. */
+ if(live){paintMessageBody(body,String(text||''),[],true,part=>markup(part));return;}
+ body.innerHTML=markupCached(String(text||''));
  decorateCode(body);
  /* Mensagem montada antes do import do KaTeX chega: hidrata no subtree (#desempenho). */
  hydrateMathIn(body);
- if(!live)hydrateSidechatAssets(body);
+ hydrateSidechatAssets(body);
 }
 /* Figuras geradas (mesmo caminho do chat principal): `readImage` → `assetKids`
    do núcleo; sem a imagem, o fallback de texto do núcleo. */

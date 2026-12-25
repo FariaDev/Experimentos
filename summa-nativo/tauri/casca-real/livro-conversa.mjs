@@ -74,6 +74,8 @@ export function criarConversasLivro(deps) {
   const correntes = new Map();
   /** @type {Map<string, {cancelado: boolean, conversa: any}>} */
   const enviando = new Map();
+  /** Sessões das conversas já soltas: um quadro atrasado delas continua sendo de um livro. @type {Set<string>} */
+  const sessoesSoltas = new Set();
   let versao = 0;
 
   /** Só frase do catálogo chega à tela; o texto cru fica no desk.log. @param {unknown} erro @param {string} [reserva] */
@@ -170,12 +172,32 @@ export function criarConversasLivro(deps) {
     return vez;
   }
 
+  /**
+   * A conversa trocada por outra sai da lista quando não tem mais nada a
+   * receber. Ocupada ou incerta, fica: o fim do turno ainda é gravado nela.
+   * @param {any} conversa
+   */
+  async function soltarTrocada(conversa) {
+    const trocada = () => correntes.get(conversa.livro) !== conversa && enviando.get(conversa.livro)?.conversa !== conversa;
+    if (!trocada()) return;
+    const {ocupado, incerto} = await proximoEstado(conversa);
+    const lugar = abertas.indexOf(conversa);
+    if (ocupado || incerto || lugar < 0 || !trocada()) return;
+    if (conversa.sessao) sessoesSoltas.add(conversa.sessao);
+    abertas.splice(lugar, 1);
+  }
+
   /** @param {any} conversa */
   function avisar(conversa) {
     if (correntes.get(conversa.livro) !== conversa) return;
     void proximoEstado(conversa).then((novo) => {
       if (correntes.get(conversa.livro) === conversa) deps.emitir(conversa.livro, novo);
     }).catch((erro) => deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: ${erro?.message || erro}`)));
+  }
+
+  /** @param {any} conversa */
+  function soltarSemFalhar(conversa) {
+    void soltarTrocada(conversa).catch((erro) => deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: soltar: ${erro?.message || erro}`)));
   }
 
   /** @param {any} conversa @param {any} evento */
@@ -197,6 +219,7 @@ export function criarConversasLivro(deps) {
     if (tipo === 'desk_error' || tipo === 'turn_mark') conversa.erro = frase(evento.message);
     else if (tipo === 'agent_settled' && evento.isError === true && !conversa.erro) conversa.erro = `${MARCA}livros.tutor.semResposta`;
     if (['message_end', 'desk_error', 'turn_mark', 'agent_settled'].includes(tipo)) avisar(conversa);
+    if (tipo === 'agent_settled') soltarSemFalhar(conversa);
   }
 
   /** @param {string} livro @param {any} registro @param {any[]} antigas */
@@ -211,7 +234,7 @@ export function criarConversasLivro(deps) {
     const chegou = correntes.get(livro);
     if (chegou?.registro === registro.id) return chegou;
     /** @type {any} */
-    const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
+    const conversa = {livro, id, registro: registro.id, sessao: String(recuperado.nativeSessionId || ''), antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
       falhou: false, inicio: 0, pediuParar: false, parou: null, paradas: new Map()};
     conversa.lateral = criarLateral(/** @type {any} */ ({
       ...deps.lateral,
@@ -231,6 +254,7 @@ export function criarConversasLivro(deps) {
     }));
     abertas.push(conversa);
     correntes.set(livro, conversa);
+    if (chegou) soltarSemFalhar(chegou);
     return conversa;
   }
 
@@ -365,7 +389,14 @@ export function criarConversasLivro(deps) {
     },
 
     /** @param {any} quadro @returns {boolean} o quadro é de um livro */
-    rotaSse: (quadro) => abertas.some((conversa) => conversa.lateral.rotaSseQuadro(quadro)),
+    rotaSse: (quadro) => {
+      const sessao = String(quadro?.data?.sessionID || '');
+      const dona = abertas.find((conversa) => conversa.lateral.rotaSseQuadro(quadro));
+      if (dona && sessao) dona.sessao = sessao;
+      return !!dona || sessoesSoltas.has(sessao);
+    },
+    /** Quantas conversas ainda escutam o servidor nesta janela. */
+    abertas: () => abertas.length,
     fecharSse: () => { for (const conversa of abertas) conversa.lateral.fecharSse(); },
     limitePergunta: LIMITE_PERGUNTA,
   };

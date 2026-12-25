@@ -53,6 +53,8 @@ function api(){return bridgeOverride||window.desk;}
    fila do composer principal. */
 const state={id:'',engine:'',model:'',runId:'',scope:null,messages:[],cards:[],draft:'',busy:false,sending:false,sendGen:0,uncertain:false,stopping:false,context:null,requests:new Map(),visible:false,gen:0,opening:null,unavailable:false};
 let root=null,promptEl=null,msgsEl=null,activityEl=null,sendEl=null,stopEl=null,ctxPop=null,morePop=null;
+/* O cartão montado de cada fala: a lista só monta o que é novo ou mudou. */
+let messageCards=new WeakMap(),introEl=null;
 let paintTimer=0,liveText='',liveEl=null,sideScroll=null,attach=null;
 /* O aviso do limite do grátis no LATERAL (#144), com a troca de modelo da
    própria sessão lateral: o componente é o mesmo do tutor. */
@@ -691,6 +693,7 @@ function relabelSidechat(){
 }
 function repaintForLanguage(){
  relabelSidechat();
+ messageCards=new WeakMap();
  renderAll();
  freeLimit.repaint();
  if(ctxPop&&!ctxPop.hidden)paintContextPop();
@@ -730,14 +733,34 @@ function introText(){
  /* Sem assunto, o nome é "Sessão de 14/12": a frase não o repete. */
  return session&&!/^(Sessão|Session)\b/.test(session)?uiT('sidechat.intro',{session}):uiT('sidechat.introPlain');
 }
+function introNode(){
+ const text=introText();
+ introEl??=h('p',{class:'sidechat-intro'});
+ if(introEl.textContent!==text)introEl.textContent=text;
+ return introEl;
+}
+function messageCard(message){
+ const label=engineLabel(),known=messageCards.get(message);
+ if(known&&known.label===label&&known.text===message.text&&known.card.parentNode===msgsEl)return known.card;
+ const card=tagMessageIndex(sidechatMessageCard(message,label),message.messageIndex);
+ messageCards.set(message,{card,label,text:message.text});
+ return card;
+}
+/* Deixa em `parent` só `nodes`, nesta ordem, sem tirar do lugar quem já está certo. */
+function placeNodes(parent,nodes){
+ const wanted=new Set(nodes);
+ for(const child of [...parent.childNodes])if(!wanted.has(child))child.remove();
+ let at=parent.firstChild;
+ for(const node of nodes){
+  if(node===at)at=at.nextSibling;
+  else parent.insertBefore(node,at);
+ }
+}
 function renderMessages(){
  if(!msgsEl)return;const follow=sideScroll?.isFollowing()??true,frag=(msgsEl.ownerDocument||document).createDocumentFragment();
- frag.append(h('p',{class:'sidechat-intro',text:introText()}));
- for(const message of state.messages)frag.append(tagMessageIndex(sidechatMessageCard(message,engineLabel()),message.messageIndex));
  renderSideCards(frag,state,sideCardApi(state,api));
  if(state.uncertain)frag.append(h('p',{class:'sidechat-warn',text:uiT('sidechat.warn')}));
- msgsEl.replaceChildren(frag);
- for(const card of state.requests.values())if(!card.isConnected)msgsEl.append(card);
+ placeNodes(msgsEl,[introNode(),...state.messages.map(messageCard),...frag.childNodes,...state.requests.values()]);
  sideScroll?.scrollBottom(follow);
 }
 

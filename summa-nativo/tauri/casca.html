@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dxaq7YN6stMOVBmyXszvYcHUKJgY1uwg6IT/pS8LgQU=' 'wasm-unsafe-eval' 'sha256-dxaq7YN6stMOVBmyXszvYcHUKJgY1uwg6IT/pS8LgQU=' 'sha256-dxaq7YN6stMOVBmyXszvYcHUKJgY1uwg6IT/pS8LgQU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NB2LW+Fi4aqAMyXJBo5Yns3KvzC1n4WIePUFS2H2Uoc=' 'wasm-unsafe-eval' 'sha256-NB2LW+Fi4aqAMyXJBo5Yns3KvzC1n4WIePUFS2H2Uoc=' 'sha256-NB2LW+Fi4aqAMyXJBo5Yns3KvzC1n4WIePUFS2H2Uoc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -29973,6 +29973,8 @@ function criarConversasLivro(deps) {
   const correntes = new Map();
   /** @type {Map<string, {cancelado: boolean, conversa: any}>} */
   const enviando = new Map();
+  /** Sessões das conversas já soltas: um quadro atrasado delas continua sendo de um livro. @type {Set<string>} */
+  const sessoesSoltas = new Set();
   let versao = 0;
 
   /** Só frase do catálogo chega à tela; o texto cru fica no desk.log. @param {unknown} erro @param {string} [reserva] */
@@ -30069,12 +30071,32 @@ function criarConversasLivro(deps) {
     return vez;
   }
 
+  /**
+   * A conversa trocada por outra sai da lista quando não tem mais nada a
+   * receber. Ocupada ou incerta, fica: o fim do turno ainda é gravado nela.
+   * @param {any} conversa
+   */
+  async function soltarTrocada(conversa) {
+    const trocada = () => correntes.get(conversa.livro) !== conversa && enviando.get(conversa.livro)?.conversa !== conversa;
+    if (!trocada()) return;
+    const {ocupado, incerto} = await proximoEstado(conversa);
+    const lugar = abertas.indexOf(conversa);
+    if (ocupado || incerto || lugar < 0 || !trocada()) return;
+    if (conversa.sessao) sessoesSoltas.add(conversa.sessao);
+    abertas.splice(lugar, 1);
+  }
+
   /** @param {any} conversa */
   function avisar(conversa) {
     if (correntes.get(conversa.livro) !== conversa) return;
     void proximoEstado(conversa).then((novo) => {
       if (correntes.get(conversa.livro) === conversa) deps.emitir(conversa.livro, novo);
     }).catch((erro) => deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: ${erro?.message || erro}`)));
+  }
+
+  /** @param {any} conversa */
+  function soltarSemFalhar(conversa) {
+    void soltarTrocada(conversa).catch((erro) => deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: soltar: ${erro?.message || erro}`)));
   }
 
   /** @param {any} conversa @param {any} evento */
@@ -30096,6 +30118,7 @@ function criarConversasLivro(deps) {
     if (tipo === 'desk_error' || tipo === 'turn_mark') conversa.erro = frase(evento.message);
     else if (tipo === 'agent_settled' && evento.isError === true && !conversa.erro) conversa.erro = `${MARCA}livros.tutor.semResposta`;
     if (['message_end', 'desk_error', 'turn_mark', 'agent_settled'].includes(tipo)) avisar(conversa);
+    if (tipo === 'agent_settled') soltarSemFalhar(conversa);
   }
 
   /** @param {string} livro @param {any} registro @param {any[]} antigas */
@@ -30110,7 +30133,7 @@ function criarConversasLivro(deps) {
     const chegou = correntes.get(livro);
     if (chegou?.registro === registro.id) return chegou;
     /** @type {any} */
-    const conversa = {livro, id, registro: registro.id, antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
+    const conversa = {livro, id, registro: registro.id, sessao: String(recuperado.nativeSessionId || ''), antigas, erro: '', parcial: '', fila: Promise.resolve(), ultimo: null,
       falhou: false, inicio: 0, pediuParar: false, parou: null, paradas: new Map()};
     conversa.lateral = criarLateral(/** @type {any} */ ({
       ...deps.lateral,
@@ -30130,6 +30153,7 @@ function criarConversasLivro(deps) {
     }));
     abertas.push(conversa);
     correntes.set(livro, conversa);
+    if (chegou) soltarSemFalhar(chegou);
     return conversa;
   }
 
@@ -30264,7 +30288,14 @@ function criarConversasLivro(deps) {
     },
 
     /** @param {any} quadro @returns {boolean} o quadro é de um livro */
-    rotaSse: (quadro) => abertas.some((conversa) => conversa.lateral.rotaSseQuadro(quadro)),
+    rotaSse: (quadro) => {
+      const sessao = String(quadro?.data?.sessionID || '');
+      const dona = abertas.find((conversa) => conversa.lateral.rotaSseQuadro(quadro));
+      if (dona && sessao) dona.sessao = sessao;
+      return !!dona || sessoesSoltas.has(sessao);
+    },
+    /** Quantas conversas ainda escutam o servidor nesta janela. */
+    abertas: () => abertas.length,
     fecharSse: () => { for (const conversa of abertas) conversa.lateral.fecharSse(); },
     limitePergunta: LIMITE_PERGUNTA,
   };

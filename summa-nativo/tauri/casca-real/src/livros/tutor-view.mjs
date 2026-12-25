@@ -4,7 +4,8 @@ import {t,text,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {S, save} from '../state.mjs';
 import {growField} from '../field-grow.mjs';
 import {montarEscolhaDoLivro} from './tutor-escolha.mjs';
-import {markup,markupLive,hydrateMathIn,decorateCode} from '../markdown.mjs';
+import {markupCached,markupLive,hydrateMathIn,decorateCode} from '../markdown.mjs';
+import {paintMessageBody} from '../chat/chat-stream-view.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
 import {installCodeCopy} from '../chat/chat-assets.mjs';
 import {formatDuration} from '../worklog/worklog.mjs';
@@ -61,7 +62,7 @@ function historico(chat,mensagens){
   }
   const fala=no('div','livros-tutor-fala livros-tutor-'+m.role);
   if(m.role==='assistant'){
-   fala.innerHTML=markup(m.text,false);decorateCode(fala);
+   fala.innerHTML=markupCached(m.text,false);decorateCode(fala);
    if(m.text)nos.push(fala);
    if(m.parada!=null)nos.push(no('p','livros-tutor-parada',t('work.head.stopped',{duration:formatDuration(m.parada)})));
    continue;
@@ -99,7 +100,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  const parar=botao(t('livros.tutor.parar'),'square','livros-tutor-parar'),mensagemErro=()=>mostrarErro(t('livros.tutor.erro'));
  /** @type {Contexto|null} */
  let ponto=null;
- let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,leuAte=1,dados,versao=0,historicoVisto=null;
+ let ocupado=false,incerto=false,enviando=false,parando=false,renovando=false,escolhendo=false,leuAte=1,dados,versao=0,historicoVisto=null,pintura=0;
  /** O que saiu do campo no último envio: se a resposta falhar, volta para ele. */
  let ultimoEnvio=null;
  const viva=no('div','livros-tutor-fala livros-tutor-assistant');
@@ -123,7 +124,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  recolher.onclick=()=>{alternarColuna();campo.focus();};
  expandir.onclick=()=>{alternarColuna();campo.focus();};
  mostrarConversa(true);
- signal.addEventListener('abort',()=>{tutor.remove();coluna.classList.remove('livros-conversa');},{once:true});
+ signal.addEventListener('abort',()=>{clearTimeout(pintura);tutor.remove();coluna.classList.remove('livros-conversa');},{once:true});
  chat.append(mensagens);
  const exercicio=montarExercicio({id,titulo,painel:chat,signal,review:items=>{
   void import('../review.mjs').then(({applyReviewItems})=>applyReviewItems(items));
@@ -163,15 +164,25 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  function mostrarParcial(texto){
   if(!texto){viva.remove();return;}
   const noFim=chat.scrollHeight-chat.scrollTop-chat.clientHeight<40;
-  viva.innerHTML=markupLive(texto,false);decorateCode(viva);
+  /* Só o último trecho é redesenhado; figura do disco segue como código, sem imagem. */
+  paintMessageBody(viva,texto,[],true,trecho=>markupLive(trecho,false));
   if(!viva.isConnected)mensagens.append(viva);
-  hydrateMathIn(viva);
   if(noFim)chat.scrollTop=chat.scrollHeight;
+ }
+ /* Os pedaços que chegam juntos viram um desenho só, no passo da conversa principal. */
+ function agendarParcial(){
+  if(pintura)return;
+  pintura=/** @type {any} */ (setTimeout(()=>{pintura=0;mostrarParcial(dados.parcial);},80));
  }
  function mostrar(state){
   if(signal.aborted||(state.versao||0)<versao)return;
   versao=state.versao||0;
-  if(state.mensagens===historicoVisto&&state.parcial){dados=state;ocupado=true;mostrarParcial(state.parcial);atualizar();return;}
+  if(state.mensagens===historicoVisto&&state.parcial){
+   const comecou=!ocupado;
+   dados=state;ocupado=true;agendarParcial();if(comecou)atualizar();
+   return;
+  }
+  clearTimeout(pintura);pintura=0;
   historicoVisto=state.mensagens;
   dados=state;ocupado=state.ocupado;incerto=state.incerto;motor.textContent=state.engine==='claude'?'Claude':state.engine==='opencode'?'OpenCode':'';
   historico(mensagens,state.mensagens);mostrarParcial(state.parcial);chat.scrollTop=chat.scrollHeight;mostrarErro(state.erro||'');
@@ -211,7 +222,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!pop.hidden){e.preventDefault();popAberto(false);chip.focus();}
  },{signal});
- window.addEventListener(LANGUAGE_EVENT,()=>{atualizar();if(dados)historico(mensagens,dados.mensagens);if(ponto&&!pop.hidden)pop.replaceChildren(...painelDoChip(titulo,ponto));},{signal});
+ window.addEventListener(LANGUAGE_EVENT,()=>{atualizar();viva.replaceChildren();if(dados)historico(mensagens,dados.mensagens);if(ponto&&!pop.hidden)pop.replaceChildren(...painelDoChip(titulo,ponto));},{signal});
  /* O catálogo chega com a conexão do tutor principal; quando ele atualiza, o
     seletor do livro repinta sem esperar um evento do livro. */
  window.addEventListener('desk-tutor-link',()=>{if(!signal.aborted)pintarEscolha();},{signal});

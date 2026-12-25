@@ -534,6 +534,27 @@ export function instalarDomRenderer() {
   return doc;
 }
 
+/**
+ * O DOM falso não lê HTML. Com isto, um `innerHTML` só de parágrafos sem marca
+ * dentro vira nós `<p>`, o que basta para seguir o texto de uma resposta.
+ */
+export function lerParagrafosDoHtml() {
+  const {set: gravar, get: ler} = /** @type {any} */ (Object.getOwnPropertyDescriptor(NoFalso.prototype, 'innerHTML'));
+  Object.defineProperty(NoFalso.prototype, 'innerHTML', {
+    configurable: true,
+    get: ler,
+    set(html) {
+      gravar.call(this, html);
+      if (!/^(<p>[^<]*<\/p>\s*)+$/.test(html)) return;
+      for (const [, texto] of String(html).matchAll(/<p>([^<]*)<\/p>/g)) {
+        const p = globalThis.document.createElement('p');
+        p.textContent = texto;
+        this.append(p);
+      }
+    },
+  });
+}
+
 /** Instala `window.desk` fake com os métodos dados e reserva promissora para o resto. */
 export function instalarDeskFake(metodos = {}) {
   const base = {

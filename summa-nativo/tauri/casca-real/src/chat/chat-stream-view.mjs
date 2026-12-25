@@ -46,12 +46,16 @@ function nodesOf(html){
  return nodes;
 }
 
-function fullPaint(body,text,images,live=false){
+/* O vivo da conversa principal; Livros e chat lateral passam o deles, com a
+   mesma decisão de figura e de fórmula aberta que já tinham. */
+const mainLiveHtml=text=>markupLive(text,true);
+
+function fullPaint(body,text,images,live=false,liveHtml=mainLiveHtml){
  body._streamPaint=null;
  const markupStarted=performance.now();
  /* No stream vivo a fórmula aberta vira linha quieta (D3); no desenho final
     o texto aparece como está, sem perder nada. */
- const html=live?markupLive(text,true):markupCached(text,true,images);
+ const html=live?liveHtml(text):markupCached(text,true,images);
  stats.markupMs+=performance.now()-markupStarted;
  const tree=talkCore.messageBody(htmlNode(html),bendList(images||[]));
  renderChildren(body,tree.kids);
@@ -71,10 +75,11 @@ function fullPaint(body,text,images,live=false){
  * @param {string} text Markdown já passado pelo `displayUserText`
  * @param {string[]} [images] imagens da mensagem (só no desenho completo)
  * @param {boolean} [live]
+ * @param {(text: string) => string} [liveHtml] HTML sanitizado de um trecho vivo
  * @returns {void}
  * @example paintMessageBody(body, 'texto **novo**', [], true)
  */
-export function paintMessageBody(body,text,images=[],live=false){
+export function paintMessageBody(body,text,images=[],live=false,liveHtml=mainLiveHtml){
  stats.paints+=1;
  const value=String(text??'');
  /* `__mesaStreamFull` é o freio da sonda de desempenho: mede o caminho antigo
@@ -89,7 +94,7 @@ export function paintMessageBody(body,text,images=[],live=false){
     Assim o meio de uma fórmula aberta reaproveita os blocos de antes dela em
     vez de redesenhar a resposta inteira a cada repintura. */
  const reuseFallback=!split.reusable&&!!state&&split.reason!=='reference-definition'&&state.stableEnd>0&&state.stableEnd<=value.length&&state.stableNodes.every(node=>node.parentNode===body);
- if(!split.reusable&&!reuseFallback){stats.fallbacks[split.reason]=(stats.fallbacks[split.reason]||0)+1;fullPaint(body,value,images,true);return;}
+ if(!split.reusable&&!reuseFallback){stats.fallbacks[split.reason]=(stats.fallbacks[split.reason]||0)+1;fullPaint(body,value,images,true,liveHtml);return;}
  if(reuseFallback){stats.fallbacks[split.reason]=(stats.fallbacks[split.reason]||0)+1;stats.reusableFallbacks+=1;}
  const stableEnd=reuseFallback?state.stableEnd:split.stableEnd;
  const canExtend=!reuseFallback&&!!state&&state.stableEnd>0&&stableEnd>=state.stableEnd&&split.safeEnds.includes(state.stableEnd)&&state.stableNodes.every(node=>node.parentNode===body);
@@ -98,7 +103,7 @@ export function paintMessageBody(body,text,images=[],live=false){
   stableNodes=state.stableNodes;stableText=state.stableText;
  }else if(canExtend){
   const chunkStarted=performance.now();
-  const chunkHtml=markupLive(value.slice(state.stableEnd,stableEnd),true);
+  const chunkHtml=liveHtml(value.slice(state.stableEnd,stableEnd));
   stats.markupMs+=performance.now()-chunkStarted;
   chunkNodes=nodesOf(chunkHtml);
   stableNodes=state.stableNodes.concat(chunkNodes);
@@ -107,7 +112,7 @@ export function paintMessageBody(body,text,images=[],live=false){
   stats.stableRenders+=1;stats.stableExtensions+=1;
  }else{
   const stableStarted=performance.now();
-  const stableHtml=markupLive(value.slice(0,stableEnd),true);
+  const stableHtml=liveHtml(value.slice(0,stableEnd));
   stats.markupMs+=performance.now()-stableStarted;
   stableNodes=nodesOf(stableHtml);
   stableText=value.slice(0,stableEnd);
@@ -115,7 +120,7 @@ export function paintMessageBody(body,text,images=[],live=false){
   stats.stableRenders+=1;stats.stableRebuilds+=1;
  }
  const tailStarted=performance.now();
- const tailHtml=markupLive(value.slice(stableEnd),true);
+ const tailHtml=liveHtml(value.slice(stableEnd));
  stats.markupMs+=performance.now()-tailStarted;
  const tailNodes=nodesOf(tailHtml);
  const tailBlocks=topBlocks(tailNodes);
