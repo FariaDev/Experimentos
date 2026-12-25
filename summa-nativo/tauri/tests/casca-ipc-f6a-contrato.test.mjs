@@ -1,6 +1,7 @@
-// F6a (A2): contrato curado da promoção Livre — o host gera o token/plano,
-// o shim só fala token nas operações posteriores, o picker manda `campo:
-// "promocao"` e os materiais do preparo não levam caminho livre do renderer.
+// F6a (A2): contrato curado da promoção Livre no host: só token depois do
+// preparo, e preparo com estado e concessões.
+// O que o shim manda é provado pelos gestos da mesa em
+// `casca-contrato-shim-ipc.test.mjs`; aqui fica o que só se lê no Rust.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -8,105 +9,10 @@ import {test} from 'node:test';
 const RAIZ = new URL('..', import.meta.url);
 const ler = (relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8').replace(/\r\n/g, '\n');
 
-/** Bloco do objeto de argumentos de um `invoke('comando', { ... })`. */
-function blocoInvoke(fonte, comando) {
-  const marca = `invoke('${comando}', {`;
-  const inicio = fonte.indexOf(marca);
-  assert.ok(inicio >= 0, `fonte sem invoke de ${comando}`);
-  const fim = fonte.indexOf('})', inicio);
-  assert.ok(fim > inicio, `bloco de ${comando} sem fechamento`);
-  return fonte.slice(inicio, fim + 2);
-}
-
-for (const arquivo of ['casca-real/shim-boot.mjs', 'casca.html']) {
-  test(`F6a contrato: ${arquivo} fala token/plano do host e picker campo promocao`, () => {
-    const fonte = ler(arquivo);
-    assert.ok(
-      fonte.includes("invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?', campo: 'promocao'})"),
-      `${arquivo}: escolherPastaPromocao deve mandar campo \"promocao\"`,
-    );
-    const preparar = blocoInvoke(fonte, 'casca_livre_promover_preparar');
-    for (const chave of ['sessaoId', 'parentDir', 'nomePastaBase', 'materiais']) {
-      assert.match(preparar, new RegExp(`\\b${chave}\\b`), `${arquivo}: preparar sem ${chave}\n${preparar}`);
-    }
-    for (const proibida of ['dirCasca', 'token', 'plano', 'staging']) {
-      assert.ok(
-        !new RegExp(`\\b${proibida}\\b`).test(preparar),
-        `${arquivo}: preparar ainda manda ${proibida}\n${preparar}`,
-      );
-    }
-    for (const comando of [
-      'casca_livre_promover_plano',
-      'casca_livre_promover_commit',
-      'casca_livre_promover_desfazer',
-      'casca_livre_promover_conferir',
-      'casca_livre_promover_devolver',
-      'casca_livre_promover_esquecer',
-    ]) {
-      const bloco = blocoInvoke(fonte, comando);
-      assert.match(bloco, /\{token\}/, `${arquivo}: ${comando} deve mandar só {token}\n${bloco}`);
-      for (const proibida of ['plano', 'parentDir', 'stagingPath', 'folderPath', 'dirCasca', 'sessaoId']) {
-        assert.ok(
-          !new RegExp(`\\b${proibida}\\b`).test(bloco),
-          `${arquivo}: ${comando} ainda manda ${proibida}\n${bloco}`,
-        );
-      }
-    }
-    assert.ok(
-      fonte.includes("lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),"),
-      `${arquivo}: lerAlvoPromocao (backlog 8 BAIXOS) segue com caminho`,
-    );
-    assert.ok(
-      !fonte.includes('tokenPromocao'),
-      `${arquivo}: tokenPromocao do renderer não existe mais`,
-    );
-  });
-}
-
-test('F6a contrato: livre-materiais.mjs usa plano.token e materiais sem path', () => {
-  const fonte = ler('casca-real/livre-materiais.mjs');
-  assert.ok(!fonte.includes('tokenPromocao'), 'livre-materiais não gera token');
-  assert.ok(fonte.includes('const token = String(plano.token);'), 'token vem do plano do host');
-  const inicio = fonte.indexOf('materiais: registro.materials.map(');
-  assert.ok(inicio >= 0, 'bloco de materiais do preparo presente');
-  const fim = fonte.indexOf('})),', inicio);
-  assert.ok(fim > inicio, 'fechamento do map de materiais');
-  const bloco = fonte.slice(inicio, fim);
-  for (const chave of ['name', 'bytes', 'sha256']) {
-    assert.ok(bloco.includes(chave), `material do preparo sem ${chave}:\n${bloco}`);
-  }
-  assert.ok(!bloco.includes('path'), `material do preparo ainda leva caminho livre:\n${bloco}`);
-  const preparar = fonte.slice(fonte.indexOf('await deps.prepararPromocao({'), fonte.indexOf('});', fonte.indexOf('await deps.prepararPromocao({')));
-  for (const proibida of ['token', 'dirCasca', 'plano']) {
-    assert.ok(!new RegExp(`\\b${proibida}\\b`).test(preparar), `prepararPromocao ainda manda ${proibida}:\n${preparar}`);
-  }
-});
-
-test('F6a contrato: store passa token ao host e esquece o plano ao limpar promotion', () => {
-  const fonte = ler('casca-real/livre-promocao-store.mjs');
-  for (const chamada of [
-    'deps.conferirPlanoPromocao(plano.token)',
-    'deps.commitPromocao(aberto.token)',
-    'deps.commitPromocao(plano.token)',
-    'deps.desfazerPromocaoDisco(plano.token)',
-    'deps.devolverPalcoPromocao(plano.token)',
-  ]) {
-    assert.ok(fonte.includes(chamada), `store sem ${chamada}`);
-  }
-  for (const antiga of [
-    'conferirPlanoPromocao(plano)',
-    'commitPromocao(plano)',
-    'commitPromocao(aberto)',
-    'desfazerPromocaoDisco(plano)',
-    'devolverPalcoPromocao(plano)',
-  ]) {
-    assert.ok(!fonte.includes(antiga), `store ainda passa plano: ${antiga}`);
-  }
-  assert.equal(
-    (fonte.match(/esquecerPlanoPromocao\?\.\(plano\.token\)/g) || []).length,
-    4,
-    'esquecer chamado nos quatro pontos que limpam promotion (colisão, retomar, desfazer, sem diário)',
-  );
+/* Nenhum gesto chega a `lerPlanoPromocao` (a promoção e a recuperação não o
+   usam), então a forma do `invoke` dele só se confere lendo. */
+test('F6a contrato: casca_livre_promover_plano leva só o token', () => {
+  assert.ok(ler('casca-real/shim-boot.mjs').includes("invoke('casca_livre_promover_plano', {token}),"));
 });
 
 test('F6a contrato: Rust aceita só token nas operações e prepara com estado/concessões', () => {

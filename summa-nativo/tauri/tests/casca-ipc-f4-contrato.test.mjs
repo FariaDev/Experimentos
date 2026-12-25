@@ -1,24 +1,14 @@
-// F4 (A4+M1+A5 + guarda de casca_copia_config_gravar): contrato curado do
-// shim e do host. Exportar não manda runtime/materiaisDir/estudoDir/cursoNome
-// (o host deriva do curso_id); importar/preparar não mandam runtime; os
-// pickers nativos entregam ao host os campos backup e pacote; a config do
-// backup continua passando só runtime+texto e o Rust valida o destination.
+// F4 (A4+M1+A5 + guarda de casca_copia_config_gravar): assinaturas curadas e
+// guardas dos comandos de pacote e cópia no host.
+// O que o shim manda é provado pelos gestos da mesa em
+// 
+// `casca-contrato-shim-ipc.test.mjs` e `casca-adocao-pacote-fiel.test.mjs`; aqui fica o que só se lê no Rust.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 const RAIZ = new URL('..', import.meta.url);
 const ler = (relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8').replace(/\r\n/g, '\n');
-
-/** Bloco do objeto de argumentos de um `invoke('comando', { ... })`. */
-function blocoInvoke(fonte, comando) {
-  const marca = `invoke('${comando}', {`;
-  const inicio = fonte.indexOf(marca);
-  assert.ok(inicio >= 0, `fonte sem invoke de ${comando}`);
-  const fim = fonte.indexOf('})', inicio);
-  assert.ok(fim > inicio, `bloco de ${comando} sem fechamento`);
-  return fonte.slice(inicio, fim + 2);
-}
 
 function assinaturaRust(fonte, comando) {
   const marca = `pub fn ${comando}(`;
@@ -28,73 +18,6 @@ function assinaturaRust(fonte, comando) {
   assert.ok(fim > inicio, `Rust sem assinatura de ${comando}`);
   return fonte.slice(inicio, fim);
 }
-
-const ESPERADOS_SHIM = [
-  ['casca_pacote_exportar', ['cursoId', 'incluirConversas', 'nomeArquivo', 'pastaDestino'], ['runtime', 'materiaisDir', 'estudoDir', 'cursoNome']],
-  ['casca_pacote_preparar', ['arquivo', 'nome', 'pastaDestino'], ['runtime']],
-  ['casca_pacote_importar', ['arquivo', 'nome', 'pastaDestino'], ['runtime']],
-];
-
-for (const arquivo of ['casca-real/backup-metodos-shim.mjs', 'casca.html']) {
-  test(`F4 contrato: ${arquivo} manda só os campos curados de pacote`, () => {
-    const fonte = ler(arquivo);
-    for (const [comando, chaves, proibidas] of ESPERADOS_SHIM) {
-      const blocos = [];
-      let pos = 0;
-      for (;;) {
-        const resto = fonte.slice(pos);
-        const inicio = resto.indexOf(`invoke('${comando}', {`);
-        if (inicio < 0) break;
-        const inicioAbs = pos + inicio;
-        const fim = fonte.indexOf('})', inicioAbs);
-        assert.ok(fim > inicioAbs, `${arquivo}: bloco de ${comando} sem fechamento`);
-        blocos.push(fonte.slice(inicioAbs, fim + 2));
-        pos = fim + 2;
-      }
-      assert.ok(blocos.length > 0, `${arquivo}: fonte sem invoke de ${comando}`);
-      for (const bloco of blocos) {
-        for (const chave of chaves) {
-          assert.ok(bloco.includes(`${chave}:`), `${arquivo}: ${comando} sem ${chave}\n${bloco}`);
-        }
-        for (const chave of proibidas) {
-          assert.ok(!bloco.includes(`${chave}:`) && !bloco.includes(`${chave},`),
-            `${arquivo}: ${comando} ainda manda ${chave}\n${bloco}`);
-        }
-      }
-    }
-  });
-}
-
-for (const arquivo of ['casca-real/backup-shim.mjs', 'casca.html']) {
-  test(`F4 contrato: ${arquivo} mantém casca_copia_config_gravar em runtime+texto`, () => {
-    const bloco = blocoInvoke(ler(arquivo), 'casca_copia_config_gravar');
-    assert.ok(bloco.includes('runtime') && bloco.includes('texto'), `${arquivo}: ${bloco}`);
-    assert.ok(!bloco.includes('destination'), `${arquivo}: destination vai só dentro do texto JSON: ${bloco}`);
-  });
-}
-
-for (const arquivo of ['casca-real/shim-boot.mjs', 'casca.html']) {
-  test(`F4 contrato: ${arquivo} entrega os pickers de backup e pacote com campo`, () => {
-    const fonte = ler(arquivo);
-    const pasta = fonte.indexOf("tipo: 'pasta-criar'");
-    assert.ok(pasta >= 0, `${arquivo}: sem picker pasta-criar`);
-    const linhaPasta = fonte.slice(pasta, fonte.indexOf('\n', pasta));
-    assert.ok(linhaPasta.includes("campo: 'backup'"), `${arquivo}: picker de backup sem campo backup: ${linhaPasta}`);
-    const pacote = fonte.indexOf("tipo: 'mesa-materia'");
-    assert.ok(pacote >= 0, `${arquivo}: sem picker mesa-materia`);
-    const linhaPacote = fonte.slice(pacote, fonte.indexOf('\n', pacote));
-    assert.ok(linhaPacote.includes("campo: 'pacote'"), `${arquivo}: picker de pacote sem campo pacote: ${linhaPacote}`);
-  });
-}
-
-test('F4 contrato: backup-metodos-shim não deriva mais estudoDir no JS', () => {
-  const fonte = ler('casca-real/backup-metodos-shim.mjs');
-  assert.ok(!fonte.includes('pastaEstudoDoCurso'));
-  assert.ok(!fonte.includes('materiaisDir'));
-  assert.ok(!fonte.includes('cursoNome'));
-  const backup = ler('casca-real/backup-shim.mjs');
-  assert.ok(!backup.includes('pastaEstudoDoCurso'));
-});
 
 test('F4 contrato Rust: comandos com guarda, assinaturas curadas e EstadoPacote gerenciado', () => {
   const pacote = ler('src-tauri/src/pacote.rs');
