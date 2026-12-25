@@ -182,7 +182,8 @@ const mensagensNumeradas = (/** @type {number} */ total) => Array.from({length: 
 }));
 
 const rotasDaSessao = (/** @type {string} */ id) => chamadasMensagem
-  .filter((chamada) => chamada.sessaoId === id)
+  /* A leitura do medidor de contexto (`limit=50`) não é histórico. */
+  .filter((chamada) => chamada.sessaoId === id && !chamada.rota.includes('limit=50'))
   .map((chamada) => chamada.rota);
 
 test('connect lê 250 mensagens em 3 páginas seguindo cursor.next com order=asc na primeira', async () => {

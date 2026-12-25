@@ -591,7 +591,7 @@ test('lerHistoricoVisivelTutor lê todas as páginas pelo cursor como allMessage
   try {
     const antes = chamadasTutor.length;
     const carga = await desk.connect('paginacao-principal');
-    const pedidos = chamadasTutor.slice(antes).filter((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`);
+    const pedidos = chamadasTutor.slice(antes).filter((c) => c.metodo === 'GET' && !c.rota.includes('limit=50') && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`);
     assert.equal(pedidos.length, 2, 'duas páginas: segue cursor.next até acabar (opencode-history.cjs:158-165)');
     const primeira = partesDaRota(pedidos[0].rota).consulta;
     const segunda = partesDaRota(pedidos[1].rota).consulta;

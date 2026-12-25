@@ -1701,9 +1701,8 @@ export function criarLateral(deps) {
     },
     sidechatCardDraft: async (input = {}) => {
       const entrada = await resolverEntrada(input);
-      const card = await comCartao(entrada, (m) => m.cardDraft({id: input.cardId, draft: input.draft}));
-      notificarCartao(entrada, 'update', card);
-      return card;
+      /* Sem aviso: o rascunho é o que já está na tela, e redesenhá-la no meio da digitação a apagava. */
+      return comCartao(entrada, (m) => m.cardDraft({id: input.cardId, draft: input.draft}));
     },
     sidechatCardDismiss: async (input = {}) => {
       const entrada = await resolverEntrada(input);
@@ -1887,6 +1886,12 @@ export function criarLateral(deps) {
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
     fecharSse: () => { gravador.limpar(); tradutorLateral.fecharSse(); },
+    /* O servidor caiu para religar: o próximo envio sobe o canal de novo. */
+    reiniciarPonte: () => {
+      sessoesProntas.clear();
+      mcpIndisponivelPorLateral.clear();
+      for (const entrada of entradas.values()) Object.assign(entrada, {channelReady: false, modeloAplicado: false});
+    },
     /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
        o connect do tutor sincroniza o histórico dos laterais abertos com o
        servidor, com a condição/erro de `service.cjs:294-295`. A leitura do

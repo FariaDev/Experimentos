@@ -898,7 +898,12 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
-    if (sessaoAnterior !== descritor.id) tradutorTutor.deixarConversa();
+    if (sessaoAnterior !== descritor.id) {
+      tradutorTutor.deixarConversa();
+      /* O modelo é de cada conversa: a próxima leitura traz o dela. A de antes do
+         primeiro envio ainda não tem onde guardar o seu. */
+      if (sessaoAtualVar.path !== DESCRITOR_TUTOR) selecaoTutor = null;
+    }
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
     if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
@@ -1168,7 +1173,8 @@ async function garantirTutor() {
    tudo de novo pelo `garantirTutor` embrulhado. */
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
-  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando()
+    || lateral?.tradutorOcupado() === true || conversasLivro?.tradutorOcupado() === true,
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
@@ -1176,6 +1182,8 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
+    lateral?.reiniciarPonte();
+    conversasLivro?.reiniciarPonte();
     dialogosPendentesTutor.clear();
   },
 });
@@ -1675,7 +1683,9 @@ function estadoTutor() {
 /** @returns {Promise<any>} o medidor de contexto, ou null sem número real */
 async function usoTutor() {
   try {
-    const mensagens = await tutorHttp('GET', `/api/session/${SESSAO_TUTOR}/message?limit=50&order=desc`);
+    const serverId = await idServidorSessaoAtual();
+    if (!serverId) return null;
+    const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=50&order=desc`);
     if (catalogoCruTutor == null) await lerCatalogoTutor();
     return usoDeContexto(mensagens.payload, catalogoCruTutor);
   } catch {
@@ -4765,8 +4775,6 @@ async function descarregarEFechar() {
   fechamentoEmCurso = true;
   /* O host espera pouco por uma página que não responde; esta respondeu. */
   void invoke('casca_flush_em_curso').catch(() => {});
-  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
-  invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
   /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
      fechamento; a gravação dele corre junto com o flush, dentro do mesmo
@@ -4779,6 +4787,9 @@ async function descarregarEFechar() {
     lateral.gravarEmCurso(),
   ]);
   await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
+  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. Só
+     agora, porque antes ele recusava a última gravação das atividades. */
+  invalidarEscopoAtividade(false);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -5364,9 +5375,11 @@ const deskReal = {
       await carregarCatalogoTutor({forcar: true});
       const modelos = await lerCatalogoTutor();
       await selecaoCorrenteTutor(modelos);
+      const curso = String(cursoAtualB7().id || '');
+      const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
-        session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+        session: sessoes.caminhoAtualDoCurso(curso) || sessaoAtualVar.path || '', sessions: lista.map(sessaoPublica),
         contextUsage: await usoTutor(), ...(await metaTutor(modelos)),
       };
     }
@@ -5730,11 +5743,8 @@ const deskReal = {
     avisosDeCitacao: (conversa, mensagens, lingua) => citacoesTutor.avisos(conversa, mensagens, lingua)
       .catch((/** @type {unknown} */ erro) => { registrarChamada('citacoesTutor', String(erro)); return []; }),
     fatosExportacao: () => {
-      const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
-      const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
-      const cursoNome = String(estadoEmMemoria.courseName
-        || (cursoId === ID_LIVRE ? (emIngles ? 'Free' : 'Livre') : 'Estudo (B.1)'));
-      return {cursoId, cursoNome};
+      const {id, name} = cursoAtualB7();
+      return {cursoId: id, cursoNome: name};
     },
     /* R4: o envio reautoriza os PDFs da bandeja contra as concessões
        desta sessão (`authorizePdfs` fiel); fora da lista, o Rust recusa
@@ -6829,6 +6839,7 @@ function backupPreguicoso() {
       mutar: (/** @type {string} */ rotulo, /** @type {() => Promise<any>} */ run) => livreSessoes.comMutacao(rotulo, run),
       persistir: () => persistirMesa(true),
       recarregarAposRestaurar: () => semGravarATela(async () => {
+        selecaoTutor = null;
         await turnoPrincipal.aguardar();
         /* O lateral guarda as conversas em memória e as regravaria por cima das
            restauradas; a janela solta fecha pelo mesmo motivo. */
@@ -10253,10 +10264,20 @@ async function soltarLateralPorte() {
   void transporteTutor.escutar();
   const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
     ? estadoEmMemoria.sidechatBounds : {};
-  await invoke('casca_sidechat_soltar', {
-    largura: limites.width ?? null, altura: limites.height ?? null,
-    x: limites.x ?? null, y: limites.y ?? null,
-  }).catch(() => {});
+  try {
+    await invoke('casca_sidechat_soltar', {
+      largura: limites.width ?? null, altura: limites.height ?? null,
+      x: limites.x ?? null, y: limites.y ?? null,
+    });
+  } catch (erro) {
+    /* Sem a janela, a conversa continua na aba. */
+    registrarChamada('sidechatSoltar', `a janela não abriu: ${erro}`);
+    if (estadoEmMemoria.sidechatDetached === true) {
+      estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: false};
+      await gravarMudancaAvulsa('sidechatSoltar.estado');
+    }
+    return;
+  }
   lateralSoltaViva = true;
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
   await gravarMudancaAvulsa('sidechatSoltar.estado');

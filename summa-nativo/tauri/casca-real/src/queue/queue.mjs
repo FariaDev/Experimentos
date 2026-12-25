@@ -96,7 +96,7 @@ function idFromEvent(e){
 /* O que vai para o arquivo: texto, referências e anexos do item (o snapshot do
    composer no momento do enqueue), nunca o estado vivo do DOM. */
 function snapshot(){
- return queue.map(item=>({id:item.id,text:item.text,refs:item.payload.refs,images:item.payload.images,pdfs:item.payload.pdfs||[],notebooks:item.payload.notebooks||[],mentions:item.payload.mentions,pieceAsk:item.payload.pieceAsk||null}));
+ return queue.map(item=>({id:item.id,text:(item.id===editingId&&editDraft.trim())||item.text,refs:item.payload.refs,images:item.payload.images,pdfs:item.payload.pdfs||[],notebooks:item.payload.notebooks||[],mentions:item.payload.mentions,pieceAsk:item.payload.pieceAsk||null}));
 }
 
 /* Escrita imediata nas mudanças discretas (enfileirar, remover, enviar, limpar)
@@ -108,13 +108,14 @@ function persist(immediate=false){
  const write=()=>{
   saveTimer=0;
   const mine=++saveSeq;
-  window.desk.pendingSave({items:snapshot(),held}).then(out=>{
+  return window.desk.pendingSave({items:snapshot(),held}).then(out=>{
    if(mine!==saveSeq)return;
    if(out?.trayDropped)toast(message('queue.trayDropped'));
    if(out?.dropped)toast(message('queue.dropped',{count:out.dropped}));
   }).catch(e=>toast(e.message));
  };
- if(immediate)write();else saveTimer=/** @type {any} */ (setTimeout(write,400));
+ if(immediate)return write();
+ saveTimer=/** @type {any} */ (setTimeout(write,400));
 }
 
 const handlers={
@@ -301,7 +302,8 @@ function finishEdit(keep,refocus){
  editJustStarted=false;
  if(keep&&item&&input){
   const next=/** @type {HTMLInputElement} */ (input).value.trim();
-  if(!next){
+  const {images,pdfs,notebooks}=item.payload;
+  if(!next&&!images?.length&&!pdfs?.length&&!notebooks?.length){
    const at=queue.indexOf(item);
    if(at>=0)queue.splice(at,1);
   }else item.text=next;
@@ -440,6 +442,7 @@ export function adopt(data){
 }
 
 export function init(){
+ window.desk?.onSaveFlush?.(()=>editingId?persist(true):undefined);
  owner=S.currentSession||'';
  document.addEventListener('keydown',onPromptKeydown,true);
  /* O × (e o "Enviar agora") da fila são cliques de ação: o mousedown tira o

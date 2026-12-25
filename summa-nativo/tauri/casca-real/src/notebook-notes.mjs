@@ -1,7 +1,7 @@
 // @ts-check
 import {markup, ensureMath, hydrateMathIn} from './markdown.mjs';
 import {installMessageLinks} from './chat/message-links.mjs';
-import {composerField} from './composer/composer-field.mjs';
+import {addComposerText, composerField} from './composer/composer-field.mjs';
 import {formatDate, t, LANGUAGE_EVENT} from './ui-text.mjs';
 import stateCore from './generated/state.core.js';
 import {hasMod} from './shortcut-mod.mjs';
@@ -14,7 +14,7 @@ const STORE = 'mesa.notebookView';
 export function draftNoteQuestion(text) {
  const prompt = composerField();
  if (!prompt) return;
- prompt.value = text;
+ addComposerText(text);
  prompt.dispatchEvent(new Event('input', {bubbles:true}));
  prompt.focus();
 }
@@ -293,7 +293,8 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  function report(reason) { error(String(reason?.message || reason)); }
 
  async function select(rel, focus = false, reopening = false) {
-  if (reopening || rel !== selected) {
+  /* Voltar ao Caderno com a mesma nota em edição não pergunta nada: ela continua aberta. */
+  if (rel !== selected) {
    if (!leaveEdit()) {
     paintRows();
     if (reopening) editor?.focus();

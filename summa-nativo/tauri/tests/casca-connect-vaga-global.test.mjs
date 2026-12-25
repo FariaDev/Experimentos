@@ -210,7 +210,7 @@ test('A -> B -> A em voo: a segunda A não recebe a promessa velha e a carga vel
   const casca = await subirCasca({
     sufixo: 'aba',
     hookHttp: async (chamada) => {
-      if (chamada.metodo !== 'GET' || !chamada.rota.startsWith(`/api/session/${SES_A}/message`)) return;
+      if (chamada.metodo !== 'GET' || !chamada.rota.startsWith(`/api/session/${SES_A}/message`) || chamada.rota.includes('limit=50')) return;
       mensagensA += 1;
       if (mensagensA === 1) {
         chegouVelha.resolver();
@@ -246,7 +246,7 @@ test('carga velha terminando depois não limpa a vaga nova nem mexe na sessão/e
   const casca = await subirCasca({
     sufixo: 'velha-depois',
     hookHttp: async (chamada) => {
-      if (chamada.metodo !== 'GET' || !chamada.rota.startsWith(`/api/session/${SES_A}/message`)) return;
+      if (chamada.metodo !== 'GET' || !chamada.rota.startsWith(`/api/session/${SES_A}/message`) || chamada.rota.includes('limit=50')) return;
       mensagensA += 1;
       if (mensagensA === 1) {
         chegouVelha.resolver();

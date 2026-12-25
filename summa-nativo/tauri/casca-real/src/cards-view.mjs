@@ -236,6 +236,7 @@ export function cardElement(card, api) {
     error: typeof card.sendError === 'string' ? card.sendError : '',
     timer: 0,
     draftDirty: false,
+    touched: false,
   };
 
   const saveDraft = () => {
@@ -247,6 +248,7 @@ export function cardElement(card, api) {
   };
   const scheduleDraft = () => {
     state.draftDirty = true;
+    state.touched = true;
     clearTimeout(state.timer);
     state.timer = /** @type {any} */ (setTimeout(() => { state.timer = 0; if (state.draftDirty) { state.draftDirty = false; saveDraft(); } }, MAX_DRAFT_DELAY));
   };
@@ -254,8 +256,11 @@ export function cardElement(card, api) {
   const apply = (next) => {
     if (!next || typeof next !== 'object') return;
     state.card = next;
-    state.selected = next.kind === 'quiz' ? quizSelected(next) : askSelected(next);
-    state.texts = next.kind === 'ask' ? askTexts(next) : [];
+    /* Antes da resposta, vale o que está na tela: o rascunho que volta pode ser mais velho. */
+    if (!state.touched || next.answered || next.dismissed) {
+      state.selected = next.kind === 'quiz' ? quizSelected(next) : askSelected(next);
+      state.texts = next.kind === 'ask' ? askTexts(next) : [];
+    }
     state.error = typeof next.sendError === 'string' ? next.sendError : '';
     paint();
   };

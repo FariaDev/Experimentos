@@ -401,6 +401,8 @@ export function criarConversasLivro(deps) {
     },
     /** Quantas conversas ainda escutam o servidor nesta janela. */
     abertas: () => abertas.length,
+    tradutorOcupado: () => abertas.some((conversa) => conversa.lateral.tradutorOcupado()),
+    reiniciarPonte: () => { for (const conversa of abertas) conversa.lateral.reiniciarPonte(); },
     fecharSse: () => { for (const conversa of abertas) conversa.lateral.fecharSse(); },
     limitePergunta: LIMITE_PERGUNTA,
   };

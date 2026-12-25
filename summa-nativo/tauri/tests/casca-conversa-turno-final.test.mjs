@@ -337,6 +337,7 @@ test('retomada de turno lateral em voo: recovery do .turn vira uncertain e prese
   assert.equal(fs.existsSync(`${caminhoNativo}.turn`), false, 'recovery limpa o sidecar');
   const lateralDepois = JSON.parse(fs.readFileSync(path.join(LATERAIS, `${idLateral}.json`), 'utf8'));
   assert.equal(lateralDepois.delivery?.status, 'uncertain');
+  emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: nativo.nativeSessionId}});
 });
 
 test('trocar de matéria reinicia o serviço e zera o dedupe de imagens marcadas', async () => {
@@ -394,4 +395,18 @@ test('religar o tutor reinicia o serviço e zera o dedupe de imagens marcadas', 
   assert.equal(relink.relinked, true, JSON.stringify(relink));
   await emitirTurno('marca depois do relink');
   assert.equal(contarMarcadas(), 2, 'relink da ponte reinicia o serviço como o stopBridge fiel (main.cjs:335,434; service.cjs:77)');
+});
+
+test('a conversa à parte continua valendo depois de religar o tutor', async () => {
+  await desk.connect();
+  await desk.newSession();
+  const {id} = await desk.sidechatOpen({fresh: true, refs: []});
+  await desk.sidechatWarm({id});
+  assert.equal((await desk.languageRelink()).relinked, true);
+  const envio = await desk.sidechatPrompt({id, text: 'depois de religar'});
+  assert.equal(envio.sent, true, JSON.stringify(envio));
+  const lateral = JSON.parse(fs.readFileSync(path.join(LATERAIS, `${id}.json`), 'utf8'));
+  const nativo = JSON.parse(fs.readFileSync(String(lateral.claude), 'utf8'));
+  assert.equal((await desk.languageRelink()).busy, true, 'com a conversa à parte respondendo, espera');
+  emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: nativo.nativeSessionId}});
 });

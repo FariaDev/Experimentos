@@ -1112,8 +1112,10 @@ export function converterHistoricoTutor(payload) {
       if (!ehObjeto(parte)) continue;
       if (parte.type === 'text' && typeof parte.text === 'string' && parte.text) {
         conteudo.push({type: 'text', text: parte.text});
-      } else if (parte.type === 'thinking' && typeof parte.thinking === 'string' && parte.thinking) {
-        conteudo.push({type: 'thinking', thinking: parte.thinking});
+      } else if (parte.type === 'thinking' || parte.type === 'reasoning') {
+        /* O OpenCode de verdade manda `reasoning` com o texto em `text`. */
+        const pensamento = typeof parte.thinking === 'string' ? parte.thinking : parte.text;
+        if (typeof pensamento === 'string' && pensamento) conteudo.push({type: 'thinking', thinking: pensamento});
       } else if (parte.type === 'tool' && typeof parte.id === 'string') {
         if (checagemInvisivel(parte.name)) continue;
         const estado = ehObjeto(parte.state) ? parte.state : {};

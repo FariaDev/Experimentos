@@ -26,7 +26,7 @@ import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {createTreino} from './treino.mjs';
 import {errosView} from './erros-resumo.mjs';
 import {offerAnki} from './anki-export.mjs';
-import {composerField} from './composer/composer-field.mjs';
+import {addComposerText,composerField} from './composer/composer-field.mjs';
 
 /* ---------------------------------------------------------------------------
    Caderno de revisão (pedido 6): a aba que guarda o que o aluno quer revisar.
@@ -322,9 +322,10 @@ function usePrompt(id,kind){
  const prompt=composerField();
  if(!prompt)return;
  window.dispatchEvent(new CustomEvent('desk-review-prompt',{detail:kind}));
- prompt.value=text;
+ const full=addComposerText(text);
+ prompt.dispatchEvent(new Event('input',{bubbles:true}));
  prompt.focus();
- prompt.setSelectionRange?.(text.length,text.length);
+ prompt.setSelectionRange?.(full.length,full.length);
  updateContextSummary();
  toast(message(kind==='redo'?'review.promptReady.redo':'review.promptReady.similar'));
 }
@@ -505,7 +506,9 @@ $('#review-dialog')?.addEventListener('close',event=>{
  /* A proposta não cai no `reviewSave` do botão: o host é quem grava, e só
     se o aluno aprovou. */
  if(dialog._proposalId){
-  finishProposal(dialog,item,{respond:window.desk.reviewProposalRespond,toast,message,onItems:items=>{S.reviewItems=items;board.data=null;drawReview();}});
+  finishProposal(dialog,item,{respond:window.desk.reviewProposalRespond,toast,message,onItems:items=>{S.reviewItems=items;board.data=null;drawReview();},
+   /* Não gravou: volta como card comum, com o que foi escrito. */
+   onFailed:lost=>{if(!dialog.open)openReviewDialog({mode:'add',item:lost,ref:lost.ref});}});
   return;
  }
  if(dialog.returnValue!=='ok')return;

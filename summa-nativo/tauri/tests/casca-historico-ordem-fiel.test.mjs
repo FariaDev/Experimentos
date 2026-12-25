@@ -160,7 +160,8 @@ const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(ar
 const textos = (/** @type {any[] | undefined} */ lista) => (Array.isArray(lista) ? lista : [])
   .map((m) => (Array.isArray(m?.content) ? m.content : []).filter((/** @type {any} */ p) => p?.type === 'text').map((/** @type {any} */ p) => String(p.text || '')).join(''));
 const rotasDaSessao = (/** @type {string} */ id) => chamadasMensagem
-  .filter((chamada) => chamada.sessaoId === id)
+  /* A leitura do medidor de contexto (`limit=50`) não é histórico. */
+  .filter((chamada) => chamada.sessaoId === id && !chamada.rota.includes('limit=50'))
   .map((chamada) => chamada.rota);
 
 async function sessaoNova() {

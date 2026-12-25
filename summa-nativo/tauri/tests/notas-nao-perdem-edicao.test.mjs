@@ -84,3 +84,13 @@ test('nota que mudou fora: o texto volta ao editor quando ela é aberta de novo'
   await c.trocar('a');
   assert.equal(c.campo()?.value, 'não pode sumir');
 });
+
+test('ir a um PDF e voltar ao Caderno mantém a mesma nota em edição, sem perguntar', async () => {
+  const {c, caderno} = cena();
+  caderno.open(); await assentar();
+  await c.editar('texto pela metade');
+  const campo = c.campo();
+  caderno.close(); caderno.open(); await assentar();
+  assert.equal(c.campo(), campo, 'o campo é o mesmo');
+  assert.equal(campo.value, 'texto pela metade');
+});

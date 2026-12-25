@@ -41,3 +41,18 @@ export function setComposerText(text,doc=document){
  const field=composerField(doc);
  if(field)field.value=String(text??'');
 }
+
+/**
+ * Põe um pedido pronto no Composer. O que o aluno já escrevia fica, e o pedido
+ * entra embaixo; repetir o mesmo pedido não o duplica.
+ * @param {string} text
+ * @param {Document} [doc]
+ * @returns {string} o texto que ficou no campo
+ * @example addComposerText('Monte um plano para a P1')
+ */
+export function addComposerText(text,doc=document){
+ const typed=composerText(doc).trimEnd(),added=String(text??'');
+ const full=!typed?added:typed.endsWith(added.trim())?typed:`${typed}\n\n${added}`;
+ setComposerText(full,doc);
+ return full;
+}

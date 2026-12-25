@@ -1009,7 +1009,7 @@ export function criarMetodosTutor(deps) {
          (`opencode-adapter.cjs:204-205`), igual ao `controls.ref()` fiel. */
       const corteModelo = modelo.indexOf('/');
       const refModelo = corteModelo > 0 && corteModelo < modelo.length - 1
-        ? {providerID: modelo.slice(0, corteModelo), id: modelo.slice(corteModelo + 1)} : null;
+        ? {providerID: modelo.slice(0, corteModelo), id: modelo.slice(corteModelo + 1), ...(extra?.effort ? {variant: String(extra.effort)} : {})} : null;
       const {idSessao} = await abrirConversaNoServe({
         invoke, tutorHttp, idConversa: id, sessaoAtual: '',
         ...(refModelo ? {model: refModelo} : {}),
@@ -1718,7 +1718,10 @@ export function criarMetodosTutor(deps) {
         }
       }
       const modeloAtual = typeof deps.modeloPrincipal === 'function' ? deps.modeloPrincipal() : null;
-      if (typeof modeloAtual === 'string' && modeloAtual) extra = {...extra, model: modeloAtual};
+      if (typeof modeloAtual === 'string' && modeloAtual) {
+        const esforco = (await selecaoCorrenteTutor([]).catch(() => null))?.effort;
+        extra = {...extra, model: modeloAtual, ...(esforco ? {effort: esforco} : {})};
+      }
       const descricao = await novaDescricao(extra);
       await sessoes.definirCorrenteDoCurso(curso, descricao.path, {gravar: true, origem: 'newSession'});
       deps.trocarSessaoAtual(descritorPublico(descricao));
@@ -1732,6 +1735,7 @@ export function criarMetodosTutor(deps) {
         });
       }
       const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
+      await selecaoCorrenteTutor(modelos).catch(() => null);
       const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),

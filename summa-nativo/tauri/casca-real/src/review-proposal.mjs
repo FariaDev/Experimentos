@@ -74,20 +74,25 @@ export function silenceProposal(dialog, payload) {
  * Fechou o diálogo de uma proposta: manda a decisão ao host, que é quem grava.
  * @param {ProposalDialog} dialog
  * @param {Record<string, any>} item o card como ficou no formulário
- * @param {{respond?: (answer: Record<string, any>) => Promise<any>, toast: (text: string) => void, message: (key: string) => string, onItems: (items: Record<string, any>[]) => void}} deps
+ * @param {{respond?: (answer: Record<string, any>) => Promise<any>, toast: (text: string) => void, message: (key: string) => string, onItems: (items: Record<string, any>[]) => void, onFailed?: (item: Record<string, any>) => void}} deps `onFailed`: o card aprovado não foi gravado
  * @example finishProposal(dialog, formItem(dialog), {respond, toast, message, onItems})
  */
-export function finishProposal(dialog, item, {respond, toast, message, onItems}) {
+export function finishProposal(dialog, item, {respond, toast, message, onItems, onFailed}) {
   const id = dialog._proposalId
   const silent = dialog._proposalSilent === true
   dialog._proposalId = ''
   dialog._proposalSilent = false
   if (silent || !id || typeof respond !== 'function') return
   const status = proposalDecision({returnValue: dialog.returnValue, dirty: (dialog._dirty?.size || 0) > 0})
+  const approved = status === 'approved' || status === 'edited'
   respond({id, status, item}).then((result) => {
+    if (approved && !result?.ok) onFailed?.(item)
     if (result?.ok && Array.isArray(result.items)) onItems(result.items)
     if (!result || result.stale) return
-    if (result.ok && (status === 'approved' || status === 'edited')) toast(message(status === 'edited' ? 'review.updated' : 'review.saved'))
+    if (result.ok && approved) toast(message(status === 'edited' ? 'review.updated' : 'review.saved'))
     else if (!result.ok && result.error) toast(result.error)
-  }).catch((error) => toast(error.message))
+  }).catch((error) => {
+    if (approved) onFailed?.(item)
+    toast(error.message)
+  })
 }

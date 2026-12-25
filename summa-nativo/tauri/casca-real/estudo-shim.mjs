@@ -636,8 +636,8 @@ function criarMetodosEstudo(deps) {
     if (!item) return {ok: false, reason: 'unknown'};
     const scopeKey = String(token);
     void scopeKey;
-    const items = await reviewSaveOp({courseId: cursoId, mode: 'add', item});
-    return {ok: true, items};
+    await reviewSaveOp({courseId: cursoId, mode: 'add', item});
+    return {ok: true, items: await payloadReview()};
   }
 
   /* ---- agenda de revisão: porta de review-schedule.cjs ---- */
@@ -2112,10 +2112,12 @@ function criarMetodosEstudo(deps) {
       const alvo = removida && items.length < antes.length
         ? antes.find((one) => mesmoItemReview(one, removida))
         : null;
-      if (!alvo) return items;
+      /* A tela mostra matéria e livros juntos: a resposta leva os dois. */
+      const lista = book ? await payloadReview() : [...items, ...(await payloadReview()).filter((one) => ehLivroKey(one.ref.path))];
+      if (!alvo) return lista;
       const token = undoStore.issue(`review:${scopeOf({courseId: p.courseId})}`, {item: alvo});
       const ttl = Number(nucleos.undoview?.ttlMs?.() ?? 60000);
-      return {items, undoToken: token, undoExpiresAt: Date.now() + ttl};
+      return {items: lista, undoToken: token, undoExpiresAt: Date.now() + ttl};
     },
     reviewDraft,
     reviewDraftCancel,

@@ -25,7 +25,7 @@ let folder = '';
 let chosen = '';
 let saving = false;
 /** @typedef {{id: string, name: string, path: string, figure?: string}} Course */
-/** @typedef {{courses: Course[], open: boolean, share: () => void, save: (next: {name: string, path: string, figure: string}) => Promise<unknown>, remove: () => Promise<unknown>}} CourseActions */
+/** @typedef {{courses: Course[], open: boolean, share: () => void, save: (next: {name: string, path: string, figure: string}) => Promise<unknown>, remove: () => Promise<unknown>, waiting?: () => boolean, cancel?: () => void}} CourseActions */
 /** A matéria em edição; sem ela, o diálogo cria. @type {(CourseActions & {course: Course})|null} */
 let editing = null;
 
@@ -98,6 +98,8 @@ function mount() {
     paint();
     /** @type {HTMLElement|null} */ (figures.querySelector('[aria-checked=true]'))?.focus();
   });
+  /* Fechar sem guardar desiste também da mudança que esperava o tutor. */
+  dialog.addEventListener('close', () => { if (dialog.returnValue !== 'ok') editing?.cancel?.(); });
   node('new-course-cancel').addEventListener('click', () => dialog.close('cancel'));
   node('new-course-share').addEventListener('click', () => { dialog.close('cancel'); editing?.share(); });
   node('new-course-remove').addEventListener('click', () => askRemove(dialog));
@@ -114,7 +116,10 @@ function mount() {
     }
     saving = true;
     try {
-      if (editing) await editing.save({name: facts.name, path: folder, figure: chosen});
+      if (editing) {
+        if (editing.waiting?.()) fail(t('editCourse.waitTutor'));
+        if (await editing.save({name: facts.name, path: folder, figure: chosen}) === 'cancelled') return;
+      }
       else await create({...facts, folder, figure: chosen});
       dialog.close('ok');
     } catch (error) {
@@ -132,16 +137,17 @@ function askRemove(dialog) {
   ask.setAttribute('aria-labelledby', 'remove-course-title');
   ask.innerHTML = `<form method="dialog"><h2 id="remove-course-title"></h2><p>${t('removeCourse.body')}</p><p class="free-error" role="alert" hidden></p><div class="dialog-actions"><button type="submit" value="ok" class="primary">${t('settings.course.remove')}</button><button type="submit" value="cancel">${t('common.cancel')}</button></div></form>`;
   /** @type {HTMLElement} */ (ask.querySelector('h2')).textContent = t('removeCourse.title', {name: target.course.name});
-  ask.addEventListener('close', () => ask.remove());
+  ask.addEventListener('close', () => { ask.remove(); if (ask.returnValue !== 'ok') target.cancel?.(); });
   ask.addEventListener('submit', async (event) => {
     if (/** @type {SubmitEvent} */ (event).submitter?.getAttribute('value') !== 'ok') return;
     event.preventDefault();
+    const box = /** @type {HTMLElement} */ (ask.querySelector('[role=alert]'));
+    if (target.waiting?.()) { box.textContent = t('editCourse.waitTutor'); box.hidden = false; }
     try {
-      await target.remove();
+      if (await target.remove() === 'cancelled') return;
       ask.close('ok');
       dialog.close('ok');
     } catch (error) {
-      const box = /** @type {HTMLElement} */ (ask.querySelector('[role=alert]'));
       box.textContent = text(String(/** @type {Error} */ (error)?.message || error));
       box.hidden = false;
     }
@@ -167,6 +173,7 @@ function show() {
   buildFigures();
   fail('');
   paint();
+  dialog.returnValue = '';
   dialog.showModal();
 }
 

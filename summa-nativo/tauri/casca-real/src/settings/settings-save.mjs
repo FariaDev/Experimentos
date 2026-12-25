@@ -11,7 +11,7 @@ import core from '../generated/settingsview.core.js';
 /** @typedef {(config: Record<string, any>) => Record<string, any>} ConfigChange */
 
 let chain = /** @type {Promise<any>} */ (Promise.resolve());
-/** @type {Map<string, {change: ConfigChange, done: (value: 'saved') => void, fail: (error: Error) => void}>} */
+/** @type {Map<string, {change: ConfigChange, done: (value: 'saved'|'cancelled') => void, fail: (error: Error) => void}>} */
 const waiting = new Map();
 /** `adopt` relê a matéria depois do `save-config`; `adoptDesk` só reaplica a tela.
  * @type {{busy: () => boolean, adopt: (data: any, facts: {vaultChanged: boolean}) => Promise<void>, adoptDesk: (desk: Record<string, any>) => void, paintHint: (hint: string) => void}} */
@@ -57,7 +57,7 @@ async function flush() {
  * Guarda pasta, programa ou matéria. Com o tutor respondendo, espera ele acabar.
  * @param {string} key a mesma chave troca a mudança que ainda esperava
  * @param {ConfigChange} change
- * @returns {Promise<'saved'>}
+ * @returns {Promise<'saved'|'cancelled'>}
  * @example await saveConfig('vault', (config) => ({...config, vaultPath: '/dados'}));
  */
 export function saveConfig(key, change) {
@@ -67,6 +67,19 @@ export function saveConfig(key, change) {
     hint();
     void enqueue(flush).finally(hint);
   });
+}
+
+/**
+ * Desiste de uma mudança que ainda esperava o tutor. A que já está sendo gravada segue.
+ * @param {string} key @returns {void}
+ * @example cancelConfig('course:calc');
+ */
+export function cancelConfig(key) {
+  const job = waiting.get(key);
+  if (!job) return;
+  waiting.delete(key);
+  job.done('cancelled');
+  hint();
 }
 
 /**

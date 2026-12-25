@@ -7,7 +7,7 @@ import {icon} from '../../icons.mjs';
 import {t} from '../ui-text.mjs';
 import {courseMark} from '../side-nav.mjs';
 import {openEditCourse, openNewCourse} from '../nova-materia.mjs';
-import {saveConfig} from './settings-save.mjs';
+import {cancelConfig, saveConfig} from './settings-save.mjs';
 
 /** @typedef {{id: string, name: string, path: string, figure?: string, color?: string}} Course */
 /** @type {Course[]} */
@@ -21,6 +21,8 @@ function edit(course) {
     courses,
     open: course.id === S.currentCourseId,
     share: host.share,
+    waiting: () => S.busy === true,
+    cancel: () => cancelConfig(`course:${course.id}`),
     save: (next) => saveConfig(`course:${course.id}`, (config) => ({
       ...config,
       courses: config.courses.map((/** @type {Course} */ item) => (item.id === course.id ? {...item, ...next} : item)),

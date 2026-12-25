@@ -182,6 +182,8 @@ export function markPageNamed(panel){
  const name=suggestedName(panel);
  renderBookmark(name,pdfnavCore.bookmarkDialogHint(name,wholeNat(panel.page,1)));
  dialog._panel=panel;
+ /* O Esc não muda o `returnValue`: sem isto valeria o Guardar da vez anterior. */
+ dialog.returnValue='';
  dialog.showModal();
 }
 

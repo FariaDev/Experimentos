@@ -771,9 +771,9 @@ function placeNodes(parent,nodes){
 }
 function renderMessages(){
  if(!msgsEl)return;const follow=sideScroll?.isFollowing()??true,frag=(msgsEl.ownerDocument||document).createDocumentFragment();
- renderSideCards(frag,state,sideCardApi(state,api));
+ const cards=renderSideCards(state,sideCardApi(state,api));
  if(state.uncertain)frag.append(h('p',{class:'sidechat-warn',text:uiT('sidechat.warn')}));
- placeNodes(msgsEl,[introNode(),...state.messages.map(messageCard),...frag.childNodes,...state.requests.values()]);
+ placeNodes(msgsEl,[introNode(),...state.messages.map(messageCard),...cards,...frag.childNodes,...state.requests.values()]);
  sideScroll?.scrollBottom(follow);
 }
 

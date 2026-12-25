@@ -1,4 +1,5 @@
 // @ts-check
+import {guardarRascunho,lerRascunho} from './rascunho.mjs';
 import {icon} from '../../icons.mjs';
 import {t,text,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {S, save} from '../state.mjs';
@@ -105,13 +106,15 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  let ultimoEnvio=null;
  const viva=no('div','livros-tutor-fala livros-tutor-assistant');
  tutor.setAttribute('aria-label',t('livros.tutor.nome'));mensagens.setAttribute('role','log');
- erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;growField(campo);chip.type='button';enviar.type='submit';
+ erro.setAttribute('role','status');campo.rows=1;campo.maxLength=16000;campo.value=lerRascunho(id,'tutor');growField(campo);chip.type='button';enviar.type='submit';
  aviso.setAttribute('role','status');novo.type='button';
  pop.hidden=true;linha.hidden=true;parar.hidden=true;chip.setAttribute('aria-expanded','false');
  /* A escolha mora no rodapé do campo, na linha do antigo selo do motor: sem
     rótulo visível, o nome do modelo e o nível já dizem o que são (#521), no
     mesmo chip do composer (#548). */
  head.append(no('h2','',titulo),recolher);linha.append(chip,remover);rodape.append(expandir,parar,enviar);
+ /* A caixa inteira parece o campo: clicar no vazio dela também escreve. */
+ caixa.addEventListener('click',e=>{if(e.target===caixa||e.target===rodape)campo.focus();},{signal});
  caixa.append(linha,campo,rodape);pe.append(junto,escolha.box,motor);
  form.append(pop,aviso,novo,erro,caixa,pe);tutor.append(head,chat,form);coluna.append(tutor);
  function mostrarConversa(sim){
@@ -145,6 +148,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  }
  function popAberto(aberto){pop.hidden=!aberto;chip.setAttribute('aria-expanded',String(aberto));}
  function atualizar(){
+  guardarRascunho(id,'tutor',campo.value);
   linha.hidden=!ponto;chip.replaceChildren(...(ponto?miniatura(ponto):[]));
   remover.setAttribute('aria-label',t('livros.tutor.remover'));
   if(!ponto)popAberto(false);

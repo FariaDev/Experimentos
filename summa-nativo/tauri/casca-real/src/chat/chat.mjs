@@ -375,20 +375,27 @@ export async function conferirGeogebra(){
  if(!supportsCapability('geogebra')){toast(uiMessage('ggb.notAvailable'));return;}
  if(!S.connected){toast(uiMessage('ggb.callTutor'));return;}
  if(!S.supportsImages){toast(uiMessage('ggb.noImages'));return;}
+ let bubble=null,typed='',refused=false;
  try{
   setBusy(true);
   const shot=await window.desk.ggbShot();
-  const note=composerText().trim();
+  typed=composerText();
+  const note=typed.trim();
   const title=uiT('menu.checkGeogebra');
   const label=note?`${title}\n${note}`:title;
-  const bubble=message('user',label,[shot.dataUrl]);
+  bubble=message('user',label,[shot.dataUrl]);
   addChatSearchEntry({text:label,el:bubble});
   setComposerText('');
   const text=note||await tutorText('ggb.checkPrompt');
   const result=await promptWithPassivity({text,refs:refs()},{text:note,image:true});
+  if(result?.sent===false){refused=result.retryable===true;throw Error(result.error||uiMessage('send.refused'));}
   if(result?.streaming===false)setBusy(false);
   if(result?.warning)toast(result.warning);
- }catch(e){setBusy(false);toast(e.message);}
+ }catch(e){
+  if(refused)bubble?.remove();
+  if(typed&&!composerText()){setComposerText(typed);save();}
+  setBusy(false);toastFailure(e);
+ }
 }
 installAttachmentListeners();
 installQuoteListeners(send);

@@ -42,6 +42,7 @@ import {t} from './ui-text.mjs';
 import {READY_TIMEOUT_MS} from './activity-messages.mjs';
 import {createActivityCardDom} from './activity-card-dom.mjs';
 import {createActivityFrame} from './activity-frame.mjs';
+import {settleActivityState} from './activity-settle.mjs';
 import {watchActivityColumn} from './activity-column.mjs';
 import {createCardReopen} from './activity-reopen.mjs';
 import {filledScopeFields} from './activity-scope-fields.mjs';
@@ -366,6 +367,9 @@ export function createActivityHost({
       listCache.items = [];
       refreshScope();
     };
+    /* Fechar o app espera o que foi respondido no último instante. */
+    desk.onSaveFlush?.(() => Promise.all([...host.cards.values()].filter((ctl) => ctl.dirty || ctl.saveInFlight)
+      .map((ctl) => settleActivityState(ctl, flushState))));
     for (const target of [doc, typeof window !== 'undefined' ? window : null]) {
       if (target && typeof target.addEventListener === 'function') {
         target.addEventListener('desk-activity-slot', onSlotEvent);

@@ -1,7 +1,7 @@
 // @ts-check
 import {$, S} from '../state.mjs';
 import {examPrompt} from './exam-prompts.mjs';
-import {composerField} from '../composer/composer-field.mjs';
+import {addComposerText, composerField} from '../composer/composer-field.mjs';
 
 let request = 0;
 
@@ -22,8 +22,8 @@ export async function draftExamPrompt(exam, days, kind) {
   if (version !== request || S.switching || course !== S.currentCourseId || session !== S.currentSession || field.value !== draft) return;
   const text = examPrompt(exam, {days, dueCount: Number(result?.summary?.due) || 0, errorPattern: result?.errorPattern}, kind);
   if (document.body.classList.contains('chat-collapsed')) $('#chat-restore')?.click();
-  field.value = text;
+  const full = addComposerText(text);
   field.dispatchEvent(new Event('input'));
   field.focus();
-  field.setSelectionRange(text.length, text.length);
+  field.setSelectionRange(full.length, full.length);
 }

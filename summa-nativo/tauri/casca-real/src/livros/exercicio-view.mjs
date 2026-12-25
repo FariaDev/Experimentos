@@ -1,4 +1,5 @@
 // @ts-check
+import {guardarRascunho,lerRascunho} from './rascunho.mjs';
 import {t,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {registrarExercicioAberto} from './aberto.mjs';
 
@@ -72,7 +73,7 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
    if(atual!==vez)return;
    estado=resultado.card;aviso=resultado.status;
    if(estado)registrarExercicioAberto({id,titulo,pagina:estado.page,exercicio:exercicioId,numero:estado.number,pergunta:estado.question});
-   if(acao==='conferir'&&(!aviso||aviso.startsWith('notebook')))campo.value='';
+   if(acao==='conferir'&&(!aviso||aviso.startsWith('notebook'))){campo.value='';rascunho();}
   }catch{if(atual===vez)aviso='retry';}
   finally{
    if(!signal.aborted&&atual===vez){ocupado=false;pintar();}
@@ -80,13 +81,14 @@ export function montarExercicio({id,titulo='',painel,signal,review}){
  }
  conferir.onclick=()=>{if(!conferir.disabled)void pedir('conferir');};
  campo.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();conferir.click();}};
- campo.oninput=controles;dica.onclick=()=>void pedir('dica');ver.onclick=()=>void pedir('ver');
+ const rascunho=()=>guardarRascunho(id,`exercicio:${exercicioId}`,campo.value);
+ campo.oninput=()=>{rascunho();controles();};dica.onclick=()=>void pedir('dica');ver.onclick=()=>void pedir('ver');
  window.addEventListener(LANGUAGE_EVENT,pintar,{signal});
  return {
   /** @param {string} alvo @param {string} [desenho] imagem do enunciado, quando o texto não garante a conta */
   abrir(alvo,desenho=''){
    recorte=desenho;
-   if(alvo!==exercicioId){exercicioId=alvo;estado=undefined;campo.value='';vez++;void pedir('abrir');}
+   if(alvo!==exercicioId){exercicioId=alvo;estado=undefined;campo.value=lerRascunho(id,`exercicio:${alvo}`);vez++;void pedir('abrir');}
    else if(!estado&&!ocupado){void pedir('abrir');}
    card.hidden=false;card.scrollIntoView({block:'nearest'});card.focus({preventScroll:true});
   },

@@ -360,6 +360,16 @@
   ],
   "Mais contraste e texto espaçado": [
    "tutor/tutor-work.css"
+  ],
+  "Texto do aluno que podia sumir": [
+   "activity.mjs",
+   "cards-view.mjs",
+   "composer/composer-field.mjs",
+   "livros/rascunho.mjs",
+   "queue/queue.mjs",
+   "review-proposal.mjs",
+   "sidechat/sidechat-cards.mjs",
+   "study/exam-composer.mjs"
   ]
  }
 }

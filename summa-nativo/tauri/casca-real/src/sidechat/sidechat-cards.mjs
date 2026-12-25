@@ -5,7 +5,7 @@
 
 import {toast} from '../state.mjs';
 import {message as uiMessage} from '../i18n.mjs';
-import {cardElement} from '../cards-view.mjs';
+import {cardElement, updateCard} from '../cards-view.mjs';
 
 /**
  * Troca o cartão na lista do lateral (ou inclui, se for novo).
@@ -38,18 +38,33 @@ export function sideCardApi(state, api) {
   };
 }
 
+/** Cada cartão guarda o elemento dele: recriá-lo apagava o que estava sendo digitado.
+ * @type {Map<string, {element: HTMLElement, card: Record<string, any>}>} */
+const mounted = new Map();
+
 /**
- * Acrescenta os cartões ao fragmento do histórico, em ordem de criação.
- * @param {DocumentFragment} fragment
- * @param {{cards: Record<string, any>[]}} state
+ * Os elementos dos cartões, em ordem de criação.
+ * @param {{cards: Record<string, any>[], id?: string}} state
  * @param {ReturnType<typeof sideCardApi>} api callbacks de `sideCardApi`
- * @returns {void}
- * @example renderSideCards(fragment, state, sideCardApi(state, api));
+ * @returns {HTMLElement[]}
+ * @example renderSideCards(state, sideCardApi(state, api));
  */
-export function renderSideCards(fragment, state, api) {
-  for (const card of [...state.cards].sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))) {
-    fragment.append(cardElement(card, api));
-  }
+export function renderSideCards(state, api) {
+  const keyOf = (/** @type {Record<string, any>} */ card) => `${state.id || ''}\n${card.id}`;
+  const live = new Set(state.cards.map(keyOf));
+  for (const key of mounted.keys()) if (!live.has(key)) mounted.delete(key);
+  return [...state.cards].sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0)).map((card) => {
+    const key = keyOf(card);
+    const known = mounted.get(key);
+    if (known) {
+      if (known.card !== card) updateCard(known.element, card, api);
+      known.card = card;
+      return known.element;
+    }
+    const element = cardElement(card, api);
+    mounted.set(key, {element, card});
+    return element;
+  });
 }
 
 /**

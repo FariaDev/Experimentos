@@ -3603,6 +3603,7 @@
   "newCourse.share": "Share",
   "newCourse.shareClosed": "Open this course to share it.",
   "editCourse.title": "Edit course",
+  "editCourse.waitTutor": "The tutor is answering. The change applies when it finishes; Cancel drops it.",
   "editCourse.save": "Save",
   "removeCourse.title": "Remove {name}?",
   "removeCourse.body": "It will be removed from Summa. Your PDFs and sessions stay on this computer.",
