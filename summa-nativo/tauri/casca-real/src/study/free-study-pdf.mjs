@@ -371,10 +371,6 @@ function openPdfDialog(draft=null){
  freeState.sources=draft?[{raw:draft.markdown,preview:t('free.pdf.draftSource')}]:assistantSources();
  const dialog=$('#free-pdf-dialog');dialog._pdfDraftId=draft?.id||'';
  dialog.querySelector('h2').textContent=draft?t('free.pdf.draftHeading'):t('free.pdf.buildHeading');
- /* A explicação do Montar PDF saiu (#559); só a revisão do rascunho do tutor
-    mantém a linha, que diz o que fazer com o conteúdo preparado. */
- const lead=$('#free-pdf-lead');
- if(lead){lead.textContent=draft?t('free.pdf.draftLead'):'';lead.hidden=!draft;}
  const select=$('#free-pdf-source');
  select.replaceChildren();
  const sourceField=select.closest('label');if(sourceField)sourceField.hidden=!!draft;/* PDF do tutor: origem única, o título fica com a linha */

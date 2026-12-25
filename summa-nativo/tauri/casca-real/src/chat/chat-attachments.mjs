@@ -31,14 +31,14 @@ const ATTACH_MAX_EDGE=1568;
    `image.convertFailed` (#690-2), como os irmãos (`chat-assets`/`chat-quote`):
    `null` silencioso anexava o original grande como se tivesse sido reduzido.
    Sem bitmap (imagem ilegível) não reduz e o original segue para o teto. */
-async function prepareAttachment(file){
+async function prepareAttachment(file,maxEdge){
  const type=file.type||'image/png';
  if(type==='image/gif')return null;
  const bmp=await createImageBitmap(file).catch(()=>null);
  if(!bmp)return null;
  try{
-  if(Math.max(bmp.width,bmp.height)<=ATTACH_MAX_EDGE)return null;
-  const scale=ATTACH_MAX_EDGE/Math.max(bmp.width,bmp.height);
+  if(Math.max(bmp.width,bmp.height)<=maxEdge)return null;
+  const scale=maxEdge/Math.max(bmp.width,bmp.height);
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(bmp.width*scale));
   canvas.height=Math.max(1,Math.round(bmp.height*scale));
@@ -123,11 +123,11 @@ export function persistTray(){
 /* Lê UMA imagem para a bandeja: reduz se for grande, confere o teto de bytes e vira data URL. Devolve
    o anexo, `null` quando a imagem foi recusada (o aviso já saiu) ou `undefined` quando `stale()` diz que a
    bandeja mudou no meio. A bandeja do chat lateral usa a mesma leitura (`sidechat-attach.mjs`). */
-export async function loadImageAttachment(file,stale){
+export async function loadImageAttachment(file,stale,maxEdge=ATTACH_MAX_EDGE){
  const name=file.name||'imagem';
  let blob=file,mime=file.type||'image/png';
  /** @type {Blob|null} */ let prepared;
- try{prepared=await prepareAttachment(file);}
+ try{prepared=await prepareAttachment(file,maxEdge);}
  catch(e){if(stale())return undefined;toast(/** @type {Error} */ (e)?.message||t('image.convertFailed'));return null;}
  if(stale())return undefined;
  if(prepared){blob=prepared;mime=prepared.type||mime;}
@@ -142,12 +142,13 @@ export async function loadImageAttachment(file,stale){
 }
 /* `provenance` marca de onde o anexo veio (captura do Xournal++: horário e
    exercício do momento). O main usa isso para avisar que a captura não é do
-   exercício ativo, em vez de deixá-la passar por tentativa de agora. */
-export async function addAttachments(list,provenance){
+   exercício ativo, em vez de deixá-la passar por tentativa de agora. `maxEdge` é o maior lado das
+   imagens; a foto do celular pede um maior. */
+export async function addAttachments(list,provenance,maxEdge=ATTACH_MAX_EDGE){
  const gen=S.attachGen;let added=0,imagesAdded=0;
  const images=imageFiles(list),pdfs=pdfFiles(list);
  for(const file of images){
-  const item=await loadImageAttachment(file,()=>gen!==S.attachGen);
+  const item=await loadImageAttachment(file,()=>gen!==S.attachGen,maxEdge);
   if(item===undefined)return 0;
   if(!item)continue;
   if(S.attachments.length>=MAX_ATTACH){toast(t('pdf.attach.max',{max:MAX_ATTACH}));break;}

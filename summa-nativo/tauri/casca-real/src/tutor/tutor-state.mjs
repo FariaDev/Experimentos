@@ -87,7 +87,7 @@ function paintTutorState(){
     mensagem o esconde sem repintura. */
  if(mount.dataset.state==='connecting'){
   const line=mount.querySelector('.ts-lead');
-  if(line){line.innerHTML=thinkingMarkMarkup();line.append(`${t('tutor.link.connecting')}. ${t('tutor.link.typeAhead')}`);line.classList.add('work-mark');/** @type {HTMLElement} */ (line).dataset.lamp='thinking';}
+  if(line){line.innerHTML=thinkingMarkMarkup();line.append(`${t('tutor.link.connecting')}…`);line.classList.add('work-mark');/** @type {HTMLElement} */ (line).dataset.lamp='thinking';}
  }
  if(mount.dataset.state==='none'){
   mount.hidden=false;

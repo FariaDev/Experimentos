@@ -65,7 +65,6 @@ function sectionTitle(section, id) {
 /** A linha "Automático": o que vale sem escolha; não é escolhível (#57). @param {boolean} selected @param {string} [idPrefix] */
 export function defaultRow(selected, idPrefix = '') {
   const row = baseRow(`${idPrefix}model-opt-default`, t('modelPicker.auto'));
-  row.querySelector('.model-row-text')?.append(metaOf([t('modelPicker.auto.meta')]));
   row.setAttribute('aria-disabled', 'true');
   row.setAttribute('aria-selected', String(selected));
   row.classList.add('model-row-default');

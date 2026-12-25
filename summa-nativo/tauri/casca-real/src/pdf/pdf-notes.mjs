@@ -153,7 +153,7 @@ function renderStatus() {
   if (!refs) return;
   refs.status.classList.toggle('error', !!state.error);
   const total = state.items.length;
-  refs.status.textContent = text(state.error) || (state.editing ? t('annot.status.editing') : total ? text(notesCore.countText(toNat(total))) : text(notesCore.emptyText()));
+  refs.status.textContent = text(state.error) || (state.editing ? '' : total ? text(notesCore.countText(toNat(total))) : text(notesCore.emptyText()));
 }
 
 function renderFilters() {

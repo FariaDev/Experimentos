@@ -534,9 +534,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
       const paths = materials.map((item) => `${item.name || item.courseId || item.archiveBase || t('backup.preview.courseFallback')}: ${item.from || t('backup.preview.unknownOrigin')} → ${item.to || ''}`);
       const replaced = (plan.replaced || []).slice(0, 12).concat((plan.replaced || []).length > 12 ? ['…'] : []);
       const details = [
-        `<span>${t('backup.preview.identifier', {id: escapeHtml(snapshotId)})}</span>`,
         paths.length ? `<code>${escapeHtml(paths.join('\n'))}</code>` : '',
-        Array.isArray(plan.materialsChanges) && plan.materialsChanges.length ? `<span>${t('backup.preview.remapChanges', {files: escapeHtml(plan.materialsChanges.join(', '))})}</span>` : '',
         replaced.length ? `<code>${escapeHtml(replaced.join('\n'))}</code>` : '',
       ].filter(Boolean).join('');
       const box = find('[data-bkp-preview]');

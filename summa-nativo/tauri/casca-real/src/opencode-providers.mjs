@@ -356,7 +356,6 @@ function createPanel(root,variant){
   const details=/** @type {HTMLDetailsElement} */(el('details','op-others'));
   details.open=!!genericId;
   details.append(el('summary','',t('opencodeProviders.others')));
-  details.append(el('p','fine',t('opencodeProviders.othersLead')));
   const select=/** @type {HTMLSelectElement} */(el('select','op-select'));
   select.id=variant==='settings'?'cfg-opencode-provider-select':'setup-opencode-provider-select';
   select.setAttribute('aria-label',t('opencodeProviders.chooseProvider'));

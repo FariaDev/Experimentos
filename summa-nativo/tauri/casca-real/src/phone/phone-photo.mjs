@@ -16,12 +16,17 @@ import {createPhoneQueue} from './phone-queue.mjs';
    o ponto no clipe dizem, e a linha reabre o diálogo.
 
    Cada foto chega sem EXIF e com a rotação à parte (`phone-host.cjs`); aqui ela
-   é desenhada já em pé, reduzida ao lado máximo da bandeja e entregue a
-   `addAttachments`, que comprime, persiste por conversa e nunca envia. Ela entra
+   é desenhada já em pé, no máximo com `MAX_EDGE` de lado, e entregue a
+   `addAttachments`, que persiste por conversa e nunca envia. A que já vem em pé
+   e no tamanho certo, como a página do celular manda, segue com os bytes que
+   chegaram: comprimir de novo borraria a letra miúda. Ela entra
    na conversa que está aberta quando chega. Com a bandeja cheia ela espera lugar
    nessa mesma conversa (o celular já disse "enviada"), sem ir para outra. */
 
-const MAX_EDGE=1568; // o mesmo lado máximo da bandeja (`chat-attachments.mjs`)
+/* Acima do lado da bandeja (1568) de propósito: a página inteira do caderno cabe na foto, e a letra
+   miúda e o lápis só se leem com mais pontos. É o maior lado que o OpenCode entrega sem reduzir, e o
+   mesmo `LADO_ENVIO` da página do celular (`src-tauri/src/phone/revisao.js`). */
+const MAX_EDGE=2000;
 const ISOLATION_MS=30000;
 const QR_QUIET=4;
 
@@ -147,13 +152,15 @@ export function closePhonePop(){
 
 /* ---------- foto → bandeja ---------- */
 
-/** Desenha a foto em pé, no máximo com o lado da bandeja. PNG segue PNG (texto nítido); o resto vira JPEG. */
+/** A foto em pé, no máximo com `MAX_EDGE`; a que já está assim não é comprimida de novo. PNG segue PNG (texto nítido); o resto vira JPEG. */
 async function uprightFile(photo){
  const blob=new Blob([photo.bytes],{type:photo.mimeType});
  const bitmap=await createImageBitmap(blob);
  try{
   const upright=orientationSize(photo.orientation,bitmap.width,bitmap.height);
   const scale=Math.min(1,MAX_EDGE/Math.max(upright.width,upright.height));
+  const named=(data,type)=>new File([data],`${photo.name}.${type==='image/png'?'png':'jpg'}`,{type});
+  if(scale===1&&photo.orientation===1&&['image/jpeg','image/png'].includes(photo.mimeType))return named(blob,photo.mimeType);
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(upright.width*scale));
   canvas.height=Math.max(1,Math.round(upright.height*scale));
@@ -165,7 +172,7 @@ async function uprightFile(photo){
   ctx.drawImage(bitmap,0,0);
   const out=await new Promise(resolve=>canvas.toBlob(resolve,type,0.9));
   if(!out)throw Error(t('phone.unreadable'));
-  return new File([out],`${photo.name}.${type==='image/png'?'png':'jpg'}`,{type});
+  return named(out,type);
  }finally{bitmap.close?.();}
 }
 
@@ -177,7 +184,7 @@ async function attachPhoto(entry){
   try{entry.file=await uprightFile(entry.photo);entry.photo=null;}catch{toast(t('phone.unreadable'));return true;}
  }
  if(!canAttach(entry))return false;
- const gen=S.attachGen,added=await addAttachments([entry.file]);
+ const gen=S.attachGen,added=await addAttachments([entry.file],undefined,MAX_EDGE);
  /* Com o diálogo aberto o toast ficaria atrás dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
  if(added&&!isOpen())toast(t('phone.attached'));
  return added>0||(gen===S.attachGen&&hasRoom());

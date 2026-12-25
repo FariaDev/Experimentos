@@ -379,7 +379,8 @@
    "review-proposal.mjs",
    "sidechat/sidechat-cards.mjs",
    "study/exam-composer.mjs",
-   "study/free-models.mjs"
+   "study/free-models.mjs",
+   "study/free-study-pdf.mjs"
   ]
  }
 }

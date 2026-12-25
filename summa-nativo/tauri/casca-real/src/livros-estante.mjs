@@ -139,7 +139,7 @@ function linhaMontagem(montagem) {
 
 function vazioEstante() {
  const bloco=elemento('div','review-empty-block livros-vazio');
- bloco.append(elemento('h2','review-empty-title',t('livros.vazio.titulo')),elemento('p','review-empty',t('livros.vazio.corpo')));
+ bloco.append(elemento('h2','review-empty-title',t('livros.vazio.titulo')));
  return bloco;
 }
 

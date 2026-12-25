@@ -551,12 +551,37 @@ fn csp_da_pagina(nonce: &str) -> String {
     )
 }
 
+/// A página vai comprimida para quem aceita (todo navegador): cai pela metade.
+fn responder_pagina(stream: &mut TcpStream, status: u16, corpo: &str, csp: &str, gzip: bool) {
+    let extra = format!("Content-Security-Policy: {csp}\r\nVary: Accept-Encoding\r\n");
+    if gzip {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        if let Ok(bytes) = gz.write_all(corpo.as_bytes()).and_then(|()| gz.finish()) {
+            responder(stream, status, HTML, &bytes, &format!("{extra}Content-Encoding: gzip\r\n"));
+            return;
+        }
+    }
+    responder(stream, status, HTML, corpo.as_bytes(), &extra);
+}
+
+/// `gzip` na lista do `Accept-Encoding`, sem `q=0`.
+fn aceita_gzip(valor: &str) -> bool {
+    valor.split(',').any(|item| {
+        let mut partes = item.split(';').map(str::trim);
+        partes.next().is_some_and(|nome| nome.eq_ignore_ascii_case("gzip"))
+            && !partes.any(|p| p.replace(' ', "").strip_prefix("q=").is_some_and(|q| q.parse::<f32>() == Ok(0.0)))
+    })
+}
+
+const HTML: &str = "text/html; charset=utf-8";
+
+/// `extra`: cabeçalhos a mais, cada um com o seu `\r\n`.
 fn responder(
     stream: &mut TcpStream,
     status: u16,
     content_type: &str,
     corpo: &[u8],
-    csp: Option<&str>,
+    extra: &str,
 ) {
     let frase = match status {
         200 => "OK",
@@ -570,9 +595,7 @@ fn responder(
         "HTTP/1.1 {status} {frase}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferer-Policy: no-referrer\r\nConnection: close\r\n",
         corpo.len()
     );
-    if let Some(csp) = csp {
-        cabeca.push_str(&format!("Content-Security-Policy: {csp}\r\n"));
-    }
+    cabeca.push_str(extra);
     cabeca.push_str("\r\n");
     let _ = stream.write_all(cabeca.as_bytes());
     let _ = stream.write_all(corpo);
@@ -586,6 +609,7 @@ struct PedidoHttp {
     /// como no `collectBody` fiel.
     content_length: Option<usize>,
     photo_id: Option<String>,
+    gzip: bool,
     resto: Vec<u8>,
 }
 
@@ -626,6 +650,7 @@ fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
         .collect();
     let mut content_length: Option<usize> = None;
     let mut photo_id = None;
+    let mut gzip = false;
     for linha in linhas {
         let Some((nome, valor)) = linha.split_once(':') else {
             continue;
@@ -634,6 +659,7 @@ fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
         match nome.trim().to_lowercase().as_str() {
             "content-length" => content_length = valor.parse().ok(),
             "x-mesa-photo-id" => photo_id = Some(valor.to_string()),
+            "accept-encoding" => gzip = aceita_gzip(valor),
             _ => {}
         }
     }
@@ -642,6 +668,7 @@ fn ler_cabecalhos(stream: &mut TcpStream) -> Option<PedidoHttp> {
         segmentos,
         content_length,
         photo_id,
+        gzip,
         resto: buffer[fim..].to_vec(),
     })
 }
@@ -703,9 +730,9 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
             let nonce = crate::base64_codificar(&segredo_bytes(12));
             let corpo = pagina::pagina_vencida_html(&lang, &nonce, &look, &cast);
             let csp = csp_da_pagina(&nonce);
-            responder(&mut stream, 404, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
+            responder_pagina(&mut stream, 404, &corpo, &csp, pedido.gzip);
         } else {
-            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
+            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), "");
         }
         return;
     }
@@ -735,11 +762,11 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
                 &cast,
             );
             let csp = csp_da_pagina(&nonce);
-            responder(&mut stream, 200, "text/html; charset=utf-8", corpo.as_bytes(), Some(&csp));
+            responder_pagina(&mut stream, 200, &corpo, &csp, pedido.gzip);
         }
         Rota::Foto => atender_upload(&estado, &mut stream, pedido, geracao),
         Rota::Outra => {
-            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), None);
+            responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), "");
         }
     }
 }
@@ -821,7 +848,7 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
                 200,
                 "application/json",
                 json!({ "ok": true, "count": count }).to_string().as_bytes(),
-                None,
+                "",
             );
             return;
         }
@@ -865,7 +892,7 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
             status,
             "application/json",
             json!({ "ok": false, "reason": reason }).to_string().as_bytes(),
-            None,
+            "",
         );
         return;
     }
@@ -912,7 +939,7 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
         201,
         "application/json",
         json!({ "ok": true, "count": numero }).to_string().as_bytes(),
-        None,
+        "",
     );
 }
 
@@ -1065,6 +1092,27 @@ mod test_integracao_http {
             porta,
             &format!("GET {caminho} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"),
         )
+    }
+
+    #[test]
+    fn pagina_vai_comprimida_so_para_quem_aceita() {
+        let (estado, _) = estado_de_teste(600_000, None);
+        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let caminho = format!("/{}", ligado["url"].as_str().unwrap().rsplit('/').next().unwrap());
+        let (_, cabeca, inteira) = get(porta, &caminho);
+        assert!(!cabeca.contains("Content-Encoding"));
+        let pedir = |aceita: &str| http_cru(porta, &format!("GET {caminho} HTTP/1.1\r\nHost: x\r\nAccept-Encoding: {aceita}\r\n\r\n"));
+        let (status, cabeca, curta) = pedir("br;q=1.0, gzip, deflate");
+        assert_eq!(status, 200);
+        assert!(cabeca.contains("Content-Encoding: gzip\r\n") && cabeca.contains("Content-Security-Policy: "));
+        let mut aberta = String::new();
+        flate2::read::GzDecoder::new(&curta[..]).read_to_string(&mut aberta).unwrap();
+        assert!(aberta.starts_with("<!doctype html>") && aberta.trim_end().ends_with("</html>"));
+        assert_eq!(aberta.len(), inteira.len(), "a mesma página, fora o nonce");
+        assert!(curta.len() < 60_000, "a página pesa {} bytes na rede", curta.len());
+        assert!(!pedir("gzip;q=0, identity").1.contains("Content-Encoding"));
+        estado.stop(false);
     }
 
     fn post_foto(porta: u16, caminho: &str, corpo: &[u8], photo_id: Option<&str>) -> (u16, String, Vec<u8>) {

@@ -28,6 +28,7 @@ export const RELEASE_NOTES = Object.freeze([
       {title: 'releaseNotes.summa2.check', cards: [
         {icon: 'settings', title: 'releaseNotes.summa2.settings', body: 'releaseNotes.summa2.settingsBody'},
         {icon: 'plug', title: 'releaseNotes.summa2.zen', body: 'releaseNotes.summa2.zenBody'},
+        {icon: 'clock', title: 'releaseNotes.summa2.old', body: 'releaseNotes.summa2.oldBody'},
         {icon: 'history', title: 'releaseNotes.summa2.git', body: 'releaseNotes.summa2.gitBody'},
       ]},
     ],
