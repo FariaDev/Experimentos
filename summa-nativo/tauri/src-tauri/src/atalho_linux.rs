@@ -113,11 +113,41 @@ pub fn garantir_no_boot() {
 
 /* A 1.5.3 troca o AppImage, abre o novo e espera este arquivo; sem ele, em 60 s
    mata o processo e volta à versão anterior (`linux-appimage-update.cjs`). */
-static BOOT_ACEITO: AtomicBool = AtomicBool::new(false);
+/// Os dois fatos que a troca espera, em qualquer ordem: dados abertos e janela
+/// principal carregada. Só quem completa o par recebe `true`, uma vez.
+struct Partida {
+    boot: AtomicBool,
+    janela: AtomicBool,
+    avisada: AtomicBool,
+}
 
-/// Os dados abriram: o próximo carregamento da janela principal confirma a troca.
+impl Partida {
+    const fn nova() -> Self {
+        Self { boot: AtomicBool::new(false), janela: AtomicBool::new(false), avisada: AtomicBool::new(false) }
+    }
+
+    fn marcar(&self, fato: &AtomicBool) -> bool {
+        fato.store(true, Ordering::SeqCst);
+        self.boot.load(Ordering::SeqCst)
+            && self.janela.load(Ordering::SeqCst)
+            && !self.avisada.swap(true, Ordering::SeqCst)
+    }
+}
+
+static PARTIDA: Partida = Partida::nova();
+
+/// Os dados abriram.
 pub fn boot_aceito() {
-    BOOT_ACEITO.store(true, Ordering::SeqCst);
+    if PARTIDA.marcar(&PARTIDA.boot) {
+        avisar();
+    }
+}
+
+/// A janela principal terminou de carregar.
+pub fn janela_carregada() {
+    if PARTIDA.marcar(&PARTIDA.janela) {
+        avisar();
+    }
 }
 
 fn gravar_sinal(arquivo: &Path) -> std::io::Result<()> {
@@ -131,11 +161,8 @@ fn gravar_sinal(arquivo: &Path) -> std::io::Result<()> {
         .write_all(b"ready")
 }
 
-/// Janela principal carregada: grava `SUMMA_APPIMAGE_READY_FILE`, se veio.
-pub fn janela_carregada() {
-    if !BOOT_ACEITO.load(Ordering::SeqCst) {
-        return;
-    }
+/// Grava `SUMMA_APPIMAGE_READY_FILE`, se veio.
+fn avisar() {
     let Some(arquivo) = std::env::var_os("SUMMA_APPIMAGE_READY_FILE").map(PathBuf::from) else {
         return;
     };
@@ -222,6 +249,17 @@ mod testes {
         alheio.executavel = "/usr/bin/summa".into();
         assert_eq!(garantir(&alheio), Ok(false));
         assert!(!cena.0.join("casa").exists());
+    }
+
+    #[test]
+    fn confirma_a_troca_com_os_dois_fatos_em_qualquer_ordem() {
+        for boot_primeiro in [true, false] {
+            let partida = Partida::nova();
+            let (primeiro, depois) = if boot_primeiro { (&partida.boot, &partida.janela) } else { (&partida.janela, &partida.boot) };
+            assert!(!partida.marcar(primeiro));
+            assert!(partida.marcar(depois));
+            assert!(!partida.marcar(depois), "uma vez só");
+        }
     }
 
     #[test]
