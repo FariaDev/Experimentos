@@ -2340,6 +2340,7 @@
   "review.training.back": "Voltar ao treino",
   "review.training.title": "Treinar para a prova",
   "review.training.rule": "O treino não muda as datas de revisão.",
+  "review.training.ruleMissed": "As datas de revisão só mudam se você tocar em Rever amanhã.",
   "review.training.all": "Tudo",
   "review.training.missed": "Só o que errei",
   "review.training.leave": "Sair do treino",

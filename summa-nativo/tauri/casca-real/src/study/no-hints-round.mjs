@@ -291,7 +291,7 @@ function delivered(active) {
   item.dataset.right = String(result.correct);
   const spent = active.timing?.times[index] || 0;
   if (spent >= 1000) item.prepend(node('p', 'round-spent', [roundClock(spent, true)]));
-  item.prepend(node('strong', '', [msg(result.correct ? 'right' : 'wrong')]));
+  item.prepend(node('strong', '', [`${index + 1}. ${msg(result.correct ? 'right' : 'wrong')}`]));
   if (!result.correct && active.pdf) item.append(button(msg('review'), () => keep(active, index), 'round-link'));
   return item;
  }));

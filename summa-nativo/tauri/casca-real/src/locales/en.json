@@ -2340,6 +2340,7 @@
   "review.training.back": "Back to practice",
   "review.training.title": "Practice for the exam",
   "review.training.rule": "Practice doesn’t change your review dates.",
+  "review.training.ruleMissed": "Review dates only change if you choose Review tomorrow.",
   "review.training.all": "Everything",
   "review.training.missed": "Only what I missed",
   "review.training.leave": "Leave practice",

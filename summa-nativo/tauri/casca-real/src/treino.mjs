@@ -188,7 +188,7 @@ export function createTreino({course, items, tomorrow, changed}) {
     if (!missed.length) return [el('h3', {class: 'review-empty-title', tabindex: '-1'}, [title]), el('p', {class: 'review-empty'}, [message('review.training.rule')]), done];
     return [
       el('h3', {class: 'review-question', tabindex: '-1'}, [title]),
-      el('p', {class: 'treino-rule'}, [message('review.training.rule')]),
+      el('p', {class: 'treino-rule'}, [message('review.training.ruleMissed')]),
       el('div', {class: 'review-group'}, [
         el('h4', {class: 'review-group-title'}, [message('review.training.missedTitle')]),
         el('div', {class: 'treino-missed'}, missed.flatMap(missedRow)),

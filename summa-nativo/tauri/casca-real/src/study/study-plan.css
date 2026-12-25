@@ -17,6 +17,8 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .plan-pill.primary{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .plan-pill.primary:hover{background:var(--subject-hover)}
 .plan-pill:disabled{opacity:.5}
+/* A cor da matéria a meia força não se lia em nenhum dos dois temas. */
+.plan-pill.primary:disabled{opacity:1;background:var(--raised);color:var(--muted)}
 .plan-quiet{height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg)}
 .plan-quiet:hover{background:var(--hover);color:var(--fg)}
 .plan-offers{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:20px}
