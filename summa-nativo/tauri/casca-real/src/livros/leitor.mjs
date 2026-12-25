@@ -541,7 +541,8 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    await navegar(pagina,false);
    if(signal.aborted||!cheia||modo!==novo)return;
    if(conversa)telaCheia.abrir(conversa.ponto,{anexar:false,focar:false});
-   c.modo.focus({preventScroll:true});
+   /* De volta à leitura: com o foco no botão, a seta não revelaria o próximo trecho. */
+   c.vista.focus({preventScroll:true});
   }
   c.cheiaBtn.onclick=()=>void alternarCheia(true);c.sair.onclick=()=>void alternarCheia(false);
   c.modo.onclick=()=>pop(c.modoPop.hidden?c.modoPop:null);

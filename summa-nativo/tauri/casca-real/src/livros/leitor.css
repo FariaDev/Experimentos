@@ -283,6 +283,8 @@ body.chat-collapsed #sidebar .livros-tutor-rodape .livros-tutor-mostrar{display:
 body.livro-cheio>:is(header,main,#side-edge,.skip-link){visibility:hidden}
 body.livro-cheio .livros-leitura-layout{position:fixed;inset:0;z-index:20;visibility:visible;background:var(--surface)}
 .livros-leitor-cab [hidden]{display:none}
+/* A leitura é a janela inteira: um contorno em volta dela não diz onde o foco está. */
+.livros-cheia .livros-vista:focus-visible{outline:0}
 .livros-cheia .livros-leitor-cab{padding-inline:calc(14px + var(--lights-w)) 14px}
 body.custom-titlebar .livros-cheia .livros-leitor-cab{padding-inline-end:calc(14px + var(--titlebar-reserve,138px))}
 .livros-modo{display:flex;align-items:center;gap:6px;flex:none;height:34px;margin-inline-start:8px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
