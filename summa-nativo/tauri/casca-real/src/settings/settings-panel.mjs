@@ -30,6 +30,13 @@ async function setAlong(on) {
 }
 
 /** @param {boolean} on */
+async function setOfflineNotice(on) {
+  S.offlineNotice = on;
+  window.dispatchEvent(new Event('desk-context-notice'));
+  save(true);
+}
+
+/** @param {boolean} on */
 async function setPassivity(on) {
   await window.desk.passivityPreference(on);
   setPassivityEnabled(on);
@@ -92,6 +99,7 @@ export async function paintSettingsPanel() {
   const desk = S.appConfig.desk || {};
   for (const key of DESK_FLAGS) paintSwitch($(`#cfg-desk-${key}`), desk[key] !== false);
   paintSwitch($('#cfg-passivity-notice'), passivityEnabled());
+  paintSwitch($('#cfg-offline-notice'), S.offlineNotice !== false);
   paintSwitch($('#cfg-web-search'), S.webSearch === true);
   paintSwitch($('#cfg-composer-along'), S.composerAlong !== false);
   const title = /** @type {HTMLInputElement} */ ($('#cfg-title'));
@@ -121,6 +129,7 @@ export function initSettingsPanel(actions) {
   host = actions;
   for (const key of DESK_FLAGS) wireSwitch($(`#cfg-desk-${key}`), (on) => saveDesk({[key]: on}));
   wireSwitch($('#cfg-passivity-notice'), setPassivity);
+  wireSwitch($('#cfg-offline-notice'), setOfflineNotice);
   wireSwitch($('#cfg-web-search'), setWebSearch);
   wireSwitch($('#cfg-composer-along'), setAlong);
   const title = /** @type {HTMLInputElement} */ ($('#cfg-title'));
