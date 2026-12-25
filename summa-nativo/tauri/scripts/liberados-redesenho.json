@@ -316,6 +316,16 @@
   "Resumo dos erros antes da prova": [
    "erros-resumo.mjs"
   ],
+  "Correções da revisão externa: figuras, quiz e resposta em andamento": [
+   "chat/stream-blocks.mjs",
+   "figures/plot-render.mjs",
+   "figures/svg-guard.mjs",
+   "livros/quiz-resposta.mts",
+   "materials/pdf-template.css"
+  ],
+  "Exportar o Caderno para o Anki": [
+   "anki-export.mjs"
+  ],
   "Abas: reabrir, atalhos à vista e arrastar": [
    "closed-tabs.mjs",
    "generated/closedtabs.core.js",

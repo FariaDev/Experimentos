@@ -1840,6 +1840,12 @@ export function criarMetodosTutor(deps) {
       const resultado = await invoke('casca_exportar_chat', {nome, texto: corpo});
       return resultado?.saved ? {saved: true, file: String(resultado.file || '')} : {saved: false};
     },
+    /* O Caderno em texto para o Anki: a mesma janela de salvar, com nome `.txt`. */
+    reviewExport: async (/** @type {{name: string, text: string}} */ {name, text}) => {
+      registrarReal('reviewExport', 'Caderno exportado pelo diálogo de salvar (casca_exportar_chat)');
+      const resultado = await invoke('casca_exportar_chat', {nome: name, texto: text});
+      return resultado?.saved ? {saved: true, file: String(resultado.file || '')} : {saved: false};
+    },
     opencodeStatus: async () => {
       if (!tutorLigado()) return stubNomeado('opencodeStatus')();
       registrarReal('opencodeStatus', 'sem chave guardada no isolamento B.3');
