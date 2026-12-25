@@ -1,6 +1,6 @@
 [package]
 name = "summa-nativo-tauri"
-version = "0.1.0"
+version = "2.0.0"
 description = "Protótipo Tauri 2 da fatia da Summa (fase 0 de summa-nativo)"
 authors = ["Experimentos"]
 edition = "2021"

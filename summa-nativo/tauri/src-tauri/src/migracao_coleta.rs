@@ -37,9 +37,10 @@ pub struct Coleta {
 
 /// Pastas do topo que nunca entram na cópia, por caminhada: perfil do
 /// Chromium (`electron/`) nas duas raízes, cache de compilação na raiz
-/// de Mesa e o binário baixado do OpenCode no runtime.
+/// de Mesa, o binário baixado do OpenCode e os instaladores que a versão
+/// anterior baixou para se atualizar, no runtime.
 const IGNORAR_RAIZ_MESA: &[&str] = &["compile-cache", "electron"];
-const IGNORAR_RAIZ_RUNTIME: &[&str] = &["electron", "opencode"];
+const IGNORAR_RAIZ_RUNTIME: &[&str] = &["electron", "opencode", "update-installer", "update-dmg"];
 
 /// Travas conhecidas do app, por caminho exato no runtime. `.lock`
 /// do aluno (ex.: `Cargo.lock` de matéria) é dado dele e copia.

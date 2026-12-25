@@ -33,6 +33,8 @@ on:
       - "summa-nativo/tauri/scripts/verificar-macos.sh"
       - "summa-nativo/tauri/scripts/prova-instalador-windows.*"
       - "summa-nativo/tauri/scripts/provar-dmg.sh"
+      - "summa-nativo/tauri/scripts/nomear-instaladores.mjs"
+      - "summa-nativo/tauri/src-tauri/src/atalho_linux.rs"
       - "summa-nativo/tauri/scripts/provar-atualizador-local.mjs"
       - "summa-nativo/tauri/scripts/capturar-153-atualizador-local.mjs"
       - "summa-nativo/tauri/scripts/publicar-atualizador.mjs"
@@ -229,6 +231,11 @@ jobs:
         shell: bash
         run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri --dist summa-nativo/tauri/dist
 
+      - name: Nomes dos instaladores (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/nomear-instaladores.mjs macos
+
       - name: Artefatos macOS
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
@@ -244,6 +251,11 @@ jobs:
         shell: bash
         run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri.exe --dist summa-nativo/tauri/dist
 
+      - name: Nomes dos instaladores (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/nomear-instaladores.mjs windows
+
       - name: Artefatos Windows
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -258,6 +270,11 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: node summa-nativo/tauri/scripts/verificar-release-sem-harness.mjs --binario summa-nativo/tauri/src-tauri/target/release/summa-nativo-tauri --dist summa-nativo/tauri/dist
+
+      - name: Nomes dos instaladores (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: node summa-nativo/tauri/scripts/nomear-instaladores.mjs linux
 
       - name: Artefatos Linux
         if: runner.os == 'Linux'
