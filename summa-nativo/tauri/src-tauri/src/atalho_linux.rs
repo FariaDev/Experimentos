@@ -4,11 +4,9 @@
 //! regravados quando mudam. Assim o atalho acompanha o arquivo que mudou de
 //! pasta; a atualização troca o AppImage no mesmo caminho.
 //! Deb e rpm trazem o próprio atalho: fora do AppImage nada é escrito.
-//! Aqui também mora o aviso de 'abri bem' à 1.5.3 que trocou o AppImage.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 const ICONE: &[u8] = include_bytes!("../../casca-real/assets/app-icon/summa-light-256.png");
 /// Classe X11 da janela (nome do binário), para o menu juntar janela e atalho.
@@ -111,67 +109,6 @@ pub fn garantir_no_boot() {
     }
 }
 
-/* A 1.5.3 troca o AppImage, abre o novo e espera este arquivo; sem ele, em 60 s
-   mata o processo e volta à versão anterior (`linux-appimage-update.cjs`). */
-/// Os dois fatos que a troca espera, em qualquer ordem: dados abertos e janela
-/// principal carregada. Só quem completa o par recebe `true`, uma vez.
-struct Partida {
-    boot: AtomicBool,
-    janela: AtomicBool,
-    avisada: AtomicBool,
-}
-
-impl Partida {
-    const fn nova() -> Self {
-        Self { boot: AtomicBool::new(false), janela: AtomicBool::new(false), avisada: AtomicBool::new(false) }
-    }
-
-    fn marcar(&self, fato: &AtomicBool) -> bool {
-        fato.store(true, Ordering::SeqCst);
-        self.boot.load(Ordering::SeqCst)
-            && self.janela.load(Ordering::SeqCst)
-            && !self.avisada.swap(true, Ordering::SeqCst)
-    }
-}
-
-static PARTIDA: Partida = Partida::nova();
-
-/// Os dados abriram.
-pub fn boot_aceito() {
-    if PARTIDA.marcar(&PARTIDA.boot) {
-        avisar();
-    }
-}
-
-/// A janela principal terminou de carregar.
-pub fn janela_carregada() {
-    if PARTIDA.marcar(&PARTIDA.janela) {
-        avisar();
-    }
-}
-
-fn gravar_sinal(arquivo: &Path) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(arquivo)?
-        .write_all(b"ready")
-}
-
-/// Grava `SUMMA_APPIMAGE_READY_FILE`, se veio.
-fn avisar() {
-    let Some(arquivo) = std::env::var_os("SUMMA_APPIMAGE_READY_FILE").map(PathBuf::from) else {
-        return;
-    };
-    std::env::remove_var("SUMMA_APPIMAGE_READY_FILE");
-    if let Err(erro) = gravar_sinal(&arquivo) {
-        eprintln!("[atalho] não avisou a versão anterior: {erro}");
-    }
-}
-
 #[cfg(all(test, unix))]
 mod testes {
     use super::*;
@@ -249,17 +186,6 @@ mod testes {
         alheio.executavel = "/usr/bin/summa".into();
         assert_eq!(garantir(&alheio), Ok(false));
         assert!(!cena.0.join("casa").exists());
-    }
-
-    #[test]
-    fn confirma_a_troca_com_os_dois_fatos_em_qualquer_ordem() {
-        for boot_primeiro in [true, false] {
-            let partida = Partida::nova();
-            let (primeiro, depois) = if boot_primeiro { (&partida.boot, &partida.janela) } else { (&partida.janela, &partida.boot) };
-            assert!(!partida.marcar(primeiro));
-            assert!(partida.marcar(depois));
-            assert!(!partida.marcar(depois), "uma vez só");
-        }
     }
 
     #[test]

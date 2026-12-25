@@ -29,7 +29,8 @@ O que mudou em relação ao plano original:
   `Summa.ready` e, com `/UPDATE`, não cria atalho. A ponte roda `/S`, confere
   o registro e abre o app depois de sair.
 - **Linux:** a troca espera `SUMMA_APPIMAGE_READY_FILE`; o app novo passou a
-  gravá-lo quando os dados abrem e a janela carrega (`atalho_linux.rs`).
+  gravá-lo quando os dados abrem e a janela carrega (`aviso_abertura.rs`); no
+  Windows vale o mesmo com `SUMMA_READY_FILE`.
 - **Zip e clone:** a ponte recusa a 2.x e aponta para o instalador.
 - **Dados:** o app novo não usa a pasta antiga no lugar. Ele copia
   `Mesa de Estudos` para `Summa Nativo` na primeira abertura; a original fica.
