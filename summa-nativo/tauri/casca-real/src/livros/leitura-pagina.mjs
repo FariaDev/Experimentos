@@ -119,18 +119,18 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   return Math.max(fundo(caixa),...caixas.map(e=>e.caixa).filter(e=>topo(e)<meio&&fundo(e)>inicio).map(fundo));
  }
  /** Põe os botões do trecho na página. Sem próximo, `revelar` é null.
-  * @param {HTMLElement} aqui @param {HTMLElement|null} revelar @param {number} p */
+  * @param {HTMLElement|null} aqui @param {HTMLElement|null} revelar @param {number} p */
  function ancorar(aqui,revelar,p){
-  folha.append(aqui,...(revelar?[revelar]:[]));
+  folha.append(...[aqui,revelar].filter(el=>!!el));
   const deste=caixas.filter(e=>e.passo===p).at(-1)?.caixa,proximo=caixas.find(e=>e.passo===p+1)?.caixa;
-  if(deste){
+  if(deste&&aqui){
    aqui.style.left=deste.style.left;
    aqui.style.top=pe(deste)+'%';
   }
   if(!revelar||!proximo)return;
   revelar.style.left=(parseFloat(proximo.style.left)+parseFloat(proximo.style.width)/2)+'%';
   revelar.style.top=(parseFloat(proximo.style.top)+parseFloat(proximo.style.height)/2)+'%';
-  if(aqui.hidden||revelar.hidden)return;
+  if(!aqui||aqui.hidden||revelar.hidden)return;
   /* Trecho curto: o Revelar sai de cima dos botões do atual. */
   const a=aqui.getBoundingClientRect(),r=revelar.getBoundingClientRect(),altura=folha.clientHeight;
   if(altura&&r.left<a.right+8&&r.right>a.left-8&&r.top<a.bottom+4&&r.bottom>a.top-4)
@@ -160,7 +160,9 @@ export function montarPagina(pdf,blocos,passo,revelar,resolver,escala=1){
   redesenho=tarefa;
   return tarefa.promise.then(()=>{canvas.replaceWith(novo);canvas=novo;viewport=vp;redesenho=null;},()=>{});
  }
- return {folha,render,pintar,ancorar,alinharResolvedores,nitidez,
+ /** A altura do trecho na folha, de 0 a 1. @param {number} p */
+ const topoDe=p=>Math.min(1,...caixas.filter(e=>e.passo===p).map(e=>parseFloat(e.caixa.style.top)/100));
+ return {folha,render,pintar,ancorar,alinharResolvedores,nitidez,topoDe,
   posicionar:(el,caixa)=>retangulo(el,caixa,base.width,base.height),
   alturaPdf:y=>{const r=canvas.getBoundingClientRect();return (y-r.top)*base.height/r.height;},
   recorteDe:caixas=>recorteDoPasso(canvas,caixas,viewport.scale),

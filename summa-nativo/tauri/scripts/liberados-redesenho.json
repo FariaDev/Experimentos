@@ -151,6 +151,8 @@
   "11 Livros": [
    "livros-estante.mjs",
    "livros/atual.mjs",
+   "livros/cheia-view.mjs",
+   "livros/cheia.mjs",
    "livros/leitor.mjs",
    "livros/leitura-pagina.mjs",
    "livros/leitura-texto.mjs",

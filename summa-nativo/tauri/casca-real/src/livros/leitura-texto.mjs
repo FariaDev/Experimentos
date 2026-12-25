@@ -44,9 +44,11 @@ function no(tag,classe='',texto='') {
  * Monta a página como texto. Mesma interface de montarPagina.
  * @param {PDFPage} pdf @param {Bloco[]} blocos @param {number} passo @param {(p:number)=>void} revelar
  * @param {(exercicioId:string)=>void} [resolver]
+ * @param {number} [_escala] só a página desenhada usa
+ * @param {boolean} [centrar] o trecho atual rola para o meio da tela
  * @example const pagina=montarTexto(pdf,blocos,0,revelar); await pagina.render.promise;
  */
-export function montarTexto(pdf,blocos,passo,revelar,resolver){
+export function montarTexto(pdf,blocos,passo,revelar,resolver,_escala=1,centrar=false){
  const escala=Math.max(2,devicePixelRatio);
  const viewport=pdf.getViewport({scale:escala});
  const canvas=document.createElement('canvas');
@@ -97,7 +99,7 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver){
    el.classList.toggle('livros-texto-atual',p===proximo);
   }
   const atual=itens.find(i=>i.passo===proximo)?.el;
-  if(rolar&&atual)atual.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  if(rolar&&atual)atual.scrollIntoView({block:centrar?'center':'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  }
  pintar(passo,false);
  const tarefa=pdf.render({canvas,viewport,background:'#ffffff'});
@@ -118,7 +120,15 @@ export function montarTexto(pdf,blocos,passo,revelar,resolver){
   if(deste)deste.after(aqui);else aqui.remove();
   if(revelar){if(proximo)proximo.before(revelar);else folha.append(revelar);}
  }
- return {folha,render,pintar,ancorar,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
+ /** Põe `el` logo depois do trecho e dos botões dele.
+  * @param {number} p @param {HTMLElement} el */
+ function depoisDe(p,el){
+  const deste=itens.filter(i=>i.passo===p).at(-1)?.el;
+  if(!deste){folha.append(el);return;}
+  const botoes=deste.nextElementSibling;
+  (botoes&&botoes!==el&&botoes.classList.contains('livros-aqui')?botoes:deste).after(el);
+ }
+ return {folha,render,pintar,ancorar,depoisDe,alinharResolvedores:()=>{},nitidez:()=>Promise.resolve(),
   recorteDe:(/** @type {number[][]} */ caixas)=>recorteDoPasso(canvas,caixas,escala),
   recorte:(/** @type {number} */ p)=>recorteDoPasso(canvas,blocos.filter(b=>b.passo===p).map(b=>b.caixa),escala),
   paginaAbaixo:(/** @type {number} */ atual,/** @type {number} */ limite)=>ateFimDaTela(topos(),atual,limite),
