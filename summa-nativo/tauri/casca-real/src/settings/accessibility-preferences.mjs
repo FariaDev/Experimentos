@@ -61,7 +61,7 @@ export function applyAccessibility(value, doc = document) {
   const next = normalizeAccessibility(value);
   const root = doc.documentElement;
   toggle(root, 'motion', next.reduceMotion || lightEffects() ? 'reduce' : '');
-  toggle(root, 'contrast', next.moreContrast || systemContrast(doc, next) ? 'more' : '');
+  toggle(root, 'contrast', systemContrast(doc, next) || next.moreContrast ? 'more' : '');
   toggle(root, 'underlineLinks', next.underlineLinks ? 'true' : '');
   toggle(root, 'textSpacing', next.textSpacing ? 'wide' : '');
   globalThis.window?.desk?.setUiScale?.(next.uiScale);
