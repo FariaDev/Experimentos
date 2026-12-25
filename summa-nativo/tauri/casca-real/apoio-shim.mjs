@@ -2259,14 +2259,14 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
  * com turno em curso, `busy` sem tocar em nada (o renderer avisa e a
  * troca vale na próxima conexão); ociosa, persiste o estado e derruba
  * a ponte — o renderer reconecta em seguida (`relinked: true`).
- * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean,
+ * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean | Promise<boolean>,
  *   gravarEstado: () => Promise<void>, pararPonte: () => Promise<void>}} deps
  * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
  */
 export function criarReligadorPonteTutor(deps) {
   return async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
     if (!deps.ponteSubida()) return {relinked: false};
-    if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    if (await deps.tutorOcupado()) return {relinked: false, busy: true};
     if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect(motivo, opcoes);
     await deps.gravarEstado();
     await deps.pararPonte();

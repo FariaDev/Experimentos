@@ -181,6 +181,34 @@ export async function ferramentaNaLateralSolta(pedido, {pedir, minha, executar, 
   if (assumir) await executar(pedido);
 }
 
+/**
+ * A principal pergunta à janela solta se há resposta em andamento lá: só ela
+ * sabe, e religar o tutor derruba o servidor das duas. Sem resposta no prazo,
+ * conta como ocupada enquanto a janela existir.
+ * @param {{avisar: (assunto: 'tutorOcupado', dados: {pergunta: string}) => unknown, lateralSolta: () => boolean, prazoMs?: number}} deps
+ */
+export function criarPerguntaDeOcupado({avisar, lateralSolta, prazoMs = 1500}) {
+  /** @type {Map<string, (ocupado: boolean) => void>} */
+  const esperando = new Map();
+  let contador = 0;
+  return {
+    /** @returns {Promise<boolean>} */
+    perguntar: async () => {
+      if (!lateralSolta()) return false;
+      contador += 1;
+      const pergunta = `o${contador}`;
+      return new Promise((resolver) => {
+        const fim = (/** @type {boolean} */ ocupado) => { clearTimeout(relogio); esperando.delete(pergunta); resolver(ocupado); };
+        const relogio = setTimeout(() => fim(lateralSolta()), prazoMs);
+        esperando.set(pergunta, fim);
+        avisar('tutorOcupado', {pergunta});
+      });
+    },
+    /** @param {{pergunta: string, ocupado: boolean}} dados */
+    responder: ({pergunta, ocupado}) => { esperando.get(pergunta)?.(ocupado); },
+  };
+}
+
 /* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
    do corpo. Aqui vão os que mudam a aparência do painel; `style` e as outras
    classes são da disposição das colunas, que a lateral não mostra. */

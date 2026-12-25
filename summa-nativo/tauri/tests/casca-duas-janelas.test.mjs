@@ -29,6 +29,10 @@ class Mesa {
     this.janelas = [];
     /** Com um tutor, responde aos pedidos HTTP dele. @type {((args: any) => any) | null} */
     this.tutor = null;
+    /** Leva os avisos à lateral e os pedidos à principal. @type {((args: any) => void) | null} */
+    this.entregarAviso = null;
+    /** @type {((args: any) => void) | null} */
+    this.entregarPedido = null;
   }
 
   /** O estado que está no disco agora. */
@@ -68,6 +72,8 @@ class Mesa {
           tutorReal: !!this.tutor, tutorBinario: this.tutor ? '/fake/opencode' : '', capturarDisponivel: true, atualizadorCheck: true, livre: false};
       }
       if (comando === 'casca_gravar_estado') { this.disco = args.estadoJson; return null; }
+      if (comando === 'casca_sidechat_avisar' && this.entregarAviso) { setTimeout(this.entregarAviso, 0, args); return null; }
+      if (comando === 'casca_sidechat_pedir' && args.acao === 'ocupado' && this.entregarPedido) { setTimeout(this.entregarPedido, 0, args); return null; }
       if (comando === 'casca_sidechat_estado') { this.aCaminho.push(args); return null; }
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_estudo_ler') return this.estudo[args.nome] ?? null;
@@ -390,4 +396,52 @@ test('a abertura e as ações da lateral não chamam comando negado pela ACL', a
     'casca_conferir_global_definir', 'casca_tray_gravar', 'casca_fila_gravar']) {
     assert.equal(contar(lateral, comando), 0, `${comando} é da principal`);
   }
+});
+
+test('religar o tutor espera a resposta da conversa à parte solta, e tenta de novo quando ela acaba', async () => {
+  const alvo = /** @type {any} */ (globalThis);
+  /** @type {Array<() => void>} */
+  const prontos = [];
+  let livres = 0;
+  alvo.addEventListener = (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { if (tipo === 'desk-layout-ready') prontos.push(fn); };
+  alvo.document = {addEventListener() {}, querySelectorAll: () => [], querySelector: () => null};
+  alvo.dispatchEvent = (/** @type {Event} */ evento) => { if (evento.type === 'desk-tutor-livre') livres += 1; return true; };
+  try {
+    const mesa = new Mesa({courseId: 'curso-b1', sidechatDetached: true, modelDefault: {provider: 'opencode', id: 'm1'}});
+    mesa.tutor = tutorFalso;
+    const principal = await mesa.abrir('principal', 'religar-principal');
+    await principal.usar(() => prontos.splice(0).forEach((fn) => fn()));
+    assert.equal(contar(principal, 'casca_sidechat_soltar'), 1);
+    delete alvo.document;
+    const lateral = await mesa.abrir(LATERAL, 'religar-lateral');
+    /* O Tauri entre as duas: o aviso chega à lateral, e o pedido dela, à principal. */
+    let muda = false;
+    mesa.entregarAviso = (/** @type {any} */ args) => {
+      if (!muda) void lateral.usar(() => lateral.escutas['casca-sidechat-aviso']({payload: args}));
+    };
+    mesa.entregarPedido = (/** @type {any} */ args) => { void principal.usar(() => principal.escutas['casca-sidechat-pedido']({payload: args})); };
+
+    await principal.desk.connect('religar');
+    await lateral.desk.connect('religar');
+    const {id} = await lateral.desk.sidechatOpen({});
+    const envio = await lateral.desk.sidechatPrompt({id, text: 'por quê?'});
+    assert.notEqual(envio?.sent, false, JSON.stringify(envio));
+
+    assert.deepEqual(await principal.desk.languageRelink(), {relinked: false, busy: true});
+    assert.equal(contar(principal, 'casca_tutor_parar'), 0, 'a resposta de lá não é cortada');
+    assert.equal(livres, 0);
+
+    await lateral.usar(() => lateral.escutas['casca-tutor-sse']({payload: {type: 'session.execution.succeeded', data: {sessionID: 'ses_teste'}}}));
+    /* A espera corre num relógio da principal: o `invoke` do momento tem de ser o dela. */
+    await principal.usar(async () => { for (let i = 0; i < 80 && !livres; i += 1) await espera(50); });
+    assert.deepEqual(lateral.recusados, []);
+    assert.equal(livres, 1, 'a principal fica sabendo que pode religar');
+
+    muda = true;
+    assert.deepEqual(await principal.desk.languageRelink(), {relinked: false, busy: true}, 'janela aberta que não responde conta como ocupada');
+    muda = false;
+    assert.deepEqual(await principal.desk.languageRelink(), {relinked: true});
+    assert.equal(contar(principal, 'casca_tutor_parar'), 1);
+    assert.equal(principal.comandos.filter(([nome, args]) => nome === 'casca_sidechat_avisar' && args.assunto === 'tutorReligado').length, 1);
+  } finally { delete alvo.addEventListener; delete alvo.document; delete alvo.dispatchEvent; }
 });

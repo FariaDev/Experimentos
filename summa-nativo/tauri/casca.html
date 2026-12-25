@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dqV9X2CdbK0YdpSBkvXJDLRGudwhXsy08nlMHzoA+4E=' 'wasm-unsafe-eval' 'sha256-dqV9X2CdbK0YdpSBkvXJDLRGudwhXsy08nlMHzoA+4E=' 'sha256-dqV9X2CdbK0YdpSBkvXJDLRGudwhXsy08nlMHzoA+4E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VhCYtjCKSLXcxbkbfn7sxxXyb3VSN0c98cfWn9bW2Tc=' 'wasm-unsafe-eval' 'sha256-VhCYtjCKSLXcxbkbfn7sxxXyb3VSN0c98cfWn9bW2Tc=' 'sha256-VhCYtjCKSLXcxbkbfn7sxxXyb3VSN0c98cfWn9bW2Tc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -29938,6 +29938,8 @@ function criarLateral(deps) {
     },
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
+    /** Resposta em andamento ou pergunta ainda saindo. */
+    respondendo: () => tradutorLateral.ocupado() || envios.size > 0,
     fecharSse: () => { gravador.limpar(); tradutorLateral.fecharSse(); },
     /* O servidor caiu para religar: o próximo envio sobe o canal de novo. */
     reiniciarPonte: () => {
@@ -30874,6 +30876,34 @@ async function ferramentaNaLateralSolta(pedido, {pedir, minha, executar, registr
     return;
   }
   if (assumir) await executar(pedido);
+}
+
+/**
+ * A principal pergunta à janela solta se há resposta em andamento lá: só ela
+ * sabe, e religar o tutor derruba o servidor das duas. Sem resposta no prazo,
+ * conta como ocupada enquanto a janela existir.
+ * @param {{avisar: (assunto: 'tutorOcupado', dados: {pergunta: string}) => unknown, lateralSolta: () => boolean, prazoMs?: number}} deps
+ */
+function criarPerguntaDeOcupado({avisar, lateralSolta, prazoMs = 1500}) {
+  /** @type {Map<string, (ocupado: boolean) => void>} */
+  const esperando = new Map();
+  let contador = 0;
+  return {
+    /** @returns {Promise<boolean>} */
+    perguntar: async () => {
+      if (!lateralSolta()) return false;
+      contador += 1;
+      const pergunta = `o${contador}`;
+      return new Promise((resolver) => {
+        const fim = (/** @type {boolean} */ ocupado) => { clearTimeout(relogio); esperando.delete(pergunta); resolver(ocupado); };
+        const relogio = setTimeout(() => fim(lateralSolta()), prazoMs);
+        esperando.set(pergunta, fim);
+        avisar('tutorOcupado', {pergunta});
+      });
+    },
+    /** @param {{pergunta: string, ocupado: boolean}} dados */
+    responder: ({pergunta, ocupado}) => { esperando.get(pergunta)?.(ocupado); },
+  };
 }
 
 /* Na 1.5.3 a janela solta copia ao vivo os atributos do `<html>` e as classes
@@ -34994,14 +35024,14 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
  * com turno em curso, `busy` sem tocar em nada (o renderer avisa e a
  * troca vale na próxima conexão); ociosa, persiste o estado e derruba
  * a ponte — o renderer reconecta em seguida (`relinked: true`).
- * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean,
+ * @param {{ponteSubida: () => boolean, tutorOcupado: () => boolean | Promise<boolean>,
  *   gravarEstado: () => Promise<void>, pararPonte: () => Promise<void>}} deps
  * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
  */
 function criarReligadorPonteTutor(deps) {
   return async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
     if (!deps.ponteSubida()) return {relinked: false};
-    if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    if (await deps.tutorOcupado()) return {relinked: false, busy: true};
     if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect(motivo, opcoes);
     await deps.gravarEstado();
     await deps.pararPonte();
@@ -44610,10 +44640,13 @@ async function garantirTutor() {
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
+const tutorOcupadoAqui = () => tradutorTutor.ocupado() || tradutorTutor.compactando()
+  || lateral?.tradutorOcupado() === true || conversasLivro?.tradutorOcupado() === true;
+/** Ocupado aqui ou na conversa à parte solta; a de cá é relida, porque a pergunta à outra janela demora. */
+const tutorOcupadoNasDuas = async () => tutorOcupadoAqui() || await ocupadoNaSolta.perguntar() || tutorOcupadoAqui();
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
-  tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando()
-    || lateral?.tradutorOcupado() === true || conversasLivro?.tradutorOcupado() === true,
+  tutorOcupado: tutorOcupadoNasDuas,
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
@@ -44630,8 +44663,23 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
 const relinkTutorPonte = async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
   const resultado = await relinkTutorPonteBase(motivo, opcoes);
   if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
+  if (resultado?.busy) void avisarQuandoDesocupar();
   return resultado;
 };
+
+/** Quem esperava para religar tenta de novo: a principal só ouve o fim das
+ *  próprias respostas, não o da conversa à parte. */
+let esperandoDesocupar = false;
+async function avisarQuandoDesocupar() {
+  if (esperandoDesocupar) return;
+  esperandoDesocupar = true;
+  try {
+    do {
+      await new Promise((resolver) => { /** @type {any} */ (setTimeout(resolver, 1000)).unref?.(); });
+    } while (await tutorOcupadoNasDuas());
+  } finally { esperandoDesocupar = false; }
+  window.dispatchEvent?.(new Event('desk-tutor-livre'));
+}
 
 let ultimoMsDaMensagem = 0;
 let contadorMensagemNoMs = 0;
@@ -53747,6 +53795,10 @@ const arbitroDeFerramentas = criarArbitroDeFerramentas({
   lateralSolta: () => lateralSoltaViva,
   daPrincipal: pedidoDaConversaNaTela,
 });
+const ocupadoNaSolta = criarPerguntaDeOcupado({
+  avisar: (assunto, dados) => avisarLateralSolta(assunto, dados),
+  lateralSolta: () => lateralSoltaViva,
+});
 
 /** A janela solta fechou: o painel daqui mostra o que ela deixou. */
 async function devolverLateralAPrincipal() {
@@ -53758,7 +53810,7 @@ async function devolverLateralAPrincipal() {
   window.dispatchEvent(new CustomEvent('desk-sidechat-open', {detail: {behind: !aFrente}}));
 }
 
-/** @param {'conversa' | 'aparencia' | 'preferencias'} assunto @param {any} dados */
+/** @param {'conversa' | 'aparencia' | 'preferencias' | 'tutorOcupado' | 'tutorReligado'} assunto @param {any} dados */
 function avisarLateralSolta(assunto, dados) {
   if (estadoEmMemoria.sidechatDetached !== true) return;
   void invoke('casca_sidechat_avisar', {assunto, dados})
@@ -53808,6 +53860,10 @@ if (ehLateralSoltado) {
       setTimeout(() => location.reload(), 0);
     }
     if (aviso?.assunto === 'tutorReligado') lateral.reiniciarPonte();
+    if (aviso?.assunto === 'tutorOcupado') {
+      void pedirAPrincipal('ocupado', {pergunta: aviso.dados.pergunta, ocupado: lateral.respondendo()})
+        .catch((erro) => registrarChamada('sidechatPedido', `ocupado: ${erro.message}`));
+    }
     if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
@@ -53868,6 +53924,7 @@ if (!ehLateralSoltado) {
         return lateral.contextoVivo(await nucleosB7().ajudantes.pdfsAbertos());
       },
       turno: () => lateral.entregarTurno(),
+      ocupado: (dados) => { ocupadoNaSolta.responder(dados); },
       ferramenta: (dados) => arbitroDeFerramentas.decidir(dados) || !dados.assumir,
       aviso: ({texto}) => nucleosB7().ajudantes.mostrarAviso(texto),
       peca: (alvo) => { window.dispatchEvent(new CustomEvent('quadro-goto-piece', {detail: alvo})); },

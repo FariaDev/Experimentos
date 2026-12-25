@@ -21,7 +21,7 @@ Object.assign(campo, {
 });
 
 const {ajudantes} = await import('../casca-real/nucleos-casca.mjs');
-const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
+const {aparenciaDaPagina, aplicarAparencia, atenderPedidosDaLateral, criarArbitroDeFerramentas, criarPedidosDaLateral, criarPerguntaDeOcupado, esconderForaDoPainel, ferramentaNaLateralSolta, marcarArrastoBarra, repassarAvisosDaLateral, tratarCliqueDaLateralSolta} = await import('../casca-real/lateral-solta-shim.mjs');
 
 const {criarLateral} = await import('../casca-real/sidechat-shim.mjs');
 const {tratarComandoLateral} = await import('./ajuda-loja-lateral.mjs');
@@ -291,4 +291,15 @@ test('o painel que recebe uma resposta em curso mostra o que já chegou e o rest
   emitir({id, event: {type: 'message_update', assistantMessageEvent: {type: 'text_delta', delta: 'resposta'}}});
   await espera(120);
   assert.match(mostrado(), /começo da resposta/);
+});
+
+test('fechar a janela solta sem resposta libera quem perguntou se ela está ocupada', async () => {
+  let aberta = false, avisos = 0;
+  const pergunta = criarPerguntaDeOcupado({avisar: () => { avisos += 1; }, lateralSolta: () => aberta, prazoMs: 30});
+  assert.equal(await pergunta.perguntar(), false);
+  assert.equal(avisos, 0, 'sem janela solta não pergunta');
+  aberta = true;
+  const espera = pergunta.perguntar();
+  aberta = false;
+  assert.equal(await espera, false);
 });
