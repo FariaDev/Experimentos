@@ -2305,6 +2305,7 @@ const livreSessoes = criarSessoesLivres({
 });
 
 const livreMateriais = criarMateriaisLivres(livreSessoes, {
+  tutorOcupado: () => tradutorTutor.ocupado(),
   escolherPdf: async () => {
     /* O título do catálogo `free.dialog.openPdf` (free-host.cjs:41),
        no idioma resolvido da casca. */

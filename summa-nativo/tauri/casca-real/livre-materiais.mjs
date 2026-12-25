@@ -536,6 +536,11 @@ function criarMateriaisLivres(sessoes, deps) {
   async function promover(nomeBruto) {
     const nome = typeof nomeBruto === 'string' ? nomeBruto.trim() : '';
     if (!nome) throw new ErroLivre('BAD_NAME', 'Dê um nome à nova matéria.');
+    /* Criar a matéria muda a pasta da conversa: a resposta em curso se perderia. */
+    const conferirTutor = () => {
+      if (deps.tutorOcupado?.() === true) throw new ErroLivre('TUTOR_BUSY', '\u{E000}free.promote.waitTutor');
+    };
+    conferirTutor();
     return sessoes.comMutacao('promote', async () => {
       const registro = sessoes.registroAtivoOuErro();
       if (registro.promotion && registro.promotion.status === 'promoted') {
@@ -547,6 +552,8 @@ function criarMateriaisLivres(sessoes, deps) {
       sessoes.assertAberto(registro);
       const parentDir = await deps.escolherPastaPromocao();
       if (!parentDir) return {cancelled: true};
+      /* A resposta pode ter começado com o seletor de pasta aberto. */
+      conferirTutor();
       const cursoId = String(deps.novoCursoId());
       const plano = await deps.prepararPromocao({
         sessaoId: registro.id,

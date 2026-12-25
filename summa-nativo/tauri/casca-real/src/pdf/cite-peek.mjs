@@ -9,19 +9,22 @@ export const PEEK_DELAY = 300;
 export const PEEK_WIDTH = 300;
 const GAP = 8;
 const EDGE = 8;
+const BESIDE_MIN = 180;
 const CACHE = 8;
 const REF = 'button.pdf-ref';
 
 /**
  * Onde a prévia cabe: acima, abaixo ou ao lado da citação (o lado que a deixar
- * maior), inteira dentro da janela e sem cobrir a citação.
+ * maior), inteira dentro da janela e sem cobrir a citação. Se nesse lugar ela
+ * tapar a resposta, vai para fora dela, do lado do PDF, quando couber legível.
  * @param {{left: number, right: number, top: number, bottom: number}} at a citação
  * @param {{width: number, height: number}} view a janela
  * @param {number} aspect altura sobre largura da página
+ * @param {{left: number, right: number, top: number, bottom: number}|null} [answer] a resposta que tem a citação
  * @returns {{left: number, top: number, width: number, height: number}|null} null = não cabe
  * @example placePeek({left: 0, right: 60, top: 700, bottom: 718}, {width: 1024, height: 768}, 1.41)
  */
-export function placePeek(at, view, aspect) {
+export function placePeek(at, view, aspect, answer = null) {
   const tall = view.height - 2 * EDGE;
   const wide = view.width - 2 * EDGE;
   const clamp = (value, max) => Math.max(EDGE, Math.min(value, max));
@@ -41,7 +44,19 @@ export function placePeek(at, view, aspect) {
     : side === 'left' ? at.left - GAP - width : at.right + GAP;
   const top = !vertical ? clamp((at.top + at.bottom - height) / 2, view.height - EDGE - height)
     : side === 'above' ? at.top - GAP - height : at.bottom + GAP;
-  return {left: Math.round(left), top: Math.round(top), width, height};
+  const near = {left: Math.round(left), top: Math.round(top), width, height};
+  if (!answer || near.left >= answer.right || near.left + width <= answer.left || near.top >= answer.bottom || near.top + height <= answer.top) return near;
+  const fit = (room) => Math.floor(Math.min(PEEK_WIDTH, room - GAP - EDGE, tall / aspect));
+  const before = fit(answer.left);
+  const after = fit(view.width - answer.right);
+  const beside = Math.max(before, after);
+  if (beside < BESIDE_MIN) return near;
+  const besideHeight = Math.floor(beside * aspect);
+  return {
+    left: Math.round(before >= after ? answer.left - GAP - beside : answer.right + GAP),
+    top: Math.round(clamp((at.top + at.bottom - besideHeight) / 2, view.height - EDGE - besideHeight)),
+    width: beside, height: besideHeight,
+  };
 }
 
 /**
@@ -117,7 +132,7 @@ export function bindCitePeek({doc, win, resolve, load}) {
   function place() {
     const at = anchor.getBoundingClientRect();
     const view = {width: win.innerWidth, height: win.innerHeight};
-    const spot = at.bottom > 0 && at.top < view.height ? placePeek(at, view, aspect) : null;
+    const spot = at.bottom > 0 && at.top < view.height ? placePeek(at, view, aspect, anchor.closest('.body')?.getBoundingClientRect()) : null;
     if (!spot) return false;
     for (const [key, value] of Object.entries(spot)) box.style[key] = `${value}px`;
     return true;

@@ -22,6 +22,17 @@ test('a prévia cabe na janela em qualquer canto e não cobre a citação', () =
   assert.equal(placePeek({left: 40, right: 60, top: 40, bottom: 58}, {width: 100, height: 100}, 1.4), null);
 });
 
+test('a prévia que taparia a resposta vai para o lado do PDF; sem espaço ali, fica onde estava', () => {
+  const view = {width: 1440, height: 900}, at = {left: 1100, right: 1180, top: 500, bottom: 518};
+  const near = placePeek(at, view, 1.414);
+  const answer = {left: 1020, right: 1420, top: 100, bottom: 700};
+  const box = placePeek(at, view, 1.414, answer);
+  assert.ok(box && box.left >= 8 && box.left + box.width <= answer.left, JSON.stringify(box));
+  assert.equal(box.width, 300);
+  assert.deepEqual(placePeek(at, view, 1.414, {left: 1020, right: 1420, top: 499, bottom: 519}), near, 'resposta curta não é tapada');
+  assert.deepEqual(placePeek(at, view, 1.414, {left: 120, right: 1400, top: 100, bottom: 700}), near, 'tutor na tela inteira');
+});
+
 test('página que o arquivo não tem não vira prévia', async () => {
   assert.equal(await renderPeekPage({numPages: 3, getPage: () => assert.fail('pediu a página')}, 4, 0, 1), null);
 });

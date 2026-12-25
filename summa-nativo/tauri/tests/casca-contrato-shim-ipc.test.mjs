@@ -117,6 +117,16 @@ test('promover: o host dá o token, o diário leva só rótulos e o material vai
   conferirContrato(m.mesa);
 });
 
+test('com o tutor respondendo, a Livre não vira matéria e nem a pasta é pedida', async () => {
+  const m = await naLivreComMaterial();
+  const resposta = m.tela.escrever('Explique lentes');
+  await m.mesa.relogio.andar(2000);
+  await assert.rejects(m.promover(), /free\.promote\.waitTutor/);
+  assert.equal(pedidos(m.mesa, 'casca_escolher').length, 0);
+  assert.equal(pedidos(m.mesa, 'casca_livre_promover_preparar').length, 0);
+  await Promise.resolve(resposta).catch(() => {});
+});
+
 test('commit recusado desfaz por token e esquece o plano', async () => {
   const m = await naLivreComMaterial();
   m.mesa.falhar('casca_livre_promover_commit');
