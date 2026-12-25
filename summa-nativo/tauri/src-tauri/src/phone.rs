@@ -1321,6 +1321,28 @@ mod test_integracao_http {
         assert_eq!((caiu["state"].as_str(), caiu["url"].as_str()), (Some("error"), Some("")));
     }
 
+    /// Sobe o servidor de verdade para abrir a página num navegador:
+    /// `SUMMA_PHONE_PAGINA=<segundos> cargo test --lib pagina_no_navegador -- --ignored --nocapture`.
+    /// Cada foto que chega vai para `foto-N` em `SUMMA_PHONE_FOTOS`.
+    #[test]
+    #[ignore = "abre a página para ver no navegador"]
+    fn pagina_no_navegador() {
+        let segundos = std::env::var("SUMMA_PHONE_PAGINA").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+        let pasta = std::env::var("SUMMA_PHONE_FOTOS").ok();
+        let (estado, eventos) = estado_de_teste(600_000, None);
+        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        println!("PAGINA {}", ligado["url"].as_str().unwrap());
+        for _ in 0..segundos {
+            std::thread::sleep(Duration::from_secs(1));
+            let Some(pasta) = &pasta else { continue };
+            for (n, evento) in eventos.lock().unwrap().iter().filter(|e| e.get("photo").is_some()).enumerate() {
+                let bytes: Vec<u8> = serde_json::from_value(evento["photo"]["bytes"].clone()).unwrap();
+                std::fs::write(format!("{pasta}/foto-{n}"), bytes).unwrap();
+            }
+        }
+        estado.stop(false);
+    }
+
     #[test]
     fn duplo_start_troca_o_token_e_stop_desliga() {
         let (estado, _) = estado_de_teste(600_000, None);

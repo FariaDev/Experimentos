@@ -121,6 +121,9 @@ const UPLOADER_JS: &str = r#"function createPhotoUploader({post, newController, 
     busy: () => running !== null,
   };
 }"#;
+/* Cortar e digitalizar no celular: não existe na 1.5.3. */
+const DIGITALIZAR_JS: &str = include_str!("digitalizar.js");
+const REVISAO_JS: &str = include_str!("revisao.js");
 /* O `SCRIPT` de `phone-page.cjs:88-144`, com `__UPLOADER__` e
    `__LIMITS_JSON__` no lugar das interpolações fiéis. */
 const SCRIPT_JS: &str = r#"
@@ -174,7 +177,8 @@ const uploader=(__UPLOADER__)({
  limits:__LIMITS_JSON__,
  on:{added:addThumb,sent:markSent,dropped:dropThumb,phase:showPhase},
 });
-for(const input of document.querySelectorAll('input[type=file]'))input.addEventListener('change',()=>{const files=[...input.files];input.value='';uploader.enqueue(files);});
+const revisao=criarRevisao({enviar:files=>uploader.enqueue(files),textos:texts,preencher:fill});
+for(const input of document.querySelectorAll('input[type=file]'))input.addEventListener('change',()=>{const files=[...input.files];input.value='';revisao.abrir(files);});
 $('retry').addEventListener('click',()=>uploader.resume());
 /* Voltar à página (desbloqueou, ou o navegador restaurou a aba): o envio que ficou no ar aborta e refaz; a fila parada retoma. */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)uploader.wake();});
@@ -250,7 +254,7 @@ pub fn texto_com(lang: &str, chave: &str, args: &[(&str, &str)]) -> String {
 /// O `<` vira `<` escapado, como na fiel (`\\u003c` no JSON embutido).
 fn textos_json(lang: &str, max_mb: u64) -> String {
     let mb = max_mb.to_string();
-    let pares: [(&str, String); 14] = [
+    let pares: [(&str, String); 23] = [
         ("sending", texto_com(lang, "phone.page.sending", &[("n", "{n}"), ("total", "{total}")])),
         ("sent", texto_com(lang, "phone.page.sent", &[("n", "{n}"), ("total", "{total}")])),
         ("readyOne", texto_com(lang, "phone.page.ready.one", &[("count", "{count}")])),
@@ -265,6 +269,15 @@ fn textos_json(lang: &str, max_mb: u64) -> String {
         ("full", texto(lang, "phone.page.full")),
         ("network", texto(lang, "phone.page.network")),
         ("sentAlt", texto_com(lang, "phone.page.sentAlt", &[("n", "{n}")])),
+        ("reviewTitle", texto(lang, "phone.page.review.title")),
+        ("reviewOf", texto(lang, "phone.page.review.of")),
+        ("sendAll", texto(lang, "phone.page.review.sendAll")),
+        ("scan", texto(lang, "phone.page.review.scan")),
+        ("adjust", texto(lang, "phone.page.review.adjust")),
+        ("cornersTitle", texto(lang, "phone.page.review.corners")),
+        ("cornersFound", texto(lang, "phone.page.review.cornersFound")),
+        ("cornersHint", texto(lang, "phone.page.review.cornersHint")),
+        ("resultAlt", texto(lang, "phone.page.review.resultAlt")),
     ];
     let mut mapa = serde_json::Map::new();
     for (nome, valor) in pares {
@@ -505,6 +518,39 @@ fn actions_html(lang: &str) -> String {
     )
 }
 
+/// A revisão da foto: escondida até a pessoa escolher uma (`revisao.js`).
+fn revisao_html(lang: &str) -> String {
+    let t = |chave: &str| escape_html(&texto(lang, &format!("phone.page.review.{chave}")));
+    let cantos: String = ["topLeft", "topRight", "bottomRight", "bottomLeft"]
+        .iter()
+        .map(|canto| format!("<button class=\"corner\" type=\"button\" aria-label=\"{}\"></button>", t(canto)))
+        .collect();
+    let botao = |id: &str, classe: &str, chave: &str| {
+        format!("<button id=\"review-{id}\" class=\"{classe}\" type=\"button\">{}</button>", t(chave))
+    };
+    [
+        "<section id=\"review\" class=\"review\" data-mode=\"photo\" aria-labelledby=\"review-title\">\n<div class=\"review-head\"><h2 id=\"review-title\" tabindex=\"-1\"></h2>",
+        &botao("drop", "link", "drop"),
+        "</div>\n<div class=\"review-room\"><div id=\"review-stage\"><canvas id=\"review-view\" role=\"img\" aria-label=\"",
+        &t("title"),
+        "\"></canvas><svg id=\"review-frame\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path fill-rule=\"evenodd\"/></svg>",
+        &cantos,
+        "<canvas id=\"review-loupe\" aria-hidden=\"true\"></canvas></div></div>\n<p id=\"review-hint\" role=\"status\"></p>\n<label class=\"clean\"><span>",
+        &t("clean"),
+        "</span><input id=\"review-clean\" type=\"checkbox\" role=\"switch\" checked></label>\n<div class=\"review-actions\">",
+        &botao("scan", "btn", "scan"),
+        &botao("send", "btn primary", "send"),
+        &botao("back", "btn", "back"),
+        &botao("done", "btn primary", "done"),
+        "</div>\n<div class=\"review-links\">",
+        &botao("whole", "link", "whole"),
+        &botao("original", "link", "original"),
+        &botao("all", "link", "sendAll"),
+        "</div>\n</section>",
+    ]
+    .concat()
+}
+
 fn tips_html(lang: &str) -> String {
     format!(
         "<section class=\"tips\"><h2>{}</h2><ol>\n<li>{}</li><li>{}</li><li>{}</li>\n</ol></section>",
@@ -545,11 +591,12 @@ pub fn pagina_phone_html(
     look_css: &str,
     cast_css: &str,
 ) -> String {
-    let script = SCRIPT_JS
+    let script = [DIGITALIZAR_JS, REVISAO_JS, SCRIPT_JS]
+        .concat()
         .replace("__LIMITS_JSON__", LIMITS_JSON)
         .replace("__UPLOADER__", UPLOADER_JS);
     format!(
-        "{cabeca}<body>\n<main class=\"phone-main\" data-state=\"start\">\n{brand}\n<h1>{titulo}</h1>\n{offline}\n<p class=\"lead\">{lead}</p>\n<div id=\"progress\"><div class=\"progress-line\"><strong id=\"status\" role=\"status\" aria-live=\"polite\"></strong><span id=\"ready\"></span></div><div class=\"bar\" aria-hidden=\"true\"><i id=\"bar-fill\"></i></div></div>\n{actions}\n{tips}\n<h2 class=\"sent-title\" hidden>{sent_title}</h2>\n<div id=\"sent\" aria-label=\"{sent_title_esc}\"></div>\n<p class=\"privacy\">{ICON_LOCK}<span>{privacy}</span></p>\n</main>\n<template id=\"done-mark\">{ICON_DONE}</template>\n<script id=\"texts\" type=\"application/json\">{texts}</script>\n<script nonce=\"{nonce}\">{script}</script>\n</body>\n</html>",
+        "{cabeca}<body>\n<main class=\"phone-main\" data-state=\"start\">\n{brand}\n<h1>{titulo}</h1>\n{offline}\n<p class=\"lead\">{lead}</p>\n<div id=\"progress\"><div class=\"progress-line\"><strong id=\"status\" role=\"status\" aria-live=\"polite\"></strong><span id=\"ready\"></span></div><div class=\"bar\" aria-hidden=\"true\"><i id=\"bar-fill\"></i></div></div>\n{actions}\n{tips}\n<h2 class=\"sent-title\" hidden>{sent_title}</h2>\n<div id=\"sent\" aria-label=\"{sent_title_esc}\"></div>\n<p class=\"privacy\">{ICON_LOCK}<span>{privacy}</span></p>\n{revisao}\n</main>\n<template id=\"done-mark\">{ICON_DONE}</template>\n<script id=\"texts\" type=\"application/json\">{texts}</script>\n<script nonce=\"{nonce}\">{script}</script>\n</body>\n</html>",
         cabeca = cabeca(lang, nonce, look_css, cast_css),
         brand = brand_html(),
         titulo = escape_html(&texto(lang, "phone.page.title")),
@@ -560,6 +607,7 @@ pub fn pagina_phone_html(
         sent_title = escape_html(&texto(lang, "phone.page.sentTitle")),
         sent_title_esc = escape_html(&texto(lang, "phone.page.sentTitle")),
         privacy = escape_html(&texto(lang, "phone.page.privacy")),
+        revisao = revisao_html(lang),
         texts = textos_json(lang, max_mb),
         nonce = escape_html(nonce),
         script = script
@@ -586,6 +634,8 @@ mod test_pagina {
         assert!(html.contains("nonce-teste"), "nonce no style/script");
         assert!(html.contains("createPhotoUploader"), "fila de envio embutida");
         assert!(html.contains("\"base\":20000"), "limites do envio");
+        assert!(html.contains("id=\"review-stage\"") && html.contains("function acharCantos("), "revisão da foto");
+        assert!(!html.contains("phone.page.review"), "texto da revisão sem tradução");
         assert!(html.contains("/photo"), "POST para a rota da foto");
         let vencida = pagina_vencida_html("pt-BR", "n", &look, &cast);
         assert!(vencida.contains("parou de receber fotos"), "gone pt-BR");
