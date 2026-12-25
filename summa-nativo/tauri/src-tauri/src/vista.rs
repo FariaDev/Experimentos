@@ -85,15 +85,15 @@ pub fn dimensoes_png(bytes: &[u8]) -> Result<(u32, u32), String> {
 }
 
 /// Uma imagem RGBA decodificada (o intermediário do recorte puro).
-struct ImagemRgba {
-    largura: u32,
-    altura: u32,
-    pixels: Vec<u8>,
+pub(crate) struct ImagemRgba {
+    pub(crate) largura: u32,
+    pub(crate) altura: u32,
+    pub(crate) pixels: Vec<u8>,
 }
 
 /// Decodifica um PNG de 8 bits sem entrelaçamento (cinza, RGB, paleta,
 /// cinza+alfa ou RGBA) para RGBA; o resto é recusado com o nomeado.
-fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
+pub(crate) fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
     let recusa = |o_que: &str| {
         format!("vista: PNG recebido {o_que}; esperado PNG de 8 bits sem entrelaçamento para recortar.")
     };
@@ -280,7 +280,7 @@ pub fn recortar_png(
 }
 
 /// Codifica RGBA como PNG (filtro 0 por linha, zlib num IDAT só).
-fn codificar_png(largura: u32, altura: u32, pixels: &[u8]) -> Vec<u8> {
+pub(crate) fn codificar_png(largura: u32, altura: u32, pixels: &[u8]) -> Vec<u8> {
     let mut saida = b"\x89PNG\r\n\x1a\n".to_vec();
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&largura.to_be_bytes());
