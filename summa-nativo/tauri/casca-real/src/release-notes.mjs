@@ -12,6 +12,26 @@
 /** @type {readonly ReleaseNote[]} */
 export const RELEASE_NOTES = Object.freeze([
   {
+    version: '2.0.0',
+    title: 'releaseNotes.summa2.title',
+    lead: 'releaseNotes.summa2.lead',
+    groups: [
+      {title: 'releaseNotes.summa2.also', cards: [
+        {icon: 'check', title: 'releaseNotes.summa2.kept', body: 'releaseNotes.summa2.keptBody'},
+        {icon: 'maximize', title: 'releaseNotes.summa2.full', body: 'releaseNotes.summa2.fullBody'},
+        {icon: 'book', title: 'releaseNotes.summa2.formulas', body: 'releaseNotes.summa2.formulasBody'},
+        {icon: 'bookmark', title: 'releaseNotes.summa2.errors', body: 'releaseNotes.summa2.errorsBody'},
+        {icon: 'board', title: 'releaseNotes.summa2.anki', body: 'releaseNotes.summa2.ankiBody'},
+        {icon: 'settings', title: 'releaseNotes.summa2.comfort', body: 'releaseNotes.summa2.comfortBody'},
+        {icon: 'plug', title: 'releaseNotes.summa2.offline', body: 'releaseNotes.summa2.offlineBody'},
+      ]},
+      {title: 'releaseNotes.summa2.check', cards: [
+        {icon: 'settings', title: 'releaseNotes.summa2.settings', body: 'releaseNotes.summa2.settingsBody'},
+        {icon: 'plug', title: 'releaseNotes.summa2.zen', body: 'releaseNotes.summa2.zenBody'},
+      ]},
+    ],
+  },
+  {
     version: '1.5.0',
     title: 'releaseNotes.study.title',
     groups: [
