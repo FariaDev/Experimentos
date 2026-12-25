@@ -122,10 +122,16 @@ function navegarAlvoLoopback(documento, alvo, fontesValidas) {
         iframe: estado,
         mensagem: fontesValidas?.has(quadro.contentWindow) === true,
       });
-      /* O postMessage do documento é tarefa da webview filha; cem ms separam
-         um load real do artefato de uma página qualquer que só disparou load. */
+      /* O postMessage do documento é tarefa da webview filha e chega depois do
+         load: numa máquina lenta, bem mais que cem ms. Espera até um segundo;
+         sem o recado, segue valendo `msg=0`. */
       if (estado === 'load' && fontesValidas && alvo.nome.startsWith('valido-')) {
-        setTimeout(concluir, 100);
+        const limite = Date.now() + 1000;
+        const conferir = () => {
+          if (fontesValidas.has(quadro.contentWindow) || Date.now() >= limite) concluir();
+          else setTimeout(conferir, 25);
+        };
+        conferir();
       } else {
         concluir();
       }
@@ -135,7 +141,7 @@ function navegarAlvoLoopback(documento, alvo, fontesValidas) {
     documento.body.appendChild(quadro);
     quadro.src = alvo.url;
     timer = setTimeout(() => finalizar('timeout-1200ms'), 1200);
-    setTimeout(() => quadro.remove(), 1500);
+    setTimeout(() => quadro.remove(), 2500);
   });
 }
 
