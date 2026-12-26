@@ -19,7 +19,7 @@ import {STEP,formatDuration,headLine,isPdfRead,liveLabel as liveLabelBase,runnin
 import {hasPieceViewWarning} from '../extensions/mesa-peca/guide.mjs';
 import {shouldStartOpen} from './worklog-head.mjs';
 import {VIEW_KIND_CORE,VIEW_STATUS_CORE} from './worklog-tags.mjs';
-import {thinkingMarkMarkup} from '../thinking-mark.mjs';
+import {fadeIn,thinkingMarkMarkup,thinkingScene} from '../thinking-mark.mjs';
 
 const STEP_ICON={
  [STEP.THINKING]:'thinking-integral',[STEP.SEARCH]:'search',[STEP.MATERIAL]:'book',[STEP.REFERENCE]:'book',
@@ -179,10 +179,17 @@ function isToolRow(step){
  return !!step&&step.kind!==STEP.THINKING&&step.kind!==STEP.ERROR&&isPdfRead(step);
 }
 
+/* Pensando, ou ainda sem passo: a cabeça mostra a cena da vez. */
+function sceneOf(log,now){
+ const current=runningStep(log);
+ return !current||current.kind===STEP.THINKING?thinkingScene(log?.startedAt||now,now):null;
+}
+
 /** @param {any} log @param {{live?: boolean, expanded?: boolean, note?: string, now?: any, openIds?: any}} [options] */
 export function workRowFrom(log,{live=false,expanded=true,note='',now=Date.now(),openIds=new Set()}={}){
  const current=live?runningStep(log):null;
- const title=live?(current?liveHead(current):(note||t('work.live.idle'))):headLineFor(log);
+ const scene=live?sceneOf(log,now):null;
+ const title=live?(note&&!current?note:scene?t(scene.key):liveHead(current)):headLineFor(log);
  const meta=live?formatDuration(now-(log.startedAt||now)):'';
  const steps=(log.steps||[]).map(step=>{
   const running=step.status==='running';
@@ -302,19 +309,25 @@ function decorateWorkTree(tree,log){
  return tree;
 }
 
-function fillIcons(root,log,live){
+function fillIcons(root,log,live,now){
  const stepIcons=new Map();
  for(const step of log?.steps||[])stepIcons.set(String(step?.id??''),stepIcon(step));
  const mark=root.querySelector('.work-mark');
  if(mark){
   if(live){
    const current=runningStep(log);
-   /* Pensando (ou ainda sem passo): a marca em movimento. Busca, leitura e
-      ferramenta seguem com o ícone do passo. */
-   const thinking=!current||current.kind===STEP.THINKING;
-   mark.dataset.lamp=thinking?'thinking':'';
-   const name=thinking?'thinking-integral':stepIcon(current)||'wrench';
-   fillSlot(mark,name,thinking?thinkingMarkMarkup():icon(name));
+   /* Pensando (ou ainda sem passo): o desenho da vez, em movimento. Busca,
+      leitura e ferramenta seguem com o ícone do passo. */
+   const scene=sceneOf(log,now);
+   mark.dataset.lamp=scene?'thinking':'';
+   const name=scene?`thinking-${scene.kind}`:stepIcon(current)||'wrench';
+   fillSlot(mark,name,scene?thinkingMarkMarkup(scene.kind):icon(name));
+   if(scene){
+    /* A troca de frase é enfeite: `#messages` é polite e leria cada uma. */
+    const title=root.querySelector('.work-title');
+    title?.classList.add('thinking-text');
+    title?.setAttribute('aria-live','off');
+   }
   }else{
    const failed=!!log?.reason||(log?.steps||[]).some(step=>step.status==='error');
    const warned=!failed&&(log?.steps||[]).some(hasPieceViewWarning);
@@ -360,7 +373,7 @@ export function createWorkLogView({decorate=null}={}){
  const root=build(core.workLog(workRowFrom({steps:[]},{live:true,expanded:true})));
 
  const openIds=new Set();
- let log=null,live=false,timer=0,touched=false,expanded=true,note='',stepSeeded=false,freeLimit=false;
+ let log=null,live=false,timer=0,touched=false,expanded=true,note='',stepSeeded=false,freeLimit=false,/** @type {{kind:string,key:string}|null} */ shownScene=null;
 
  const handlers={
   toggleWork(){
@@ -384,8 +397,14 @@ export function createWorkLogView({decorate=null}={}){
   const connected=root.isConnected;
   const distance=connected?distanceFromEnd():0;
   const fresh=build(decorateWorkTree(core.workLog(workRowFrom(log,{live,expanded,note,now,openIds})),log),handlers);
-  fillIcons(fresh,log,live);
+  fillIcons(fresh,log,live,now);
+  const before=shownScene;
+  shownScene=live?sceneOf(log,now):null;
   preserveFocus(root,()=>patchTree(root,fresh,sameIconSlot));
+  if(before&&shownScene){
+   if(before.kind!==shownScene.kind)fadeIn(root.querySelector('.work-mark'));
+   if(before.key!==shownScene.key)fadeIn(root.querySelector('.work-title'));
+  }
   for(const s of log?.steps||[])if(s.resultMarker)root.querySelector(`.work-step[data-key="${CSS.escape(s.id)}"]`)?.setAttribute('data-history-media-output',s.resultMarker.id);
   /* O decorador do anfitrião (ações do turno falhado) roda depois do patch,
      a cada pintura: dobrar o diário repinta e não pode apagar a saída. */
@@ -403,6 +422,9 @@ export function createWorkLogView({decorate=null}={}){
   const now=Date.now();
   const meta=root.querySelector('.work-meta');
   if(meta)meta.textContent=formatDuration(now-(log.startedAt||now));
+  /* Outra cena: aí sim repinta, e o patch só troca o desenho e a frase. */
+  const scene=sceneOf(log,now);
+  if(scene?.kind!==shownScene?.kind||scene?.key!==shownScene?.key)paint(now);
   applyChatScroll('stream',null,distance);
  }
  function ensureTimer(){

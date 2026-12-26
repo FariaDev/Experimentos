@@ -96,7 +96,7 @@ function blocks(screen, live) {
       make('p', {class: 'setup-error', id: 'setup-error', role: 'alert'}));
   }
   const wait = make('div', {class: 'setup-wait', id: 'setup-wait', role: 'status'});
-  wait.innerHTML = thinkingMarkMarkup();
+  wait.innerHTML = `<span data-lamp="thinking">${thinkingMarkMarkup()}</span>`;
   wait.append(make('span', {}));
   out.push(wait);
   if (screen.rows) {

@@ -1,7 +1,7 @@
 // @ts-check
 import {toast} from '../state.mjs';
 import {icon} from '../../icons.mjs';
-import {thinkingMarkMarkup} from '../thinking-mark.mjs';
+import {thinkingLine} from '../thinking-mark.mjs';
 import {copiedMark,flashMark} from '../icon-motion.mjs';
 import {insertMainDraft} from '../chat/chat.mjs';
 import {bendList} from '../chat/chat-assets.mjs';
@@ -156,10 +156,7 @@ export function sidechatMessageCard(message,engineLabel){
    sem ações — a resposta ainda está mudando (como no stream do principal). */
 export function sidechatLiveCard(engineLabel){
  const {card,body}=buildCard('assistant',engineLabel,false);
- const thinking=h('span',{class:'sidechat-thinking'}),mark=h('span',{class:'work-mark','data-lamp':'thinking','aria-hidden':'true'});
- mark.innerHTML=thinkingMarkMarkup();
- thinking.append(mark,uiT('work.live.thinking'));
- body.append(thinking);
+ body.append(thinkingLine());
  card.classList.add('live');
  card.setAttribute('aria-busy','true');
  card.querySelector('.message-actions')?.remove();

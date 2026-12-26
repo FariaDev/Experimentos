@@ -10,13 +10,14 @@ import {t} from '../ui-text.mjs';
 import {roundLocked} from '../study/no-hints-round.mjs';
 import {installMessageLinks} from '../chat/message-links.mjs';
 import {foldAt, unfold} from '../pdf/page-fold.mjs';
+import {thinkingLine} from '../thinking-mark.mjs';
 import {inlinePrompt} from '../pdf/pdf-quote.mjs';
 
 /**
  * @typedef {{text: string, images: {dataUrl: string}[]}} Passage o trecho citado, como no Citar
  * @typedef {{panel: any, page: number, range: Range, passage: () => Promise<Passage>}} Spot
  * @typedef {(text: string, images: {dataUrl: string}[], options: {refs: {path: string, page: number}[], pdfs: [], notebooks: [], mentions: [], pieceAsk: null, onBubble: (el: Element) => void}) => Promise<boolean>} Send
- * @typedef {{bubble: Element|null, question: string, el: HTMLElement}} Turn
+ * @typedef {{bubble: Element|null, question: string, el: HTMLElement, thinking?: HTMLElement}} Turn
  */
 
 /** Pode perguntar no trecho? Na rodada sem dicas, não. @returns {boolean} @example canAskHere() */
@@ -127,11 +128,15 @@ export function openInlineAnswer(spot, send) {
       const parts = bodies.map((body) => readingCopy(/** @type {Element} */ (body)));
       const live = waiting();
       if (elsewhere || (!parts.length && !live)) parts.push(note(t(elsewhere ? 'inline.card' : 'inline.none')));
-      else if (!parts.length) parts.push(note(t('tutor.thinking')));
+      else if (!parts.length) {
+        /* A mesma linha até a resposta chegar: tirar e pôr recomeça a animação. */
+        turn.thinking ??= thinkingLine();
+        parts.push(turn.thinking);
+      }
       turn.el.setAttribute('aria-busy', String(live));
       /* Como na conversa: o leitor de tela lê a resposta pronta, uma vez. */
       turn.el.setAttribute('aria-live', live ? 'off' : 'polite');
-      turn.el.replaceChildren(...parts);
+      if (parts.length !== 1 || turn.el.childNodes.length !== 1 || turn.el.firstChild !== parts[0]) turn.el.replaceChildren(...parts);
     }
     paintGo();
   };
