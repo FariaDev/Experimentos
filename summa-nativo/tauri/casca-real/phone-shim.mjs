@@ -51,6 +51,12 @@ export function criarMetodosPhone({invoke, registrarReal, ehLateral, lookAtual})
     return status;
   };
 
+  /* O nome e a cor da matéria aberta, tudo o que o celular mostra dos estudos. */
+  const phoneSubject = async (/** @type {{name: string, figure: string, light: string, dark: string}|null} */ materia) => {
+    if (ehLateral()) throw erroLateral('phoneSubject(materia)');
+    await invoke('casca_phone_materia', {materia});
+  };
+
   /* O `did-start-loading` fiel (`desk/main.cjs:188`): carregar a casca de
      novo derruba a recepção que seguia no ar (num reload o processo Rust
      continua, então quem derruba é este stop de boot, silencioso). */
@@ -64,5 +70,5 @@ export function criarMetodosPhone({invoke, registrarReal, ehLateral, lookAtual})
     return true;
   };
 
-  return {phoneStart, phoneStop, phoneStatus, pararNoBoot};
+  return {phoneStart, phoneStop, phoneStatus, phoneSubject, pararNoBoot};
 }

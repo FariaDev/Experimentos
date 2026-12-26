@@ -9,6 +9,8 @@
 :root{--r-sm:14px;--r-round:50%;--layer:color-mix(in srgb,var(--line) 40%,var(--bg));--fg-strong:var(--fg)}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:"Wix Madefor Text","Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
 p{margin:0;color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
 svg.icon{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- a página: topo, título e coluna ---------- */
@@ -26,6 +28,15 @@ h1{margin:0;font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.015
 /* 24px no envio, pela mesma base. */
 .phone-main[data-state=sending] h1{font-size:1.5em}
 .phone-main:not([data-state=start]) :is(.lead,.tips){display:none}
+
+/* A matéria aberta na Summa: o nome e a cor dela, no alto, à direita da marca. */
+.subject{display:flex;align-items:center;gap:8px;min-width:0;margin-left:auto;color:var(--fg);font-size:15px;font-weight:600;line-height:1.3}
+.subject i{flex:none;width:12px;height:12px;border-radius:var(--r-round);background:var(--subject)}
+.subject span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A Summa parou de receber, ou a rede caiu. */
+.notice{padding:14px 16px;border:1px solid color-mix(in srgb,var(--bad) 38%,var(--line));border-radius:var(--r-sm);background:var(--layer);color:var(--bad);font-weight:600}
+.phone-main[data-link=parou] :is(.lead,.tips,.actions,.offline,#progress,#view-resend,#view-status:not(.bad)){display:none}
+.phone-main[data-link=rede][data-state=offline]>.notice{display:none}
 
 /* ---------- botões ---------- */
 .actions{display:grid;gap:10px}
@@ -63,12 +74,17 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 .sent-title{margin:4px 0 0;font-size:18px;line-height:1.2;font-weight:600;color:var(--fg)}
 #sent{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #sent:empty{display:none}
-.thumb{position:relative;margin:0;aspect-ratio:3/4;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);overflow:hidden}
+.sent-hint{margin-top:-14px;font-size:15px}
+.thumb{position:relative;margin:0;padding:0;font:inherit;cursor:pointer;aspect-ratio:3/4;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);overflow:hidden}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.thumb.pending{opacity:.55}
-.thumb .done{position:absolute;right:6px;bottom:6px;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--r-round);background:var(--accent);color:var(--on-accent)}
+.thumb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.thumb[data-estado=enviando]{opacity:.55}
+.thumb[data-estado=falhou]{border-color:var(--bad)}
+.thumb[data-estado=falhou] img{opacity:.55}
+.thumb :is(.done,.missed){position:absolute;right:6px;bottom:6px;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--r-round);background:var(--accent);color:var(--on-accent)}
 .thumb .done .icon{width:12px;height:12px;stroke-width:3.2}
-.thumb.pending .done{display:none}
+.thumb .missed{background:var(--bad);color:var(--bg);font-size:14px;font-weight:700;line-height:1}
+.thumb:not([data-estado=enviada]) .done,.thumb:not([data-estado=falhou]) .missed{display:none}
 /* O visto é riscado quando a Summa confirma, só no primeiro de uma leva. */
 .thumb.riscar .done path{stroke-dasharray:1 2;animation:riscar .2s cubic-bezier(.4,.1,.6,1) backwards}
 @keyframes riscar{from{stroke-dashoffset:1}}
@@ -82,7 +98,7 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 /* ---------- revisão da foto: enviar, cortar e digitalizar ---------- */
 .review{display:none}
 .phone-main[data-review=on]{height:100vh;height:100dvh;min-height:0;padding:14px 20px 18px}
-.phone-main[data-review=on]>:not(.review){display:none!important}
+.phone-main[data-review=on]>:not(.review,.notice){display:none!important}
 .phone-main[data-review=on] .review{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
 .review.busy{cursor:progress}
 .review button:disabled{opacity:.55}
@@ -117,3 +133,13 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 .clean input:checked{border-color:var(--accent);background:var(--accent)}
 .clean input:checked::before{background:var(--on-accent);transform:translateX(20px)}
 .clean input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- a foto grande ---------- */
+.view{display:none}
+.phone-main[data-view=on]{height:100vh;height:100dvh;min-height:0;padding:14px 20px 18px}
+.phone-main[data-view=on]>:not(.view,.notice){display:none!important}
+.phone-main[data-view=on] .view{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+#view-photo{display:block;max-width:100%;max-height:60vh;max-width:100cqw;max-height:100cqh;border-radius:4px}
+#view-status{text-align:center;font-size:15px}
+#view-status.bad{color:var(--bad)}
+.view .btn{font-family:inherit}

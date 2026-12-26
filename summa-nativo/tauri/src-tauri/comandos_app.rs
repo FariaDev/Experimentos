@@ -69,6 +69,7 @@ pub const COMANDOS: &[&str] = &[
     "casca_phone_start",
     "casca_phone_stop",
     "casca_phone_status",
+    "casca_phone_materia",
     "casca_xopp_mtime",
     "casca_xopp_canonico",
     "casca_sidechat_sempre_topo",

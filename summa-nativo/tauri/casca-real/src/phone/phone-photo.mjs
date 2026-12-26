@@ -4,6 +4,7 @@ import {t} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
 import {addAttachments,MAX_ATTACH} from '../chat/chat-attachments.mjs';
 import {landPhoto} from '../chat/photo-land.mjs';
+import {subjectOf} from '../subject.mjs';
 import {closeTutorPops} from '../tutor/tutor-header.mjs';
 import {orientationSize,orientationMatrix} from './phone-orientation.mjs';
 import {createPhoneQueue} from './phone-queue.mjs';
@@ -124,8 +125,21 @@ function armIsolationHint(){
  phone.isolation=setTimeout(()=>{if(phone.status&&!phone.status.seen){phone.status={...phone.status,isolated:true};paint();}},ISOLATION_MS);
 }
 
+/* O celular mostra no alto o nome e a cor da matéria aberta, e só isso. */
+let told='';
+function tellSubject(){
+ if(!isLive()&&!phone.starting)return;
+ const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
+ const {figure,tones}=subjectOf(course),own=S.currentAccent!=='graphite';
+ const subject=course&&course.kind!=='free'?{name:String(course.name||''),figure:own?figure:'',light:own&&tones?.light||'',dark:own&&tones?.dark||''}:null;
+ const key=JSON.stringify(subject);
+ if(key===told)return;
+ told=key;
+ window.desk.phoneSubject?.(subject)?.catch(()=>{told='';});
+}
+
 async function start(address){
- phone.starting=true;phone.status=null;paint();
+ phone.starting=true;phone.status=null;paint();tellSubject();
  try{phone.status=await window.desk.phoneStart(address?{address}:{});}
  catch(error){phone.status={state:'error',candidates:[]};toast(error.message);}
  finally{phone.starting=false;}
@@ -250,4 +264,6 @@ export function initPhonePhoto(languageEvent){
  $('#phone-network').onchange=()=>start($('#phone-network').value);
  window.desk.onPhoneEvent(onPhoneEvent);
  window.addEventListener('desk-tray-changed',()=>held.release());
+ for(const change of ['desk-courses-painted','desk-workspace'])window.addEventListener(change,tellSubject);
+ if(typeof MutationObserver==='function')new MutationObserver(tellSubject).observe(document.documentElement,{attributes:true,attributeFilter:['data-accent']});
 }

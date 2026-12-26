@@ -2918,6 +2918,7 @@ pub fn run() {
             phone::casca_phone_start,
             phone::casca_phone_stop,
             phone::casca_phone_status,
+            phone::casca_phone_materia,
             janela::casca_xopp_mtime,
             janela::casca_xopp_canonico,
             #[cfg(any(feature = "prova-sondas", feature = "prova-phone", debug_assertions))]

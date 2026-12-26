@@ -6,7 +6,7 @@ function criarRevisao({enviar, textos, preencher, movimento}) {
   /* `LADO_ENVIO` é o maior lado que o OpenCode entrega ao modelo sem reduzir de novo, e o que a
      Summa aceita como está (`MAX_EDGE` em `phone-photo.mjs`): os dois números andam juntos. */
   const LADO_ENVIO = 2000, QUALIDADE = 0.85, TETO_PNG = 1048576;
-  const LADO_FONTE = 3200, LADO_BUSCA = 240, PERTO = 56, LUPA = 116;
+  const LADO_FONTE = 3200, LADO_BUSCA = 240, LADO_MINI = 360, PERTO = 56, LUPA = 116;
   const el = (id) => document.getElementById(id);
   const main = document.querySelector('main'), secao = el('review'), palco = el('review-stage'), vista = el('review-view'), lupa = el('review-loupe');
   const moldura = el('review-frame').firstElementChild, cantos = [...palco.querySelectorAll('.corner')], botoes = [...secao.querySelectorAll('button')];
@@ -44,7 +44,7 @@ function criarRevisao({enviar, textos, preencher, movimento}) {
   const emBlob = (canvas, tipo) => new Promise((pronto) => canvas.toBlob(pronto, tipo, QUALIDADE));
 
   /* ---------- o que viaja ---------- */
-  const leves = new WeakMap();
+  const leves = new WeakMap(), feitasAqui = new WeakSet();
   async function encolher(arquivo, pronta) {
     const serve = ['image/jpeg', 'image/png'].includes(arquivo.type), {canvas, cabe} = await (pronta || foto(arquivo, LADO_ENVIO));
     if (serve && cabe) return arquivo;
@@ -195,6 +195,7 @@ function criarRevisao({enviar, textos, preencher, movimento}) {
     if (!blob) return atual.arquivo;
     const arquivo = new File([blob], 'folha.jpg', {type: 'image/jpeg'});
     leves.set(arquivo, Promise.resolve(arquivo));
+    feitasAqui.add(arquivo);
     return arquivo;
   }
 
@@ -248,6 +249,14 @@ function criarRevisao({enviar, textos, preencher, movimento}) {
 
   return {
     leve,
+    /** Já existe a versão que viaja? */
+    pronta: (arquivo) => leves.has(arquivo),
+    /** Solta a versão que viaja; `leve` a refaz a partir do arquivo. */
+    esquecer: (arquivo) => leves.delete(arquivo),
+    /** A folha digitalizada não está guardada no aparelho. */
+    soAqui: (arquivo) => feitasAqui.has(arquivo),
+    /** A foto em tamanho de miniatura, ou null se o celular não a desenha. */
+    miniatura: (arquivo) => leve(arquivo).then((menor) => foto(menor, LADO_MINI)).then(({canvas}) => emBlob(canvas, 'image/jpeg')).catch(() => null),
     abrir(arquivos) {
       if (!arquivos.length) return;
       fila.push(...arquivos);

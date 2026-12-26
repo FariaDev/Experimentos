@@ -76,9 +76,9 @@ const UPLOADER_JS: &str = r#"function createPhotoUploader({post, newController, 
         continue;
       }
       refusal = verdict;
-      on.dropped(item);
+      on.dropped(item, verdict);
       if (endsQueue(verdict)) {
-        while (queue.length) on.dropped(queue.shift());
+        while (queue.length) on.dropped(queue.shift(), verdict);
       }
     }
     if (total) on.phase(refusal ? 'refused' : 'sent', {done, total, verdict: refusal});
@@ -124,15 +124,15 @@ const UPLOADER_JS: &str = r#"function createPhotoUploader({post, newController, 
 const DIGITALIZAR_JS: &str = include_str!("digitalizar.js");
 const REVISAO_JS: &str = include_str!("revisao.js");
 const MOVIMENTO_JS: &str = include_str!("movimento.js");
+const ENVIOS_JS: &str = include_str!("envios.js");
+const LIGACAO_JS: &str = include_str!("ligacao.js");
 /* O `SCRIPT` de `phone-page.cjs:88-144`, com `__UPLOADER__` e
    `__LIMITS_JSON__` no lugar das interpolações fiéis. */
 const SCRIPT_JS: &str = r#"
 const texts=JSON.parse(document.getElementById('texts').textContent);
 const $=id=>document.getElementById(id);
-const main=document.querySelector('main'),status=$('status'),ready=$('ready'),progress=$('progress'),fillBar=$('bar-fill'),sent=$('sent'),doneMark=$('done-mark').content;
+const main=document.querySelector('main'),status=$('status'),ready=$('ready'),progress=$('progress'),fillBar=$('bar-fill');
 for(const el of document.querySelectorAll('[data-style]'))for(const rule of el.dataset.style.split(';')){const at=rule.indexOf(':');if(at>0)el.style.setProperty(rule.slice(0,at).trim(),rule.slice(at+1).trim());}
-let sentCount=0;
-const thumbs=new Map();
 const fill=(s,v)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
 const failure={404:texts.gone,413:texts.tooBig,415:texts.wrongType};
 function setState(state){
@@ -147,27 +147,10 @@ function showProgress(text,done,total,{bad=false,busy=false}={}){
  fillBar.style.setProperty('--done',String(total?done/total:0));
 }
 function verdictText(verdict){return verdict.reason==='full'?texts.full:(failure[verdict.status]||texts.network);}
-function addThumb(item){
- const thumb=document.createElement('figure');thumb.className='thumb pending';
- const img=document.createElement('img');img.alt='';img.src=URL.createObjectURL(item.file);
- const mark=document.createElement('span');mark.className='done';mark.append(doneMark.cloneNode(true));
- thumb.append(img,mark);sent.append(thumb);
- thumbs.set(item,thumb);
-}
-function dropThumb(item){
- const thumb=thumbs.get(item);thumbs.delete(item);
- URL.revokeObjectURL(thumb.querySelector('img').src);thumb.remove();
- if(!document.querySelector('#sent .thumb:not(.pending)'))document.querySelector('.sent-title').hidden=true;
-}
-function markSent(item,done,total){
- const thumb=thumbs.get(item);thumb.classList.remove('pending');
- if(movimento.primeira('visto'))thumb.classList.add('riscar');
- thumb.querySelector('img').alt=fill(texts.sentAlt,{n:sentCount+=1});
- document.querySelector('.sent-title').hidden=false;
-}
 function showPhase(name,{done,total,verdict}){
+ envios.paradas(name==='offline');
  if(name==='offline'){progress.classList.remove('busy');setState('offline');return;}
- if(name==='refused'){showProgress(verdictText(verdict),done,total,{bad:true});return;}
+ if(name==='refused'){if(verdict.status===404)ligacao.fim();showProgress(verdictText(verdict),done,total,{bad:true});return;}
  if(name==='sending'){setState('sending');showProgress(fill(texts.sending,{n:done+1,total}),done,total,{busy:true});return;}
  showProgress(fill(texts.sent,{n:done,total}),done,total);
 }
@@ -176,20 +159,51 @@ const uploader=(__UPLOADER__)({
  post:async(file,signal,id)=>{
   /* A foto encolhe na vez dela; o prazo e a volta à página interrompem também essa espera. */
   const body=await new Promise((ready,fail)=>{if(signal.aborted)fail(signal.reason);signal.addEventListener('abort',()=>fail(signal.reason));revisao.leve(file).then(ready);});
+  void envios.pintar(file);
   return fetch(location.pathname.replace(/\/$/,'')+'/photo',{method:'POST',body,headers:{'Content-Type':body.type||'application/octet-stream','X-Mesa-Photo-Id':id},signal}).then(async(reply)=>({ok:reply.ok,status:reply.status,reason:reply.ok?'':(await reply.json().catch(()=>({}))).reason}));
  },
  newController:()=>new AbortController(),
  setTimer:(run,ms)=>setTimeout(run,ms),
  clearTimer:(id)=>clearTimeout(id),
  limits:__LIMITS_JSON__,
- on:{added:addThumb,sent:markSent,dropped:dropThumb,phase:showPhase},
+ on:{added:item=>envios.adicionar(item),sent:item=>envios.chegou(item),dropped:(item,verdict)=>envios.recusada(item,verdictText(verdict)),phase:showPhase},
 });
 const revisao=criarRevisao({enviar:files=>uploader.enqueue(files),textos:texts,preencher:fill,movimento});
+const envios=criarEnvios({textos:texts,preencher:fill,revisao,movimento,enfileirar:files=>uploader.enqueue(files),retomar:()=>uploader.resume()});
+/* A matéria aberta na Summa: só o nome e a cor. */
+const inicio=JSON.parse($('inicio').textContent);
+function showSubject(subject){
+ const box=$('subject');
+ box.hidden=!subject;
+ box.lastElementChild.textContent=subject?subject.name:'';
+ for(const tone of ['light','dark'])document.documentElement.style.setProperty('--subject-'+tone,subject?subject[tone]:'transparent');
+}
+showSubject(inicio.subject);
+function showLink(state){
+ const before=main.dataset.link||'';
+ if(before===state)return;
+ if(state)main.dataset.link=state;else delete main.dataset.link;
+ $('notice').textContent=state==='parou'?texts.gone:state?texts.network:'';
+ $('notice').hidden=!state;
+ if(!state)uploader.resume();
+}
+const ligacao=criarLigacao({
+ versao:inicio.v,materia:showSubject,avisar:showLink,
+ pedir:async(v,signal)=>{
+  /* A Summa segura o pedido por 20 s; passou muito disso, a rede sumiu. */
+  const own=new AbortController(),late=setTimeout(()=>own.abort(),30000);
+  signal.addEventListener('abort',()=>own.abort());
+  try{
+   const reply=await fetch(location.pathname.replace(/\/$/,'')+'/state/'+v,{signal:own.signal,cache:'no-store'});
+   return {ok:reply.ok,status:reply.status,...(reply.ok?await reply.json():{})};
+  }finally{clearTimeout(late);}
+ },
+});
 for(const input of document.querySelectorAll('input[type=file]'))input.addEventListener('change',()=>{const files=[...input.files];input.value='';revisao.abrir(files);});
 $('retry').addEventListener('click',()=>uploader.resume());
 /* Voltar à página (desbloqueou, ou o navegador restaurou a aba): o envio que ficou no ar aborta e refaz; a fila parada retoma. */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)uploader.wake();});
-addEventListener('pageshow',()=>uploader.wake());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ligacao.desligar();else{uploader.wake();ligacao.ligar();}});
+addEventListener('pageshow',()=>{uploader.wake();ligacao.ligar();});
 "#;
 /* `JSON.stringify(UPLOAD_LIMITS)` de `phone-upload.cjs:19`. */
 const LIMITS_JSON: &str = "{\"base\":20000,\"perMb\":1000,\"cap\":60000}";
@@ -261,7 +275,7 @@ pub fn texto_com(lang: &str, chave: &str, args: &[(&str, &str)]) -> String {
 /// O `<` vira `<` escapado, como na fiel (`\\u003c` no JSON embutido).
 fn textos_json(lang: &str, max_mb: u64) -> String {
     let mb = max_mb.to_string();
-    let pares: [(&str, String); 23] = [
+    let pares: [(&str, String); 30] = [
         ("sending", texto_com(lang, "phone.page.sending", &[("n", "{n}"), ("total", "{total}")])),
         ("sent", texto_com(lang, "phone.page.sent", &[("n", "{n}"), ("total", "{total}")])),
         ("readyOne", texto_com(lang, "phone.page.ready.one", &[("count", "{count}")])),
@@ -276,6 +290,13 @@ fn textos_json(lang: &str, max_mb: u64) -> String {
         ("full", texto(lang, "phone.page.full")),
         ("network", texto(lang, "phone.page.network")),
         ("sentAlt", texto_com(lang, "phone.page.sentAlt", &[("n", "{n}")])),
+        ("failedAlt", texto(lang, "phone.page.failedAlt")),
+        ("sendingAlt", texto(lang, "phone.page.sendingAlt")),
+        ("viewTitle", texto(lang, "phone.page.view.title")),
+        ("viewSent", texto(lang, "phone.page.view.sent")),
+        ("viewSending", texto(lang, "phone.page.view.sending")),
+        ("viewFailed", texto(lang, "phone.page.view.failed")),
+        ("viewSmall", texto(lang, "phone.page.view.small")),
         ("reviewTitle", texto(lang, "phone.page.review.title")),
         ("reviewOf", texto(lang, "phone.page.review.of")),
         ("sendAll", texto(lang, "phone.page.review.sendAll")),
@@ -302,7 +323,7 @@ const BASE_TOKENS: [(&str, &str); 5] = [
     ("muted", "muted"),
     ("line", "border"),
 ];
-/// A página do celular ainda não mostra a cor da matéria: fica em Grafite.
+/// Os botões ficam em Grafite: a cor da matéria aparece só ao lado do nome dela.
 const ACENTOS: [&str; 1] = ["graphite"];
 const BAD: (&str, &str) = ("#bd1c67", "#e78eaa"); // (light, dark) do mock P1
 
@@ -392,8 +413,21 @@ fn tone_vars(palette: &HashMap<String, (String, String)>, accent: &str, dark: bo
     /* As barras da marca são sempre violeta, como no ícone do app. */
     let marca = palette.get("sub-calc").ok_or("style.css sem --sub-calc; esperado --sub-calc:light-dark(...)")?;
     vars.push(format!("--brand:{}", tom(marca)));
+    vars.push(format!("--subject:var(--subject-{})", if dark { "dark" } else { "light" }));
     vars.push(format!("--bad:{}", if dark { BAD.1 } else { BAD.0 }));
     Ok(vars.join(";"))
+}
+
+/// Os dois tons da cor de uma figura (`--sub-calc`…); sem figura, o neutro.
+pub fn tons_da_figura(figura: &str) -> (String, String) {
+    static PALETA: OnceLock<HashMap<String, (String, String)>> = OnceLock::new();
+    let paleta = PALETA.get_or_init(|| ler_paleta(STYLE_CSS));
+    let figuras = ["calc", "fis", "alg", "geo", "est", "comp", "qui"];
+    let nome = if figuras.contains(&figura) { figura } else { "none" };
+    paleta
+        .get(&format!("sub-{nome}"))
+        .cloned()
+        .unwrap_or_else(|| ("#303030".to_string(), "#e6e6e6".to_string()))
 }
 
 /// CSS do `:root` da página para tema e acento da Mesa (`phoneLookCss` fiel).
@@ -497,6 +531,25 @@ fn brand_html() -> String {
     )
 }
 
+/// O topo da página que recebe fotos: a marca e a matéria aberta na Summa.
+fn topo_html(lang: &str) -> String {
+    let materia = format!(
+        "<p id=\"subject\" class=\"subject\" aria-live=\"polite\" hidden><i aria-hidden=\"true\"></i><span class=\"sr-only\">{}</span> <span></span></p></div>\n<p id=\"notice\" class=\"notice\" role=\"alert\" hidden></p>",
+        escape_html(&texto(lang, "phone.page.subject"))
+    );
+    brand_html().replacen("</div>", &materia, 1)
+}
+
+/// A foto grande, ao tocar numa miniatura (`envios.js`).
+fn vista_html(lang: &str) -> String {
+    let t = |chave: &str| escape_html(&texto(lang, &format!("phone.page.view.{chave}")));
+    format!(
+        "<section class=\"view\" aria-labelledby=\"view-title\">\n<div class=\"review-head\"><h2 id=\"view-title\" tabindex=\"-1\"></h2><button id=\"view-close\" class=\"link\" type=\"button\">{}</button></div>\n<div class=\"review-room\"><img id=\"view-photo\" alt=\"\"></div>\n<p id=\"view-status\" role=\"status\"></p>\n<button id=\"view-resend\" class=\"btn primary\" type=\"button\">{}</button>\n</section>",
+        t("close"),
+        t("resend")
+    )
+}
+
 fn offline_html(lang: &str) -> String {
     format!(
         "<section class=\"offline\" role=\"alert\">\n<strong>{}</strong>\n<p>{}</p>\n<button id=\"retry\" class=\"btn primary\" type=\"button\">{}</button>\n</section>",
@@ -586,15 +639,19 @@ pub fn pagina_phone_html(
     max_mb: u64,
     look_css: &str,
     cast_css: &str,
+    inicio: &serde_json::Value,
 ) -> String {
-    let script = [DIGITALIZAR_JS, MOVIMENTO_JS, REVISAO_JS, SCRIPT_JS]
+    let script = [DIGITALIZAR_JS, MOVIMENTO_JS, REVISAO_JS, ENVIOS_JS, LIGACAO_JS, SCRIPT_JS]
         .concat()
         .replace("__LIMITS_JSON__", LIMITS_JSON)
         .replace("__UPLOADER__", UPLOADER_JS);
     format!(
-        "{cabeca}<body>\n<main class=\"phone-main\" data-state=\"start\">\n{brand}\n<h1>{titulo}</h1>\n{offline}\n<p class=\"lead\">{lead}</p>\n<div id=\"progress\"><div class=\"progress-line\"><strong id=\"status\" role=\"status\" aria-live=\"polite\"></strong><span id=\"ready\"></span></div><div class=\"bar\" aria-hidden=\"true\"><i id=\"bar-fill\"></i></div></div>\n{actions}\n{tips}\n<h2 class=\"sent-title\" hidden>{sent_title}</h2>\n<div id=\"sent\" aria-label=\"{sent_title_esc}\"></div>\n<p class=\"privacy\">{ICON_LOCK}<span>{privacy}</span></p>\n{revisao}\n</main>\n<template id=\"done-mark\">{ICON_DONE}</template>\n<script id=\"texts\" type=\"application/json\">{texts}</script>\n<script nonce=\"{nonce}\">{script}</script>\n</body>\n</html>",
+        "{cabeca}<body>\n<main class=\"phone-main\" data-state=\"start\">\n{brand}\n<h1>{titulo}</h1>\n{offline}\n<p class=\"lead\">{lead}</p>\n<div id=\"progress\"><div class=\"progress-line\"><strong id=\"status\" role=\"status\" aria-live=\"polite\"></strong><span id=\"ready\"></span></div><div class=\"bar\" aria-hidden=\"true\"><i id=\"bar-fill\"></i></div></div>\n{actions}\n{tips}\n<h2 class=\"sent-title\" hidden>{sent_title}</h2>\n<p id=\"sent-hint\" class=\"sent-hint\" hidden>{sent_hint}</p>\n<div id=\"sent\" role=\"group\" aria-label=\"{sent_title_esc}\"></div>\n<p class=\"privacy\">{ICON_LOCK}<span>{privacy}</span></p>\n{revisao}\n{vista}\n</main>\n<template id=\"done-mark\">{ICON_DONE}</template>\n<script id=\"texts\" type=\"application/json\">{texts}</script>\n<script id=\"inicio\" type=\"application/json\">{inicio}</script>\n<script nonce=\"{nonce}\">{script}</script>\n</body>\n</html>",
         cabeca = cabeca(lang, nonce, look_css, cast_css),
-        brand = brand_html(),
+        brand = topo_html(lang),
+        sent_hint = escape_html(&texto(lang, "phone.page.sentHint")),
+        vista = vista_html(lang),
+        inicio = inicio.to_string().replace('<', "\\u003c"),
         titulo = escape_html(&texto(lang, "phone.page.title")),
         offline = offline_html(lang),
         lead = escape_html(&texto(lang, "phone.page.lead")),
@@ -621,7 +678,7 @@ mod test_pagina {
         assert!(look.contains("--accent:"), "look com acento: {look}");
         let cast = phone_cast_css().unwrap();
         assert!(cast.contains("--amber:#e8862a"), "cast com âmbar");
-        let html = pagina_phone_html("pt-BR", "nonce-teste", 15, &look, &cast);
+        let html = pagina_phone_html("pt-BR", "nonce-teste", 15, &look, &cast, &serde_json::json!({"v": 0, "subject": null}));
         assert!(html.starts_with("<!doctype html>"));
         assert!(html.contains("Foto para a Summa"), "título pt-BR");
         assert!(html.contains("capture=\"environment\""), "botão da câmera");
@@ -635,7 +692,7 @@ mod test_pagina {
         assert!(html.contains("/photo"), "POST para a rota da foto");
         let vencida = pagina_vencida_html("pt-BR", "n", &look, &cast);
         assert!(vencida.contains("parou de receber fotos"), "gone pt-BR");
-        let en = pagina_phone_html("en", "n", 15, &look, &cast);
+        let en = pagina_phone_html("en", "n", 15, &look, &cast, &serde_json::json!({"v": 0, "subject": null}));
         assert!(en.contains("Photo for Summa"), "título en");
     }
 }
