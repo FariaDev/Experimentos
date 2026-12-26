@@ -384,6 +384,11 @@
   ],
   "Pensando com variedade": [
    "thinking-mark.css"
+  ],
+  "Animações de polimento": [
+   "chat/photo-land.mjs",
+   "hand-drawn.mjs",
+   "icon-motion.css"
   ]
  }
 }

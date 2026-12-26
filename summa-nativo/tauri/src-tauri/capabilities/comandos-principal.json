@@ -72,6 +72,7 @@
     "allow-casca-phone-start",
     "allow-casca-phone-stop",
     "allow-casca-phone-status",
+    "allow-casca-phone-materia",
     "allow-casca-xopp-mtime",
     "allow-casca-xopp-canonico",
     "allow-casca-sidechat-sempre-topo",

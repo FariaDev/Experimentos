@@ -44,6 +44,8 @@ const VIGIA_REDE: VigiaRede = VigiaRede {
 const TIMEOUT_CABECALHO: Duration = Duration::from_secs(15);
 /// Conexões ao mesmo tempo; um celular usa duas ou três.
 const MAX_CONEXOES: usize = 24;
+/// Quanto um pedido do estado espera por novidade; o celular pergunta de novo.
+const ESPERA_ESTADO: Duration = Duration::from_secs(20);
 const TIMEOUT_CORPO: Duration = Duration::from_secs(120);
 const TETO_CABECALHOS: usize = 65_536;
 const TETO_CORPO_DESCARTE: u64 = 4 * MAX_FOTO_BYTES as u64;
@@ -128,6 +130,9 @@ struct InternoPhone {
     lang: String,
     tema: String,
     acento: String,
+    /// A matéria aberta, já no formato que o celular recebe; `null` na Livre.
+    materia: Value,
+    materia_versao: u64,
     geracao: u64,
     ultimo_pedido: Instant,
     rodando: bool,
@@ -174,6 +179,10 @@ impl InternoPhone {
         self.token = None;
         self.port = 0;
         self.address.clear();
+    }
+    /// O que o celular sabe da Summa: o nome e a cor da matéria, e mais nada.
+    fn inicio(&self) -> Value {
+        json!({ "v": self.materia_versao, "subject": self.materia })
     }
 }
 
@@ -254,6 +263,8 @@ impl PhoneEstado {
                 lang: "pt-BR".to_string(),
                 tema: "auto".to_string(),
                 acento: "graphite".to_string(),
+                materia: Value::Null,
+                materia_versao: 0,
                 geracao: 0,
                 ultimo_pedido: Instant::now(),
                 rodando: false,
@@ -385,6 +396,16 @@ impl PhoneEstado {
         self.status()
     }
 
+    /// Troca a matéria que o celular mostra no alto.
+    fn contar_materia(&self, materia: Option<MateriaPedido>) {
+        let nova = materia.and_then(MateriaPedido::para_o_celular).unwrap_or(Value::Null);
+        let mut interno = self.interno.lock().expect("lock do phone");
+        if interno.materia != nova {
+            interno.materia = nova;
+            interno.materia_versao += 1;
+        }
+    }
+
     fn candidatos_da_rede(&self) -> Vec<rede::CandidatoPhone> {
         if let Some(fixos) = self.candidatos_fixos.lock().expect("redes fixas").as_ref() {
             return fixos.clone();
@@ -513,6 +534,7 @@ impl PhoneEstado {
 enum Rota {
     Pagina,
     Foto,
+    Estado,
     Outra,
 }
 
@@ -711,6 +733,8 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
         Rota::Pagina
     } else if pedido.segmentos.len() == 2 && pedido.metodo == "POST" && pedido.segmentos[1] == "photo" {
         Rota::Foto
+    } else if pedido.segmentos.len() == 3 && pedido.metodo == "GET" && pedido.segmentos[1] == "state" {
+        Rota::Estado
     } else {
         Rota::Outra
     };
@@ -736,7 +760,10 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
         }
         return;
     }
-    estado.tocar_idle();
+    /* A página aberta no bolso pergunta sozinha: isso não é uso. */
+    if rota != Rota::Estado {
+        estado.tocar_idle();
+    }
     match rota {
         Rota::Pagina => {
             let marcou_seen = {
@@ -754,20 +781,46 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
             }
             let (look, cast) = estado.css_da_pagina();
             let nonce = crate::base64_codificar(&segredo_bytes(12));
+            let inicio = estado.interno.lock().expect("lock do phone").inicio();
             let corpo = pagina::pagina_phone_html(
                 &lang,
                 &nonce,
                 (MAX_FOTO_BYTES / 1048576) as u64,
                 &look,
                 &cast,
+                &inicio,
             );
             let csp = csp_da_pagina(&nonce);
             responder_pagina(&mut stream, 200, &corpo, &csp, pedido.gzip);
         }
+        Rota::Estado => atender_estado(&estado, &mut stream, &pedido.segmentos[2], geracao),
         Rota::Foto => atender_upload(&estado, &mut stream, pedido, geracao),
         Rota::Outra => {
             responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), "");
         }
+    }
+}
+
+/// `GET /<token>/state/<versão>`: segura o pedido até a matéria ser outra que a
+/// `versão` do celular. Quando a recepção para, responde 404 na hora.
+fn atender_estado(estado: &PhoneEstado, stream: &mut TcpStream, versao: &str, geracao: u64) {
+    let limite = Instant::now() + ESPERA_ESTADO;
+    loop {
+        let resposta = {
+            let interno = estado.interno.lock().expect("lock do phone");
+            if !interno.rodando || interno.geracao != geracao {
+                Some((404, json_negado()))
+            } else if interno.materia_versao.to_string() != versao || Instant::now() >= limite {
+                Some((200, interno.inicio()))
+            } else {
+                None
+            }
+        };
+        if let Some((status, corpo)) = resposta {
+            responder(stream, status, "application/json", corpo.to_string().as_bytes(), "");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -959,6 +1012,41 @@ pub fn casca_phone_start(
         tema.as_deref(),
         acento.as_deref(),
     )
+}
+
+/// O que a janela conta da matéria aberta. `figure` escolhe a cor da casa;
+/// `light`/`dark` são os tons de quem escolheu uma cor própria.
+#[derive(serde::Deserialize)]
+pub struct MateriaPedido {
+    name: String,
+    #[serde(default)]
+    figure: String,
+    #[serde(default)]
+    light: String,
+    #[serde(default)]
+    dark: String,
+}
+
+impl MateriaPedido {
+    fn para_o_celular(self) -> Option<Value> {
+        let limpo: String = self.name.chars().filter(|c| !c.is_control()).take(80).collect();
+        let nome = limpo.trim();
+        if nome.is_empty() {
+            return None;
+        }
+        let hex = |tom: &str| tom.len() == 7 && tom.starts_with('#') && tom[1..].bytes().all(|b| b.is_ascii_hexdigit());
+        let (light, dark) = if hex(&self.light) && hex(&self.dark) {
+            (self.light, self.dark)
+        } else {
+            pagina::tons_da_figura(&self.figure)
+        };
+        Some(json!({ "name": nome, "light": light, "dark": dark }))
+    }
+}
+
+#[tauri::command]
+pub fn casca_phone_materia(estado: tauri::State<'_, Arc<PhoneEstado>>, materia: Option<MateriaPedido>) {
+    estado.contar_materia(materia);
 }
 
 #[tauri::command]
@@ -1378,7 +1466,9 @@ mod test_integracao_http {
         let segundos = std::env::var("SUMMA_PHONE_PAGINA").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
         let pasta = std::env::var("SUMMA_PHONE_FOTOS").ok();
         let (estado, eventos) = estado_de_teste(600_000, None);
-        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        let idioma = std::env::var("SUMMA_PHONE_IDIOMA").unwrap_or("pt-BR".into());
+        estado.contar_materia(Some(super::MateriaPedido { name: "Cálculo I".into(), figure: "calc".into(), light: String::new(), dark: String::new() }));
+        let ligado = estado.start("", Some(&idioma), Some("auto"), Some("graphite"));
         println!("PAGINA {}", ligado["url"].as_str().unwrap());
         for _ in 0..segundos {
             std::thread::sleep(Duration::from_secs(1));
@@ -1389,6 +1479,64 @@ mod test_integracao_http {
             }
         }
         estado.stop(false);
+    }
+
+    fn materia(name: &str, figure: &str) -> Option<super::MateriaPedido> {
+        Some(super::MateriaPedido { name: name.into(), figure: figure.into(), light: String::new(), dark: String::new() })
+    }
+
+    #[test]
+    fn celular_sabe_so_o_nome_e_a_cor_da_materia() {
+        let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        estado.contar_materia(materia("Cálculo </script>\n I", "calc"));
+        let porta = porta_do_status(&estado.start("", Some("pt-BR"), Some("auto"), Some("graphite")));
+        let html = String::from_utf8(get(porta, &format!("/{TOKEN_TESTE}")).2).unwrap();
+        assert!(html.contains("Cálculo \\u003c/script>") && !html.contains("Cálculo </script>"));
+        let (status, _, corpo) = get(porta, &format!("/{TOKEN_TESTE}/state/0"));
+        let corpo: Value = serde_json::from_slice(&corpo).unwrap();
+        assert_eq!(status, 200);
+        assert_eq!(corpo, json!({ "v": 1, "subject": { "name": "Cálculo </script> I", "light": "#8f7ddb", "dark": "#a596e6" } }));
+        assert_eq!(get(porta, "/token-errado/state/0").0, 404);
+        /* Cor própria entra só como cor; Livre não conta nada. */
+        estado.contar_materia(Some(super::MateriaPedido { name: "Física".into(), figure: "fis".into(), light: "red;x".into(), dark: "#ffffff".into() }));
+        let corpo = String::from_utf8(get(porta, &format!("/{TOKEN_TESTE}/state/1")).2).unwrap();
+        assert!(corpo.contains("#b88518") && !corpo.contains("red"), "{corpo}");
+        estado.contar_materia(None);
+        let corpo: Value = serde_json::from_slice(&get(porta, &format!("/{TOKEN_TESTE}/state/2")).2).unwrap();
+        assert_eq!(corpo, json!({ "v": 3, "subject": null }));
+        estado.stop(false);
+    }
+
+    #[test]
+    fn pedido_de_estado_espera_a_novidade_e_o_parar_o_solta_na_hora() {
+        let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let porta = porta_do_status(&estado.start("", None, None, None));
+        let esperar = |versao: u32| std::thread::spawn(move || (get(porta, &format!("/{TOKEN_TESTE}/state/{versao}")), Instant::now()));
+        let pedido = esperar(0);
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(!pedido.is_finished(), "sem novidade, espera");
+        estado.contar_materia(materia("Física", "fis"));
+        assert!(String::from_utf8(pedido.join().unwrap().0 .2).unwrap().contains("Física"));
+        let pedido = esperar(1);
+        std::thread::sleep(Duration::from_millis(300));
+        let parou = Instant::now();
+        estado.stop(false);
+        let ((status, _, corpo), fim) = pedido.join().unwrap();
+        assert_eq!((status, serde_json::from_slice::<Value>(&corpo).unwrap()), (404, json!({ "ok": false })));
+        assert!(fim.duration_since(parou) < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn pagina_aberta_no_bolso_nao_conta_como_uso() {
+        let (estado, _) = estado_de_teste(700, Some(TOKEN_TESTE));
+        let porta = porta_do_status(&estado.start("", None, None, None));
+        for _ in 0..7 {
+            std::thread::sleep(Duration::from_millis(200));
+            if let Ok(mut tcp) = TcpStream::connect(("127.0.0.1", porta)) {
+                let _ = tcp.write_all(format!("GET /{TOKEN_TESTE}/state/9 HTTP/1.1\r\n\r\n").as_bytes());
+            }
+        }
+        assert_eq!(estado.status()["state"], "expired");
     }
 
     #[test]

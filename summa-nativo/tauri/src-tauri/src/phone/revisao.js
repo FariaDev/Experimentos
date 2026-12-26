@@ -2,21 +2,25 @@
    toque) ou cortar pelos cantos da folha, endireitar e clarear. A foto original
    fica guardada até o envio, e o que viaja é a versão `leve` dela. As contas
    moram em `digitalizar.js`. */
-function criarRevisao({enviar, textos, preencher}) {
+function criarRevisao({enviar, textos, preencher, movimento}) {
   /* `LADO_ENVIO` é o maior lado que o OpenCode entrega ao modelo sem reduzir de novo, e o que a
      Summa aceita como está (`MAX_EDGE` em `phone-photo.mjs`): os dois números andam juntos. */
   const LADO_ENVIO = 2000, QUALIDADE = 0.85, TETO_PNG = 1048576;
-  const LADO_FONTE = 3200, LADO_BUSCA = 240, PERTO = 56, LUPA = 116;
+  const LADO_FONTE = 3200, LADO_BUSCA = 240, LADO_MINI = 360, PERTO = 56, LUPA = 116;
   const el = (id) => document.getElementById(id);
   const main = document.querySelector('main'), secao = el('review'), palco = el('review-stage'), vista = el('review-view'), lupa = el('review-loupe');
   const moldura = el('review-frame').firstElementChild, cantos = [...palco.querySelectorAll('.corner')], botoes = [...secao.querySelectorAll('button')];
   const fila = [];
   let vistas = 0, clarearLigado = true, aberta = false;
+  /* A folha que ainda desliza por cima do resultado. */
+  let cena = null;
+  const cortarCena = () => { cena?.parar(); cena = null; };
   /* `tela`: a foto em pé, do tamanho do envio; `fonte`: ela maior, só para cortar; `quadro`: os quatro cantos em pixels da fonte; `folha`: a versão endireitada. */
   let atual = null;
 
   const desenhar = (imagem) => {
     vista.width = imagem.width; vista.height = imagem.height;
+    vista.style.setProperty('visibility', 'visible');
     const ctx = vista.getContext('2d');
     if (imagem.data) ctx.putImageData(new ImageData(imagem.data, imagem.width, imagem.height), 0, 0);
     else ctx.drawImage(imagem, 0, 0);
@@ -40,7 +44,7 @@ function criarRevisao({enviar, textos, preencher}) {
   const emBlob = (canvas, tipo) => new Promise((pronto) => canvas.toBlob(pronto, tipo, QUALIDADE));
 
   /* ---------- o que viaja ---------- */
-  const leves = new WeakMap();
+  const leves = new WeakMap(), feitasAqui = new WeakSet();
   async function encolher(arquivo, pronta) {
     const serve = ['image/jpeg', 'image/png'].includes(arquivo.type), {canvas, cabe} = await (pronta || foto(arquivo, LADO_ENVIO));
     if (serve && cabe) return arquivo;
@@ -56,6 +60,7 @@ function criarRevisao({enviar, textos, preencher}) {
   }
 
   function modo(nome) {
+    cortarCena();
     secao.dataset.mode = nome;
     palco.classList.remove('dragging');
     const dica = nome === 'corners' ? (atual.achou ? textos.cornersFound : textos.cornersHint) : '';
@@ -69,6 +74,7 @@ function criarRevisao({enviar, textos, preencher}) {
   }
 
   async function proxima() {
+    cortarCena();
     if (atual?.fonte) atual.fonte.width = atual.fonte.height = 0;
     atual = null;
     if (!fila.length) { fechar(); return; }
@@ -189,10 +195,18 @@ function criarRevisao({enviar, textos, preencher}) {
     if (!blob) return atual.arquivo;
     const arquivo = new File([blob], 'folha.jpg', {type: 'image/jpeg'});
     leves.set(arquivo, Promise.resolve(arquivo));
+    feitasAqui.add(arquivo);
     return arquivo;
   }
 
+  /** A foto sobe e some do lugar dela; quem vem depois já está por baixo. */
+  function despachar() {
+    if (movimento.primeira('subir') && vistas === 1) movimento.subir(vista);
+    vista.style.setProperty('visibility', 'hidden');
+  }
   el('review-send').addEventListener('click', async () => {
+    cortarCena();
+    despachar();
     if (secao.dataset.mode !== 'result') enviar([atual.arquivo]);
     else {
       ocupar(true);
@@ -200,15 +214,31 @@ function criarRevisao({enviar, textos, preencher}) {
     }
     proxima();
   });
-  el('review-all').addEventListener('click', () => { enviar([atual.arquivo, ...fila.splice(0)]); proxima(); });
+  el('review-all').addEventListener('click', () => { despachar(); enviar([atual.arquivo, ...fila.splice(0)]); proxima(); });
   el('review-scan').addEventListener('click', () => pensar(abrirCantos));
   el('review-drop').addEventListener('click', proxima);
-  el('review-done').addEventListener('click', () => pensar(() => {
-    atual.folha = endireitar(pixels(atual.fonte), atual.quadro, LADO_ENVIO);
-    atual.clara = null;
-    pintarFolha();
+  /** Troca para o resultado, ainda vazio e já do tamanho certo, com a folha deslizando por cima até o lugar dele. */
+  function deslizar() {
+    const {solta: fundo, caixa} = movimento.copia(vista), {solta: folha} = movimento.copia(vista), escala = caixa.width / atual.fonte.width;
     modo('result');
-  }));
+    Object.assign(vista, tamanhoDaFolha(atual.quadro, LADO_ENVIO));
+    cena = movimento.endireitar({folha, fundo, caixa, cantos: atual.quadro.map(([x, y]) => [x * escala, y * escala]), alvo: vista});
+  }
+  el('review-done').addEventListener('click', () => {
+    if (movimento.primeira('folha') && vistas === 1) deslizar();
+    pensar(() => {
+      try {
+        atual.folha = endireitar(pixels(atual.fonte), atual.quadro, LADO_ENVIO);
+        atual.clara = null;
+        pintarFolha();
+      } catch (erro) {
+        desenhar(atual.fonte);
+        modo('corners');
+        throw erro;
+      }
+      if (cena) cena.mostrar(); else modo('result');
+    });
+  });
   el('review-whole').addEventListener('click', () => {
     const {width: w, height: h} = atual.fonte;
     atual.quadro = [[0, 0], [w, 0], [w, h], [0, h]];
@@ -219,6 +249,14 @@ function criarRevisao({enviar, textos, preencher}) {
 
   return {
     leve,
+    /** Já existe a versão que viaja? */
+    pronta: (arquivo) => leves.has(arquivo),
+    /** Solta a versão que viaja; `leve` a refaz a partir do arquivo. */
+    esquecer: (arquivo) => leves.delete(arquivo),
+    /** A folha digitalizada não está guardada no aparelho. */
+    soAqui: (arquivo) => feitasAqui.has(arquivo),
+    /** A foto em tamanho de miniatura, ou null se o celular não a desenha. */
+    miniatura: (arquivo) => leve(arquivo).then((menor) => foto(menor, LADO_MINI)).then(({canvas}) => emBlob(canvas, 'image/jpeg')).catch(() => null),
     abrir(arquivos) {
       if (!arquivos.length) return;
       fila.push(...arquivos);

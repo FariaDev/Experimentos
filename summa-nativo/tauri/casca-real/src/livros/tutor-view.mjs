@@ -12,6 +12,7 @@ import {installCodeCopy} from '../chat/chat-assets.mjs';
 import {formatDuration} from '../worklog/worklog.mjs';
 import {platformKeyText} from '../platform-key-text.mjs';
 import {montarExercicio} from './exercicio-view.mjs';
+import {thinkingLine} from '../thinking-mark.mjs';
 import {chaveDoPonto,perguntasPorTrecho,trechosDasFalas} from './cheia.mjs';
 
 /** @typedef {{pagina:number,passo:number,total:number,capitulo:number,secao:string,trecho:string,recorte:string,leuAte:{pagina:number,passo:number}}} Contexto */
@@ -106,6 +107,8 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  /** O que saiu do campo no último envio: se a resposta falhar, volta para ele. */
  let ultimoEnvio=null;
  const viva=no('div','livros-tutor-fala livros-tutor-assistant');
+ /** @type {HTMLElement|null} */
+ let pensando=null;
  /* Tela cheia: o tutor mora no leitor. `trecho` limita a conversa às falas dele. */
  /** @type {{recolher:()=>void,visivel:boolean}|null} */
  let cheia=null;
@@ -174,8 +177,15 @@ export function montarTutorLivro(coluna,id,titulo,signal){
   seguir.textContent=t('livros.cheia.recolher');
   pintarEscolha();
  }
+ /* Até a primeira palavra, a mesma linha "Pensando…" da conversa principal. */
+ function mostrarPensando(sim){
+  if(!sim){pensando?.remove();pensando=null;return;}
+  if(!pensando){pensando=no('div','livros-tutor-fala livros-tutor-assistant');pensando.append(thinkingLine());}
+  if(mensagens.lastElementChild!==pensando)mensagens.append(pensando);
+ }
  /* A resposta chegando: só a bolha viva muda, e a rolagem só acompanha quem já está no fim. */
  function mostrarParcial(texto){
+  mostrarPensando(ocupado&&!texto&&(!trecho||ultimoTrecho()===trecho));
   if(!texto||(trecho&&ultimoTrecho()!==trecho)){viva.remove();return;}
   const noFim=chat.scrollHeight-chat.scrollTop-chat.clientHeight<40;
   /* Só o último trecho é redesenhado; figura do disco segue como código, sem imagem. */
