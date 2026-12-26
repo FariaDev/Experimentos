@@ -234,7 +234,7 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
  .n-botoes{margin-top:16px}
  #news .n-escolha button{min-height:34px;padding:3px 14px}
  .n-pe{padding-top:10px;padding-bottom:14px}
- .n-largo{padding-top:0}
+ .n-largo{padding-top:8px}
  #news .n-lista{gap:14px 40px;margin-top:16px}
  .n-lista b{font-size:16px}#news .n-lista p{font-size:15px}
  #news[data-tela=fim] h1{font-size:30px;text-wrap:nowrap}
@@ -261,6 +261,7 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
  .n-antiga-pdf+.n-antiga-pdf{display:none}
  .n-nova{grid-template-columns:120px minmax(0,1fr)}
  .n-nova-tutor,.n-atras-tutor,.n-trilha{display:none}
+ #news[data-tela=refeita] .n-repetir{right:12px;left:auto}
  .n-atras{grid-template-columns:52px 1fr}
  .n-ao-lado{padding:120px 12px 0 18px}
  .n-margem .n-pagina{padding:10px 18px 10px 24px;font-size:13px}
