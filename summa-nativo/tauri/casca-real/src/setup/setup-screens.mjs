@@ -75,7 +75,7 @@ export function describeScreen(state, facts, t) {
 
   switch (id) {
     case 'start':
-      return make({title: say('start.title'), body: say('start.body'), primary: {action: 'next', label: say('start.go')}});
+      return make({title: say('start.title'), body: say('start.body'), primary: {action: 'next', label: say('start.go')}, secondary: {action: 'tour', label: say('start.tour')}});
     case 'recovered':
       return make({title: say('recovered.title'), body: say(facts.recovered ? 'recovered.body' : 'recovered.bodyLost'), copy: facts.recoveredFile, primary: go});
     case 'course':

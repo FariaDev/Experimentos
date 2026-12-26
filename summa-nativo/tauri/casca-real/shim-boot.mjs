@@ -11045,7 +11045,7 @@ function posicionarLuzes() {
   const classes = document.body.classList;
   const ponto = pontoDasLuzes({
     largura: window.innerWidth,
-    primeiraVez: document.body.hasAttribute('data-first-run'),
+    primeiraVez: document.body.hasAttribute('data-first-run') || document.body.hasAttribute('data-news'),
     mini: classes.contains('mini-mode'),
     minimal: classes.contains('nav-minimal'),
     icones: classes.contains('nav-rail'),
@@ -11066,7 +11066,7 @@ function ligarLuzesMac() {
   new MutationObserver(() => {
     marcarArrastoBarra();
     posicionarLuzes();
-  }).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-first-run']});
+  }).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-first-run', 'data-news']});
   window.addEventListener('resize', posicionarLuzes);
 }
 

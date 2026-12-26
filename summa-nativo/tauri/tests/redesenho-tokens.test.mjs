@@ -100,7 +100,7 @@ test('nenhum texto abaixo de 13px', () => {
 
 /* Desenho com caixa fixa, e não texto de interface; a página do celular não
    carrega o style.css. */
-const LITERAIS_ACEITOS = ['src/phone/phone-page.css', 'src/mascote/trio.css', 'src/model-picker.css', 'src/quadro/kit-roteiro/roteiro.css'];
+const LITERAIS_ACEITOS = ['src/phone/phone-page.css', 'src/mascote/trio.css', 'src/model-picker.css', 'src/quadro/kit-roteiro/roteiro.css', 'src/novidades/cenas.css'];
 
 test('as folhas não escrevem tamanho de letra, cor, canto nem sombra por conta própria', () => {
   /** @type {string[]} */

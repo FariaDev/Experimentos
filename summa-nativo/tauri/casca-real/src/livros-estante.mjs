@@ -30,11 +30,11 @@ function voltarEstante(id){
  void atualizarEstante();
 }
 
-function ler(id,pagina=0){
+function ler(id,pagina=0,cheia=false){
  const painel=shelf(),box=grid();
  if(!(painel instanceof HTMLElement)||!(box instanceof HTMLElement)||fecharLeitor)return;
  box.hidden=true;
- fecharLeitor=abrirLeitor(painel,id,{pagina,voltar:()=>voltarEstante(id),erro:()=>{
+ fecharLeitor=abrirLeitor(painel,id,{pagina,cheia,voltar:()=>voltarEstante(id),erro:()=>{
   falha='livros.erroLeitor';falhaLivro=id;pintar();voltarEstante(id);
  }});
 }
@@ -278,6 +278,17 @@ export function abrirEstante() {
 export function abrirLivroDoCaderno(id,pagina){
  abrirEstante();
  ler(id,pagina);
+}
+
+/**
+ * Abre um livro já em tela cheia, onde a leitura parou.
+ * @param {string} id
+ * @example abrirLivroEmTelaCheia(id);
+ */
+export function abrirLivroEmTelaCheia(id){
+ fecharEstante();
+ abrirEstante();
+ ler(id,0,true);
 }
 
 /** Oculta a estante sem interromper uma importação. */
