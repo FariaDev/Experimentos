@@ -40,6 +40,11 @@ if codesign -dvvv "$APP" 2>&1 | grep -q 'Signature=adhoc'; then
 else
   rodar "codesign-verify-dmg" codesign --verify --verbose=2 "$DMG" || falhas=$((falhas + 1))
 fi
+# O macOS escolhe o desenho dos botões da janela pelo SDK do binário: abaixo
+# do 26 eles saem no estilo antigo.
+SDK=$(vtool -show-build "$(find "$APP/Contents/MacOS" -type f | head -1)" | awk '/sdk/{print $2; exit}')
+echo "sdk recebido: ${SDK:-nenhum}; esperado: 26 ou mais novo"
+[ "${SDK%%.*}" -ge 26 ] || falhas=$((falhas + 1))
 rodar "codesign-dv-app" codesign -dvvv "$APP" || true
 rodar "codesign-dv-dmg" codesign -dvvv "$DMG" || true
 rodar "spctl-app" spctl -a -t exec --context context:primary-signature -vv "$APP" || true
@@ -47,5 +52,5 @@ rodar "spctl-dmg" spctl -a -t open --context context:primary-signature -vv "$DMG
 rodar "stapler-app" xcrun stapler validate "$APP" || true
 rodar "stapler-dmg" xcrun stapler validate "$DMG" || true
 
-echo "verificacoes codesign com falha: $falhas (spctl/stapler sao diagnostico)"
+echo "verificacoes codesign e sdk com falha: $falhas (spctl/stapler sao diagnostico)"
 exit "$falhas"
