@@ -66,7 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # O SDK do sistema decide o desenho da janela: com o 15, o macOS 26 em
+          # diante põe os três botões no estilo antigo.
+          - os: macos-26
             label: macos
             bundles: app dmg
           - os: windows-latest
@@ -194,6 +196,14 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: summa-nativo/tauri
         run: ./scripts/verificar-macos.sh
+
+      - name: O app usa o SDK do macOS 26 ou mais novo (botões da janela)
+        if: runner.os == 'macOS'
+        run: |
+          app="$(find "$CARGO_TARGET_DIR" -path '*bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri' | head -1)"
+          sdk="$(vtool -show-build "$app" | awk '/sdk/{print $2; exit}')"
+          echo "sdk recebido: ${sdk:-nenhum}; esperado: 26 ou mais novo"
+          [ "${sdk%%.*}" -ge 26 ]
 
       - name: Build Windows (NSIS + MSI)
         if: runner.os == 'Windows'
