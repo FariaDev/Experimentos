@@ -92,8 +92,10 @@ function miolo() {
 function lugarDaArte(pequeno) {
   const arte = um('.n-arte');
   if (!pequeno) { arte.style.transform = 'none'; return; }
-  const fora = /** @type {HTMLElement} */ (janela).getBoundingClientRect(), marca = um('.n-marca').getBoundingClientRect(), lado = parseFloat(getComputedStyle(arte).width);
-  arte.style.transform = `translate(${marca.left - fora.left - (fora.width - lado)}px,${marca.top - fora.top - 1 - (fora.height - lado)}px) scale(${30 / lado})`;
+  const el = /** @type {HTMLElement} */ (janela), fora = el.getBoundingClientRect(), marca = um('.n-marca').getBoundingClientRect(), lado = parseFloat(getComputedStyle(arte).width);
+  /* A janela abre crescendo: os retângulos vêm com essa escala; `lado` e o translate, não. */
+  const escala = fora.width / el.offsetWidth || 1;
+  arte.style.transform = `translate(${(marca.left - fora.left) / escala - (el.offsetWidth - lado)}px,${(marca.top - fora.top) / escala - 1 - (el.offsetHeight - lado)}px) scale(${30 / lado})`;
 }
 
 /** Pinta a tela de agora. @param {number} [sentido] 1 avança, -1 volta, 0 sem entrada */
