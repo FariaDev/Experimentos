@@ -91,7 +91,7 @@ fn adquirir_trava(destino: &Path) -> Result<Option<TravaMigracao>, String> {
         }
     }
     Err(format!(
-        "outra abertura do Summa Nativo está migrando os dados agora; \
+        "outra abertura da Summa 2 está migrando os dados agora; \
          feche a outra janela e abra de novo"))
 }
 
@@ -107,9 +107,9 @@ fn resolver_runtime(mesa: &Path) -> Result<OrigemRuntime, String> {
     let caminho_config = mesa.join("config.json");
     if caminho_config.exists() {
         let bytes = std::fs::read(&caminho_config).map_err(|e| format!(
-            "ler {} da Summa 1.5.3; esperado config.json legível: {e}", caminho_config.display()))?;
+            "ler {} da versão anterior da Summa; esperado config.json legível: {e}", caminho_config.display()))?;
         let valor: Value = serde_json::from_slice(sem_bom_bytes(&bytes)).map_err(|e| format!(
-            "interpretar {} da Summa 1.5.3 ({e}); esperado JSON válido. Nada foi copiado; \
+            "interpretar {} da versão anterior da Summa ({e}); esperado JSON válido. Nada foi copiado; \
              corrija o arquivo e abra de novo", caminho_config.display()))?;
         let obj = valor.as_object().ok_or_else(|| format!(
             "interpretar {}; esperado um objeto JSON no topo", caminho_config.display()))?;
@@ -151,7 +151,7 @@ pub(crate) fn runtime_da_mesa(mesa: &Path) -> PathBuf {
 
 fn erro_runtime_ausente(runtime: &Path) -> String {
     format!(
-        "a pasta de runtime da Summa 1.5.3 não existe em {}; esperado o runtimePath \
+        "a pasta de runtime da versão anterior da Summa não existe em {}; esperado o runtimePath \
          do config.json apontando para uma pasta existente, ou Mesa de Estudos/runtime. \
          Nada foi copiado; corrija o caminho e abra de novo", runtime.display())
 }
@@ -177,7 +177,7 @@ fn copiar_arquivo(
     let rotulo = entrada.destino_rel.to_string_lossy().replace('\\', "/");
     if eh_json_do_app(&entrada.destino_rel) {
         let bytes = std::fs::read(&entrada.origem).map_err(|e| format!(
-            "ler {} da pasta da Summa 1.5.3; esperado arquivo legível: {e}", entrada.origem.display()))?;
+            "ler {} da pasta da versão anterior da Summa; esperado arquivo legível: {e}", entrada.origem.display()))?;
         return match serde_json::from_slice::<Value>(sem_bom_bytes(&bytes)) {
             Ok(mut valor) => {
                 let mut neutralizou_runtime = false;
@@ -391,7 +391,7 @@ fn registrar_no_log(destino: &Path, resultado: &ResultadoMigracaoPastaPropria) {
     }
     let mut linhas = String::new();
     for item in &resultado.ignorados {
-        linhas.push_str(&format!("[migracao] não copiado da Summa 1.5.3: {item}\n"));
+        linhas.push_str(&format!("[migracao] não copiado da versão anterior da Summa: {item}\n"));
     }
     for item in &resultado.json_sem_interpretacao {
         linhas.push_str(&format!("[migracao] JSON copiado sem reescrita (ilegível): {item}\n"));
@@ -411,7 +411,7 @@ pub fn migrar_para_pasta_propria(
     let resultado = ResultadoMigracaoPastaPropria::default();
     if destino.is_file() {
         return Err(format!(
-            "a pasta própria do Summa Nativo em {} é um arquivo; esperado uma pasta \
+            "a pasta própria da Summa 2 em {} é um arquivo; esperado uma pasta \
              (apague o arquivo manualmente e abra de novo)", destino.display()));
     }
     if destino_com_dados(destino) { return Ok(resultado); }
@@ -449,8 +449,8 @@ pub fn migrar_para_pasta_propria(
                 let _ = std::fs::remove_dir_all(&temporaria);
                 if tentativa == 1 {
                     return Err(format!(
-                        "os dados da Summa 1.5.3 mudaram durante a cópia ({mudou}); \
-                         feche a Summa 1.5.3 e abra o Summa Nativo de novo. Nada foi copiado"));
+                        "os dados da versão anterior da Summa mudaram durante a cópia ({mudou}); \
+                         feche a versão anterior da Summa e abra a Summa 2 de novo. Nada foi copiado"));
                 }
             }
             Err(FalhaTentativa::Fatal(erro)) => {

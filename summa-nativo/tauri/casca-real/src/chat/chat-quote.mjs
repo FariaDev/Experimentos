@@ -222,7 +222,9 @@ function askHere(send){
  if(!selection||!pdf||!quote)return;
  const range=selection.getRangeAt(0).cloneRange();
  const passage=async()=>({text:quote.text,images:quote.crop?[{dataUrl:await dataUrlOf(await cropBlob(quote.crop))}]:[]});
- if(openInlineAnswer({panel:pdf.panel,page:pdf.page,range,passage},send))window.getSelection()?.removeAllRanges();
+ /* A seleção sai antes do foco: no WebKit, desfazê-la depois tira o cursor do campo e nada digitado entra. */
+ selection.removeAllRanges();
+ if(!openInlineAnswer({panel:pdf.panel,page:pdf.page,range,passage},send))selection.addRange(range);
 }
 /* Os listeners entram na mesma posição em que o chat sempre os registrou. */
 /** @param {import('../tutor/inline-answer.mjs').Send} send */

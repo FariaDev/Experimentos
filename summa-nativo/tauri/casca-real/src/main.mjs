@@ -246,7 +246,8 @@ window.addEventListener('keydown',e=>{
   if(e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();const panel=S.panels.find(p=>p.el.contains(document.activeElement))||S.panels[0];if(panel&&panel.doc)panel.toggleInvert();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();reopenTab();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='d'){e.preventDefault();toggleDensityMode();return;}
-  if(e.key.toLowerCase()==='f'){e.preventDefault();if(document.activeElement?.closest?.('#chat'))openChatSearch();else focusPdfFind();return;}
+  /* ⌃⌘F é a tela cheia do macOS: fica com o menu. */
+  if(e.key.toLowerCase()==='f'&&!(e.ctrlKey&&e.metaKey)){e.preventDefault();if(document.activeElement?.closest?.('#chat'))openChatSearch();else focusPdfFind();return;}
   if(e.key==='\\'){e.preventDefault();toggleChat();return;}
   if(/^[1-9]$/.test(e.key)){e.preventDefault();const tab=digitTab(Number(e.key));if(tab)selectTab(tab.dataset.id);return;}
  }

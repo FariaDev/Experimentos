@@ -385,6 +385,21 @@
   "Pensando com variedade": [
    "thinking-mark.css"
   ],
+  "Novidades das versões grandes": [
+   "livros-estante.mjs",
+   "novidades/cenas.css",
+   "novidades/cenas.mjs",
+   "novidades/clara-en.jpg",
+   "novidades/clara-pt.jpg",
+   "novidades/exemplos.mjs",
+   "novidades/experiencia.mjs",
+   "novidades/foto-en.jpg",
+   "novidades/foto-pt.jpg",
+   "novidades/mao.mjs",
+   "novidades/movimento.mjs",
+   "novidades/novidades.css",
+   "novidades/roteiro.mjs"
+  ],
   "Animações de polimento": [
    "chat/photo-land.mjs",
    "hand-drawn.mjs",

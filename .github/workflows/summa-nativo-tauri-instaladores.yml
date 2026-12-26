@@ -66,7 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # O SDK do sistema decide o desenho da janela: com o 15, o macOS 26 em
+          # diante põe os três botões no estilo antigo.
+          - os: macos-26
             label: macos
             bundles: app dmg
           - os: windows-latest
@@ -190,7 +192,7 @@ jobs:
         working-directory: summa-nativo/tauri
         run: ./scripts/build-macos-assinado.sh
 
-      - name: Verificacao macOS (codesign; spctl/stapler diagnostico)
+      - name: Verificacao macOS (codesign e SDK; spctl/stapler diagnostico)
         if: runner.os == 'macOS'
         working-directory: summa-nativo/tauri
         run: ./scripts/verificar-macos.sh

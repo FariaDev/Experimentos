@@ -59,7 +59,7 @@ pub fn mapear_relativo_runtime(rel: &Path) -> PathBuf {
 }
 
 fn erro_leitura(caminho: &Path, detalhe: &std::io::Error) -> String {
-    format!("ler a pasta da Summa 1.5.3 em {}; esperado caminho legível: {detalhe}", caminho.display())
+    format!("ler a pasta da versão anterior da Summa em {}; esperado caminho legível: {detalhe}", caminho.display())
 }
 
 /// Caminha `dir` (relativo a `rel_base`) coletando entradas. `raiz`

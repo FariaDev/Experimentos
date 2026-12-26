@@ -279,6 +279,27 @@ async function loadFacts(data) {
   facts = {binary: String(data?.detectedOpenCode || ''), oldVersion: String(data?.detectedOpenCodeOldVersion || ''), platform: String(data?.platform || ''), supported};
 }
 
+/** @param {Parameters<typeof loadFacts>[0]} data `null` lê do host @param {import('./release-notes.mjs').ReleaseNote[]} notes @returns {Promise<void>} */
+async function openDialogFor(data, notes) {
+  await loadFacts(data ?? await window.desk.getConfig());
+  openReleaseDialog(notes);
+}
+
+/**
+ * A versão grande abre em tela cheia; se ela não abrir, valem os cartões de `notes`.
+ * @param {Parameters<typeof loadFacts>[0]} data @param {import('./release-notes.mjs').ReleaseNote[]} notes @param {() => void} [after]
+ * @returns {Promise<void>}
+ */
+async function openExperience(data, notes, after = () => {}) {
+  try {
+    const {abrirExperiencia} = await import('./novidades/experiencia.mjs');
+    await abrirExperiencia({caminho: 'novidades', aoFechar: after});
+  } catch (error) {
+    window.desk.logError?.(`release experience: ${/** @type {Error} */ (error)?.message || error}`)?.catch?.(() => {});
+    await openDialogFor(data, notes);
+  }
+}
+
 /**
  * Na partida: abre as novidades pendentes e guarda a versão vista. Marca ao abrir,
  * e não ao fechar, para fechar o app com a janela aberta não repetir o aviso sem fim.
@@ -293,8 +314,10 @@ export async function showPendingReleaseNotes(data, {firstRun = false} = {}) {
   loadReleaseNotesSeen(pending.seen);
   save(true);
   if (!pending.notes.length) return;
-  await loadFacts(data);
-  openReleaseDialog([...pending.notes].reverse());
+  if (!pending.notes[0].experience) { await openDialogFor(data, [...pending.notes].reverse()); return; }
+  /* Quem pulou versões vê as notas menores na janela, depois da experiência. */
+  const older = pending.notes.slice(1).reverse();
+  await openExperience(data, [...pending.notes].reverse(), () => { if (older.length) openDialogFor(data, older).catch(() => {}); });
 }
 
 /**
@@ -303,6 +326,7 @@ export async function showPendingReleaseNotes(data, {firstRun = false} = {}) {
  * @example await openReleaseNotes();
  */
 export async function openReleaseNotes() {
-  await loadFacts(await window.desk.getConfig());
-  openReleaseDialog([RELEASE_NOTES[0]]);
+  const latest = [RELEASE_NOTES[0]];
+  if (latest[0].experience) await openExperience(null, latest);
+  else await openDialogFor(null, latest);
 }

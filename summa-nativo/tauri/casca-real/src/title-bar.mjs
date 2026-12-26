@@ -7,6 +7,7 @@ import {icon} from '../icons.mjs';
 
 /** Faixas que ficam no topo, da mais específica para a geral. */
 const TOP_BARS = [
+  {selector: '#news .setup-bar', when: body => body.hasAttribute('data-news')},
   {selector: '.livros-cheia .livros-leitor-cab', when: body => body.classList.contains('livro-cheio')},
   {selector: '#mini-head', when: body => body.classList.contains('mini-mode')},
   {selector: '.setup-bar', when: body => body.hasAttribute('data-first-run')},
@@ -102,7 +103,7 @@ export function initTitleBar({doc, desk, label, languageEvent}) {
   const queue = () => { if (!queued) { queued = true; win.requestAnimationFrame(sync); } };
   const watch = new win.MutationObserver(queue);
   watch.observe(doc.documentElement, {attributes: true, attributeFilter: ['data-theme', 'data-accent']});
-  watch.observe(doc.body, {attributes: true, attributeFilter: ['class', 'data-first-run']});
+  watch.observe(doc.body, {attributes: true, attributeFilter: ['class', 'data-first-run', 'data-news']});
   win.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', queue);
   win.navigator?.windowControlsOverlay?.addEventListener?.('geometrychange', queue);
   win.addEventListener('resize', queue);

@@ -7,12 +7,14 @@
 
 /** @typedef {{icon: string, title: string, body: string}} ReleaseCard */
 /** @typedef {{title: string, cards: ReleaseCard[]}} ReleaseGroup */
-/** @typedef {{version: string, title: string, lead?: string, opencodeSetup?: boolean, groups: ReleaseGroup[]}} ReleaseNote */
+/** @typedef {{version: string, title: string, lead?: string, experience?: boolean, opencodeSetup?: boolean, groups: ReleaseGroup[]}} ReleaseNote */
 
 /** @type {readonly ReleaseNote[]} */
 export const RELEASE_NOTES = Object.freeze([
   {
     version: '2.0.0',
+    /* Versão grande: abre em tela cheia (`novidades/`); os cartões ficam para se ela falhar. */
+    experience: true,
     title: 'releaseNotes.summa2.title',
     lead: 'releaseNotes.summa2.lead',
     groups: [

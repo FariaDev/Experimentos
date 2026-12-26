@@ -256,6 +256,11 @@ function leave(){
 /** O que cada botão das telas faz, pelo nome da ação. @type {Record<string, (arg: string, button: HTMLElement) => unknown>} */
 const ACTIONS={
  next:advance,
+ /* As três cenas do que o app faz; ao terminar ou pular, a primeira pergunta. */
+ tour:async()=>{
+  const {abrirExperiencia}=await import('../novidades/experiencia.mjs');
+  await abrirExperiencia({caminho:'boasVindas',aoFechar:()=>{if(active&&state.screen==='start')advance();}});
+ },
  back:async()=>{if(state.screen!=='install')await account.leave();move(backSetup(state));},
  cancel:async()=>{await account.leave();move(goTo(state,'tutor'));},
  tutor:()=>move(goTo(state,'tutor')),
