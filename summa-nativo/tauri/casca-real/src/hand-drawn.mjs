@@ -1,17 +1,15 @@
 // @ts-check
 /* Desenhos à mão que marcam um acerto e o fim da revisão. O estado de repouso é
-   o desenho pronto; quem animou passa `since`, a hora em que a coisa aconteceu,
-   e o traço só corre nessa janela. As telas se redesenham inteiras logo depois
+   o desenho pronto, e a pilha é só ele. No visto, `since` é a hora do acerto, e
+   o traço só corre nessa janela. As telas se redesenham inteiras logo depois
    de uma resposta: contar da hora do acerto, e não do nó, faz o movimento
    continuar de onde estava em vez de recomeçar. */
 import {reducedMotion} from './settings/accessibility-preferences.mjs';
 
 export const CHECK_MS = 240;
-export const PILE_MS = 440;
 /** Entre um visto e o seguinte na correção do simulado, até `CHECK_STEPS`. */
 export const CHECK_STEP = 60;
 const CHECK_STEPS = 5;
-const PILE_STEP = 45;
 
 /** @param {SVGElement} svg @param {number} since @param {number} total @param {number} delay @param {Document} doc */
 function play(svg, since, total, delay, doc) {
@@ -42,24 +40,22 @@ export function penCheck({since = 0, order = 0, doc = document} = {}) {
   return play(svg, since, CHECK_MS, Math.min(order, CHECK_STEPS) * CHECK_STEP, doc);
 }
 
-/** Onde cada carta descansa, de onde parte e o que traz desenhado. */
+/** Onde cada carta descansa e o que traz desenhado. @type {Array<[string, string[]]>} */
 const CARDS = [
-  ['translate(-4 9) rotate(-5)', 'translate(-62px,-2px) rotate(-11deg)', []],
-  ['translate(5 4) rotate(4)', 'translate(62px,2px) rotate(12deg)', []],
-  ['translate(0 -4) rotate(-1)', 'translate(0,-26px) rotate(3deg)', ['M-26 20C-12 20 -10 -14 3 -14C16 -14 17 20 31 20Z', 'M-30 16C-15 16 -13 -18 0 -18C13 -18 15 16 30 16']],
+  ['translate(-4 9) rotate(-5)', []],
+  ['translate(5 4) rotate(4)', []],
+  ['translate(0 -4) rotate(-1)', ['M-26 20C-12 20 -10 -14 3 -14C16 -14 17 20 31 20Z', 'M-30 16C-15 16 -13 -18 0 -18C13 -18 15 16 30 16']],
 ];
 
 /**
  * As cartas revisadas numa pilha, para quem acabou de revisar.
- * @param {{since?: number, doc?: Document}} [options] `since`: quando a revisão acabou
+ * @param {Document} [doc]
  * @returns {SVGElement}
- * @example done.prepend(cardPile({since: Date.now()}))
+ * @example done.prepend(cardPile())
  */
-export function cardPile({since = 0, doc = document} = {}) {
-  const cards = CARDS.map(([rest, start, art], index) => shape(doc, 'g', {transform: /** @type {string} */ (rest)},
-    shape(doc, 'g', {class: 'card', style: `--start:${start};--n:${index}`},
-      shape(doc, 'rect', {x: '-47', y: '-33', width: '94', height: '66', rx: '8'}),
-      ...(/** @type {string[]} */ (art)).map((d, line) => shape(doc, 'path', line ? {d} : {class: 'fill', d})))));
-  const pile = shape(doc, 'svg', {class: 'card-pile', viewBox: '-110 -62 220 124', 'aria-hidden': 'true'}, ...cards);
-  return play(pile, since, PILE_MS + PILE_STEP * (CARDS.length - 1), 0, doc);
+export function cardPile(doc = document) {
+  const cards = CARDS.map(([rest, art]) => shape(doc, 'g', {transform: rest},
+    shape(doc, 'rect', {x: '-47', y: '-33', width: '94', height: '66', rx: '8'}),
+    ...art.map((d, line) => shape(doc, 'path', line ? {d} : {class: 'fill', d}))));
+  return shape(doc, 'svg', {class: 'card-pile', viewBox: '-110 -62 220 124', 'aria-hidden': 'true'}, ...cards);
 }

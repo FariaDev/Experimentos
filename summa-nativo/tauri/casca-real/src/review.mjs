@@ -78,7 +78,7 @@ const treino=createTreino({
    `done` conta o que o aluno já marcou nesta abertura: o "1 de 3" não volta a
    "1 de 2" a cada item que sai da fila. */
 
-const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',revealed:'',done:0,doneAt:0,sequence:0};
+const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',revealed:'',done:0,sequence:0};
 const grading=createReviewGrading({items:scheduleItems,select:selectReview,refresh,scored:(wasDue,selected)=>{
  if(wasDue)board.done+=1;
  board.selected=selected;
@@ -173,9 +173,8 @@ function dressBoard(view){
  const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
  const finished=view.querySelector('.review-done');
  if(finished&&board.done&&!trainingShown()){
-  /* Só quem acabou de revisar vê a pilha; ela se junta uma vez por abertura. */
-  board.doneAt||=Date.now();
-  finished.prepend(cardPile({since:board.doneAt}));
+  /* Só quem acabou de revisar vê a pilha. */
+  finished.prepend(cardPile());
   finished.querySelector('.review-empty-title').textContent=t('review.done.finished');
  }else{
   const figure=course&&subjectFigure(course);
@@ -296,7 +295,7 @@ function loadReviewBoard(){
  treino.keepScope();
  boardCourse=S.currentCourseId;
  board.sequence++;
- board.done=0;board.doneAt=0;board.selected='';board.revealed='';board.data=null;
+ board.done=0;board.selected='';board.revealed='';board.data=null;
  grading.reset();
  drawReview();
 }
