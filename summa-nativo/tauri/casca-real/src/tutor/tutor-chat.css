@@ -333,7 +333,7 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .quiz-option:disabled:hover{background:var(--surface)}
 .quiz-option.correct:disabled:hover{background:color-mix(in oklab,var(--success) 14%,transparent)}
 .quiz-option.wrong:disabled:hover{background:color-mix(in oklab,var(--danger) 14%,transparent)}
-.quiz-option .quiz-mark{margin-left:auto;font-weight:700}
+.quiz-option .quiz-mark{position:relative;margin-left:auto;font-weight:700}
 .quiz-actions{display:flex;gap:var(--space-2);margin-top:var(--space-4)}
 /* O rótulo da ação não quebra em duas linhas (rodada 2, achado 4): "I don't
    know" esticava a linha para 62px; o inglês encurtou e o nowrap garante. */

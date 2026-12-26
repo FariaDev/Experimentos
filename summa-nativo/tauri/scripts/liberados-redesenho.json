@@ -398,6 +398,11 @@
    "novidades/movimento.mjs",
    "novidades/novidades.css",
    "novidades/roteiro.mjs"
+  ],
+  "Animações de polimento": [
+   "chat/photo-land.mjs",
+   "hand-drawn.mjs",
+   "icon-motion.css"
   ]
  }
 }

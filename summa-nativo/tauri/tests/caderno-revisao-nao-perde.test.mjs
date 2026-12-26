@@ -192,6 +192,23 @@ test('a nota vai para o cartão revisado e passa ao seguinte', async () => {
   assert.equal(mostrada(), 'segunda');
 });
 
+test('a pilha de cartas é de quem acabou de revisar, e se junta uma vez', async () => {
+  await abrir([]);
+  assert.equal(vista.querySelector('.card-pile'), null);
+  await abrir([{...cartao('já em dia')}]);
+  host.itens[0].dueNow = false;
+  deactivateReview(); activateReview('review'); await assentar();
+  assert.equal(vista.querySelector('.card-pile'), null, 'nada vencido, nada revisado');
+  host.itens[0].dueNow = true;
+  deactivateReview(); activateReview('review'); await assentar();
+  await clicar('.review-reveal');
+  await clicar('.review-grade[data-result="bom"]');
+  assert.equal(vista.querySelectorAll('.card-pile').length, 1);
+  assert.equal(vista.querySelector('.review-empty-title').textContent, 'Por hoje é só');
+  deactivateReview(); activateReview('review'); await assentar();
+  assert.equal(vista.querySelector('.card-pile'), null, 'reaberto, volta a tela de sempre');
+});
+
 test('Errei segura o cartão até o tipo do erro, que fica nele', async () => {
   await abrir([cartao('primeira'), cartao('segunda')]);
   const [um] = host.itens;

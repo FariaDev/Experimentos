@@ -7144,6 +7144,7 @@ const metodosPhone = criarMetodosPhone({
 deskReal.phoneStart = metodosPhone.phoneStart;
 deskReal.phoneStop = metodosPhone.phoneStop;
 deskReal.phoneStatus = metodosPhone.phoneStatus;
+deskReal.phoneSubject = metodosPhone.phoneSubject;
 deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
 escutarEventoTauri('phone-event', (carga) => {
   const foto = carga?.photo;

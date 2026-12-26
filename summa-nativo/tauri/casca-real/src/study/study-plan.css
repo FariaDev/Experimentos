@@ -175,6 +175,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .round-grade li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:13px 0;border-top:1px solid var(--border)}
 .round-grade li[data-right=true] strong{color:var(--grade-good)}
 .round-grade li[data-right=false] strong{color:var(--grade-missed)}
+.round-grade .pen-check{margin-left:.35em}
 #exam-round .round-question{color:var(--fg);font-family:var(--serif)}
 
 @container plan (max-width:620px){

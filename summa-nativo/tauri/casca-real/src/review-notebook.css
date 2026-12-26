@@ -115,6 +115,7 @@
 .review-empty-title{margin:0;font-family:var(--font-sans);font-weight:600;font-size:var(--fs-3xl);line-height:1.3;color:var(--fg)}
 .review-done .review-empty-title{font-family:var(--serif);font-size:var(--fs-title)}
 .review-done>.subject-fig{--sw:3.4;width:72px;height:72px;margin-bottom:22px}
+.review-done>.card-pile{margin-bottom:22px}
 .review-empty{margin:6px 0 24px;color:var(--muted)}
 /* ---------- todos ---------- */
 .review-all{padding-top:22px}
