@@ -303,14 +303,14 @@ fn converter_lojas_da_153() {
 fn aviso_falha_migracao(detalhe: &str) -> boot_recusado::Recusa {
     let em_ingles = idioma_resolvido_do_processo().starts_with("en");
     let (titulo, mensagem) = if em_ingles {
-        ("Summa Nativo: your data could not be copied",
-         format!("We could not copy your data from Summa 1.5.3. Nothing was deleted: \
-                  your old folder is exactly as it was. Please close Summa 1.5.3 if it is open, \
+        ("Summa 2: your data could not be copied",
+         format!("We could not copy your data from the previous version of Summa. Nothing was deleted: \
+                  your old folder is exactly as it was. Please close the previous version if it is open, \
                   check that there is free disk space, and open this app again.\n\n{detalhe}"))
     } else {
-        ("Summa Nativo: seus dados não foram copiados",
-         format!("Não conseguimos copiar seus dados da Summa 1.5.3. Nada foi apagado: \
-                  sua pasta antiga continua como estava. Feche a Summa 1.5.3 se ela estiver aberta, \
+        ("Summa 2: seus dados não foram copiados",
+         format!("Não conseguimos copiar seus dados da versão anterior da Summa. Nada foi apagado: \
+                  sua pasta antiga continua como estava. Feche a versão anterior se ela estiver aberta, \
                   confira se há espaço em disco e abra este app de novo.\n\n{detalhe}"))
     };
     boot_recusado::Recusa {titulo, mensagem}
