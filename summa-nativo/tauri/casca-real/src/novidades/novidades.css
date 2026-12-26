@@ -60,10 +60,9 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
 
 /* medidas: a barra cinza é a versão antiga; a da cor, a nova */
 #news .n-medidas{display:grid;gap:14px;margin-top:26px}
-.n-medidas dt{font-size:var(--fs-md);color:var(--muted)}
-.n-medidas b{font-size:var(--fs-3xl);font-weight:600;font-variant-numeric:tabular-nums}
-.n-medidas span{color:var(--muted);font-variant-numeric:tabular-nums}
-.n-medidas i{display:block;height:6px;margin-top:4px;border-radius:var(--r-mark);background:var(--selected)}
+.n-medidas dt{font-size:var(--fs-3xl);font-weight:600;line-height:1.25;text-wrap:balance}
+.n-medidas dd{color:var(--muted);font-size:var(--fs-md);font-variant-numeric:tabular-nums}
+.n-medidas i{display:block;height:6px;margin:6px 0 5px;border-radius:var(--r-mark);background:var(--selected)}
 .n-medidas u{display:block;height:100%;border-radius:var(--r-mark);background:var(--subject)}
 
 /* o palco */
@@ -114,7 +113,7 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
  .n-escolha{flex-direction:row;flex-wrap:wrap;margin:10px 0 0 -14px}
  .n-botoes{margin-top:14px}
  .n-pe{padding:10px 28px 16px}
- #news .n-medidas{grid-template-columns:repeat(3,1fr);margin-top:12px}
+ #news .n-medidas{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:12px}
  #news[data-tela=abre] .n-corpo,#news[data-tela=fim] .n-corpo{grid-template-columns:min(460px,100%);grid-template-rows:auto;align-content:center}
  #news[data-tela=fim] .n-arte{opacity:0}
  .n-antiga{grid-template-columns:1fr 150px}

@@ -27,6 +27,15 @@ test('só aparece a medida que melhorou de verdade', () => {
   for (const [antes, agora] of [[null, 1], [4, null], [null, null], [0, 0]]) assert.deepEqual(medida(antes, agora), []);
 });
 
+test('o destaque é a comparação: vezes quando caiu à metade ou mais, por cento no resto', () => {
+  const destaque = (/** @type {number} */ antes, /** @type {number} */ agora) => R.ganhos({memoria: {antes, agora, unidade: 'MB'}}).map(({forma, quanto}) => [forma, quanto])[0];
+  assert.deepEqual(destaque(393, 254), ['porcento', 35]);
+  assert.deepEqual(destaque(169, 12), ['vezes', 14]);
+  assert.deepEqual(destaque(400, 200), ['vezes', 2]);
+  assert.deepEqual(destaque(400, 201), ['porcento', 50]);
+  assert.deepEqual(destaque(299, 100), ['vezes', 2.9], 'não arredonda para cima');
+});
+
 test('o botão do vídeo só com um endereço https', () => {
   assert.equal(R.temVideo(''), false);
   assert.equal(R.temVideo('http://exemplo.invalid/v'), false);
@@ -67,7 +76,7 @@ test('a experiência cobre os cartões da nota, e cada texto existe nas duas lí
   const cartoes = (nota?.groups || []).flatMap(({cards}) => cards.map(({title}) => title)).sort();
   const cenas = R.TELAS.novidades.filter(R.temCena).map((tela) => R.TEXTOS[tela][0]).filter((chave) => chave.startsWith('releaseNotes.'));
   assert.deepEqual([...cenas, ...R.CONFERIR, ...R.TAMBEM].sort(), cartoes);
-  const chaves = [...Object.values(R.TEXTOS).flat(), ...Object.keys(R.MEDIDAS).map((id) => `news.gain.${id}`),
+  const chaves = [...Object.values(R.TEXTOS).flat(), ...Object.keys(R.MEDIDAS).flatMap((id) => [`news.gain.${id}.vezes`, `news.gain.${id}.porcento`]),
     ...['courses', 'chats', 'books', 'cards'].flatMap((id) => [`news.${id}.one`, `news.${id}.other`])];
   for (const catalogo of catalogos) for (const chave of chaves) assert.ok(catalogo[chave], chave);
 });

@@ -322,10 +322,10 @@ export function ajustarCena(palco) {
   cena.style.setProperty('--escala', String(escala));
 }
 
-/** As medidas que melhoraram, com a barra antiga e a nova no mesmo eixo.
+/** As medidas que melhoraram: a comparação em destaque, os valores embaixo, com a barra antiga e a nova no mesmo eixo.
  * @param {ReturnType<typeof import('./roteiro.mjs').ganhos>} lista @returns {string} */
 export function medidasHtml(lista) {
   const valor = (/** @type {number} */ n, /** @type {string} */ unidade) => `${formatNumber(n, {maximumFractionDigits: n < 10 ? 1 : 0})} ${unidade}`;
-  return lista.length ? `<dl class="n-medidas">${lista.map(({id, antes, agora, unidade, parte}) => `<div><dt>${t(`news.gain.${id}`)}</dt><dd><b>${valor(agora, unidade)}</b> <span>${t('news.gain.before', {value: valor(antes, unidade)})}</span>`
-    + `<i aria-hidden="true"><u style="width:${(parte * 100).toFixed(1)}%"></u></i></dd></div>`).join('')}</dl>` : '';
+  return lista.length ? `<dl class="n-medidas">${lista.map(({id, antes, agora, unidade, parte, forma, quanto}) => `<div><dt>${t(`news.gain.${id}.${forma}`, {n: formatNumber(quanto)})}</dt>`
+    + `<dd><i aria-hidden="true"><u style="width:${(parte * 100).toFixed(1)}%"></u></i>${t('news.gain.before', {now: valor(agora, unidade), before: valor(antes, unidade)})}</dd></div>`).join('')}</dl>` : '';
 }

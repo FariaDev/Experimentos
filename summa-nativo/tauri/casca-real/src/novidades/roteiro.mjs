@@ -85,15 +85,19 @@ export function podeExperimentar(tela, fatos) {
 
 /**
  * As medidas que melhoraram, prontas para desenhar. `parte` é o tamanho da barra
- * nova em relação à antiga.
+ * nova em relação à antiga. O destaque é `vezes` quando caiu à metade ou mais
+ * (169 para 12 é 14× menor) e `porcento` a menos nos outros casos.
  * @param {Record<string, {antes: number|null, agora: number|null, unidade: string}>} [medidas]
- * @returns {Array<{id: string, antes: number, agora: number, unidade: string, parte: number}>}
+ * @returns {Array<{id: string, antes: number, agora: number, unidade: string, parte: number, forma: 'vezes'|'porcento', quanto: number}>}
  * @example ganhos({abrir: {antes: 4, agora: 1, unidade: 's'}})[0].parte // 0.25
  */
 export function ganhos(medidas = MEDIDAS) {
   return Object.entries(medidas).flatMap(([id, {antes, agora, unidade}]) => {
     if (!antes || !agora || agora > antes * (1 - GANHO_MINIMO)) return [];
-    return [{id, antes, agora, unidade, parte: agora / antes}];
+    const vezes = antes / agora, parte = agora / antes;
+    return [{id, antes, agora, unidade, parte, ...(vezes >= 2
+      ? {forma: /** @type {const} */ ('vezes'), quanto: vezes < 10 ? Math.floor(vezes * 10) / 10 : Math.round(vezes)}
+      : {forma: /** @type {const} */ ('porcento'), quanto: Math.round((1 - parte) * 100)})}];
   });
 }
 
