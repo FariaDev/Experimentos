@@ -253,6 +253,8 @@ function montar() {
     arteAgora.style.transition = '';
   });
   olho.observe(janela);
+  /* A barra abre espaço para os botões da janela depois de montada, e a marca anda. */
+  olho.observe(um('.setup-bar'));
 }
 
 /** Tira a experiência da frente, sem encerrar. */
