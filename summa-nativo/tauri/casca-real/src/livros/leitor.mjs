@@ -127,11 +127,11 @@ function controles(){
 /**
  * Monta um leitor de uso único; fechar libera o PDF e descarta renders obsoletos.
  * @param {HTMLElement} painel @param {string} id
- * @param {{pagina?:number,voltar:()=>void,erro:()=>void}} acoes
+ * @param {{pagina?:number,cheia?:boolean,voltar:()=>void,erro:()=>void}} acoes
  * @returns {()=>void}
  * @example const fechar=abrirLeitor(painel,id,{voltar,erro});
  */
-export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
+export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=false,voltar,erro}){
  const c=controles(),vida=new AbortController(),{signal}=vida;
  const layout=no('div','livros-leitura-layout');
  layout.append(c.leitor);painel.append(layout);
@@ -651,6 +651,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,voltar,erro}){
    }
   },{signal});
   await navegar(referencia>=1&&referencia<=indice.paginas?referencia:pagina,false);
+  if(comecaCheia&&!signal.aborted)await alternarCheia(true);
  }
  void iniciar().catch(()=>{if(!signal.aborted)erro();});
  return fechar;
