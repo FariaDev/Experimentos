@@ -123,6 +123,7 @@ const UPLOADER_JS: &str = r#"function createPhotoUploader({post, newController, 
 /* Cortar e digitalizar no celular: não existe na 1.5.3. */
 const DIGITALIZAR_JS: &str = include_str!("digitalizar.js");
 const REVISAO_JS: &str = include_str!("revisao.js");
+const MOVIMENTO_JS: &str = include_str!("movimento.js");
 /* O `SCRIPT` de `phone-page.cjs:88-144`, com `__UPLOADER__` e
    `__LIMITS_JSON__` no lugar das interpolações fiéis. */
 const SCRIPT_JS: &str = r#"
@@ -159,7 +160,9 @@ function dropThumb(item){
  if(!document.querySelector('#sent .thumb:not(.pending)'))document.querySelector('.sent-title').hidden=true;
 }
 function markSent(item,done,total){
- const thumb=thumbs.get(item);thumb.classList.remove('pending');thumb.querySelector('img').alt=fill(texts.sentAlt,{n:sentCount+=1});
+ const thumb=thumbs.get(item);thumb.classList.remove('pending');
+ if(movimento.primeira('visto'))thumb.classList.add('riscar');
+ thumb.querySelector('img').alt=fill(texts.sentAlt,{n:sentCount+=1});
  document.querySelector('.sent-title').hidden=false;
 }
 function showPhase(name,{done,total,verdict}){
@@ -168,6 +171,7 @@ function showPhase(name,{done,total,verdict}){
  if(name==='sending'){setState('sending');showProgress(fill(texts.sending,{n:done+1,total}),done,total,{busy:true});return;}
  showProgress(fill(texts.sent,{n:done,total}),done,total);
 }
+const movimento=criarMovimento();
 const uploader=(__UPLOADER__)({
  post:async(file,signal,id)=>{
   /* A foto encolhe na vez dela; o prazo e a volta à página interrompem também essa espera. */
@@ -180,7 +184,7 @@ const uploader=(__UPLOADER__)({
  limits:__LIMITS_JSON__,
  on:{added:addThumb,sent:markSent,dropped:dropThumb,phase:showPhase},
 });
-const revisao=criarRevisao({enviar:files=>uploader.enqueue(files),textos:texts,preencher:fill});
+const revisao=criarRevisao({enviar:files=>uploader.enqueue(files),textos:texts,preencher:fill,movimento});
 for(const input of document.querySelectorAll('input[type=file]'))input.addEventListener('change',()=>{const files=[...input.files];input.value='';revisao.abrir(files);});
 $('retry').addEventListener('click',()=>uploader.resume());
 /* Voltar à página (desbloqueou, ou o navegador restaurou a aba): o envio que ficou no ar aborta e refaz; a fila parada retoma. */
@@ -485,7 +489,7 @@ pub fn phone_cast_css() -> Result<String, String> {
 const ICON_CAMERA: &str = "<svg class=\"icon\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg>";
 const ICON_GALLERY: &str = "<svg class=\"icon\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21\"/></svg>";
 const ICON_LOCK: &str = "<svg class=\"icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/></svg>";
-const ICON_DONE: &str = "<svg class=\"icon\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5L20 7\"/></svg>";
+const ICON_DONE: &str = "<svg class=\"icon\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path pathLength=\"1\" d=\"M5 12l5 5L20 7\"/></svg>";
 
 fn brand_html() -> String {
     format!(
@@ -583,7 +587,7 @@ pub fn pagina_phone_html(
     look_css: &str,
     cast_css: &str,
 ) -> String {
-    let script = [DIGITALIZAR_JS, REVISAO_JS, SCRIPT_JS]
+    let script = [DIGITALIZAR_JS, MOVIMENTO_JS, REVISAO_JS, SCRIPT_JS]
         .concat()
         .replace("__LIMITS_JSON__", LIMITS_JSON)
         .replace("__UPLOADER__", UPLOADER_JS);
