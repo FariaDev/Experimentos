@@ -8,8 +8,8 @@ registrarGanchoNodeModules();
 const doc = instalarDomRenderer();
 instalarDeskFake({});
 const {cardElement} = await import('../casca-real/src/cards-view.mjs');
-const {penCheck, CHECK_MS} = await import('../casca-real/src/hand-drawn.mjs');
-const {landPhoto, LAND_MS, SERIES_MS} = await import('../casca-real/src/chat/photo-land.mjs');
+const {penCheck, cardPile, CHECK_MS} = await import('../casca-real/src/hand-drawn.mjs');
+const {photoInView} = await import('../casca-real/src/chat/photo-in-view.mjs');
 
 const assentar = async () => { for (let i = 0; i < 10; i++) await new Promise((ok) => setImmediate(ok)); };
 const correndo = (/** @type {any} */ no) => no.querySelectorAll('.pen-check').map((/** @type {any} */ v) => v.classList.contains('drawing'));
@@ -44,28 +44,17 @@ test('redesenhada no meio, a tela segue o traço de onde estava; com movimento r
   try { assert.equal(penCheck({since: Date.now()}).classList.contains('drawing'), false); } finally { delete doc.documentElement.dataset.motion; }
 });
 
-/** Uma bandeja com a miniatura `foto`. */
-function bandeja({topo = 700, reduzido = false} = {}) {
-  const voos = /** @type {any[]} */ ([]);
-  const slot = {style: {}, getBoundingClientRect: () => ({left: 40, right: 94, top: topo, bottom: topo + 54, width: 54}),
-    animate(/** @type {any} */ quadros, /** @type {any} */ opcoes) { voos.push({quadros, opcoes}); return {}; }};
-  const imagem = {src: 'foto', closest: () => slot};
-  const pagina = {documentElement: {dataset: reduzido ? {motion: 'reduce'} : {}}, defaultView: {innerWidth: 1000, innerHeight: 800}, querySelector: () => ({querySelectorAll: () => [imagem]})};
-  return {voos, pousar: (/** @type {number} */ now, src = 'foto') => landPhoto({tray: '#attachments', src, now, doc: /** @type {any} */ (pagina)})};
-}
-
-test('de várias fotos seguidas do celular só a primeira pousa', () => {
-  const {voos, pousar} = bandeja();
-  const deUmaVez = [0, 4000, 9000, 9000 + SERIES_MS].map((agora) => pousar(1e6 + agora));
-  assert.deepEqual([deUmaVez, voos.length], [[true, true, true, true], 1]);
-  assert.ok(LAND_MS <= 300 && voos[0].opcoes.duration === LAND_MS);
-  pousar(1e6 + 9001 + 2 * SERIES_MS);
-  assert.equal(voos.length, 2, 'outra sequência, outro pouso');
+test('a pilha do fim da revisão já vem pronta', () => {
+  assert.equal(/** @type {any} */ (cardPile()).querySelectorAll('rect').length, 3);
+  assert.equal(cardPile().classList.contains('drawing'), false);
 });
 
-test('foto fora da vista pede o aviso escrito; com movimento reduzido só aparece', () => {
-  assert.equal(bandeja({topo: 900}).pousar(2e6), false);
-  assert.equal(bandeja().pousar(3e6, 'outra'), false);
-  const parada = bandeja({reduzido: true});
-  assert.deepEqual([parada.pousar(4e6), parada.voos.length], [true, 0]);
+test('a foto do celular só aparece no lugar, sem voo; fora da vista, pede o aviso escrito', () => {
+  let voos = 0;
+  const vista = (/** @type {number} */ topo, src = 'foto') => {
+    const slot = {getBoundingClientRect: () => ({left: 40, right: 94, top: topo, bottom: topo + 54, width: 54}), animate() { voos++; }};
+    const pagina = {defaultView: {innerWidth: 1000, innerHeight: 800}, querySelector: () => ({querySelectorAll: () => [{src: 'foto', closest: () => slot}]})};
+    return photoInView({tray: '#attachments', src, doc: /** @type {any} */ (pagina)});
+  };
+  assert.deepEqual([vista(700), vista(900), vista(700, 'outra'), voos], [true, false, false, 0]);
 });

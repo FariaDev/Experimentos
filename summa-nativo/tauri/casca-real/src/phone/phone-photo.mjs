@@ -3,7 +3,7 @@ import {$,S,toast} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
 import {addAttachments,MAX_ATTACH} from '../chat/chat-attachments.mjs';
-import {landPhoto} from '../chat/photo-land.mjs';
+import {photoInView} from '../chat/photo-in-view.mjs';
 import {subjectOf} from '../subject.mjs';
 import {closeTutorPops} from '../tutor/tutor-header.mjs';
 import {orientationSize,orientationMatrix} from './phone-orientation.mjs';
@@ -205,7 +205,7 @@ async function attachPhoto(entry){
  /* Com o diálogo aberto o toast ficaria atrás dele; ali o `#phone-state` já confirma ("N fotos recebidas"). */
  if(added&&!isOpen()){
   /* À vista na bandeja, o aviso por escrito fica só para o leitor de tela. */
-  if(landPhoto({tray:'#attachments',src:S.attachments.at(-1)?.dataUrl}))said?.replaceChildren(t('phone.attached'));
+  if(photoInView({tray:'#attachments',src:S.attachments.at(-1)?.dataUrl}))said?.replaceChildren(t('phone.attached'));
   else toast(t('phone.attached'));
  }
  return added>0||(gen===S.attachGen&&hasRoom());

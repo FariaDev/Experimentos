@@ -192,7 +192,7 @@ test('a nota vai para o cartão revisado e passa ao seguinte', async () => {
   assert.equal(mostrada(), 'segunda');
 });
 
-test('a pilha de cartas é de quem acabou de revisar, e se junta uma vez', async () => {
+test('a pilha de cartas é só de quem acabou de revisar', async () => {
   await abrir([]);
   assert.equal(vista.querySelector('.card-pile'), null);
   await abrir([{...cartao('já em dia')}]);
