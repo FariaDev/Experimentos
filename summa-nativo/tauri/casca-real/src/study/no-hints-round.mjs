@@ -5,6 +5,7 @@ import {t, text} from '../ui-text.mjs';
 import {newSession} from '../course-conversations.mjs';
 import {openRef} from '../nav-loader.mjs';
 import {paintMathText} from '../math-text.mjs';
+import {penCheck} from '../hand-drawn.mjs';
 
 /* A rodada sem dicas ocupa a coluna do tutor: enquanto a pessoa tenta, só o
    relógio, as páginas enviadas e as duas saídas. A correção chega inteira
@@ -16,6 +17,8 @@ let round = null;
 let scope = '', revision = 0;
 /** Depois da entrega: a conversa no lugar da correção. */
 let talking = false;
+/** Quando a correção chegou: os vistos se desenham só nessa hora. */
+let gradedAt = 0;
 /** Por que o simulado não saiu, até a próxima tentativa. @type {{key:string, text:string}|null} */
 let failure = null;
 /** @type {ReturnType<typeof setInterval>|undefined} */
@@ -60,6 +63,7 @@ export async function roundAction(action, page) {
  try {
   const next = await window.desk.examRound(action, page);
   if (key !== identity() || request !== revision) return;
+  if (action === 'grade' && next?.grade) gradedAt = Date.now();
   round = next;
  } catch (error) {
   if (request === revision && key === identity()) {
@@ -297,6 +301,7 @@ function delivered(active) {
   ];
  }
  const right = grade.filter((one) => one.correct).length;
+ let order = 0;
  const list = node('ol', 'round-grade', grade.map((result, index) => {
   const item = node('li', '', [
    node('p', 'round-question', [active.questions?.[index] || '']),
@@ -306,7 +311,9 @@ function delivered(active) {
   item.dataset.right = String(result.correct);
   const spent = active.timing?.times[index] || 0;
   if (spent >= 1000) item.prepend(node('p', 'round-spent', [roundClock(spent, true)]));
-  item.prepend(node('strong', '', [`${index + 1}. ${msg(result.correct ? 'right' : 'wrong')}`]));
+  const title = node('strong', '', [`${index + 1}. ${msg(result.correct ? 'right' : 'wrong')}`]);
+  if (result.correct) title.append(penCheck({since: gradedAt, order: order++}));
+  item.prepend(title);
   if (!result.correct && active.pdf) item.append(button(msg('review'), () => keep(active, index), 'round-link'));
   return item;
  }));

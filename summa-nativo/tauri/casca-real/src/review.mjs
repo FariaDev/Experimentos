@@ -22,6 +22,7 @@ import {abrirLivroDoCaderno} from './livros-estante.mjs';
 import {coreRef,coreItem,coreItemPlain,entryOf} from './review-entry.mjs';
 import {paintMathText} from './math-text.mjs';
 import {subjectFigure} from './subject.mjs';
+import {cardPile} from './hand-drawn.mjs';
 import {createNotebookNotes,draftNoteQuestion} from './notebook-notes.mjs';
 import {createTreino} from './treino.mjs';
 import {errosView} from './erros-resumo.mjs';
@@ -77,7 +78,7 @@ const treino=createTreino({
    `done` conta o que o aluno já marcou nesta abertura: o "1 de 3" não volta a
    "1 de 2" a cada item que sai da fila. */
 
-const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',revealed:'',done:0,sequence:0};
+const board={data:/** @type {{items: Record<string, any>[], summary: unknown, errorPattern: string}|null} */ (null),selected:'',revealed:'',done:0,doneAt:0,sequence:0};
 const grading=createReviewGrading({items:scheduleItems,select:selectReview,refresh,scored:(wasDue,selected)=>{
  if(wasDue)board.done+=1;
  board.selected=selected;
@@ -170,8 +171,16 @@ function paint(){
 function dressBoard(view){
  for(const track of view.querySelectorAll('.review-bar-track'))track.style.setProperty('--steps',String(track.max));
  const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
- const figure=course&&subjectFigure(course);
- if(figure)view.querySelector('.review-done')?.prepend(figure);
+ const finished=view.querySelector('.review-done');
+ if(finished&&board.done&&!trainingShown()){
+  /* Só quem acabou de revisar vê a pilha; ela se junta uma vez por abertura. */
+  board.doneAt||=Date.now();
+  finished.prepend(cardPile({since:board.doneAt}));
+  finished.querySelector('.review-empty-title').textContent=t('review.done.finished');
+ }else{
+  const figure=course&&subjectFigure(course);
+  if(figure)finished?.prepend(figure);
+ }
  /* O enunciado e a tentativa podem trazer fórmula, como a conversa que os gerou. */
  paintMathText(view.querySelectorAll('.review-question,.review-attempt,.review-trouble,.review-row-title,.erros-question'));
  /* Como nas abas, o material aparece sem a extensão; `data-name` guarda o nome inteiro. */
@@ -287,7 +296,7 @@ function loadReviewBoard(){
  treino.keepScope();
  boardCourse=S.currentCourseId;
  board.sequence++;
- board.done=0;board.selected='';board.revealed='';board.data=null;
+ board.done=0;board.doneAt=0;board.selected='';board.revealed='';board.data=null;
  grading.reset();
  drawReview();
 }

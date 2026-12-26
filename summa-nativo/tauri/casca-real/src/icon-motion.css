@@ -11,3 +11,13 @@
    amigo do autor na #63: só apagar o ícone parecia falha, não captura). Sem
    `to`: termina no fundo que o botão já tem, inclusive no hover. */
 @keyframes motion-flash{from{background:color-mix(in oklab,var(--accent-fill) 32%,var(--surface));color:var(--accent-text)}}
+/* Visto à caneta e pilha de cartas (hand-drawn.mjs). `--from` é negativo quando
+   a tela se redesenha no meio: o movimento segue de onde estava. */
+.pen-check{width:1.25em;height:1.08em;flex:none;overflow:visible;vertical-align:-.15em;fill:none;stroke:var(--subject);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.pen-check.drawing path{stroke-dasharray:1 2;animation:pen-draw .24s cubic-bezier(.4,.1,.6,1) var(--from,0s) backwards}
+.card-pile{width:212px;overflow:visible;fill:none;stroke:var(--fg);stroke-width:2.6;stroke-linecap:round}
+.card-pile rect{fill:var(--bg)}
+.card-pile .fill{fill:var(--subject);stroke:none}
+.card-pile.drawing .card{animation:card-gather .44s var(--ease-out) calc(var(--from,0s) + var(--n)*45ms) backwards}
+@keyframes pen-draw{from{stroke-dashoffset:1;opacity:0}1%{opacity:1}to{stroke-dashoffset:0}}
+@keyframes card-gather{from{transform:var(--start);opacity:.2}30%{opacity:1}}

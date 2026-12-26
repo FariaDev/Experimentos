@@ -278,6 +278,22 @@ test('tela: Conferir logo depois do toque espera a marca; a correção mostra s�
   assert.deepEqual(itens.map((/** @type {any} */ li) => li.querySelector('.round-spent')?.textContent), [undefined, '4 min 10 s', undefined]);
 });
 
+test('tela: os vistos se desenham quando a correção chega, e reabrir não repete', async () => {
+  const m = await tela();
+  const {roundAction} = await import('../casca-real/src/study/no-hints-round.mjs');
+  const vistos = () => m.painel.querySelectorAll('.pen-check').map((/** @type {any} */ v) => v.classList.contains('drawing'));
+  await roundAction('capture');
+  await roundAction('submit');
+  await assentar();
+  const certas = m.registro().grade.filter((/** @type {any} */ g) => g.correct).length;
+  assert.ok(certas > 0);
+  assert.deepEqual(vistos(), Array(certas).fill(true));
+  m.segundos(5);
+  await roundAction('view');
+  await assentar();
+  assert.deepEqual(vistos(), Array(certas).fill(false));
+});
+
 test('tela: a correção desenha a fórmula do enunciado e do comentário, sem o $ cru', async () => {
   const m = await tela();
   const r = m.registro();

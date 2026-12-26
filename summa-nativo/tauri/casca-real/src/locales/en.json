@@ -2384,6 +2384,7 @@
   "review.reveal.book": "See the right answer",
   "review.reveal.bare": "I tried it",
   "review.done.title": "Nothing due today",
+  "review.done.finished": "That’s all for today",
   "review.done.next": "The next one is due",
   "review.done.all": "See all items",
   "review.kind.ask": "What kind of mistake was it?",

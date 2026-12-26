@@ -8,6 +8,7 @@
 import {markup,markupInline,ensureMath,hydrateMathIn} from './markdown.mjs';
 import {normalizeAskAnswer} from './cards/input.mjs';
 import {noteCardElement} from './note-card-view.mjs';
+import {penCheck} from './hand-drawn.mjs';
 import {t,text} from './ui-text.mjs';
 
 const MAX_DRAFT_DELAY = 250;
@@ -144,7 +145,12 @@ function quizOptionsElement(cardState, state, handlers) {
     if (mark.good) element.classList.add('correct');
     if (mark.bad) element.classList.add('wrong');
     if (mark.dim) element.classList.add('dim');
-    if (mark.mark) element.append(node('span', 'quiz-mark', mark.mark));
+    if (mark.good) {
+      /* O traço corre só para quem acabou de acertar; o acerto que volta na conversa já vem pronto. */
+      const pen = node('span', 'quiz-mark');
+      pen.append(penCheck({since: state.rightAt}), node('span', 'sr-only', mark.mark));
+      element.append(pen);
+    } else if (mark.mark) element.append(node('span', 'quiz-mark', mark.mark));
     if (cardState.answered || cardState.dismissed || state.busy) element.disabled = true;
     else element.addEventListener('click', () => {
       if (cardState.multiSelect) {
@@ -237,6 +243,7 @@ export function cardElement(card, api) {
     timer: 0,
     draftDirty: false,
     touched: false,
+    rightAt: 0,
   };
 
   const saveDraft = () => {
@@ -283,7 +290,11 @@ export function cardElement(card, api) {
     }
   }
 
-  const answerQuiz = (selected) => run(() => api.answer(state.card.id, {selected}));
+  const answerQuiz = (selected) => run(async () => {
+    const result = await api.answer(state.card.id, {selected});
+    if ((result?.card ?? result)?.correct === true) state.rightAt = Date.now();
+    return result;
+  });
   const answerDontKnow = () => run(() => api.answer(state.card.id, {dontKnow: true}));
   const answerAsk = () => {
     let answers;
