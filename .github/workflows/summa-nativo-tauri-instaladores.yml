@@ -192,18 +192,10 @@ jobs:
         working-directory: summa-nativo/tauri
         run: ./scripts/build-macos-assinado.sh
 
-      - name: Verificacao macOS (codesign; spctl/stapler diagnostico)
+      - name: Verificacao macOS (codesign e SDK; spctl/stapler diagnostico)
         if: runner.os == 'macOS'
         working-directory: summa-nativo/tauri
         run: ./scripts/verificar-macos.sh
-
-      - name: O app usa o SDK do macOS 26 ou mais novo (botões da janela)
-        if: runner.os == 'macOS'
-        run: |
-          app="$(find "$CARGO_TARGET_DIR" -path '*bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri' | head -1)"
-          sdk="$(vtool -show-build "$app" | awk '/sdk/{print $2; exit}')"
-          echo "sdk recebido: ${sdk:-nenhum}; esperado: 26 ou mais novo"
-          [ "${sdk%%.*}" -ge 26 ]
 
       - name: Build Windows (NSIS + MSI)
         if: runner.os == 'Windows'
