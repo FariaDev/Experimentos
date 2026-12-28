@@ -404,6 +404,10 @@
    "chat/photo-in-view.mjs",
    "hand-drawn.mjs",
    "icon-motion.css"
+  ],
+  "Peça da matéria em aba própria": [
+   "activity-card-dom.mjs",
+   "study/free-study-loader.mjs"
   ]
  }
 }
