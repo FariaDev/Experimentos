@@ -445,7 +445,7 @@ test('fonte: onTutorMaterial saiu dos stubs, evento leva courseId/conversationId
   const produtor = readFileSync(new URL('../casca-real/tutor-material-shim.mjs', import.meta.url), 'utf8');
   assert.match(shim, /deskReal\.onTutorMaterial = registrarOuvinteReal\('onTutorMaterial'\);\r?\n/);
   assert.doesNotMatch(shim, /'onPhoneEvent',\s*'onTutorMaterial'/);
-  assert.match(shim, /for \(const canal of \[\r?\n\s*'onOpenCodeInstallProgress',\r?\n\s*'onPhoneEvent',\r?\n\s*'onLivrosProgresso',\r?\n\s*\]\)/);
+  assert.match(shim, /for \(const canal of \[\r?\n\s*'onPhoneEvent',\r?\n\s*'onLivrosProgresso',\r?\n\s*\]\)/);
   assert.match(shim, /emitirEvento:[\s\S]*?dispararOuvintes\('onTutorMaterial', \{\r?\n\s*courseId: escopo\.courseId, conversationId: escopo\.session, \.\.\.carga,\r?\n\s*\}\);/);
   assert.match(produtor, /emitirEvento\(escopo, \{status: 'prepared', draft, workspace: workspacePayload, \.\.\.validation\}\);/);
   assert.match(produtor, /emitirEvento\(escopo, \{status: 'prepared', draft: prepared, \.\.\.validation\}\);/);
