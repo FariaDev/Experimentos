@@ -17,7 +17,7 @@ import {composerField} from '../composer/composer-field.mjs';
    que o núcleo decidiu — o estado e o motivo vêm de `S.link`, que o `connect()`
    e a saúde alimentam. */
 /** @type {Record<string, Function>} */
-let host={newSession:()=>{},openLog:()=>{},openAbout:()=>{},openReleaseNotes:()=>{}};
+let host={newSession:()=>{},openLog:()=>{},openAbout:()=>{},openOpenCodeSetup:()=>{}};
 let painted='';
 /* Até o boot decidir se liga o tutor, a coluna não diz "desligado": o convite
    piscaria antes do "Chamando o tutor" em toda abertura. */
@@ -40,9 +40,9 @@ const handlers=()=>({
  NewSession:()=>{leaveResume();host.newSession();},
  Forget:()=>{forgetResume().catch(()=>{});},
  OpenLog:()=>host.openLog(),
- /* OpenCode ausente: a instalação mora na janela de novidades (o mesmo caminho
-    da primeira abertura), não num botão que repete a falha. */
- OpenReleaseNotes:()=>host.openReleaseNotes(),
+ /* OpenCode ausente: a ação tem este nome desde que a instalação morava nas
+    novidades; hoje elas são uma apresentação, sem o instalador. */
+ OpenReleaseNotes:()=>host.openOpenCodeSetup(),
  OpenTutorSettings:()=>window.dispatchEvent(new CustomEvent('desk-open-settings',{detail:{section:'tutor'}})),
  /* Começar sem plano pago (#44): evento, não import, para o tutor-state não depender do diálogo. */
  UseFreeModels:()=>window.dispatchEvent(new Event('desk-open-free-models')),

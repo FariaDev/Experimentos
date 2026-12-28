@@ -32,7 +32,7 @@ export const TEXTO_OPENCODE_NAO_INSTALADO = 'O OpenCode não está instalado.';
 export const BOTOES_ERRO_OPENCODE = Object.freeze([
   Object.freeze({
     id: 'state-opencode-install', texto: 'Instalar o OpenCode',
-    title: 'Abre as novidades, onde a Summa instala o OpenCode',
+    title: 'A Summa baixa e confere o programa para você',
   }),
   Object.freeze({
     id: 'state-log', texto: 'Ver o log',

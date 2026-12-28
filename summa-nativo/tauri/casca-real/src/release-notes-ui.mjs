@@ -231,8 +231,12 @@ function reconnectIfInstalled() {
   connect().catch(() => {});
 }
 
-/** @param {import('./release-notes.mjs').ReleaseNote[]} notes @returns {void} */
-function openReleaseDialog(notes) {
+/**
+ * @param {import('./release-notes.mjs').ReleaseNote[]} notes
+ * @param {{title?: string, blocks?: HTMLElement[]}} [options]
+ * @returns {void}
+ */
+function openReleaseDialog(notes, {title = 'menu.releaseNotes', blocks = notes.map(noteBlock)} = {}) {
   document.querySelector('#release-notes-dialog')?.remove();
   const dialog = /** @type {HTMLDialogElement} */ (document.createElement('dialog'));
   dialog.id = 'release-notes-dialog';
@@ -240,7 +244,7 @@ function openReleaseDialog(notes) {
      (`icon-btn dialog-close`, como em `conversation-library.mjs`); o
      "Entendi" do rodapé continua e o Esc segue fechando. */
   const head = make('div', 'help-head');
-  const heading = make('h2', '', t('menu.releaseNotes'));
+  const heading = make('h2', '', t(title));
   heading.id = 'release-notes-title';
   const dismiss = /** @type {HTMLButtonElement} */ (make('button', 'icon-btn dialog-close'));
   dismiss.innerHTML = icon('close');
@@ -252,7 +256,7 @@ function openReleaseDialog(notes) {
   dialog.setAttribute('aria-labelledby', 'release-notes-title');
   head.append(heading, dismiss);
   const body = make('div', 'release-body');
-  body.append(...notes.map(noteBlock));
+  body.append(...blocks);
   const actions = make('div', 'dialog-actions');
   const close = /** @type {HTMLButtonElement} */ (make('button', 'primary', t('releaseNotes.close')));
   close.type = 'button';
@@ -330,4 +334,18 @@ export async function openReleaseNotes() {
   const latest = [RELEASE_NOTES[0]];
   if (latest[0].experience) await openExperience(null, latest);
   else await openDialogFor(null, latest);
+}
+
+/**
+ * O "Instalar o OpenCode" da coluna do tutor: a instalação e a entrada na conta,
+ * sem passar pelas novidades. Já começa a baixar, porque a pessoa acabou de pedir.
+ * @returns {Promise<void>}
+ * @example await openOpenCodeSetup();
+ */
+export async function openOpenCodeSetup() {
+  await loadFacts(await window.desk.getConfig());
+  if (install.state !== 'installing') install = {state: 'idle', phase: '', percent: -1, errorCode: '', version: ''};
+  openReleaseDialog([], {title: 'tutor.opencode.install', blocks: [setupBlock()]});
+  const box = /** @type {HTMLElement | null} */ (document.querySelector('#release-install-box'));
+  if (box && facts.supported && !facts.binary && !facts.oldVersion) await runInstall(box);
 }

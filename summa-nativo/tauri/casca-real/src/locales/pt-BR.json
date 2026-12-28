@@ -3226,7 +3226,7 @@
   "tutor.error.timeout": "O tutor demorou demais para atender.",
   "tutor.failed.lead": "O tutor não respondeu.",
   "tutor.opencode.install": "Instalar o OpenCode",
-  "tutor.opencode.installTitle": "Abre as novidades, onde a Summa instala o OpenCode",
+  "tutor.opencode.installTitle": "A Summa baixa e confere o programa para você",
   "tutor.inactive": "A resposta do tutor não estava ativa; a interface foi destravada.",
   "tutor.link.connecting": "Chamando o tutor",
   "tutor.link.error": "Tutor sem resposta",

@@ -394,7 +394,7 @@ test('apoio do erro do OpenCode ausente: constantes reais, frações e esperarEr
   assert.equal(apoio.TEXTO_ERRO_TUTOR, 'O tutor não atendeu.');
   assert.equal(apoio.TEXTO_OPENCODE_NAO_INSTALADO, 'O OpenCode não está instalado.');
   assert.deepEqual(apoio.BOTOES_ERRO_OPENCODE.map((b) => [b.id, b.texto, b.title]), [
-    ['state-opencode-install', 'Instalar o OpenCode', 'Abre as novidades, onde a Summa instala o OpenCode'],
+    ['state-opencode-install', 'Instalar o OpenCode', 'A Summa baixa e confere o programa para você'],
     ['state-log', 'Ver o log', 'Abre o registro de erros da Summa'],
     ['state-tutor-settings', 'Configurações do tutor', 'Abre as Configurações para escolher o programa do tutor e o executável'],
   ]);
@@ -702,7 +702,7 @@ function linhasErroOpenCode() {
     linha(`${tutor}>div:nth-of-type(1)>p:nth-of-type(1)`, 'p', 'O tutor não atendeu.', {}),
     linha(`${tutor}>div:nth-of-type(1)>p:nth-of-type(2)`, 'p', 'O OpenCode não está instalado.', {}),
     linha(`${tutor}>div:nth-of-type(2)>button:nth-of-type(1)`, 'button', 'Instalar o OpenCode', {
-      id: 'state-opencode-install', title: 'Abre as novidades, onde a Summa instala o OpenCode',
+      id: 'state-opencode-install', title: 'A Summa baixa e confere o programa para você',
     }),
     linha(`${tutor}>div:nth-of-type(2)>button:nth-of-type(2)`, 'button', 'Ver o log', {
       id: 'state-log', title: 'Abre o registro de erros da Summa',

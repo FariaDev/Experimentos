@@ -26,7 +26,7 @@ import {mountFreeModelsBoot,confirmPaidModel} from './study/free-models-loader.m
 import {openTriage} from './triage-loader.mjs';
 import {initModelPicker,noteModelPicked,noteModelUsed,changeModelList} from './model-picker-ui.mjs';import {initEffortStrip} from './effort-strip.mjs';
 import conferirCore from './generated/conferir.core.js';
-import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
+import {createFirstRunBoot} from './setup/first-run-boot.mjs';import {openOpenCodeSetup,openReleaseNotes,showPendingReleaseNotes} from './release-notes-ui.mjs';import {mountAccentOptions} from './accent-picker.mjs';import {initAppearanceSettings} from './settings/settings-appearance.mjs';import {initChoiceStrip,paintChoiceStrip,repaintChoiceStrips} from './settings/choice-strip.mjs';import {initInkSettings} from './settings/settings-ink.mjs';import {createAmbitusPage} from './ambitus-page.mjs';import {showSwitchNote} from './installer-switch.mjs';
 import resumeCore from './generated/resume.core.js';
 
 import {sendGgbRect,freezeGgbView,thawGgbView} from './ggb.mjs';
@@ -297,7 +297,7 @@ async function exportSession(){try{const r=await window.desk.exportChat();if(r?.
 initTutorState({
  newSession:()=>newSession().catch(()=>{}),
  openLog:async()=>{try{await window.desk.openLog();}catch(err){toast(err.message);}},
- openReleaseNotes:()=>openReleaseNotes().catch(err=>toast(err.message)),
+ openOpenCodeSetup:()=>openOpenCodeSetup().catch(err=>toast(err.message)),
  openAbout
 });
 initTutorHeader({
