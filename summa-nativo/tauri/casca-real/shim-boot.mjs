@@ -17,7 +17,7 @@ import {TEXTO_OPENCODE_AUSENTE, publicarInstrucoesTutor, admitirSessaoNoServidor
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
-import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -6297,12 +6297,8 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
       {
         registrarMcp: async (pasta) => {
           const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: idiomaTutorAtual(), registrarReal, registrarChamada});
-          if (desfecho?.connected !== true) {
-            emitirParaOuvintes({
-              type: 'desk_warn', conversationId: String(caminho || ''),
-              message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
-            });
-          }
+          const evento = eventoDasFerramentas(desfecho, String(caminho || ''));
+          if (evento) emitirParaOuvintes(evento);
           return desfecho;
         },
         antesDoPost: async (/** @type {string} */ sesAtual) => {

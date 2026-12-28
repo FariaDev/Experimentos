@@ -360,6 +360,9 @@
    "chat/chat-events.mjs",
    "connection-notice.mjs"
   ],
+  "Aviso de tutor sem as ferramentas da Summa": [
+   "tools-notice.mjs"
+  ],
   "Resposta nos Livros e no chat lateral sem redesenhar tudo": [
    "chat/chat-stream-view.mjs"
   ],

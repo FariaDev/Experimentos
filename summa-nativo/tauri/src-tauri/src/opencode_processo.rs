@@ -193,7 +193,7 @@ impl FilhoServe {
             use std::os::unix::process::CommandExt;
             comando.process_group(0);
         }
-        let filho = crate::processo::sem_console(comando).spawn()?;
+        let filho = crate::processo::externo(comando).spawn()?;
         Ok(Self {
             #[cfg(windows)]
             _tarefa: prender_a_tarefa(&filho)

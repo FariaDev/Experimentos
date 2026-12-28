@@ -594,7 +594,7 @@ fn abrir_xournal_alvo(alvo: &str) -> Result<(), String> {
         ));
     }
     #[cfg(target_os = "linux")]
-    let resultado = std::process::Command::new(alvo)
+    let resultado = crate::processo::externo(&mut std::process::Command::new(alvo))
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string());
