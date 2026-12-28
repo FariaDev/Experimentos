@@ -90,6 +90,8 @@ rustls = { version = "0.23", features = ["ring"] }
 # de zip da extração sem bsdtar. Mesmos crates e versões do grafo já
 # travado (rustls/updater), nenhuma versão nova.
 sha2 = "0.11"
+# O pacote npm do OpenCode (`opencode_instalar.rs`); versão do updater.
+tar = { version = "0.4", default-features = false }
 # Sem as features padrão (bzip2/zstd/xz fora do cache e do grafo): só o
 # deflate de que o Math Apps Bundle precisa, como o updater pede.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

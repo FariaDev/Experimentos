@@ -26,6 +26,8 @@ pub const COMANDOS: &[&str] = &[
     "casca_ggb_cache_gravar",
     "casca_ggb_cache_apagar",
     "casca_ggb_pack_instalar",
+    "casca_opencode_instalavel",
+    "casca_opencode_instalar",
     "casca_tutor_subir",
     "casca_tutor_parar",
     "casca_tutor_http",

@@ -33,11 +33,10 @@ fn caminho_absoluto(caminho: &OsStr, home: &Path) -> Option<PathBuf> {
 fn candidatos(
     sobrescrito: &OsStr, configurado: &OsStr, runtime: &Path, home: &Path, windows: bool,
 ) -> Vec<PathBuf> {
-    let versoes: Value = serde_json::from_str(VERSOES).expect("versões testadas da Summa");
     let nome = if windows { "opencode.exe" } else { "opencode" };
     let mut caminhos: Vec<_> = [sobrescrito, configurado]
         .into_iter().filter_map(|p| caminho_absoluto(p, home)).collect();
-    caminhos.push(runtime.join("opencode").join(versoes["opencode"].as_str().unwrap()).join("bin").join(nome));
+    caminhos.push(runtime.join("opencode").join(versao_testada()).join("bin").join(nome));
     if windows {
         caminhos.extend([home.join("AppData/Local/Programs/opencode/opencode.exe"),
             home.join(".opencode/bin/opencode.exe")]);
@@ -327,28 +326,39 @@ pub(crate) fn senha_nova() -> Result<String, String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn versao_na_linha(linha: &str) -> Option<(u32, &str)> {
+fn versao_na_linha(linha: &str) -> Option<&str> {
     for token in linha.split(|c: char| !c.is_ascii_digit() && c != '.') {
         let token = token.trim_start_matches('.');
         let mut partes = token.split('.');
         let (Some(principal), Some(secundaria), Some(correcao)) = (partes.next(), partes.next(), partes.next()) else { continue };
-        let Ok(major) = principal.parse::<u32>() else { continue };
+        if principal.parse::<u32>().is_err() { continue }
         if secundaria.is_empty() || correcao.is_empty() { continue }
         let tamanho = principal.len() + secundaria.len() + correcao.len() + 2;
-        return Some((major, &token[..tamanho]));
+        return Some(&token[..tamanho]);
     }
     None
 }
 
+pub(crate) fn versao_testada() -> String {
+    let versoes: Value = serde_json::from_str(VERSOES).expect("versões testadas da Summa");
+    versoes["opencode"].as_str().expect("versão testada do OpenCode").to_string()
+}
+
 pub(crate) fn versao_antiga(binario: &Path) -> Option<String> {
+    let versao = versao_do(binario, Duration::from_secs(3))?;
+    versao.split('.').next()?.parse::<u32>().is_ok_and(|major| major < 2).then_some(versao)
+}
+
+/// O que o programa responde a `--version`; `None` se ele não abre.
+pub(crate) fn versao_do(binario: &Path, prazo: Duration) -> Option<String> {
     let mut comando = Command::new(binario);
     comando.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut filho = FilhoServe::subir(&mut comando).ok()?;
     let linhas = drenar_stdout(&mut filho);
-    let limite = Instant::now() + Duration::from_secs(3);
+    let limite = Instant::now() + prazo;
     while let Ok(linha) = linhas.recv_timeout(limite.checked_duration_since(Instant::now())?) {
-        if let Some((major, versao)) = versao_na_linha(&linha) {
-            return (major < 2).then(|| versao.to_owned());
+        if let Some(versao) = versao_na_linha(&linha) {
+            return Some(versao.to_owned());
         }
     }
     None
@@ -496,8 +506,8 @@ mod testes {
 
     #[test]
     fn exige_api_v2_se_a_versao_for_reconhecida() {
-        assert_eq!(versao_na_linha("opencode v1.19.5-beta"), Some((1, "1.19.5")));
-        assert_eq!(versao_na_linha("2.4.6"), Some((2, "2.4.6")));
+        assert_eq!(versao_na_linha("opencode v1.19.5-beta"), Some("1.19.5"));
+        assert_eq!(versao_na_linha("2.4.6"), Some("2.4.6"));
         assert_eq!(versao_na_linha("versão desconhecida"), None);
     }
 

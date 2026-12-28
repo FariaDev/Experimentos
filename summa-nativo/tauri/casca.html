@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qr5wlp7fJj6MKx/wTOOQy3wJMGYAWpzatn4RrY67ru4=' 'wasm-unsafe-eval' 'sha256-Qr5wlp7fJj6MKx/wTOOQy3wJMGYAWpzatn4RrY67ru4=' 'sha256-Qr5wlp7fJj6MKx/wTOOQy3wJMGYAWpzatn4RrY67ru4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7foIs3JMm4koSBIttT8VC9GAf965z8TdR8pJR0kcdyM=' 'wasm-unsafe-eval' 'sha256-7foIs3JMm4koSBIttT8VC9GAf965z8TdR8pJR0kcdyM=' 'sha256-7foIs3JMm4koSBIttT8VC9GAf965z8TdR8pJR0kcdyM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -50133,12 +50133,39 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
    em `tutor-material-shim.mjs`), que emite `{courseId, conversationId, ...}`. */
 deskReal.onTutorMaterial = registrarOuvinteReal('onTutorMaterial');
 for (const canal of [
-  'onOpenCodeInstallProgress',
   'onPhoneEvent',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+/* Instalar o OpenCode pelo botão: o Rust baixa, confere e guarda; aqui fica uma
+   instalação por vez e a releitura do programa achado, para o tutor ligar sem
+   reabrir o app. */
+deskReal.onOpenCodeInstallProgress = registrarOuvinteReal('onOpenCodeInstallProgress');
+if (!chamadoraEhLateral) escutarEventoTauri('casca-opencode-instalar', (carga) => dispararOuvintes('onOpenCodeInstallProgress', carga));
+deskReal.openCodeInstallSupported = async () => await invoke('casca_opencode_instalavel') === true;
+/** @type {Promise<any> | null} */
+let instalacaoOpenCode = null;
+deskReal.openCodeInstall = () => {
+  instalacaoOpenCode ??= (async () => {
+    const feito = await invoke('casca_opencode_instalar');
+    if (!feito?.ok) {
+      registrarChamada('openCodeInstall', `falhou: ${feito?.code}`);
+      return {ok: false, code: String(feito?.code || 'failed'), message: mensagemTutor(feito?.chave || 'err.opencode.install.failed')};
+    }
+    await redetectarTutor();
+    /* Um caminho antigo escolhido nas Configurações esconderia o programa novo. */
+    if (configCasca?.tutorVersaoAntiga) {
+      const {config} = await deskReal.getConfig();
+      if (config?.opencodePath) await deskReal.saveConfig({...config, opencodePath: ''});
+    }
+    registrarReal('openCodeInstall', `OpenCode ${feito.version}`);
+    const {ligado, binario, versaoAntiga} = fatosDoTutor();
+    return {ok: true, binary: feito.binary, version: feito.version,
+      detected: {detectedOpenCode: ligado ? binario : '', detectedOpenCodeOldVersion: versaoAntiga}};
+  })().finally(() => { instalacaoOpenCode = null; });
+  return instalacaoOpenCode;
+};
 /* B.11 Ambitus (D27/D28): `onAmbitusPage`/`onAmbitusPageThumb` são ouvintes
    reais — o produtor é a ponte (`sendPage` dispara os dois), não um evento
    Tauri: o transporte que alimenta a ponte é a fronteira injetada, com o

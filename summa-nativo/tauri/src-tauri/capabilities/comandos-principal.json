@@ -29,6 +29,8 @@
     "allow-casca-ggb-cache-gravar",
     "allow-casca-ggb-cache-apagar",
     "allow-casca-ggb-pack-instalar",
+    "allow-casca-opencode-instalavel",
+    "allow-casca-opencode-instalar",
     "allow-casca-tutor-subir",
     "allow-casca-tutor-parar",
     "allow-casca-tutor-http",

@@ -81,7 +81,7 @@ async function tutorHttp(/** @type {any} */ {metodo, rota, corpo}) {
   return {status: r.status, payload: await r.json().catch(() => null)};
 }
 
-const emitir = (/** @type {string} */ canal, /** @type {any} */ payload) => { for (const fn of ouvintes.get(canal) || []) fn({payload}); };
+export const emitir = (/** @type {string} */ canal, /** @type {any} */ payload) => { for (const fn of ouvintes.get(canal) || []) fn({payload}); };
 let lendoEventos = false;
 async function abrirEventos() {
   if (lendoEventos) return;

@@ -104,6 +104,7 @@ mod tutor_acl;
 mod opencode_config;
 mod opencode_dono_hora;
 mod opencode_orfaos;
+mod opencode_instalar;
 mod opencode_processo;
 mod opencode_processo_so;
 #[cfg(unix)]
@@ -2876,6 +2877,8 @@ pub fn run() {
             ggb_cache::casca_ggb_cache_gravar,
             ggb_cache::casca_ggb_cache_apagar,
             ggb_pack::casca_ggb_pack_instalar,
+            opencode_instalar::casca_opencode_instalavel,
+            opencode_instalar::casca_opencode_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,
