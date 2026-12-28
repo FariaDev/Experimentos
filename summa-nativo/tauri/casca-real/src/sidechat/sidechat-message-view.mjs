@@ -1,5 +1,6 @@
 // @ts-check
 import {toast} from '../state.mjs';
+import {copyText} from '../copy.mjs';
 import {icon} from '../../icons.mjs';
 import {thinkingLine} from '../thinking-mark.mjs';
 import {copiedMark,flashMark} from '../icon-motion.mjs';
@@ -210,7 +211,7 @@ export function copySidechatMessage(button){
  const card=button.closest('.sidechat-msg');
  const text=card?._text||card?.querySelector('.sidechat-body')?.innerText||'';
  if(!text)return;
- navigator.clipboard.writeText(text).then(()=>{
+ copyText(text).then(()=>{
   /* Retorno no próprio botão (achado 8): o "Copiado" nasce sob o cursor, não
      num toast longe. O rótulo acessível acompanha e volta junto da marca. */
   const label=uiT('sidechat.copiedShort');

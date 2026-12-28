@@ -167,6 +167,9 @@ dbus-secret-service = { version = "4.1", features = ["crypto-rust", "vendored"] 
 dbus = "0.9.12"
 webkit2gtk = { version = "3", features = ["v2_38"] }
 gtk = "0.19"
+# Copiar sem depender do foco nem do clique que o GTK 3 lembra (`area_transferencia.rs`).
+arboard = { version = "3.7", features = ["wayland-data-control"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"
 # `Surface::write_to_png` do snapshot do WebKitGTK (vista.rs) vive atrás
 # da feature `png` do cairo-rs já transitivo do webkit2gtk (mesma versão

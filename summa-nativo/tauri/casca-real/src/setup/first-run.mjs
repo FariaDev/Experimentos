@@ -1,5 +1,6 @@
 // @ts-check
 import {$,S,toast,connect,invalidateConnect,reconnectAfterBridgeStop,updateCheckButton} from '../state.mjs';
+import {copyText} from '../copy.mjs';
 import firstRun from '../generated/firstrun.core.js';
 import {t,text,currentLanguage,setUiLanguage,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {FIGURE_IDS,paintSubject,suggestFigure} from '../subject.mjs';
@@ -289,7 +290,7 @@ const ACTIONS={
  skipCapture:()=>move(goTo(state,'ready')),
  reopen:async()=>{await keepNow();await window.desk.firstRunReopen();},
  copy:async(arg,button)=>{
-  await navigator.clipboard.writeText(arg);
+  await copyText(arg);
   button.textContent=t('setup.copied');
   window.setTimeout(()=>{button.textContent=t('setup.copy');},1400);
  },

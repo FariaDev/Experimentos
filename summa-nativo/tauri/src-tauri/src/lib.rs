@@ -19,6 +19,7 @@ macro_rules! diag {
 
 mod abrir_so;
 mod adocao;
+mod area_transferencia;
 mod ambitus;
 mod aparencia;
 #[cfg(target_os = "linux")]
@@ -3029,6 +3030,7 @@ pub fn run() {
             notificacao::casca_notificar,
             desklog::casca_desk_log,
             desklog::casca_abrir_log,
+            area_transferencia::casca_area_copiar,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,
             pending::casca_tray_gravar,

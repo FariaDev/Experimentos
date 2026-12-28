@@ -360,6 +360,10 @@
    "chat/chat-events.mjs",
    "connection-notice.mjs"
   ],
+  "Copiado só depois de copiar, no Linux": [
+   "chat/chat-message-view.mjs",
+   "copy.mjs"
+  ],
   "Aviso de tutor sem as ferramentas da Summa": [
    "tools-notice.mjs"
   ],

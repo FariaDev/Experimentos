@@ -174,6 +174,7 @@ pub const COMANDOS: &[&str] = &[
     "casca_notificar",
     "casca_desk_log",
     "casca_abrir_log",
+    "casca_area_copiar",
     "casca_abrir_caminho",
     "casca_pending_ler",
     "casca_tray_gravar",

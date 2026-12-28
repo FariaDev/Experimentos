@@ -1,5 +1,6 @@
 // @ts-check
 import {S, connect, save, toast} from './state.mjs';
+import {copyText} from './copy.mjs';
 import {t} from './ui-text.mjs';
 import {providerIcon} from './provider-icons.mjs';
 import {icon} from '../icons.mjs';
@@ -59,7 +60,7 @@ function commandRow(command) {
   copy.setAttribute('aria-label', t('releaseNotes.copyCommand', {command}));
   copy.onclick = async () => {
     try {
-      await navigator.clipboard.writeText(command);
+      await copyText(command);
       copy.innerHTML = icon('check');
       setTimeout(() => { copy.innerHTML = icon('copy'); }, 1400);
     } catch (error) { toast(String(/** @type {Error} */ (error).message)); }
