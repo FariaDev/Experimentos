@@ -128,7 +128,7 @@ body.nav-rail>header #review-count{position:absolute;top:3px;right:3px;font-size
 @media (max-width:900px){
  :root{--side-w:62px}
  body>main{grid-template:minmax(0,1.1fr) minmax(0,1fr)/minmax(0,1fr)}
- #references{padding:0 10px 6px}
+ body>main>#references{padding:0 10px 6px}
  body.nav-minimal #references{margin:10px 10px 6px;padding:0}
  body>main>#divider{display:none}
  body:is(.chat-full,.chat-collapsed)>main{grid-template:minmax(0,1fr)/minmax(0,1fr)}

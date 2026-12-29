@@ -4,8 +4,8 @@
    atrás. É um <dialog> sem `showModal`: os atalhos do app já param com
    `dialog[open]`, e os botões da janela no Windows e no Linux seguem por cima.
 
-   O símbolo se desenha na abertura, encolhe para o canto da marca e refina as
-   barras a cada tela: é ele que diz quanto falta. */
+   O símbolo se desenha na abertura e volta no fim; nas cenas, quem diz quanto
+   falta é a conta em cima do título. */
 import {icon} from '../../icons.mjs';
 import {S, toast} from '../state.mjs';
 import {t, currentLanguage} from '../ui-text.mjs';
@@ -88,16 +88,6 @@ function miolo() {
     + `<div class="n-palco"><div class="n-cena" aria-hidden="true"></div><button type="button" class="n-repetir" data-acao="repetir" aria-label="${t('news.replay')}" title="${t('news.replay')}">${icon('rotateCcw')}</button></div>`;
 }
 
-/** O símbolo grande no canto, ou pequeno no lugar da marca. @param {boolean} pequeno */
-function lugarDaArte(pequeno) {
-  const arte = um('.n-arte');
-  if (!pequeno) { arte.style.transform = 'none'; return; }
-  const el = /** @type {HTMLElement} */ (janela), fora = el.getBoundingClientRect(), marca = um('.n-marca').getBoundingClientRect(), lado = parseFloat(getComputedStyle(arte).width);
-  /* A janela abre crescendo: os retângulos vêm com essa escala; `lado` e o translate, não. */
-  const escala = fora.width / el.offsetWidth || 1;
-  arte.style.transform = `translate(${(marca.left - fora.left) / escala - (el.offsetWidth - lado)}px,${(marca.top - fora.top) / escala - 1 - (el.offsetHeight - lado)}px) scale(${30 / lado})`;
-}
-
 /** Pinta a tela de agora. @param {number} [sentido] 1 avança, -1 volta, 0 sem entrada */
 function pintar(sentido = 0) {
   if (!janela) return;
@@ -106,13 +96,12 @@ function pintar(sentido = 0) {
   janela.dataset.tela = id;
   janela.dataset.subject = cena ? CENAS[id].materia : 'calc';
   um('.n-corpo').innerHTML = miolo();
-  um('.setup-count').textContent = conta ? t('news.count', conta) : '';
+  if (conta) um('.n-texto,.n-largo').insertAdjacentHTML('afterbegin', `<p class="n-conta">${t('news.count', conta)}</p>`);
   um('.n-pular').hidden = id === 'fim';
   um('.n-pe').hidden = solta;
   um('.n-pe [data-acao=voltar]').hidden = !estado.aqui;
   um('.n-pe [data-acao=avancar]').textContent = estado.aqui === telas().length - 1 ? t('setup.start.go') : t('news.next');
   paintArt(um('.n-arte'), estado.caminho === 'boasVindas' ? estado.aqui + 1 : Math.min(5, estado.aqui));
-  lugarDaArte(!solta);
   if (cena) montarCena(um('.n-palco'), id);
   if (!sentido) return;
   [...um('.n-texto,.n-largo').children].forEach((el, i) => {
@@ -231,10 +220,11 @@ function montar() {
   document.getElementById('news-back')?.remove();
   janela = document.createElement('dialog');
   janela.id = 'news';
+  janela.dataset.caminho = estado.caminho;
   janela.setAttribute('aria-modal', 'true');
   janela.setAttribute('aria-labelledby', 'news-title');
-  janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region><span class="setup-brand"><span class="n-marca"></span>Summa</span><span class="setup-count"></span><button type="button" class="n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button></header>`
-    + `<div class="n-corpo"></div><footer class="n-pe">${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
+  janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region></header>`
+    + `<div class="n-corpo"></div><footer class="n-pe"><button type="button" class="n-botao n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button>${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
   const arte = buildArt();
   arte.removeAttribute('id');
   arte.classList.add('n-arte');
@@ -247,16 +237,10 @@ function montar() {
   parar(true);
   olho = new ResizeObserver(() => {
     if (!janela) return;
-    const arteAgora = um('.n-arte'), palco = /** @type {HTMLElement|null} */ (janela.querySelector('.n-palco'));
-    arteAgora.style.transition = 'none';
-    lugarDaArte(tela() !== 'abre' && tela() !== 'fim');
+    const palco = /** @type {HTMLElement|null} */ (janela.querySelector('.n-palco'));
     if (palco) ajustarCena(palco);
-    void arteAgora.getBoundingClientRect();
-    arteAgora.style.transition = '';
   });
   olho.observe(janela);
-  /* A barra abre espaço para os botões da janela depois de montada, e a marca anda. */
-  olho.observe(um('.setup-bar'));
 }
 
 /** Tira a experiência da frente, sem encerrar. */

@@ -1,17 +1,20 @@
 // @ts-check
-/* Pintura da primeira abertura: um cabeçalho fixo, a arte e a tela descrita em
-   `setup-screens.mjs`. A tela só é refeita quando muda de verdade; o que varia
+/* Pintura da primeira abertura: a barra da janela, a tela descrita em
+   `setup-screens.mjs` e o idioma embaixo. A tela só é refeita quando muda de verdade; o que varia
    enquanto a pessoa digita ou a instalação anda é atualizado no lugar, para o
    campo não perder o foco. */
 
 import {t} from '../ui-text.mjs';
 import {FIGURE_IDS, subjectFigure} from '../subject.mjs';
-import {thinkingMarkMarkup, brandMarkMarkup} from '../thinking-mark.mjs';
+import {thinkingMarkMarkup} from '../thinking-mark.mjs';
 import {icon} from '../../icons.mjs';
 import {buildArt, paintArt} from './setup-art.mjs';
 
 /** @typedef {import('./setup-screens.mjs').Screen} Screen */
 /** @typedef {import('./setup-screens.mjs').Button} Button */
+
+/** O símbolo: só a instalação do tutor o mostra, porque as barras dele dizem quanto falta. @type {SVGElement|null} */
+let art = null;
 
 const byId = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
@@ -27,10 +30,9 @@ function make(tag, attrs = {}, ...kids) {
 export function mountSetupMarkup() {
   const root = byId('setup');
   if (!root || root.childElementCount) return;
-  root.innerHTML = `<header class="setup-bar"><span class="setup-brand">${brandMarkMarkup()}Summa</span><span class="setup-count" id="setup-count"></span>`
-    + '<div id="first-run-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div></header>'
-    + '<div class="setup-card" id="setup-card" role="main"></div>';
-  root.prepend(buildArt());
+  root.innerHTML = '<header class="setup-bar"></header><div class="setup-card" id="setup-card" role="main"></div>'
+    + '<footer class="setup-foot"><div id="first-run-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div></footer>';
+  art = buildArt();
 }
 
 /** @param {Button|undefined} button @param {string} id @param {string} cls */
@@ -168,6 +170,8 @@ export function paintScreen(screen, live, language) {
     const same = card.dataset.step === screen.id;
     card.dataset.step = screen.id;
     card.replaceChildren(
+      ...(progress && art ? [art] : []),
+      ...(screen.step ? [make('p', {class: 'setup-count', id: 'setup-count'}, t('setup.count', {step: screen.step}))] : []),
       make('h1', {id: 'setup-title', tabindex: '-1'}, screen.title),
       ...(screen.body ? [make('p', {class: 'setup-lead'}, screen.body)] : []),
       ...blocks(screen, live),
@@ -179,13 +183,11 @@ export function paintScreen(screen, live, language) {
     const secret = /** @type {HTMLInputElement|null} */ (byId('setup-secret'));
     if (same && secret) secret.value = typed;
     if (same && focused) byId(focused)?.focus(/** @type {FocusOptions} */ ({preventScroll: true, focusVisible: ring}));
-    byId('setup-count').textContent = screen.step ? t('setup.count', {step: screen.step}) : '';
     byId('setup').setAttribute('aria-labelledby', 'setup-title');
   }
   paintLive(screen, live);
   byId('setup').dataset.step = String(screen.step);
-  const percent = progress ? Math.max(0, progress.percent) : 100;
-  paintArt(/** @type {any} */ (byId('setup-art')), screen.step, percent);
+  if (progress && art) paintArt(art, screen.step, Math.max(0, progress.percent));
   return fresh;
 }
 

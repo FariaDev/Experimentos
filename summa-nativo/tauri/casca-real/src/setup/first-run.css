@@ -1,6 +1,6 @@
 /* Primeira abertura em tela cheia (`prototipo/Abertura12.dc.html`). Só vale com
    `body[data-first-run]` (first-run.mjs); a Mesa fica `inert` atrás. Uma
-   pergunta por tela, à esquerda; a arte da marca ocupa o canto direito. */
+   pergunta por tela, numa coluna no meio, sem marca nem texto de vitrine. */
 
 #setup{display:none}
 body[data-first-run] #setup{
@@ -10,19 +10,19 @@ body[data-first-run] #setup{
 /* O aviso continua por cima da tela. */
 body[data-first-run] #toast{z-index:60}
 
-.setup-art{position:absolute;right:0;bottom:0;width:min(56vw,94vh);height:min(56vw,94vh);pointer-events:none}
+.setup-art{display:block;width:132px;height:132px;margin:0 0 var(--space-6) -4px;pointer-events:none}
+#news .setup-art{position:absolute;right:0;bottom:0;margin:0}
 .setup-bar-column{fill:var(--subject);transition:y var(--t-slow) var(--ease-out),height var(--t-slow) var(--ease-out),fill .4s}
 .setup-bar-column.missing{fill:var(--raised)}
 .setup-bar-gap{fill:var(--bg);transition:opacity .4s}
 .setup-integral{fill:var(--fg);stroke:var(--bg);stroke-width:2.6;paint-order:stroke}
 
-.setup-bar{position:relative;flex:none;height:64px;padding:0 24px 0 28px;display:flex;align-items:center;gap:20px}
-body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))}
-.setup-brand{display:flex;align-items:center;gap:9px;font-size:var(--fs-3xl);font-weight:600;color:var(--fg);white-space:nowrap}
+/* Só a faixa da janela: por ela se arrasta, e no canto ficam os botões do sistema. */
+.setup-bar{position:relative;flex:none;height:46px}
 .brand-mark{width:auto;height:24px;fill:var(--fg);overflow:visible}
 .brand-mark-bars{fill:var(--subject)}
-.setup-count{font-size:var(--fs-md);color:var(--muted);white-space:nowrap}
-.setup-bar .setup-segmented{margin-left:auto;align-self:center}
+.setup-count{margin:0 0 10px;font-size:var(--fs-md);color:var(--muted);font-variant-numeric:tabular-nums}
+.setup-foot{position:relative;flex:none;display:flex;justify-content:center;padding:10px 24px 22px}
 
 /* A pílula de escolha curta: a mesma das Configurações (choice-strip.mjs). */
 .setup-segmented{display:inline-flex;align-self:flex-start;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
@@ -30,11 +30,11 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-segmented button:hover{color:var(--fg)}
 .setup-segmented button[aria-checked="true"]{background:var(--selected);color:var(--fg);font-weight:600}
 
-.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:480px;max-width:calc(100% - 56px);margin-left:max(28px,7vw);padding:7vh 2px 28px;overflow:auto;scrollbar-width:none}
+/* Uma coluna no meio da janela, como um assistente do sistema. */
+.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:484px;max-width:calc(100% - 48px);margin-inline:auto;padding:16vh 2px 24px;overflow:auto;scrollbar-width:none}
 .setup-card::-webkit-scrollbar{display:none}
-.setup-card h1{margin:0;font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.12;letter-spacing:-.005em;text-wrap:balance;overflow-wrap:anywhere;outline:0}
-.setup-card[data-step=start] h1{font-size:var(--fs-setup-start);line-height:1.06}
-.setup-lead{margin:16px 0 0;font-size:var(--fs-field);line-height:1.5;color:var(--muted);text-wrap:pretty}
+.setup-card h1{margin:0;font-size:var(--fs-title);font-weight:600;line-height:1.25;color:var(--fg-strong);text-wrap:balance;overflow-wrap:anywhere;outline:0}
+.setup-lead{margin:10px 0 0;font-size:var(--fs-xl);line-height:1.5;color:var(--muted);text-wrap:pretty}
 
 .setup-card button{box-shadow:none}
 .setup-field{display:block;margin-top:26px;font-size:var(--fs-lg)}
@@ -94,18 +94,11 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-second:hover{background:var(--selected)}
 .setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}
 .setup-card .setup-link:hover{background:var(--hover)}
-.setup-actions .setup-link{height:44px;font-size:var(--fs-lg)}
+/* A terceira saída é um botão como os outros dois, sem fundo até o mouse passar. */
+.setup-actions .setup-link{height:44px;padding:0 18px;border-radius:var(--r-xl);font-size:var(--fs-lg);font-weight:400;color:var(--muted);text-decoration:none}
+.setup-actions .setup-link:hover{color:var(--fg)}
 
-@media (max-width:1100px){
- .setup-card{padding-top:4vh}
- .setup-card h1{font-size:var(--fs-setup-small)}
- .setup-card[data-step=start] h1{font-size:var(--fs-setup-start-small)}
- .setup-art{width:46vw;height:46vw}
-}
-@media (max-width:1000px){
- #setup:not([data-step="0"]) .setup-art{display:none}
- .setup-card{margin-inline:auto}
-}
+@media (max-height:760px){.setup-card{padding-top:4vh}}
 @media (prefers-reduced-motion:reduce){
  .setup-art *,.setup-track i{transition:none}
 }
