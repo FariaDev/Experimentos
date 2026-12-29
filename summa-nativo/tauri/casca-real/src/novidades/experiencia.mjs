@@ -221,7 +221,7 @@ function parar(sim) {
 
 /* Na primeira abertura, o idioma fica no pé, no mesmo lugar das outras telas dela. */
 function porIdioma() {
-  um('.n-pular').insertAdjacentHTML('afterend', '<div id="news-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div>');
+  um('.setup-bar').insertAdjacentHTML('afterend', '<div id="news-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div>');
   initChoiceStrip(um('#news-language'), {values: ['pt-BR', 'en'], value: currentLanguage(), labelOf: (/** @type {string} */ valor) => (valor === 'en' ? 'English' : 'Português'),
     pick: async (/** @type {string} */ valor) => {
       try { await setUiLanguage((await window.desk.languageSet({ui: valor})).ui); } catch (erro) { toast(/** @type {Error} */ (erro)?.message || String(erro)); }

@@ -148,3 +148,10 @@ kbd{
 #image-dialog .image-crop-handle[data-corner="ne"]{right:-6px;top:-6px;cursor:nesw-resize}
 #image-dialog .image-crop-handle[data-corner="sw"]{left:-6px;bottom:-6px;cursor:nesw-resize}
 #image-dialog .image-crop-handle[data-corner="se"]{right:-6px;bottom:-6px;cursor:nwse-resize}
+
+/* O carregamento longo em miniatura (`loading-chart.mjs`): as barras só sobem. */
+.loading-chart{forced-color-adjust:none;display:flex;align-items:flex-end;gap:3px;height:40px;margin:var(--space-4) 0;color:var(--subject,var(--accent-text))}
+.loading-chart i{flex:1;max-width:14px;background:var(--border)}
+.loading-chart b{display:block;height:100%;background:currentColor;transform:scaleY(0);transform-origin:50% 100%;transition:transform var(--t-slow) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.loading-chart b{transition:none}}
+:root[data-motion=reduce] .loading-chart b{transition:none}

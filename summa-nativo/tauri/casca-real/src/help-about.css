@@ -30,22 +30,22 @@
 @keyframes update-spin{to{transform:rotate(1turn)}}
 
 body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]),
-#update-notice,#update-panel-bar{position:relative}
-:is(body>header,#update-notice,#update-panel-bar,#about-update):is([data-update-phase="downloading"],[data-update-phase="verifying"])::after{
+#update-notice{position:relative}
+:is(body>header,#update-notice,#about-update):is([data-update-phase="downloading"],[data-update-phase="verifying"])::after{
  content:'';position:absolute;bottom:0;left:0;height:2px;width:100%;
  background:var(--accent-text);transform-origin:left;transform:scaleX(var(--update-progress,0));transition:transform var(--t-base) var(--ease-move);pointer-events:none
 }
-:is(body>header,#update-notice,#update-panel-bar,#about-update)[data-update-phase="verifying"]::after{
+:is(body>header,#update-notice,#about-update)[data-update-phase="verifying"]::after{
  width:30%;transform:translateX(0);transition:none;animation:update-scan var(--t-loop) var(--ease-move) infinite alternate
 }
 @keyframes update-scan{to{transform:translateX(233.33%)}}
 @media(prefers-reduced-motion:reduce){
  .update-icon[data-state="download"]{animation:none}
- :is(body>header,#update-notice,#update-panel-bar,#about-update)::after{animation:none!important;transition:none!important}
+ :is(body>header,#update-notice,#about-update)::after{animation:none!important;transition:none!important}
 }
 :root[data-motion=reduce]{
  .update-icon[data-state="download"]{animation:none}
- :is(body>header,#update-notice,#update-panel-bar,#about-update)::after{animation:none!important;transition:none!important}
+ :is(body>header,#update-notice,#about-update)::after{animation:none!important;transition:none!important}
 }
 
 #update-panel{width:min(480px,94vw);max-width:480px}
@@ -60,8 +60,7 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 #update-panel-steps[data-update-phase="verifying"] li:nth-child(2),
 #update-panel-steps:is([data-update-phase="ready"],[data-update-phase="applying"]) li:nth-child(3){font-weight:600;color:var(--accent-text)}
 #update-panel-bytes{float:inline-end;font-weight:400;font-variant-numeric:tabular-nums}
-#update-panel-bar{height:2px;margin:4px 0;background:var(--border);border-radius:var(--r-round);clear:both}
-#update-panel-bar:is([data-update-phase="ready"],[data-update-phase="applying"]){background:var(--accent-text)}
+#update-panel-bar{clear:both}
 .about-installer-switch{padding:var(--space-2) 0}
 .about-installer-switch button{min-height:30px;max-width:100%;white-space:normal;font-size:var(--fs-sm)}
 .update-notes{flex-basis:100%;margin:0 0 4px;padding-left:30px;font-size:var(--fs-xs);color:var(--faint);white-space:pre-wrap}

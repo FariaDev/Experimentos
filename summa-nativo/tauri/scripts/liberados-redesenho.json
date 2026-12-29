@@ -427,10 +427,12 @@
    "chat/turn-wait.mjs",
    "context-meter.mjs",
    "dialog-outside.mjs",
+   "loading-chart.mjs",
    "menu-join.mjs",
    "menus.css",
    "select-menu.mjs",
    "settings/nav-icons.mjs",
+   "setup/setup-scene.mjs",
    "side-motion.mjs",
    "toast-queue.mjs"
   ]

@@ -15,7 +15,7 @@ import {installErrorText, installPhaseText} from './install-text.mjs';
  * @typedef {object} Facts
  * @property {string} recoveredFile
  * @property {boolean} recovered a parte legível voltou
- * @property {{phase: string, percent: number, code: string, detail: string, running: boolean}} install
+ * @property {{phase: string, percent: number, reached: number, code: string, detail: string, running: boolean}} install
  * @property {string} oldVersion
  * @property {{url: string, instructions: string, opened: boolean, byCode?: boolean, waiting: ''|'opening'|'browser'|'testing'|'tutor', error: string, command: string}} login
  * @property {Array<{id: string, name: string}>} services os outros serviços do OpenCode
@@ -35,7 +35,7 @@ import {installErrorText, installPhaseText} from './install-text.mjs';
  * @property {{title: string, note: string, alert: boolean}} [notice]
  * @property {Choice[]} [choices]
  * @property {Array<{id: string, name: string}>} [catalog]
- * @property {{phase: string, percent: number}} [progress]
+ * @property {{phase: string, percent: number, reached: number}} [progress] `reached` é até onde as barras já subiram
  * @property {string} [copy] texto com o botão Copiar
  * @property {string} [wait]
  * @property {{label: string, placeholder: string, secret: boolean}} [field]
@@ -109,7 +109,7 @@ export function describeScreen(state, facts, t) {
     case 'install':
       return make({
         title: say('install.title'), body: say('install.body'),
-        progress: {phase: installPhaseText(install.phase, t), percent: install.percent},
+        progress: {phase: installPhaseText(install.phase, t), percent: install.percent, reached: install.reached},
         secondary: back, link: {action: 'meanwhile', label: say('install.meanwhile')},
       });
     case 'installError': {

@@ -40,7 +40,8 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
   /* Cada escolha é uma volta nova; a resposta que chega para uma volta velha é descartada. */
   let turn = 0;
   let program = {found: '', old: '', installable: false, platform: ''};
-  const install = {phase: '', percent: -1, code: '', detail: '', running: false};
+  /* `reached` guarda até onde o download foi: as fases seguintes não têm número, e as barras não descem. */
+  const install = {phase: '', percent: -1, reached: 0, code: '', detail: '', running: false};
   const login = {url: '', instructions: '', opened: false, byCode: false, waiting: /** @type {''|'opening'|'browser'|'testing'|'tutor'} */ (''), error: '', command: ''};
   let attempt = '';
   /** @type {ProviderRow[]} */
@@ -65,7 +66,7 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
   async function runInstall() {
     if (install.running) { show('install'); return; }
     if (!program.installable) { Object.assign(install, {code: 'unsupported', detail: ''}); show('installError'); return; }
-    Object.assign(install, {phase: 'prepare', percent: -1, code: '', detail: '', running: true});
+    Object.assign(install, {phase: 'prepare', percent: -1, reached: 0, code: '', detail: '', running: true});
     show('install');
     try {
       const result = await desk.openCodeInstall();
@@ -280,6 +281,7 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
       const next = percent >= 0 ? Math.min(100, percent) : -1;
       install.phase = String(payload?.phase || install.phase);
       install.percent = next < 0 ? -1 : Math.max(install.percent, next);
+      install.reached = Math.max(install.reached, next);
       paint();
     },
   };

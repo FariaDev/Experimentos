@@ -1,6 +1,7 @@
 /* Primeira abertura em tela cheia (`prototipo/Abertura12.dc.html`). Só vale com
    `body[data-first-run]` (first-run.mjs); a Mesa fica `inert` atrás. Uma
-   pergunta por tela, numa coluna no meio, sem marca nem texto de vitrine. */
+   pergunta por tela, à esquerda; a integral e as barras prendem-se às bordas da
+   janela (`setup-scene.mjs`). Sem marca no alto nem texto de vitrine. */
 
 #setup{display:none}
 body[data-first-run] #setup{
@@ -10,8 +11,11 @@ body[data-first-run] #setup{
 /* O aviso continua por cima da tela. */
 body[data-first-run] #toast{z-index:60}
 
-.setup-art{display:block;width:132px;height:132px;margin:0 0 var(--space-6) -4px;pointer-events:none}
-#news .setup-art{position:absolute;right:0;bottom:0;margin:0}
+.setup-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.setup-scene-filled{fill:var(--subject)}
+.setup-scene-missing{fill:var(--raised)}
+.setup-scene[data-loading] .setup-scene-filled{transition:transform var(--t-slow) var(--ease-out)}
+.setup-art{position:absolute;right:0;bottom:0;pointer-events:none}
 .setup-bar-column{fill:var(--subject);transition:y var(--t-slow) var(--ease-out),height var(--t-slow) var(--ease-out),fill .4s}
 .setup-bar-column.missing{fill:var(--raised)}
 .setup-bar-gap{fill:var(--bg);transition:opacity .4s}
@@ -22,7 +26,7 @@ body[data-first-run] #toast{z-index:60}
 .brand-mark{width:auto;height:24px;fill:var(--fg);overflow:visible}
 .brand-mark-bars{fill:var(--subject)}
 .setup-count{margin:0 0 10px;font-size:var(--fs-md);color:var(--muted);font-variant-numeric:tabular-nums}
-.setup-foot{position:relative;flex:none;display:flex;justify-content:center;padding:10px 24px 22px}
+.setup-top{position:relative;flex:none;display:flex;padding:var(--space-6) max(28px,7vw) 0}
 
 /* A pílula de escolha curta: a mesma das Configurações (choice-strip.mjs). */
 .setup-segmented{display:inline-flex;align-self:flex-start;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
@@ -30,11 +34,12 @@ body[data-first-run] #toast{z-index:60}
 .setup-segmented button:hover{color:var(--fg)}
 .setup-segmented button[aria-checked="true"]{background:var(--selected);color:var(--fg);font-weight:600}
 
-/* Uma coluna no meio da janela, como um assistente do sistema. */
-.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:484px;max-width:calc(100% - 48px);margin-inline:auto;padding:16vh 2px 24px;overflow:auto;scrollbar-width:none}
+/* Uma coluna à esquerda, na mesma margem do idioma. */
+.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:484px;max-width:calc(100% - 56px);margin-left:max(28px,7vw);padding:9vh 2px 24px;overflow:auto;scrollbar-width:none}
 .setup-card::-webkit-scrollbar{display:none}
-.setup-card h1{margin:0;font-size:var(--fs-title);font-weight:600;line-height:1.25;color:var(--fg-strong);text-wrap:balance;overflow-wrap:anywhere;outline:0}
-.setup-lead{margin:10px 0 0;font-size:var(--fs-xl);line-height:1.5;color:var(--muted);text-wrap:pretty}
+.setup-card h1{margin:0;font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.12;color:var(--fg-strong);text-wrap:balance;overflow-wrap:anywhere;outline:0}
+.setup-card[data-step=start] h1{font-size:calc(var(--fs-setup)*1.4);line-height:1.04}
+.setup-lead{margin:16px 0 0;font-size:var(--fs-field);line-height:1.5;color:var(--muted);text-wrap:pretty}
 
 .setup-card button{box-shadow:none}
 .setup-field{display:block;margin-top:26px;font-size:var(--fs-lg)}
@@ -68,8 +73,6 @@ body[data-first-run] #toast{z-index:60}
 
 .setup-progress{margin-top:28px;font-size:var(--fs-lg)}
 .setup-progress>div:first-child{display:flex;justify-content:space-between;color:var(--muted);font-variant-numeric:tabular-nums}
-.setup-track{height:6px;margin-top:10px;border-radius:var(--r-mark);background:var(--raised);overflow:hidden}
-.setup-track i{display:block;height:100%;border-radius:var(--r-mark);background:var(--subject);transition:width .3s}
 .setup-copy{margin-top:24px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;border-radius:var(--r-md);background:var(--raised);font-size:var(--fs-lg)}
 .setup-copy span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
 .setup-copy button{flex:none;height:36px;padding:0 14px;border:0;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-md)}
@@ -99,7 +102,13 @@ body[data-first-run] #toast{z-index:60}
 .setup-actions .setup-link:hover{color:var(--fg)}
 
 @media (max-height:760px){.setup-card{padding-top:4vh}}
-@media (prefers-reduced-motion:reduce){
- .setup-art *,.setup-track i{transition:none}
+/* Em janela baixa o passo rola, e os botões ficam presos ao pé dele. */
+@media (max-height:620px){
+ .setup-card{padding-bottom:0}
+ .setup-card>.setup-actions{position:sticky;bottom:0;margin-top:14px;padding:10px 0;background:var(--bg)}
 }
-:root[data-motion=reduce] :is(.setup-art *,.setup-track i){transition:none}
+@media (max-height:620px),(max-width:760px){.setup-card h1,.setup-card[data-step=start] h1{font-size:var(--fs-hero)}}
+@media (prefers-reduced-motion:reduce){
+ :is(.setup-art,.setup-scene) *{transition:none!important}
+}
+:root[data-motion=reduce] :is(.setup-art,.setup-scene) *{transition:none!important}

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {ACCOUNTS, initialSetup, goTo, nextSetup, backSetup, progressOf, restoreProgress, stepOf} from '../casca-real/src/setup/setup-flow.mjs';
 import {describeScreen, shortPath} from '../casca-real/src/setup/setup-screens.mjs';
 import {createAccountFlow} from '../casca-real/src/setup/setup-account.mjs';
+import {sceneBars, sceneLayout} from '../casca-real/src/setup/setup-scene.mjs';
+import {chartFills} from '../casca-real/src/loading-chart.mjs';
 import {artColumns, artGaps} from '../casca-real/src/setup/setup-art.mjs';
 
 const pt = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'));
@@ -17,7 +19,7 @@ const translator = (catalog) => (/** @type {string} */ key, /** @type {Record<st
 };
 const t = translator(pt);
 
-const install = () => ({phase: '', percent: -1, code: '', detail: '', running: false});
+const install = () => ({phase: '', percent: -1, reached: 0, code: '', detail: '', running: false});
 const login = () => ({url: '', instructions: '', opened: false, waiting: /** @type {any} */ (''), error: '', command: ''});
 const facts = (extra = {}) => ({recoveredFile: '', recovered: true, install: install(), login: login(), oldVersion: '1.0.220', services: [], xournalFound: true, canCapture: true, obsidian: '', ...extra});
 const filled = (/** @type {'setup'|'empty'} */ kind = 'setup') => ({...initialSetup(kind), name: 'Cálculo I', folder: '/casa/Faculdade/Cálculo I', pdfCount: 14, pdfNames: ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf'], notes: '/casa/Documentos/Summa'});
@@ -134,6 +136,36 @@ test('as barras refinam a cada passo e enchem com a instalação', () => {
   assert.equal(artColumns(3, 0).some((column) => column.filled), false);
 });
 
+test('o desenho vai até as bordas e não passa por cima do texto', () => {
+  for (const variant of /** @type {const} */ (['a', 'b'])) {
+    for (const [width, height, text] of [[1440, 900, 609], [1280, 720, 598], [900, 520, 571], [620, 800, 536]]) {
+      const layout = sceneLayout(variant, width, height, text);
+      for (let step = 0; step <= 5; step++) {
+        const bars = sceneBars(variant, layout, width, step), last = bars[bars.length - 1];
+        assert.ok(last.x + last.width >= width, `${variant} ${width} passo ${step}: falta a borda direita`);
+        if (variant === 'a') assert.ok(bars[0].x <= 0, 'falta a borda esquerda');
+        for (const bar of bars.filter((one) => one.x + one.width <= text)) assert.ok(bar.height <= layout.low + 0.01, `${variant} ${width} passo ${step}: barra sobre o texto`);
+      }
+    }
+  }
+});
+
+test('na instalação as barras só sobem, e sem número ficam no chão', () => {
+  const layout = sceneLayout('a', 1440, 900, 609);
+  /** @type {Array<(percent: number) => number[]>} */
+  const drawings = [chartFills, ...(/** @type {const} */ (['a', 'b'])).map((variant) => (/** @type {number} */ percent) => sceneBars(variant, layout, 1440, 3, percent).map((bar) => bar.fill))];
+  for (const fills of drawings) {
+    assert.ok(fills(-1).every((fill) => fill === 0));
+    assert.ok(fills(100).every((fill) => fill === 1));
+    let before = fills(0);
+    for (let percent = 1; percent <= 100; percent++) {
+      const now = fills(percent);
+      assert.ok(now.every((fill, i) => fill >= before[i]) && now.some((fill, i) => fill > before[i]), `${percent}%`);
+      before = now;
+    }
+  }
+});
+
 /* ---------- a conta ---------- */
 
 const oauthRow = (/** @type {string} */ id, status = 'off') => ({id, name: id, status, environment: false, command: '', plan: undefined, methods: [{id: 'browser', type: 'oauth', label: '', hasForm: false, usable: true}]});
@@ -183,6 +215,15 @@ test('escolher a conta instala o programa e segue para a entrada dela', async ()
   assert.deepEqual(seen, ['install', 'signIn', 'signIn', 'connected']);
   assert.ok(names().indexOf('openCodeInstall') < names().indexOf('opencodeProviderLoginStart'));
   assert.deepEqual([world.accountId, world.ready], ['openai', true]);
+});
+
+test('a fase sem número, depois do download, não faz as barras descerem', async () => {
+  const {flow} = harness({openCodeInstall: () => new Promise(() => {})}, {found: '', installable: true});
+  void flow.pick(ACCOUNTS.openai);
+  await new Promise((resolve) => setImmediate(resolve));
+  const reached = [{phase: 'download', percent: 40}, {phase: 'download', percent: 30}, {phase: 'verify'}].map((payload) => { flow.progress(payload); return flow.install.reached; });
+  assert.deepEqual(reached, [40, 40, 40]);
+  assert.equal(flow.install.percent, -1, 'o texto não inventa número');
 });
 
 test('quem segue enquanto baixa não é puxado de volta', async () => {

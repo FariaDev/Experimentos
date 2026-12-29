@@ -2,6 +2,7 @@
 import {icon} from '../icons.mjs';
 import {t,formatNumber,LANGUAGE_EVENT} from './ui-text.mjs';
 import {abrirLeitor} from './livros/leitor.mjs';
+import {loadingChart,paintChart} from './loading-chart.mjs';
 import {livroAtual} from './livros/atual.mjs';
 import {openRowMenu} from './study/row-menu.mjs';
 
@@ -66,6 +67,12 @@ function barra(chave,atual,total) {
  if(total)el.value=atual;
  el.setAttribute('aria-label',t(chave));
  return el;
+}
+
+function graficoDe({pagina,total}) {
+ const grafico=loadingChart(t('livros.montando'));
+ paintChart(grafico,total?pagina/total*100:-1);
+ return grafico;
 }
 
 /* Aviso reutilizável da estante (a faixa das Configurações): nasce no cartão
@@ -217,7 +224,7 @@ function linhaMontagem(montagem) {
   linha.append(corpo);
  }else{
   const texto=montagem.total?t('livros.progresso',{pagina:montagem.pagina,total:montagem.total}):t('livros.preparando');
-  corpo.append(elemento('span','livros-local livros-progresso',texto),barra('livros.montando',montagem.pagina,montagem.total));
+  corpo.append(elemento('span','livros-local livros-progresso',texto),graficoDe(montagem));
   linha.append(elemento('span','livros-capa livros-capa-vazia'),corpo);
  }
  return linha;
@@ -268,11 +275,11 @@ function formularioArxiv() {
 function progresso(novo) {
  const anterior=montagem;
  montagem=novo;
- const bar=/** @type {HTMLProgressElement|null|undefined} */ (grid()?.querySelector('.livros-montagem progress'));
+ const bar=grid()?.querySelector('.livros-montagem .loading-chart');
  const linha=grid()?.querySelector('.livros-progresso');
  if(!anterior||!bar||!linha){pintar();return;}
  linha.textContent=novo.total?t('livros.progresso',{pagina:novo.pagina,total:novo.total}):t('livros.preparando');
- if(novo.total){bar.max=novo.total;bar.value=novo.pagina;}
+ if(novo.total)paintChart(bar,novo.pagina/novo.total*100);
 }
 
 function aplicarResultado(resultado) {
