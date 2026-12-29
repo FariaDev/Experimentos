@@ -139,6 +139,7 @@ function paint(){
    train.type='button';train.className='review-training';train.textContent=t(treino.active()?'review.training.back':'review.training.title');
    notes.before(train);
   }
+  paintLimit(bar);
  }
  const view=$('#review-view');
  if(!view)return;
@@ -209,6 +210,25 @@ async function refresh(){
  }
 }
 
+/* Cada matéria guarda até `maxItems` itens (regra do núcleo); os de livro contam à parte. */
+const ownItems=(items=S.reviewItems)=>(items||[]).filter(item=>!String(item?.ref?.path||'').startsWith('livro:'));
+const sameItem=(one,other)=>one.question===other.question&&one.ref?.path===other.ref?.path&&one.ref?.page===other.ref?.page;
+
+/** Avisa quando guardar um item tirou o mais antigo. */
+function warnDropped(before,after){
+ const old=ownItems(before),limit=Number(reviewCore.maxItems()),last=old.at(-1);
+ if(old.length>=limit&&ownItems(after).length>=limit&&!ownItems(after).some(item=>sameItem(item,last)))toast(message('review.limit.dropped'));
+}
+
+function paintLimit(bar){
+ bar.querySelector('.review-limit')?.remove();
+ const count=ownItems().length;
+ if(S.workspace?.kind!=='course'||count<Number(reviewCore.maxItems()))return;
+ const note=document.createElement('p');
+ note.className='review-limit';note.textContent=t('review.limit.full',{count});
+ bar.append(note);
+}
+
 function drawReview(){
  paint();
  refresh();
@@ -218,6 +238,7 @@ function drawReview(){
  * @param {any[]} items @example applyReviewItems(items)
  */
 export function applyReviewItems(items){
+ warnDropped(S.reviewItems,items);
  S.reviewItems=items;board.data=null;drawReview();
 }
 
@@ -348,7 +369,9 @@ async function saveReview(payload){
   const saved=await window.desk.reviewSave({...payload,courseId:book||S.currentCourseId});
   /* O `reviewSave` do host continua devolvendo array; a remoção com Desfazer
      responde `{items, undoToken, undoExpiresAt}` — as duas formas valem. */
-  S.reviewItems=Array.isArray(saved)?saved:(Array.isArray(saved?.items)?saved.items:[]);
+  const items=Array.isArray(saved)?saved:(Array.isArray(saved?.items)?saved.items:[]);
+  if(payload.mode==='add')warnDropped(S.reviewItems,items);
+  S.reviewItems=items;
   board.data=null;
   drawReview();
   if(typeof saved?.undoToken==='string'&&saved.undoToken){
@@ -515,7 +538,7 @@ $('#review-dialog')?.addEventListener('close',event=>{
  /* A proposta não cai no `reviewSave` do botão: o host é quem grava, e só
     se o aluno aprovou. */
  if(dialog._proposalId){
-  finishProposal(dialog,item,{respond:window.desk.reviewProposalRespond,toast,message,onItems:items=>{S.reviewItems=items;board.data=null;drawReview();},
+  finishProposal(dialog,item,{respond:window.desk.reviewProposalRespond,toast,message,onItems:applyReviewItems,
    /* Não gravou: volta como card comum, com o que foi escrito. */
    onFailed:lost=>{if(!dialog.open)openReviewDialog({mode:'add',item:lost,ref:lost.ref});}});
   return;

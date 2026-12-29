@@ -3764,5 +3764,7 @@
   "update.dialogLater": "Agora não",
   "err.send.uncertainBefore": "Não deu para confirmar o envio anterior. Abra outra sessão para continuar sem repetir a mensagem.",
   "err.disk.full": "O disco está cheio. Libere espaço e tente de novo.",
-  "err.disk.failed": "Não deu para ler ou gravar no disco. Tente de novo."
+  "err.disk.failed": "Não deu para ler ou gravar no disco. Tente de novo.",
+  "review.limit.full": "O Caderno desta matéria está cheio, com {count} itens. Cada item novo tira o mais antigo.",
+  "review.limit.dropped": "O Caderno estava cheio, e o item mais antigo saiu."
 }

@@ -3764,5 +3764,7 @@
   "update.dialogLater": "Not now",
   "err.send.uncertainBefore": "Could not confirm the previous message. Open another session to continue without repeating it.",
   "err.disk.full": "The disk is full. Free up some space and try again.",
-  "err.disk.failed": "Could not read or write to the disk. Try again."
+  "err.disk.failed": "Could not read or write to the disk. Try again.",
+  "review.limit.full": "This course's Notebook is full, with {count} items. Each new item removes the oldest one.",
+  "review.limit.dropped": "The Notebook was full, so the oldest item was removed."
 }
