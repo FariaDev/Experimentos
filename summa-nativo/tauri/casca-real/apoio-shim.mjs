@@ -806,6 +806,9 @@ export function criarMetodosTutor(deps) {
   if (typeof deps.registrarInvalidadorConnect === 'function') {
     deps.registrarInvalidadorConnect(invalidarConnect);
   }
+  if (typeof deps.registrarConsultaConnect === 'function') {
+    deps.registrarConsultaConnect(() => connectEmVoo !== null);
+  }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -1656,10 +1659,14 @@ export function criarMetodosTutor(deps) {
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const isRunning = estadoEnvios.emCurso > 0 || ocupado || compactando || configurando;
       registrarReal('health', `isRunning=${isRunning} isStreaming=${ocupado} isCompacting=${compactando} configurando=${configurando}`);
+      const dormindo = typeof deps.tutorDormindo === 'function' && deps.tutorDormindo() === true;
+      const modelos = dormindo
+        ? (typeof deps.catalogoEmCache === 'function' ? deps.catalogoEmCache() : [])
+        : await lerCatalogoTutor().catch(() => []);
       return {
         ok: true, isRunning, isStreaming: ocupado, isCompacting: compactando,
         pendingMessageCount: 0, contextUsage: await usoTutor(),
-        ...(await metaDaConversa(await lerCatalogoTutor().catch(() => []))),
+        ...(await metaDaConversa(modelos)),
       };
     },
     /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */

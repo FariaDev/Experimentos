@@ -19,6 +19,7 @@ import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {criarOciosidadeTutor} from './tutor-ociosidade.mjs';
 import {executarFerramentaMcp, listarFerramentasMcp} from './mesa-mcp-executor.mjs';
 import {identidadeHistorico} from './identidade-historico.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
@@ -1159,7 +1160,16 @@ const transporteTutor = criarTransporteTutor({
       pedir: pedirAPrincipal, minha: ({conversa}) => !!lateral?.temConversa(conversa), executar: aoPedidoMesa, registrarChamada,
     });
   },
-  aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
+  aoQuadroSse: (quadro) => {
+    ociosidadeTutor?.marcarAtividade();
+    const tipo = String(quadro?.type || '');
+    if (tipo === 'session.execution.succeeded' || tipo === 'session.execution.failed'
+      || tipo === 'session.execution.interrupted' || tipo === 'session.compaction.ended'
+      || tipo === 'session.text.ended') {
+      versaoUsoTutor += 1;
+    }
+    observarChamadaAtividadeSse(quadro);
+  },
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
     || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
@@ -1182,15 +1192,63 @@ function quadroDeOutraConversa(quadro) {
 let ponteTutorSubida = false;
 let baseDoServe = '';
 let geracaoDoServe = 0;
+let versaoUsoTutor = 0;
+/** @type {{chave: string, valor: any}} */
+let cacheUsoTutor = {chave: '', valor: null};
+let pedidosMcpEmCurso = 0;
+let leiturasTintaEmCurso = 0;
+/** @type {() => boolean} */
+let consultarConnectEmVoo = () => false;
+/** @type {() => boolean} */
+let consultarOAuthAtivo = () => false;
+
+const ociosidadeTutor = chamadoraEhLateral ? null : criarOciosidadeTutor({
+  agora: () => Date.now(),
+  ponteSubida: () => ponteTutorSubida,
+  estaOcupadoLocal: () => tutorOcupadoAqui()
+    || estadoEnviosTutor.emCurso > 0
+    || configuracoesTutorEmCurso > 0
+    || consultarConnectEmVoo()
+    || dialogosPendentesTutor.size > 0
+    || controladoresRevisao.size > 0
+    || controladoresPdf.size > 0
+    || pedidosMcpEmCurso > 0
+    || leiturasTintaEmCurso > 0
+    || pedidoIsolado.ocupado()
+    || consultarOAuthAtivo()
+    || lateral?.respondendo?.() === true
+    || conversasLivro?.respondendo?.() === true
+    || livreSessoes.mutacaoAtiva()
+    || livreSessoes.navegacaoAtiva()
+    || fechamentoEmCurso,
+  estaOcupadoRemoto: () => ocupadoNaSolta.perguntar(),
+  gravarEstado: async () => { await gravarEstadoComAviso('tutorOcioso'); },
+  pararPonteSeOciosa: async (ociosoMinMs) => {
+    const res = await invoke('casca_tutor_parar', {ociosoMinMs});
+    return res !== false;
+  },
+  aoDormir: () => {
+    baseDoServe = '';
+    ponteTutorSubida = false;
+    tradutorTutor.fecharSse();
+    lateral?.reiniciarPonte();
+    conversasLivro?.reiniciarPonte();
+    if (estadoEmMemoria.sidechatDetached === true) avisarLateralSolta('tutorReligado', {});
+  },
+  registrarReal,
+});
 
 /** Sobe a ponte marcando-a como subida (o embrulho acima). */
 async function garantirTutor() {
+  await ociosidadeTutor?.aguardarDesligamento();
   const base = await transporteTutor.garantirTutor();
   if (base !== baseDoServe) {
     baseDoServe = base;
     geracaoDoServe += 1;
+    versaoUsoTutor += 1;
   }
   ponteTutorSubida = true;
+  ociosidadeTutor?.aoSubir();
 }
 
 /* O religamento real da ponte ociosa (criarReligadorPonteTutor em
@@ -1208,9 +1266,11 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
+    ociosidadeTutor?.aoPararManual();
     await invoke('casca_tutor_parar');
     baseDoServe = '';
     ponteTutorSubida = false;
+    versaoUsoTutor += 1;
     tradutorTutor.fecharSse();
     lateral?.reiniciarPonte();
     conversasLivro?.reiniciarPonte();
@@ -1260,6 +1320,10 @@ function idMensagemDoServe(id) {
  * @returns {Promise<{status: number, payload: any}>}
  */
 async function tutorHttp(metodo, rota, corpo, timeoutMs) {
+  if (ociosidadeTutor?.dormindo()) {
+    await garantirTutor();
+  }
+  ociosidadeTutor?.marcarAtividade();
   if (configCasca?.tutorReal === true && metodo === 'POST'
     && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
@@ -1271,6 +1335,16 @@ async function tutorHttp(metodo, rota, corpo, timeoutMs) {
   try {
     return await invoke('casca_tutor_http', args);
   } catch (erro) {
+    /* Se o servidor hibernou entre a lateral e a principal, religa antes de falhar. */
+    const msg = String(/** @type {any} */ (erro)?.message || erro || '');
+    if (msg.includes('O servidor OpenCode não foi iniciado') && tutorLigado()) {
+      await garantirTutor();
+      try {
+        return await invoke('casca_tutor_http', args);
+      } catch (erro2) {
+        throw erroDeTransporteTutor(erro2);
+      }
+    }
     throw erroDeTransporteTutor(erro);
   }
 }
@@ -1736,11 +1810,18 @@ function estadoTutor() {
 /** @returns {Promise<any>} o medidor de contexto, ou null sem número real */
 async function usoTutor() {
   try {
+    if (ociosidadeTutor?.dormindo()) return cacheUsoTutor.valor;
     const serverId = await idServidorSessaoAtual();
     if (!serverId) return null;
+    const chave = `${geracaoDoServe}\0${serverId}\0${versaoUsoTutor}`;
+    if (cacheUsoTutor.chave === chave && !tradutorTutor.ocupado() && !tradutorTutor.compactando()) {
+      return cacheUsoTutor.valor;
+    }
     const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=50&order=desc`);
     if (catalogoCruTutor == null) await lerCatalogoTutor();
-    return usoDeContexto(mensagens.payload, catalogoCruTutor);
+    const valor = usoDeContexto(mensagens.payload, catalogoCruTutor);
+    cacheUsoTutor = {chave, valor};
+    return valor;
   } catch {
     return null;
   }
@@ -1887,6 +1968,9 @@ const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...
    manipulador (o ouvinte Rust de `ambitus.rs`, fiado logo abaixo; contra
    um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
 async function lerTintaAmbitus(pngBase64, opcoes) {
+  leiturasTintaEmCurso += 1;
+  ociosidadeTutor?.marcarAtividade();
+  try {
   await garantirTutor();
   const diretorio = await invoke('casca_tutor_pasta_tinta');
   if (typeof diretorio !== 'string' || !diretorio) {
@@ -1924,6 +2008,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     return {text: null, reason: 'timeout'};
   } finally {
     await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`, undefined, 5000).catch(() => null);
+  }
+  } finally {
+    leiturasTintaEmCurso = Math.max(0, leiturasTintaEmCurso - 1);
   }
 }
 
@@ -3216,6 +3303,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   tutorLigado, tutorHttp,
   tutorOAuthIniciar: (integrationId, methodId) => invoke('casca_tutor_oauth_iniciar', {integrationId, methodId})
     .catch((erro) => { throw erroDeTransporteTutor(erro); }),
+  registrarConsultaOAuth: (/** @type {() => boolean} */ fn) => { consultarOAuthAtivo = fn; },
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
   garantirTutor: async () => { await garantirTutor(); },
@@ -3896,24 +3984,30 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'mcp-tool-call') {
     const conversaMcp = typeof pedido.conversa === 'string' ? pedido.conversa : '';
-    return executarFerramentaMcp(pedido, {
-      delegarCartao: () => lateralSoltaViva && !pedidoDaConversaNaTela({conversa: conversaMcp}),
-      executarPonte: async (kind, corpo) => {
-        const sub = corpo && typeof corpo.kind === 'string' && corpo.kind !== kind ? corpo.kind : undefined;
-        const pedidoPonte = {
-          ...corpo,
-          ...(sub ? {cardKind: sub} : {}),
-          id: pedido.id,
-          kind,
-          conversa: conversaMcp,
-        };
-        try {
-          return await executarPedidoMesa(pedidoPonte);
-        } catch (erro) {
-          return {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
-        }
-      },
-    });
+    pedidosMcpEmCurso += 1;
+    ociosidadeTutor?.marcarAtividade();
+    try {
+      return await executarFerramentaMcp(pedido, {
+        delegarCartao: () => lateralSoltaViva && !pedidoDaConversaNaTela({conversa: conversaMcp}),
+        executarPonte: async (kind, corpo) => {
+          const sub = corpo && typeof corpo.kind === 'string' && corpo.kind !== kind ? corpo.kind : undefined;
+          const pedidoPonte = {
+            ...corpo,
+            ...(sub ? {cardKind: sub} : {}),
+            id: pedido.id,
+            kind,
+            conversa: conversaMcp,
+          };
+          try {
+            return await executarPedidoMesa(pedidoPonte);
+          } catch (erro) {
+            return {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
+          }
+        },
+      });
+    } finally {
+      pedidosMcpEmCurso = Math.max(0, pedidosMcpEmCurso - 1);
+    }
   }
   if (pedido.kind === 'geogebra-run') {
     return metodosGgbQuadro.ggbTutorRun({command: pedido.command, continuar: pedido.continuar === true});
@@ -5785,6 +5879,9 @@ const deskReal = {
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {(motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void} */ fn) => { invalidarConnectTutor = fn; },
+    registrarConsultaConnect: (/** @type {() => boolean} */ fn) => { consultarConnectEmVoo = fn; },
+    tutorDormindo: () => ociosidadeTutor?.dormindo() === true,
+    catalogoEmCache: () => (Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []),
     registrarHistoricoGuardado: (/** @type {(caminho: string) => Promise<any[]>} */ fn) => { lerHistoricoGuardado = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
@@ -10533,7 +10630,11 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
-    if (aviso?.assunto === 'tutorReligado') lateral.reiniciarPonte();
+    if (aviso?.assunto === 'tutorReligado') {
+      baseDoServe = '';
+      ponteTutorSubida = false;
+      lateral.reiniciarPonte();
+    }
     if (aviso?.assunto === 'tutorOcupado') {
       void pedirAPrincipal('ocupado', {pergunta: aviso.dados.pergunta, ocupado: lateral.respondendo()})
         .catch((erro) => registrarChamada('sidechatPedido', `ocupado: ${erro.message}`));

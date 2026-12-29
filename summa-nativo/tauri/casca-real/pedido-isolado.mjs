@@ -88,6 +88,7 @@ function ultimaFala(carga, textosDoAssistente) {
 export function criarPedidoIsolado(deps) {
   /** @type {Map<string, {ok: () => void, falhou: (erro: Error) => void, passo: any}>} */
   const vivos = new Map();
+  let emCurso = 0;
 
   /** O quadro é de um pedido isolado? Então ele não segue para a conversa.
    * @param {any} quadro @returns {boolean} */
@@ -171,11 +172,13 @@ export function criarPedidoIsolado(deps) {
     };
     const feito = trabalho();
     feito.catch(() => {});
+    emCurso += 1;
     try {
       return /** @type {string} */ (await Promise.race([feito, desistencia]));
     } catch (erro) {
       throw erroLegivel(erro);
     } finally {
+      emCurso = Math.max(0, emCurso - 1);
       encerrado = true;
       clearTimeout(relogio);
       sinal?.removeEventListener('abort', cancelar);
@@ -183,5 +186,5 @@ export function criarPedidoIsolado(deps) {
     }
   }
 
-  return {pedir, receberSse};
+  return {pedir, receberSse, ocupado: () => emCurso > 0 || vivos.size > 0};
 }
