@@ -419,7 +419,7 @@ function paintSheetNames() {
 }
 
 /** "Lado a lado" mora na barra de cada PDF, sempre antes do ⋯. Com a folha dividida,
- * o mesmo botão deixa só o PDF em que ele está. */
+ * o mesmo botão fica aceso e deixa só o PDF em que ele está. */
 function paintBesideButtons() {
   const two = beside(), hidden = !two && (!roomForTwo() || pdfPaths().length < 2);
   const label = t(two ? 'tabs.onlyThis' : 'tabs.beside');
@@ -429,7 +429,6 @@ function paintBesideButtons() {
     button.hidden = hidden;
     if (button.getAttribute('aria-label') === label && button.dataset.two === String(two)) continue;
     button.dataset.two = String(two);
-    button.innerHTML = icon(two ? 'onePage' : 'columns');
     button.setAttribute('aria-label', label);
     button.title = label;
   }
