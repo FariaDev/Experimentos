@@ -64,6 +64,7 @@ import {initPopSpace} from './tutor/pop-space.mjs';
 import {composerField,composerText} from './composer/composer-field.mjs';
 import {composerEnterAction} from './composer/composer-enter.mjs';
 import {hasMod} from './shortcut-mod.mjs';
+import {watchWidthSteps} from './width-steps.mjs';
 /* "Pedir PDF ao tutor" é da aba Livre (#desempenho); a falha de carga vira toast. */
 function openTutorPdf(seed){return openTutorPdfDialog(seed).catch(error=>toast(error.message));}
 /* Configurações (#desempenho): o núcleo `settingsview.core.js` (133 KiB) e o
@@ -153,14 +154,15 @@ window.desk.onMenuChatToggle(()=>toggleChat());
 /* A calculadora é view do Bend (`core/calcview.bend` → `desk/src/calc.mjs`) e
    abre por cima da caixa de mensagem. */
 initCalculator();initPopSpace();
+watchWidthSteps($('#references'),[560]);watchWidthSteps($('#composer-box'),[419]);
 initComposerResize({field:composerField(),grip:$('#composer-grip'),column:$('#chat'),save});
 /* Divisor focável anuncia o valor: limites no markup, `now` sincronizado
    na seta, no arrasto e na abertura (#819). */
-const syncDividers=()=>{
- const chat=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));
+const syncDividers=(chat=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat')))=>{
  if(Number.isFinite(chat))$('#divider')?.setAttribute('aria-valuenow',String(chat));
 };
-bindPointerDrag($('#divider'),e=>{document.documentElement.style.setProperty('--chat',Math.round(Math.max(310,Math.min(650,innerWidth-e.clientX)))+'px');syncDividers();},()=>{save();thawGgbView();syncDividers();},freezeGgbView);
+let chatDrag=0;/* a medida só vai para o `html` ao soltar (readers.css, `--chat-drag`) */
+bindPointerDrag($('#divider'),e=>{chatDrag=Math.round(Math.max(310,Math.min(650,innerWidth-e.clientX)));$('main').style.setProperty('--chat-drag',`${chatDrag}px`);syncDividers(chatDrag);},()=>{if(chatDrag)document.documentElement.style.setProperty('--chat',`${chatDrag}px`);chatDrag=0;$('main').style.removeProperty('--chat-drag');save();thawGgbView();syncDividers();},freezeGgbView);
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
 let replying=false,chatCollapsed=false,lastChatToggle=0;
@@ -347,7 +349,7 @@ function openStudyStatsPanel(){preparePlanStats();showStagePanel('plan');}
 window.addEventListener('desk-plan-stats',event=>{studyStatsModule.load().then(module=>module.showStudyStats(/** @type {CustomEvent} */ (event).detail.host)).catch(error=>toast(error.message));});
 Object.assign(menuHandlers,studyToolHandlers({search:()=>openPalette(),reviewToday:()=>openReviewToday(),notes:()=>openPdfNotes(),stats:()=>openStudyStatsPanel(),tutorPdf:()=>openTutorPdf()}));
 /* Conferir tem duas redações no mesmo botão: a inteira e a curta. A caixa
-   estreita (container query de `#composer-box`) troca uma pela outra; a oculta
+   estreita (`data-upto` de `#composer-box`) troca uma pela outra; a oculta
    sai do nome acessível, então o leitor de tela ouve só a que está à vista. */
 updateCheckButton();
 initConferir();initConferirGlobal();

@@ -439,6 +439,28 @@ export function paintTabs() {
 /* ---------- abas que não cabem ---------- */
 
 /** Mede a tira e manda para o menu "mais abas" as que não cabem nem encolhidas. */
+/* A última conta: larguras dos nomes, espaço e o que ficou de fora. */
+/** @type {{boxes: HTMLElement[], sizes: Array<{width: number, keep: boolean, min: number}>, room: number, cost: number, gap: number, hidden: string} | null} */
+let fitted = null;
+const seenWidth = new Map();
+
+/* Ao arrastar o divisor só muda o espaço da barra, e não os nomes. Medir de novo
+   mostra e esconde cada guia e refaz o layout da janela a cada quadro: basta
+   refazer a conta, e mexer na barra quando a resposta muda. */
+/** @param {ResizeObserverEntry[]} entries */
+function refitTabs(entries) {
+  let room = fitted?.room ?? 0;
+  for (const {target, contentRect: {width}} of entries) {
+    const grown = width - (seenWidth.get(target) ?? NaN);
+    seenWidth.set(target, width);
+    room += target === $('#tabs') ? grown : -grown;
+  }
+  const boxes = [...$('#tabs-list').children];
+  const same = fitted && Number.isFinite(room) && boxes.length === fitted.boxes.length && boxes.every((box, index) => box === fitted?.boxes[index]);
+  if (!fitted || !same || overflowTabs(fitted.sizes, room, fitted.cost, fitted.gap).join() !== fitted.hidden || fitted.hidden) return fitTabs();
+  fitted.room = room;
+}
+
 function fitTabs() {
   const list = $('#tabs-list'), more = $('#tabs-more');
   if (!list || !more || !list.getClientRects().length) return;
@@ -453,7 +475,9 @@ function fitTabs() {
     const width = Math.ceil(box.getBoundingClientRect().width);
     return {width, keep: box.matches('.on,.shown'), min: box.matches('.on.tab-tool') ? width : TAB_MIN};
   });
-  const hidden = overflowTabs(sizes, list.clientWidth + cost, cost, gap);
+  const room = list.clientWidth + cost;
+  const hidden = overflowTabs(sizes, room, cost, gap);
+  fitted = {boxes, sizes, room, cost, gap, hidden: hidden.join()};
   list.classList.remove('measuring');
   boxes.forEach((box, index) => { box.style.minWidth = `${Math.min(sizes[index].width, sizes[index].min)}px`; });
   for (const index of hidden) boxes[index].hidden = true;
@@ -709,7 +733,7 @@ export function connectTabs(actions) {
   });
   if (typeof ResizeObserver === 'function') {
     /* A folha muda de largura, ou a barra das matérias entra nela: refaz a conta. */
-    const resized = new ResizeObserver(fitTabs);
+    const resized = new ResizeObserver(refitTabs);
     for (const box of [$('#tabs'), $('#tabs-nav')]) if (box) resized.observe(box);
   }
   /* A letra do app chega depois da primeira pintura e muda a largura dos nomes. */

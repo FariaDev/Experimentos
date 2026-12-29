@@ -209,7 +209,7 @@ test('darwin e linux: regra exata sem desligar content-visibility:auto globalmen
     msgs.aplicarCorrecoesMensagensRolagem(env.doc, plataforma);
     assert.equal(env.estilos.length, 1, `${plataforma}: style idempotente`);
     assert.equal(env.observadores.length, 1, `${plataforma}: observer idempotente`);
-    assert.equal(env.ouvintes.filter((o) => o.ativo).length, 2, `${plataforma}: scroll+resize idempotentes`);
+    assert.equal(env.ouvintes.filter((o) => o.ativo).length, 3, `${plataforma}: scroll+resize+arrasto idempotentes`);
     env.doc.__shimMensagensRolagemCiclo.desconectar();
   }
 });
@@ -270,8 +270,8 @@ test('reavaliação em scroll/resize/mutação e limpeza completa no desconectar
   assert.equal(env.observadores.length, 1);
   assert.equal(env.observadores[0].alvo, env.lista, 'MutationObserver observa #messages');
   assert.deepEqual(env.observadores[0].opcoes, {childList: true}, 'observa childList sem loop em class');
-  // Listeners: scroll em #messages, scroll em #chat, resize em window.
-  assert.equal(env.ouvintes.filter((o) => o.ativo).length, 3);
+  // Listeners: scroll em #messages, scroll em #chat, resize e arrasto do divisor em window.
+  assert.equal(env.ouvintes.filter((o) => o.ativo).length, 4);
 
   // Simula rolagem: m1 vai muito além de 150% + histerese (-1600), m2 entra no viewport (200).
   m1.rect = {left: 0, top: -1600, width: 390, height: 160};

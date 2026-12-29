@@ -404,6 +404,11 @@
    "chat/photo-in-view.mjs",
    "hand-drawn.mjs",
    "icon-motion.css"
+  ],
+  "Desempenho no WebKitGTK": [
+   "pdf/page-canvas.mjs",
+   "pointer-drag.mjs",
+   "width-steps.mjs"
   ]
  }
 }

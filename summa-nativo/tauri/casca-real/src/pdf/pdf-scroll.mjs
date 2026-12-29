@@ -31,6 +31,26 @@ export function nearestPageIndex(pages, center) {
 }
 
 /**
+ * Primeira e última página (0-based) que tocam a faixa `top`–`bottom`, por busca
+ * binária: a rolagem pergunta isso a cada quadro.
+ * @param {Array<{offsetTop: number, offsetHeight: number}>} pages @param {number} top @param {number} bottom
+ * @returns {[number, number]} `[0, -1]` sem nenhuma
+ * @example pagesInBand([{offsetTop: 0, offsetHeight: 100}, {offsetTop: 108, offsetHeight: 100}], 120, 300) // [1, 1]
+ */
+export function pagesInBand(pages, top, bottom) {
+  let low = 0;
+  let high = pages.length;
+  while (low < high) {
+    const half = (low + high) >> 1;
+    if (pages[half].offsetTop + pages[half].offsetHeight < top) low = half + 1;
+    else high = half;
+  }
+  let last = low - 1;
+  while (last + 1 < pages.length && pages[last + 1].offsetTop <= bottom) last++;
+  return last < low ? [0, -1] : [low, last];
+}
+
+/**
  * `offsetTop` de cada página a partir das alturas aplicadas e do vão entre
  * elas: a âncora de rolagem do preenchimento progressivo (#835) sai daqui,
  * sem reler o layout a cada lote medido.

@@ -39,12 +39,29 @@ function lift(pop) {
   Object.assign(pop.style, {position: 'fixed', right: 'auto', top: 'auto', left: `${at.left}px`, bottom: `${at.bottom}px`, width: `${at.width}px`, maxHeight: `${at.maxHeight}px`, overflowY: 'auto'});
 }
 
+/**
+ * O que os outros precisam saber dos menus: a coluna sobe quando um deles sobe, e o
+ * aviso sai de cima quando há um aberto. São atributos, e não `:has()`, porque o
+ * WebKit refaz a busca do `:has()` por todos os descendentes a cada mudança.
+ * @param {HTMLElement[]} pops
+ */
+function tell(pops) {
+  document.querySelector('#sidebar')?.toggleAttribute('data-lifted-pop', pops.some((pop) => pop.dataset.lifted));
+  document.querySelector('#toast')?.toggleAttribute('data-box-pop', pops.some((pop) => !pop.hidden && !pop.classList.contains('collapsed')));
+}
+
 /** Liga uma vez, no boot. @returns {void} @example initPopSpace() */
 export function initPopSpace() {
   const pops = /** @type {HTMLElement[]} */ (POPS.map((id) => document.querySelector(id)).filter(Boolean));
   const seen = new MutationObserver((changes) => {
     for (const pop of new Set(changes.map((change) => /** @type {HTMLElement} */ (change.target)))) lift(pop);
+    tell(pops);
   });
   for (const pop of pops) seen.observe(pop, {attributes: true, attributeFilter: ['hidden', 'class']});
-  window.addEventListener('resize', () => pops.filter((pop) => pop.dataset.lifted || pop.getClientRects().length).forEach(lift));
+  window.addEventListener('resize', () => {
+    const open = pops.filter((pop) => pop.dataset.lifted || pop.getClientRects().length);
+    open.forEach(lift);
+    if (open.length) tell(pops);
+  });
+  tell(pops);
 }

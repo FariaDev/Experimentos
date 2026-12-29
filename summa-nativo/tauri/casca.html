@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NR4r8nY4nPwJE1G9ZIG30ZQ6S04SoPwuJGT4gTSHQcE=' 'wasm-unsafe-eval' 'sha256-NR4r8nY4nPwJE1G9ZIG30ZQ6S04SoPwuJGT4gTSHQcE=' 'sha256-NR4r8nY4nPwJE1G9ZIG30ZQ6S04SoPwuJGT4gTSHQcE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M3IJN3vqII0JlGc5P7SLh1IBtB74KqlIB4Z/wJrkyTE=' 'wasm-unsafe-eval' 'sha256-M3IJN3vqII0JlGc5P7SLh1IBtB74KqlIB4Z/wJrkyTE=' 'sha256-M3IJN3vqII0JlGc5P7SLh1IBtB74KqlIB4Z/wJrkyTE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3044,7 +3044,13 @@ function instalarCorteGitBackup(documento) {
   const podar = () => podarControlesGitBackup(corpo);
   podar();
   if (typeof MutationObserver !== 'undefined' && typeof corpo.querySelectorAll === 'function') {
-    new MutationObserver(podar).observe(corpo, {childList: true, subtree: true});
+    /* Os controles só existem dentro do painel do Backup. Sem ele, não há o que
+       procurar: varrer a janela aqui custava caro a cada página que o PDF desenha. */
+    const vigiar = () => {
+      const painel = typeof documento.getElementById === 'function' ? documento.getElementById('mesa-backup-panel') : corpo;
+      if (painel) podarControlesGitBackup(painel);
+    };
+    new MutationObserver(vigiar).observe(corpo, {childList: true, subtree: true});
   }
   return true;
 }
@@ -36252,10 +36258,18 @@ function instalarCicloMaterializacaoMensagens(documento) {
     try { return materializarMensagensProximas(documento, janela); } catch { return {adicionadas: 0, removidas: 0}; }
   };
   let agendado = false;
+  /* Com o divisor andando, cada quadro muda a altura das mensagens e rola a
+     conversa. Trocar as mensagens montadas nessa hora refaz o layout delas
+     várias vezes; o que está na tela já aparece sozinho, e a conta sai ao soltar. */
+  let arrastando = false;
+  const aoArrastar = (/** @type {any} */ evento) => {
+    arrastando = Boolean(evento?.detail?.active);
+    if (!arrastando) aoMudar();
+  };
   /** @type {number|null} */
   let quadro = null;
   const agendar = () => {
-    if (agendado) return;
+    if (agendado || arrastando) return;
     agendado = true;
     const rodar = () => { agendado = false; quadro = null; executar(); };
     if (typeof janela.requestAnimationFrame === 'function') quadro = janela.requestAnimationFrame(rodar);
@@ -36294,14 +36308,20 @@ function instalarCicloMaterializacaoMensagens(documento) {
   if (chat && chat !== lista && typeof chat.addEventListener === 'function') {
     chat.addEventListener('scroll', aoRolar, {passive: true});
   }
-  if (typeof janela.addEventListener === 'function') janela.addEventListener('resize', aoMudar);
+  if (typeof janela.addEventListener === 'function') {
+    janela.addEventListener('resize', aoMudar);
+    janela.addEventListener('desk-drag', aoArrastar);
+  }
   const desconectar = () => {
     if (observador) observador.disconnect();
     lista.removeEventListener('scroll', aoRolar);
     if (chat && chat !== lista && typeof chat.removeEventListener === 'function') {
       chat.removeEventListener('scroll', aoRolar);
     }
-    if (typeof janela.removeEventListener === 'function') janela.removeEventListener('resize', aoMudar);
+    if (typeof janela.removeEventListener === 'function') {
+      janela.removeEventListener('resize', aoMudar);
+      janela.removeEventListener('desk-drag', aoArrastar);
+    }
     if (quadro !== null && typeof janela.cancelAnimationFrame === 'function') janela.cancelAnimationFrame(quadro);
     if (espera !== null) janela.clearTimeout(espera);
     espera = null;
