@@ -12,7 +12,7 @@ do {
     if ($win) {
       $nodes = $win.FindAll($scope,[Windows.Automation.Condition]::TrueCondition)
       $curso = $nodes | Where-Object { $_.Current.Name -like "*$Marcador*" } | Select-Object -First 1
-      $botao = $nodes | Where-Object { $_.Current.Name -match '^(Pasta|Folder)$' -and
+      $botao = $nodes | Where-Object { $_.Current.Name -match '^(Abrir pasta|Open folder)$' -and
         $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
       if ($curso -and $botao) {
         "Clique: $($botao.Current.Name)"
@@ -23,7 +23,7 @@ do {
   } catch [Windows.Automation.ElementNotAvailableException] {}
   Start-Sleep -Milliseconds 250
 } while ((Get-Date) -lt $limite)
-if (-not ($curso -and $botao)) { throw 'Botao Pasta/Folder nao encontrado na materia sintetica' }
+if (-not ($curso -and $botao)) { throw 'Botao Abrir pasta nao encontrado na materia sintetica' }
 
 $shell = New-Object -ComObject Shell.Application
 for ($i=0; $i -lt 40; $i++) {
