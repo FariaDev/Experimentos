@@ -19,6 +19,8 @@ import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 export const CHAVE_GGB_ANTIGA = 'curso-b1';
 /** Prazo de carga do applet (`OPEN_DEADLINE_MS` do host Electron). */
 export const GGB_PRAZO_CARGA_MS = 25000;
+/** Tempo com a aba do GeoGebra escondida antes de fechar o iframe e liberar memória. */
+export const GGB_PRAZO_OCIOSO_MS = 60000;
 
 /**
  * @typedef {{offline: boolean, comando: string | null}} ConfigGgb
@@ -63,7 +65,9 @@ function retanguloNormalizado(rect) {
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
  *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
- *   aoLinkDoAplet?: (url: string) => void, agora?: () => number}} deps
+ *   aoLinkDoAplet?: (url: string) => void, agora?: () => number,
+ *   prazoOciosoMs?: number, emTrocaDeMateria?: () => boolean,
+ *   naSessaoLivre?: () => boolean}} deps
  *   `aoLinkDoAplet` é o clique de link externo do applet (R7/#81): a página
  *   pede pela ponte e o boot confirma no diálogo da Mesa antes de abrir.
  */
@@ -71,20 +75,34 @@ export function criarMetodosGgbQuadro(deps) {
   const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const agora = typeof deps.agora === 'function' ? deps.agora : () => Date.now();
+  const prazoOciosoMs = Number.isFinite(Number(deps.prazoOciosoMs)) && Number(deps.prazoOciosoMs) > 0
+    ? Number(deps.prazoOciosoMs) : GGB_PRAZO_OCIOSO_MS;
+  const emTrocaDeMateria = typeof deps.emTrocaDeMateria === 'function' ? deps.emTrocaDeMateria : () => false;
+  const naSessaoLivre = typeof deps.naSessaoLivre === 'function' ? deps.naSessaoLivre : () => false;
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
   let ponte = null;
+  /** @type {((evento: MessageEvent) => void) | null} */
+  let ouvinteMensagem = null;
   let pronto = false;
   let ativo = false;
+  let fechadoPorOciosidade = false;
+  let fechandoOcioso = false;
+  let geracaoOcioso = 0;
+  let pedidosTutorAtivos = 0;
   let comandoDeProvaFeito = false;
   /** @type {number[] | null} */
   let ultimoRetangulo = null;
+  /** @type {number[] | null} */
+  let ultimoRetanguloConhecido = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let prazoCarga = null;
   /** @type {ReturnType<typeof setInterval> | null} */
   let sondaPronto = null;
-  /** @type {Array<() => void>} */
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let timerOcioso = null;
+  /** @type {Array<{resolve: () => void, reject: (erro: Error) => void}>} */
   let esperasDePronto = [];
   /* Recusas de rede logadas neste documento do applet (GGB-05): o host fiel
      loga só as 5 primeiras (`if (blocked++ < 5)` no geogebra-host.cjs) e o
@@ -96,9 +114,92 @@ export function criarMetodosGgbQuadro(deps) {
   let filaDoTutor = Promise.resolve();
   /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
   function umPorVez(trabalho) {
+    pedidosTutorAtivos += 1;
+    cancelarFechamentoOcioso();
     const vez = filaDoTutor.then(trabalho);
     filaDoTutor = vez.catch(() => {});
-    return vez;
+    return vez.finally(() => {
+      pedidosTutorAtivos = Math.max(0, pedidosTutorAtivos - 1);
+      if (pedidosTutorAtivos === 0 && !ativo && quadroEl && !timerOcioso) agendarFechamentoOcioso();
+    });
+  }
+
+  function cancelarFechamentoOcioso() {
+    geracaoOcioso += 1;
+    if (timerOcioso) { clearTimeout(timerOcioso); timerOcioso = null; }
+  }
+
+  function podeFecharOcioso() {
+    if (!quadroEl || !ponte || !pronto) return false;
+    if (ativo) return false;
+    if (pedidosTutorAtivos > 0) return false;
+    if (capturas.suspenso()) return false;
+    if (restauro.pendente()) return false;
+    if (emTrocaDeMateria() || naSessaoLivre()) return false;
+    return true;
+  }
+
+  function fecharQuadro() {
+    if (timerOcioso) { clearTimeout(timerOcioso); timerOcioso = null; }
+    if (prazoCarga) { clearTimeout(prazoCarga); prazoCarga = null; }
+    if (sondaPronto) { clearInterval(sondaPronto); sondaPronto = null; }
+    if (ouvinteMensagem && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('message', ouvinteMensagem);
+    }
+    ouvinteMensagem = null;
+    const ponteAntiga = ponte;
+    ponte = null;
+    const erroFechado = new Error('quadro do GeoGebra fechado por ociosidade');
+    ponteAntiga?.rejeitarTodas(erroFechado);
+    const esperas = esperasDePronto;
+    esperasDePronto = [];
+    for (const espera of esperas) espera.reject(erroFechado);
+    const el = quadroEl;
+    quadroEl = null;
+    if (el) {
+      el.removeEventListener?.('load', aoCarregarDocumento);
+      try { el.src = 'about:blank'; } catch {}
+      if (typeof el.remove === 'function') el.remove();
+      else el.parentNode?.removeChild?.(el);
+    }
+    pronto = false;
+    comandoDeProvaFeito = false;
+    ultimoRetangulo = null;
+    redeRecusadasNoDocumento = 0;
+    fechadoPorOciosidade = true;
+    restauro.reiniciarParaReabertura();
+    registrarReal('ggbOcioso', 'iframe fechado após ociosidade com desenho salvo');
+  }
+
+  /** @param {number} geracaoEsperada @returns {Promise<boolean>} */
+  async function tentarFecharOcioso(geracaoEsperada) {
+    timerOcioso = null;
+    if (fechandoOcioso) return false;
+    if (geracaoEsperada !== geracaoOcioso || !podeFecharOcioso()) return false;
+    const epocaAntes = restauro.epocaAtual();
+    fechandoOcioso = true;
+    try {
+      const resultado = await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
+      if (!resultado || resultado.saved !== true || !(Number(resultado.size) > 0)) {
+        registrarReal('ggbOcioso', `fechamento cancelado: snapshot não salvo (${resultado?.reason || 'vazio'})`);
+        return false;
+      }
+      if (geracaoEsperada !== geracaoOcioso || !podeFecharOcioso() || restauro.epocaAtual() !== epocaAntes) {
+        registrarReal('ggbOcioso', 'fechamento cancelado: quadro voltou a ficar ativo ou mudou');
+        return false;
+      }
+      fecharQuadro();
+      return true;
+    } finally {
+      fechandoOcioso = false;
+    }
+  }
+
+  function agendarFechamentoOcioso() {
+    if (ativo || !quadroEl || timerOcioso || fechandoOcioso) return;
+    const geracao = ++geracaoOcioso;
+    timerOcioso = setTimeout(() => { void tentarFecharOcioso(geracao); }, prazoOciosoMs);
+    /** @type {any} */ (timerOcioso)?.unref?.();
   }
 
   /** @returns {string} a URL do documento do applet no modo corrente */
@@ -212,9 +313,12 @@ export function criarMetodosGgbQuadro(deps) {
     registrarReal('ggbPronto', `applet pronto (época ${restauro.epocaAtual()}, modo ${configGgb().offline ? 'offline mesa-ggb://' : 'web'})`);
     disparar('onGgbReady', {ok: true});
     const restauroEmCurso = restauro.restaurarConstrucao();
-    for (const resolver of esperasDePronto) resolver();
+    const esperas = esperasDePronto;
     esperasDePronto = [];
-    void restauroEmCurso.then(() => executarComandoDeProva());
+    for (const espera of esperas) espera.resolve();
+    void restauroEmCurso.then(() => executarComandoDeProva()).finally(() => {
+      if (!ativo && quadroEl && !timerOcioso && pedidosTutorAtivos === 0) agendarFechamentoOcioso();
+    });
   }
 
   /** O documento (re)carregou: época nova, comandos pendentes caem, o prazo de carga recomeça. */
@@ -252,6 +356,7 @@ export function criarMetodosGgbQuadro(deps) {
   function garantirQuadro() {
     if (quadroEl) return quadroEl;
     if (typeof document === 'undefined') return null;
+    fechadoPorOciosidade = false;
     quadroEl = document.createElement('iframe');
     quadroEl.id = 'casca-ggb-quadro';
     quadroEl.title = 'GeoGebra';
@@ -262,6 +367,7 @@ export function criarMetodosGgbQuadro(deps) {
        a ponte estrita para de aceitar mensagens até o isolamento definitivo. */
     quadroEl.sandbox = 'allow-scripts allow-same-origin';
     quadroEl.style.cssText = 'position:fixed;z-index:4;border:0;background:#fff;visibility:hidden';
+    if (ultimoRetanguloConhecido) aplicarRetangulo(ultimoRetanguloConhecido);
     ponte = criarPonteQuadro({
       // Origem-alvo explícita: a do src do próprio iframe na plataforma real
       // (`mesa-ggb://app` ou `http(s)://mesa-ggb.app`), nunca '*'.
@@ -285,12 +391,16 @@ export function criarMetodosGgbQuadro(deps) {
       },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('message', (evento) => {
-        if (quadroEl && evento.source !== quadroEl.contentWindow) return;
+      if (ouvinteMensagem && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('message', ouvinteMensagem);
+      }
+      ouvinteMensagem = (evento) => {
+        if (!quadroEl || evento.source !== quadroEl.contentWindow) return;
         const esperada = origemDeUrlTexto(quadroEl?.src || '') || origemMesaGgb();
         if (!origemPostMessageAceita(evento.origin, esperada)) return;
         ponte?.receber(evento.data);
-      });
+      };
+      window.addEventListener('message', ouvinteMensagem);
     }
     quadroEl.addEventListener('load', aoCarregarDocumento);
     (document.body || document.documentElement).appendChild(quadroEl);
@@ -306,11 +416,15 @@ export function criarMetodosGgbQuadro(deps) {
    * @returns {Promise<void>}
    */
   async function esperarPronto() {
+    cancelarFechamentoOcioso();
     if (!pronto) garantirQuadro();
     if (!pronto) {
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
-        esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
+        esperasDePronto.push({
+          resolve: () => { clearTimeout(timer); resolve(undefined); },
+          reject: (erro) => { clearTimeout(timer); reject(erro); },
+        });
       });
     }
     await restauro.restaurarConstrucao();
@@ -342,19 +456,28 @@ export function criarMetodosGgbQuadro(deps) {
       const coberto = pedido?.covered === true;
       const rect = retanguloNormalizado(pedido?.rect);
       registrarReal('ggbShow', `visible=${visivel} covered=${coberto} rect=${rect ? rect.join(',') : '-'}`);
+      const estavaAtivo = ativo;
       ativo = visivel;
       if (!visivel) {
         if (quadroEl) quadroEl.style.visibility = 'hidden';
         ultimoRetangulo = null;
+        agendarFechamentoOcioso();
         return;
       }
+      cancelarFechamentoOcioso();
       const elemento = garantirQuadro();
       if (!elemento) return;
-      if (pronto) await restauro.restaurarConstrucao();
+      if (pronto) {
+        await restauro.restaurarConstrucao();
+        if (!estavaAtivo) disparar('onGgbReady', {ok: true});
+      }
       const mudouTamanho = !!rect && !!ultimoRetangulo
         && (rect[2] !== ultimoRetangulo[2] || rect[3] !== ultimoRetangulo[3]);
       if (mudouTamanho && pronto) await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
-      if (rect) aplicarRetangulo(rect);
+      if (rect) {
+        aplicarRetangulo(rect);
+        ultimoRetanguloConhecido = [...rect];
+      }
       ultimoRetangulo = rect ? [...rect] : ultimoRetangulo;
       elemento.style.visibility = coberto ? 'hidden' : 'visible';
     },
@@ -363,7 +486,10 @@ export function criarMetodosGgbQuadro(deps) {
     ggbSnapshot: async () => capturas.capturarSnapshot(),
 
     /** O portão do restauro de backup (`withoutSnapshots` fiel, `geogebra-host.cjs:253-259`). */
-    withoutSnapshots: capturas.withoutSnapshots,
+    withoutSnapshots: (restaurar) => {
+      cancelarFechamentoOcioso();
+      return capturas.withoutSnapshots(restaurar);
+    },
 
     /** Estado do quadro guardado (o botão "Voltar" do renderer). */
     ggbBoard: async () => {
@@ -423,6 +549,7 @@ export function criarMetodosGgbQuadro(deps) {
 
     /** Recarrega o documento do applet (o "Recarregar" do estado de falha). */
     ggbRetry: async () => {
+      cancelarFechamentoOcioso();
       const elemento = garantirQuadro();
       if (!elemento) return {ok: false};
       registrarReal('ggbRetry', `recarregando ${urlDoQuadro()}`);
@@ -451,30 +578,38 @@ export function criarMetodosGgbQuadro(deps) {
      * caminho anterior.
      */
     ggbShot: async () => {
+      if (!quadroEl && fechadoPorOciosidade) {
+        await esperarPronto();
+      }
       if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
       if (!pronto) throw new Error(notaDoQuadro('ggb.err.loading'));
-      if (capturarVista) {
-        const ret = quadroEl.getBoundingClientRect();
-        if (ret.width > 0 && ret.height > 0) {
-          try {
-            const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight, viewportWidth: window.innerWidth});
-            if (typeof dataUrl === 'string' && dataUrl) {
-              registrarReal('ggbShot-vista',
-                `vista inteira de ${Math.round(dataUrl.length / 1024)} KB rect=${Math.round(ret.width)}x${Math.round(ret.height)}`);
-              return {dataUrl};
+      cancelarFechamentoOcioso();
+      try {
+        if (capturarVista) {
+          const ret = quadroEl.getBoundingClientRect();
+          if (ret.width > 0 && ret.height > 0) {
+            try {
+              const dataUrl = await capturarVista({x: ret.x, y: ret.y, width: ret.width, height: ret.height, viewportHeight: window.innerHeight, viewportWidth: window.innerWidth});
+              if (typeof dataUrl === 'string' && dataUrl) {
+                registrarReal('ggbShot-vista',
+                  `vista inteira de ${Math.round(dataUrl.length / 1024)} KB rect=${Math.round(ret.width)}x${Math.round(ret.height)}`);
+                return {dataUrl};
+              }
+              registrarReal('ggbShot-vista-falhou', 'resposta vazia da captura da vista; usando o canvas');
+            } catch (erro) {
+              registrarReal('ggbShot-vista-falhou',
+                `${String(erro).slice(0, 160)}; usando o canvas`);
             }
-            registrarReal('ggbShot-vista-falhou', 'resposta vazia da captura da vista; usando o canvas');
-          } catch (erro) {
-            registrarReal('ggbShot-vista-falhou',
-              `${String(erro).slice(0, 160)}; usando o canvas`);
           }
         }
+        const resposta = await ponte.chamar('captura', {}, 10000);
+        const dataUrl = resposta?.dataUrl;
+        if (typeof dataUrl !== 'string' || !dataUrl) throw new Error(notaDoQuadro('ggb.err.shotEmpty'));
+        registrarReal('ggbShot', `captura de ${Math.round(dataUrl.length / 1024)} KB`);
+        return {dataUrl};
+      } finally {
+        if (!ativo && quadroEl && !timerOcioso && pedidosTutorAtivos === 0) agendarFechamentoOcioso();
       }
-      const resposta = await ponte.chamar('captura', {}, 10000);
-      const dataUrl = resposta?.dataUrl;
-      if (typeof dataUrl !== 'string' || !dataUrl) throw new Error(notaDoQuadro('ggb.err.shotEmpty'));
-      registrarReal('ggbShot', `captura de ${Math.round(dataUrl.length / 1024)} KB`);
-      return {dataUrl};
     },
 
     /** O quadro guardado (a etapa do tutor usa `antesDeUsar`/`depoisDeExecutar`). */
@@ -488,6 +623,7 @@ export function criarMetodosGgbQuadro(deps) {
      * quadro guardado caem junto (`liveSnapshot=null`, `board.reset()`).
      */
     resetRestored() {
+      cancelarFechamentoOcioso();
       capturas.limparSnapshotVivo();
       quadroGuardado.resetar();
       const epoca = restauro.reiniciarEpoca();

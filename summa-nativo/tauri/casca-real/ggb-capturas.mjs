@@ -114,5 +114,10 @@ export function criarCapturasGgb(deps) {
     snapshotVivo = null;
   }
 
-  return {capturarSnapshot, snapshotParaRestaurar, withoutSnapshots, guardarAoQuaseSaindo, limparSnapshotVivo};
+  /** Diz se `withoutSnapshots` está ativo (restauro de backup em curso). */
+  function suspenso() {
+    return snapshotsSuspensos;
+  }
+
+  return {capturarSnapshot, snapshotParaRestaurar, withoutSnapshots, guardarAoQuaseSaindo, limparSnapshotVivo, suspenso};
 }

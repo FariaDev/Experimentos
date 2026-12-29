@@ -1836,6 +1836,8 @@ async function metaTutor(modelos) {
   };
 }
 
+let trocandoMateriaGgb = 0;
+
 /* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
@@ -1851,6 +1853,8 @@ const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
   agora: () => relogioProvaMs ?? Date.now(),
+  emTrocaDeMateria: () => trocandoMateriaGgb > 0,
+  naSessaoLivre: () => cursoAtualB7().id === ID_LIVRE,
   /* Uma lista por matéria e, na Livre, por sessão (`boot-host.mts:220`). */
   chaveGuardadas: () => {
     const {id} = cursoAtualB7();
@@ -3043,6 +3047,15 @@ async function aplicarCursoDeMateriaFiel(id) {
  * @param {any} idBruto
  */
 async function trocarCursoLivre(idBruto, opcoes = {}) {
+  trocandoMateriaGgb += 1;
+  try {
+    return await trocarCursoLivreInterno(idBruto, opcoes);
+  } finally {
+    trocandoMateriaGgb = Math.max(0, trocandoMateriaGgb - 1);
+  }
+}
+
+async function trocarCursoLivreInterno(idBruto, opcoes = {}) {
   const id = typeof idBruto === 'string' ? idBruto : '';
   const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
   const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
