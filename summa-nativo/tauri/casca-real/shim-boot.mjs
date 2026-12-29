@@ -5748,10 +5748,7 @@ const deskReal = {
     blocoDeMencoes: (/** @type {unknown} */ mencoes) => nucleosB7().ajudantes.blocoDeMencoes(mencoes, idiomaTutorAtual()),
     registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
-    capasDeSessao: (descritor) => {
-      const cartao = obterCartaoB7();
-      return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];
-    },
+    capasDeSessao: cartoesDaConversaTutor,
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',

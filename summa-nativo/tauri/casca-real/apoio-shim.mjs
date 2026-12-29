@@ -1758,7 +1758,7 @@ export function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
-        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
+        messages: [], cards: await cartoesDaSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
