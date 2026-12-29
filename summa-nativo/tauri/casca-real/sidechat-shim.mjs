@@ -113,6 +113,32 @@ export function statusRecuperadoLateral(status) {
  * @param {string} idioma 'pt-BR' ou 'en'
  * @returns {string} o texto que a tela mostra
  */
+/**
+ * O servidor não guarda os cadernos de cada fala: ao trocar o histórico pelo
+ * dele, os cartões passam para a mesma fala, casada pelo texto do fim ao começo.
+ * @param {any[]} atuais @param {any[]} lista @param {string} idioma @returns {any[]}
+ */
+export function manterCadernos(atuais, lista, idioma) {
+  const fala = (/** @type {any} */ m) => textoVisivelLateral((Array.isArray(m.content) ? m.content : [])
+    .map((/** @type {any} */ parte) => (parte?.type === 'text' ? String(parte.text ?? '') : '')).join(''), idioma).trim();
+  const donas = atuais.filter((m) => m?.role === 'user');
+  return lista.reduceRight((saida, m) => {
+    let nova = m;
+    if (m?.role === 'user') {
+      const texto = fala(m);
+      let onde = donas.length - 1;
+      while (onde >= 0 && fala(donas[onde]) !== texto) onde -= 1;
+      if (onde >= 0) {
+        const {notebooks} = donas[onde];
+        donas.length = onde;
+        if (Array.isArray(notebooks) && notebooks.length && !m.notebooks) nova = {...m, notebooks};
+      }
+    }
+    saida.unshift(nova);
+    return saida;
+  }, /** @type {any[]} */ ([]));
+}
+
 export function textoVisivelLateral(text, idioma) {
   if (typeof text !== 'string') return '';
   const t = (/** @type {string} */ chave) => TEXTOS_TUTOR[idioma === 'en' ? 'en' : 'pt-BR'][chave] || chave;
@@ -775,7 +801,7 @@ export function criarLateral(deps) {
     if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
     /* Com a resposta em curso, o fim dela a acrescentaria de novo. */
     if (descritor.id === idCorrente && tradutorLateral.ocupado()) return;
-    descritor.messages = lista;
+    descritor.messages = manterCadernos(atuais, lista, idioma());
     await salvarDescritor(descritor);
   }
 

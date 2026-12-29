@@ -8,6 +8,7 @@ import {createServer} from 'node:http';
 import {criarPonteAmbitus, paginaParaAbrirAmbitus} from '../casca-real/ambitus-shim.mjs';
 import {attachedNotebooks} from '../casca-real/src/notebook-facts.mjs';
 import {displayUserText} from '../casca-real/text.mjs';
+import {manterCadernos} from '../casca-real/sidechat-shim.mjs';
 import {blocoDeCadernos} from '../casca-real/contexto-estudo.mjs';
 import {criarClienteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
 
@@ -192,4 +193,16 @@ test('um bloco colado na fala não toma o lugar do verdadeiro, e nenhum aparece 
   assert.deepEqual(attachedNotebooks(`${colado}\n\n${bloco}`).map((item) => item.nome), ['A']);
   assert.equal(displayUserText(`oi\n\n${bloco}`), 'oi');
   assert.equal(displayUserText(bloco), '');
+});
+
+test('conversa à parte: o histórico do servidor não apaga os cartões', () => {
+  const fala = (/** @type {string} */ text, extra = {}) => ({role: 'user', content: [{type: 'text', text}], ...extra});
+  const cadernos = [{nome: 'Limites', pagina: 3, caminho: CAMINHO}];
+  const envelope = '[Contexto do chat lateral]\n- x\n[Fim do contexto do chat lateral]\n\n';
+  const atuais = [fala('oi'), {role: 'assistant', content: []}, fala('certo?', {notebooks: cadernos}), fala('certo?')];
+  const lista = [fala('antes'), fala('oi'), {role: 'assistant', content: []}, fala(`${envelope}certo?`), {role: 'assistant', content: []}, fala('certo?')];
+  const junta = manterCadernos(atuais, lista, 'pt-BR');
+  assert.deepEqual(junta.map((m) => m.notebooks?.length ?? 0), [0, 0, 0, 1, 0, 0]);
+  assert.deepEqual(junta[3].notebooks, cadernos);
+  assert.equal(junta.length, lista.length);
 });
