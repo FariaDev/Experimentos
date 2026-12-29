@@ -374,6 +374,15 @@ pub fn casca_ambitus_pronto(transporte: tauri::State<'_, TransporteAmbitus>) {
     marcar_pronto(&transporte.interno);
 }
 
+/// Abre o Ambitus, sem arquivo: a página vai pela ponte quando ele perguntar.
+/// `false` quando ele não está instalado.
+#[tauri::command]
+pub async fn casca_ambitus_lancar() -> bool {
+    tauri::async_runtime::spawn_blocking(crate::abrir_so::abrir_ambitus)
+        .await
+        .unwrap_or(false)
+}
+
 /// Um pedido HTTP já lido do fluxo, pronto para virar evento.
 struct PedidoHttpAmbitus {
     metodo: String,

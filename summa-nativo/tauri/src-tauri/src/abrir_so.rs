@@ -114,6 +114,32 @@ fn executar(mut comando: std::process::Command) -> Result<(), String> {
     Ok(())
 }
 
+/// Abre o Ambitus pelo registro do sistema (LaunchServices, `.desktop` ou App
+/// Paths). `false` quando o sistema não o conhece.
+pub fn abrir_ambitus() -> bool {
+    #[cfg(windows)]
+    return windows::abrir(OsStr::new("ambitus.exe")).is_ok();
+    #[cfg(not(windows))]
+    comando_ambitus()
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[cfg(not(windows))]
+fn comando_ambitus() -> std::process::Command {
+    let (programa, argumentos): (_, &[&str]) = if cfg!(target_os = "macos") {
+        ("/usr/bin/open", &["-a", "Ambitus"])
+    } else {
+        ("gtk-launch", &["io.github.fariadev.Ambitus"])
+    };
+    let mut comando = std::process::Command::new(programa);
+    comando.args(argumentos);
+    comando
+}
+
 pub fn obsidian_disponivel() -> bool {
     #[cfg(windows)]
     return windows::obsidian_disponivel();

@@ -114,8 +114,9 @@ function medidasDoTrecho(/** @type {any} */ recorte) {
 /**
  * O bloco escondido dos cadernos anexados (a página que o Ambitus manda), com o
  * caminho para o `ler_caderno`; vazio sem caderno. Caderno que a Summa não
- * autorizou, ou trecho torto, recusa o envio inteiro.
- * @param {unknown} cadernos `[{caminho, pagina, nome, recorte?}]`
+ * autorizou, ou trecho torto, recusa o envio inteiro. O `[id …]` no fim da
+ * linha é o da página no Ambitus: a conversa reaberta volta por ele.
+ * @param {unknown} cadernos `[{caminho, pagina, nome, paginaId?, recorte?}]`
  * @param {{idioma: string, permitido: (caminho: string) => boolean, recusa: (chave: string, args: Record<string, string>) => string}} deps
  * @returns {string}
  * @example blocoDeCadernos([{caminho: '/c/L.xopp', pagina: 2, nome: 'L'}], {idioma: 'pt-BR', permitido: () => true, recusa: String})
@@ -134,7 +135,8 @@ export function blocoDeCadernos(cadernos, {idioma, permitido, recusa}) {
       ...trecho, path, page: Number.isInteger(item.pagina) && item.pagina >= 1 ? item.pagina : 1,
       name: (typeof item.nome === 'string' && item.nome.trim() ? item.nome : doArquivo).replace(/\s+/g, ' ').slice(0, 200),
     };
-    return (item.recorte === undefined ? textos.notebook : textos.notebookExcerpt).replace(/\{(\w+)\}/g, (_, chave) => String(valores[chave]));
+    return (item.recorte === undefined ? textos.notebook : textos.notebookExcerpt).replace(/\{(\w+)\}/g, (_, chave) => String(valores[chave]))
+      + (/^[0-9a-f]{16}$/.test(item.paginaId) ? ` [id ${item.paginaId}]` : '');
   });
   return linhas.length ? [textos.notebookHead, ...linhas].join('\n') : '';
 }

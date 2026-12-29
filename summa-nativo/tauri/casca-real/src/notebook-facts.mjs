@@ -1,10 +1,12 @@
 // @ts-check
 
-/* Fatos visíveis do caderno anexado: nome e página, nunca o caminho. É a forma
-   que a bolha mostra e que o descritor do chat lateral guarda; o caminho segue
-   escondido ao motor no bloco de `notebook-note.cjs`. O histórico do tutor relê
-   o bloco do texto já enviado com `attachedNotebooks`, como `chat-pdf.mjs` faz
-   com os PDFs. */
+/* Os fatos do caderno anexado: a bolha mostra o nome e a página; o caminho, o
+   identificador da página e o trecho só servem para voltar a ela no Ambitus e
+   nunca vão ao DOM. O caminho segue escondido ao motor no bloco de
+   `notebook-note.cjs`, e o histórico do tutor relê esse bloco do texto já
+   enviado com `attachedNotebooks`, como `chat-pdf.mjs` faz com os PDFs. */
+
+/** @typedef {{nome: string, pagina: number, caminho?: string, paginaId?: string, recorte?: {x: number, y: number, largura: number, altura: number}}} NotebookFact */
 
 export const MAX_NOTEBOOKS = 4;
 /* As mesmas frases de `sidechatctx.notebookHead` nos dois idiomas; o parser e o
@@ -13,7 +15,11 @@ export const NOTEBOOK_HEADERS = ['Cadernos anexados à mensagem', 'Notebooks att
 const HEADER = new RegExp(`\\[(?:${NOTEBOOK_HEADERS.map(escapeRegExp).join('|')})\\]`);
 /* A linha de trecho (`recorte`, o Ambitus manda só o que a pessoa vê) traz as
    mesmas quatro medidas nos dois idiomas; a linha antiga, sem trecho, segue valendo. */
-const LINE = /^- (?:caderno|notebook) “(.+?)”, (?:pág\.|p\.) (\d+), (?:(?:trecho|excerpt) x=\S+ y=\S+ (?:largura|width)=\S+ (?:altura|height)=\S+ pt, )?(?:arquivo|file) /;
+const LINE = /^- (?:caderno|notebook) “(.+?)”, (?:pág\.|p\.) (\d+), (?:(?:trecho|excerpt) x=(\S+) y=(\S+) (?:largura|width)=(\S+) (?:altura|height)=(\S+) pt, )?(?:arquivo|file) (.*)$/;
+/* Depois do caminho vem a frase para o tutor e, no fim, o identificador da
+   página (`[id …]`); o corte pela frase aguenta um caminho com parênteses. */
+const FILE = /^(.+\.xopp)(?:; (?:a imagem|the attached)| \((?:a imagem|the attached|releia|reread))/i;
+const PAGE_ID = / \[id ([0-9a-f]{16})\]$/;
 const MAX_PAGE = 100000;
 const MAX_NAME = 200;
 
@@ -52,6 +58,24 @@ export function notebookCardKey(item) {
   return excerpt ? `${page}#${excerpt.x},${excerpt.y},${excerpt.largura},${excerpt.altura}` : page;
 }
 
+/**
+ * O identificador fixo da página no Ambitus (16 hex), que segue valendo quando
+ * a página muda de número; '' quando não veio.
+ * @param {unknown} raw
+ * @returns {string}
+ * @example notebookPageId('0123456789abcdef') // '0123456789abcdef'
+ */
+export function notebookPageId(raw) {
+  return typeof raw === 'string' && /^[0-9a-f]{16}$/.test(raw) ? raw : '';
+}
+
+/** O que leva de volta à página, só com o que veio. @param {{caminho?: unknown, paginaId?: unknown, recorte?: unknown}} item */
+function originOf({caminho, paginaId, recorte}) {
+  if (typeof caminho !== 'string' || !caminho) return {};
+  const id = notebookPageId(paginaId), excerpt = notebookRecorte(recorte);
+  return {caminho, ...(id ? {paginaId: id} : {}), ...(excerpt ? {recorte: excerpt} : {})};
+}
+
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -61,11 +85,11 @@ function oneLine(value) {
 }
 
 /**
- * O que a bolha mostra do caderno: nome e página, até o teto da bandeja. O
- * caminho não entra — ele não vai ao DOM, à busca nem ao histórico.
+ * O que a bolha precisa do caderno, até o teto da bandeja: nome e página para
+ * mostrar e, quando veio, de onde ele é.
  * @param {unknown} raw `[{caminho, pagina, nome}]` ou já `[{nome, pagina}]`
- * @returns {Array<{nome: string, pagina: number}>}
- * @example notebookFactsOf([{caminho: '/c/a.xopp', pagina: 2, nome: 'A'}]) // [{nome: 'A', pagina: 2}]
+ * @returns {NotebookFact[]}
+ * @example notebookFactsOf([{caminho: '/c/a.xopp', pagina: 2, nome: 'A'}]) // [{nome: 'A', pagina: 2, caminho: '/c/a.xopp'}]
  */
 export function notebookFactsOf(raw) {
   const out = [];
@@ -75,18 +99,18 @@ export function notebookFactsOf(raw) {
     if (!Number.isFinite(pagina) || pagina < 1) continue;
     const nome = oneLine(/** @type {{nome?: unknown}} */ (item)?.nome).slice(0, MAX_NAME);
     if (!nome) continue;
-    out.push({nome, pagina: Math.min(pagina, MAX_PAGE)});
+    out.push({nome, pagina: Math.min(pagina, MAX_PAGE), ...originOf(/** @type {object} */ (item))});
   }
   return out;
 }
 
 /**
  * Lê o bloco escondido dos cadernos de um texto já enviado (histórico): devolve
- * só `{nome, pagina}` para o chip da bolha. Texto sem o bloco (mensagens
- * antigas) devolve lista vazia.
+ * o nome, a página e de onde ela veio. Texto sem o bloco (mensagens antigas)
+ * devolve lista vazia.
  * @param {unknown} text
- * @returns {Array<{nome: string, pagina: number}>}
- * @example attachedNotebooks('[Cadernos anexados à mensagem]\n- caderno “A”, pág. 2, arquivo /c/a.xopp (releia com ler_caderno)') // [{nome: 'A', pagina: 2}]
+ * @returns {NotebookFact[]}
+ * @example attachedNotebooks('[Cadernos anexados à mensagem]\n- caderno “A”, pág. 2, arquivo /c/a.xopp (releia com ler_caderno)') // [{nome: 'A', pagina: 2, caminho: '/c/a.xopp'}]
  */
 export function attachedNotebooks(text) {
   const source = String(text ?? '');
@@ -99,7 +123,11 @@ export function attachedNotebooks(text) {
       if (out.length) break;
       continue;
     }
-    out.push({nome: hit[1], pagina: Number(hit[2])});
+    const [, nome, pagina, x, y, largura, altura, rest] = hit;
+    out.push({nome, pagina: Number(pagina), ...originOf({
+      caminho: FILE.exec(rest)?.[1], paginaId: PAGE_ID.exec(rest)?.[1],
+      recorte: {x: Number(x), y: Number(y), largura: Number(largura), altura: Number(altura)},
+    })});
     if (out.length >= MAX_NOTEBOOKS) break;
   }
   return out;

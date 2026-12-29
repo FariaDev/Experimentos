@@ -220,6 +220,10 @@ fn normalizar_cadernos(bruto: &Value) -> Vec<Value> {
         if thumb_ok {
             cartao.insert("thumb".into(), json!(thumb_bruto));
         }
+        let pagina_id = texto(item.get("paginaId"));
+        if pagina_id.len() == 16 && pagina_id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            cartao.insert("paginaId".into(), json!(pagina_id));
+        }
         if let Some(r) = recorte {
             cartao.insert("recorte".into(), r);
         }
