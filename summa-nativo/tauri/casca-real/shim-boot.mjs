@@ -2932,7 +2932,10 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+  const dados = await metodosConfig.construirDadosIniciais();
+  const b7Pronto = enriquecerB7(dados);
+  await Promise.all([b7Pronto, popularSessoesDoEstado(dados, b7Pronto)]);
+  return dados;
 }
 
 /** @param {any} dados */
@@ -3001,11 +3004,14 @@ async function aplicarCursoDeMateriaFiel(id) {
   const sessaoResolvida = await sessoes.resumirSessao(salvo.session, id);
   /* Só a sessão viva muda: o `applyCourse` fiel não escreve em
      `courseStates`; a lista da matéria é do próximo `persist()`. */
-  trocarSessaoAtual(await sessoes.publicoDeCaminho(sessaoResolvida));
+  const [publicoSessao, ggbEmCache] = await Promise.all([
+    sessoes.publicoDeCaminho(sessaoResolvida),
+    ggbCache.read(id),
+  ]);
+  trocarSessaoAtual(publicoSessao);
   registrarReal('restauroSessao', sessaoResolvida === salvo.session
     ? `retomada ${sessaoResolvida}`
     : `nova ${sessaoResolvida} (salva=${JSON.stringify(salvo.session || '')})`);
-  const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
   estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
@@ -3050,8 +3056,7 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
-  const dadosPre = await metodosConfig.construirDadosIniciais().catch(() => null);
-  const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
+  const idsConhecidos = new Set(await metodosConfig.idsCursosConhecidos().catch(() => []));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
@@ -6213,17 +6218,25 @@ async function popularSessoesDoEstado(dados, antesDaIdentidade) {
   const curso = String(dados.courseId || cursoAtualB7().id || sessoes.cursoAtualId() || '');
   const atual = (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session)
     || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
-  if (sessaoAtualVar.path === DESCRITOR_TUTOR && atual) {
-    const publico = await sessoes.publicoDeCaminho(atual);
-    if (publico?.id) trocarSessaoAtual(publico);
-  }
-  const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
+  const precisaAdotar = sessaoAtualVar.path === DESCRITOR_TUTOR && Boolean(atual);
+  const [publico, lista, mensagensPre] = await Promise.all([
+    precisaAdotar ? sessoes.publicoDeCaminho(atual) : Promise.resolve(null),
+    sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined}),
+    atual && !chamadoraEhLateral && lerHistoricoGuardado && ehCaminhoDeConversaNativa(atual)
+      ? lerHistoricoGuardado(atual).catch((erro) => { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return null; })
+      : Promise.resolve(null),
+  ]);
+  if (publico?.id) trocarSessaoAtual(publico);
   dados.sessions = lista.map(sessaoPublica);
   dados.session = atual || lista[0]?.path || '';
   /* O `initialData` fiel devolve `pdfDraft` da matéria por `coursePdfDraft()`
      (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
      este curso+sessão (`pdfDrafts` do estado isolado). */
   dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
+  if (atual && dados.session === atual && Array.isArray(mensagensPre)) {
+    dados.messages = mensagensPre;
+    return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+  }
   return comHistoricoGuardado(dados, antesDaIdentidade);
 }
 
@@ -6235,6 +6248,13 @@ async function comHistoricoGuardado(dados, antesDaIdentidade) {
   if (!dados || chamadoraEhLateral || !lerHistoricoGuardado || !ehCaminhoDeConversaNativa(dados.session)) return dados;
   try {
     dados.messages = await lerHistoricoGuardado(dados.session);
+  } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return dados; }
+  return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+}
+
+/** @param {any} dados @param {Promise<any>} [antesDaIdentidade] o que ainda preenche `dados.cards`, que entra na conta */
+async function comIdentidadeDoHistorico(dados, antesDaIdentidade) {
+  try {
     if (antesDaIdentidade) await antesDaIdentidade;
     dados.historyIdentity = await identidadeHistorico(dados);
   } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); }

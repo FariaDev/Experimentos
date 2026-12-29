@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
+  <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0yHfC8LiHdS8CgNc/ZUqjsL7O5nXhyQMsdyEd7uQhfQ=' 'wasm-unsafe-eval' 'sha256-0yHfC8LiHdS8CgNc/ZUqjsL7O5nXhyQMsdyEd7uQhfQ=' 'sha256-0yHfC8LiHdS8CgNc/ZUqjsL7O5nXhyQMsdyEd7uQhfQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo=' 'wasm-unsafe-eval' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo=' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -11705,8 +11705,16 @@ function criarMetodosConfig(deps) {
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
   });
+  const idsCursosConhecidos = async () => {
+    await carregarConfig();
+    if (modo === 'legado') {
+      const base = await deps.dadosLegados(deps.lerEstado()).catch(() => null);
+      return (base?.courses || []).map((/** @type {any} */ c) => c?.id).filter(Boolean);
+    }
+    return cursosVivos.map((/** @type {any} */ c) => c?.id).filter(Boolean);
+  };
   return {
-    metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
+    metodos, construirDadosIniciais, idsCursosConhecidos, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
     /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */
@@ -46792,7 +46800,10 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+  const dados = await metodosConfig.construirDadosIniciais();
+  const b7Pronto = enriquecerB7(dados);
+  await Promise.all([b7Pronto, popularSessoesDoEstado(dados, b7Pronto)]);
+  return dados;
 }
 
 /** @param {any} dados */
@@ -46861,11 +46872,14 @@ async function aplicarCursoDeMateriaFiel(id) {
   const sessaoResolvida = await sessoes.resumirSessao(salvo.session, id);
   /* Só a sessão viva muda: o `applyCourse` fiel não escreve em
      `courseStates`; a lista da matéria é do próximo `persist()`. */
-  trocarSessaoAtual(await sessoes.publicoDeCaminho(sessaoResolvida));
+  const [publicoSessao, ggbEmCache] = await Promise.all([
+    sessoes.publicoDeCaminho(sessaoResolvida),
+    ggbCache.read(id),
+  ]);
+  trocarSessaoAtual(publicoSessao);
   registrarReal('restauroSessao', sessaoResolvida === salvo.session
     ? `retomada ${sessaoResolvida}`
     : `nova ${sessaoResolvida} (salva=${JSON.stringify(salvo.session || '')})`);
-  const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
   estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
@@ -46910,8 +46924,7 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
-  const dadosPre = await metodosConfig.construirDadosIniciais().catch(() => null);
-  const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
+  const idsConhecidos = new Set(await metodosConfig.idsCursosConhecidos().catch(() => []));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
@@ -50073,17 +50086,25 @@ async function popularSessoesDoEstado(dados, antesDaIdentidade) {
   const curso = String(dados.courseId || cursoAtualB7().id || sessoes.cursoAtualId() || '');
   const atual = (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session)
     || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
-  if (sessaoAtualVar.path === DESCRITOR_TUTOR && atual) {
-    const publico = await sessoes.publicoDeCaminho(atual);
-    if (publico?.id) trocarSessaoAtual(publico);
-  }
-  const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
+  const precisaAdotar = sessaoAtualVar.path === DESCRITOR_TUTOR && Boolean(atual);
+  const [publico, lista, mensagensPre] = await Promise.all([
+    precisaAdotar ? sessoes.publicoDeCaminho(atual) : Promise.resolve(null),
+    sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined}),
+    atual && !chamadoraEhLateral && lerHistoricoGuardado && ehCaminhoDeConversaNativa(atual)
+      ? lerHistoricoGuardado(atual).catch((erro) => { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return null; })
+      : Promise.resolve(null),
+  ]);
+  if (publico?.id) trocarSessaoAtual(publico);
   dados.sessions = lista.map(sessaoPublica);
   dados.session = atual || lista[0]?.path || '';
   /* O `initialData` fiel devolve `pdfDraft` da matéria por `coursePdfDraft()`
      (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
      este curso+sessão (`pdfDrafts` do estado isolado). */
   dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
+  if (atual && dados.session === atual && Array.isArray(mensagensPre)) {
+    dados.messages = mensagensPre;
+    return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+  }
   return comHistoricoGuardado(dados, antesDaIdentidade);
 }
 
@@ -50095,6 +50116,13 @@ async function comHistoricoGuardado(dados, antesDaIdentidade) {
   if (!dados || chamadoraEhLateral || !lerHistoricoGuardado || !ehCaminhoDeConversaNativa(dados.session)) return dados;
   try {
     dados.messages = await lerHistoricoGuardado(dados.session);
+  } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return dados; }
+  return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+}
+
+/** @param {any} dados @param {Promise<any>} [antesDaIdentidade] o que ainda preenche `dados.cards`, que entra na conta */
+async function comIdentidadeDoHistorico(dados, antesDaIdentidade) {
+  try {
     if (antesDaIdentidade) await antesDaIdentidade;
     dados.historyIdentity = await identidadeHistorico(dados);
   } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); }

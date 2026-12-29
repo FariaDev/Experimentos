@@ -960,8 +960,16 @@ export function criarMetodosConfig(deps) {
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
   });
+  const idsCursosConhecidos = async () => {
+    await carregarConfig();
+    if (modo === 'legado') {
+      const base = await deps.dadosLegados(deps.lerEstado()).catch(() => null);
+      return (base?.courses || []).map((/** @type {any} */ c) => c?.id).filter(Boolean);
+    }
+    return cursosVivos.map((/** @type {any} */ c) => c?.id).filter(Boolean);
+  };
   return {
-    metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
+    metodos, construirDadosIniciais, idsCursosConhecidos, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
     /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */
