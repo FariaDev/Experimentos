@@ -242,9 +242,9 @@ test('conversa inexistente em openSession/newSession/switchCourse não cancela o
   });
   const voo = casca.desk.connect();
   await comPrazo(chegou.promessa, 2000, 'connect em voo');
-  await assert.rejects(() => casca.desk.openSession(`${DIR}/conversations/opencode-${'d1000000-0000-4000-8000-000000000001'}.json`), /Conversa não encontrada|não existe/i);
+  await assert.rejects(() => casca.desk.openSession(`${DIR}/conversations/opencode-${'d1000000-0000-4000-8000-000000000001'}.json`), /err\.session\.notFound/);
   await assert.rejects(() => casca.desk.newSession({engine: 'claude'}), /new-session: recebido engine/);
-  await assert.rejects(() => casca.desk.switchCourse('materia-inexistente'), /Matéria não encontrada/);
+  await assert.rejects(() => casca.desk.switchCourse('materia-inexistente'), /err\.course\.notFound/);
   await new Promise((r) => setImmediate(r));
   let estadoVoo = 'pendente';
   voo.then(() => { estadoVoo = 'resolvido'; }, () => { estadoVoo = 'rejeitado'; });
@@ -304,7 +304,7 @@ test('alvo Livre inválido não cancela o connect em voo', async () => {
   });
   const voo = casca.desk.connect();
   await comPrazo(chegou.promessa, 2000, 'connect da conversa Livre em voo');
-  await assert.rejects(() => casca.desk.openSession(CAMINHO_F_INVALIDO), /Conversa não encontrada/);
+  await assert.rejects(() => casca.desk.openSession(CAMINHO_F_INVALIDO), /err\.session\.notFound/);
   liberar.resolver();
   const carga = await comPrazo(voo, 2000, 'connect original depois do alvo Livre inválido');
   assert.equal(carga.session, CAMINHO_F1);
@@ -391,13 +391,13 @@ test('alvo inexistente com legada somente leitura aberta falha e mantém a legad
   await comPrazo(casca.desk.openSession(TOKEN_LEGADO_LIVRE), 3000, 'abertura da legada somente leitura');
   await assert.rejects(
     () => comPrazo(casca.desk.openSession(CAMINHO_F_INVALIDO), 3000, 'alvo inexistente'),
-    /Conversa não encontrada/,
+    /err\.session\.notFound/,
   );
   const carga = await comPrazo(casca.desk.connect(), 3000, 'connect mantém a legada');
   assert.equal(carga.session, TOKEN_LEGADO_LIVRE);
   assert.deepEqual(textosDe(carga.messages), ['Dúvida solta']);
   await assert.rejects(
     () => comPrazo(casca.desk.prompt({text: 'não deve enviar na legada'}), 3000, 'prompt recusado na legada'),
-    /somente leitura/i,
+    /legacyReadOnly/,
   );
 });

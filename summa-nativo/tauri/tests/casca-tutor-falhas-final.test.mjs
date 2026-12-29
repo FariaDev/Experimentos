@@ -227,7 +227,7 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
   assert.equal(envio409.retryable, true);
   assert.equal(envio409.uncertain, false);
   assert.deepEqual(parseMessage(envio409.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
-  assert.ok(texto('pt-BR', envio409.error).includes('opencode.action.prompt'));
+  assert.equal(texto('pt-BR', envio409.error), 'O tutor recusou a mensagem. Nada foi enviado; tente de novo.');
   const lidaRecusada = await lateral.metodos.sidechatRead({id: recusado.id});
   assert.equal(lidaRecusada.messages.length, 0, 'recusa provada tira a bolha');
   assert.equal(lidaRecusada.delivery.status, 'refused');
@@ -243,7 +243,7 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
   assert.equal(envio503.retryable, false);
   assert.equal(envio503.uncertain, true);
   assert.deepEqual(parseMessage(envio503.error), {key: 'err.opencode.unconfirmed', args: {action: 'opencode.action.prompt'}});
-  assert.ok(texto('en', envio503.error).includes('opencode.action.prompt'));
+  assert.equal(texto('en', envio503.error), 'Could not confirm the message. It may have reached the tutor; nothing will be resent automatically.');
   const lidaIncerta = await lateral.metodos.sidechatRead({id: incerta.id});
   assert.equal(lidaIncerta.messages.length, 1, 'incerteza mantém a bolha');
   assert.equal(lidaIncerta.delivery.status, 'uncertain');

@@ -104,13 +104,13 @@ test('openXournal: vazio, ausente, config null, invoke falho e formato antigo re
   for (const caso of casos) {
     lida = caso;
     await assert.rejects(() => desk.openXournal(), (/** @type {Error} */ e) => {
-      assert.equal(e.message, 'Indique o caminho do Xournal++ em Configurações.');
+      assert.match(e.message, /err\.capture\.pathMissing/);
       return true;
     }, `caso ${JSON.stringify(caso)}`);
   }
   falharConfigLer = true;
   try {
-    await assert.rejects(() => desk.openXournal(), /Indique o caminho do Xournal\+\+ em Configurações/);
+    await assert.rejects(() => desk.openXournal(), /err\.capture\.pathMissing/);
   } finally {
     falharConfigLer = false;
   }

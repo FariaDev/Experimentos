@@ -271,7 +271,7 @@ test('openXournal: abre pelo comando Rust zero-arg; falha vira launchFailed fiel
   assert.ok(logTem('REAL desk.openXournal "/Applications/Xournal++.app"'));
   abrirCaminhoFalha = true;
   try {
-    await assert.rejects(() => desk.openXournal(), /Não foi possível abrir o Xournal\+\+ \(.*\)\. O caminho nas Configurações deve apontar para o executável do Xournal\+\+; recebido \/Applications\/Xournal\+\+\.app\./);
+    await assert.rejects(() => desk.openXournal(), /err\.xournal\.launchFailed.*\/Applications\/Xournal\+\+\.app/);
   } finally { abrirCaminhoFalha = false; }
   configLer = {existe: true, config: {xournalPath: '/opt/Xournal++.app'}, vault_existe: false};
   await desk.openXournal();

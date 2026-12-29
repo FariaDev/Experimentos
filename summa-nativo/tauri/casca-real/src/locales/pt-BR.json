@@ -930,13 +930,13 @@
   "err.opencode.install.version": "A versão instalada do OpenCode não é a esperada. Baixe de novo.",
   "err.opencode.install.failed": "Não foi possível instalar o OpenCode.",
   "err.opencode.otherSession": "Esta mensagem é de outra sessão. Comece uma nova sessão.",
-  "err.opencode.refused": "Não deu para {action} agora; nada foi escrito e dá para tentar de novo.",
+  "err.opencode.refused": "O tutor recusou {action:key}. Nada foi enviado; tente de novo.",
   "err.opencode.sessionRefused": "Não deu para criar a sessão agora. Tente de novo mais tarde.",
   "err.opencode.spawnFailed": "O programa do tutor não abriu. Confira a instalação em Configurações → Tutor.",
   "err.opencode.startExit": "O programa do tutor parou antes de ficar pronto. Tente de novo; se continuar, confira a instalação em Configurações → Tutor.",
   "err.opencode.startTimeout": "O programa do tutor demorou para ficar pronto. Tente de novo; se continuar atrasando, confira a instalação em Configurações → Tutor.",
   "err.opencode.versionUnsupported": "OpenCode {version} não é compatível. Atualize para a 2: opencode upgrade --major",
-  "err.opencode.unconfirmed": "Não deu para confirmar {action} agora. Pode ter entrado; nada será reenviado sozinho.",
+  "err.opencode.unconfirmed": "Não deu para confirmar {action:key}. Pode ter chegado ao tutor; nada será reenviado sozinho.",
   "err.opencode.unreachable": "Não deu para falar com o programa do tutor agora. Pode ter chegado; nada será reenviado sozinho.",
   "err.opencode.vaultUnavailable": "O cofre do sistema não está disponível: a chave não foi guardada. Esperado: Keychain (macOS), Credential Manager (Windows) ou um chaveiro do Linux.",
   "err.operation.failed": "Falha na operação.",
@@ -3761,5 +3761,8 @@
   "update.dialogSize": "Baixa {size}. As matérias, os PDFs e as sessões ficam onde estão.",
   "update.dialogKeep": "As matérias, os PDFs e as sessões ficam onde estão.",
   "update.dialogApply": "Atualizar e reabrir",
-  "update.dialogLater": "Agora não"
+  "update.dialogLater": "Agora não",
+  "err.send.uncertainBefore": "Não deu para confirmar o envio anterior. Abra outra sessão para continuar sem repetir a mensagem.",
+  "err.disk.full": "O disco está cheio. Libere espaço e tente de novo.",
+  "err.disk.failed": "Não deu para ler ou gravar no disco. Tente de novo."
 }

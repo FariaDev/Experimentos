@@ -275,6 +275,23 @@ function criarBiblioteca(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
 
   return {
+    /* Os nomes que o aluno deu, pela sessão da chave (`conversations/<arquivo>`): o
+       topo, a lateral e o menu mostram o mesmo nome da janela Sessões. */
+    sessionNames: async () => {
+      /** @type {Record<string, string>} */
+      const nomes = {};
+      const itens = Object.entries((await lerLoja()).items).map(([chave, bruto]) => {
+        let sessao = '';
+        try { sessao = String(JSON.parse(chave)[1] || ''); } catch { /* chave estranha não nomeia nada */ }
+        const naPasta = RE_CONVERSA_NA_PASTA.exec(sessao);
+        return {sessao: naPasta ? `conversations/${naPasta[1]}` : sessao, completa: !!naPasta, title: rotulosDe(bruto).title};
+      });
+      /* A chave completa vence a relativa, como em `registroDeRotulos`. */
+      for (const {sessao, title} of itens.sort((a, b) => Number(a.completa) - Number(b.completa))) {
+        if (sessao && title) nomes[sessao] = title; else delete nomes[sessao];
+      }
+      return nomes;
+    },
     libraryChats: async () => {
       const lista = await linhas();
       deps.registrarReal?.('libraryChats', `${lista.length} conversa(s) autorizada(s) com rótulos`);

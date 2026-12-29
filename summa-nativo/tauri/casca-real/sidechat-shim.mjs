@@ -267,7 +267,7 @@ export function criarLateral(deps) {
     const nome = nomeDeCaminhoNativo(descritor.nativePath);
     let turno = turnosNativos.get(nome);
     if (!turno) {
-      turno = criarTurnoPrincipal({invoke: deps.invoke});
+      turno = criarTurnoPrincipal({invoke: deps.invoke, aoGravar: deps.aoGravarConversa});
       turnosNativos.set(nome, turno);
     }
     return turno;
@@ -1018,7 +1018,7 @@ export function criarLateral(deps) {
   /** Resolve o id ao descritor vivo, com o escopo do núcleo conferido. */
   async function resolverEntrada(input) {
     const id = typeof input === 'string' ? input : input?.id;
-    if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error('Conversa à parte inválida.');
+    if (typeof id !== 'string' || !ID_LATERAL_RE.test(id)) throw Error(mensagemTutor('err.preload.sideChat'));
     await carregarLoja();
     let descritor = loja?.descriptors[id];
     if (!descritor) {
@@ -1064,7 +1064,7 @@ export function criarLateral(deps) {
     /* Legado não adotado nunca ganha canal: sem esta guarda, aquecer
        cunharia uma sessão efêmera no servidor para um chat somente leitura. */
     if (descritor.legado === true) {
-      throw Error('Chat lateral legado somente leitura: abra uma conversa nova para continuar.');
+      throw Error(mensagemTutor('tutor.error.legacyReadOnly'));
     }
     await carregarLoja();
     if (!(await registroPersistidoLateral(descritor))) {
@@ -1317,7 +1317,7 @@ export function criarLateral(deps) {
       sent: false, retryable: false, uncertain: true, appended: anexada, error: mensagemTutor('err.sidechat.interrupted'),
     });
     const imagens = imagensAnexadas(input?.images);
-    if (typeof input?.text !== 'string' || (!input.text.trim() && !imagens.length)) throw Error('Mensagem inválida.');
+    if (typeof input?.text !== 'string' || (!input.text.trim() && !imagens.length)) throw Error(mensagemTutor('err.preload.message'));
     if (input.text.length > MAX_RASCUNHO) throw Error(mensagemTutor('err.sidechat.tooLong'));
     const nota = notaDeCadernos(input.notebooks);
     if (entrada.warming) await entrada.warming.catch(() => {});
@@ -1517,8 +1517,8 @@ export function criarLateral(deps) {
 
   const metodos = {
     sidechatOpen: async (input = {}) => {
-      if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
-      if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
+      if (!ehObjetoLateral(input)) throw Error(mensagemTutor('err.preload.request'));
+      if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error(mensagemTutor('err.preload.request'));
       refsLimpasLateral(input.refs);
       const ctx = deps.sessaoPrincipal();
       /* Lateral histórico da conversa legada aberta: o painel mostra o
@@ -1594,7 +1594,7 @@ export function criarLateral(deps) {
       }
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) {
-        return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
+        return {sent: false, retryable: false, error: mensagemTutor('tutor.error.legacyReadOnly')};
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};
@@ -1635,18 +1635,18 @@ export function criarLateral(deps) {
     },
     sidechatSave: async (input = {}) => {
       const entrada = await resolverEntrada(input);
-      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
-      if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
+      if (entrada.descriptor.legado === true) throw Error(mensagemTutor('tutor.error.legacyReadOnly'));
+      if (typeof input.draft !== 'string') throw Error(mensagemTutor('err.preload.draft'));
       entrada.descriptor.draft = input.draft.slice(0, MAX_RASCUNHO);
       await salvarDescritor(entrada.descriptor);
       return {ok: true, draft: entrada.descriptor.draft};
     },
     sidechatSetModel: async (input = {}) => {
       if (!deps.tutorLigado()) throw Error(TEXTO_OPENCODE_AUSENTE);
-      if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
+      if (!ehObjetoLateral(input)) throw Error(mensagemTutor('err.preload.request'));
       const entrada = await resolverEntrada(input);
       const descritor = entrada.descriptor;
-      if (descritor.legado === true) throw Error('Chat lateral legado somente leitura.');
+      if (descritor.legado === true) throw Error(mensagemTutor('tutor.error.legacyReadOnly'));
       /* `sidechat-manager.cjs:675-685` fiel: resolve → modelo objeto →
          incerta → sobe o canal → ocupado → `channel.setModel` (o
          `set_controls` de `sidechat-engine.cjs:98-104`/`service.cjs:329-343`). */
@@ -1716,7 +1716,7 @@ export function criarLateral(deps) {
     },
     sidechatContext: async (input = {}) => {
       const entrada = await resolverEntrada(input);
-      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
+      if (entrada.descriptor.legado === true) throw Error(mensagemTutor('tutor.error.legacyReadOnly'));
       entrada.descriptor.context = await snapshotOuFalha(input.refs);
       await salvarDescritor(entrada.descriptor);
       deps.registrarReal('sidechatContext', 'contexto do lateral renovado pela ação explícita');
@@ -1751,7 +1751,7 @@ export function criarLateral(deps) {
       const resposta = input.response;
       if (!ehObjetoLateral(resposta) || typeof resposta.id !== 'string' || !resposta.id
         || resposta.id.length > MAX_ID_MENSAGEM) {
-        throw Error('Resposta inválida.');
+        throw Error(mensagemTutor('err.preload.response'));
       }
       if (!entrada.channelReady) throw Error(mensagemTutor('err.sidechat.noPending'));
       if (!entrada.pending.has(resposta.id)) throw Error(mensagemTutor('err.sidechat.noDialog'));
@@ -1906,7 +1906,7 @@ export function criarLateral(deps) {
       if (!deps.tutorLigado()) return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       const entrada = await resolverEntrada({id});
       if (entrada.descriptor.legado === true) {
-        return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
+        return {sent: false, retryable: false, error: mensagemTutor('tutor.error.legacyReadOnly')};
       }
       const recusa = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : null;
       if (recusa) return {sent: false, retryable: false, error: recusa};

@@ -71,5 +71,5 @@ test('catálogo do log: chaves fora da lista antiga traduzem com argumentos e an
   );
   const inconclusa = textoLogTutorPtBr(mensagemTutor('err.opencode.unconfirmed', {action: 'opencode.action.compact'}));
   assert.match(inconclusa, /^Não deu para confirmar /);
-  assert.match(inconclusa, / agora\. Pode ter entrado; nada será reenviado sozinho\.$/);
+  assert.match(inconclusa, /a compactação\. Pode ter chegado ao tutor; nada será reenviado sozinho\.$/);
 });

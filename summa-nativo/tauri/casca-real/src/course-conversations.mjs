@@ -169,7 +169,7 @@ async function renderConversations(){
  list.replaceChildren();
  if(!items.length){const empty=document.createElement('p');empty.className='conv-empty';empty.textContent=t('session.empty');list.append(empty);return;}
  for(const item of items){
-  const name=sessionNameParts({label:String(item.title||item.label||'')});
+  const name=sessionNameParts({label:String(item.title||item.label||''),path:item.path||item.id});
   /* O preview guardado é a mensagem enviada ao motor (com `[Contexto da
      Mesa]`); a lista mostra a fala do aluno (#165). */
   const entry={...item,id:String(item.id||item.path||''),title:name.name,named:name.subject||!name.when,preview:readableMath(displayUserText(String(item.preview||''))),engine:item.engine||S.engine,at:Number(item.at||item.started||0)};

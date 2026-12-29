@@ -161,9 +161,10 @@ function anexarImagensPendentes(turno, mensagem, inserir) {
 }
 
 /**
- * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>}} deps
+ * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   aoGravar?: (erro: unknown, definitiva?: boolean) => void}} deps `aoGravar`: cada gravação, com o erro ou `null`
  */
-export function criarTurnoPrincipal({invoke}) {
+export function criarTurnoPrincipal({invoke, aoGravar}) {
   /** @type {TurnoAtivo | null} */
   let turno = null;
   /** Envio de entrega incerta: a resposta que ainda chegar é guardada, sem
@@ -178,10 +179,11 @@ export function criarTurnoPrincipal({invoke}) {
   let marcadas = new Set();
   let conversaDasMarcadas = '';
 
-  /** @param {() => Promise<void>} tarefa @returns {Promise<void>} */
-  function enfileirar(tarefa) {
+  /** @param {() => Promise<void>} tarefa @param {boolean} [ultima] a do fim do turno: se falha, nada tenta de novo
+   *  @returns {Promise<void>} */
+  function enfileirar(tarefa, ultima = false) {
     const vez = cadeia.then(tarefa, tarefa);
-    cadeia = vez.catch(() => {});
+    cadeia = vez.then(() => aoGravar?.(null), (erro) => aoGravar?.(erro, ultima)).catch(() => {});
     return vez;
   }
 
@@ -349,7 +351,7 @@ export function criarTurnoPrincipal({invoke}) {
       return enfileirar(async () => {
         await escreverMetadadosTurno(invoke, ativo.nomeConversa, {delivery: {id: ativo.id, status}});
         await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
-      });
+      }, true);
     },
   };
 }

@@ -1352,3 +1352,24 @@ test('estatísticas: revisão de livro conta no total e não vira linha da tabel
   assert.equal(depois.review.total, 1);
   assert.deepEqual(depois.courses.map((c) => c.courseId), antes.courses.map((c) => c.courseId));
 });
+
+/* ---- Disco cheio na hora de desfazer ---- */
+
+test('Desfazer que não conseguiu gravar continua valendo e não perde o item', async () => {
+  const mundo = criarMundo(), deps = depsEstudo(mundo);
+  let cheio = false;
+  const estudo = criarMetodosEstudo({...deps, invoke: async (comando, args) => {
+    if (cheio && comando === 'casca_estudo_gravar') throw new Error('No space left on device (os error 28)');
+    return mundo.invoke(comando, args);
+  }});
+  const salvos = await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'add',
+    item: {question: 'Q1?', attempt: '', solution: 'A', difficulty: '', ref: {name: 'livro.pdf', page: 3, path: '/iso/livro.pdf'}}});
+  const lista = Array.isArray(salvos) ? salvos : salvos.items;
+  const {undoToken: token} = await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'remove', key: lista.at(-1)});
+  cheio = true;
+  await assert.rejects(estudo.metodos.reviewUndo({token, courseId: 'curso-b1'}));
+  cheio = false;
+  const desfeito = await estudo.metodos.reviewUndo({token, courseId: 'curso-b1'});
+  assert.equal(desfeito.ok, true);
+  assert.ok(desfeito.items.some((n) => n.question === 'Q1?'));
+});

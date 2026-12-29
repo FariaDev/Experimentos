@@ -361,9 +361,9 @@ test('lateral pi antigo não abre (cortado 18/12); claude legado segue somente l
     'prompt no lateral pi legado recusa');
   const recusado4 = await desk.sidechatPrompt({id: SC4, text: 'continua?'});
   assert.equal(recusado4.sent, false, 'lateral claude legado segue somente leitura');
-  assert.match(String(recusado4.error || ''), /somente leitura/i);
+  assert.match(String(recusado4.error || ''), /legacyReadOnly/);
   assert.deepEqual(await desk.sidechatWarm({id: SC4}), {warmed: false}, 'aquecer claude não sobe canal');
-  await assert.rejects(desk.sidechatSave({id: SC4, draft: 'x'}), /somente leitura/i);
+  await assert.rejects(desk.sidechatSave({id: SC4, draft: 'x'}), /legacyReadOnly/);
   assert.equal(servidorSessoes.size, sessoesAntes, 'nenhuma sessão criada para os somente leitura');
   for (const id of [SC3, SC4]) {
     assert.equal(lerLateralDoMapa(estudoVirtual, id), null, `${id} não foi adotado nem copiado`);

@@ -44,6 +44,7 @@ function botao(classe,chave,svg=''){
  el.type='button';
  if(svg)el.innerHTML=icon(svg);
  rotular(el,chave);
+ if(svg){el.dataset.i18nAttr+=';title='+chave;el.title=t(chave);}
  return el;
 }
 
@@ -54,7 +55,7 @@ function botao(classe,chave,svg=''){
 function pintarMotivo(botao,dica,motivo){
  dica.textContent=motivo||'';
  botao.setAttribute('aria-disabled',String(!!motivo));
- botao.title=motivo||'';
+ botao.title=motivo||(botao.querySelector('svg')&&botao.getAttribute('aria-label'))||'';
  if(motivo)botao.setAttribute('aria-describedby',dica.id);
  else botao.removeAttribute('aria-describedby');
 }

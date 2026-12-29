@@ -323,7 +323,7 @@ test('troca de matéria escolhe a corrente de cada matéria pelo estado', async 
   estado = amb.estado();
   assert.equal(estado.session, caminhoA);
   assert.equal(estado.courseStates['curso-a'].session, caminhoA);
-  await assert.rejects(desk.openSession(caminhoB), /Conversa não encontrada/,
+  await assert.rejects(desk.openSession(caminhoB), /err\.session\.notFound/,
     'conversa de outra matéria não abre pela matéria corrente');
   const deVoltaB = await desk.switchCourse('curso-b');
   assert.equal(deVoltaB.session, caminhoB);

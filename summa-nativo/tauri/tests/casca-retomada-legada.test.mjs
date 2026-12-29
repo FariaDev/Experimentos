@@ -395,6 +395,6 @@ test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria
 
 test('claude legado segue somente leitura', async () => {
   await desk.openSession(`legado:${arquivoClaude}`);
-  await assert.rejects(desk.prompt({text: 'continua?'}), /somente leitura/i);
+  await assert.rejects(desk.prompt({text: 'continua?'}), /legacyReadOnly/);
   assert.deepEqual(legadoVirtual, legadoCopia, 'leituras não tocaram o legado');
 });

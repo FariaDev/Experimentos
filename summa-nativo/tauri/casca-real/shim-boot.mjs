@@ -333,19 +333,30 @@ function dispararOuvintes(canal, dado) {
 function registrarFalhaGravacao(origem, erro) {
   falhasSaveSeguidas += 1;
   registrarChamada(origem, `falha ${falhasSaveSeguidas} ao gravar: ${erro}`);
-  if (falhasSaveSeguidas >= 3 && !avisoSaveStuckAtivo) {
-    avisoSaveStuckAtivo = true;
-    dispararOuvintes('onDeskSaveStuck', true);
-  }
+  atualizarAvisoSave();
 }
 
 /** O sucesso de qualquer escrita zera o contador e limpa o aviso, como o `persistDeskPayload` fiel. */
 function registrarGravacaoOk() {
   falhasSaveSeguidas = 0;
-  if (avisoSaveStuckAtivo) {
-    avisoSaveStuckAtivo = false;
-    dispararOuvintes('onDeskSaveStuck', false);
-  }
+  atualizarAvisoSave();
+}
+
+/* As conversas moram em outra pasta e podem falhar sozinhas: o contador delas é
+   à parte, senão cada gravação do estado que dá certo apagaria o aviso. */
+let falhasConversaSeguidas = 0;
+/** @param {unknown} erro `null` quando gravou @param {boolean} [definitiva] ninguém vai tentar de novo */
+function registrarGravacaoConversa(erro, definitiva = false) {
+  if (erro) registrarChamada('gravarConversa', `falha ao gravar: ${erro}`);
+  falhasConversaSeguidas = erro ? (definitiva ? 3 : falhasConversaSeguidas + 1) : 0;
+  atualizarAvisoSave();
+}
+
+function atualizarAvisoSave() {
+  const preso = falhasSaveSeguidas >= 3 || falhasConversaSeguidas >= 3;
+  if (preso === avisoSaveStuckAtivo) return;
+  avisoSaveStuckAtivo = preso;
+  dispararOuvintes('onDeskSaveStuck', preso);
 }
 
 /* A janela solta do chat lateral roda este mesmo shim com uma cópia própria
@@ -610,7 +621,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
     return direto;
   }
   const ehPdf = arquivo?.type === 'application/pdf' || nome.toLowerCase().endsWith('.pdf');
-  if (!ehPdf) throw new Error('Solte uma imagem ou um PDF deste computador.');
+  if (!ehPdf) throw new Error(mensagemTutor('err.chatpdf.notFile'));
   registrarReal('attachChatPDF', `sem caminho nativo em ${nome}: picker nativo`);
   /* Sem título: o host fiel do chat não tem diálogo próprio (o caminho
      vem do File do preload) e os pickers irmãos (pdf-host.cjs:18,
@@ -619,7 +630,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
   const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: '', campo: 'chat'});
   const caminho = escolha?.caminho;
   if (typeof caminho !== 'string' || !caminho) {
-    throw new Error('Solte uma imagem ou um PDF deste computador.');
+    throw new Error(mensagemTutor('err.chatpdf.notFile'));
   }
   return caminho;
 }
@@ -977,7 +988,7 @@ async function esperarZenAoVivoTutor(ms = 1500) {
 /** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
 const tiposSseIgnorados = new Set();
 /** Ciclo do turno principal no sidecar `.turn`/descritor (aceite, entrega, conclusão). */
-const turnoPrincipal = criarTurnoPrincipal({invoke});
+const turnoPrincipal = criarTurnoPrincipal({invoke, aoGravar: registrarGravacaoConversa});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
@@ -1482,6 +1493,7 @@ async function historicoDoDescritorPrincipal() {
 /** @type {Parameters<typeof criarLateral>[0]} */
 const depsLateral = {
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado, registrarLogFiel,
+  aoGravarConversa: registrarGravacaoConversa,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
   /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
@@ -3043,7 +3055,7 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
   const dadosPre = await metodosConfig.construirDadosIniciais().catch(() => null);
   const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
   idsConhecidos.add('curso-b1');
-  if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
+  if (!id || !idsConhecidos.has(id)) throw new Error(mensagemTutor('err.course.notFound'));
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
      acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse.
      O motivo explícito cobre os chamadores fiéis que fazem `stopBridge` com
@@ -4674,12 +4686,12 @@ function obterCartaoB7() {
       const maxConteudo = Number(nucleosAgora.tutornotes.maxContent());
       const texto = typeof conteudo === 'string' ? conteudo : '';
       if (!texto.trim() || texto.length > maxConteudo) {
-        throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
+        throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
       }
       const tituloRuim = (/** @type {string} */ valor) => !valor || valor.length > maxTitulo
         || valor.includes('..') || valor.includes('/') || valor.includes('\\')
         || valor.includes('\n') || valor.includes('\r');
-      const erroTitulo = () => new Error(`Título de nota inválido: use um título sem \`..\`, sem barra e de até ${maxTitulo} caracteres.`);
+      const erroTitulo = () => new Error(mensagemTutor('err.note.badTitle', {max: maxTitulo}));
       const limpo = typeof titulo === 'string' ? titulo.trim() : '';
       if (tituloRuim(limpo)) throw erroTitulo();
       const stem = stemNotaTitulo(limpo, maxTitulo);
@@ -4694,14 +4706,14 @@ function obterCartaoB7() {
           const mensagem = String(/** @type {any} */ (erro)?.message || erro);
           if (mensagem.includes('NOTA_EXISTE')) continue;
           if (mensagem.includes('NOTA_CONTEUDO')) {
-            throw new Error(`Conteúdo de nota inválido: use texto de 1 a ${maxConteudo} caracteres.`);
+            throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
           }
           /* `NOTA_CAMINHO` e o resto, depois das recusas acima, são falha da
              pasta da matéria no comando — o texto fiel desse caminho. */
-          throw new Error('A pasta da matéria não está disponível para guardar a nota.');
+          throw new Error(mensagemTutor('err.note.badRoot'));
         }
       }
-      throw new Error('Já existem muitas notas com esse título; escolha outro.');
+      throw new Error(mensagemTutor('err.note.noName'));
     },
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
     /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
@@ -5598,7 +5610,7 @@ const deskReal = {
        o arquivo. */
     const totalPaineis = 2;
     if (!Number.isInteger(indicePainel) || indicePainel < 0 || indicePainel >= totalPaineis) {
-      throw new Error('Leitor inválido.');
+      throw new Error(mensagemTutor('err.pdf.badReader'));
     }
     /* `open-dropped-pdf` fiel (`pdf-host.cjs:42-46`): guardas antes de
        validar o caminho e antes do `freeMutate` do ramo Livre. */
@@ -5609,7 +5621,7 @@ const deskReal = {
     if (arquivo?.caminhoTauri && arquivo?.name) tomarCaminhoPendente(arquivo.name);
     pendenteSolto = null;
     if (!caminho) {
-      throw new Error('Solte um arquivo PDF local neste leitor.');
+      throw new Error(mensagemTutor('err.drop.notPdf'));
     }
     const emLivre = estadoEmMemoria.courseId === ID_LIVRE;
     const validado = await invoke('casca_pdf_soltado_validar', {caminho, promoverLeitor: !emLivre});
@@ -5642,10 +5654,10 @@ const deskReal = {
     try {
       paginas = Number(await contarPaginasChatPdf(caminho));
     } catch (erro) {
-      throw new Error(`Não foi possível ler ${nome} (${detalheFalhaChatPdf(erro)}).`);
+      throw new Error(mensagemTutor('err.chatpdf.unreadable', {name: nome, error: detalheFalhaChatPdf(erro)}));
     }
     if (!Number.isInteger(paginas) || paginas < 1 || paginas > 100000) {
-      throw new Error(`Contagem de páginas inválida: recebi ${JSON.stringify(paginas)}. Esperado: um inteiro de 1 a 100000.`);
+      throw new Error(mensagemTutor('err.chatpdf.pages', {pages: String(JSON.stringify(paginas))}));
     }
     const concedido = await invoke('casca_chat_pdf_conceder', {
       dirCasca: configCasca?.dir || '', sessao: sessaoB7(), caminho,
@@ -5847,12 +5859,12 @@ const deskReal = {
     const configurado = await xournalPathExecutor12();
     const ehMac = plataformaAtual() === 'darwin';
     const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
-    if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
+    if (!alvo) throw new Error(mensagemTutor('err.capture.pathMissing'));
     try {
       await invoke('casca_abrir_caminho');
     } catch (erro) {
       registrarChamada('openXournal', `falha ao abrir ${alvo}: ${String(erro).slice(0, 80)}`);
-      throw new Error(`Não foi possível abrir o Xournal++ (${String(erro).slice(0, 60)}). O caminho nas Configurações deve apontar para o executável do Xournal++; recebido ${alvo}.`);
+      throw new Error(mensagemTutor('err.xournal.launchFailed', {cause: String(erro).slice(0, 60), received: alvo}));
     }
     registrarReal('openXournal', alvo);
   },
@@ -6080,13 +6092,13 @@ const abrirPromovidaLivre = criarAberturaPromovida({
       /* Escopo fiel (`open-session` confere a sessão na matéria viva):
          conversa livre não abre pela mesa de matéria, e vice-versa o
          embrulho abaixo já recusa caminho fora da loja livre. */
-      if (livreSessoes.registrarPorToken(arquivo)) throw new Error('Conversa não encontrada.');
+      if (livreSessoes.registrarPorToken(arquivo)) throw new Error(mensagemTutor('err.session.notFound'));
       /* Fiel `session-library-host.cjs:83-86`: reabrir a atual não troca nada. */
       if (arquivo !== sessaoAtualVar.path) await afirmarRepousoPara('err.idle.switchSession');
       return openSessionAntes19(arquivo);
     }
     const registroToken = livreSessoes.registrarPorToken(arquivo);
-    if (!registroToken) throw new Error('Conversa não encontrada.');
+    if (!registroToken) throw new Error(mensagemTutor('err.session.notFound'));
     if (registroToken.promotion?.status === 'promoted') {
       /* Fiel `session-library-host.cjs:67-75`: conversa promovida não continua
          em dois escopos — abrir leva à matéria de destino; a matéria ausente é
@@ -6259,14 +6271,14 @@ async function adotarConversaLegadaOpencode(token, dados) {
     if (!registro) {
       let texto = null;
       try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
-      if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
+      if (typeof texto !== 'string' || !texto) throw Error(mensagemTutor('err.opencode.badSession'));
       let descritor = null;
-      try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
+      try { descritor = JSON.parse(texto); } catch { throw Error(mensagemTutor('err.opencode.badSession')); }
       try { await gravarConversaNativa(invoke, descritor); }
       catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
       registro = await sessoes.lerRegistro(caminho);
     }
-    if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
+    if (!registro) throw Error(mensagemTutor('err.opencode.badSession'));
     const nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
       ? registro.nativeSessionId : '';
     /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
@@ -6391,7 +6403,7 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
  *  @param {string} [motivoTroca] o motivo do log se a matéria mudar (`session-library-host.cjs:99`)
  *  @returns {Promise<Record<string, any>>} */
 async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
-  if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
+  if (!leitorLegado) throw new Error(mensagemTutor('err.session.fileGone'));
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
@@ -6542,7 +6554,7 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
     deskReal.prompt = async (/** @type {any} */ carga) => {
       if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
         registrarChamada('promptLegado', `${escopoLegadoVar.token}: envio recusado em conversa legada`);
-        throw new Error('Conversa legada somente leitura: abra uma conversa nova para continuar.');
+        throw new Error(mensagemTutor('tutor.error.legacyReadOnly'));
       }
       if (escopoLegadoVar?.retomavel) {
         registrarReal('promptLegadoRetomado', `${escopoLegadoVar.token} -> ${String(escopoLegadoVar.nativeSessionId || '')} pelo tutor`);
@@ -10933,6 +10945,14 @@ function seguirEstadoDaJanela() {
   const ler = () => void invoke('casca_janela_estado').then(receberEstadoDaJanela).catch(() => {});
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let espera;
+  window.addEventListener?.('desk-language', () => {
+    const rotulos = rotulosBarraPropria();
+    for (const [seletor, nome] of [['[data-acao=minimizar]', rotulos.minimizar], ['[data-acao=fechar]', rotulos.fechar]]) {
+      const botao = /** @type {HTMLElement|null} */ (document.querySelector(`#summa-caption-controls ${seletor}`));
+      if (botao) { botao.title = nome; botao.setAttribute('aria-label', nome); }
+    }
+    pintarEstadoDaJanela(document, estadoDaJanela, rotulos);
+  });
   escutarEventoTauri('casca-janela-estado', (carga) => { if (estadoDaJanela.janela) receberEstadoDaJanela(carga); });
   window.addEventListener?.('resize', () => { clearTimeout(espera); espera = setTimeout(ler, 200); });
   ler();

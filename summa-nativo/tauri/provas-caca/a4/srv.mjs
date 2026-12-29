@@ -1,4 +1,0 @@
-import http from 'node:http';import fs from 'node:fs';import path from 'node:path';
-const D=process.env.DIST||'/home/user/Experimentos/summa-nativo/tauri/dist';
-const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.wasm':'application/wasm','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'};
-export async function servir(porta,dir=D){const s=http.createServer((q,r)=>{const f=path.join(dir,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404).end();return}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'}).end(d)})});await new Promise(o=>s.listen(porta,'127.0.0.1',o));s.unref();return s}

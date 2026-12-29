@@ -205,7 +205,7 @@ test('P2-14: drop no assistente vira drop DOM no #setup (mesmo sobre painel iner
   assert.deepEqual(resolver?.[1], {paths: ['/a/Aula.pdf', '/b/Lista.pdf']});
   await assert.rejects(
     desk.attachChatPDF({name: 'Aula.pdf', type: 'application/pdf'}),
-    /Solte uma imagem ou um PDF deste computador\./,
+    /err\.chatpdf\.notFile/,
   );
   assert.ok(comandos.some(([c]) => c === 'casca_escolher'), 'sem pendente do #setup, um anexo posterior cai no picker nativo');
   assert.ok(!comandos.some(([c]) => c === 'casca_chat_pdf_validar'), 'o drop do #setup não vaza o caminho para o chat');

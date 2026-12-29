@@ -3,6 +3,8 @@
    tutor rola (`conversations-dividers.css`) e cortaria o começo deles; estreita,
    ela fica embaixo da folha e tem pouca altura. Nos dois casos o menu sai do
    corte da coluna, sobe por cima da folha e rola por dentro se ainda faltar. */
+import {rejoinMenu} from '../menu-join.mjs';
+
 const POPS = ['#attach-pop', '#calculator', '#context-dock', '#model-pop'];
 const EDGE = 8;
 
@@ -25,12 +27,23 @@ export function popPlace(born, view) {
 const small = () => window.matchMedia('(max-width:900px),(max-height:700px)').matches;
 
 /** @param {HTMLElement} pop */
+const closed = (pop) => pop.hidden || pop.classList.contains('collapsed');
+
+/** Tira o que `lift` pôs. @param {HTMLElement} pop */
+function drop(pop) {
+  if (!pop.dataset.lifted) return;
+  delete pop.dataset.lifted;
+  for (const name of ['position', 'left', 'right', 'top', 'bottom', 'width', 'max-height', 'overflow-y']) pop.style.removeProperty(name);
+}
+
+/** @param {HTMLElement} pop */
 function lift(pop) {
-  if (pop.dataset.lifted) {
-    delete pop.dataset.lifted;
-    for (const name of ['position', 'left', 'right', 'top', 'bottom', 'width', 'max-height', 'overflow-y']) pop.style.removeProperty(name);
-  }
-  if (!pop.getClientRects().length || !small() || document.body.classList.contains('mini-mode')) return;
+  /* Fechando, o menu some no lugar onde estava e só depois larga a posição. */
+  if (closed(pop)) { setTimeout(() => { if (closed(pop)) drop(pop); }, 250); return; }
+  if (!pop.getClientRects().length || document.body.classList.contains('mini-mode')) { drop(pop); return; }
+  /* A janela que cresce com o menu aberto não o devolve à coluna: isso espera ele fechar. */
+  if (!small() && !pop.dataset.lifted) return;
+  pop.style.removeProperty('max-height');
   const style = getComputedStyle(pop), rect = pop.getBoundingClientRect();
   /* A entrada desliza alguns px: o lugar é o do fim dela. */
   const slide = style.transform === 'none' ? 0 : new DOMMatrix(style.transform).m42;
@@ -46,8 +59,8 @@ function lift(pop) {
  * @param {HTMLElement[]} pops
  */
 function tell(pops) {
-  document.querySelector('#sidebar')?.toggleAttribute('data-lifted-pop', pops.some((pop) => pop.dataset.lifted));
-  document.querySelector('#toast')?.toggleAttribute('data-box-pop', pops.some((pop) => !pop.hidden && !pop.classList.contains('collapsed')));
+  document.querySelector('#sidebar')?.toggleAttribute('data-lifted-pop', pops.some((pop) => pop.dataset.lifted && !closed(pop)));
+  document.querySelector('#toast')?.toggleAttribute('data-box-pop', pops.some((pop) => !closed(pop)));
 }
 
 /** Liga uma vez, no boot. @returns {void} @example initPopSpace() */
@@ -60,7 +73,7 @@ export function initPopSpace() {
   for (const pop of pops) seen.observe(pop, {attributes: true, attributeFilter: ['hidden', 'class']});
   window.addEventListener('resize', () => {
     const open = pops.filter((pop) => pop.dataset.lifted || pop.getClientRects().length);
-    open.forEach(lift);
+    for (const pop of open) { if (!rejoinMenu(pop)) drop(pop); lift(pop); }
     if (open.length) tell(pops);
   });
   tell(pops);

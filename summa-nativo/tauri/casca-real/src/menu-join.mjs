@@ -25,6 +25,18 @@ export function joinPlace(button, menu, room) {
   return {left, flushLeft: left > start - FOOT - 4, flushRight: left + menu.width < button.right + 1 + FOOT + 4};
 }
 
+/** O botão de cada menu aberto, para refazer a conta quando a janela muda de tamanho. @type {Map<HTMLElement, HTMLElement>} */
+const pairs = new Map();
+
+/** @param {HTMLElement} menu @returns {boolean} se juntou de novo @example rejoinMenu(menu) */
+export function rejoinMenu(menu) {
+  const button = pairs.get(menu);
+  if (!button) return false;
+  if (!menu.isConnected || !button.isConnected) { pairs.delete(menu); return false; }
+  return !menu.hidden && !!menu.getClientRects().length && joinMenu(button, menu);
+}
+globalThis.window?.addEventListener?.('resize', () => { for (const menu of [...pairs.keys()]) rejoinMenu(menu); });
+
 /**
  * Junta o menu ao botão. Vale até o próximo `joinMenu` do mesmo par: ao fechar, o
  * menu some no lugar e o botão volta à cor dele pelo `aria-expanded`.
@@ -40,6 +52,7 @@ export function joinMenu(button, menu) {
     menu.removeAttribute?.('data-joined');
     return false;
   }
+  pairs.set(menu, button);
   /* `offset*` e não o retângulo: a entrada pode estar no meio do caminho. */
   const parent = getComputedStyle(menu).position === 'fixed' ? null : /** @type {HTMLElement|null} */ (menu.offsetParent);
   const frame = parent?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);

@@ -930,13 +930,13 @@
   "err.opencode.install.version": "The installed OpenCode version is not the expected one. Download it again.",
   "err.opencode.install.failed": "Could not install OpenCode.",
   "err.opencode.otherSession": "This belongs to another session. Start a new session.",
-  "err.opencode.refused": "Could not {action} right now; nothing was written and you can try again.",
+  "err.opencode.refused": "The tutor refused {action:key}. Nothing was sent; try again.",
   "err.opencode.sessionRefused": "Could not create the session right now. Try again later.",
   "err.opencode.spawnFailed": "The tutor program did not start. Check the install in Settings → Tutor.",
   "err.opencode.startExit": "The tutor program stopped before it was ready. Try again; if it keeps happening, check the install in Settings → Tutor.",
   "err.opencode.startTimeout": "The tutor program took too long to get ready. Try again; if it keeps being slow, check the install in Settings → Tutor.",
   "err.opencode.versionUnsupported": "OpenCode {version} is not compatible. Update to 2: opencode upgrade --major",
-  "err.opencode.unconfirmed": "Could not confirm {action} right now. It may have gone through; nothing will be resent automatically.",
+  "err.opencode.unconfirmed": "Could not confirm {action:key}. It may have reached the tutor; nothing will be resent automatically.",
   "err.opencode.unreachable": "Could not reach the tutor program right now. It may have arrived; nothing will be resent automatically.",
   "err.opencode.vaultUnavailable": "The system vault is not available: the key was not saved. Expected: Keychain (macOS), Credential Manager (Windows) or a Linux keyring.",
   "err.operation.failed": "The operation failed.",
@@ -3761,5 +3761,8 @@
   "update.dialogSize": "Downloads {size}. Courses, PDFs and sessions stay where they are.",
   "update.dialogKeep": "Courses, PDFs and sessions stay where they are.",
   "update.dialogApply": "Update and reopen",
-  "update.dialogLater": "Not now"
+  "update.dialogLater": "Not now",
+  "err.send.uncertainBefore": "Could not confirm the previous message. Open another session to continue without repeating it.",
+  "err.disk.full": "The disk is full. Free up some space and try again.",
+  "err.disk.failed": "Could not read or write to the disk. Try again."
 }

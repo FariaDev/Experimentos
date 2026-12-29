@@ -14,6 +14,7 @@ import {
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
+import {mensagemTutor} from './tutor-fake.mjs';
 
 /** A versão que a tela Sobre, as Novidades e o relatório de problema usam.
     Igual à do package.json (tests/versao-do-app.test.mjs confere). */
@@ -764,7 +765,7 @@ export function criarMetodosConfig(deps) {
     firstRunResolveDrop: async (/** @type {any} */ arquivos) => {
       const caminhos = caminhosDoSolto(arquivos);
       deps.registrarReal('firstRunResolveDrop', `${caminhos.length} caminhos`);
-      if (!caminhos.length) throw new Error('Solte PDFs ou uma pasta de PDFs.');
+      if (!caminhos.length) throw new Error(mensagemTutor('err.firstrun.dropPdfs'));
       return deps.invoke('casca_primeira_resolver', {paths: caminhos});
     },
     pickFolder: async () => {

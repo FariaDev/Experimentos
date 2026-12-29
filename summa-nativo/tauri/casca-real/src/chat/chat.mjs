@@ -303,13 +303,13 @@ export async function send(text,images,options={}){
  if(!text.trim()&&!pending.length&&!pdfs.length&&!notebooks.length)return false;
  if(images===undefined&&COMPACT_CMD.test(text.trim())){if(!supportsCapability('compact')){toast(uiMessage('compact.notAvailable'));
    return false;}if(S.busy){toast(uiMessage('compact.stopFirst'));
-   return false;}setComposerText('');paintComposerSend();
+   return false;}setComposerText('');save();
   await doCompact(text.trim());
   return false;}
  /* `/conferir` digitado na mão não vai mais para o Pi (evita a captura dupla da
     extensão visual): redireciona para o anexo e devolve a observação como rascunho. */
- if(images===undefined&&CONFERIR_CMD.test(text.trim())){const note=text.trim().replace(/^\/conferir\b/i,'').trim();setComposerText('');paintComposerSend();await conferir();if(note){setComposerText(note);paintComposerSend();}return false;}
- let stage='save',userMessage=null,knownNotSent=false;
+ if(images===undefined&&CONFERIR_CMD.test(text.trim())){const note=text.trim().replace(/^\/conferir\b/i,'').trim();setComposerText('');save();await conferir();if(note){setComposerText(note);save();}return false;}
+ let stage='save',userMessage=null,knownNotSent=false,neverLeft=false;
  const attemptId=globalThis.crypto?.randomUUID?.()||`send-${Date.now()}-${Math.random().toString(36).slice(2)}`;
  const attempt={id:attemptId,stage:'save',cancelled:false,wake:null};
  const cancelled=new Promise(resolve=>{attempt.wake=resolve;});
@@ -341,9 +341,9 @@ export async function send(text,images,options={}){
   if(userMessage)/** @type {any} */ (userMessage)._refs=turnRefs.map(ref=>({path:ref.path,page:ref.page}));
   /* A fala do aluno termina aqui: entra na fonte da busca (#122). */
   addChatSearchEntry({text,el:userMessage});
-  if(fromComposer&&composerText()===text)setComposerText('');
+  if(fromComposer&&composerText()===text){setComposerText('');save();}
   const result=await promptWithPassivity({text,refs:turnRefs,images:attachedImages,pdfs:pdfs.map(item=>({name:item.name,path:item.path,pages:item.pages})),notebooks,steer,mentions:mentionList,...(pieceAsk?{pieceAsk}:{}),attemptId},{text,image:attachedImages.length>0});
-  if(result?.sent===false){knownNotSent=result.retryable===true;throw Error(result.error||uiMessage('send.refused'));}
+  if(result?.sent===false){knownNotSent=result.retryable===true;neverLeft=result.notSent===true;throw Error(result.error||uiMessage('send.refused'));}
   if(fromComposer){clearAttachments(pending,pdfs);releaseTutorNotebooks(notebooks);clearMentions(mentionList);if(pieceAsk)clearPieceAsk(pieceAsk);}
   /* `streaming` só libera o composer quando o Pi DISSE que não está no turno.
      Estado desconhecido (a leitura falhou depois do aceite) NÃO é envio falho:
@@ -355,7 +355,7 @@ export async function send(text,images,options={}){
  }catch(e){
   const safe=stage==='save'||stage==='connect'||knownNotSent;
   if(safe)turnState.promptArmed=false;
-  if(knownNotSent)userMessage?.remove();
+  if(knownNotSent||neverLeft)userMessage?.remove();
   if(fromComposer&&!composerText()){setComposerText(text);save();}
   options.onFailure?.(safe);
   setBusy(false);
@@ -385,7 +385,7 @@ export async function conferirGeogebra(){
   const label=note?`${title}\n${note}`:title;
   bubble=message('user',label,[shot.dataUrl]);
   addChatSearchEntry({text:label,el:bubble});
-  setComposerText('');
+  setComposerText('');save();
   const text=note||await tutorText('ggb.checkPrompt');
   const result=await promptWithPassivity({text,refs:refs()},{text:note,image:true});
   if(result?.sent===false){refused=result.retryable===true;throw Error(result.error||uiMessage('send.refused'));}

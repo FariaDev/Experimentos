@@ -128,7 +128,7 @@ test('abrir conversa da biblioteca legada não troca a matéria ativa pelo ID si
   assert.ok(chat);
   comandos.length = 0;
   /* D21 (6027b231): openSession valida o arquivo local antes do connect. */
-  await assert.rejects(desk.libraryChatOpen(chat.id), /Arquivo da sessão não existe mais\./);
+  await assert.rejects(desk.libraryChatOpen(chat.id), /err\.session\.fileGone/);
   assert.equal((await desk.courseLibrary()).courseId, 'calc-win');
   assert.ok(!comandos.some(([comando, args]) => comando === 'casca_gravar_estado'
     && JSON.parse(args.estadoJson).activeCourseId !== 'calc-win'));

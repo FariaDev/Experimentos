@@ -21,7 +21,7 @@ const desk = globalThis.window.desk;
 
 test('openXournal sem alvo fora do macOS rejeita com o pathMissing fiel', async () => {
   await assert.rejects(() => desk.openXournal(), (/** @type {Error} */ e) => {
-    assert.equal(e.message, 'Indique o caminho do Xournal++ em Configurações.');
+    assert.match(e.message, /err\.capture\.pathMissing/);
     return true;
   });
 });
