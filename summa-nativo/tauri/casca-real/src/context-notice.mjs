@@ -1,9 +1,10 @@
 // @ts-check
 
 /** @typedef {{id: string, text: string, actions: {text: string, run: () => void}[]}} Notice */
-/* O que pode perder trabalho vem antes; sem internet, antes do que pede o tutor;
+/* O que pode perder trabalho vem antes; sem internet e tutor sem
+   ferramentas, antes do que pede o tutor;
    a prova, antes da passividade. */
-const PRIORITY = ['desk-save', 'offline', 'context', 'exam', 'passivity'];
+const PRIORITY = ['desk-save', 'offline', 'tools', 'context', 'exam', 'passivity'];
 
 /**
  * Select the single highest-priority notice.

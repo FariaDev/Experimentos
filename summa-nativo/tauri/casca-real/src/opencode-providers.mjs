@@ -1,5 +1,6 @@
 // @ts-check
 import {S,connect,reconnectAfterBridgeStop,toast} from './state.mjs';
+import {copyText} from './copy.mjs';
 import {t,LANGUAGE_EVENT} from './ui-text.mjs';
 import {providerIcon} from './provider-icons.mjs';
 import {loginBinary} from './setup/install-text.mjs';
@@ -443,8 +444,8 @@ function createPanel(root,variant){
   return loading;
  }
 
- async function copyText(value,button){
-  try{await navigator.clipboard.writeText(value);button.textContent=t('opencodeProviders.copied');setTimeout(()=>{button.textContent=t('opencodeProviders.copy');},1400);}
+ async function copyValue(value,button){
+  try{await copyText(value);button.textContent=t('opencodeProviders.copied');setTimeout(()=>{button.textContent=t('opencodeProviders.copy');},1400);}
   catch(error){toast(String(/** @type {Error} */(error)?.message||error));}
  }
 
@@ -463,7 +464,7 @@ function createPanel(root,variant){
   else if(action==='code-submit')submitCode().catch(()=>{});
   else if(action==='key-submit')submitKey().catch(()=>{});
   else if(action==='key-cancel'){keyFor='';keyHint='';repaint();}
-  else if(action==='copy')copyText(String(target.dataset.copy||''),target).catch(()=>{});
+  else if(action==='copy')copyValue(String(target.dataset.copy||''),target).catch(()=>{});
  }
 
  function onKeydown(event){

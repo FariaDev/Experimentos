@@ -114,7 +114,7 @@ export function createActivityCardDom(ctx) {
     const controls = new Set(quadro.controlIds(kind));
     const parts = shell(card, {title: spec.title, kind, status: live ? 'loading' : 'idle'});
     const pieceLink = item.pieceCallId && !slot.dataset.quadroPiece;
-    /* Na matéria a peça é tocável no chat e ganha "Abrir no quadro" (#228). */
+    /* Na matéria a peça é tocável no chat e ganha "Abrir numa aba". */
     const coursePiece = pieceLink && ctx.host.scope?.courseId !== 'mesa-free';
     if (pieceLink) parts.poster.querySelector('.activity-poster-text').textContent = spec.title;
     const openBtn = actionButton(parts.poster, pieceLink && !coursePiece ? t('activity.openPiece') : quadro.TEXT.open, 'open', {hidden: false, iconName: 'rotateCw'});
@@ -164,6 +164,8 @@ export function createActivityCardDom(ctx) {
         window.dispatchEvent(new CustomEvent('quadro-open-piece', {detail: item}));
         return;
       }
+      /* Já aberta numa aba: um quadro só, senão dois gravariam o mesmo passo. */
+      if (coursePiece && !window.dispatchEvent(new CustomEvent('quadro-focus-piece', {detail: item, cancelable: true}))) return;
       ctl.opened = true;
       if (ctl.stopped) {
         ctl.stopped = false;
@@ -175,13 +177,21 @@ export function createActivityCardDom(ctx) {
       updateButtons();
     });
     boardBtn?.addEventListener('click', async () => {
-      /* O host lê o passo da matéria no disco: o save pendente vai antes (#228).
-         Se ele não assentar no prazo (disco ou fila lentos), o estado do card
-         vai junto, para o Quadro não abrir num passo velho. */
-      const settled = await settleActivityState(ctl, ctx.flushState);
-      const pendingState = !settled && ctl.lastState != null ? {values: ctl.lastState, attempt: ctl.lastAttempt ?? null} : undefined;
-      const {openPieceInQuadro} = await import('./study/quadro/quadro-open.mjs');
-      await openPieceInQuadro(item.id, {pendingState});
+      /* A aba abre na mesma sessão e lê o passo no disco: o save pendente vai
+         antes, e sem ele a aba não abre, para não nascer num passo velho. */
+      if (!await settleActivityState(ctl, ctx.flushState)) {
+        setStatus(ctl, t('activity.error.saveRetry'));
+        return;
+      }
+      /* A sessão pode ter trocado durante a espera. */
+      if (!slot.isConnected) return;
+      ctx.stopFrame(ctl);
+      ctl.opened = false;
+      ctl.auto = false;
+      ctl.card.dataset.state = 'idle';
+      ctl.poster.hidden = false;
+      updateButtons();
+      window.dispatchEvent(new CustomEvent('quadro-open-piece', {detail: item}));
     });
     expandBtn.addEventListener('click', () => setFullscreen(ctl, !card.classList.contains('activity-fullscreen')));
     restartBtn.addEventListener('click', () => {

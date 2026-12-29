@@ -203,7 +203,7 @@ pub(crate) fn rodar_versao_com_prazo(programa: &str, args: &[&str], prazo_ms: u6
     use std::io::Read;
     use std::process::{Command, Stdio};
 
-    let mut filho = match crate::processo::sem_console(&mut Command::new(programa))
+    let mut filho = match crate::processo::externo(&mut Command::new(programa))
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

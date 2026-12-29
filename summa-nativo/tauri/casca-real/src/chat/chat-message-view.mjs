@@ -1,5 +1,6 @@
 // @ts-check
 import {displayUserText} from '../../text.mjs';
+import {copyText} from '../copy.mjs';
 import {$,toast,applyChatScroll} from '../state.mjs';
 import {message as uiMessage} from '../i18n.mjs';
 import {build,htmlNode,applyIcons} from '../view-host.mjs';
@@ -86,7 +87,7 @@ function paintImageAlts(body,sources){
 function message(role,text,images=[],parent=null,files=[],imageSources=[],time=0,model='',modelName='',notebooks=[]){
  let el;
  const handlers={
-  CopyMessage:async e=>{e.stopPropagation();try{await navigator.clipboard.writeText(el._raw||el.querySelector('.body').innerText);flashMark(e.target.closest?.('.msg-copy'),copiedMark(),t('talk.copied'));toast(uiMessage('toast.messageCopied'));}catch(err){toast(err.message);}},
+  CopyMessage:async e=>{e.stopPropagation();try{await copyText(el._raw||el.querySelector('.body').innerText);flashMark(e.target.closest?.('.msg-copy'),copiedMark(),t('talk.copied'));toast(uiMessage('toast.messageCopied'));}catch(err){toast(err.message);}},
   SaveForReview:()=>openReviewFromMessage(el).catch(err=>toast(err.message)),
  };
  el=build(talkCore.message(role==='user',htmlNode(''),bendList(images),true,false,role!=='user'),handlers);

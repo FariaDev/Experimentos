@@ -10,6 +10,7 @@ import {passivityNotices} from './chat/passivity-notice.mjs';
 import {createExamContextNotice} from './study/exam-context-notice.mjs';
 import {roundLocked} from './study/no-hints-round.mjs';
 import {connectionNotice} from './connection-notice.mjs';
+import {createToolsNotice} from './tools-notice.mjs';
 import {FREE_COURSE_ID} from './study/free-study-base.mjs';
 import {openReviewToday,selectTab} from './header-tabs.mjs';
 
@@ -46,6 +47,9 @@ const exams=createExamContextNotice({paint:paintNotices,close:closeContextDock,o
 /* Na aba Livre não entra aviso. */
 connectionNotice.allowWhen(()=>S.offlineNotice!==false&&S.currentCourseId!==FREE_COURSE_ID);
 
+/* Vale também na Livre: lá o tutor usa as mesmas ferramentas. */
+export const toolsNotice=createToolsNotice({changed:paintNotices,conversation:()=>S.currentSession,retry:()=>window.desk.tutorToolsRetry()});
+
 /* Falha repetida ao salvar o desk.json (#falhas item 1): sai sozinho quando
    uma gravação der certo. */
 let deskSaveStuck=false;
@@ -72,7 +76,7 @@ function contextNotices(){
 
 function paintNotices(){
  /* Na rodada sem dicas a prova já está em curso: o aviso espera. */
- line.paint([...(roundLocked()?[]:exams.notices()),...passivityNotices(),...contextNotices(),...connectionNotice.notices(),...deskSaveNotices()]);
+ line.paint([...(roundLocked()?[]:exams.notices()),...passivityNotices(),...contextNotices(),...connectionNotice.notices(),...toolsNotice.notices(),...deskSaveNotices()]);
 }
 
 /** @type {{courseId: string, files: TutorContractFile[], signature: string} | null} */

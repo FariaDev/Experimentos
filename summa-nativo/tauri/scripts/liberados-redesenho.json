@@ -360,6 +360,13 @@
    "chat/chat-events.mjs",
    "connection-notice.mjs"
   ],
+  "Copiado só depois de copiar, no Linux": [
+   "chat/chat-message-view.mjs",
+   "copy.mjs"
+  ],
+  "Aviso de tutor sem as ferramentas da Summa": [
+   "tools-notice.mjs"
+  ],
   "Resposta nos Livros e no chat lateral sem redesenhar tudo": [
    "chat/chat-stream-view.mjs"
   ],
@@ -404,6 +411,10 @@
    "chat/photo-in-view.mjs",
    "hand-drawn.mjs",
    "icon-motion.css"
+  ],
+  "Peça da matéria em aba própria": [
+   "activity-card-dom.mjs",
+   "study/free-study-loader.mjs"
   ]
  }
 }

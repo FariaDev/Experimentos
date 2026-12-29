@@ -849,6 +849,12 @@ export function criarMetodosConfig(deps) {
         await deps.invoke('casca_badge', {n: typeof total === 'number' && Number.isFinite(total) ? total : 0});
       } catch { /* o selo é decorativo */ }
     },
+    /** Só no Linux (`src/copy.mjs`): copia e confere. @param {{text?: string, png?: string}} dados */
+    copyToClipboard: async ({text, png}) => {
+      const copiou = await deps.invoke('casca_area_copiar', typeof text === 'string' ? {texto: text} : {png}) === true;
+      deps.registrarReal('copyToClipboard', copiou ? 'copiado e conferido' : 'a área de transferência não recebeu');
+      return copiou;
+    },
     openExternal: async (/** @type {any} */ alvo) => {
       /* O "Abrir" do Caderno manda `{kind: 'course-note', courseId, rel}`
          (o `openCourseNote` do open-external-host fiel), não uma URL. */

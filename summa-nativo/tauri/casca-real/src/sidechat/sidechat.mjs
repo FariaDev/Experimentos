@@ -603,6 +603,7 @@ function handleEvent(event){
  if(type==='turn_mark'){turnMark.noteTurnEvent(event);return;}
  if(type==='desk_warn'){
   console.warn('Chat lateral:',event.message);
+  if(event.code==='OPENCODE_MCP_FAILED')toast(String(event.message||''));
   if(event.code==='OPENCODE_MODEL_UNAVAILABLE')turnMark.noteModelRecovery(event);
   return;
  }

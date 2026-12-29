@@ -15,7 +15,7 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::processo::sem_console;
+use crate::processo::externo;
 
 /// URL oficial do zip da versão fixada (o `PACK.url` da fiel, no pin
 /// corrente da B.4: mesmo host e mesmo modelo de nome).
@@ -253,7 +253,7 @@ const MAX_RAZAO: u64 = 1000;
 /// O `tar` do sistema lê zip? (o `systemTarReadsZip` da fiel: bsdtar
 /// lê zip no macOS e no Windows 10+; o GNU tar do Linux, não).
 pub fn sistema_tar_le_zip() -> bool {
-    let Ok(saida) = sem_console(&mut Command::new("tar")).arg("--version").output() else {
+    let Ok(saida) = externo(&mut Command::new("tar")).arg("--version").output() else {
         return false;
     };
     if !saida.status.success() {
@@ -286,7 +286,7 @@ fn extrair_com_tar(zip_file: &Path, dest: &Path) -> Result<(), String> {
             "Não foi possível extrair o pacote com o tar do sistema ({causa})."
         ))
     };
-    match sem_console(&mut Command::new("tar"))
+    match externo(&mut Command::new("tar"))
         .arg("-xf")
         .arg(zip_file)
         .arg("-C")

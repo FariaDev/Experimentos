@@ -119,6 +119,49 @@ pub(crate) fn escolher_motor(node: Option<String>, opencode: impl FnOnce() -> Op
     binario.into_os_string().into_string().ok().map(Motor::OpenCode)
 }
 
+/// O Node achado roda mesmo? Um quebrado (biblioteca que falta, arquitetura
+/// errada) ou velho demais para `fetch` sairia antes de responder, e o tutor
+/// ficaria sem ferramentas tendo o OpenCode como alternativa. Só reprova quem
+/// falha: no primeiro uso depois de ligar o computador, o Node pode demorar.
+pub(crate) fn node_serve(node: &str) -> bool {
+    static APROVADO: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let mut aprovado = APROVADO.lock().unwrap_or_else(|e| e.into_inner());
+    if aprovado.as_deref() == Some(node) {
+        return true;
+    }
+    let mut comando = std::process::Command::new(node);
+    comando.args(["-e", "process.exit(parseInt(process.versions.node) >= 18 ? 0 : 1)"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let mut filho = match crate::processo::externo(&mut comando).spawn() {
+        Ok(filho) => filho,
+        Err(erro) => {
+            diag!("[mesa-mcp] Node {node:?} não abriu: {erro}");
+            return false;
+        }
+    };
+    let limite = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        match filho.try_wait() {
+            Ok(Some(status)) if status.success() => {
+                *aprovado = Some(node.to_string());
+                return true;
+            }
+            Ok(Some(status)) => {
+                diag!("[mesa-mcp] Node {node:?} não serve: {status}");
+                return false;
+            }
+            Ok(None) if std::time::Instant::now() < limite => std::thread::sleep(std::time::Duration::from_millis(10)),
+            _ => {
+                let _ = filho.kill();
+                let _ = filho.wait();
+                return true;
+            }
+        }
+    }
+}
+
 pub(crate) fn com_motor(motor: &Motor, mut config: ConfigMcpHost) -> ConfigMcpHost {
     if matches!(motor, Motor::OpenCode(_)) {
         config.environment.insert("BUN_BE_BUN".to_string(), "1".to_string());
@@ -180,10 +223,11 @@ pub(crate) fn preparar_registro_mesa_host(
     let (dir, runtime) = runtime_da_casca();
     let real = validar_pasta_mcp_no_runtime(&runtime, pasta)?;
     let conversa = real.file_name().and_then(|nome| nome.to_str()).unwrap_or_default();
+    let node = crate::mesa::encontrar_node();
     let motor = escolher_motor(
-        crate::mesa::encontrar_node(),
+        node.clone().filter(|node| node_serve(node)),
         || crate::opencode_processo::detectar(Path::new(&dir)),
-    ).ok_or_else(|| {
+    ).or(node.map(Motor::Node)).ok_or_else(|| {
         "casca_mesa_registro: recebido computador sem Node e sem o binário do OpenCode; esperado um dos dois para subir o servidor MCP mesa.".to_string()
     })?;
     let (Motor::Node(executavel) | Motor::OpenCode(executavel)) = motor.clone();
