@@ -14,7 +14,7 @@ import {setChatFull} from './chat/chat-full.mjs';
 import {courseTabsOnly,tabShown,toolTabsFacts} from './tab-choice.mjs';
 import {FREE_COURSE_ID} from './study/free-names.mjs';
 import {tempoMark} from './startup-marks.mjs';
-import {paintSubject,subjectFigure} from './subject.mjs';
+import {paintSubject,subjectFigure,subjectMark} from './subject.mjs';
 import {connectTabs} from './tabs.mjs';
 import {initSidechatTab} from './sidechat/sidechat-tab.mjs';
 
@@ -146,7 +146,7 @@ function arrangeSide(box){
   name.textContent=t('tabs.review');
   review.replaceChildren(name,...(count?[count]:[]));review.insertAdjacentHTML('afterbegin',icon('book'));
  }
- if(free){const name=document.createElement('span');name.textContent=free.textContent;free.replaceChildren(name);free.insertAdjacentHTML('afterbegin',icon('pencil'));}
+ if(free){const name=document.createElement('span');name.textContent=free.textContent;free.replaceChildren(name);free.prepend(subjectMark({kind:'free'}));}
  if(fresh){fresh.innerHTML=icon('plus');const name=document.createElement('span');name.textContent=t('nav.newCourse');fresh.append(name);}
  box.querySelector('.tab-sep')?.remove();
  const tools=document.createElement('div');tools.className='side-tools';tools.setAttribute('role','presentation');
@@ -160,8 +160,8 @@ function arrangeSide(box){
   button.classList.add('side-row');
   const course=tabsCourses.find(c=>c?.id===button.dataset.id);
   if(course&&!button.querySelector('span')){const name=document.createElement('span');name.textContent=button.textContent.trim();button.replaceChildren(...button.querySelectorAll('.subject-fig'),name);}
-  if(course&&!button.querySelector('.icon,.subject-fig')){const mark=document.createElement('span');mark.className='subject-initial';mark.textContent=button.textContent.trim().slice(0,1).toUpperCase();button.prepend(mark);}
-  if(!button.title)button.title=button.querySelector('span:not(.subject-initial)')?.textContent||'';
+  if(course&&!button.querySelector('.icon,.subject-fig'))button.prepend(subjectMark(course));
+  if(!button.title)button.title=button.querySelector('span')?.textContent||'';
  }
 }
 function renderTabsView(){

@@ -140,7 +140,6 @@
 .set-course:hover strong{text-decoration:underline;text-underline-offset:4px}
 .set-course strong{font-weight:600}
 .set-course .subject-fig{flex:none;width:30px;height:30px}
-.set-course .subject-initial{flex:none;width:30px;text-align:center;color:var(--muted)}
 .set-course>.icon{flex:none;width:16px;height:16px;color:var(--muted)}
 
 .dialog-more{display:flex;gap:var(--space-5);margin-left:auto}

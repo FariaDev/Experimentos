@@ -131,7 +131,7 @@ function textOf(selector) {
 }
 
 /** A matéria aberta, como a lateral a escreve. @returns {string} */
-const courseName = () => textOf('#course-tabs .here span:not(.subject-initial)');
+const courseName = () => textOf('#course-tabs .here span');
 
 function paintTitle() {
   if (!header) return;

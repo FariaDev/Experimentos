@@ -23,6 +23,11 @@ const FIGURES = {
   qui: `<g transform='translate(0 1.4)'><path class='c' d='M26 9L40 17V33L26 41L12 33V17Z'/><path d='M24 6L38 14V30L24 38L10 30V14ZM24 13L32 17.500M32 26.500L24 31M16 17.500V26.500'/></g>`,
 };
 
+/* A Livre e a matéria sem figura, no mesmo traço; não se escolhem na lista. O lápis
+   tem cor só dele. A letra fica sobre o fundo da página, para se ler com qualquer cor. */
+const FREE = `<g transform='rotate(45 24 24)'><path class='c' d='M21 7H33V35L27 45L21 35Z'/><path d='M17 4H29V32L23 43L17 32ZM17 12H29'/></g>`;
+const LETTER = `<rect class='c' x='13' y='13' width='31' height='31' rx='8'/><rect x='5' y='5' width='32' height='32' rx='8' style='fill:var(--bg)'/><text x='21' y='29' text-anchor='middle' font-size='22' font-weight='700'></text>`;
+
 /** As figuras que existem, na ordem do design. */
 export const FIGURE_IDS = Object.freeze(Object.keys(FIGURES));
 
@@ -175,9 +180,33 @@ export function paintSubject(el, course) {
 export function subjectFigure(course, doc = document) {
   const {figure} = subjectOf(course);
   if (!figure) return null;
-  const box = doc.createElement('template');
-  box.innerHTML = `<svg class="subject-fig" viewBox="0 0 48 48" aria-hidden="true">${FIGURES[figure]}</svg>`;
-  const svg = /** @type {SVGElement} */ (box.content.firstElementChild);
+  const svg = drawn(FIGURES[figure], doc);
   paintSubject(svg, course);
+  return svg;
+}
+
+/** @param {string} drawing @param {Document} doc @returns {SVGElement} */
+function drawn(drawing, doc) {
+  const box = doc.createElement('template');
+  box.innerHTML = `<svg class="subject-fig" viewBox="0 0 48 48" aria-hidden="true">${drawing}</svg>`;
+  return /** @type {SVGElement} */ (box.content.firstElementChild);
+}
+
+/**
+ * O desenho de qualquer matéria: a figura, o lápis da Livre ou a inicial num cartão.
+ * @param {Parameters<typeof subjectOf>[0]} course
+ * @param {Document} [doc]
+ * @returns {SVGElement}
+ * @example row.prepend(subjectMark({name: 'História'}))
+ */
+export function subjectMark(course, doc = document) {
+  const figure = subjectFigure(course, doc);
+  if (figure) return figure;
+  const free = course?.kind === 'free';
+  const svg = drawn(free ? FREE : LETTER, doc);
+  paintSubject(svg, course);
+  svg.dataset.subject ||= free ? 'free' : 'letter';
+  const letter = svg.querySelector('text');
+  if (letter) letter.textContent = String(course?.name || '').trim().slice(0, 1).toUpperCase() || '·';
   return svg;
 }

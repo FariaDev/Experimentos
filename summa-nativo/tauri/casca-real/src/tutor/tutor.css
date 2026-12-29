@@ -91,6 +91,9 @@ body.chat-full.free-blank #chat .chat-head{padding-right:calc(10px + var(--right
 #composer-box .composer-field:not([style*=height]) .cm-scroller{max-height:8lh}
 #composer-box .composer-actions{gap:2px;padding:var(--space-1) 0 0}
 #composer-box .composer-actions :is(#attach,#chat-restore){width:36px;height:36px;padding:0;justify-content:center;border-radius:var(--r-round)}
+/* O + tem o peso do Conferir ao lado. */
+#composer-box .composer-actions #attach{color:var(--fg)}
+#composer-box .composer-actions #attach .icon{width:20px;height:20px;stroke-width:2}
 #composer-box .composer-actions [hidden]{display:none}
 /* O Conferir é a ação da Summa: sempre à vista, com a cor da matéria só no ícone.
    Ao apontar, focar, apertar e enquanto captura, a cor preenche o botão. O ícone

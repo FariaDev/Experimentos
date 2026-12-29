@@ -7,7 +7,7 @@ import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {platformKeyText} from './platform-key-text.mjs';
 import {railShown, readNavState, toggleOf, writeNavState} from './side-nav-state.mjs';
-import {subjectFigure} from './subject.mjs';
+import {subjectMark} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
 import {createPeek} from './side-peek.mjs';
 import {initSideScroll, revealCurrent} from './side-scroll.mjs';
@@ -39,15 +39,8 @@ function iconButton(label, html) {
   return button;
 }
 
-/** @param {Course|undefined} course @returns {Element} a figura ou a inicial */
-export function courseMark(course) {
-  const figure = subjectFigure(course);
-  if (figure) return figure;
-  const mark = document.createElement('span');
-  mark.className = 'subject-initial';
-  mark.textContent = String(course?.name || '').trim().slice(0, 1).toUpperCase() || '·';
-  return mark;
-}
+/** @param {Course|undefined} course @returns {Element} a figura, o lápis da Livre ou a inicial */
+export const courseMark = (course) => subjectMark(course);
 
 /* ---------- Minimal ---------- */
 

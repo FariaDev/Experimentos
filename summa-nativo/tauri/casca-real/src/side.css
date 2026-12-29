@@ -31,10 +31,9 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-row:is(.here,[aria-current=true]){font-weight:600}
 .side-row:not(.side-session)[aria-current=true],#side-help[aria-current=true]{background:var(--selected);color:var(--fg)}
 .side-row>.icon,.side-row .study-plan-icon .icon{flex:none;width:18px;height:18px;margin:0 2px;color:var(--muted)}
-/* Ícone, figura e letra ocupam a mesma coluna de 22px, com o mesmo centro. */
+/* Ícone e figura ocupam a mesma coluna de 22px, com o mesmo centro. */
 .side-row>.subject-fig{width:24px;height:24px;margin:0 -1px}
 .side-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.subject-initial{flex:none;width:22px;font-weight:600;text-align:center;color:var(--muted)}
 .study-plan-icon{flex:none;display:inline-flex}
 .side-row .study-plan-now{display:none}
 #palette-field kbd{display:none}
@@ -109,7 +108,7 @@ body.nav-minimal .pdf-divider::after{content:"";position:absolute;inset:0 -4px}
    barras baixam e o tutor estreita: o espaço vai para a folha. */
 :root.nav-rail{--side-w:62px;--chat:360px}
 /* O texto sai só da vista: ele é o nome do botão para o leitor de tela. */
-body.nav-rail>header .side-row>span:not(.subject-initial,.study-plan-icon){position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+body.nav-rail>header .side-row>span:not(.study-plan-icon){position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 body.nav-rail>header :is(.side-head,#side-sessions){display:none}
 /* O nome do grupo vira um fio entre as ferramentas e as matérias. */
 body.nav-rail>header .side-title{flex:none;height:1px;margin:9px 10px;overflow:hidden;font-size:0;background:var(--border)}
