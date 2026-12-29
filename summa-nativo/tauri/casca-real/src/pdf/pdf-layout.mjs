@@ -172,18 +172,31 @@ export function applyMeasuredSizes(host, entries) {
   if (!pending.length) return;
   const box = host.q('.pdf-viewport');
   if (!box) return;
+  /* Num PDF uniforme (ex.: 1000 páginas do mesmo tamanho), a maioria dos lotes
+     em segundo plano confirma a estimativa: guarda `_viewport`, mas evita
+     regravar `style`, ler `offsetWidth`, alocar `pageOffsets` e agendar rAF. */
+  /** @type {Array<[number, PdfPageEl, PdfViewport, string]>} */
+  const changed = [];
+  for (const [n, viewport] of pending) {
+    const el = host.pageEls[n - 1];
+    if (!el) continue;
+    el._viewport = viewport;
+    const nextStyle = `width:${viewport.width}px;height:${viewport.height}px`;
+    const prevStyle = typeof el.getAttribute === 'function' ? el.getAttribute('style') : null;
+    if (prevStyle !== nextStyle || host._pageH[n - 1] !== viewport.height) {
+      changed.push([n, el, viewport, nextStyle]);
+    }
+  }
+  if (!changed.length) return;
   // Painel escondido (tela inteira do tutor, minimizado): offsets são zero e
   // tocar o scroll apagaria a posição salva (#98). Aplica os tamanhos, não mexe na rolagem.
   const visible = box.offsetWidth > 0;
   const anchor = visible ? scrollAnchorAt(pageOffsets(host._pageH, host._pageGap, host._pageHead), box.scrollTop) : null;
   host._layingOut = true;
-  for (const [n, viewport] of pending) {
-    const el = host.pageEls[n - 1];
-    if (!el) continue;
-    el._viewport = viewport;
+  for (const [n, el, viewport, nextStyle] of changed) {
     // Mesmo formato do atributo da caixa (`pageNode`): o smoke pina
     // `width:Npx;height:Npx` sem espaços; `el.style.width` serializaria outro.
-    el.setAttribute('style', `width:${viewport.width}px;height:${viewport.height}px`);
+    el.setAttribute('style', nextStyle);
     host._pageH[n - 1] = viewport.height;
     refold(host, el);
   }
