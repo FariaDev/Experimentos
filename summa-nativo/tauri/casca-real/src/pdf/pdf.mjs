@@ -210,7 +210,7 @@ export class PdfPanel {
    if(top===null)return;
    event.preventDefault();view.scrollTop=top;
   });
-  watchWidthSteps(this.el,[520,380,320,300,240,200]);
+  this.unwatchWidth=watchWidthSteps(this.el,[520,380,320,300,240,200]);
   $('#pdf-grid').append(this.el);this.q=s=>this.el.querySelector(s);
   this.q('.pdf-find input').addEventListener('input',()=>this.clearFind());
   // Shift+Enter recua uma ocorrência; o submit não diz a tecla (TASK-179).
@@ -828,7 +828,7 @@ export function makePdfDivider(){
  if(first)first.after(div);else $('#pdf-grid').append(div);
  sayPdfSplit(div);
  let split=0;/* a medida só vai para o `html` ao soltar (readers.css, `--pdf-drag`) */
- bindPointerDrag(div,e=>{const grid=$('#pdf-grid').getBoundingClientRect();split=pdfSplitClamp((e.clientX-grid.left)/grid.width);div.previousElementSibling?.style.setProperty('--pdf-drag',`${split*100}%`);div.setAttribute('aria-valuenow',String(Math.round(split*100)));},()=>{if(split)setPdfSplitPct(split);split=0;div.previousElementSibling?.style.removeProperty('--pdf-drag');save();});
+ bindPointerDrag(div,e=>{const grid=$('#pdf-grid').getBoundingClientRect();if(!(grid.width>0))return;split=pdfSplitClamp((e.clientX-grid.left)/grid.width);div.previousElementSibling?.style.setProperty('--pdf-drag',`${split*100}%`);div.setAttribute('aria-valuenow',String(Math.round(split*100)));},()=>{if(split)setPdfSplitPct(split);split=0;div.previousElementSibling?.style.removeProperty('--pdf-drag');save();});
  div.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();setPdfSplitPct(pdfSplitValue()+(e.key==='ArrowLeft'?-.02:.02));save();});
  return div;
 }

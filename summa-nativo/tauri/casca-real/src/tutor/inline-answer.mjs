@@ -216,10 +216,15 @@ export function openInlineAnswer(spot, send) {
     }
   }
 
+  /* A largura à vista do leitor, só para esta faixa (`.inline-in`). */
+  const room = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width > 0) inside.style.setProperty('--view-w', `${entry.contentRect.width}px`);
+  }) : null;
   const shut = () => {
     if (current !== mine) return;
     current = null;
     watch.disconnect();
+    room?.disconnect();
     cancelAnimationFrame(frame);
     window.removeEventListener('desk-tabs-lock', schedule);
     window.removeEventListener('desk-conversation-changed', left);
@@ -235,6 +240,7 @@ export function openInlineAnswer(spot, send) {
   if (!foldAt(panel, page, spot.range, node)) return false;
   current = mine;
   const viewport = /** @type {HTMLElement} */ (node.closest('.pdf-viewport'));
+  if (viewport) room?.observe(viewport);
   watch.observe($('#messages'), {childList: true, subtree: true, characterData: true});
   window.addEventListener('desk-tabs-lock', schedule);
   window.addEventListener('desk-conversation-changed', left);

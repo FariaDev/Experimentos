@@ -556,7 +556,7 @@ function applyCourseData(data){
     execução nasce segurada — nada é enviado sozinho. */
  adoptQueue(data.pending);
  restoreAttachments(data.pending);
- for(const p of S.panels){p.version++;p.resize.disconnect();clearTimeout(p.resizeTimer);clearTimeout(p.zoomTimer);cancelAnimationFrame(p._visibleFrame);p.cancelRenders();}
+ for(const p of S.panels){p.version++;p.resize.disconnect();p.unwatchWidth?.();clearTimeout(p._pageTimer);clearTimeout(p.resizeTimer);clearTimeout(p.zoomTimer);cancelAnimationFrame(p._visibleFrame);p.cancelRenders();}
  $('#pdf-grid').replaceChildren();S.library=data.library||[];
  /* Orientação por caminho: o mapa da matéria volta antes dos painéis, então o
     `load` de cada leitor já encontra a volta salva (legado sem mapa = 0). */

@@ -455,6 +455,8 @@ const seenWidth = new Map();
 /** @param {ResizeObserverEntry[]} entries */
 function refitTabs(entries) {
   let room = fitted?.room ?? 0;
+  /* Escondida (tutor em tela cheia), a barra não tem medida: na volta, mede de novo. */
+  if (entries.some(({target, contentRect: {width}}) => target === $('#tabs') && width <= 0)) fitted = null;
   for (const {target, contentRect: {width}} of entries) {
     const grown = width - (seenWidth.get(target) ?? NaN);
     seenWidth.set(target, width);
@@ -741,6 +743,9 @@ export function connectTabs(actions) {
     const resized = new ResizeObserver(refitTabs);
     for (const box of [$('#tabs'), $('#tabs-nav')]) if (box) resized.observe(box);
   }
+  /* Folha estreita: as ferramentas de trás ficam só com o ícone, e o tamanho delas muda. */
+  const sheet = $('#references');
+  if (sheet && typeof MutationObserver === 'function') new MutationObserver(fitTabs).observe(sheet, {attributes: true, attributeFilter: ['data-upto']});
   /* A letra do app chega depois da primeira pintura e muda a largura dos nomes. */
   void document.fonts?.ready?.then(fitTabs);
   const pair = $('#tabs-beside');

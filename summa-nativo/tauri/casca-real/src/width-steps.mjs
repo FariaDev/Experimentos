@@ -24,15 +24,18 @@ let observer = null;
 /**
  * Mantém `data-upto` da caixa em dia com a largura de conteúdo dela.
  * @param {Element | null | undefined} box @param {number[]} steps
+ * @returns {() => void} solta a caixa, para quem sai da janela
  */
 export function watchWidthSteps(box, steps) {
-  if (!box || typeof ResizeObserver !== 'function') return;
+  if (!box || typeof ResizeObserver !== 'function') return () => {};
   observer ??= new ResizeObserver((entries) => {
     for (const {target, contentRect} of entries) {
+      if (!(contentRect.width > 0)) continue; // escondida: vale o degrau de antes
       const upto = stepsFor(contentRect.width, watched.get(target) ?? []);
       if (/** @type {HTMLElement} */ (target).dataset.upto !== upto) /** @type {HTMLElement} */ (target).dataset.upto = upto;
     }
   });
   watched.set(box, steps);
   observer.observe(box);
+  return () => observer?.unobserve(box);
 }

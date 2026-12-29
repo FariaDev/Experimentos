@@ -17,7 +17,7 @@
 :root[data-theme=light] .page-fold{color-scheme:only light}
 :root[data-theme=dark] .page-fold{color-scheme:only dark}
 /* Com zoom a página passa da folha; a faixa fica na parte à vista. */
-.inline-in{position:sticky;left:0;box-sizing:border-box;width:100%;max-width:min(100%,calc(100cqw - 3px));display:flex;flex-direction:column;gap:10px;padding:10px 16px 14px 24px}
+.inline-in{position:sticky;left:0;box-sizing:border-box;width:100%;max-width:min(100%,calc(var(--view-w,100%) - 3px));display:flex;flex-direction:column;gap:10px;padding:10px 16px 14px 24px}
 .inline-in>header{display:flex;align-items:flex-start;gap:2px}
 .inline-in>header strong{flex:1;min-width:0;max-height:4.5em;overflow:auto;padding:5px 0;font-size:var(--fs-lg);font-weight:600;line-height:1.5;overflow-wrap:anywhere}
 .inline-in .icon-btn{flex:none;width:32px;height:32px;padding:0;border-radius:var(--r-sm);color:var(--muted)}

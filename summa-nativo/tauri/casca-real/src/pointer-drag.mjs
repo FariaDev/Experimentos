@@ -15,9 +15,7 @@ export function bindPointerDrag(element,move,finish=()=>{},begin=()=>{}){
   if(pointer===null||(event?.pointerId!==undefined&&event.pointerId!==pointer))return;
   const id=pointer;pointer=null;
   if(element.hasPointerCapture(id))element.releasePointerCapture(id);
-  flush();
-  finish();
-  tell(false);
+  try{flush();finish();}finally{tell(false);}
  };
  element.addEventListener('pointerdown',event=>{
   if(pointer!==null||event.button!==0||event.isPrimary===false)return;

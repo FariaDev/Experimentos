@@ -48,6 +48,18 @@ test('vários movimentos do mouse no mesmo quadro viram um só, o último', () =
   assert.deepEqual(avisos, [true, false]);
 });
 
+test('um arrasto que falha no fim ainda avisa que acabou', () => {
+  const {el, manda, avisos} = divisor();
+  /** @type {Record<string, (evento: any) => void>} */
+  const ouvintes = {};
+  const ouvir = el.addEventListener.bind(el);
+  el.addEventListener = (/** @type {string} */ tipo, /** @type {any} */ fn) => { ouvintes[tipo] = fn; ouvir(tipo, fn); };
+  bindPointerDrag(el, () => {}, () => { throw Error('falhou'); });
+  manda('pointerdown');
+  assert.throws(() => ouvintes.pointerup({pointerId: 1}), /falhou/);
+  assert.deepEqual(avisos, [true, false]);
+});
+
 test('páginas da faixa: as mesmas da varredura inteira, lendo poucas', () => {
   let lidas = 0;
   const paginas = Array.from({length: 720}, (_, i) => ({get offsetTop() { lidas++; return 46 + i * 808; }, offsetHeight: i % 7 ? 800 : 600}));
@@ -66,16 +78,20 @@ test('degraus de largura: valem até o limite, e a caixa só muda quando cruza u
   assert.equal(stepsFor(380.5, [520, 380, 240]), '520');
   assert.equal(stepsFor(900, [520]), '');
   /** @type {any} */
-  let avisar;
+  let avisar, solta;
   const antes = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = /** @type {any} */ (class { constructor(/** @type {any} */ fn) { avisar = fn; } observe() {} });
+  globalThis.ResizeObserver = /** @type {any} */ (class { constructor(/** @type {any} */ fn) { avisar = fn; } observe() {} unobserve(/** @type {any} */ alvo) { solta = alvo; } });
   try {
     let escritas = 0, valor = /** @type {string | undefined} */ (undefined);
     const caixa = /** @type {any} */ ({dataset: {get upto() { return valor; }, set upto(v) { escritas++; valor = v; }}});
-    watchWidthSteps(caixa, [520, 380]);
+    const soltar = watchWidthSteps(caixa, [520, 380]);
     for (const width of [600, 560, 530, 519, 500, 381]) avisar([{target: caixa, contentRect: {width}}]);
     assert.equal(valor, '520');
     assert.equal(escritas, 2, 'uma ao nascer e uma ao cruzar 520');
+    avisar([{target: caixa, contentRect: {width: 0}}]);
+    assert.equal(escritas, 2, 'escondida, fica como estava');
+    soltar();
+    assert.equal(solta, caixa, 'quem sai da janela deixa de ser observado');
   } finally { globalThis.ResizeObserver = antes; }
 });
 

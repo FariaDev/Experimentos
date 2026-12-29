@@ -153,7 +153,7 @@ window.desk.onMenuStop(()=>{if(S.busy&&!$('#pi-dialog').open){window.dispatchEve
 window.desk.onMenuChatToggle(()=>toggleChat());
 /* A calculadora é view do Bend (`core/calcview.bend` → `desk/src/calc.mjs`) e
    abre por cima da caixa de mensagem. */
-initCalculator();initPopSpace();
+initCalculator();
 watchWidthSteps($('#references'),[560]);watchWidthSteps($('#composer-box'),[419]);
 initComposerResize({field:composerField(),grip:$('#composer-grip'),column:$('#chat'),save});
 /* Divisor focável anuncia o valor: limites no markup, `now` sincronizado
@@ -312,6 +312,7 @@ initTutorHeader({
  connect:()=>connect().catch(()=>{}),
  compactNow:()=>doCompact('')
 });
+initPopSpace(); // depois do cabeçalho, que cria o "Vai junto"
 
 /** @param {any} _destination @param {any} hit @param {{annotate?: boolean}} [options] */ async function openStudyResult(_destination,hit,{annotate=false}={}){
  if(S.busy||S.connecting||S.switching)throw Error(t('study.waitOpen'));
