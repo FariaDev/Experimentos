@@ -2649,11 +2649,8 @@ pub fn run() {
     // normal nem compila o plugin — ver updater-teste/ e RESULTADO-B10.
     #[cfg(feature = "atualizador")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
-    // Notificação fora do macOS (B.11, B9#5): o plugin sobe só onde a
-    // entrega própria não existe; no Mac o delegate UNUserNotification
-    // de `notificacao.rs` segue dono (sem conflito de delegate).
-    #[cfg(not(target_os = "macos"))]
-    let construtor = construtor.plugin(tauri_plugin_notification::init());
+    // Notificação própria em `notificacao.rs` (UNUserNotificationCenter no macOS;
+    // notify-rust direto em Linux/Windows): `tauri_plugin_notification` não é usado.
     #[cfg(any(feature = "prova-relogio", debug_assertions))]
     let construtor = construtor.plugin(relogio_prova::init());
     let raiz_pack = ggb::diretorio_do_pack();
@@ -2698,14 +2695,16 @@ pub fn run() {
             aviso_abertura::janela_carregada();
         }
     });
+    // Atalho global do Conferir existe só no Windows (`conferir/atalho_win.rs`):
+    // fora dele inicializar o plugin abre conexão/thread de teclas globais (X11
+    // no Linux) sem nunca registrar nenhum atalho.
+    #[cfg(target_os = "windows")]
+    let construtor = construtor.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
         .plugin(tauri_plugin_dialog::init())
-        // Atalho global do Conferir no Windows (P0-1): o registro é só do
-        // Rust (`conferir/atalho_win.rs`), sem comando JS nem capability.
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
             ggb::responder(&raiz_pack, pedido)
         })
