@@ -184,10 +184,15 @@ export default defineConfig({
     outDir: path.join(TAURI_DIR, 'dist'),
     emptyOutDir: true,
     modulePreload: {polyfill: false},
-    /* B.1: duas entradas — a fatia (index.html) e a casca real (casca.html). */
+    /* Em release a janela principal abre direto em casca.html (`lib.rs`);
+       `index.html` (calço da fase 0, que também arrastava uma 2ª cópia do
+       pdf.worker.mjs de 2,1 MB e chunks extras de locales) entra só com
+       SUMMA_SHIM_PROVA=1 (builds de harness/prova). */
     rollupOptions: {
       input: {
-        principal: path.join(TAURI_DIR, 'index.html'),
+        ...(process.env.SUMMA_SHIM_PROVA === '1'
+          ? {principal: path.join(TAURI_DIR, 'index.html')}
+          : {}),
         casca: path.join(TAURI_DIR, 'casca.html'),
         /* B.11 D2: página de impressão do material na janela escondida. */
         materialPrint: path.join(TAURI_DIR, 'material-print.html'),
