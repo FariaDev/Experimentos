@@ -12,7 +12,7 @@ import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_R
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {blocoDeCadernos, contextoDaMensagem} from './contexto-estudo.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
-import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, eventoDasFerramentas, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {esquecerSessaoPendenteDaConversa, guardarSessaoPendenteDaConversa, marcarFalhaDaSessaoPendenteDaConversa, naFilaDaConversa, sessaoPendenteDaConversa} from './fila-conversa.mjs';
@@ -904,25 +904,21 @@ export function criarMetodosTutor(deps) {
     return desfecho;
   }
   const mcpIndisponivelNaPasta = (/** @type {string} */ pasta) => mcpIndisponivelPorPasta.has(chaveMcpDaPasta(pasta));
-  /** Aviso `OPENCODE_MCP_FAILED` do adaptador fiel (`opencode-adapter.cjs:261`):
-   *  `desk_warn` ao renderer com a mensagem marcada do catálogo fiel, que o
-   *  chat principal vira toast (`chat-events.mjs:283-285`). */
-  function avisarMcpFalho(/** @type {any} */ desfecho, /** @type {string} */ conversationId) {
-    if (desfecho?.connected === true || typeof emitirParaRenderer !== 'function') return;
-    emitirParaRenderer({
-      type: 'desk_warn', conversationId,
-      message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
-    });
+  /** Falha das ferramentas ou volta delas: a janela mostra e tira o aviso
+   *  acima da caixa de mensagem (`tools-notice.mjs`). */
+  function avisarFerramentas(/** @type {any} */ desfecho, /** @type {string} */ conversationId) {
+    const evento = eventoDasFerramentas(desfecho, conversationId);
+    if (evento && typeof emitirParaRenderer === 'function') emitirParaRenderer(evento);
   }
   async function registrarMcpNaPasta(/** @type {string} */ pasta, /** @type {boolean} */ notificar = true, /** @type {string} */ conversationId = '') {
     const desfecho = anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: deps.idiomaTutor?.(), registrarReal, registrarChamada, folgaNoEnvio: true}));
-    if (notificar) avisarMcpFalho(desfecho, conversationId);
+    if (notificar || desfecho?.connected === true) avisarFerramentas(desfecho, conversationId);
     return desfecho;
   }
   async function garantirMcpNaPasta(/** @type {string} */ pasta, /** @type {string} */ conversationId = '') {
     const eraIndisponivel = mcpIndisponivelNaPasta(pasta);
     const desfecho = anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: deps.idiomaTutor?.(), registrarReal, registrarChamada}));
-    if (!eraIndisponivel) avisarMcpFalho(desfecho, conversationId);
+    if (!eraIndisponivel || desfecho?.connected === true) avisarFerramentas(desfecho, conversationId);
     return desfecho;
   }
 
@@ -1920,6 +1916,13 @@ export function criarMetodosTutor(deps) {
       } catch {
         return [];
       }
+    },
+    /** "Tentar de novo" do aviso: religa as ferramentas da conversa aberta. */
+    tutorToolsRetry: async () => {
+      if (!tutorLigado()) return {ok: false};
+      const {descricao, pasta} = await sessaoCorrenteCompleta();
+      const desfecho = await garantirMcpNaPasta(pasta, String(descricao.path || ''));
+      return {ok: desfecho?.connected === true};
     },
     compact: async (/** @type {any} */ _instrucoes) => {
       if (!tutorLigado()) return stubNomeado('compact')();

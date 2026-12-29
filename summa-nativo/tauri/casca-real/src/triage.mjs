@@ -1,5 +1,6 @@
 // @ts-check
 import {$,S} from './state.mjs';
+import {copyText} from './copy.mjs';
 import {t,applyStaticText} from './ui-text.mjs';
 
 /* "Relatar um problema" (#62), na janela: pede o relatório limpo ao host
@@ -103,7 +104,7 @@ export async function openTriage(){
 
 /** @param {string} text */
 async function copy(text){
- try{await navigator.clipboard.writeText(text);say(t('triage.copied'));}
+ try{await copyText(text);say(t('triage.copied'));}
  catch{say(t('triage.copyFailed'));}
 }
 

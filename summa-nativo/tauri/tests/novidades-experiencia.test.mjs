@@ -107,3 +107,20 @@ test('se a experiência falha, os cartões abrem e a Mesa não fica presa; vers�
     assert.equal(doc.querySelectorAll('.release-note').length, 1);
   } finally { Object.assign(mostrar, antes); fechar(); }
 });
+
+test('"Instalar o OpenCode" da coluna do tutor abre o instalador, e não a apresentação, e já começa', async () => {
+  const {openOpenCodeSetup} = await import('../casca-real/src/release-notes-ui.mjs');
+  let pedidos = 0;
+  /* O DOM falso não tem janela modal, e o `querySelector` dele cria o que não acha. */
+  doc.querySelector = (/** @type {string} */ seletor) => doc.querySelectorAll(seletor)[0] ?? null;
+  const criar = doc.createElement.bind(doc);
+  doc.createElement = (/** @type {string} */ tag) => Object.assign(criar(tag), tag === 'dialog' ? {showModal() {}, close() {}} : {});
+  /** @type {any} */ (window).desk.openCodeInstallSupported = async () => true;
+  /** @type {any} */ (window).desk.openCodeInstall = async () => { pedidos += 1; return {ok: false, code: 'network'}; };
+  await openOpenCodeSetup();
+  assert.equal(pedidos, 1);
+  const quantos = (/** @type {string} */ seletor) => doc.querySelectorAll(seletor).length;
+  assert.deepEqual([quantos('#release-notes-dialog'), quantos('.release-note'), quantos('#news')], [1, 0, 0]);
+  assert.equal(quantos('.release-install-error'), 1, 'diz o que houve');
+  assert.equal(quantos('#release-install'), 1, 'dá para tentar de novo');
+});

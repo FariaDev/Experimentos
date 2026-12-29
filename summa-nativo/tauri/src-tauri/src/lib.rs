@@ -19,6 +19,7 @@ macro_rules! diag {
 
 mod abrir_so;
 mod adocao;
+mod area_transferencia;
 mod ambitus;
 mod aparencia;
 #[cfg(target_os = "linux")]
@@ -62,6 +63,8 @@ mod ggb_pack;
 mod impressao;
 mod impressao_documentos;
 mod isolamento_webview;
+#[cfg(target_os = "linux")]
+mod placa_video;
 mod janela;
 mod zipmin;
 mod livre;
@@ -103,6 +106,7 @@ mod tutor_acl;
 mod opencode_config;
 mod opencode_dono_hora;
 mod opencode_orfaos;
+mod opencode_instalar;
 mod opencode_processo;
 mod opencode_processo_so;
 #[cfg(unix)]
@@ -2450,6 +2454,8 @@ fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, 
 
 pub fn run() {
     opencode_orfaos::marcar_inicio();
+    #[cfg(target_os = "linux")]
+    placa_video::preparar();
     #[cfg(windows)]
     notificacao::declarar_aumid_do_processo();
     // Espelho terminal do `npm run geogebra:offline` fiel
@@ -2875,6 +2881,8 @@ pub fn run() {
             ggb_cache::casca_ggb_cache_gravar,
             ggb_cache::casca_ggb_cache_apagar,
             ggb_pack::casca_ggb_pack_instalar,
+            opencode_instalar::casca_opencode_instalavel,
+            opencode_instalar::casca_opencode_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
             tutor::casca_tutor_http,
@@ -3029,6 +3037,7 @@ pub fn run() {
             notificacao::casca_notificar,
             desklog::casca_desk_log,
             desklog::casca_abrir_log,
+            area_transferencia::casca_area_copiar,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,
             pending::casca_tray_gravar,

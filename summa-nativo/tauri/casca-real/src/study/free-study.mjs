@@ -9,7 +9,7 @@ import {t,text as translated,tutorText,LANGUAGE_EVENT,applyStaticText} from '../
 import {displayFreeTitle} from './free-names.mjs';
 import {FREE_COURSE_ID,api,beginFreeInflight,endFreeInflight,extractData,freeState as sharedFreeState,isFree,isFreeData,workspaceOf} from './free-study-base.mjs';
 import {addMaterial,ensureMaterialStyles,fitPreviewZoom,invalidatePreview,onModelChange,openAddMaterial,openPdfDialog,paintPageIndicator,savePdf,showMaterialDiagnostics,updatePdfPreview,verifyPdf} from './free-study-pdf.mjs';
-import {applyData,connectPdfDialog,flushState,notice,paint,receive,schedulePaint,setBarBusy,setDialogBusy} from './free-study-chrome.mjs';
+import {applyData,connectPdfDialog,flushState,notice,paint,receive,schedulePaint,setBarBusy,setDialogBusy,showCoursePiece} from './free-study-chrome.mjs';
 import {connectQuadroPieces} from './quadro/quadro-pieces.mjs';
 import {mountTutorPdfRefs,paintTutorPdfRefs,resetTutorPdfRefs,tutorPdfRefs} from './tutor-pdf-refs.mjs';
 
@@ -308,7 +308,7 @@ export function initFreeStudy(){
  connectPdfDialog(openPdfDialog);
  if(window.__deskFreeStudy||!$('#free-bar'))return;
  window.__deskFreeStudy=true;
- connectQuadroPieces(schedulePaint);
+ connectQuadroPieces(schedulePaint,showCoursePiece);
  setupPreviewControls();
  paintBarLabels();
  window.addEventListener(LANGUAGE_EVENT,()=>{paintBarLabels();paintTutorPdfRefs();if(freeState.lastData)paint(freeState.lastData);const verify=$('#free-pdf-verify');if(verify){verify.textContent=t('free.pdf.verify');verify.title=t('free.pdf.verify.title');}});

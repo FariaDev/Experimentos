@@ -19,6 +19,7 @@ import {showDialog,cancelDialogRequest} from './chat-dialogs.mjs';
 import {showCompactionFailure} from './chat-compact.mjs';
 import {addChatSearchEntry} from './chat-search-view.mjs';
 import {connectionNotice} from '../connection-notice.mjs';
+import {toolsNotice} from '../context-dock.mjs';
 import {settlePassivity} from './passivity-notice.mjs';
 import {setComposerText} from '../composer/composer-field.mjs';
 
@@ -39,6 +40,10 @@ function handleChatEvent(e){
  /* Identidade da conversa: evento explícito de OUTRA conversa (troca de
     matéria/conversa em andamento) é descartado por identidade — nunca pinta
     no DOM da conversa errada. Eventos sem `conversationId` (Pi atual) seguem. */
+ /* Antes do descarte: ao trocar de conversa, a falha chega antes de a janela
+    mudar para ela, e o aviso já é guardado por conversa. */
+ if(e.type==='desk_warn'&&e.code==='OPENCODE_MCP_FAILED'){console.warn('Tutor:',e.message);toolsNotice.failed(e.conversationId||S.currentSession);return;}
+ if(e.type==='desk_tools_ready'){toolsNotice.ready(e.conversationId||S.currentSession);return;}
  if(typeof e.conversationId==='string'&&e.conversationId&&S.currentSession&&e.conversationId!==S.currentSession)return;
  if(['agent_start','message_start','message_update','message_end','tool_execution_start','tool_execution_end'].includes(e.type))S.busyStall=0;
  if(e.type==='agent_start'){
@@ -276,7 +281,8 @@ function handleChatEvent(e){
     nada de estado de conexão — o log fica no desk.log (main.cjs) e o console
     guarda o rastro. É só visibilidade — nada aqui mexe em busy, conexão, fila
     nem reenvia; o console genérico continua igual para o que não for
-    reconhecido. As ferramentas da Summa fora da conversa (#55) viram toast.
+    reconhecido. As ferramentas da Summa fora da conversa (#55) viram aviso
+    acima da caixa de mensagem.
     A recusa do
     modelo no turno (#528) é a outra exceção, mas agora PERSISTENTE (#551): a
     frase curta entra no diário do turno recusado, no mesmo bloco "Turno
@@ -286,8 +292,7 @@ function handleChatEvent(e){
  if(e.type==='turn_mark')markRefusedTurn({runId:e.runId,text:uiText(String(e.message||''))});
  if(e.type==='desk_warn'){
   console.warn('Tutor:',e.message);
-  if(e.code==='OPENCODE_MCP_FAILED')toast(e.message);
-  else if(e.code==='OPENCODE_MODEL_UNAVAILABLE'){
+  if(e.code==='OPENCODE_MODEL_UNAVAILABLE'){
    /* #551: a recusa no turno vira marca no diário, não toast. O chip do
       modelo já muda para a seleção que o aviso carrega — o padrão aplicado
       ou, sem padrão aplicado, o recusado que continua na sessão (#652) —

@@ -11,7 +11,7 @@ const regra = /\.pdf-panel\.pinned\{flex-basis:(.+)\}/.exec(css)?.[1] ?? '';
 /** @param {number} total @param {number} vao @param {number} parte */
 function folha(total, vao, parte) {
   const js = regra
-    .replaceAll('var(--sheet-gap)', String(vao)).replaceAll('var(--pdf-left,50%)', `${parte}%`).replaceAll('var(--pdf-other,250px)', '250')
+    .replaceAll('var(--sheet-gap)', String(vao)).replaceAll('var(--pdf-drag,var(--pdf-left,50%))', `${parte}%`).replaceAll('var(--pdf-other,250px)', '250')
     .replace(/([\d.]+)%/g, (_t, n) => String((total * Number(n)) / 100)).replaceAll('px', '')
     .replaceAll('round(down,', 'arredondar(').replaceAll('calc(', '(').replace(/\b(min|max)\(/g, 'Math.$1(');
   return new Function('arredondar', 'clamp', `return ${js}`)(

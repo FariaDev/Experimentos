@@ -75,7 +75,7 @@ function leitor(doc) {
   });
   /** @type {any} */
   const p = Object.create(PdfPanel.prototype);
-  Object.assign(p, {doc, version: 1, zoom: 1, rotation: 0, renderTasks: new Map(), drawnPages: new Map(), pageEls: folhas,
+  Object.assign(p, {doc, version: 1, zoom: 1, rotation: 0, renderTasks: new Map(), drawnPages: new Map(), inked: new Set(), pageEls: folhas,
     el: {isConnected: true}, q: () => box, findTerm: '', findOcc: null});
   const ir = async (/** @type {number} */ n, espera = true) => {
     box.scrollTop = (n - 1) * ALTURA;

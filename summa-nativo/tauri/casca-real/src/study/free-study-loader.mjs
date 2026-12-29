@@ -53,9 +53,12 @@ function hasTutorPdfDraft(data) {
  */
 export function mountFreeStudyBoot({loader = freeStudy, window: win = globalThis.window, state = S, toast = () => {}} = {}) {
   const fail = (error) => toast(error?.message || String(error));
+  /** O último dado da área aberta, para o módulo que chega depois dele. @type {any} */
+  let last = null;
   const loadThen = (run) => loader.init().then(run).catch(fail);
   const onWorkspace = (event) => {
     const data = event?.detail;
+    last = data;
     if (loader.current() || (!isFreeData(data) && !hasTutorPdfDraft(data))) return;
     loadThen(() => loader.receiveWorkspace(data));
   };
@@ -67,10 +70,21 @@ export function mountFreeStudyBoot({loader = freeStudy, window: win = globalThis
     if (loader.current()) return;
     loadThen(() => loader.receiveTutorMaterial(data));
   };
+  /* "Abrir numa aba" numa matéria: as abas das peças moram neste módulo. */
+  const onOpenPiece = (event) => {
+    if (loader.current()) return;
+    const {detail} = event;
+    loadThen(async () => {
+      if (last) await loader.receiveWorkspace(last);
+      win.dispatchEvent(new CustomEvent('quadro-open-piece', {detail}));
+    });
+  };
+  win.addEventListener('quadro-open-piece', onOpenPiece);
   win.addEventListener('desk-workspace', onWorkspace);
   win.addEventListener('desk-chrome', onChrome);
   const offMaterial = /** @type {(() => void)|undefined} */ (/** @type {unknown} */ (win.desk?.onTutorMaterial?.(onTutorMaterial)));
   return () => {
+    win.removeEventListener('quadro-open-piece', onOpenPiece);
     win.removeEventListener('desk-workspace', onWorkspace);
     win.removeEventListener('desk-chrome', onChrome);
     offMaterial?.();

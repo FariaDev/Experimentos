@@ -17,7 +17,7 @@ import {TEXTO_OPENCODE_AUSENTE, publicarInstrucoesTutor, admitirSessaoNoServidor
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
-import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -6300,12 +6300,8 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
       {
         registrarMcp: async (pasta) => {
           const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, idioma: idiomaTutorAtual(), registrarReal, registrarChamada});
-          if (desfecho?.connected !== true) {
-            emitirParaOuvintes({
-              type: 'desk_warn', conversationId: String(caminho || ''),
-              message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
-            });
-          }
+          const evento = eventoDasFerramentas(desfecho, String(caminho || ''));
+          if (evento) emitirParaOuvintes(evento);
           return desfecho;
         },
         antesDoPost: async (/** @type {string} */ sesAtual) => {
@@ -6626,12 +6622,39 @@ deskReal.reviewProposalRespond = async (/** @type {any} */ carga) => {
    em `tutor-material-shim.mjs`), que emite `{courseId, conversationId, ...}`. */
 deskReal.onTutorMaterial = registrarOuvinteReal('onTutorMaterial');
 for (const canal of [
-  'onOpenCodeInstallProgress',
   'onPhoneEvent',
   'onLivrosProgresso',
 ]) {
   deskReal[canal] = registrarOuvinte(canal);
 }
+/* Instalar o OpenCode pelo botão: o Rust baixa, confere e guarda; aqui fica uma
+   instalação por vez e a releitura do programa achado, para o tutor ligar sem
+   reabrir o app. */
+deskReal.onOpenCodeInstallProgress = registrarOuvinteReal('onOpenCodeInstallProgress');
+if (!chamadoraEhLateral) escutarEventoTauri('casca-opencode-instalar', (carga) => dispararOuvintes('onOpenCodeInstallProgress', carga));
+deskReal.openCodeInstallSupported = async () => await invoke('casca_opencode_instalavel') === true;
+/** @type {Promise<any> | null} */
+let instalacaoOpenCode = null;
+deskReal.openCodeInstall = () => {
+  instalacaoOpenCode ??= (async () => {
+    const feito = await invoke('casca_opencode_instalar');
+    if (!feito?.ok) {
+      registrarChamada('openCodeInstall', `falhou: ${feito?.code}`);
+      return {ok: false, code: String(feito?.code || 'failed'), message: mensagemTutor(feito?.chave || 'err.opencode.install.failed')};
+    }
+    await redetectarTutor();
+    /* Um caminho antigo escolhido nas Configurações esconderia o programa novo. */
+    if (configCasca?.tutorVersaoAntiga) {
+      const {config} = await deskReal.getConfig();
+      if (config?.opencodePath) await deskReal.saveConfig({...config, opencodePath: ''});
+    }
+    registrarReal('openCodeInstall', `OpenCode ${feito.version}`);
+    const {ligado, binario, versaoAntiga} = fatosDoTutor();
+    return {ok: true, binary: feito.binary, version: feito.version,
+      detected: {detectedOpenCode: ligado ? binario : '', detectedOpenCodeOldVersion: versaoAntiga}};
+  })().finally(() => { instalacaoOpenCode = null; });
+  return instalacaoOpenCode;
+};
 /* B.11 Ambitus (D27/D28): `onAmbitusPage`/`onAmbitusPageThumb` são ouvintes
    reais — o produtor é a ponte (`sendPage` dispara os dois), não um evento
    Tauri: o transporte que alimenta a ponte é a fronteira injetada, com o

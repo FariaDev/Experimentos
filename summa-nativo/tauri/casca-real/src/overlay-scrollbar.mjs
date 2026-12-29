@@ -41,9 +41,12 @@ export function overlayScrollbars(box, host) {
   const paint = () => {
     for (const {side, view, full, at, bar} of axes) {
       const thumb = thumbOf(view(), full(), at());
-      bar.hidden = !thumb;
+      /* Só escreve o que mudou: isto roda a cada quadro da rolagem, e no WebKit
+         repetir o mesmo valor refaz o estilo de quem está em volta. */
+      if (bar.hidden !== !thumb) bar.hidden = !thumb;
       if (!thumb) continue;
-      bar.style[side === 'y' ? 'height' : 'width'] = `${thumb.size}px`;
+      const length = side === 'y' ? 'height' : 'width', size = `${thumb.size}px`;
+      if (bar.style[length] !== size) bar.style[length] = size;
       bar.style.transform = `translate${side.toUpperCase()}(${thumb.offset}px)`;
     }
   };
@@ -53,7 +56,7 @@ export function overlayScrollbars(box, host) {
   box.addEventListener('scroll', () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(paint);
-    host.classList.add('scrolling');
+    if (!host.classList.contains('scrolling')) host.classList.add('scrolling');
     clearTimeout(timer);
     timer = setTimeout(() => host.classList.remove('scrolling'), HIDE_MS);
   }, {passive: true});

@@ -25,7 +25,7 @@ import {xournalMenuAvailable} from './study/xournal-menu.mjs';
 
 /** @typedef {import('./pdf/pdf.mjs').PdfPanel} PdfPanel */
 /** @typedef {{id: string, name: string, path?: string}} FreePiece */
-/** @typedef {{materials: FreePiece[], pieces: FreePiece[], open: string, select: (id: string) => void, close: (id: string) => void}} FreeFacts */
+/** @typedef {{materials: FreePiece[]|null, pieces: FreePiece[], open: string, select: (id: string) => void, close: (id: string) => void}} FreeFacts */
 
 /** Quantos PDFs o menu + mostra antes do "Ver todos". */
 const ADD_MENU_PDFS = 6;
@@ -143,11 +143,16 @@ export function fillFilesMenu(panel, box) {
   }));
 }
 
-/** Os materiais e as peças da sessão Livre são as abas dela; `null` na matéria.
+/** Os materiais e as peças da sessão Livre são as abas dela. Na matéria,
+ * `materials` é `null` (os PDFs são dela) e só vêm as peças que o aluno abriu;
+ * sem nenhuma, `null`.
  * @param {FreeFacts|null} facts @returns {void} */
 export function setFreeTabs(facts) {
   free = facts;
-  if (facts) {
+  if (!facts?.materials) {
+    const pieces = facts?.pieces.map((piece) => piece.id) ?? [];
+    strip.order = [...new Set([...strip.order.filter((id) => isToolTab(id) || tabPdfPath(id) || pieces.includes(id)), ...pieces])];
+  } else {
     const pdfs = facts.materials.filter((item) => item.path).map((item) => pdfTabId(String(item.path)));
     const kept = strip.order.filter((id) => isToolTab(id) || pdfs.includes(id) || S.panels.some((panel) => panel.path && pdfTabId(panel.path) === id) || facts.pieces.some((piece) => piece.id === id));
     strip.order = [...new Set([...kept, ...pdfs, ...facts.pieces.map((piece) => piece.id)])];
@@ -195,7 +200,7 @@ export function activateTab(id) {
 const isPiece = (/** @type {string} */ id) => !!free?.pieces.some((piece) => piece.id === id);
 /* Na Livre, material não fecha: fechar daria a impressão de apagar. A peça
    fecha, porque volta pelo cartão da conversa. */
-const closable = (/** @type {string} */ id) => isToolTab(id) || isPiece(id) || (!free && !!tabPdfPath(id));
+const closable = (/** @type {string} */ id) => isToolTab(id) || isPiece(id) || (!free?.materials && !!tabPdfPath(id));
 
 /** Põe a ferramenta na tira sem abrir. @param {string} id @returns {void} @example keepTab('sidechat') */
 export function keepTab(id) {
@@ -339,7 +344,7 @@ export function dropBeside(id, toRight) {
 function faceOf(id) {
   const path = tabPdfPath(id);
   if (path) {
-    const name = free?.materials.find((item) => item.path === path)?.name || S.library.find((item) => item.path === path)?.name || path.split(/[/\\]/).at(-1) || '';
+    const name = free?.materials?.find((item) => item.path === path)?.name || S.library.find((item) => item.path === path)?.name || path.split(/[/\\]/).at(-1) || '';
     return {name: name.replace(/\.pdf$/i, ''), icon: ''};
   }
   if (isToolTab(id)) {
@@ -439,6 +444,28 @@ export function paintTabs() {
 /* ---------- abas que não cabem ---------- */
 
 /** Mede a tira e manda para o menu "mais abas" as que não cabem nem encolhidas. */
+/* A última conta: larguras dos nomes, espaço e o que ficou de fora. */
+/** @type {{boxes: HTMLElement[], sizes: Array<{width: number, keep: boolean, min: number}>, room: number, cost: number, gap: number, hidden: string} | null} */
+let fitted = null;
+const seenWidth = new Map();
+
+/* Ao arrastar o divisor só muda o espaço da barra, e não os nomes. Medir de novo
+   mostra e esconde cada guia e refaz o layout da janela a cada quadro: basta
+   refazer a conta, e mexer na barra quando a resposta muda. */
+/** @param {ResizeObserverEntry[]} entries */
+function refitTabs(entries) {
+  let room = fitted?.room ?? 0;
+  for (const {target, contentRect: {width}} of entries) {
+    const grown = width - (seenWidth.get(target) ?? NaN);
+    seenWidth.set(target, width);
+    room += target === $('#tabs') ? grown : -grown;
+  }
+  const boxes = [...$('#tabs-list').children];
+  const same = fitted && Number.isFinite(room) && boxes.length === fitted.boxes.length && boxes.every((box, index) => box === fitted?.boxes[index]);
+  if (!fitted || !same || overflowTabs(fitted.sizes, room, fitted.cost, fitted.gap).join() !== fitted.hidden || fitted.hidden) return fitTabs();
+  fitted.room = room;
+}
+
 function fitTabs() {
   const list = $('#tabs-list'), more = $('#tabs-more');
   if (!list || !more || !list.getClientRects().length) return;
@@ -453,7 +480,9 @@ function fitTabs() {
     const width = Math.ceil(box.getBoundingClientRect().width);
     return {width, keep: box.matches('.on,.shown'), min: box.matches('.on.tab-tool') ? width : TAB_MIN};
   });
-  const hidden = overflowTabs(sizes, list.clientWidth + cost, cost, gap);
+  const room = list.clientWidth + cost;
+  const hidden = overflowTabs(sizes, room, cost, gap);
+  fitted = {boxes, sizes, room, cost, gap, hidden: hidden.join()};
   list.classList.remove('measuring');
   boxes.forEach((box, index) => { box.style.minWidth = `${Math.min(sizes[index].width, sizes[index].min)}px`; });
   for (const index of hidden) boxes[index].hidden = true;
@@ -709,7 +738,7 @@ export function connectTabs(actions) {
   });
   if (typeof ResizeObserver === 'function') {
     /* A folha muda de largura, ou a barra das matérias entra nela: refaz a conta. */
-    const resized = new ResizeObserver(fitTabs);
+    const resized = new ResizeObserver(refitTabs);
     for (const box of [$('#tabs'), $('#tabs-nav')]) if (box) resized.observe(box);
   }
   /* A letra do app chega depois da primeira pintura e muda a largura dos nomes. */

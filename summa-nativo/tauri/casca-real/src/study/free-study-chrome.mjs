@@ -3,7 +3,7 @@ import {$,S,toast,loadCourse,layoutSnapshot} from '../state.mjs';
 import {t,text as translated} from '../ui-text.mjs';
 import {displayFreeTitle} from './free-names.mjs';
 import {FREE_COURSE_ID,FREE_DIALOGS,freeState,hasOpenPdf,isFreeData,mainOf,refsOf,workspaceOf} from './free-study-base.mjs';
-import {setFreeTabs,tabsSnapshot} from '../tabs.mjs';
+import {activateTab,setFreeTabs,tabsSnapshot} from '../tabs.mjs';
 import {setChatFull} from '../chat/chat-full.mjs';
 import {closeQuadroPiece,loadQuadroPieces,paintQuadroPieces,selectQuadroPiece} from './quadro/quadro-pieces.mjs';
 
@@ -21,6 +21,16 @@ function setBlank(next){
  setChatFull(blank);
  window.dispatchEvent(new Event('desk-free-blank'));
 }
+const pieceActions={
+ select:id=>{selectQuadroPiece(id);schedulePaint();},
+ close:id=>{closeQuadroPiece(id);schedulePaint();},
+};
+/** Na matéria, a aba da peça vem à frente: sai da ferramenta e da tela cheia do tutor. @param {string} id */
+function showCoursePiece(id){
+ if(freeState.lastData)paint(freeState.lastData);
+ setChatFull(false);
+ activateTab(id);
+}
 function paint(data){
  let free=isFreeData(data);
  /* O host é autoritativo: com uma matéria real ativa, nenhum resíduo de
@@ -37,8 +47,9 @@ function paint(data){
  main?.classList.toggle('workspace-free',free);
  references?.classList.toggle('workspace-free',free);
  if(!free){
-  setFreeTabs(null);
-  if(piece){loadQuadroPieces('',schedulePaint);paintQuadroPieces(piece,'');}
+  loadQuadroPieces(S.currentCourseId?S.currentSession||'':'',schedulePaint,'',{list:false});
+  const quadro=piece?paintQuadroPieces(piece,S.panels?.[0]?.path||'',{auto:false}):{open:'',tabs:[]};
+  setFreeTabs(quadro.tabs.length?{materials:null,pieces:quadro.tabs,open:piece&&!piece.hidden?quadro.open:'',...pieceActions}:null);
   setBlank(false);
   return;
  }
@@ -55,13 +66,7 @@ function paint(data){
  const open=materials.find(material=>material.path===path)?.id||'';
  loadQuadroPieces(S.currentSession||'',schedulePaint,workspace.quadroOpen);
  const quadro=piece?paintQuadroPieces(piece,open):{open,tabs:[]};
- setFreeTabs({materials,pieces:quadro.tabs,open:piece&&!piece.hidden?quadro.open:'',select:id=>{
-  selectQuadroPiece(id);
-  schedulePaint();
- },close:id=>{
-  closeQuadroPiece(id);
-  schedulePaint();
- }});
+ setFreeTabs({materials,pieces:quadro.tabs,open:piece&&!piece.hidden?quadro.open:'',...pieceActions});
  setBlank(!materials.length&&!quadro.tabs.length&&!hasOpenPdf()&&!tabsSnapshot().order.length);
 }
 /* O `loadCourse` avisa o chrome antes de terminar de carregar os PDFs (os
@@ -173,4 +178,4 @@ function assistantSources(){
 
 window.addEventListener('desk-tabs-painted',schedulePaint);
 
-export {connectPdfDialog,paint,schedulePaint,receive,applyData,flushState,setDialogBusy,setBarBusy,notice,assistantSources};
+export {connectPdfDialog,showCoursePiece,paint,schedulePaint,receive,applyData,flushState,setDialogBusy,setBarBusy,notice,assistantSources};

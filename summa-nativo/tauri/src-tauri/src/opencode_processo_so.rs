@@ -69,7 +69,7 @@ fn executar_com_prazo(
     for (nome, valor) in ambiente {
         comando.env(nome, valor);
     }
-    crate::processo::sem_console(&mut comando);
+    crate::processo::externo(&mut comando);
     let mut filho = comando.spawn().ok()?;
     let out = ler_tudo(filho.stdout.take()?);
     let err = ler_tudo(filho.stderr.take()?);
@@ -256,7 +256,7 @@ pub(crate) fn matar_grupo(alvo: &AlvoSinal) -> Result<(), String> {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        crate::processo::sem_console(&mut comando);
+        crate::processo::externo(&mut comando);
         if let Ok(mut filho) = comando.spawn() {
             let limite = Instant::now() + prazo;
             loop {

@@ -59,7 +59,7 @@ export const registrarPasta = (/** @type {string} */ pasta) => { mcpPorPasta.set
 /** PDFs que o "Rust" autorizou a ler. @type {Set<string>} */ export const concedidos = new Set();
 /** Todos os `invoke`, na ordem. @type {Array<[string, any]>} */ export const chamadas = [];
 /** Extras de um teste: o comando → função. @type {Record<string, (a: any) => any>} */ export const comandosExtras = {};
-export const estado = {resposta: 'Resposta inventada.', salvo: /** @type {any} */ (null), caiuMcp: new Set()};
+export const estado = {resposta: 'Resposta inventada.', salvo: /** @type {any} */ (null), caiuMcp: new Set(), mcpFalha: ''};
 /** Os quadros e as peças guardados, por conversa. */ export const atividades = criarLojaAtividadesFake({runtime: '/iso'});
 
 const b64 = (/** @type {any} */ valor) => Buffer.from(JSON.stringify(valor)).toString('base64');
@@ -72,6 +72,8 @@ livros.set(`${LIVRO}/leitura.json`, b64({pagina: 1, leuAte: {pagina: 1, passo: 1
 async function tutorHttp(/** @type {any} */ {metodo, rota, corpo}) {
   if (rota.startsWith('/api/mcp')) {
     const pasta = new URLSearchParams(rota.split('?')[1] || '').get('location[directory]') || '';
+    /* O processo do MCP morre ao subir, como com um Node que não abre. */
+    if (estado.mcpFalha) return {status: 200, payload: {data: [{name: 'mesa', status: {status: 'failed', error: estado.mcpFalha}}]}};
     const vivo = mcpPorPasta.has(pasta) && !estado.caiuMcp.has(pasta);
     return {status: 200, payload: {data: vivo ? [{name: 'mesa', status: 'connected'}] : []}};
   }
@@ -79,7 +81,7 @@ async function tutorHttp(/** @type {any} */ {metodo, rota, corpo}) {
   return {status: r.status, payload: await r.json().catch(() => null)};
 }
 
-const emitir = (/** @type {string} */ canal, /** @type {any} */ payload) => { for (const fn of ouvintes.get(canal) || []) fn({payload}); };
+export const emitir = (/** @type {string} */ canal, /** @type {any} */ payload) => { for (const fn of ouvintes.get(canal) || []) fn({payload}); };
 let lendoEventos = false;
 async function abrirEventos() {
   if (lendoEventos) return;

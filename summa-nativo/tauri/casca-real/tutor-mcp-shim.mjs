@@ -45,6 +45,24 @@ export function mensagemFalhaMcp(status) {
   return mensagemTutor('opencode.mcp.failed', {reason: mensagemTutor('opencode.mcp.reason.noAnswer')});
 }
 
+/* Conversas cuja falha a janela já conhece. @type {Set<string>} */
+const semFerramentas = new Set();
+
+/**
+ * O que a janela precisa saber de um registro: a falha, ou a volta das
+ * ferramentas numa conversa que estava sem elas. `null` quando nada mudou.
+ * @param {any} desfecho @param {string} conversationId
+ * @returns {Record<string, unknown> | null}
+ * @example eventoDasFerramentas({connected: false, status: 'failed'}, 'c')?.code // 'OPENCODE_MCP_FAILED'
+ */
+export function eventoDasFerramentas(desfecho, conversationId) {
+  if (desfecho?.connected === true) {
+    return semFerramentas.delete(conversationId) ? {type: 'desk_tools_ready', conversationId} : null;
+  }
+  semFerramentas.add(conversationId);
+  return {type: 'desk_warn', conversationId, message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED'};
+}
+
 /**
  * O prompt do tutor com a linha de indisponibilidade quando o MCP `mesa` não
  * conectou (`opencode-adapter.cjs:222-229`: base trimada + nota trimada,
@@ -116,6 +134,13 @@ export function statusMcpMesaDoPayload(payload) {
   return '';
 }
 
+/** O que o OpenCode disse da falha, para o registro do app. @param {unknown} payload @returns {string} */
+export function erroMcpMesaDoPayload(payload) {
+  const itens = Array.isArray(/** @type {any} */ (payload)?.data) ? /** @type {any} */ (payload).data : [];
+  const mesa = itens.find((/** @type {any} */ item) => String(item?.name || '') === 'mesa');
+  return String(mesa?.status?.error || '').slice(0, 300);
+}
+
 /** @param {unknown} pasta @returns {string} */
 function consultaDaPasta(pasta) {
   if (typeof pasta !== 'string' || !pasta) {
@@ -157,13 +182,17 @@ export async function esperarMcpMesaNaPasta({tutorHttp, pasta, timeoutMs, pollMs
   const limite = Date.now() + (Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : MCP_TIMEOUT_MS);
   const pausa = Number.isFinite(Number(pollMs)) && Number(pollMs) > 0 ? Number(pollMs) : MCP_POLL_MS;
   while (Date.now() < limite) {
-    const status = await statusMcpMesaNaPasta({tutorHttp, pasta});
+    const resposta = await tutorHttp('GET', `/api/mcp${consultaDaPasta(pasta)}`).catch(() => null);
+    const status = statusMcpMesaDoPayload(resposta?.payload);
     if (status === 'connected' || status === 'ready') {
       folgaDevida.set(pasta, Date.now() + MCP_GRACE_MS);
       if (!folgaNoEnvio) await esperarFolgaDevida(pasta);
       return {connected: true};
     }
-    if (status === 'failed' || status === 'error') return {connected: false, status, reason: `status ${status}`};
+    if (status === 'failed' || status === 'error') {
+      const erro = erroMcpMesaDoPayload(resposta?.payload);
+      return {connected: false, status, reason: `status ${status}${erro ? `: ${erro}` : ''}`};
+    }
     await new Promise((resolve) => setTimeout(resolve, pausa));
   }
   return {connected: false, status: 'timeout', reason: 'timeout'};

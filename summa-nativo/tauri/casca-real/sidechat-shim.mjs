@@ -319,8 +319,8 @@ export function criarLateral(deps) {
   let heranca = null;
 
   /** Emite o `desk_warn` de MCP falho ao renderer do lateral, como o
-   *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral só loga
-   *  (`sidechat.mjs:584-587`), o toast é do chat principal. */
+   *  adaptador fiel (`opencode-adapter.cjs:261`); o renderer lateral
+   *  mostra um toast; o chat principal, o aviso acima da caixa. */
   function avisarMcpFalhoLateral(/** @type {any} */ descritor, /** @type {any} */ desfecho) {
     disparar({id: descritor.id, engine: 'opencode', event: {
       type: 'desk_warn', code: 'OPENCODE_MCP_FAILED', message: mensagemFalhaMcp(desfecho?.status),

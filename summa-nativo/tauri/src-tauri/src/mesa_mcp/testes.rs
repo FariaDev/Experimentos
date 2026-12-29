@@ -197,6 +197,29 @@ fn sem_node_as_ferramentas_sobem_pelo_opencode() {
     assert_eq!(com_motor(&opencode, base).environment["BUN_BE_BUN"], "1");
 }
 
+#[cfg(unix)]
+#[test]
+fn node_quebrado_da_lugar_ao_opencode() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("summa-node-serve-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let falso = |nome: &str, corpo: &str| {
+        let caminho = dir.join(nome);
+        std::fs::write(&caminho, corpo).unwrap();
+        std::fs::set_permissions(&caminho, std::fs::Permissions::from_mode(0o755)).unwrap();
+        caminho.into_os_string().into_string().unwrap()
+    };
+    /* 127 é a saída do carregador quando falta uma biblioteca. */
+    let quebrado = falso("quebrado", "#!/bin/sh\nexit 127\n");
+    let bom = falso("bom", "#!/bin/sh\nexit 0\n");
+    assert!(!node_serve(&quebrado));
+    assert!(!node_serve(dir.join("nao-existe").to_str().unwrap()));
+    assert!(node_serve(&bom));
+    let motor = escolher_motor(Some(quebrado).filter(|n| node_serve(n)), || Some("/o/opencode".into()));
+    assert_eq!(motor, Some(Motor::OpenCode("/o/opencode".into())));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn o_mcp_copiado_leva_tudo_que_importa() {
     let dir = std::env::temp_dir().join(format!("summa-mcp-copia-{}", std::process::id()));

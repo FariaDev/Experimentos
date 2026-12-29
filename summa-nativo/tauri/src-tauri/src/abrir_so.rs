@@ -103,7 +103,7 @@ fn comando_unix(alvo: &OsStr, revelar: bool) -> std::process::Command {
 #[cfg(not(windows))]
 fn executar(mut comando: std::process::Command) -> Result<(), String> {
     let programa = comando.get_program().to_string_lossy().into_owned();
-    let mut filho = comando
+    let mut filho = crate::processo::externo(&mut comando)
         .spawn()
         .map_err(|e| format!("{programa} falhou ao lançar: {e}"))?;
     std::thread::spawn(move || match filho.wait() {
@@ -120,7 +120,7 @@ pub fn abrir_ambitus() -> bool {
     #[cfg(windows)]
     return windows::abrir(OsStr::new("ambitus.exe")).is_ok();
     #[cfg(not(windows))]
-    comando_ambitus()
+    crate::processo::externo(&mut comando_ambitus())
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -148,7 +148,7 @@ pub fn obsidian_disponivel() -> bool {
         || std::env::var_os("HOME")
             .is_some_and(|casa| Path::new(&casa).join("Applications/Obsidian.app").is_dir());
     #[cfg(not(any(windows, target_os = "macos")))]
-    std::process::Command::new("xdg-mime")
+    crate::processo::externo(&mut std::process::Command::new("xdg-mime"))
         .args(["query", "default", "x-scheme-handler/obsidian"])
         .output()
         .is_ok_and(|saida| {

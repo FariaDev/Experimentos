@@ -131,7 +131,8 @@ export function messageQuote(selection){
  if(text.length>8000)text=text.slice(0,8000).trimEnd()+'…';
  return text;
 }
-export function hideQuoteButton(){$('#quote-btn').hidden=true;const pop=$('#quote-pop');if(pop)pop.hidden=true;}
+/* Cada passo da rolagem do PDF passa por aqui: escondido, não escreve de novo (no WebKit isso refaz o estilo). */
+export function hideQuoteButton(){const button=$('#quote-btn'),pop=$('#quote-pop');if(!button.hidden)button.hidden=true;if(pop&&!pop.hidden)pop.hidden=true;}
 /* Rect zerado com a seleção intacta: o conteúdo com `content-visibility`
    ainda não materializou (Mac rodada 4b). */
 const QUOTE_RETRIES=4,QUOTE_RETRY_MS=80;

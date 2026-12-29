@@ -1,5 +1,6 @@
 // @ts-check
 import {$,toast} from '../state.mjs';
+import {copyPng,copyText} from '../copy.mjs';
 import talkCore from '../generated/talkview.core.js';
 import {build,renderChildren} from '../view-host.mjs';
 import {assetLocalPath} from '../markdown.mjs';
@@ -72,7 +73,7 @@ async function copyImageElement(img){
  const src=img?.src||'';
  if(!src)throw Error(message('image.unavailable'));
  const png=src.startsWith('data:image/png')?Promise.resolve(dataUrlToBlob(src)):toPngBlob(src);
- await img.ownerDocument.defaultView.navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+ await copyPng(png,img.ownerDocument.defaultView);
 }
 export function wrapCopy(img){
  if(img.closest('.img-wrap'))return img;
@@ -187,7 +188,7 @@ export function installCodeCopy(box){
   e.stopPropagation();
   const pre=button.closest('.codeblock')?.querySelector('pre');
   if(!pre)return;
-  try{await navigator.clipboard.writeText(pre.textContent);
+  try{await copyText(pre.textContent);
    flashMark(button,copiedMark(),'',{ms:1500});}catch(err){toast(err.message);}});
 }
 

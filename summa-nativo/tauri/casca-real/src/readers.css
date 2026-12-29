@@ -4,7 +4,12 @@
 /* ---------- Área de referências ---------- */
 
 /* Três planos colados: leitores, a linha da divisória (1px) e o tutor. */
-main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-columns:minmax(0,1fr) 1px var(--chat)}
+main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 1px var(--chat-drag,var(--chat))}
+/* Enquanto o divisor anda, a medida mora só em quem a usa e não é herdada. `--chat`
+   e `--pdf-left` ficam no `html`: mudá-las a cada quadro refazia o estilo de cada
+   elemento da janela, e no WebKit isso travava o arrasto. Vão para lá ao soltar. */
+@property --chat-drag{syntax:"*";inherits:false}
+@property --pdf-drag{syntax:"*";inherits:false}
 #pdf-grid{--sheet-gap:10px;display:flex;flex:1;min-height:0}
 
 /* Barra de painel: --bar por linha, recuo de --pad e uma linha de 1px embaixo
@@ -37,7 +42,8 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
  background:var(--surface);color:var(--fg);
  overflow:hidden;display:flex;flex-direction:column;min-width:0;outline:none;flex:1 1 0;
  /* Âncora da pílula de controles e dos menus dela. */
- position:relative;container:leitor/inline-size;
+ position:relative;contain:inline-size style;
+ /* A largura dela vira `data-upto` (`width-steps.mjs`), e não `@container`. */
 }
 
 /* A pílula fica por cima da página: usa as cores do papel, não as do tema. */
@@ -67,14 +73,12 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .back-slot .back-short{display:none}
 .pdf-panel>.pdf-title .back-dismiss{width:28px}
 .back-dismiss .icon{width:14px;height:14px}
-@container leitor (max-width:520px){.back-slot .back-full{display:none}.back-slot .back-short{display:inline}}
-@container leitor (max-width:300px){.back-slot .back-short{display:none}}
+:where([data-upto~="520"]) .back-slot .back-full{display:none}:where([data-upto~="520"]) .back-slot .back-short{display:inline}
+:where([data-upto~="300"]) .back-slot .back-short{display:none}
 /* Folha estreita com a volta à vista: a pílula não cresce para fora. Buscar e
    marcas vão para o "…", e as setas cedem o lugar ao nome do arquivo. */
-@container leitor (max-width:380px){
- .pdf-title:has(.back-slot:not([hidden])) :is(.prev,.next,.pdf-sep,.find-toggle,.marks){display:none}
- .pdf-panel:has(.back-slot:not([hidden])) .pdf-pop button.narrow-only{display:flex}
-}
+:where([data-upto~="380"]) .pdf-title:has(.back-slot:not([hidden])) :is(.prev,.next,.pdf-sep,.find-toggle,.marks){display:none}
+.pdf-panel:where([data-upto~="380"]):has(.back-slot:not([hidden])) .pdf-pop button.narrow-only{display:flex}
 .pdf-title .marks.on{color:var(--subject)}
 .pdf-title .marks.on .icon{fill:currentColor}
 /* Com duas folhas, cada uma diz o nome à esquerda. A barra passa a ir de ponta a
@@ -94,27 +98,23 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
  color:var(--muted);font-size:var(--fs-lg);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .pager:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--fg)}
-@container leitor (max-width:320px){.pdf-title :is(.prev,.next,.pdf-sep){display:none}}
+:where([data-upto~="320"]) .pdf-title :is(.prev,.next,.pdf-sep){display:none}
 /* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
    a página e os menus descem junto. */
-@container leitor (max-width:240px){
- #pdf-grid:not(.single) .pdf-title{height:68px;padding-top:34px;justify-content:flex-end}
- #pdf-grid:not(.single) .pdf-name{position:absolute;top:2px;left:2px;max-width:calc(100% - 4px)}
- #pdf-grid:not(.single) .pdf-title .icon-btn{width:28px}
- #pdf-grid:not(.single) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
- .pdf-panel>.pdf-find{height:68px;flex-wrap:wrap;justify-content:flex-end}
- .pdf-find .find-field{flex:1 0 100%;margin-right:0}
- #pdf-grid:not(.single) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
- #pdf-grid:not(.single) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
-}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title{height:68px;padding-top:34px;justify-content:flex-end}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-name{position:absolute;top:2px;left:2px;max-width:calc(100% - 4px)}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title .icon-btn{width:28px}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+.pdf-panel:where([data-upto~="240"])>.pdf-find{height:68px;flex-wrap:wrap;justify-content:flex-end}
+:where([data-upto~="240"]) .pdf-find .find-field{flex:1 0 100%;margin-right:0}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
 /* Mais estreita ainda, buscar e marcas passam para dentro do "…". */
 .pdf-more-pop .narrow-only{display:none}
-@container leitor (max-width:200px){
- .pdf-title :is(.find-toggle,.marks){display:none}
- .pdf-more-pop button.narrow-only{display:flex}
- .pdf-more-pop.chat-pop button{height:auto;min-height:var(--ctl);padding-block:5px;text-align:left}
- .pdf-more-pop.chat-pop button span{white-space:normal}
-}
+:where([data-upto~="200"]) .pdf-title :is(.find-toggle,.marks){display:none}
+:where([data-upto~="200"]) .pdf-more-pop button.narrow-only{display:flex}
+:where([data-upto~="200"]) .pdf-more-pop.chat-pop button{height:auto;min-height:var(--ctl);padding-block:5px;text-align:left}
+:where([data-upto~="200"]) .pdf-more-pop.chat-pop button span{white-space:normal}
 
 .pdf-find{gap:2px}
 .find-field{display:flex;align-items:center;gap:8px;flex:0 1 210px;min-width:60px;height:32px;margin-right:6px;padding:0 10px;border-radius:var(--r-inner);background:var(--raised);color:var(--muted)}
@@ -175,11 +175,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 /* 240px é o mínimo de um leitor com a barra única (material legível, último
    ícone a --pad da borda): numa janela de 900px os dois leitores dividem a
    coluna ao meio em vez de o segundo ficar com o resto. */
-.pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
+.pdf-panel.pinned{flex:0 0 clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-drag,var(--pdf-left,50%)) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px)))}
 /* Em meio pixel, na tela de escala 1, uma das folhas perde a borda: a fixada fica com
    pixels inteiros e a outra, com o resto. Sem `round()` vale a regra de cima. */
 @supports (width:round(down,1.5px,1px)){
- .pdf-panel.pinned{flex-basis:round(down,clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-left,50%) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px))),1px)}
+ .pdf-panel.pinned{flex-basis:round(down,clamp(min(240px,50% - var(--sheet-gap) / 2),calc(var(--pdf-drag,var(--pdf-left,50%)) - var(--sheet-gap) / 2),max(50% - var(--sheet-gap) / 2,100% - var(--pdf-other,250px))),1px)}
 }
 #sidebar{position:relative}
 /* Foco de teclado no próprio painel (auditoria de UI/UX, rodada 2, D3): o
@@ -207,7 +207,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
    não cobrir o começo do texto; o `pdf-scroll.mjs` desconta esse espaço. A folha
    é uma só: entre as páginas fica um fio. */
 .pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content;padding-top:46px}
-@container leitor (max-width:240px){#pdf-grid:not(.single) .pdf-document{padding-top:78px}}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-document{padding-top:78px}
 .pdf-document>.pdf-page+.pdf-page{box-shadow:var(--pdf-line)}
 .pdf-viewport.inverted .pdf-page+.pdf-page{box-shadow:var(--pdf-dark-line)}
 /* A folha de prévia dos materiais (`pdf-template.css`) também se chama
@@ -224,8 +224,13 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
 /* A 16 px da borda: mais perto, o número da página de cima escapava por trás da pílula. */
 .pdf-page::before{content:attr(data-page);position:absolute;right:var(--space-4);bottom:var(--space-1);font-size:var(--fs-2xs);color:var(--muted)}
 .pdf-page:not([data-rendered]){overflow:hidden}
+/* Num livro de 700 páginas, cada uma posicionada (e o número dela) era uma camada
+   que o WebKit reconta a cada quadro da rolagem, mesmo a quilômetros da vista. Sem
+   nada dentro, a página é só uma caixa do tamanho certo. */
+.pdf-page:empty:not([data-rendering]){position:static;overflow:visible}
+.pdf-page:empty:not([data-rendering])::before{content:none}
 /* Só a página sendo desenhada brilha: as à espera fora da vista animavam sem parar e gastavam CPU com a Mesa parada. */
-.pdf-page[data-rendering]:not([data-rendered],:has(>canvas))::after{
+.pdf-page[data-rendering]:empty::after{
  content:"";position:absolute;inset:0;
  background:linear-gradient(100deg,transparent 30%,var(--border-strong) 50%,transparent 70%);
  transform:translateX(-100%);animation:pdf-shimmer var(--t-loop) var(--ease-move) infinite;
