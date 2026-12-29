@@ -178,7 +178,7 @@ pub fn gravar_estudo(dir: &Path, nome: &str, texto: &str) -> Result<(), String> 
         .map_err(|e| format!("casca_estudo_gravar: escrita de {nome} falhou: {e}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_estudo_ler(nome: String) -> Result<Option<String>, String> {
     ler_estudo(&dir_casca(), &nome)
 }
@@ -415,7 +415,7 @@ pub(crate) fn listar_pdfs_curso_autorizado(
     Ok(pdfs)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_curso_pdfs_listar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -432,8 +432,8 @@ pub fn casca_curso_pdfs_listar(
 
 /* ---- Livros: arquivo por sha256 ---- */
 
-/// Bytes em base64 de um arquivo do livro; ausente vira `None`.
-pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, String> {
+/// Bytes crus de um arquivo do livro; ausente vira `None`.
+fn ler_livro_bytes(dir: &Path, id: &str, nome: &str) -> Result<Option<Vec<u8>>, String> {
     let caminho = caminho_livro(dir, id, nome)?;
     match ler_bytes_com_retry(&caminho) {
         Ok(bytes) => {
@@ -443,7 +443,7 @@ pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, Str
                     bytes.len()
                 ));
             }
-            Ok(Some(crate::base64_codificar(&bytes)))
+            Ok(Some(bytes))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("casca_livro_ler: leitura de {nome} falhou: {e}")),
@@ -542,8 +542,9 @@ pub fn listar_livros(dir: &Path) -> Vec<String> {
 }
 
 #[tauri::command(async)]
-pub fn casca_livro_ler(id: String, nome: String) -> Result<Option<String>, String> {
-    ler_livro(&dir_casca(), &id, &nome)
+pub fn casca_livro_ler(id: String, nome: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = ler_livro_bytes(&dir_casca(), &id, &nome)?.unwrap_or_default();
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 #[tauri::command]
@@ -569,7 +570,7 @@ pub(crate) fn listar_livros_com_concessao(
     ids
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_livros_listar(
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
 ) -> Vec<String> {
@@ -1593,17 +1594,17 @@ fn ler_xopp_validado(
     Ok((real, bytes, xml))
 }
 
-/// Lê o `.xopp` (base64), como o `ler_pdf`: canonicaliza, exige caminho na
-/// allowlist canônica do host, confere regular no descritor único, aplica o
-/// teto comprimido de 32 MiB e pré-valida ZIP `PK`, XML <= 32 MiB e
-/// `DOCTYPE`/`ENTITY` em todos os membros gzip concatenados.
+/// Lê o `.xopp` em bytes crus (`tauri::ipc::Response`), como o `ler_pdf`:
+/// canonicaliza, exige caminho na allowlist canônica do host, confere regular
+/// no descritor único, aplica o teto comprimido de 32 MiB e pré-valida ZIP
+/// `PK`, XML <= 32 MiB e `DOCTYPE`/`ENTITY` em todos os membros gzip.
 #[tauri::command(async)]
 pub fn ler_xopp(
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     caminho: String,
-) -> Result<String, String> {
+) -> Result<tauri::ipc::Response, String> {
     let (_, bytes, _) = ler_xopp_validado(&caminho, &concessoes)?;
-    Ok(crate::base64_codificar(&bytes))
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Anexo informado pelo renderer (mantido para compatibilidade de IPC; ignorado
@@ -2007,6 +2008,12 @@ pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
     }
     gravar_atomico(caminho, texto.as_bytes())
         .map_err(|e| format!("casca_exportar_chat: escrita de {:?} falhou: {e}", caminho.display()))
+}
+
+/// Bytes em base64 de um arquivo do livro; ausente vira `None`.
+#[cfg(test)]
+pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, String> {
+    Ok(ler_livro_bytes(dir, id, nome)?.map(|bytes| crate::base64_codificar(&bytes)))
 }
 
 #[cfg(test)]

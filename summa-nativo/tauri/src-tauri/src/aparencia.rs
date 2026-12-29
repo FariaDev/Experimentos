@@ -73,13 +73,12 @@ pub fn startup_icone(plataforma: &str, compacto_existe: bool) -> IconeInicial {
     IconeInicial::Mesa1024
 }
 
-/// Tema efetivo do estado salvo no boot (`desk/src/boot-host.mts:113-121`,
-/// `desk/state-adapter.cjs:92-96`), com o tema forçado do harness por cima.
-pub fn tema_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> String {
-    let valor: serde_json::Value = estado_json
-        .and_then(|texto| serde_json::from_str::<serde_json::Value>(texto).ok())
-        .unwrap_or(serde_json::Value::Null);
-    let tema_salvo = valor.get("theme").and_then(|v| v.as_str()).unwrap_or("");
+/// Tema efetivo do estado já interpretado no boot, com o tema forçado do harness por cima.
+pub fn tema_do_boot_valor(estado: Option<&serde_json::Value>, tema_forcado: Option<&str>) -> String {
+    let tema_salvo = estado
+        .and_then(|valor| valor.get("theme"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let tema = match tema_salvo {
         "light" | "dark" | "auto" => tema_salvo,
         _ => "auto",
@@ -90,6 +89,13 @@ pub fn tema_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> St
         _ => tema,
     };
     tema.to_string()
+}
+
+/// Tema efetivo do estado salvo no boot (`desk/src/boot-host.mts:113-121`,
+/// `desk/state-adapter.cjs:92-96`), com o tema forçado do harness por cima.
+pub fn tema_do_boot(estado_json: Option<&str>, tema_forcado: Option<&str>) -> String {
+    let valor = estado_json.and_then(|texto| serde_json::from_str::<serde_json::Value>(texto).ok());
+    tema_do_boot_valor(valor.as_ref(), tema_forcado)
 }
 
 /// O `setBackgroundColor` fiel (`desk-state-host.cjs:49`): só `'dark'` é escuro.
@@ -382,11 +388,12 @@ fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), S
 /// O `backgroundColor` da `BrowserWindow` fiel na criação (`desk/main.cjs:181`):
 /// o tema salvo (com o override do harness) escolhe a cor antes de a janela
 /// nascer, sem tocar no `nativeTheme.themeSource` (a fiel não o define).
-pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
-    let dir = crate::dir_casca_sem_criar();
-    let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
+pub fn configurar_fundo_inicial(
+    contexto: &mut tauri::Context<tauri::Wry>,
+    estado: Option<&serde_json::Value>,
+) {
     let tema_forcado = crate::prova_envs::tema();
-    let theme = tema_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    let theme = tema_do_boot_valor(estado, tema_forcado.as_deref());
     let (r, g, b) = cor_de_fundo(&theme);
     let cor = tauri::utils::config::Color(r, g, b, 255);
     for janela in contexto.config_mut().app.windows.iter_mut() {
@@ -403,11 +410,9 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
 /// O boot fiel (`desk/main.cjs:175-181,196-203`): cor do estado salvo, icone
 /// inicial de `startupWindowIcon` na janela e `appIcon.apply` com o tema e o
 /// saneado. No macOS a cor vai só à camada da webview.
-pub fn aplicar_no_boot(app: &tauri::AppHandle) {
-    let dir = crate::dir_casca_sem_criar();
-    let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
+pub fn aplicar_no_boot(app: &tauri::AppHandle, estado: Option<&serde_json::Value>) {
     let tema_forcado = crate::prova_envs::tema();
-    let theme = tema_do_boot(estado.as_deref(), tema_forcado.as_deref());
+    let theme = tema_do_boot_valor(estado, tema_forcado.as_deref());
     guardar_tema_atual(&theme);
     let Some(janela) = app.get_webview_window("principal") else {
         diag!("[casca-aparencia] boot sem janela principal; tema={theme:?}");

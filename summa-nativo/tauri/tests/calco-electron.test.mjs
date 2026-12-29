@@ -25,6 +25,23 @@ test('readPDF devolve os bytes do comando ler_pdf, decodificados', async () => {
   assert.deepEqual(chamadas, [['ler_pdf', {caminho: '/tmp/livro.pdf'}]]);
 });
 
+test('readPDF aceita ArrayBuffer, Array de bytes (fallback postMessage) e base64', async () => {
+  const esperado = [37, 80, 68, 70, 45];
+  const bruto = new Uint8Array(esperado).buffer;
+  const casos = [
+    ['ArrayBuffer', bruto, true],
+    ['Array', esperado, false],
+    ['base64', Buffer.from(esperado).toString('base64'), false],
+  ];
+  for (const [rotulo, resposta, zeroCopy] of casos) {
+    const desk = criarCalcoDesk(async () => resposta);
+    const bytes = await desk.readPDF('/tmp/binario.pdf');
+    assert.ok(bytes instanceof Uint8Array, `${rotulo}: devolve Uint8Array`);
+    if (zeroCopy) assert.equal(bytes.buffer, bruto, 'ArrayBuffer sem cópia');
+    assert.deepEqual([...bytes], esperado, `${rotulo}: bytes iguais`);
+  }
+});
+
 test('readPDF recusa caminho sem .pdf dizendo recebido e esperado', async () => {
   const desk = criarCalcoDesk(invokeFalso({bytesPdf: [], chamadas: []}));
   await assert.rejects(() => desk.readPDF('/tmp/livro.docx'), /recebido "\/tmp\/livro\.docx"; esperado caminho de arquivo \.pdf/);

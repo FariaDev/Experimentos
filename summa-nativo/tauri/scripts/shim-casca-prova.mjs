@@ -68,12 +68,13 @@ function contarTexto(texto, procurado) {
 }
 
 /**
- * Troca o inline do shim no HTML já gerado pela variante sem harness e
- * atualiza todas as ocorrências CSP do hash antigo. O invólucro real é
- * preservado porque o conteúdo retirado fica inteiramente dentro dele.
- * @param {string} html @returns {string}
+ * Substitui o conteúdo do `<script>` do shim em `casca.html` pela saída de
+ * `transformar(inlineAntigo)` e atualiza todas as ocorrências do hash CSP.
+ * @param {string} html
+ * @param {(inline: string) => string} transformar
+ * @returns {string}
  */
-export function trocarShimNoHtml(html) {
+function substituirInlineShimNoHtml(html, transformar) {
   const normalizado = html.replace(/\r?\n/g, '\n');
   const inicio = normalizado.indexOf('<script>\n/* Shim');
   const fim = inicio < 0 ? -1 : normalizado.indexOf('\n</script>', inicio);
@@ -88,7 +89,10 @@ export function trocarShimNoHtml(html) {
     throw new ErroShimCascaProva('bloco do shim malformado; esperado `<script>` seguido do inline e fechado por `</script>`');
   }
   const inlineAntigo = blocoAntigo.slice(depoisDaTag, antesDoFechamento);
-  const inlineNovo = retirarBlocosProva(inlineAntigo);
+  const inlineNovo = transformar(inlineAntigo);
+  if (!inlineNovo || /<\/script/i.test(inlineNovo)) {
+    throw new ErroShimCascaProva('inline transformado inválido; esperado código JS não vazio sem `</script`');
+  }
   const blocoNovo = blocoAntigo.slice(0, depoisDaTag) + inlineNovo + '</script>';
   const hashAntigo = sha256Base64(inlineAntigo);
   const hashNovo = sha256Base64(inlineNovo);
@@ -101,4 +105,48 @@ export function trocarShimNoHtml(html) {
   }
   saida = saida.split(cspAntigo).join(`'sha256-${hashNovo}'`);
   return saida;
+}
+
+/**
+ * Troca o inline do shim no HTML já gerado pela variante sem harness e
+ * atualiza todas as ocorrências CSP do hash antigo. O invólucro real é
+ * preservado porque o conteúdo retirado fica inteiramente dentro dele.
+ * @param {string} html @returns {string}
+ */
+export function trocarShimNoHtml(html) {
+  return substituirInlineShimNoHtml(html, retirarBlocosProva);
+}
+
+/**
+ * Minifica o inline do shim no HTML de build e atualiza todas as ocorrências
+ * do hash SHA-256 no CSP. Mantém `casca.html` na worktree intacta.
+ * @param {string} html
+ * @param {(codigo: string) => string} minificar
+ * @returns {string}
+ */
+export function minificarShimNoHtml(html, minificar) {
+  /* O minificador junta `<\!--` em `<!--`; com um `<script` depois, o HTML passa
+     a ignorar o `</script>` que fecha o shim e o app abre vazio. Só há `<!--`
+     em texto e regex, onde `\x3c` vale o mesmo. */
+  return substituirInlineShimNoHtml(html, (inline) => minificar(inline).replaceAll('<!--', '\\x3c!--'));
+}
+
+const CONNECT_SRC_CASCA_POSIX = "connect-src 'self' ipc:;";
+const CONNECT_SRC_CASCA_WINDOWS = "connect-src 'self' ipc: http://ipc.localhost;";
+
+/**
+ * No Windows, o transporte nativo de fetch do Tauri 2 usa `http://ipc.localhost`;
+ * em macOS/Linux esse host seria loopback real e nunca entra no CSP.
+ * @param {string} html
+ * @param {NodeJS.Platform} [plataforma]
+ * @returns {string}
+ */
+export function adicionarIpcWindowsNoCsp(html, plataforma = process.platform) {
+  if (plataforma !== 'win32') return html;
+  if (!html.includes(CONNECT_SRC_CASCA_POSIX)) {
+    throw new ErroShimCascaProva(
+      `diretiva connect-src da casca ausente; esperado ${CONNECT_SRC_CASCA_POSIX}`,
+    );
+  }
+  return html.replace(CONNECT_SRC_CASCA_POSIX, CONNECT_SRC_CASCA_WINDOWS);
 }

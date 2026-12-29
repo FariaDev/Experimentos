@@ -15,6 +15,7 @@ import {TEXTOS_PEDIDO, criarPedidoIsolado} from './pedido-isolado.mjs';
 import {markTutorPrompt} from './src/agents/tutor-prompt-text.mjs';
 import {TEXTO_OPENCODE_AUSENTE, publicarInstrucoesTutor, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
@@ -471,22 +472,33 @@ function alvoSnapshotGgb() {
   };
 }
 
+/* Com IPC nativo por fetch (connect-src 'self' ipc:), chamadas concorrentes
+   não preservam FIFO automático como postMessage: gravações no mesmo arquivo
+   (estado.json, pending.json, rotulos.json) entram em fila para que uma
+   escrita antiga nunca ultrapasse e sobrescreva a mais recente. */
+const naVezDaMesa = criarFilaDeLojas();
+
 async function gravarEstadoDaMesa(persistirGgb = true) {
   if (chamadoraEhLateral) return undefined;
-  try {
-    if (persistirGgb) await persistirGgbDaMateriaAtual();
-    const estado = estadoEmMemoria;
-    const livre = estado.free;
-    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
-    avisarPreferenciasALateral();
-    return resposta;
-  } catch (erro) {
-    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
-    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
-    throw erro;
-  }
+  const ggbId = persistirGgb ? idCursoDaMateriaParaCacheGgb() : '';
+  const ggbValor = typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '';
+  const estado = estadoEmMemoria;
+  const livre = estado.free;
+  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+  const estadoJson = JSON.stringify(salvo);
+  return naVezDaMesa('estado.json', async () => {
+    try {
+      if (ggbId) await ggbCache.persist(ggbId, ggbValor);
+      const resposta = await invoke('casca_gravar_estado', {estadoJson});
+      avisarPreferenciasALateral();
+      return resposta;
+    } catch (erro) {
+      /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+      registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+      throw erro;
+    }
+  });
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -1319,11 +1331,9 @@ async function reiniciarConcessoesLeitor() {
   const candidatos = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
-  const restaurados = [];
-  for (const caminho of candidatos) {
-    if (biblioteca.includes(caminho)) continue;
-    if (await painelPdfExiste(caminho)) restaurados.push(caminho);
-  }
+  const faltantes = candidatos.filter((caminho) => !biblioteca.includes(caminho));
+  const existem = await Promise.all(faltantes.map((caminho) => painelPdfExiste(caminho)));
+  const restaurados = faltantes.filter((_, indice) => existem[indice]);
   concessoesLeitor.reiniciar({biblioteca, restaurados});
 }
 
@@ -2934,7 +2944,10 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+  const dados = await metodosConfig.construirDadosIniciais();
+  const b7Pronto = enriquecerB7(dados);
+  await Promise.all([b7Pronto, popularSessoesDoEstado(dados, b7Pronto)]);
+  return dados;
 }
 
 /** @param {any} dados */
@@ -3003,11 +3016,14 @@ async function aplicarCursoDeMateriaFiel(id) {
   const sessaoResolvida = await sessoes.resumirSessao(salvo.session, id);
   /* Só a sessão viva muda: o `applyCourse` fiel não escreve em
      `courseStates`; a lista da matéria é do próximo `persist()`. */
-  trocarSessaoAtual(await sessoes.publicoDeCaminho(sessaoResolvida));
+  const [publicoSessao, ggbEmCache] = await Promise.all([
+    sessoes.publicoDeCaminho(sessaoResolvida),
+    ggbCache.read(id),
+  ]);
+  trocarSessaoAtual(publicoSessao);
   registrarReal('restauroSessao', sessaoResolvida === salvo.session
     ? `retomada ${sessaoResolvida}`
     : `nova ${sessaoResolvida} (salva=${JSON.stringify(salvo.session || '')})`);
-  const ggbEmCache = await ggbCache.read(id);
   estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, id, sessaoResolvida, ggbEmCache);
   ggbCache.remember(id, ggbEmCache || salvo.ggbBase64 || '');
   estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
@@ -3052,8 +3068,7 @@ async function trocarCursoLivre(idBruto, opcoes = {}) {
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
-  const dadosPre = await metodosConfig.construirDadosIniciais().catch(() => null);
-  const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
+  const idsConhecidos = new Set(await metodosConfig.idsCursosConhecidos().catch(() => []));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error(mensagemTutor('err.course.notFound'));
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
@@ -4271,8 +4286,11 @@ async function renderThumbAmbitus(pagina) {
   }
 }
 
-/** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
+/** Bytes binários (`ArrayBuffer`/view no IPC nativo, `Array` no fallback postMessage) ou base64 (`ler_xopp`/mocks) → Uint8Array. */
 function bytesB64Executor(b64) {
+  if (b64 instanceof ArrayBuffer) return new Uint8Array(b64);
+  if (ArrayBuffer.isView(b64)) return new Uint8Array(b64.buffer, b64.byteOffset, b64.byteLength);
+  if (Array.isArray(b64)) return new Uint8Array(b64);
   const binario = atob(String(b64 || ''));
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
@@ -4776,17 +4794,23 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
     item não derruba o boot (o log nomeia). */
 async function enriquecerB7(dados) {
   drenarFilaCicloB7();
-  try {
-    /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
-       devolve só livros nela); sem a guarda, um balde semeado antigo
-       vazava para a mesa livre. */
-    dados.review = await obterEstudoB7().payloadReview(dados.courseId || 'curso-b1');
-  } catch (erro) {
-    registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
-  }
-  try {
-    dados.cards = await obterCartaoB7().metodos.cardList();
-  } catch { /* sem sessão de cartões: lista vazia, como no boot sem conversa */ }
+  await Promise.all([
+    (async () => {
+      try {
+        /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
+           devolve só livros nela); sem a guarda, um balde semeado antigo
+           vazava para a mesa livre. */
+        dados.review = await obterEstudoB7().payloadReview(dados.courseId || 'curso-b1');
+      } catch (erro) {
+        registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
+      }
+    })(),
+    (async () => {
+      try {
+        dados.cards = await obterCartaoB7().metodos.cardList();
+      } catch { /* sem sessão de cartões: lista vazia, como no boot sem conversa */ }
+    })(),
+  ]);
   return dados;
 }
 
@@ -5182,31 +5206,32 @@ const deskReal = {
     try {
       const lido = await lerConfigCasca();
       hidratarEstadoSalvo(lido.estadoJson);
-      /* O boot fiel aplica o ícone do estado antes da janela e nasce com
-         `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
-         porte o mesmo comando do save (dono único da escolha em
-         `aparencia.rs`) aplica a cor e o ícone do estado já saneado. Falha de
-         aparência não impede o boot. */
-      await aplicarAparenciaDaJanela();
-      await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});
-      /* B.11 D3: diários de promoção abertos de um crash anterior são
-         recuperados antes dos dados (o `recover` fiel) — restaurar ou
-         concluir conforme a fase; falha fica logada e o boot segue. */
-      try {
-        /* A lateral abre com a principal viva: o diário aberto pode ser da
-           promoção que ela está fazendo agora. */
-        const recuperados = chamadoraEhLateral ? 0 : await livreMateriais.recuperarPromocoes();
-        if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
-      } catch (erroRecuperacao) {
-        registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
-        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
-        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
-        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
-      }
-      await metodosConfig.carregarConfig();
+      /* Aparência da janela, autorização do estudo restaurado e cadeia
+         recuperarPromocoes -> carregarConfig operam em recursos independentes
+         no boot: rodam em paralelo para encurtar a janela boot -> init-data. */
+      const aparenciaBoot = aplicarAparenciaDaJanela();
+      const estudoBoot = autorizarEstudoRestaurado();
+      const configBoot = (async () => {
+        /* B.11 D3: diários de promoção abertos de um crash anterior são
+           recuperados antes dos dados (o `recover` fiel) — restaurar ou
+           concluir conforme a fase; falha fica logada e o boot segue. */
+        try {
+          /* A lateral abre com a principal viva: o diário aberto pode ser da
+             promoção que ela está fazendo agora. */
+          const recuperados = chamadoraEhLateral ? 0 : await livreMateriais.recuperarPromocoes();
+          if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
+        } catch (erroRecuperacao) {
+          registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+          /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+          const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+          registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
+        }
+        await metodosConfig.carregarConfig();
+      })();
+      await Promise.all([aparenciaBoot, estudoBoot, configBoot]);
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
         const registroBootLivre = await livreSessoes.garantirAtivo();
         await aplicarHidratacaoLivre(registroBootLivre);
@@ -5245,16 +5270,23 @@ const deskReal = {
       aplicarCorrecaoFocoEnvioWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
-      const dados = await popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+      const dados = await metodosConfig.construirDadosIniciais();
+      await adotarSessaoCorrenteDaLoja();
+      const b7Pronto = enriquecerB7(dados);
+      /* B.9: a bandeja/fila guardadas em disco entram no boot em paralelo com
+         Caderno/cartões e histórico; `identidadeHistorico` aguarda `b7Pronto`
+         para incluir `dados.cards`. */
+      await Promise.all([
+        b7Pronto,
+        popularSessoesDoEstado(dados, b7Pronto),
+        restaurarPendentesDaMesa(dados),
+      ]);
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
         if (biblioteca.library.length) Object.assign(dados, biblioteca);
         entregarBibliotecaDoCurso(dados);
         registrarBibliotecaRetomada(dados);
       }
-      /* B.9: a bandeja/fila guardadas em disco entram no boot, como o
-         `pending: readPending` do initialData fiel. */
-      await restaurarPendentesDaMesa(dados);
       /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
          aqui com o valor real da config e o link corrente da ponte; cada
          virada do link republica o mesmo payload (a `aoMudarLink` da ponte).
@@ -5276,8 +5308,8 @@ const deskReal = {
       return comAvisoDeConfig(await popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria)));
     }
   },
-  /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
-     aqui — o pdf.js recebe Uint8Array, o mesmo tipo que o IPC da Summa entrega. */
+  /* Leitor real (B.2): bytes crus do PDF via ler_pdf (tauri::ipc::Response →
+     ArrayBuffer, com fallback base64 nos mocks) — o pdf.js recebe Uint8Array. */
   readPDF: async (/** @type {string} */ caminho) => {
     registrarReal('readPDF', caminho);
     /* Portão do leitor (achado 2/P1): o `read-pdf` fiel passa pelo
@@ -5287,11 +5319,7 @@ const deskReal = {
        `ler_pdf` do tutor NÃO passa por aqui: o executor dele autoriza
        antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
     garantirPdfLeitor(caminho);
-    const base64 = /** @type {string} */ (await invoke('ler_pdf', {caminho}));
-    const binario = atob(base64);
-    const bytes = new Uint8Array(binario.length);
-    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-    return bytes;
+    return bytesB64Executor(await invoke('ler_pdf', {caminho}));
   },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o
@@ -5319,7 +5347,7 @@ const deskReal = {
     livreSessoes.afirmarSemMutacao();livreSessoes.afirmarSemNavegacao();
     garantirPdfLeitor(pedido.path);
     registrarReal('pdfPageLabelsSave', pedido.path);
-    return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
+    return naVezDaMesa('rotulos.json', () => invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null}));
   },
   /* ⌘⇧T pula a aba cujo arquivo sumiu. */
   pdfExists: (/** @type {string} */ caminho) => painelPdfExiste(caminho),
@@ -5567,19 +5595,21 @@ const deskReal = {
     /* A bandeja e a fila guardadas são as da Mesa; a página escondida da
        lateral só tem uma cópia velha delas. */
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_tray_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_tray_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       images: bandeja?.images ?? [], pdfs: bandeja?.pdfs ?? [], notebooks: bandeja?.notebooks ?? [],
-    });
+    }));
     registrarReal('traySave', `anexos=${resultado?.attachments?.length || 0} pdfs=${resultado?.pdfs?.length || 0}`);
     return resultado;
   },
   pendingSave: async (/** @type {any} */ fila) => {
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_fila_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_fila_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       items: fila?.items ?? [], held: fila?.held === true,
-    });
+    }));
     registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
     return resultado;
   },
@@ -6194,32 +6224,50 @@ leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: ()
 /** Lista e corrente da conversa principal no payload (`initialData` fiel:
  *  `session: live.session, sessions: courseSessions()`), venha do tutor
  *  ligado ou desligado, a partir do estado + descritores. */
-async function popularSessoesDoEstado(dados) {
-  if (!dados || dados.courseId === ID_LIVRE) return comHistoricoGuardado(dados);
+/** @param {any} dados @param {Promise<any>} [antesDaIdentidade] */
+async function popularSessoesDoEstado(dados, antesDaIdentidade) {
+  if (!dados || dados.courseId === ID_LIVRE) return comHistoricoGuardado(dados, antesDaIdentidade);
   const curso = String(dados.courseId || cursoAtualB7().id || sessoes.cursoAtualId() || '');
   const atual = (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session)
     || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
-  if (sessaoAtualVar.path === DESCRITOR_TUTOR && atual) {
-    const publico = await sessoes.publicoDeCaminho(atual);
-    if (publico?.id) trocarSessaoAtual(publico);
-  }
-  const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
+  const precisaAdotar = sessaoAtualVar.path === DESCRITOR_TUTOR && Boolean(atual);
+  const [publico, lista, mensagensPre] = await Promise.all([
+    precisaAdotar ? sessoes.publicoDeCaminho(atual) : Promise.resolve(null),
+    sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined}),
+    atual && !chamadoraEhLateral && lerHistoricoGuardado && ehCaminhoDeConversaNativa(atual)
+      ? lerHistoricoGuardado(atual).catch((erro) => { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return null; })
+      : Promise.resolve(null),
+  ]);
+  if (publico?.id) trocarSessaoAtual(publico);
   dados.sessions = lista.map(sessaoPublica);
   dados.session = atual || lista[0]?.path || '';
   /* O `initialData` fiel devolve `pdfDraft` da matéria por `coursePdfDraft()`
      (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
      este curso+sessão (`pdfDrafts` do estado isolado). */
   dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
-  return comHistoricoGuardado(dados);
+  if (atual && dados.session === atual && Array.isArray(mensagensPre)) {
+    dados.messages = mensagensPre;
+    return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+  }
+  return comHistoricoGuardado(dados, antesDaIdentidade);
 }
 
 /** A conversa guardada vai no payload, como na 1.5.3 (`course-state-host.cjs:236`):
  *  sem o OpenCode, ou enquanto ele não liga, é ela que a tela mostra. O `connect`
- *  devolve a mesma `historyIdentity` quando nada mudou, e a lista não é remontada. */
-async function comHistoricoGuardado(/** @type {any} */ dados) {
+ *  devolve a mesma `historyIdentity` quando nada mudou, e a lista não é remontada.
+ *  @param {any} dados @param {Promise<any>} [antesDaIdentidade] */
+async function comHistoricoGuardado(dados, antesDaIdentidade) {
   if (!dados || chamadoraEhLateral || !lerHistoricoGuardado || !ehCaminhoDeConversaNativa(dados.session)) return dados;
   try {
     dados.messages = await lerHistoricoGuardado(dados.session);
+  } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); return dados; }
+  return comIdentidadeDoHistorico(dados, antesDaIdentidade);
+}
+
+/** @param {any} dados @param {Promise<any>} [antesDaIdentidade] o que ainda preenche `dados.cards`, que entra na conta */
+async function comIdentidadeDoHistorico(dados, antesDaIdentidade) {
+  try {
+    if (antesDaIdentidade) await antesDaIdentidade;
     dados.historyIdentity = await identidadeHistorico(dados);
   } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); }
   return dados;
@@ -11155,6 +11203,12 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
 }
 
 seguirEstadoDaJanela();
+/* No WebView real do Tauri (`transformCallback` existe apenas no runtime
+   nativo, nunca nos mocks Node/vm), antecipa `casca_config` para sobrepor o
+   IPC com a carga/avaliação dos módulos ES do renderer antes de `desk.init()`. */
+if (typeof (/** @type {any} */ (globalThis)).window?.__TAURI_INTERNALS__?.transformCallback === 'function') {
+  void lerConfigCasca();
+}
 void invoke('casca_barra_modo').then((/** @type {any} */ modo) => {
   if (modo === 'overlay' || modo === 'system') {
     deskReal.titleBarMode = modo;

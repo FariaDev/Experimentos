@@ -1,4 +1,5 @@
 // @ts-check
+import {openDialog} from './open-dialog.mjs';
 import './composer/composer-field-element.mjs';
 import {tempoMark} from './startup-marks.mjs';
 import {bindPointerDrag} from './pointer-drag.mjs';
@@ -213,7 +214,7 @@ window.addEventListener('keydown',e=>{
  /* Guard de modal no topo do handler: com um diálogo aberto, nenhum atalho pode
     abrir outro (⌘, empilhava Configurações sobre a Ajuda). Esc passa: cada
     diálogo se fecha pelo cancelamento nativo/handler próprio. */
- const modal=document.querySelector('dialog[open]');
+ const modal=openDialog();
  if(modal&&e.key!=='Escape')return;
  if(handlePdfZoomKey(e,S.panels))return;
  if(e.key==='Escape'){

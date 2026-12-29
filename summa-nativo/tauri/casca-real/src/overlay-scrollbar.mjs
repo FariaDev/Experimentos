@@ -23,8 +23,8 @@ export function thumbOf(view, full, at) {
 /**
  * Põe as barras de `box` dentro de `host`, que precisa ser posicionado e ter o
  * mesmo tamanho dele. O CSS esconde as nativas em `.over-scroll`.
- * @param {HTMLElement} box @param {HTMLElement} host @returns {void}
- * @example overlayScrollbars(viewport, stage);
+ * @param {HTMLElement} box @param {HTMLElement} host @returns {() => void}
+ * @example const stop = overlayScrollbars(viewport, stage);
  */
 export function overlayScrollbars(box, host) {
   box.classList.add('over-scroll');
@@ -63,7 +63,8 @@ export function overlayScrollbars(box, host) {
   /* O conteúdo muda de altura sem rolar (zoom, giro, PDF novo): a alça se acerta
      quando o mouse entra, antes de aparecer. */
   host.addEventListener('pointerenter', paint);
-  new ResizeObserver(paint).observe(box);
+  const resize = new ResizeObserver(paint);
+  resize.observe(box);
   for (const {side, view, full, at, go, bar} of axes) {
     bar.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
@@ -82,4 +83,9 @@ export function overlayScrollbars(box, host) {
       }, {once: true});
     });
   }
+  return () => {
+    resize.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
 }

@@ -699,7 +699,7 @@ fn ler_no_dir_host(dir_host: &str, dir_renderer: &str, sessao: &str) -> VistaPen
     ler(dir_host, sessao)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_pending_ler(
     estado: tauri::State<'_, crate::EstadoConfig>,
     dir_casca: String,

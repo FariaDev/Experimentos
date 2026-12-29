@@ -257,12 +257,12 @@ fn dir_casca() -> String {
 
 /// Migração da primeira abertura, uma vez só, no início do setup
 /// (antes de qualquer uso da pasta): com `SUMMA_NATIVO_CASCA_DIR`
-/// definida ela nunca roda. Falha mostra diálogo nativo ao aluno e
-/// encerra o app sem criar a pasta do porte, para não abrir vazio e
-/// nunca mais migrar.
-fn migrar_pasta_propria_uma_vez() -> Result<(), boot_recusado::Recusa> {
+/// definida ela nunca roda. Devolve `Ok(true)` só quando arquivos foram
+/// copiados da 1.5.3. Falha mostra diálogo nativo ao aluno e encerra o
+/// app sem criar a pasta do porte, para não abrir vazio e nunca mais migrar.
+fn migrar_pasta_propria_uma_vez() -> Result<bool, boot_recusado::Recusa> {
     if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
-        return Ok(());
+        return Ok(false);
     }
     let (casa, appdata, xdg) = (
         std::env::var("HOME").ok(),
@@ -273,16 +273,18 @@ fn migrar_pasta_propria_uma_vez() -> Result<(), boot_recusado::Recusa> {
     let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
     match migracao::migrar_para_pasta_propria(
         std::path::Path::new(&destino), std::path::Path::new(&origem)) {
-        Ok(res) if !res.copiados.is_empty() => diag!(
-            "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
-            res.copiados.len(), origem, destino),
-        Ok(_) => {}
+        Ok(res) if !res.copiados.is_empty() => {
+            diag!(
+                "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
+                res.copiados.len(), origem, destino);
+            Ok(true)
+        }
+        Ok(_) => Ok(false),
         Err(erro) => {
             eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
-            return Err(aviso_falha_migracao(&erro));
+            Err(aviso_falha_migracao(&erro))
         }
     }
-    Ok(())
 }
 
 /// Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
@@ -323,10 +325,13 @@ fn aviso_falha_migracao(detalhe: &str) -> boot_recusado::Recusa {
 /// Restauração interrompida por queda volta ao estado anterior antes de
 /// qualquer leitura da pasta; se não der, o app não abre, como na 1.5.3
 /// (`boot-host.mts:69-72`).
-fn recuperar_restauracao_no_boot(dir: &str) -> Result<(), boot_recusado::Recusa> {
+fn recuperar_restauracao_no_boot(dir: &str) -> Result<bool, boot_recusado::Recusa> {
     match restauracao::recuperar_no_boot(std::path::Path::new(dir)) {
-        Ok(0) => {}
-        Ok(quantas) => diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}"),
+        Ok(0) => Ok(false),
+        Ok(quantas) => {
+            diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}");
+            Ok(true)
+        }
         Err(erro) => {
             eprintln!("[backup] a restauração interrompida não foi recuperada: {erro}");
             /* `err.restore.interrupted` do catálogo (`backup-textos.mjs`). */
@@ -335,10 +340,9 @@ fn recuperar_restauracao_no_boot(dir: &str) -> Result<(), boot_recusado::Recusa>
             } else {
                 "Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados."
             };
-            return Err(boot_recusado::Recusa {titulo: "Summa", mensagem: mensagem.to_string()});
+            Err(boot_recusado::Recusa {titulo: "Summa", mensagem: mensagem.to_string()})
         }
     }
-    Ok(())
 }
 
 /// Só a pasta padrão de dados é compartilhada entre aberturas.
@@ -408,9 +412,22 @@ pub(crate) fn pdf_da_casca() -> Option<String> {
     )
 }
 
-fn ler_config_inicial() -> ConfigInicial {
+/// Lê e interpreta `estado.json` uma vez só (sem criar a pasta) para o boot.
+fn ler_estado_json_do_dir(dir: &str) -> Option<serde_json::Value> {
+    let texto = config::ler_texto_com_retry(&std::path::Path::new(dir).join("estado.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&texto).ok()
+}
+
+fn idioma_salvo_do_valor(estado: Option<&serde_json::Value>) -> Option<String> {
+    let idioma = estado?.get("uiLanguage").and_then(|v| v.as_str())?;
+    matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
+}
+
+fn ler_config_inicial_com_estado(casca_dir: String, estado: Option<&serde_json::Value>) -> ConfigInicial {
     let pdf = pdf_dos_argumentos();
     let tema_bruto = prova_envs::tema();
+    let idioma_salvo = idioma_salvo_do_valor(estado);
+    let idioma_resolvido = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
     ConfigInicial {
         pdf,
         tema: tema_bruto.filter(|t| t == "claro" || t == "escuro"),
@@ -426,22 +443,18 @@ fn ler_config_inicial() -> ConfigInicial {
         debug: desklog::debug_ligado(),
         autoteste_caderno: autoteste_caderno_de(prova_envs::autoteste_caderno()),
         casca_real: casca_real_ligada(),
-        casca_dir: dir_casca_sem_criar(),
-        idioma_salvo: idioma_salvo_do_estado(),
-        idioma_resolvido: idioma_resolvido_do_processo().to_string(),
+        casca_dir,
+        idioma_salvo,
+        idioma_resolvido,
     }
 }
 
 /// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
 /// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
 pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
-    /* Leitura pura: este getter roda na construção do estado inicial, antes
-       da migração; não pode criar a pasta do porte (nem no caminho de falha
+    /* Leitura pura: não pode criar a pasta do porte (nem no caminho de falha
        do diálogo). */
-    let texto = config::ler_texto_com_retry(&std::path::Path::new(&format!("{}/estado.json", dir_casca_sem_criar()))).ok()?;
-    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
-    let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
-    matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
+    idioma_salvo_do_valor(ler_estado_json_do_dir(&dir_casca_sem_criar()).as_ref())
 }
 
 /// O `resolveUi` fiel (`core/language.bend`, espelhado em JS por
@@ -630,10 +643,67 @@ pub struct ConfigCasca {
     pub livre: bool,
 }
 
+/// Pré-aquecimento único da detecção do OpenCode no boot: roda numa thread
+/// em paralelo à criação da WebView e ao parse do HTML/JS, e é consumido pela
+/// primeira chamada `casca_config` (chamadas posteriores redetectam).
+struct PreAquecimentoTutor(
+    Mutex<Option<(String, std::sync::mpsc::Receiver<(String, Option<String>)>)>>,
+);
+
+impl PreAquecimentoTutor {
+    fn vazio() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    fn iniciar(&self, dir: String) {
+        if tutor::tutor_fake_ligado() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let dir_thread = dir.clone();
+        let criado = std::thread::Builder::new()
+            .name("summa-tutor-detect".into())
+            .spawn(move || {
+                let binario = tutor::binario_detectado(&dir_thread);
+                let versao_antiga = (!binario.is_empty())
+                    .then(|| opencode_processo::versao_antiga(std::path::Path::new(&binario)))
+                    .flatten();
+                let _ = tx.send((binario, versao_antiga));
+            });
+        if criado.is_ok() {
+            if let Ok(mut slot) = self.0.lock() {
+                *slot = Some((dir, rx));
+            }
+        }
+    }
+
+    fn retirar(&self, dir: &str) -> Option<std::sync::mpsc::Receiver<(String, Option<String>)>> {
+        let mut slot = self.0.lock().ok()?;
+        match slot.as_ref() {
+            Some((d, _)) if d == dir => slot.take().map(|(_, rx)| rx),
+            _ => None,
+        }
+    }
+}
+
 #[tauri::command]
-async fn casca_config(webview: tauri::Webview) -> Result<ConfigCasca, String> {
+async fn casca_config(
+    webview: tauri::Webview,
+    pre_tutor: State<'_, PreAquecimentoTutor>,
+) -> Result<ConfigCasca, String> {
     let da_principal = webview.label() == "principal";
-    tauri::async_runtime::spawn_blocking(move || ler_config_casca(da_principal)).await.map_err(|e| e.to_string())
+    let dir = dir_casca_sem_criar();
+    let pre_rx = if da_principal && !tutor::tutor_fake_ligado() {
+        pre_tutor.retirar(&dir)
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let tutor_pre = pre_rx.and_then(|rx| rx.recv().ok());
+        ler_config_casca_com_tutor(da_principal, tutor_pre)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// O `scheduleUpdateCheck` fiel roda em toda abertura de quem tem atualizador.
@@ -641,7 +711,15 @@ fn verifica_no_boot(com_atualizador: bool, prova: bool) -> bool {
     com_atualizador || prova
 }
 
+#[cfg(test)]
 fn ler_config_casca(da_principal: bool) -> ConfigCasca {
+    ler_config_casca_com_tutor(da_principal, None)
+}
+
+fn ler_config_casca_com_tutor(
+    da_principal: bool,
+    tutor_pre: Option<(String, Option<String>)>,
+) -> ConfigCasca {
     let dir = dir_casca();
     /* M3: o ilegível vai para a cópia antes de o renderer abrir vazio; leitura
        que falha bloqueia os saves desta execução. */
@@ -652,9 +730,16 @@ fn ler_config_casca(da_principal: bool) -> ConfigCasca {
         .filter(|texto| !texto.is_empty());
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
-    let tutor_binario = tutor::binario_detectado(&dir);
-    let tutor_versao_antiga = (!tutor_fake && !tutor_binario.is_empty())
-        .then(|| opencode_processo::versao_antiga(std::path::Path::new(&tutor_binario))).flatten();
+    let (tutor_binario, tutor_versao_antiga) = match tutor_pre {
+        Some(par) if !tutor_fake => par,
+        _ => {
+            let binario = tutor::binario_detectado(&dir);
+            let versao_antiga = (!tutor_fake && !binario.is_empty())
+                .then(|| opencode_processo::versao_antiga(std::path::Path::new(&binario)))
+                .flatten();
+            (binario, versao_antiga)
+        }
+    };
     ConfigCasca {
         dir,
         estado_json,
@@ -1343,11 +1428,10 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
 /// Os ajustes de numeração da 1.5.3 moram no estado copiado (`pdfPageOffsets`);
 /// aqui o arquivo é outro. Só importa enquanto ele não existe: depois, manda o
 /// que a pessoa ajustou no app novo.
-fn importar_rotulos_do_estado(dir: &std::path::Path) {
+fn importar_rotulos_do_estado_com(dir: &std::path::Path, estado: Option<&serde_json::Value>) {
     let destino = caminho_rotulos_em(dir);
     if destino.exists() { return; }
-    let Some(estado) = config::ler_texto_com_retry(&dir.join("estado.json")).ok()
-        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok()) else { return };
+    let Some(estado) = estado else { return };
     let mut mapa = serde_json::Map::new();
     for (caminho, valor) in estado["pdfPageOffsets"].as_object().into_iter().flatten() {
         let _ = rotulos_aplicar(&mut mapa, caminho, valor.as_i64());
@@ -1356,6 +1440,12 @@ fn importar_rotulos_do_estado(dir: &std::path::Path) {
     if let Err(erro) = config::gravar_atomico(&destino, serde_json::Value::Object(mapa).to_string().as_bytes()) {
         eprintln!("[rotulos] ajustes da 1.5.3 não importados: {erro}");
     }
+}
+
+#[cfg(test)]
+fn importar_rotulos_do_estado(dir: &std::path::Path) {
+    let estado = ler_estado_json_do_dir(&dir.to_string_lossy());
+    importar_rotulos_do_estado_com(dir, estado.as_ref());
 }
 
 fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
@@ -1402,7 +1492,7 @@ pub struct RotulosRegistro {
     pub offset: Option<i64>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn casca_rotulos_get(caminho: String) -> Result<RotulosRegistro, String> {
     rotulos_validar_caminho(&caminho)?;
     let dir = std::path::PathBuf::from(dir_casca());
@@ -1504,6 +1594,7 @@ fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limite
     })
 }
 
+#[cfg(test)]
 fn validar_estado_json(estado_json: &str) -> Result<(), String> {
     serde_json::from_str::<serde::de::IgnoredAny>(estado_json).map(drop).map_err(|erro| {
         format!("casca_gravar_estado: recebido {} bytes; esperado JSON válido: {erro}", estado_json.len())
@@ -1531,28 +1622,42 @@ fn casca_gravar_estado(
 ) -> Result<(), String> {
     crate::remetente::garantir_remetente(&webview, "casca_gravar_estado")?;
     let estado_json = config_corrompida::sem_substituto_solto(estado_json);
-    validar_estado_json(&estado_json)?;
+    let mut valor: serde_json::Value = serde_json::from_str(&estado_json).map_err(|erro| {
+        format!(
+            "casca_gravar_estado: recebido {} bytes; esperado JSON válido: {erro}",
+            estado_json.len()
+        )
+    })?;
     /* O estado anterior alimenta bounds/mini fundidos no save: erro de
        leitura que não seja "ainda não existe" (NotFound) recusa o save
        em vez de fingir estado vazio — senão o transitório do Windows
        apagava mini/bounds ao regravar. */
     config_corrompida::regravar_estado(&dir_casca(), |anterior| {
-        let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(anterior)) {
-            Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
-                .unwrap_or_else(|_| estado_json.clone()),
-            None => estado_json,
+        let anterior_valor: Option<serde_json::Value> = if anterior.trim().is_empty() {
+            None
+        } else {
+            serde_json::from_str(anterior).ok()
         };
+        if let Some(limites) = limites_atuais_da_janela(&app)
+            .or_else(|| anterior_valor.as_ref().and_then(geometria::bounds_do_valor))
+        {
+            let _ = geometria::mesclar_bounds_no_valor(&mut valor, limites);
+        }
         /* Os campos mini moram no estado do host, não no save do renderer
            (como no fiel, onde o `persist()` do main os carrega): o que já
            está em disco volta por cima do texto recém-salvo. */
-        let (mini_bounds, mini_topo) = geometria::mini_do_estado(anterior);
-        let texto = match (mini_bounds, mini_topo) {
-            (None, None) => texto,
-            _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
-                .unwrap_or(texto),
-        };
-        let texto = concessoes::filtrar_pdfs_no_estado(&texto, anterior, &concessoes)?;
-        concessoes::filtrar_xopps_no_estado(&texto, anterior, &concessoes)
+        let (mini_bounds, mini_topo) = anterior_valor
+            .as_ref()
+            .map(geometria::mini_do_valor)
+            .unwrap_or((None, None));
+        if mini_bounds.is_some() || mini_topo.is_some() {
+            let _ = geometria::mesclar_mini_no_valor(&mut valor, mini_bounds, mini_topo);
+        }
+        concessoes::filtrar_pdfs_no_valor(&mut valor, anterior_valor.as_ref(), &concessoes);
+        concessoes::filtrar_xopps_no_valor(&mut valor, anterior_valor.as_ref(), &concessoes);
+        serde_json::to_string(&valor).map_err(|e| {
+            format!("casca_gravar_estado: serialização falhou ({e}); esperado estado JSON válido.")
+        })
     })
     .map_err(|erro| format!("casca_gravar_estado: {erro}"))
 }
@@ -1610,7 +1715,8 @@ fn limite_pdf_da_finalidade(finalidade: &str) -> (Option<u64>, bool) {
     }
 }
 
-/// Bytes de um PDF como base64 — o `readPDF` do preload da Summa, via Rust.
+/// Bytes crus de um PDF via `tauri::ipc::Response` (ArrayBuffer no WebView,
+/// sem base64 nem serialização JSON) — o `readPDF` do preload da Summa.
 /// Recusa caminho sem `.pdf` e arquivo inexistente dizendo o que veio.
 #[tauri::command(async)]
 fn ler_pdf(
@@ -1619,7 +1725,7 @@ fn ler_pdf(
     caminho: String,
     sessao: Option<String>,
     finalidade: Option<String>,
-) -> Result<String, String> {
+) -> Result<tauri::ipc::Response, String> {
     let dir = casca_dir_do_estado(&estado, "ler_pdf")?;
     let fin = finalidade.as_deref().unwrap_or("leitor");
     let canonico = concessoes::autorizar_leitura_pdf(
@@ -1637,7 +1743,7 @@ fn ler_pdf(
         limite_bytes,
         exigir_cabecalho,
     )?;
-    Ok(base64_codificar(&bytes))
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Resultado do download do arXiv: PDF em base64 e título do paper (ou None).
@@ -1956,7 +2062,7 @@ fn interno_do_monitor(_monitor: &tauri::Monitor) -> Option<bool> {
 /// fina da B.11): externo marcado primeiro, senão o não-primário,
 /// senão o interno/primário; bounds guardados só quando a faixa de
 /// título aparece na tela alvo.
-fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
+fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str, estado: Option<&serde_json::Value>) {
     use tauri::Manager;
     let Some(janela) = app.get_webview_window("principal") else { return };
     let Ok(monitores) = app.available_monitors() else { return };
@@ -1984,7 +2090,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     // Os bounds do estado mandam (a chave `bounds` do `estado.json`, o
     // `state.bounds` do `desk.json` fiel); o arquivo da B.9 fica como
     // reserva para estados nascidos antes da fusão no save.
-    let (guardados, fonte) = match geometria::ler_guardados_do_estado(dir_casca) {
+    let (guardados, fonte) = match estado.and_then(geometria::bounds_do_valor) {
         Some(limites) => (Some(limites), "estado"),
         None => match geometria::ler_guardados(dir_casca) {
             Some(limites) => (Some(limites), "arquivo"),
@@ -2466,6 +2572,41 @@ fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, 
     }
 }
 
+/// URL inicial da casca real (`casca.html?lang=<idioma>[&tema=<tema>]`),
+/// evitando o carregamento intermediário de `index.html` + `location.replace`.
+fn url_da_casca_inicial(idioma: &str, tema: Option<&str>) -> String {
+    let mut url = if matches!(idioma, "en" | "pt-BR") {
+        format!("casca.html?lang={idioma}")
+    } else {
+        "casca.html".to_string()
+    };
+    if let Some(tema) = tema.filter(|t| matches!(*t, "claro" | "escuro")) {
+        url.push(if url.contains('?') { '&' } else { '?' });
+        url.push_str("tema=");
+        url.push_str(tema);
+    }
+    url
+}
+
+/// Abre a janela `principal` diretamente em `casca.html` quando a casca real
+/// está ligada (sempre no release; só `SUMMA_NATIVO_CASCA=0` cai em `index.html`).
+fn configurar_url_inicial<R: tauri::Runtime>(
+    contexto: &mut tauri::Context<R>,
+    casca_real: bool,
+    idioma: &str,
+    tema: Option<&str>,
+) {
+    if !casca_real {
+        return;
+    }
+    let url = tauri::WebviewUrl::App(url_da_casca_inicial(idioma, tema).into());
+    for janela in &mut contexto.config_mut().app.windows {
+        if janela.label == "principal" {
+            janela.url = url.clone();
+        }
+    }
+}
+
 pub fn run() {
     opencode_orfaos::marcar_inicio();
     #[cfg(target_os = "linux")]
@@ -2508,11 +2649,8 @@ pub fn run() {
     // normal nem compila o plugin — ver updater-teste/ e RESULTADO-B10.
     #[cfg(feature = "atualizador")]
     let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
-    // Notificação fora do macOS (B.11, B9#5): o plugin sobe só onde a
-    // entrega própria não existe; no Mac o delegate UNUserNotification
-    // de `notificacao.rs` segue dono (sem conflito de delegate).
-    #[cfg(not(target_os = "macos"))]
-    let construtor = construtor.plugin(tauri_plugin_notification::init());
+    // Notificação própria em `notificacao.rs` (UNUserNotificationCenter no macOS;
+    // notify-rust direto em Linux/Windows): `tauri_plugin_notification` não é usado.
     #[cfg(any(feature = "prova-relogio", debug_assertions))]
     let construtor = construtor.plugin(relogio_prova::init());
     let raiz_pack = ggb::diretorio_do_pack();
@@ -2534,22 +2672,39 @@ pub fn run() {
        montado aqui e ajustado em memória, nunca o tauri.conf.json. */
     let mut contexto = contexto_do_app();
     isolamento_webview::preparar_janela_principal(&mut contexto);
-    aparencia::configurar_fundo_inicial(&mut contexto);
     let casca = dir_casca_sem_criar();
-    nascer_no_tamanho_salvo(&mut contexto, geometria::ler_guardados_do_estado(&casca).or_else(|| geometria::ler_guardados(&casca)));
+    /* Uma única leitura/parse de `estado.json` alimenta fundo, tamanho, URL,
+       idioma, concessões, colocação da janela e aparência no boot (antes eram
+       até 11 leituras/parses síncronos na thread principal). */
+    let estado_boot = ler_estado_json_do_dir(&casca);
+    aparencia::configurar_fundo_inicial(&mut contexto, estado_boot.as_ref());
+    nascer_no_tamanho_salvo(
+        &mut contexto,
+        estado_boot.as_ref().and_then(geometria::bounds_do_valor).or_else(|| geometria::ler_guardados(&casca)),
+    );
+    let do_boot = ler_config_inicial_com_estado(casca, estado_boot.as_ref());
+    let idioma_inicial = do_boot.idioma_resolvido.clone();
+    configurar_url_inicial(
+        &mut contexto,
+        do_boot.casca_real,
+        &do_boot.idioma_resolvido,
+        do_boot.tema.as_deref(),
+    );
     let construtor = construtor.on_page_load(|webview, carga| {
         if webview.label() == "principal" && carga.event() == tauri::webview::PageLoadEvent::Finished {
             aviso_abertura::janela_carregada();
         }
     });
+    // Atalho global do Conferir existe só no Windows (`conferir/atalho_win.rs`):
+    // fora dele inicializar o plugin abre conexão/thread de teclas globais (X11
+    // no Linux) sem nunca registrar nenhum atalho.
+    #[cfg(target_os = "windows")]
+    let construtor = construtor.plugin(tauri_plugin_global_shortcut::Builder::new().build());
     let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
         .plugin(tauri_plugin_dialog::init())
-        // Atalho global do Conferir no Windows (P0-1): o registro é só do
-        // Rust (`conferir/atalho_win.rs`), sem comando JS nem capability.
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_uri_scheme_protocol("mesa-ggb", move |_ctx, pedido| {
             ggb::responder(&raiz_pack, pedido)
         })
@@ -2561,12 +2716,13 @@ pub fn run() {
             move |_ctx, pedido| impressao_documentos::responder_impressao(&documentos, pedido)
         })
         .manage(documentos_impressao)
-        .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
+        .manage(EstadoConfig(Mutex::new(do_boot)))
         .manage(concessoes::EstadoConcessoes::novo())
         .manage(config_corrompida::EstadoAvisoConfig::default())
         .manage(pacote::EstadoPacote::novo())
         .manage(executaveis::EstadoExecutaveis::novo())
         .manage(tutor::EstadoTutor::novo())
+        .manage(PreAquecimentoTutor::vazio())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
         .manage(std::sync::Arc::new(janela::EstadoMini::novo()))
@@ -2755,21 +2911,31 @@ pub fn run() {
                 _ => {}
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             // Primeira abertura: cópia única da 1.5.3 para a pasta
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
-            if let Err(recusa) = migrar_pasta_propria_uma_vez() {
-                boot_recusado::recusar(app.handle(), recusa);
-                return Ok(());
-            }
-            /* Lido antes da cópia, o idioma guardado na 1.5.3 ainda não existia. */
-            if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
-                config.idioma_salvo = idioma_salvo_do_estado();
-                config.idioma_resolvido = idioma_resolvido_do_processo().to_string();
-            }
+            let migrou = match migrar_pasta_propria_uma_vez() {
+                Ok(migrou) => migrou,
+                Err(recusa) => {
+                    boot_recusado::recusar(app.handle(), recusa);
+                    return Ok(());
+                }
+            };
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
+            /* Reaproveita o estado já lido; só relê quando a migração copiou a 1.5.3. */
+            let mut estado_boot = estado_boot;
+            let mut idioma_boot = idioma_inicial;
+            if migrou {
+                estado_boot = ler_estado_json_do_dir(&dir_boot);
+                let idioma_salvo = idioma_salvo_do_valor(estado_boot.as_ref());
+                idioma_boot = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
+                if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
+                    config.idioma_salvo = idioma_salvo;
+                    config.idioma_resolvido = idioma_boot.clone();
+                }
+            }
             /* #664/#684: o config ilegível sai para a cópia antes de qualquer
                gravação; o aviso espera o `init` da webview. */
             match config_corrompida::preparar_no_boot(&dir_boot) {
@@ -2785,13 +2951,35 @@ pub fn run() {
                     return Ok(());
                 }
             }
-            if let Err(recusa) = recuperar_restauracao_no_boot(&dir_boot) {
-                boot_recusado::recusar(app.handle(), recusa);
-                return Ok(());
+            let recuperou = match recuperar_restauracao_no_boot(&dir_boot) {
+                Ok(recuperou) => recuperou,
+                Err(recusa) => {
+                    boot_recusado::recusar(app.handle(), recusa);
+                    return Ok(());
+                }
+            };
+            if recuperou {
+                estado_boot = ler_estado_json_do_dir(&dir_boot);
+                let idioma_salvo = idioma_salvo_do_valor(estado_boot.as_ref());
+                idioma_boot = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
+                if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
+                    config.idioma_salvo = idioma_salvo;
+                    config.idioma_resolvido = idioma_boot.clone();
+                }
             }
+            /* Pré-aquece a detecção/versão do OpenCode em paralelo ao resto do
+               setup e ao boot da WebView para não travar o primeiro casca_config. */
+            app.state::<PreAquecimentoTutor>().iniciar(dir_boot.clone());
             converter_lojas_da_153();
-            importar_rotulos_do_estado(std::path::Path::new(&dir_boot));
-            let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
+            importar_rotulos_do_estado_com(std::path::Path::new(&dir_boot), estado_boot.as_ref());
+            {
+                let dir_orfaos = dir_boot.clone();
+                let _ = std::thread::Builder::new()
+                    .name("summa-orfaos-boot".into())
+                    .spawn(move || {
+                        let _ = opencode_orfaos::recolher_na_partida(&dir_orfaos);
+                    });
+            }
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
                mascararia fetch/iframes; fora desse modo nada é criado. */
@@ -2804,10 +2992,11 @@ pub fn run() {
             use tauri::Manager as _;
             {
                 let concessoes = app.state::<concessoes::EstadoConcessoes>();
-                concessoes::carregar_do_disco(
+                concessoes::carregar_do_disco_com_estado(
                     &concessoes,
                     std::path::Path::new(&dir_boot),
                     pdf_da_casca().as_deref(),
+                    estado_boot.as_ref(),
                 );
             }
             // B.11 phone (DECISÃO D23): o host de celular publica os
@@ -2836,20 +3025,20 @@ pub fn run() {
                     use tauri::Manager;
                     let transporte = app.state::<ambitus::TransporteAmbitus>();
                     let concessoes_vivas = app.state::<concessoes::EstadoConcessoes>().inner().clone();
-                    match ambitus::iniciar(&transporte, app.handle(), &dir_casca(), concessoes_vivas) {
+                    match ambitus::iniciar(&transporte, app.handle(), &dir_boot, concessoes_vivas) {
                         Ok(porta) => {
                             diag!("[casca-ambitus] ponte no ar porta={porta}")
                         }
                         Err(erro) => diag!("[casca-ambitus] ponte nao subiu: {erro}"),
                     }
                 }
-                colocar_janela(app.handle(), &dir_casca());
+                colocar_janela(app.handle(), &dir_boot, estado_boot.as_ref());
                 // Reação em runtime a remoção/mudança de monitor/escala (fiel
                 // `display-removed`/`display-metrics-changed` dos três hosts).
                 monitores::instalar(app.handle().clone());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
-                        rotulos: menu::rotulos_do_idioma(idioma_resolvido_do_processo()),
+                        rotulos: menu::rotulos_do_idioma(&idioma_boot),
                         conferir: true,
                         capturar_disponivel: conferir::capturar_disponivel(),
                         conferir_app: None,
@@ -2864,9 +3053,13 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 menu::instalar_atalhos_gtk(app.handle());
             }
-            aparencia::aplicar_no_boot(app.handle());
+            aparencia::aplicar_no_boot(app.handle(), estado_boot.as_ref());
             #[cfg(target_os = "linux")]
-            atalho_linux::garantir_no_boot();
+            {
+                let _ = std::thread::Builder::new()
+                    .name("summa-atalho-linux".into())
+                    .spawn(atalho_linux::garantir_no_boot);
+            }
             aviso_abertura::boot_aceito();
             medicao::ligar(app.handle());
             Ok(())
@@ -3271,6 +3464,27 @@ mod test_idioma_e_saida {
         assert_eq!(medida(Some((1100.0, 700.0))), (1100.0, 700.0));
         assert_eq!(medida(Some((300.0, 200.0))), (720.0, 650.0));
         assert_eq!(medida(None), (1600.0, 1020.0));
+    }
+
+    #[test]
+    fn janela_abre_direto_na_casca_real_com_idioma_e_tema() {
+        use super::{configurar_url_inicial, contexto_do_app, url_da_casca_inicial};
+        assert_eq!(url_da_casca_inicial("pt-BR", None), "casca.html?lang=pt-BR");
+        assert_eq!(url_da_casca_inicial("en", Some("escuro")), "casca.html?lang=en&tema=escuro");
+        assert_eq!(url_da_casca_inicial("en", Some("invalido")), "casca.html?lang=en");
+        assert_eq!(url_da_casca_inicial("", Some("claro")), "casca.html?tema=claro");
+
+        let mut contexto = contexto_do_app::<tauri::test::MockRuntime>();
+        configurar_url_inicial(&mut contexto, true, "en", Some("claro"));
+        assert_eq!(
+            contexto.config().app.windows[0].url,
+            tauri::WebviewUrl::App("casca.html?lang=en&tema=claro".into())
+        );
+
+        let mut contexto_calco = contexto_do_app::<tauri::test::MockRuntime>();
+        let padrao = contexto_calco.config().app.windows[0].url.clone();
+        configurar_url_inicial(&mut contexto_calco, false, "pt-BR", None);
+        assert_eq!(contexto_calco.config().app.windows[0].url, padrao);
     }
 
     #[test]

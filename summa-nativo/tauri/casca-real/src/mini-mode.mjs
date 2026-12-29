@@ -1,4 +1,5 @@
 // @ts-check
+import {openDialog} from './open-dialog.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
 import {isChatFull, setChatFull} from './chat/chat-full.mjs';
@@ -220,7 +221,7 @@ export function miniMenuItem() {
    e diálogo aberto não alterna. O editor de atalhos reenvia o combo atual como
    esta mesma tecla (preload). */
 function onKey(/** @type {KeyboardEvent} */ event) {
-  if (event.defaultPrevented || event.isComposing || event.repeat || document.querySelector('dialog[open]')) return;
+  if (event.defaultPrevented || event.isComposing || event.repeat || openDialog()) return;
   if (!(event.ctrlKey || event.metaKey) || event.altKey || !event.shiftKey) return;
   if (String(event.key || '').toLowerCase() !== 'm') return;
   event.preventDefault();

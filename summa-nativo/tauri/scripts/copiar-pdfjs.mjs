@@ -13,24 +13,44 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+/* Em `wasm/`, `quickjs-eval.*` só entra com `pdf.sandbox.mjs` (`enableScripting`,
+   nunca ligado) e `*_nowasm_fallback.js` só entra sem WebAssembly (WKWebView,
+   WebView2 e WebKitGTK 2.38+ suportam WASM e o CSP libera `wasm-unsafe-eval`).
+   `openjpeg.wasm`, `jbig2.wasm`, `qcms_bg.wasm` e as licenças seguem inteiros. */
+const WASM_NAO_USADOS = new Set([
+  'quickjs-eval.wasm',
+  'quickjs-eval.js',
+  'openjpeg_nowasm_fallback.js',
+  'jbig2_nowasm_fallback.js',
+]);
+
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 for (const dir of ['cmaps', 'standard_fonts', 'wasm']) {
   const origem = path.join(RAIZ, 'node_modules', 'pdfjs-dist', dir);
   if (!fs.existsSync(origem)) {
     throw new Error(`copiar-pdfjs: ${dir} não existe em node_modules/pdfjs-dist (${origem}); esperado npm install antes.`);
   }
-  fs.cpSync(origem, path.join(RAIZ, 'public', 'pdfjs-dist', dir), {recursive: true});
+  const destino = path.join(RAIZ, 'public', 'pdfjs-dist', dir);
+  if (dir === 'wasm') {
+    fs.rmSync(destino, {recursive: true, force: true});
+    fs.cpSync(origem, destino, {
+      recursive: true,
+      filter: (caminho) => !WASM_NAO_USADOS.has(path.basename(caminho)),
+    });
+  } else {
+    fs.cpSync(origem, destino, {recursive: true});
+  }
 }
-const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs');
+const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.min.mjs');
 if (!fs.existsSync(worker)) {
-  throw new Error(`copiar-pdfjs: worker não existe (${worker}); esperado npm install antes.`);
+  throw new Error(`copiar-pdfjs: worker minificado não existe (${worker}); esperado npm install antes.`);
 }
 fs.cpSync(worker, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.worker.mjs'));
 /* O executor da mesa (shim clássico) carrega o pdf.js por import dinâmico:
-   o build vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
-const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs');
+   o build minificado vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
+const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.min.mjs');
 if (!fs.existsSync(moduloPdfjs)) {
-  throw new Error(`copiar-pdfjs: pdf.mjs não existe (${moduloPdfjs}); esperado npm install antes.`);
+  throw new Error(`copiar-pdfjs: pdf.min.mjs não existe (${moduloPdfjs}); esperado npm install antes.`);
 }
 fs.mkdirSync(path.join(RAIZ, 'public', 'pdfjs-dist', 'build'), {recursive: true});
 fs.cpSync(moduloPdfjs, path.join(RAIZ, 'public', 'pdfjs-dist', 'build', 'pdf.mjs'));

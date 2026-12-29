@@ -166,6 +166,9 @@ function paint() {
  const active = round;
  panel.hidden = !active || active.phase === 'Abandonada';
  panel.dataset.phase = panel.hidden || !active ? '' : roundLocked() ? 'trying' : talking ? 'talking' : 'graded';
+ /* Sem dicas ou com a correção à vista, a rodada ocupa a coluna do tutor. */
+ const fills = ['trying', 'graded'].includes(panel.dataset.phase);
+ for (const box of ['#chat', '#composer']) $(box)?.toggleAttribute?.('data-round', fills);
  window.dispatchEvent(new Event('desk-round-changed'));
  if (panel.hidden || !active) {panel.replaceChildren(); return;}
  const focused = panel.contains(document.activeElement);

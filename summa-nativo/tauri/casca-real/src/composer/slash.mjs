@@ -1,4 +1,5 @@
 // @ts-check
+import {openDialog} from '../open-dialog.mjs';
 import {icon} from '../../icons.mjs';
 import {build, htmlNode, renderChildren} from '../view-host.mjs';
 import core from '../generated/slashview.core.js';
@@ -148,7 +149,7 @@ function ensure(){
 function sync(revalidate=true){
  if(!built||!field)return;
  if(muted){if(field.value===muted)return;muted='';}
- const match=document.querySelector('dialog[open]')?null:TRIGGER.exec(field.value);
+ const match=openDialog()?null:TRIGGER.exec(field.value);
  if(!match){armed=false;hide();return;}
  armed=true;query=match[1];
  if(revalidate)ensure();

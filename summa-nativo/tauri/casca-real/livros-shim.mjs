@@ -22,8 +22,26 @@ import {textoLivro} from './livro-conversa.mjs';
 import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
 import {redigirDetalheDoErro} from './tutor-falhas.mjs';
 
-/** Decodifica base64 em bytes (WKWebView e Node). */
+/** Verdadeiro para ArrayBuffer inclusive entre realms (ex.: vm/iframe). */
+function ehArrayBuffer(valor) {
+  return valor instanceof ArrayBuffer
+    || (Boolean(valor) && typeof valor === 'object' && Object.prototype.toString.call(valor) === '[object ArrayBuffer]');
+}
+
+/** Verdadeiro quando a resposta de `casca_livro_ler` trouxe bytes não vazios (ArrayBuffer, Array ou base64). */
+function temBytesLivro(valor) {
+  if (valor == null || valor === '') return false;
+  if (ehArrayBuffer(valor)) return valor.byteLength > 0;
+  if (ArrayBuffer.isView(valor)) return valor.byteLength > 0;
+  if (Array.isArray(valor)) return valor.length > 0;
+  return typeof valor === 'string' && valor.length > 0;
+}
+
+/** Converte resposta binária (`ArrayBuffer`/view no IPC nativo, `Array` no fallback postMessage) ou base64 em Uint8Array (WKWebView e Node). */
 function bytesDeB64(b64) {
+  if (ehArrayBuffer(b64)) return new Uint8Array(b64);
+  if (ArrayBuffer.isView(b64)) return new Uint8Array(b64.buffer, b64.byteOffset, b64.byteLength);
+  if (Array.isArray(b64)) return new Uint8Array(b64);
   if (typeof atob === 'function') {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
@@ -140,7 +158,7 @@ function criarMetodosLivros(deps) {
 
   async function lerJsonLivro(id, nome, alternativa = null) {
     const b64 = await invoke('casca_livro_ler', {id, nome});
-    if (b64 == null) return alternativa;
+    if (!temBytesLivro(b64)) return alternativa;
     try {
       return JSON.parse(new TextDecoder().decode(bytesDeB64(b64)));
     } catch {
@@ -203,9 +221,13 @@ function criarMetodosLivros(deps) {
     return {progresso: total ? lidos / total : 0, capitulo, secao, pagina, lidoEm: Number(leitura?.lidoEm) || 0};
   }
 
-  async function resumoLivro(id) {
-    const livro = await prepararLivro(id);
-    const capaB64 = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
+  /** @param {string} id @param {any} [base] o índice já lido, para não ler duas vezes */
+  async function resumoLivro(id, base) {
+    const livro = base ? {id, ...preparar(base)} : await prepararLivro(id);
+    const capaBruta = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
+    const capaB64 = !temBytesLivro(capaBruta)
+      ? ''
+      : (typeof capaBruta === 'string' ? capaBruta : b64DeBytes(bytesDeB64(capaBruta)));
     const indice = livro.indice;
     return {
       id,
@@ -281,15 +303,26 @@ function criarMetodosLivros(deps) {
 
   async function livrosListar() {
     const ids = await invoke('casca_livros_listar');
-    const livros = [];
-    for (const id of ids) {
-      try {
-        const livro = await enfileirarNoLivro(id, async () => ((await lerIndiceBruto(id)).removido ? null : resumoLivro(id)));
-        if (livro) livros.push(livro);
-      } catch {
-        /* livro sem índice legível sai da estante, como na 1.5.3 */
+    /** @type {any[]} */
+    const lidos = new Array(ids.length).fill(null);
+    let proximo = 0;
+    /* Alguns de cada vez: um por um a estante espera a soma das leituras, e
+       todos juntos encheriam a memória de índices. */
+    const leitor = async () => {
+      while (proximo < ids.length) {
+        const i = proximo++, id = ids[i];
+        try {
+          lidos[i] = await enfileirarNoLivro(id, async () => {
+            const base = await lerIndiceBruto(id);
+            return base.removido ? null : resumoLivro(id, base);
+          });
+        } catch {
+          /* livro sem índice legível sai da estante, como na 1.5.3 */
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({length: 4}, leitor));
+    const livros = lidos.filter(Boolean);
     livros.sort((a, b) => a.titulo.localeCompare(b.titulo));
     return {livros, pendente: confirmacaoPendente()};
   }
@@ -320,7 +353,7 @@ function criarMetodosLivros(deps) {
   async function abrirLivro(id) {
     let livro = await prepararLivro(id);
     const pdfB64 = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
-    if (!pdfB64) throw new Error('livros: PDF não encontrado');
+    if (!temBytesLivro(pdfB64)) throw new Error('livros: PDF não encontrado');
     const bytes = bytesDeB64(pdfB64);
     livro = await regenerarIndiceSeAntigo(id, livro, bytes);
     livrosAbertos.add(id);
@@ -708,7 +741,7 @@ function criarMetodosLivros(deps) {
      vazio, com aviso no retorno observável — nunca silenciosamente. */
   async function lerQuizFeitas(id) {
     const bruto = await invoke('casca_livro_ler', {id, nome: 'quiz-secoes.json'});
-    if (bruto == null || bruto === '') return {feitas: {}, recuperado: false};
+    if (!temBytesLivro(bruto)) return {feitas: {}, recuperado: false};
     try {
       const valor = JSON.parse(new TextDecoder().decode(bytesDeB64(bruto)));
       if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
@@ -993,7 +1026,7 @@ function criarMetodosLivros(deps) {
       await lerIndiceBruto(id);
       const capa = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
       const pdf = await invoke('casca_livro_ler', {id, nome: 'livro.pdf'});
-      return Boolean(capa && pdf);
+      return temBytesLivro(capa) && temBytesLivro(pdf);
     } catch {
       return false;
     }

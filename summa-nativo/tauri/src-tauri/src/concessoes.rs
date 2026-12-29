@@ -640,11 +640,12 @@ fn coletar_materiais_livres(estado: &Value, dir_casca: &Path, saida: &mut Vec<Pa
 }
 
 /// Carrega no boot as fontes confiáveis já presentes em disco antes de qualquer
-/// `casca_gravar_estado` ou leitura de PDF.
-pub fn carregar_do_disco(
+/// `casca_gravar_estado` ou leitura de PDF, reaproveitando o `estado.json` já lido.
+pub fn carregar_do_disco_com_estado(
     concessoes: &EstadoConcessoes,
     dir_casca: &Path,
     pdf_partida: Option<&str>,
+    estado: Option<&Value>,
 ) {
     if let Some(pdf) = pdf_partida.map(str::trim).filter(|p| !p.is_empty()) {
         concessoes.conceder_biblioteca_pdf(pdf);
@@ -654,35 +655,45 @@ pub fn carregar_do_disco(
             concessoes.conceder_biblioteca_pdf(dir_casca.join("livros").join(id).join("livro.pdf"));
         }
     }
-    if let Ok(texto) = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json")) {
-        if let Ok(estado) = serde_json::from_str::<Value>(&texto) {
-            let mut materiais_livres = Vec::new();
-            coletar_materiais_livres(&estado, dir_casca, &mut materiais_livres);
-            concessoes.conceder_biblioteca_pdfs(materiais_livres);
+    if let Some(estado) = estado {
+        let mut materiais_livres = Vec::new();
+        coletar_materiais_livres(estado, dir_casca, &mut materiais_livres);
+        concessoes.conceder_biblioteca_pdfs(materiais_livres);
 
-            let mut restaurados = HashSet::new();
-            if let Some(obj) = estado.as_object() {
-                coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
-                coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
-                if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
-                    for curso in cursos.values() {
-                        coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
-                        coletar_de_session_studies(
-                            curso.get("sessionStudies").and_then(Value::as_object),
-                            &mut restaurados,
-                        );
-                    }
+        let mut restaurados = HashSet::new();
+        if let Some(obj) = estado.as_object() {
+            coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
+            coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
+            if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
+                for curso in cursos.values() {
+                    coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
+                    coletar_de_session_studies(
+                        curso.get("sessionStudies").and_then(Value::as_object),
+                        &mut restaurados,
+                    );
                 }
             }
-            for caminho in restaurados {
-                concessoes.conceder_avulso_pdf(caminho);
-            }
-            for caminho in coletar_xopps_paineis_do_estado(&estado) {
-                concessoes.conceder_xopp(caminho);
-            }
+        }
+        for caminho in restaurados {
+            concessoes.conceder_avulso_pdf(caminho);
+        }
+        for caminho in coletar_xopps_paineis_do_estado(estado) {
+            concessoes.conceder_xopp(caminho);
         }
     }
     conceder_xopps_pendentes(concessoes, dir_casca);
+}
+
+#[cfg(test)]
+pub fn carregar_do_disco(
+    concessoes: &EstadoConcessoes,
+    dir_casca: &Path,
+    pdf_partida: Option<&str>,
+) {
+    let estado = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json"))
+        .ok()
+        .and_then(|texto| serde_json::from_str::<Value>(&texto).ok());
+    carregar_do_disco_com_estado(concessoes, dir_casca, pdf_partida, estado.as_ref());
 }
 
 fn caminho_pdf_permitido(
@@ -746,24 +757,15 @@ fn filtrar_session_studies(
     }
 }
 
-/// Remove de `pdfs`, `sessionStudies`, `courseStates[*].{pdfs,sessionStudies}`
-/// e `free.sessions[*].pdfs` qualquer caminho não autorizado pelo host (nem
-/// presente em `anterior_json`). Preserva slots vazios/`null` e demais campos.
-pub(crate) fn filtrar_pdfs_no_estado(
-    estado_json: &str,
-    anterior_json: &str,
+/// Filtra caminhos de PDF não autorizados diretamente no `Value` já parseado.
+pub(crate) fn filtrar_pdfs_no_valor(
+    valor: &mut Value,
+    anterior: Option<&Value>,
     concessoes: &EstadoConcessoes,
-) -> Result<String, String> {
-    let mut valor: Value = serde_json::from_str(estado_json).map_err(|e| {
-        format!("casca_gravar_estado: recebido JSON inválido ({e}); esperado objeto JSON.")
-    })?;
-    let anterior_crus = if anterior_json.trim().is_empty() {
-        HashSet::new()
-    } else {
-        serde_json::from_str::<Value>(anterior_json)
-            .map(|v| coletar_pdfs_paineis_do_estado(&v))
-            .unwrap_or_default()
-    };
+) {
+    let anterior_crus = anterior
+        .map(coletar_pdfs_paineis_do_estado)
+        .unwrap_or_default();
     let mut permitidos_canon = concessoes.pdfs_leitor();
     for bruto in &anterior_crus {
         if let Ok(real) = crate::caminho::canonico(bruto) {
@@ -799,6 +801,26 @@ pub(crate) fn filtrar_pdfs_no_estado(
             }
         }
     }
+}
+
+/// Remove de `pdfs`, `sessionStudies`, `courseStates[*].{pdfs,sessionStudies}`
+/// e `free.sessions[*].pdfs` qualquer caminho não autorizado pelo host (nem
+/// presente em `anterior_json`). Preserva slots vazios/`null` e demais campos.
+#[cfg(test)]
+pub(crate) fn filtrar_pdfs_no_estado(
+    estado_json: &str,
+    anterior_json: &str,
+    concessoes: &EstadoConcessoes,
+) -> Result<String, String> {
+    let mut valor: Value = serde_json::from_str(estado_json).map_err(|e| {
+        format!("casca_gravar_estado: recebido JSON inválido ({e}); esperado objeto JSON.")
+    })?;
+    let anterior = if anterior_json.trim().is_empty() {
+        None
+    } else {
+        serde_json::from_str::<Value>(anterior_json).ok()
+    };
+    filtrar_pdfs_no_valor(&mut valor, anterior.as_ref(), concessoes);
     serde_json::to_string(&valor).map_err(|e| {
         format!("casca_gravar_estado: serialização falhou ({e}); esperado estado JSON válido.")
     })
@@ -856,32 +878,22 @@ fn filtrar_xopps_container(
     }
 }
 
-/// Remove `.xopp` injetado pelo renderer em `study`/`sessionStudies` do topo,
-/// das matérias e das sessões livres. Segue a mesma regra de persistência dos
-/// PDFs: caminho cru presente no estado anterior sobrevive a uma ausência
-/// transitória do arquivo, mas caminho novo fora da concessão do host zera.
-pub(crate) fn filtrar_xopps_no_estado(
-    estado_json: &str,
-    anterior_json: &str,
+/// Filtra `.xopp` não autorizados diretamente no `Value` já parseado.
+pub(crate) fn filtrar_xopps_no_valor(
+    valor: &mut Value,
+    anterior: Option<&Value>,
     concessoes: &EstadoConcessoes,
-) -> Result<String, String> {
-    let mut valor: Value = serde_json::from_str(estado_json).map_err(|e| {
-        format!("casca_gravar_estado: recebido JSON inválido ({e}); esperado objeto JSON.")
-    })?;
-    let anterior_crus = if anterior_json.trim().is_empty() {
-        HashSet::new()
-    } else {
-        serde_json::from_str::<Value>(anterior_json)
-            .map(|v| coletar_xopps_paineis_do_estado(&v))
-            .unwrap_or_default()
-    };
+) {
+    let anterior_crus = anterior
+        .map(coletar_xopps_paineis_do_estado)
+        .unwrap_or_default();
     let mut permitidos_canon = concessoes.xopps_canonicos();
     for bruto in &anterior_crus {
         if let Ok(real) = crate::caminho::canonico(bruto) {
             permitidos_canon.insert(real);
         }
     }
-    filtrar_xopps_container(&mut valor, &permitidos_canon, &anterior_crus);
+    filtrar_xopps_container(valor, &permitidos_canon, &anterior_crus);
     if let Some(obj) = valor.as_object_mut() {
         if let Some(cursos) = obj.get_mut("courseStates").and_then(Value::as_object_mut) {
             for curso in cursos.values_mut() {
@@ -898,6 +910,27 @@ pub(crate) fn filtrar_xopps_no_estado(
             }
         }
     }
+}
+
+/// Remove `.xopp` injetado pelo renderer em `study`/`sessionStudies` do topo,
+/// das matérias e das sessões livres. Segue a mesma regra de persistência dos
+/// PDFs: caminho cru presente no estado anterior sobrevive a uma ausência
+/// transitória do arquivo, mas caminho novo fora da concessão do host zera.
+#[cfg(test)]
+pub(crate) fn filtrar_xopps_no_estado(
+    estado_json: &str,
+    anterior_json: &str,
+    concessoes: &EstadoConcessoes,
+) -> Result<String, String> {
+    let mut valor: Value = serde_json::from_str(estado_json).map_err(|e| {
+        format!("casca_gravar_estado: recebido JSON inválido ({e}); esperado objeto JSON.")
+    })?;
+    let anterior = if anterior_json.trim().is_empty() {
+        None
+    } else {
+        serde_json::from_str::<Value>(anterior_json).ok()
+    };
+    filtrar_xopps_no_valor(&mut valor, anterior.as_ref(), concessoes);
     serde_json::to_string(&valor).map_err(|e| {
         format!("casca_gravar_estado: serialização falhou ({e}); esperado estado JSON válido.")
     })

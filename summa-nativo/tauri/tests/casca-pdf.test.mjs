@@ -49,6 +49,28 @@ test('readPDF decodifica o base64 do ler_pdf em Uint8Array', async () => {
   assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('REAL desk.readPDF')));
 });
 
+test('readPDF aceita ArrayBuffer, Array de bytes (fallback postMessage) e base64 do ler_pdf', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const esperado = [...Buffer.from('%PDF-tres-formas')];
+  const bruto = new Uint8Array(esperado).buffer;
+  const formas = [
+    ['ArrayBuffer', bruto, true],
+    ['Array', esperado, false],
+    ['base64', Buffer.from(esperado).toString('base64'), false],
+  ];
+  try {
+    for (const [rotulo, resposta, zeroCopy] of formas) {
+      globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => (comando === 'ler_pdf' ? resposta : anterior(comando, args));
+      const bytes = await desk.readPDF(PDF);
+      assert.ok(bytes instanceof Uint8Array, `${rotulo}: devolve Uint8Array`);
+      if (zeroCopy) assert.equal(bytes.buffer, bruto, 'ArrayBuffer reaproveita o buffer sem cópia');
+      assert.equal(new TextDecoder().decode(bytes), '%PDF-tres-formas', `${rotulo}: conteúdo preservado`);
+    }
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
 test('openPDF devolve a escolha do diálogo (nunca o sintético configurado) e a concede', async () => {
   assert.deepEqual(await desk.openPDF(), {name: 'escolhido-no-dialogo.pdf', path: ESCOLHIDO});
   const bytes = await desk.readPDF(ESCOLHIDO);

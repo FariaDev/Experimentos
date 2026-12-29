@@ -1107,7 +1107,7 @@ fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> R
     Ok(ConfigLida { config, existe, vault_existe, caminhos_cursos_existentes, xournal_path_linux })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_config_ler(
     estado: tauri::State<'_, crate::EstadoConfig>,
     executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
@@ -1389,7 +1389,7 @@ fn caminho_bookmarks(dir: &str) -> std::path::PathBuf {
     Path::new(dir).join("bookmarks.json")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_bookmarks_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Value {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     ler_json_objeto(&caminho_bookmarks(&dir)).unwrap_or_else(|| serde_json::json!({}))

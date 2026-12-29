@@ -78,15 +78,9 @@ pub(crate) fn detectar(dir: &Path) -> Option<PathBuf> {
     }
 }
 
-/// `versao_antiga` abre o programa; a resposta vale enquanto o arquivo não mudar.
+/// `versao_antiga` já guarda o resultado enquanto o arquivo não mudar.
 fn velho_demais(binario: &Path) -> bool {
-    type Vistos = std::collections::HashMap<(PathBuf, Option<std::time::SystemTime>), bool>;
-    static VISTOS: std::sync::Mutex<Option<Vistos>> = std::sync::Mutex::new(None);
-    let chave = (binario.to_path_buf(), std::fs::metadata(binario).and_then(|m| m.modified()).ok());
-    if let Some(&velho) = VISTOS.lock().unwrap().as_ref().and_then(|v| v.get(&chave)) { return velho; }
-    let velho = versao_antiga(binario).is_some();
-    VISTOS.lock().unwrap().get_or_insert_default().insert(chave, velho);
-    velho
+    versao_antiga(binario).is_some()
 }
 
 /// O OpenCode que a Summa 1.5.3 baixou para dentro da pasta dela. A migração não
@@ -129,7 +123,24 @@ fn executavel(p: &Path) -> bool {
 }
 
 #[cfg(unix)]
+fn buscar_no_path_unix(path_env: Option<&OsStr>) -> Option<PathBuf> {
+    for pasta in std::env::split_paths(path_env?) {
+        if pasta.as_os_str().is_empty() {
+            continue;
+        }
+        let candidato = pasta.join("opencode");
+        if executavel(&candidato) {
+            return std::path::absolute(candidato).ok();
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
 fn buscar_na_plataforma() -> Option<PathBuf> {
+    if let Some(achado) = buscar_no_path_unix(std::env::var_os("PATH").as_deref()) {
+        return Some(achado);
+    }
     let shell = [
         std::env::var_os("SHELL").unwrap_or_default(), "/bin/zsh".into(),
         "/bin/bash".into(), "/bin/sh".into(),
@@ -345,8 +356,38 @@ pub(crate) fn versao_testada() -> String {
 }
 
 pub(crate) fn versao_antiga(binario: &Path) -> Option<String> {
-    let versao = versao_do(binario, Duration::from_secs(3))?;
-    versao.split('.').next()?.parse::<u32>().is_ok_and(|major| major < 2).then_some(versao)
+    type Cache = std::collections::HashMap<(PathBuf, Option<std::time::SystemTime>, u64), Option<String>>;
+    static CACHE: std::sync::Mutex<Option<Cache>> = std::sync::Mutex::new(None);
+    let chave = std::fs::metadata(binario)
+        .ok()
+        .map(|m| (binario.to_path_buf(), m.modified().ok(), m.len()));
+    if let Some(ref chave) = chave {
+        if let Some(guardada) = CACHE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|c| c.get(chave))
+            .cloned()
+        {
+            return guardada;
+        }
+    }
+    let resultado = versao_do(binario, Duration::from_secs(3)).and_then(|versao| {
+        let antigo = versao
+            .split('.')
+            .next()
+            .and_then(|p| p.parse::<u32>().ok())
+            .is_some_and(|major| major < 2);
+        antigo.then_some(versao)
+    });
+    if let Some(chave) = chave {
+        CACHE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_default()
+            .insert(chave, resultado.clone());
+    }
+    resultado
 }
 
 /// O que o programa responde a `--version`; `None` se ele não abre.
@@ -561,5 +602,18 @@ mod testes {
         let b = senha_nova().unwrap();
         assert_eq!(URL_SAFE_NO_PAD.decode(&a).unwrap().len(), 32);
         assert_ne!(a, b);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn busca_no_path_unix_acha_executavel_antes_do_shell() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("opencode");
+        std::fs::write(&bin, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(buscar_no_path_unix(Some(dir.path().as_os_str())), Some(bin));
+        assert_eq!(buscar_no_path_unix(Some(OsStr::new(""))), None);
+        assert_eq!(buscar_no_path_unix(None), None);
     }
 }

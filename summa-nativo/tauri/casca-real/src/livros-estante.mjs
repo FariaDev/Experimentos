@@ -19,6 +19,11 @@ let emEdicao=null;
 let retirado=null;
 const shelf=()=>document.querySelector('section#livros-shelf');
 const grid=()=>document.querySelector('#livros-grid');
+/** Mostra ou esconde a estante e avisa o `#stage`, que troca o que está à vista. @param {HTMLElement} painel @param {boolean} aberta */
+function mostrar(painel,aberta){
+ painel.hidden=!aberta;
+ painel.parentElement?.toggleAttribute?.('data-livros',aberta);
+}
 /** @type {(()=>void)|null} */
 let fecharLeitor=null;
 
@@ -365,7 +370,7 @@ export function abrirEstante() {
   window.desk.onLivrosProgresso(progresso);
   window.addEventListener(LANGUAGE_EVENT,pintar);
  }
- painel.hidden=false;
+ mostrar(painel,true);
  pintar();
  void atualizarEstante();
 }
@@ -397,7 +402,7 @@ export function fecharEstante(){
  retirado=null;emEdicao=null;
  const box=grid(),painel=shelf();
  if(box instanceof HTMLElement)box.hidden=false;
- if(painel)painel.hidden=true;
+ if(painel)mostrar(painel,false);
 }
 /** Informa se a estante está à vista. */
 export function estanteAberta(){return shelf()?.hidden===false;}

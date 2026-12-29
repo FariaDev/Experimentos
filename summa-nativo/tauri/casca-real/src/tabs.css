@@ -63,9 +63,11 @@
 /* Coluna estreita: a ferramenta aberta em segundo plano fica só com o ícone. */
 :where(#references[data-upto~="560"]) .tab-tool:not(.on) .tab-open>span,:where(#references[data-upto~="560"]) .tab-tool:not(.on)>.tab-close{display:none}
 #stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
-/* Os leitores continuam montados, na largura certa, atrás de qualquer ferramenta. */
-#references:is(.ggb,.review) #pdf-grid,#stage.panel>#pdf-grid,#stage:has(>#livros-shelf:not([hidden]))>#pdf-grid{visibility:hidden;position:absolute;inset:0}
-#stage.panel>:not(#study-plan-pop,#settings-dialog,#help-dialog,#sidechat-stage,#pdf-grid),#stage:has(>#livros-shelf:not([hidden]))>:not(#livros-shelf,#pdf-grid){display:none!important}
+/* Os leitores continuam montados, na largura certa, atrás de qualquer ferramenta.
+   `data-livros` vem do `livros-estante.mjs`: perguntar com `:has()` refazia o
+   estilo da janela a cada mudança na conversa, no Windows. */
+#references:is(.ggb,.review) #pdf-grid,#stage.panel>#pdf-grid,#stage#stage[data-livros]>#pdf-grid{visibility:hidden;position:absolute;inset:0}
+#stage.panel>:not(#study-plan-pop,#settings-dialog,#help-dialog,#sidechat-stage,#pdf-grid),#stage#stage[data-livros]>:not(#livros-shelf,#pdf-grid){display:none!important}
 /* Arrastar a aba de um PDF para um lado (`tab-drag.mjs`): a metade onde vai cair. */
 body.dragging-tab,body.dragging-tab *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 .tab.dragging{opacity:.5}

@@ -167,7 +167,7 @@ pub fn apagar_cache(dir: &Path, id: &str) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_ggb_cache_ler(id: String) -> Result<String, String> {
     let dir = crate::dir_casca();
     ler_cache(Path::new(&dir), &id)

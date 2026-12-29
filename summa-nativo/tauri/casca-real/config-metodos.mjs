@@ -390,7 +390,10 @@ export function criarMetodosConfig(deps) {
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
     const cursoAtivo = cursoAtivoConfig(estado);
-    const {library: biblioteca, preferred} = await bibliotecaCursoConfig(cursoAtivo?.path || '');
+    const [{library: biblioteca, preferred}, bookmarks] = await Promise.all([
+      bibliotecaCursoConfig(cursoAtivo?.path || ''),
+      lerFavoritos(cursoAtivo?.id || ''),
+    ]);
     const pdfsSalvos = Array.isArray(estado.pdfs) ? estado.pdfs : [];
     if (biblioteca[0] && !pdfsSalvos[0]?.path) {
       estado.pdfs = [
@@ -414,7 +417,7 @@ export function criarMetodosConfig(deps) {
       workspace: ehLivre ? {kind: 'free', id: ID_LIVRE_METODOS} : {kind: 'course', id: cursoAtivo?.id || ''},
       library: biblioteca,
       preferred,
-      bookmarks: await lerFavoritos(cursoAtivo?.id || ''),
+      bookmarks,
       state: estado,
       config: configDaTela(cfg),
       engine: 'opencode',
@@ -958,8 +961,16 @@ export function criarMetodosConfig(deps) {
     atualizarCursosVivos(efetiva, plataformaConfig());
     return efetiva;
   });
+  const idsCursosConhecidos = async () => {
+    await carregarConfig();
+    if (modo === 'legado') {
+      const base = await deps.dadosLegados(deps.lerEstado()).catch(() => null);
+      return (base?.courses || []).map((/** @type {any} */ c) => c?.id).filter(Boolean);
+    }
+    return cursosVivos.map((/** @type {any} */ c) => c?.id).filter(Boolean);
+  };
   return {
-    metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
+    metodos, construirDadosIniciais, idsCursosConhecidos, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
     adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
     /** A vez do `config.json`, para a promoção, que o grava e só depois o adota. @param {() => Promise<any>} acao */

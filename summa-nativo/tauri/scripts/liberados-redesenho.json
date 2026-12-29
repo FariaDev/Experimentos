@@ -450,9 +450,8 @@
   "Conta do Claude Code no OpenCode": [
    "opencode-providers-state.mjs"
   ],
-  "Defeitos achados na revisão": [
-   "disk-error.mjs",
-   "undo-deletion.mjs"
-  ]
- }
-}
+
+  ],
+  "Desempenho": [
+   "composer/slash.mjs",
+   "open-dialog.mjs"
