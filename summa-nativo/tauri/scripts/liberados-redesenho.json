@@ -457,6 +457,9 @@
   "Desempenho": [
    "chat/chat-search.mjs",
    "composer/slash.mjs",
+   "figures/svg-blank.mjs",
+   "markdown.mjs",
+   "math-cache.mjs",
    "open-dialog.mjs"
   ]
  }

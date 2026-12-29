@@ -54,25 +54,41 @@ const formulasField=StateField.define({
 });
 
 /** @param {import('@codemirror/state').EditorState} state */
+function touchedMask(formulas,ranges){
+ let mask='';
+ for(let i=0;i<formulas.length;i++)mask+=selectionTouches(formulas[i],ranges)?'1':'0';
+ return mask;
+}
+
+/** @param {import('@codemirror/state').EditorState} state */
 function formulaDecorations(state){
- if(!katex)return Decoration.none;
+ const formulas=state.field(formulasField);
+ if(!katex||!formulas.length)return {set:Decoration.none,mask:''};
  const ranges=state.selection.ranges;
  const marks=[];
- for(const formula of state.field(formulasField)){
-  if(selectionTouches(formula,ranges))continue;
+ let mask='';
+ for(const formula of formulas){
+  const touched=selectionTouches(formula,ranges);
+  mask+=touched?'1':'0';
+  if(touched)continue;
   const html=formulaHtml.render(formula.tex,formula.display);
   if(html)marks.push(Decoration.replace({widget:new FormulaWidget(formula,html)}).range(formula.from,formula.to));
  }
- return Decoration.set(marks);
+ return {set:Decoration.set(marks),mask};
 }
 
 const decorationsField=StateField.define({
  create:formulaDecorations,
- update(decorations,tr){
+ update(prev,tr){
   const ready=tr.effects.some(effect=>effect.is(katexLoaded));
-  return tr.docChanged||tr.selection||ready?formulaDecorations(tr.state):decorations;
+  if(tr.docChanged||ready)return formulaDecorations(tr.state);
+  if(!tr.selection)return prev;
+  const formulas=tr.state.field(formulasField);
+  if(!katex||!formulas.length)return prev;
+  const mask=touchedMask(formulas,tr.state.selection.ranges);
+  return mask===prev.mask?prev:formulaDecorations(tr.state);
  },
- provide:field=>EditorView.decorations.from(field),
+ provide:field=>EditorView.decorations.from(field,value=>value.set),
 });
 
 const katexLoader=EditorView.updateListener.of(update=>{
