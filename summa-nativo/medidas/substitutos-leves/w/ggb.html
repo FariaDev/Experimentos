@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body><div id=b style="width:900px;height:650px"></div><script type=module>
+const q=new URLSearchParams(location.search),e=q.get('g');const send=o=>{if(o.done)window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};const t=performance.now();
+const js=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
+if(e==='ggb'){await js('/ggb/deployggb.js');const a=new GGBApplet({appName:q.get('app')||'graphing',width:900,height:650,showToolBar:false,showAlgebraInput:false,showMenuBar:false,appletOnLoad(api){api.evalCommand('f(x)=x^2 sin(x)');api.evalCommand('A=(1,f(1))');api.evalCommand('Tangent(A,f)');send({g:e,app:q.get('app')||'graphing',pronto:Math.round(performance.now()-t),done:1})}},true);a.setHTML5Codebase('/ggb/HTML5/5.0/web3d/');a.inject('b')}
+else if(e==='jsx'){await js('/node_modules/jsxgraph/distrib/jsxgraphcore.js');const b=JXG.JSXGraph.initBoard('b',{boundingbox:[-5,5,5,-5],axis:true});const f=b.create('functiongraph',[x=>x*x*Math.sin(x)]);const p=b.create('glider',[1,1,f]);b.create('tangent',[p]);send({g:e,pronto:Math.round(performance.now()-t),done:1})}
+else send({g:'vazia',done:1})
+</script>

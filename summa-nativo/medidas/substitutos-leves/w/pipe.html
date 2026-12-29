@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=/node_modules/katex/dist/katex.min.css><body><div id=o style="width:700px"></div><script type=module>
+import {marked} from '/node_modules/marked/lib/marked.esm.js';import DP from '/app/node_modules/dompurify/dist/purify.es.mjs';import K from '/node_modules/katex/dist/katex.mjs';
+const send=o=>{if(o.done)window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};
+const bloco=n=>`Use a **regra do produto** no item ${n}:\n\n$$\\frac{d}{dx}\\left[x^{${n}}\\cos x\\right]=${n}x^{${n-1}}\\cos x$$\n\nConfira o sinal de $u'v$ antes de somar. O fator comum aparece nos dois termos.\n\n1. $u=x^{${n}}$\n2. $v=\\cos x$\n\n\`\`\`js\nconst f=x=>x**${n};\n\`\`\`\n\n`;
+const texto=Array.from({length:20},(_,i)=>bloco(i+2)).join('');const R=(t,out)=>t.replace(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g,(m,a,b)=>K.renderToString(a??b,{displayMode:!!a,throwOnError:false,output:out}));
+const med=(f,n=15)=>{const a=[];for(let i=0;i<n;i++){const t=performance.now();f();a.push(performance.now()-t)}a.sort((x,y)=>x-y);return +a[n>>1].toFixed(2)};
+const o=document.getElementById('o');const r={pipe:1,letras:texto.length};
+r.marked=med(()=>marked.parse(texto));r.katex=med(()=>R(texto,'htmlAndMathml'));r.katex_so_html=med(()=>R(texto,'html'));
+const h=marked.parse(R(texto,'htmlAndMathml')),h2=marked.parse(R(texto,'html'));r.dompurify=med(()=>DP.sanitize(h));r.dompurify_so_html=med(()=>DP.sanitize(h2));r.tem_setHTML='setHTML' in Element.prototype;
+if(r.tem_setHTML)r.setHTML=med(()=>o.setHTML(h));
+r.por_na_tela=med(()=>{o.innerHTML=h;o.offsetHeight});r.por_na_tela_so_html=med(()=>{o.innerHTML=h2;o.offsetHeight});
+await send({...r,done:1});
+</script>
