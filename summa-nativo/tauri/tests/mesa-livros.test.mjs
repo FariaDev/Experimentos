@@ -86,3 +86,23 @@ test('voltar ao livro com a pergunta saindo mostra a pergunta e a resposta', asy
   await mesa.relogio.andar(500);
   assert.deepEqual([tela.ocupado, tela.mensagens.length], [false, 2]);
 });
+
+test('casca_livro_ler aceita ArrayBuffer binário, Array fallback e ArrayBuffer vazio para arquivo ausente', async () => {
+  const {mesa, desk} = await abrir();
+  const pdfBruto = new Uint8Array(Buffer.from('%PDF-livro-binario')).buffer;
+  const capaBruta = [137, 80, 78, 71];
+  const indiceJson = mesa.disco.livros.get(`${A}/indice.json`);
+  mesa.extras.casca_livro_ler = ({id, nome}) => {
+    if (id === A && nome === 'livro.pdf') return pdfBruto;
+    if (id === A && nome === 'capa.png') return capaBruta;
+    if (id === A && nome === 'indice.json') return new Uint8Array(Buffer.from(indiceJson, 'base64')).buffer;
+    return new ArrayBuffer(0);
+  };
+  const aberto = await mesa.esperar(desk.livrosAbrir(A));
+  assert.ok(ArrayBuffer.isView(aberto.pdf), 'livro.pdf devolve TypedArray');
+  assert.equal(aberto.pdf.byteLength, pdfBruto.byteLength, 'livro.pdf preserva tamanho exato do ArrayBuffer');
+  assert.equal(new TextDecoder().decode(aberto.pdf), '%PDF-livro-binario');
+  const estante = await mesa.esperar(desk.livrosListar());
+  const itemA = estante.livros.find((/** @type {any} */ l) => l.id === A);
+  assert.equal(itemA.capa, `data:image/png;base64,${Buffer.from(capaBruta).toString('base64')}`);
+});
