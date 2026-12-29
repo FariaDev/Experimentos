@@ -157,4 +157,4 @@ body.custom-titlebar #app-menu-button{display:inline-flex;align-items:center;jus
 #app-menu-button:hover{background:var(--hover);color:var(--fg)}
 body.custom-titlebar{--right-w:var(--titlebar-reserve,138px)}
 body.chat-collapsed #tabs{padding-right:calc(46px + var(--right-w))}
-@media (max-width:900px){body #tabs{padding-right:calc(46px + var(--right-w))}}
+@media (max-width:900px){body:not(.mini-mode) #tabs{padding-right:calc(46px + var(--right-w))}}

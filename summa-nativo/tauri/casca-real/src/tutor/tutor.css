@@ -17,11 +17,13 @@
 /* O desenho é o do botão da lateral, espelhado. */
 #chat-collapse .icon{transform:scaleX(-1)}
 body:is(.mini-mode,.livro-cheio,.free-blank.chat-full,[data-first-run],[data-news]) #chat-collapse{display:none}
+/* No Compacto as abas ficam dentro da folha, 10px abaixo: o botão desce junto. */
+body.nav-minimal #chat-collapse{top:20px;right:calc(16px + var(--right-w))}
 @media (min-width:901px){
  body.nav-rail #chat-strip{height:42px;padding-top:4px}
  body.nav-rail #chat-collapse{top:7px}
  body.nav-rail #sidebar{padding:0 6px 6px 5px}
- body.nav-minimal #chat-collapse{top:20px;right:calc(16px + var(--right-w))}
+ body.nav-minimal.custom-titlebar #chat-strip{height:62px;padding-top:10px}
  body.nav-minimal:not(.custom-titlebar) #chat-strip{height:10px}
  body.nav-minimal:not(.custom-titlebar,.chat-full,.mini-mode) #chat .chat-head{padding-right:52px}
 }
@@ -219,5 +221,5 @@ body.chat-collapsed .pdf-viewport{padding-bottom:120px}
 @media (max-width:900px){
  /* Embaixo da folha a coluna é baixa: o rascunho rola antes de empurrar o Enviar. */
  body:not(.chat-full) #composer-box .composer-field:not([style*=height]) .cm-scroller{max-height:min(8lh,max(2lh,calc(50vh - 190px)))}
- body.chat-collapsed #sidebar{width:calc(100vw - var(--side-w) - 20px);bottom:14px}
+ body.chat-collapsed #sidebar{width:calc(100vw - var(--side-w) - 44px);bottom:18px}
 }
