@@ -45,8 +45,44 @@ import {watchWidthSteps} from '../width-steps.mjs';
 // aplica no DOM (`view-host.mjs`), injeta os SVGs e fica com o mundo:
 // PDF.js, medição/scroll, virtualização, canvas/textLayer, goto, divisores e IPC.
 const pdfCache=new Map(),pdfInflight=new Map();
+export const PDF_CACHE_IDLE_MS=60000;
+/** Libera documentos PDF em cache que não estão abertos em nenhum painel
+ *  ativo, devolvendo memória do worker do PDF.js quando o app fica ocioso ou
+ *  ao fechar painéis. */
+export function releaseUnusedPdfCache(cache=pdfCache,panels=S.panels){
+ let freed=0;
+ for(const [key,entry] of [...cache.entries()]){
+  if((panels||[]).some(p=>p.doc===entry.doc))continue;
+  try{entry.loading.destroy();}catch{}
+  cache.delete(key);
+  freed+=1;
+ }
+ return freed;
+}
+/** Agenda a liberação de PDFs em cache não montados após a janela ficar
+ *  escondida por `delayMs`; voltar visível cancela o temporizador. */
+export function bindPdfCacheIdleRelease(doc=typeof document!=='undefined'?document:null,release=()=>releaseUnusedPdfCache(),delayMs=PDF_CACHE_IDLE_MS,cache=pdfCache){
+ if(!doc||typeof doc.addEventListener!=='function')return()=>{};
+ /** @type {ReturnType<typeof setTimeout>|null} */
+ let pdfIdleTimer=null;
+ const clear=()=>{if(pdfIdleTimer!==null){clearTimeout(pdfIdleTimer);pdfIdleTimer=null;}};
+ const onVisibility=()=>{
+  clear();
+  if(doc.hidden&&cache.size>0){
+   pdfIdleTimer=setTimeout(()=>{pdfIdleTimer=null;if(doc.hidden)release();},delayMs);
+   /** @type {any} */ (pdfIdleTimer)?.unref?.();
+  }
+ };
+ doc.addEventListener('visibilitychange',onVisibility);
+ return()=>{clear();doc.removeEventListener?.('visibilitychange',onVisibility);};
+}
+bindPdfCacheIdleRelease();
 async function cachedPdf(file){
- if(pdfCache.has(file))return pdfCache.get(file);
+ if(pdfCache.has(file)){
+  const hit=pdfCache.get(file);
+  pdfCache.delete(file);pdfCache.set(file,hit);
+  return hit;
+ }
  if(pdfInflight.has(file))return pdfInflight.get(file);
  const job=(async()=>{
   /* Os bytes e o pdf.js sobem juntos: o IPC de leitura e a avaliação do módulo
@@ -663,6 +699,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.keepPlace();backPanelLoads(this,null);
   this.version++;this.releaseRenderedPages();this.clearFind();
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});
+  releaseUnusedPdfCache();
   this.paintPaper();
   this.populate();this.paintViewport();updateContextSummary();updateWindowTitle();
  }
@@ -679,7 +716,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.version++;this._renderSeq++;
   this.releaseRenderedPages();
   unfold(this);
-  clearTimeout(this.resizeTimer);clearTimeout(this._pageTimer);clearTimeout(this._findTimer);
+  clearTimeout(this.resizeTimer);clearTimeout(this._pageTimer);clearTimeout(this._findTimer);clearTimeout(this.zoomTimer);
   try{this.resize?.disconnect();}catch{}
   try{this.unwatchWidth?.();}catch{}
   try{this._unwatchScroll?.();}catch{}

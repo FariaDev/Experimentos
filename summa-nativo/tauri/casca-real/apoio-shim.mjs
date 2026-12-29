@@ -29,6 +29,76 @@ import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} fro
    `result.models`. `newSession`/`openSession` são navegação local e trocam a
    sessão antes desse voo. O fio i18n é obrigatório: `tutorstate.core.js`
    procura a chave crua para escolher os botões de instalação. */
+export const TETO_CACHE_SESSOES_TUTOR = 64;
+
+/**
+ * Caches por sessão e por geração do servidor do tutor, com teto LRU e poda
+ * automática quando `obterGeracao()` avança (ex.: após hibernação/religamento
+ * do `opencode serve`). Evita crescimento ilimitado de prompts inteiros e
+ * estados de MCP em sessões longas.
+ * @param {() => number} [obterGeracao]
+ * @param {number} [teto]
+ */
+export function criarCachesDeSessaoTutor(obterGeracao = () => 0, teto = TETO_CACHE_SESSOES_TUTOR) {
+  const limite = Math.max(1, Math.trunc(teto) || TETO_CACHE_SESSOES_TUTOR);
+  /** @type {Map<string, string>} */
+  const contextosEnviados = new Map();
+  /** @type {Set<string>} */
+  const mcpRegistradoPorPasta = new Set();
+  /** @type {Set<string>} */
+  const mcpIndisponivelPorPasta = new Set();
+  /** @type {Map<string, boolean>} */
+  const mcpNotaPublicadaPorSessao = new Map();
+  /** @type {Map<string, boolean>} */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** @type {Map<string, string>} */
+  const modoInstrucoesPorSessao = new Map();
+  /** @type {Set<string>} */
+  const prefixoArmadoPorSessao = new Set();
+  /** @type {Map<string, string>} */
+  const promptPorSessao = new Map();
+
+  const guardarComTeto = (/** @type {Map<string, any>} */ mapa, /** @type {string} */ chave, /** @type {any} */ valor) => {
+    if (mapa.has(chave)) mapa.delete(chave);
+    mapa.set(chave, valor);
+    while (mapa.size > limite) {
+      const maisAntiga = mapa.keys().next().value;
+      if (maisAntiga === undefined) break;
+      mapa.delete(maisAntiga);
+    }
+  };
+  const adicionarComTeto = (/** @type {Set<string>} */ conjunto, /** @type {string} */ chave) => {
+    if (conjunto.has(chave)) conjunto.delete(chave);
+    conjunto.add(chave);
+    while (conjunto.size > limite) {
+      const maisAntiga = conjunto.values().next().value;
+      if (maisAntiga === undefined) break;
+      conjunto.delete(maisAntiga);
+    }
+  };
+  let ultimaGeracao = obterGeracao();
+  function podarGeracaoAntiga() {
+    const atual = obterGeracao();
+    if (atual === ultimaGeracao) return atual;
+    ultimaGeracao = atual;
+    const prefixo = `${atual}\0`;
+    for (const conjunto of [mcpRegistradoPorPasta, mcpIndisponivelPorPasta, prefixoArmadoPorSessao]) {
+      for (const chave of conjunto) if (!chave.startsWith(prefixo)) conjunto.delete(chave);
+    }
+    for (const mapa of [mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao, modoInstrucoesPorSessao, promptPorSessao]) {
+      for (const chave of mapa.keys()) if (!chave.startsWith(prefixo)) mapa.delete(chave);
+    }
+    return atual;
+  }
+  const chaveDaGeracao = (/** @type {string} */ id) => `${podarGeracaoAntiga()}\0${id}`;
+  return {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, podarGeracaoAntiga, chaveDaGeracao,
+  };
+}
+
 export const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
@@ -890,31 +960,21 @@ export function criarMetodosTutor(deps) {
   }
   /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
   const resultadosDeCartao = new WeakMap();
-  /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
-  const contextosEnviados = new Map();
-  /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
-  const mcpRegistradoPorPasta = new Set();
-  /** Pastas cujo último registro/conferência do MCP `mesa` não conectou (#55). */
-  const mcpIndisponivelPorPasta = new Set();
-  /** Estado da nota do MCP já publicado no prompt de cada sessão. */
-  const mcpNotaPublicadaPorSessao = new Map();
-  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
-  const mcpEstadoSincronizadoPorSessao = new Map();
-  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
-  const modoInstrucoesPorSessao = new Map();
-  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
-  const prefixoArmadoPorSessao = new Set();
-  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
-  const promptPorSessao = new Map();
-  const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
-  const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
+  const {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, chaveDaGeracao,
+  } = criarCachesDeSessaoTutor(() => deps.geracaoServe?.() ?? 0);
+  const chaveMcpDaPasta = chaveDaGeracao;
+  const chaveNotaDaSessao = chaveDaGeracao;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
     const chave = chaveMcpDaPasta(pasta);
     if (desfecho?.connected === true) {
-      mcpRegistradoPorPasta.add(chave);
+      adicionarComTeto(mcpRegistradoPorPasta, chave);
       mcpIndisponivelPorPasta.delete(chave);
     } else {
-      mcpIndisponivelPorPasta.add(chave);
+      adicionarComTeto(mcpIndisponivelPorPasta, chave);
     }
     return desfecho;
   }
@@ -1252,16 +1312,16 @@ export function criarMetodosTutor(deps) {
       return '';
     }
     const texto = await montarPromptTutor(serverId, pasta);
-    promptPorSessao.set(chave, texto);
+    guardarComTeto(promptPorSessao, chave, texto);
     prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    guardarComTeto(mcpEstadoSincronizadoPorSessao, chave, indisponivel);
     if (!publicou) {
-      modoInstrucoesPorSessao.set(chave, 'prefix');
+      guardarComTeto(modoInstrucoesPorSessao, chave, 'prefix');
       return texto;
     }
-    modoInstrucoesPorSessao.set(chave, 'channel');
-    mcpNotaPublicadaPorSessao.set(chave, indisponivel);
+    guardarComTeto(modoInstrucoesPorSessao, chave, 'channel');
+    guardarComTeto(mcpNotaPublicadaPorSessao, chave, indisponivel);
     return '';
   }
 
@@ -1510,7 +1570,7 @@ export function criarMetodosTutor(deps) {
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', cadernos ? `\n\n${cadernos}` : ''].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
-      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      if (prefixoInstrucoes) adicionarComTeto(prefixoArmadoPorSessao, chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
@@ -1578,7 +1638,7 @@ export function criarMetodosTutor(deps) {
           ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
         };
       }
-      contextosEnviados.set(serverId, contexto.chave);
+      guardarComTeto(contextosEnviados, serverId, contexto.chave);
       /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ITxm181qB9R/4r1nhL0C3Ela769V+01brdfUzN8jjEk=' 'wasm-unsafe-eval' 'sha256-ITxm181qB9R/4r1nhL0C3Ela769V+01brdfUzN8jjEk=' 'sha256-ITxm181qB9R/4r1nhL0C3Ela769V+01brdfUzN8jjEk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8=' 'wasm-unsafe-eval' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8=' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -32187,21 +32187,34 @@ const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind 
  * dizer se é dela, para nunca ser criado duas vezes nem se perder.
  * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, daPrincipal: (pedido: any) => boolean, prazoMs?: number}} deps
  */
-function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs = 1500}) {
+const MAX_VISTOS_FERRAMENTAS = 128;
+
+function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs = 1500, maxVistos = MAX_VISTOS_FERRAMENTAS}) {
   /** @type {Map<string, any>} pedido em espera, ou `null` depois de decidido */
   const vistos = new Map();
+  const podarVistos = () => {
+    if (vistos.size <= maxVistos) return;
+    for (const [chave, valor] of vistos) {
+      if (valor === null) {
+        vistos.delete(chave);
+        if (vistos.size <= maxVistos) break;
+      }
+    }
+  };
   const decidirAqui = (/** @type {string} */ id) => {
     const pedido = vistos.get(id);
     if (!pedido) return;
     vistos.set(id, null);
+    podarVistos();
     void executar(pedido);
   };
   return {
     receber: (/** @type {any} */ pedido) => {
       if (!podeSerDaLateral(pedido) || !lateralSolta()) { void executar(pedido); return; }
       if (vistos.has(pedido.id)) return;
-      if (daPrincipal(pedido)) { vistos.set(pedido.id, null); void executar(pedido); return; }
+      if (daPrincipal(pedido)) { vistos.set(pedido.id, null); podarVistos(); void executar(pedido); return; }
       vistos.set(pedido.id, pedido);
+      podarVistos();
       setTimeout(() => decidirAqui(pedido.id), prazoMs);
     },
     /** A resposta da lateral. @param {{id: string, assumir: boolean}} dados @returns {boolean} se a lateral executa */
@@ -32209,8 +32222,10 @@ function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs
       if (!assumir) { decidirAqui(id); return false; }
       if (vistos.has(id) && vistos.get(id) === null) return false;
       vistos.set(id, null);
+      podarVistos();
       return true;
     },
+    tamanhoVistos: () => vistos.size,
   };
 }
 
@@ -34146,6 +34161,76 @@ async function montarInstrucoesTutor(fatos) {
    `result.models`. `newSession`/`openSession` são navegação local e trocam a
    sessão antes desse voo. O fio i18n é obrigatório: `tutorstate.core.js`
    procura a chave crua para escolher os botões de instalação. */
+const TETO_CACHE_SESSOES_TUTOR = 64;
+
+/**
+ * Caches por sessão e por geração do servidor do tutor, com teto LRU e poda
+ * automática quando `obterGeracao()` avança (ex.: após hibernação/religamento
+ * do `opencode serve`). Evita crescimento ilimitado de prompts inteiros e
+ * estados de MCP em sessões longas.
+ * @param {() => number} [obterGeracao]
+ * @param {number} [teto]
+ */
+function criarCachesDeSessaoTutor(obterGeracao = () => 0, teto = TETO_CACHE_SESSOES_TUTOR) {
+  const limite = Math.max(1, Math.trunc(teto) || TETO_CACHE_SESSOES_TUTOR);
+  /** @type {Map<string, string>} */
+  const contextosEnviados = new Map();
+  /** @type {Set<string>} */
+  const mcpRegistradoPorPasta = new Set();
+  /** @type {Set<string>} */
+  const mcpIndisponivelPorPasta = new Set();
+  /** @type {Map<string, boolean>} */
+  const mcpNotaPublicadaPorSessao = new Map();
+  /** @type {Map<string, boolean>} */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** @type {Map<string, string>} */
+  const modoInstrucoesPorSessao = new Map();
+  /** @type {Set<string>} */
+  const prefixoArmadoPorSessao = new Set();
+  /** @type {Map<string, string>} */
+  const promptPorSessao = new Map();
+
+  const guardarComTeto = (/** @type {Map<string, any>} */ mapa, /** @type {string} */ chave, /** @type {any} */ valor) => {
+    if (mapa.has(chave)) mapa.delete(chave);
+    mapa.set(chave, valor);
+    while (mapa.size > limite) {
+      const maisAntiga = mapa.keys().next().value;
+      if (maisAntiga === undefined) break;
+      mapa.delete(maisAntiga);
+    }
+  };
+  const adicionarComTeto = (/** @type {Set<string>} */ conjunto, /** @type {string} */ chave) => {
+    if (conjunto.has(chave)) conjunto.delete(chave);
+    conjunto.add(chave);
+    while (conjunto.size > limite) {
+      const maisAntiga = conjunto.values().next().value;
+      if (maisAntiga === undefined) break;
+      conjunto.delete(maisAntiga);
+    }
+  };
+  let ultimaGeracao = obterGeracao();
+  function podarGeracaoAntiga() {
+    const atual = obterGeracao();
+    if (atual === ultimaGeracao) return atual;
+    ultimaGeracao = atual;
+    const prefixo = `${atual}\0`;
+    for (const conjunto of [mcpRegistradoPorPasta, mcpIndisponivelPorPasta, prefixoArmadoPorSessao]) {
+      for (const chave of conjunto) if (!chave.startsWith(prefixo)) conjunto.delete(chave);
+    }
+    for (const mapa of [mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao, modoInstrucoesPorSessao, promptPorSessao]) {
+      for (const chave of mapa.keys()) if (!chave.startsWith(prefixo)) mapa.delete(chave);
+    }
+    return atual;
+  }
+  const chaveDaGeracao = (/** @type {string} */ id) => `${podarGeracaoAntiga()}\0${id}`;
+  return {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, podarGeracaoAntiga, chaveDaGeracao,
+  };
+}
+
 const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
@@ -35007,31 +35092,21 @@ function criarMetodosTutor(deps) {
   }
   /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
   const resultadosDeCartao = new WeakMap();
-  /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
-  const contextosEnviados = new Map();
-  /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
-  const mcpRegistradoPorPasta = new Set();
-  /** Pastas cujo último registro/conferência do MCP `mesa` não conectou (#55). */
-  const mcpIndisponivelPorPasta = new Set();
-  /** Estado da nota do MCP já publicado no prompt de cada sessão. */
-  const mcpNotaPublicadaPorSessao = new Map();
-  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
-  const mcpEstadoSincronizadoPorSessao = new Map();
-  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
-  const modoInstrucoesPorSessao = new Map();
-  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
-  const prefixoArmadoPorSessao = new Set();
-  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
-  const promptPorSessao = new Map();
-  const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
-  const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
+  const {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, chaveDaGeracao,
+  } = criarCachesDeSessaoTutor(() => deps.geracaoServe?.() ?? 0);
+  const chaveMcpDaPasta = chaveDaGeracao;
+  const chaveNotaDaSessao = chaveDaGeracao;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
     const chave = chaveMcpDaPasta(pasta);
     if (desfecho?.connected === true) {
-      mcpRegistradoPorPasta.add(chave);
+      adicionarComTeto(mcpRegistradoPorPasta, chave);
       mcpIndisponivelPorPasta.delete(chave);
     } else {
-      mcpIndisponivelPorPasta.add(chave);
+      adicionarComTeto(mcpIndisponivelPorPasta, chave);
     }
     return desfecho;
   }
@@ -35369,16 +35444,16 @@ function criarMetodosTutor(deps) {
       return '';
     }
     const texto = await montarPromptTutor(serverId, pasta);
-    promptPorSessao.set(chave, texto);
+    guardarComTeto(promptPorSessao, chave, texto);
     prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    guardarComTeto(mcpEstadoSincronizadoPorSessao, chave, indisponivel);
     if (!publicou) {
-      modoInstrucoesPorSessao.set(chave, 'prefix');
+      guardarComTeto(modoInstrucoesPorSessao, chave, 'prefix');
       return texto;
     }
-    modoInstrucoesPorSessao.set(chave, 'channel');
-    mcpNotaPublicadaPorSessao.set(chave, indisponivel);
+    guardarComTeto(modoInstrucoesPorSessao, chave, 'channel');
+    guardarComTeto(mcpNotaPublicadaPorSessao, chave, indisponivel);
     return '';
   }
 
@@ -35627,7 +35702,7 @@ function criarMetodosTutor(deps) {
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', cadernos ? `\n\n${cadernos}` : ''].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
-      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      if (prefixoInstrucoes) adicionarComTeto(prefixoArmadoPorSessao, chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
@@ -35695,7 +35770,7 @@ function criarMetodosTutor(deps) {
           ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
         };
       }
-      contextosEnviados.set(serverId, contexto.chave);
+      guardarComTeto(contextosEnviados, serverId, contexto.chave);
       /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
@@ -51523,7 +51598,7 @@ const citacoesTutor = criarCitacoesTutor({
   biblioteca: (conversa) => obterTutorMateria().pdfs(uuidDoCaminhoConversa(conversa)),
   contar: async (caminho) => {
     const resolvido = await invoke('casca_pdf_resolver', {caminho, sessao: sessaoB7()});
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     return obterLeitorPdf12().contar(resolvido.caminho);
   },
   publicar: (fato) => dispararOuvintes('onPdfPages', fato),
@@ -52155,7 +52230,7 @@ async function executarPedidoMesa(pedido) {
       try { await obterTutorMateria().listar(pedido); } catch { throw recusa; }
       return resolver();
     });
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
       file: resolvido.caminho,
       first: plano.first, last: plano.last, imagem: plano.imagem,
@@ -52417,6 +52492,17 @@ async function contarPaginasChatPdf(caminho) {
 let leitorPdf12 = null;
 /** @type {Map<string, {mtimeMs: number, size: number}>} */
 const statPdf12 = new Map();
+const MAX_STAT_PDF_12 = 256;
+/** @param {string} caminho @param {{mtimeMs: number, size: number}} valor */
+function registrarStatPdf12(caminho, valor) {
+  if (statPdf12.has(caminho)) statPdf12.delete(caminho);
+  statPdf12.set(caminho, valor);
+  while (statPdf12.size > MAX_STAT_PDF_12) {
+    const maisAntigo = statPdf12.keys().next().value;
+    if (maisAntigo === undefined) break;
+    statPdf12.delete(maisAntigo);
+  }
+}
 function obterLeitorPdf12() {
   if (!leitorPdf12) {
     leitorPdf12 = criarLeitorPaginasPdf({

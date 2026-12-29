@@ -3688,7 +3688,7 @@ const citacoesTutor = criarCitacoesTutor({
   biblioteca: (conversa) => obterTutorMateria().pdfs(uuidDoCaminhoConversa(conversa)),
   contar: async (caminho) => {
     const resolvido = await invoke('casca_pdf_resolver', {caminho, sessao: sessaoB7()});
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     return obterLeitorPdf12().contar(resolvido.caminho);
   },
   publicar: (fato) => dispararOuvintes('onPdfPages', fato),
@@ -4320,7 +4320,7 @@ async function executarPedidoMesa(pedido) {
       try { await obterTutorMateria().listar(pedido); } catch { throw recusa; }
       return resolver();
     });
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
       file: resolvido.caminho,
       first: plano.first, last: plano.last, imagem: plano.imagem,
@@ -4582,6 +4582,17 @@ async function contarPaginasChatPdf(caminho) {
 let leitorPdf12 = null;
 /** @type {Map<string, {mtimeMs: number, size: number}>} */
 const statPdf12 = new Map();
+const MAX_STAT_PDF_12 = 256;
+/** @param {string} caminho @param {{mtimeMs: number, size: number}} valor */
+function registrarStatPdf12(caminho, valor) {
+  if (statPdf12.has(caminho)) statPdf12.delete(caminho);
+  statPdf12.set(caminho, valor);
+  while (statPdf12.size > MAX_STAT_PDF_12) {
+    const maisAntigo = statPdf12.keys().next().value;
+    if (maisAntigo === undefined) break;
+    statPdf12.delete(maisAntigo);
+  }
+}
 function obterLeitorPdf12() {
   if (!leitorPdf12) {
     leitorPdf12 = criarLeitorPaginasPdf({
