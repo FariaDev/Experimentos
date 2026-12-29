@@ -630,10 +630,67 @@ pub struct ConfigCasca {
     pub livre: bool,
 }
 
+/// Pré-aquecimento único da detecção do OpenCode no boot: roda numa thread
+/// em paralelo à criação da WebView e ao parse do HTML/JS, e é consumido pela
+/// primeira chamada `casca_config` (chamadas posteriores redetectam).
+struct PreAquecimentoTutor(
+    Mutex<Option<(String, std::sync::mpsc::Receiver<(String, Option<String>)>)>>,
+);
+
+impl PreAquecimentoTutor {
+    fn vazio() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    fn iniciar(&self, dir: String) {
+        if tutor::tutor_fake_ligado() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let dir_thread = dir.clone();
+        let criado = std::thread::Builder::new()
+            .name("summa-tutor-detect".into())
+            .spawn(move || {
+                let binario = tutor::binario_detectado(&dir_thread);
+                let versao_antiga = (!binario.is_empty())
+                    .then(|| opencode_processo::versao_antiga(std::path::Path::new(&binario)))
+                    .flatten();
+                let _ = tx.send((binario, versao_antiga));
+            });
+        if criado.is_ok() {
+            if let Ok(mut slot) = self.0.lock() {
+                *slot = Some((dir, rx));
+            }
+        }
+    }
+
+    fn retirar(&self, dir: &str) -> Option<std::sync::mpsc::Receiver<(String, Option<String>)>> {
+        let mut slot = self.0.lock().ok()?;
+        match slot.as_ref() {
+            Some((d, _)) if d == dir => slot.take().map(|(_, rx)| rx),
+            _ => None,
+        }
+    }
+}
+
 #[tauri::command]
-async fn casca_config(webview: tauri::Webview) -> Result<ConfigCasca, String> {
+async fn casca_config(
+    webview: tauri::Webview,
+    pre_tutor: State<'_, PreAquecimentoTutor>,
+) -> Result<ConfigCasca, String> {
     let da_principal = webview.label() == "principal";
-    tauri::async_runtime::spawn_blocking(move || ler_config_casca(da_principal)).await.map_err(|e| e.to_string())
+    let dir = dir_casca_sem_criar();
+    let pre_rx = if da_principal && !tutor::tutor_fake_ligado() {
+        pre_tutor.retirar(&dir)
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let tutor_pre = pre_rx.and_then(|rx| rx.recv().ok());
+        ler_config_casca_com_tutor(da_principal, tutor_pre)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// O `scheduleUpdateCheck` fiel roda em toda abertura de quem tem atualizador.
@@ -641,7 +698,15 @@ fn verifica_no_boot(com_atualizador: bool, prova: bool) -> bool {
     com_atualizador || prova
 }
 
+#[cfg(test)]
 fn ler_config_casca(da_principal: bool) -> ConfigCasca {
+    ler_config_casca_com_tutor(da_principal, None)
+}
+
+fn ler_config_casca_com_tutor(
+    da_principal: bool,
+    tutor_pre: Option<(String, Option<String>)>,
+) -> ConfigCasca {
     let dir = dir_casca();
     /* M3: o ilegível vai para a cópia antes de o renderer abrir vazio; leitura
        que falha bloqueia os saves desta execução. */
@@ -652,9 +717,16 @@ fn ler_config_casca(da_principal: bool) -> ConfigCasca {
         .filter(|texto| !texto.is_empty());
     let pack_dir = ggb::diretorio_do_pack();
     let tutor_fake = tutor::tutor_fake_ligado();
-    let tutor_binario = tutor::binario_detectado(&dir);
-    let tutor_versao_antiga = (!tutor_fake && !tutor_binario.is_empty())
-        .then(|| opencode_processo::versao_antiga(std::path::Path::new(&tutor_binario))).flatten();
+    let (tutor_binario, tutor_versao_antiga) = match tutor_pre {
+        Some(par) if !tutor_fake => par,
+        _ => {
+            let binario = tutor::binario_detectado(&dir);
+            let versao_antiga = (!tutor_fake && !binario.is_empty())
+                .then(|| opencode_processo::versao_antiga(std::path::Path::new(&binario)))
+                .flatten();
+            (binario, versao_antiga)
+        }
+    };
     ConfigCasca {
         dir,
         estado_json,
@@ -2610,6 +2682,7 @@ pub fn run() {
         .manage(pacote::EstadoPacote::novo())
         .manage(executaveis::EstadoExecutaveis::novo())
         .manage(tutor::EstadoTutor::novo())
+        .manage(PreAquecimentoTutor::vazio())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
         .manage(std::sync::Arc::new(janela::EstadoMini::novo()))
@@ -2832,6 +2905,9 @@ pub fn run() {
                 boot_recusado::recusar(app.handle(), recusa);
                 return Ok(());
             }
+            /* Pré-aquece a detecção/versão do OpenCode em paralelo ao resto do
+               setup e ao boot da WebView para não travar o primeiro casca_config. */
+            app.state::<PreAquecimentoTutor>().iniciar(dir_boot.clone());
             converter_lojas_da_153();
             importar_rotulos_do_estado(std::path::Path::new(&dir_boot));
             let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
