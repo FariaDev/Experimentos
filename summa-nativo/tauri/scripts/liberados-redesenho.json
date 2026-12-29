@@ -455,6 +455,7 @@
    "undo-deletion.mjs"
   ],
   "Desempenho": [
+   "chat/chat-search.mjs",
    "composer/slash.mjs",
    "open-dialog.mjs"
   ]

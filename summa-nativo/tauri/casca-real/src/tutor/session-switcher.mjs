@@ -34,6 +34,18 @@ let turn = 0;
 let timer;
 /** @type {WeakMap<HTMLElement, Hit>} */
 const saidIn = new WeakMap();
+/** Cache do texto dobrado de cada linha, invalidado se `dataset.search` mudar. @type {WeakMap<HTMLElement, {raw: string, folded: string}>} */
+const foldedSearchOf = new WeakMap();
+
+/** @param {HTMLElement} row @returns {string} */
+function rowSearchFolded(row) {
+  const raw = row.dataset.search || '';
+  const cached = foldedSearchOf.get(row);
+  if (cached && cached.raw === raw) return cached.folded;
+  const folded = foldSearch(raw);
+  foldedSearchOf.set(row, {raw, folded});
+  return folded;
+}
 
 /** @param {string} path @returns {string} */
 const fileOf = (path) => path.split(/[/\\]/).pop() || '';
@@ -115,10 +127,13 @@ function filter(keep = false) {
   for (const row of [...before].sort((a, b) => Number(a.dataset.order || 0) - Number(b.dataset.order || 0))) {
     row.querySelector('[data-found]')?.remove();
     saidIn.delete(row);
-    const match = tokens.every((token) => foldSearch(row.dataset.search || '').includes(token));
+    const searchable = tokens.length ? rowSearchFolded(row) : '';
+    const match = tokens.every((token) => searchable.includes(token));
     const hit = match ? null : hitOf(row);
     row.hidden = !match && !hit;
-    for (const part of row.querySelectorAll('[data-text]')) part.replaceChildren(...marked(/** @type {HTMLElement} */ (part).dataset.text || '', tokens));
+    if (!row.hidden) {
+      for (const part of row.querySelectorAll('[data-text]')) part.replaceChildren(...marked(/** @type {HTMLElement} */ (part).dataset.text || '', tokens));
+    }
     (match ? titled : hit ? spoken : out).push(row);
     if (!hit) continue;
     saidIn.set(row, hit);
