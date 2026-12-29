@@ -1594,6 +1594,7 @@ fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limite
     })
 }
 
+#[cfg(test)]
 fn validar_estado_json(estado_json: &str) -> Result<(), String> {
     serde_json::from_str::<serde::de::IgnoredAny>(estado_json).map(drop).map_err(|erro| {
         format!("casca_gravar_estado: recebido {} bytes; esperado JSON válido: {erro}", estado_json.len())
@@ -1621,28 +1622,42 @@ fn casca_gravar_estado(
 ) -> Result<(), String> {
     crate::remetente::garantir_remetente(&webview, "casca_gravar_estado")?;
     let estado_json = config_corrompida::sem_substituto_solto(estado_json);
-    validar_estado_json(&estado_json)?;
+    let mut valor: serde_json::Value = serde_json::from_str(&estado_json).map_err(|erro| {
+        format!(
+            "casca_gravar_estado: recebido {} bytes; esperado JSON válido: {erro}",
+            estado_json.len()
+        )
+    })?;
     /* O estado anterior alimenta bounds/mini fundidos no save: erro de
        leitura que não seja "ainda não existe" (NotFound) recusa o save
        em vez de fingir estado vazio — senão o transitório do Windows
        apagava mini/bounds ao regravar. */
     config_corrompida::regravar_estado(&dir_casca(), |anterior| {
-        let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(anterior)) {
-            Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
-                .unwrap_or_else(|_| estado_json.clone()),
-            None => estado_json,
+        let anterior_valor: Option<serde_json::Value> = if anterior.trim().is_empty() {
+            None
+        } else {
+            serde_json::from_str(anterior).ok()
         };
+        if let Some(limites) = limites_atuais_da_janela(&app)
+            .or_else(|| anterior_valor.as_ref().and_then(geometria::bounds_do_valor))
+        {
+            let _ = geometria::mesclar_bounds_no_valor(&mut valor, limites);
+        }
         /* Os campos mini moram no estado do host, não no save do renderer
            (como no fiel, onde o `persist()` do main os carrega): o que já
            está em disco volta por cima do texto recém-salvo. */
-        let (mini_bounds, mini_topo) = geometria::mini_do_estado(anterior);
-        let texto = match (mini_bounds, mini_topo) {
-            (None, None) => texto,
-            _ => geometria::mesclar_mini_no_estado(&texto, mini_bounds, mini_topo)
-                .unwrap_or(texto),
-        };
-        let texto = concessoes::filtrar_pdfs_no_estado(&texto, anterior, &concessoes)?;
-        concessoes::filtrar_xopps_no_estado(&texto, anterior, &concessoes)
+        let (mini_bounds, mini_topo) = anterior_valor
+            .as_ref()
+            .map(geometria::mini_do_valor)
+            .unwrap_or((None, None));
+        if mini_bounds.is_some() || mini_topo.is_some() {
+            let _ = geometria::mesclar_mini_no_valor(&mut valor, mini_bounds, mini_topo);
+        }
+        concessoes::filtrar_pdfs_no_valor(&mut valor, anterior_valor.as_ref(), &concessoes);
+        concessoes::filtrar_xopps_no_valor(&mut valor, anterior_valor.as_ref(), &concessoes);
+        serde_json::to_string(&valor).map_err(|e| {
+            format!("casca_gravar_estado: serialização falhou ({e}); esperado estado JSON válido.")
+        })
     })
     .map_err(|erro| format!("casca_gravar_estado: {erro}"))
 }

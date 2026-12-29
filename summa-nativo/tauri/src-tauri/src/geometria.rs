@@ -259,14 +259,9 @@ pub fn bounds_do_estado(texto: &str) -> Option<Limites> {
     bounds_do_valor(&valor)
 }
 
-/// Funde os bounds no JSON do estado sem tocar o resto (o `bounds` que
-/// o `deskPayload` fiel calculava do `win.getBounds()` a cada save): o
-/// save cru do renderer continua intacto, só a chave `bounds` nasce do
-/// tamanho/posição reais da janela. Inteiros, como os do Electron.
-pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String, String> {
-    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
-        format!("mesclar_bounds_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
-    })?;
+/// Funde os bounds num `Value` já interpretado (evita re-parse/re-serialização
+/// no `casca_gravar_estado`).
+pub fn mesclar_bounds_no_valor(valor: &mut serde_json::Value, limites: Limites) -> Result<(), String> {
     let Limites { x, y, width, height } = limites;
     let objeto = valor.as_object_mut().ok_or_else(|| {
         "mesclar_bounds_no_estado: recebido JSON que não é objeto; esperado objeto de estado.".to_string()
@@ -281,6 +276,18 @@ pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String,
         }
         .into_json(),
     );
+    Ok(())
+}
+
+/// Funde os bounds no JSON do estado sem tocar o resto (o `bounds` que
+/// o `deskPayload` fiel calculava do `win.getBounds()` a cada save): o
+/// save cru do renderer continua intacto, só a chave `bounds` nasce do
+/// tamanho/posição reais da janela. Inteiros, como os do Electron.
+pub fn mesclar_bounds_no_estado(texto: &str, limites: Limites) -> Result<String, String> {
+    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
+        format!("mesclar_bounds_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
+    })?;
+    mesclar_bounds_no_valor(&mut valor, limites)?;
     Ok(valor.to_string())
 }
 
@@ -695,10 +702,7 @@ pub fn resgatar_lateral_runtime(
 /// Os campos mini de um texto de estado (`miniBounds`/`miniAlwaysOnTop`,
 /// as chaves que o `saveState` do host fiel gravava no `desk.json`):
 /// bounds no formato do `asBounds` fiel e o booleano só quando presente.
-pub fn mini_do_estado(texto: &str) -> (Option<Limites>, Option<bool>) {
-    let Ok(valor) = serde_json::from_str::<serde_json::Value>(texto) else {
-        return (None, None);
-    };
+pub fn mini_do_valor(valor: &serde_json::Value) -> (Option<Limites>, Option<bool>) {
     let bounds = valor.get("miniBounds").and_then(limites_do_valor).map(|limites| Limites {
         x: limites.x.round(),
         y: limites.y.round(),
@@ -709,17 +713,19 @@ pub fn mini_do_estado(texto: &str) -> (Option<Limites>, Option<bool>) {
     (bounds, topo)
 }
 
-/// Funde `miniBounds`/`miniAlwaysOnTop` no JSON do estado sem tocar o
-/// resto (o `state = {...state, ...patch}; persist()` fiel): campo
-/// ausente no pedido fica como está no texto.
-pub fn mesclar_mini_no_estado(
-    texto: &str,
+pub fn mini_do_estado(texto: &str) -> (Option<Limites>, Option<bool>) {
+    let Ok(valor) = serde_json::from_str::<serde_json::Value>(texto) else {
+        return (None, None);
+    };
+    mini_do_valor(&valor)
+}
+
+/// Funde `miniBounds`/`miniAlwaysOnTop` num `Value` já interpretado.
+pub fn mesclar_mini_no_valor(
+    valor: &mut serde_json::Value,
     mini_bounds: Option<Limites>,
     sempre_topo: Option<bool>,
-) -> Result<String, String> {
-    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
-        format!("mesclar_mini_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
-    })?;
+) -> Result<(), String> {
     let objeto = valor.as_object_mut().ok_or_else(|| {
         "mesclar_mini_no_estado: recebido JSON que não é objeto; esperado objeto de estado.".to_string()
     })?;
@@ -738,6 +744,21 @@ pub fn mesclar_mini_no_estado(
     if let Some(topo) = sempre_topo {
         objeto.insert("miniAlwaysOnTop".to_string(), serde_json::json!(topo));
     }
+    Ok(())
+}
+
+/// Funde `miniBounds`/`miniAlwaysOnTop` no JSON do estado sem tocar o
+/// resto (o `state = {...state, ...patch}; persist()` fiel): campo
+/// ausente no pedido fica como está no texto.
+pub fn mesclar_mini_no_estado(
+    texto: &str,
+    mini_bounds: Option<Limites>,
+    sempre_topo: Option<bool>,
+) -> Result<String, String> {
+    let mut valor: serde_json::Value = serde_json::from_str(texto).map_err(|erro| {
+        format!("mesclar_mini_no_estado: recebido JSON inválido ({erro}); esperado objeto de estado.")
+    })?;
+    mesclar_mini_no_valor(&mut valor, mini_bounds, sempre_topo)?;
     Ok(valor.to_string())
 }
 
