@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8><link rel=stylesheet href=/node_modules/katex/dist/katex.min.css><body><div id=o style="width:700px"></div><script type=module>
-import {marked} from '/node_modules/marked/lib/marked.esm.js';import DP from '/app/node_modules/dompurify/dist/purify.es.mjs';import K from '/node_modules/katex/dist/katex.mjs';
+import {marked} from '/node_modules/marked/lib/marked.esm.js';import DP from '/node_modules/dompurify/dist/purify.es.mjs';import K from '/node_modules/katex/dist/katex.mjs';
 const send=o=>{if(o.done)window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};
 const bloco=n=>`Use a **regra do produto** no item ${n}:\n\n$$\\frac{d}{dx}\\left[x^{${n}}\\cos x\\right]=${n}x^{${n-1}}\\cos x$$\n\nConfira o sinal de $u'v$ antes de somar. O fator comum aparece nos dois termos.\n\n1. $u=x^{${n}}$\n2. $v=\\cos x$\n\n\`\`\`js\nconst f=x=>x**${n};\n\`\`\`\n\n`;
 const texto=Array.from({length:20},(_,i)=>bloco(i+2)).join('');const R=(t,out)=>t.replace(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g,(m,a,b)=>K.renderToString(a??b,{displayMode:!!a,throwOnError:false,output:out}));
