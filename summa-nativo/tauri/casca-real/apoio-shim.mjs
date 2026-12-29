@@ -1101,9 +1101,9 @@ export function criarMetodosTutor(deps) {
       registro = await prepararDescritorSessao(caminho, registro);
       if (!aindaAtual()) throw erroConnectCancelado();
     }
-    const info = await sessoes.infoDaSessao(caminho);
+    const info = registro ? null : await sessoes.infoDaSessao(caminho);
     if (!aindaAtual()) throw erroConnectCancelado();
-    const descricao = sessaoPublica({...info, ...registro, path: caminho});
+    const descricao = sessaoPublica({...(info || {}), ...registro, path: caminho});
     const atualEstado = sessoes.estado();
     const estadoCurso = sessoes.estadoDoCurso(curso);
     const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: caminho});
@@ -1113,14 +1113,18 @@ export function criarMetodosTutor(deps) {
       || estadoCurso.session !== caminho
       || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
     const segueCorrente = aindaAtual() && sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
+    let lista = listaAtual;
     if (precisaGravar && segueCorrente) {
-      await sessoes.definirCorrenteDoCurso(curso, caminho, {
+      lista = await sessoes.definirCorrenteDoCurso(curso, caminho, {
         gravar: true, origem: 'connect',
         lembrarAnterior: Boolean(anteriorCaminho && anteriorCaminho !== caminho && await sessoes.existeNoDisco(anteriorCaminho)),
+        listaBase: listaAtual,
+        registroAtual: registro,
       });
+    } else if (!segueCorrente) {
+      lista = await sessoes.listaDoCurso(curso);
     }
     if (segueCorrente) deps.trocarSessaoAtual(descritorPublico(descricao));
-    const lista = await sessoes.listaDoCurso(curso);
     return {loja: {sessions: lista}, descricao, pasta, registro};
   }
 
@@ -1741,7 +1745,9 @@ export function criarMetodosTutor(deps) {
         extra = {...extra, model: modeloAtual, ...(esforco ? {effort: esforco} : {})};
       }
       const descricao = await novaDescricao(extra);
-      await sessoes.definirCorrenteDoCurso(curso, descricao.path, {gravar: true, origem: 'newSession'});
+      const lista = await sessoes.definirCorrenteDoCurso(curso, descricao.path, {
+        gravar: true, origem: 'newSession', registroAtual: descricao,
+      });
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
@@ -1754,7 +1760,6 @@ export function criarMetodosTutor(deps) {
       }
       const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
@@ -1786,9 +1791,16 @@ export function criarMetodosTutor(deps) {
       const encontrada = lista.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
       if (!encontrada) throw Error(mensagemTutor('err.session.notFound'));
       const caminho = String(encontrada.path);
-      if (!(await sessoes.existeNoDisco(caminho))) throw Error(mensagemTutor('err.session.fileGone'));
-      let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
-      if (!registro) throw Error(mensagemTutor('err.opencode.badSession'));
+      let registro = null;
+      try {
+        registro = await sessoes.lerRegistro(caminho, {recuperar: true, propagarErro: true});
+      } catch (erro) {
+        if (erro && /** @type {any} */ (erro).code === 'CLAUDE_DESCRIPTOR_INVALID') throw Error(mensagemTutor('err.opencode.badSession'));
+        registro = null;
+      }
+      if (!registro) {
+        throw Error(mensagemTutor(await sessoes.existeNoDisco(caminho) ? 'err.opencode.badSession' : 'err.session.fileGone'));
+      }
       /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
       invalidarConnect('abrir conversa da matéria');
@@ -1799,7 +1811,9 @@ export function criarMetodosTutor(deps) {
         await registrarMcpNaPasta(pasta, true, caminho);
         registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
       }
-      await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
+      const listaComCorrente = await sessoes.definirCorrenteDoCurso(curso, caminho, {
+        gravar: true, origem: 'openSession', listaBase: lista, registroAtual: registro,
+      });
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
@@ -1807,7 +1821,9 @@ export function criarMetodosTutor(deps) {
       const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, null, {lerServidor: ligado});
       const mensagens = injetarMarcasTurno(historico, marcas);
       const cards = await cartoesDaSessao(descritorPublico(descricao));
-      const listaAtualizada = await sessoes.listaDoCurso(curso);
+      const listaAtualizada = ligado
+        ? await sessoes.atualizarItemNaLista(listaComCorrente, caminho)
+        : listaComCorrente;
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
