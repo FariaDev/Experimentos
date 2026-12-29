@@ -143,7 +143,7 @@ try {
   const foto = opcao('foto');
   if (foto) spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', `${LARGURA}x${ALTURA}`, '-i', `${process.env.DISPLAY}+0,0`, '-frames:v', '1', foto]);
   /* Posições medidas na janela 1440 × 900 das duas versões. */
-  const folhaX = 480, folhaY = 500, divisor = Number(opcao('divisor') ?? (fiel ? 1008 : 1008));
+  const folhaX = 480, folhaY = 500, divisor = Number(opcao('divisor') ?? (fiel ? 1049 : 1008));
   x('mousemove', folhaX, folhaY); await esperar(300);
   const faixa = cena === 'arrastar' ? [560, 300, 200, 300] : [400, 200, 200, 600];
   const SEG = 4;
