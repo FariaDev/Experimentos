@@ -1,4 +1,4 @@
-const q=new URLSearchParams(location.search),e=q.get('m');const send=o=>fetch('/result',{method:'POST',body:JSON.stringify(o)});
+const q=new URLSearchParams(location.search),e=q.get('m');const send=o=>{if(o.done)window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};
 const css=document.createElement('link');css.rel='stylesheet';css.href=e=='temml'?'/node_modules/temml/dist/Temml-Local.css':'/node_modules/katex/dist/katex.min.css';document.head.append(css);await new Promise(r=>css.onload=r);
 const t0=performance.now();const L=(await import(e=='temml'?'/node_modules/temml/dist/temml.mjs':'/node_modules/katex/dist/katex.mjs')).default;const load=performance.now()-t0;
 const F=['e^{i\\pi}+1=0','\\frac{a}{b}','\\int_0^1 x^2\\,dx=\\frac13','\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}','\\sum_{k=1}^{n}\\frac{1}{k^2}\\le\\sqrt{\\frac{\\pi^2}{6}}','\\lim_{x\\to 0}\\frac{\\sin x}{x}=1','\\nabla\\times\\vec F=\\left(\\frac{\\partial R}{\\partial y}-\\frac{\\partial Q}{\\partial z}\\right)\\hat\\imath'];
