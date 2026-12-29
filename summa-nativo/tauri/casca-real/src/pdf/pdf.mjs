@@ -244,7 +244,7 @@ export class PdfPanel {
   this._drop=bindPdfDrop(this.el,{onActive:on=>this.setDropActive(on),onDrop:file=>this.dropPDF(file)});
   this.paintPrinted();
   const box=this.q('.pdf-viewport');
-  overlayScrollbars(box,this.q('.pdf-stage'));
+  this._unwatchScroll=overlayScrollbars(box,this.q('.pdf-stage'));
   box.addEventListener('pointerdown',()=>this.el.focus());
   /* Escondido (tela inteira do tutor, painel minimizado) o navegador zera a
      rolagem do viewport: isso não é a pessoa rolando e não pode sobrescrever a
@@ -661,12 +661,30 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  /** Fechou a aba e não há outra para o lugar: guarda onde estava e esvazia. */
  clear(){
   this.keepPlace();backPanelLoads(this,null);
-  this.version++;this.cancelRenders();this.clearFind();
-  for(const el of this.pageEls)this.releasePageCanvas(el);
-  this.dropDrawnPages();
+  this.version++;this.releaseRenderedPages();this.clearFind();
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});
   this.paintPaper();
   this.populate();this.paintViewport();updateContextSummary();updateWindowTitle();
+ }
+ /** Solta todos os canvases e páginas do pdf.js retidos (painel escondido ou descartado). */
+ releaseRenderedPages(){
+  this.cancelRenders();
+  cancelAnimationFrame(this._visibleFrame);
+  for(const el of this.pageEls)this.releasePageCanvas(el);
+  this.inked.clear();
+  this.dropDrawnPages();
+ }
+ /** Encerra o leitor ao trocar de matéria: zera canvases, páginas e observadores. */
+ destroy(){
+  this.version++;this._renderSeq++;
+  this.releaseRenderedPages();
+  unfold(this);
+  clearTimeout(this.resizeTimer);clearTimeout(this._pageTimer);clearTimeout(this._findTimer);
+  try{this.resize?.disconnect();}catch{}
+  try{this.unwatchWidth?.();}catch{}
+  try{this._unwatchScroll?.();}catch{}
+  try{this._drop?.destroy();}catch{}
+  Object.assign(this,{doc:null,_layout:null,pageEls:[],textDoc:null,textPages:null});
  }
  cancelRenders(){for(const task of this.renderTasks.values())try{task.cancel();}catch{}this.renderTasks.clear();}
  /* Rolando, a cada página só muda o que está em cima da folha; o resto (contexto do

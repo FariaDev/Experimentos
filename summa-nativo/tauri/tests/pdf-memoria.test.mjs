@@ -126,6 +126,26 @@ test('fechar a aba solta todas', async () => {
   assert.equal(p.drawnPages.size, 0);
 });
 
+test('destruir o leitor (troca de matéria) zera canvases, páginas do pdf.js e observadores', async () => {
+  const {doc, conta} = documento(5);
+  const {p, folhas, ir} = leitor(doc);
+  let desconectados = 0;
+  p.resize = {disconnect() { desconectados++; }};
+  p.unwatchWidth = () => { desconectados++; };
+  p._unwatchScroll = () => { desconectados++; };
+  p._drop = {destroy() { desconectados++; }};
+  await ir(1);
+  const canvasAntes = folhas[0].canvas;
+  assert.ok(canvasAntes && canvasAntes.width > 0 && conta.vivas.size > 0);
+  p.destroy();
+  assert.equal(canvasAntes.width, 0, 'canvas zerado antes de sair da árvore');
+  assert.equal(canvasAntes.height, 0);
+  assert.equal(conta.vivas.size, 0, 'todas as páginas do pdf.js limpas');
+  assert.equal(p.drawnPages.size, 0);
+  assert.equal(p.inked.size, 0);
+  assert.equal(desconectados, 4, 'todos os observadores e listeners desconectados');
+});
+
 test('a página em 2× que vai ao tutor é solta depois do desenho', async () => {
   const {doc, conta} = documento(5);
   const {p} = leitor(doc);

@@ -69,6 +69,7 @@ function setPanelVisible(panel,visible){
   if(panel.rememberScroll)panel.rememberScroll();
   panel._supportScroll={path:panel.path,x:panel.scrollX||0,y:panel.scrollY||0};
   try{panel.resize?.disconnect();}catch{}
+  panel.releaseRenderedPages?.();
   panel.el.hidden=true;
   return;
  }

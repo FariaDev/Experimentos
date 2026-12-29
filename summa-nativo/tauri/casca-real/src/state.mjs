@@ -582,7 +582,7 @@ function applyCourseData(data){
     main a cada troca de matéria — o nav.mjs monta as linhas do popover com isto. */
  S.bookmarks=Array.isArray(data.bookmarks)?data.bookmarks:[];
  S.reviewItems=Array.isArray(data.review)?data.review:[];
- for(const old of S.panels||[])old.dropDrawnPages();
+ for(const old of S.panels||[])(old.destroy?old.destroy():old.dropDrawnPages?.());
  S.panels=desk.specs.map((spec,i)=>new PdfPanel(i,spec.label));
  S.pdfDivider=makePdfDivider();
  paintReadersDividerTitle();
