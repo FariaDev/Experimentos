@@ -1,0 +1,10 @@
+import {h,P,semear,cdp,corpo,instalar} from './seed.mjs';
+semear(200,+(process.env.M??200));
+const p=await h.abrir({porta:1441});const x=await cdp(p);await instalar(p);await p.waitForTimeout(1500);
+const V=process.env.VAR||'atual';
+const rm=await p.evaluate(V=>{if(V==='atual')return 0;if(V==='tres'){const m=[['#stage:has(> #livros-shelf:not([hidden])) > :not(#livros-shelf, #pdf-grid)','#stage[data-shelf] > :not(#livros-shelf, #pdf-grid)'],['#composer:has(> #exam-round:is([data-phase="trying"], [data-phase="graded"])) > :not(#exam-round)','#composer[data-round] > :not(#exam-round)'],['#chat:has(#exam-round:is([data-phase="trying"], [data-phase="graded"])) :is(#messages, #tutor-state[data-state="none"])','#chat[data-round] :is(#messages, #tutor-state[data-state="none"])']];let n=0;const w=l=>{for(const r of l.cssRules){if(r.selectorText){for(const [a,b] of m)if(r.selectorText===a){r.selectorText=b;n++}}if(r.cssRules?.length)w(r)}};for(const s of document.styleSheets)w(s);return n}let n=0;const re={hasTudo:/:has\(/,hasRoot:/:root[^ ,]*:has\(/,hasChat:/#(chat|composer)[^ ,]*:has\(/}[V];const walk=l=>{for(let i=l.cssRules.length-1;i>=0;i--){const r=l.cssRules[i];if(r.selectorText&&re.test(r.selectorText)){l.deleteRule(i);n++}else if(r.cssRules)walk(r)}};for(const s of document.styleSheets)walk(s);return n},V);
+await p.click('#prompt');await p.keyboard.type('x');await p.waitForTimeout(3000);await p.evaluate(()=>__lt.splice(0));
+P.estado.resposta=[1,3,5,7].map(corpo).join('\n\n');
+const d=await x.delta(async()=>{await p.keyboard.press('Enter');await p.waitForTimeout(6000)});const l=await p.evaluate(()=>__lt.splice(0));
+console.log(V,'regras fora',rm,'fluxo recalc ms',d.RecalcStyleDuration,'task',d.TaskDuration,'longas',l.length,'soma',l.reduce((a,b)=>a+b,0),'max',Math.max(0,...l));
+await h.fim();
