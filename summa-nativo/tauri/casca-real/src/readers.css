@@ -125,7 +125,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .find-count{padding:0 6px;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
-.pdf-pop.chat-pop{top:48px;right:8px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
+.pdf-pop.chat-pop{top:48px;right:14px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
 .pdf-more-pop.chat-pop{width:276px}
 .pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:min(180px,calc(100% - 18px))}
 .pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

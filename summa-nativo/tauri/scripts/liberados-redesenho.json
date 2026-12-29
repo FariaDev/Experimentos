@@ -425,6 +425,9 @@
    "chat/chat-turn-state.mjs",
    "chat/chat-turn.mjs",
    "chat/turn-wait.mjs",
+   "dialog-outside.mjs",
+   "menus.css",
+   "select-menu.mjs",
    "side-motion.mjs",
    "toast-queue.mjs"
   ]

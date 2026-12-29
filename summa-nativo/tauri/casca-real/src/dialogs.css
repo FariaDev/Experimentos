@@ -4,7 +4,7 @@
 /* ---------- Diálogos ---------- */
 
 dialog{
- border:1px solid var(--border);border-radius:var(--r-dialog);padding:26px 28px 24px;max-width:520px;
+ border:1px solid var(--border);border-radius:var(--r-dialog);padding:22px 26px 26px;max-width:520px;
  width:min(520px,calc(100% - 40px));
  background:var(--surface);color:var(--fg);box-shadow:var(--shadow-dialog);
 }
@@ -24,8 +24,8 @@ dialog select:not([multiple],[size]){
 }
 dialog select:not([multiple],[size]):hover{background-color:var(--selected)}
 dialog input[type=radio]{accent-color:var(--accent-fill)}
-dialog menu{display:flex;justify-content:flex-start;gap:var(--space-3);margin:26px 0 0;padding:0}
-.dialog-actions{display:flex;gap:var(--space-3);justify-content:flex-start;margin-top:26px}
+dialog menu{display:flex;justify-content:flex-start;gap:var(--space-3);margin:var(--space-7) 0 0;padding:0}
+.dialog-actions{display:flex;gap:var(--space-3);justify-content:flex-start;margin-top:var(--space-7)}
 :is(#end-day-dialog,#bookmark-dialog,#tutor-pdf-dialog,#new-course-dialog,#free-promote-dialog,#free-add-dialog) :is(label,.field>span:first-child){font-size:var(--fs-lg);font-weight:600;color:var(--fg)}
 :is(#end-day-dialog,#bookmark-dialog,#tutor-pdf-dialog,#new-course-dialog,#free-promote-dialog,#free-add-dialog) label :is(input,textarea,select){font-weight:400}
 dialog .field{margin-bottom:var(--space-6)}
@@ -78,14 +78,16 @@ dialog select,dialog input:is([type=text],[type=search],[type=number],[type=url]
 /* A figura cresce até caber no diálogo, com a proporção dela (#52): a caixa
    branca toma a razão `--ar` (largura/altura, posta pelo `openImageDialog` ao
    carregar) e a imagem a preenche inteira, sem cortar. */
-#image-dialog .image-body{overflow:auto;padding:0 28px 6px;min-height:0}
+#image-dialog .image-body{overflow:auto;padding:0 26px 6px;min-height:0}
 #image-dialog .image-frame{width:min(100%,calc((92vh - 180px) * var(--ar,1.5)));aspect-ratio:var(--ar,1.5);margin:0 auto;background:var(--mix-white);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden}
 #image-dialog .image-frame img{display:block;width:100%;height:100%;object-fit:contain}
-#image-dialog .image-copy-status:not(:empty){padding:0 28px var(--space-3);color:var(--fg);font-size:var(--fs-sm);overflow-wrap:anywhere}
-#image-dialog .dialog-actions{align-items:center;margin:0;padding:var(--space-5) 28px 24px;flex-shrink:0}
+#image-dialog .image-copy-status:not(:empty){padding:0 26px var(--space-3);color:var(--fg);font-size:var(--fs-sm);overflow-wrap:anywhere}
+#image-dialog .dialog-actions{align-items:center;margin:0;padding:var(--space-5) 26px 26px;flex-shrink:0}
 #end-day-dialog label{display:block;margin:20px 0 0}
 #end-day-dialog textarea{margin-top:var(--space-2)}
-.help-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:22px 28px var(--space-3);flex-shrink:0}
+.help-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:22px 26px var(--space-3);flex-shrink:0}
+/* O × fica à mesma distância do alto e do lado; o título, à do lado e do alto. */
+:is(.help-head,.study-head)>:is(.icon-btn,.dialog-close):last-child{width:32px;height:32px;margin:-2px -6px -2px 0;padding:0}
 .help-head h2{margin:0}
 .help-head .icon-btn{color:var(--muted)}
 /* Fechar de diálogo: × sem borda nem fundo, no canto do cabeçalho. */
@@ -116,7 +118,7 @@ kbd{
    realçar e voltar à original, em ícones à esquerda da fileira; Copiar e
    Abrir seguem à direita. No recorte a fileira vira dica + Cancelar +
    Recortar, e a moldura escurece o que fica de fora. */
-#image-dialog .image-tools{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-4) 28px 0}
+#image-dialog .image-tools{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-4) 26px 0}
 #image-dialog .image-tools[hidden]{display:none}
 #image-dialog:has(.image-use){max-width:640px;width:min(640px,calc(100% - 40px))}
 #image-dialog .image-tools button{display:inline-flex;align-items:center;gap:var(--space-2);height:36px;padding:0 14px}

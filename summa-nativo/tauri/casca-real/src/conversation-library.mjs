@@ -11,7 +11,7 @@ const node=(tag,text='',className='')=>{const el=document.createElement(tag);el.
 const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* O título sem nome vem do main como mensagem marcada e o da sessão Livre sem título
    é gravado em português (#41): os dois se mostram no idioma da interface. */
-const localizedRow=row=>({...row,title:displayFreeTitle(translated(String(row.title||''))),courseName:translated(String(row.courseName||''))});
+const localizedRow=row=>({...row,title:displayFreeTitle(withoutContext(translated(String(row.title||'')))),courseName:translated(String(row.courseName||''))});
 /* A data da fileira: sem o ano no ano corrente, com o ano fora dele
    (auditoria de UI/UX, rodada 1, B3). Sem data, o texto de "sem data". */
 function libraryDate(at){
@@ -20,6 +20,24 @@ function libraryDate(at){
  const date=new Date(stamp);
  const current=date.getFullYear()===new Date().getFullYear();
  return formatDate(date,current?{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+/* O bloco que o app manda junto da pergunta não é texto do aluno. */
+const withoutContext=text=>String(text||'').replace(/\s*\[(?:Contexto da Mesa|Desk context)\][\s\S]*$/,'').trim();
+/** O trecho que ajuda a reconhecer a sessão; vazio quando só repetiria o título. */
+function excerptOf(row){
+ const text=readableMath(withoutContext(row.preview));
+ if(!text)return t('chatlib.ui.noMessages');
+ return text.replace(/\s+/g,' ').startsWith(readableMath(row.title).replace(/…$/,'').trim())&&text.length<=row.title.length+4?'':text;
+}
+/* Favoritar e renomear são ícones no fim da linha, com o nome na dica. */
+function iconActions(article,row){
+ const [favorite,rename]=article.querySelectorAll('.chat-library-row-actions button');
+ for(const [button,name] of [[favorite,'star'],[rename,'pencil']]){
+  if(!button)continue;
+  button.title=button.textContent.replace(/^[★☆]\s*/,'').trim();button.setAttribute('aria-label',button.title);
+  button.className='icon-btn';button.innerHTML=icon(name);
+ }
+ favorite?.setAttribute('aria-pressed',String(!!row.favorite));
 }
 export function initConversationLibrary({resume}){
  let dialog,rows=[],request=0;
@@ -55,11 +73,11 @@ export function initConversationLibrary({resume}){
   for(const row of filtered){
    const date=libraryDate(row.at);
    const detail=[row.courseName,date,({claude:'Claude Code',opencode:'OpenCode'})[row.engine]||'Pi'].join(' · ');
-   const article=build(view.row(row.id,readableMath(row.title),detail,readableMath(row.preview||'')||t('chatlib.ui.noMessages'),row.topic||t('chatlib.ui.noTopic'),!!row.favorite,!!row.current),{
+   const article=build(view.row(row.id,readableMath(row.title),detail,excerptOf(row),row.topic||'',!!row.favorite,!!row.current),{
     ResumeChat:async()=>{try{if(await resume(row)){dialog.close();}}catch(error){toast(error.message);}},
     FavoriteChat:async()=>{try{await window.desk.libraryChatUpdate({id:row.id,patch:{favorite:!row.favorite}});await refresh();focusFavorite(row.id);}catch(error){toast(error.message);}},
     LabelChat:()=>edit(row)
-   });list.append(article);
+   });iconActions(article,row);list.append(article);
   }
   if(!filtered.length)list.append(node('p',t('chatlib.ui.noMatch'),'study-muted'));
  }
