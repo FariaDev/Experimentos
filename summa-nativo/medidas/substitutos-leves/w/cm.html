@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><body><script type=module>
+const send=o=>{window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};let t=performance.now();const M=await import('./cm.js');const imp=performance.now()-t;t=performance.now();
+const v=new M.EditorView({parent:document.body,state:M.EditorState.create({extensions:[M.history(),M.keymap.of([...M.standardKeymap,...M.historyKeymap])]})});v.dom.offsetHeight;const cria=performance.now()-t;
+const a=[];for(let i=0;i<300;i++){t=performance.now();v.dispatch({changes:{from:v.state.doc.length,insert:'a'}});v.dom.offsetHeight;a.push(performance.now()-t)}a.sort((x,y)=>x-y);send({cm:1,importar:imp,criar:cria,tecla_med:a[150],tecla_p95:a[285],done:1})</script>

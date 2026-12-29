@@ -1,0 +1,21 @@
+<!doctype html><title>busca</title><script type=module>const L=[];const console={log:(...a)=>L.push(a.join(" "))};
+const MARK=/[\u0300-\u036f]/g;
+const w='limite derivada integral função vetor matriz energia massa campo força onda série teorema prova exemplo valor ponto curva área volume'.split(' ');
+const frase=n=>Array.from({length:n},()=>w[Math.random()*w.length|0]).join(' ');
+const docs=[];for(let i=0;i<200*40;i++)docs.push(frase(20),frase(130)+(i%1000==0?' ZÍMBRADO İ ǅ 👩‍🔬 ﬁ':''));
+const pc=ch=>ch.normalize('NFD').replace(MARK,'').toLowerCase().normalize('NFD').replace(MARK,'');
+function A(s){const map=[];let f='',x=0;for(const ch of s){const p=pc(ch);for(let i=0;i<p.length;i++){f+=p[i];map.push(x)}x+=ch.length}return{folded:f,map}}
+const T=new Map();const mp=ch=>{let p=T.get(ch);if(p===undefined)T.set(ch,p=pc(ch));return p};
+function B(s){const map=[];let f='',x=0;for(const ch of s){const p=mp(ch);for(let i=0;i<p.length;i++){f+=p[i];map.push(x)}x+=ch.length}return{folded:f,map}}
+const C=s=>{let f='';for(const ch of s)f+=mp(ch);return f};
+let bad=0;for(const d of docs.slice(0,3000)){const a=A(d),b=B(d);if(a.folded!==b.folded||a.map.join()!==b.map.join()||C(d)!==a.folded)bad++}
+console.log('diferentes',bad,'chars',docs.reduce((a,d)=>a+d.length,0));
+const med=(n,f)=>{const t=[];for(let i=0;i<5;i++){const s=performance.now();f();t.push(performance.now()-s)}t.sort((a,b)=>a-b);console.log(n,t[2].toFixed(0)+'ms')};
+const nd='zimbrado';
+med('hoje',()=>docs.filter(d=>A(d).folded.includes(nd)).length);
+med('tabela',()=>docs.filter(d=>B(d).folded.includes(nd)).length);
+med('tabela sem mapa',()=>docs.filter(d=>C(d).includes(nd)).length);
+med('buscar no guardado',()=>g.filter(d=>d.includes(nd)).length);
+let g;med("guardar dobrado",()=>{g=docs.map(d=>C(d))});med("buscar no guardado",()=>g.filter(d=>d.includes("zimbrado")).length);
+const out=L.join(' | ');window.__r=out;fetch('/r',{method:'POST',body:JSON.stringify({r:out,done:1})}).catch(()=>{});
+</script>

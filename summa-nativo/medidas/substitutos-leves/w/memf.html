@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><body><script type=module>
+const q=new URLSearchParams(location.search),c0=q.get('c');const send=o=>{window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};
+const w=new Worker('pdfium-worker.js',{type:'module'});let id=0;const wait={};w.onmessage=({data:[i,r,e]})=>wait[i](r);const call=(...a)=>new Promise(r=>{wait[++id]=r;w.postMessage([id,...a],a[1] instanceof ArrayBuffer?[a[1]]:[])});
+await call('open',await(await fetch('/mml.pdf')).arrayBuffer());for(const i of c0=='1'?[0]:c0=='6'?[59,60,61]:[]){const r=await call('render',i,1000);const c=document.createElement('canvas');c.width=r.w;c.height=r.h;document.body.append(c);c.getContext('2d',{alpha:false,willReadFrequently:true}).putImageData(new ImageData(new Uint8ClampedArray(r.out),r.w,r.h),0,0)}
+await send({caso:'pdfium '+c0,done:1})</script>

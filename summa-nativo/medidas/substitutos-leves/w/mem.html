@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><body><script type=module>
+const q=new URLSearchParams(location.search),c0=q.get('c'),W=1000;const send=o=>{window.__r=JSON.stringify(o);return fetch('/result',{method:'POST',body:JSON.stringify(o)}).catch(()=>{})};
+const lib=await import('/node_modules/pdfjs-dist/build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='/node_modules/pdfjs-dist/build/pdf.worker.min.mjs';const B=location.origin+'/node_modules/pdfjs-dist/';
+const bytes=await(await fetch('/mml.pdf')).arrayBuffer();const doc=await lib.getDocument({data:bytes,cMapUrl:B+'cmaps/',cMapPacked:true,standardFontDataUrl:B+'standard_fonts/',wasmUrl:B+'wasm/'}).promise;
+const draw=async i=>{const p=await doc.getPage(i),v=p.getViewport({scale:W/p.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;document.body.append(c);await p.render({canvasContext:c.getContext('2d',{alpha:false,willReadFrequently:true}),viewport:v}).promise;return[p,c]};
+if(c0.includes('m'))for(let i=1;i<=doc.numPages;i++)await doc.getPage(i);
+let r=[];if(c0.includes('1'))r.push(await draw(1));if(c0.includes('6'))for(const i of[60,61,62])r.push(await draw(i));
+if(c0.includes('x'))for(const[p]of r)p.cleanup();if(c0.includes('w')){await new Promise(r=>setTimeout(r,500));await doc.cleanup()}
+await send({caso:c0,done:1})</script>
