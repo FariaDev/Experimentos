@@ -191,6 +191,17 @@ const MODULOS_EM_ESCOPO = [
     cores: {core: 'src/generated/materialmodel.core.js'},
     preludios: ['src/i18n.mjs', 'src/error-detail.mjs', 'src/bend-nat.mjs'],
   },
+  {
+    relativo: 'mesa-mcp-executor.mjs',
+    nomes: ['listarFerramentasMcp', 'executarFerramentaMcp'],
+    cores: {nucleo: '../src-tauri/src/contaconferida.core.mjs'},
+    preludios: [
+      '../src-tauri/src/expressao.mjs',
+      '../src-tauri/src/conferir-conta.mjs',
+      '../src-tauri/src/guia-conferir.mjs',
+      '../src-tauri/src/mesa-guias.mjs',
+    ],
+  },
 ];
 
 /** Núcleo gerado (`export { nome as default };`) vira IIFE que devolve o default. @param {string} relativo @returns {string} */
@@ -212,7 +223,13 @@ function moduloEmEscopo({relativo, nomes, cores = {}, preludios = []}) {
   for (const [nome, arquivoCore] of Object.entries(cores)) {
     blocos.push(`const ${nome} = (() => {\n${corpoCoreEmbutivel(arquivoCore)}\n})();`);
   }
-  for (const preludio of preludios) blocos.push(corpoEmbutivel(preludio));
+  for (const preludio of preludios) {
+    let corpoPreludio = corpoEmbutivel(preludio);
+    for (const nome of Object.keys(cores)) {
+      corpoPreludio = corpoPreludio.replace(new RegExp(`^import ${nome} from '[^']+';\\n`, 'm'), '');
+    }
+    blocos.push(corpoPreludio);
+  }
   let corpo = corpoEmbutivel(relativo);
   for (const nome of Object.keys(cores)) {
     corpo = corpo.replace(new RegExp(`^import ${nome} from '[^']+';\\n`, 'm'), '');
@@ -259,7 +276,7 @@ const prefixos = [
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(fila-lojas|pedido-isolado|corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|luzes-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|livro-conversa|tutor-materia|citacoes-tutor|lateral-solta-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|tutor-mcp-shim|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|identidade-historico|loja-lateral|turno-principal|adocao-pacote|relato-shim)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(fila-lojas|pedido-isolado|corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|envio-foco-shim|luzes-shim|modelos-rolagem-shim|mensagens-rolagem-shim|mensagens-largura-shim|tutor-fake|tutor-falhas|tutor-material-shim|ggb-cache|protocolo-custom|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|livro-conversa|tutor-materia|citacoes-tutor|lateral-solta-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|tutor-mcp-shim|mesa-mcp-executor|tutor-sse-ferramentas|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|identidade-historico|loja-lateral|turno-principal|adocao-pacote|relato-shim)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(agents\/tutor-prompt-text|opencode-providers-state|tabs-model|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

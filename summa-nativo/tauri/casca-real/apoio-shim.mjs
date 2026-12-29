@@ -2288,8 +2288,7 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       const base = await invoke('casca_tutor_subir');
-      void escutarEventosSse();
-      await invoke('casca_tutor_sse_abrir');
+      await Promise.all([escutarEventosSse(), invoke('casca_tutor_sse_abrir')]);
       return base;
     },
     /** Só escuta, sem subir nada. */

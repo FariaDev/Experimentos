@@ -61,6 +61,15 @@ fn prazo_do_pedido(kind: &str) -> Duration {
 /// cancelamento; o resto segue até o prazo).
 pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
 
+/// Erro ao despachar um pedido da ponte à janela.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ErroDespachoMesa {
+    Desconectado,
+    PrazoEsgotado,
+    ClienteCaiu,
+    Interno(String),
+}
+
 struct InternoMesa {
     pendentes: HashMap<String, Sender<serde_json::Value>>,
     token: String,
@@ -69,21 +78,94 @@ struct InternoMesa {
 }
 
 /// Estado da ponte: pedidos esperando a resposta da janela (compartilhado
-/// entre o comando e a thread do ouvinte loopback).
-pub struct EstadoMesa(Arc<Mutex<InternoMesa>>);
+/// entre o comando, a ponte legada e o servidor HTTP MCP em processo).
+#[derive(Clone)]
+pub struct EstadoMesa {
+    interno: Arc<Mutex<InternoMesa>>,
+    mcp_http: Arc<crate::mesa_mcp_http::ServidorMcpHttp>,
+}
 
 impl EstadoMesa {
     pub fn novo() -> Self {
-        EstadoMesa(Arc::new(Mutex::new(InternoMesa {
-            pendentes: HashMap::new(),
-            token: String::new(),
-            iniciado: false,
-            contador: 0,
-        })))
+        EstadoMesa {
+            interno: Arc::new(Mutex::new(InternoMesa {
+                pendentes: HashMap::new(),
+                token: String::new(),
+                iniciado: false,
+                contador: 0,
+            })),
+            mcp_http: Arc::new(crate::mesa_mcp_http::ServidorMcpHttp::novo()),
+        }
     }
 
     fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoMesa>, String> {
-        self.0.lock().map_err(|_| "casca_mesa: trava envenenada; esperado estado íntegro.".to_string())
+        self.interno.lock().map_err(|_| "casca_mesa: trava envenenada; esperado estado íntegro.".to_string())
+    }
+
+    /// Registra uma conversa no servidor HTTP MCP em processo (`127.0.0.1:0`),
+    /// subindo o ouvinte na primeira chamada.
+    pub(crate) fn registrar_mcp_http(
+        &self,
+        app: &AppHandle,
+        pasta: &str,
+        conversa: &str,
+        papel: crate::mesa_mcp::Papel<'_>,
+        ingles: bool,
+    ) -> Result<(String, String), String> {
+        self.mcp_http.registrar_tauri(app, self.clone(), pasta, conversa, papel, ingles)
+    }
+
+    /// Emite um pedido à janela via `EVENTO_MESA_PEDIDO` e aguarda a resposta
+    /// em fatias com sonda `peek` do socket (B10: cancela se o cliente cair).
+    pub(crate) fn despachar_pedido(
+        &self,
+        app: &AppHandle,
+        kind: &str,
+        mut pedido: serde_json::Value,
+        fluxo: &mut std::net::TcpStream,
+        prazo: Duration,
+    ) -> Result<serde_json::Value, ErroDespachoMesa> {
+        let (id, rx) = {
+            let mut interno = self.travar().map_err(ErroDespachoMesa::Interno)?;
+            registrar_pedido(&mut interno, kind)
+        };
+        pedido["id"] = serde_json::json!(id);
+        pedido["kind"] = serde_json::json!(kind);
+        let _ = app.emit(EVENTO_MESA_PEDIDO, pedido);
+        let _ = fluxo.set_nonblocking(true);
+        let limite = std::time::Instant::now() + prazo;
+        let mut buf = [0u8; 1];
+        let saida = loop {
+            match rx.recv_timeout(FATIA_ESPERA) {
+                Ok(resultado) => break Ok(resultado),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    let _ = self.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                    break Err(ErroDespachoMesa::Desconectado);
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    if std::time::Instant::now() >= limite {
+                        let _ = self.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                        break Err(ErroDespachoMesa::PrazoEsgotado);
+                    }
+                    match fluxo.peek(&mut buf) {
+                        Ok(0) => {
+                            let _ = self.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                            let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
+                            break Err(ErroDespachoMesa::ClienteCaiu);
+                        }
+                        Ok(_) => {}
+                        Err(ref erro) if erro.kind() == std::io::ErrorKind::WouldBlock => {}
+                        Err(_) => {
+                            let _ = self.travar().map(|mut interno| { interno.pendentes.remove(&id); });
+                            let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
+                            break Err(ErroDespachoMesa::ClienteCaiu);
+                        }
+                    }
+                }
+            }
+        };
+        let _ = fluxo.set_nonblocking(false);
+        saida
     }
 
     /// Sobe o ouvinte loopback uma vez e grava `{port, token}` na pasta da
@@ -109,12 +191,12 @@ impl EstadoMesa {
             .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
         interno.token = token;
         interno.iniciado = true;
-        let compartilhado = EstadoMesa(self.0.clone());
+        let compartilhado = self.clone();
         let app_thread = app.clone();
         std::thread::spawn(move || loop {
             let Ok((mut fluxo, _)) = ouvinte.accept() else { continue };
             let app2 = app_thread.clone();
-            let estado2 = EstadoMesa(compartilhado.0.clone());
+            let estado2 = compartilhado.clone();
             std::thread::spawn(move || atender_pedido(&mut fluxo, &app2, &estado2));
         });
         Ok(())
@@ -344,8 +426,8 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
         responder_http(fluxo, 404, &serde_json::json!({"error": format!("caminho {caminho} fora da ponte mesa")}));
         return;
     };
-    let (id, rx) = {
-        let mut interno = match estado.travar() {
+    {
+        let interno = match estado.travar() {
             Ok(v) => v,
             Err(_) => return,
         };
@@ -353,9 +435,8 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
             responder_http(fluxo, 401, &serde_json::json!({"error": "token da ponte mesa recusado"}));
             return;
         }
-        registrar_pedido(&mut interno, kind)
-    };
-    let mut pedido = serde_json::json!({"id": id, "kind": kind});
+    }
+    let mut pedido = serde_json::json!({});
     if let Some(objeto) = corpo.as_object() {
         for (chave, valor) in objeto {
             pedido[chave] = valor.clone();
@@ -366,48 +447,12 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
     if let Some(sub) = pedido.get("kind").filter(|v| v.as_str() != Some(kind)).cloned() {
         pedido["cardKind"] = sub;
     }
-    pedido["id"] = serde_json::json!(id);
-    pedido["kind"] = serde_json::json!(kind);
-    let _ = app.emit(EVENTO_MESA_PEDIDO, pedido);
-    /* B10: a espera vota em fatias e sonda o socket — se o cliente MCP
-       cair no meio (o `res.on('close')` fiel), avisa a janela para abortar
-       o pedido em vez de deixar a proposta órfã até o prazo. */
-    let _ = fluxo.set_nonblocking(true);
-    let limite = std::time::Instant::now() + prazo_do_pedido(kind);
-    let mut buf = [0u8; 1];
-    loop {
-        match rx.recv_timeout(FATIA_ESPERA) {
-            Ok(resultado) => {
-                responder_http(fluxo, 200, &resultado);
-                return;
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-                return;
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                if std::time::Instant::now() >= limite {
-                    let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-                    responder_http(fluxo, 504, &serde_json::json!({"error": "O Summa não respondeu a tempo. Tente de novo."}));
-                    return;
-                }
-                match fluxo.peek(&mut buf) {
-                    Ok(0) => {
-                        /* EOF: o cliente desceu. Não há para quem responder. */
-                        let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-                        let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
-                        return;
-                    }
-                    Ok(_) => { /* dado novo do cliente: o pedido não o lê */ }
-                    Err(ref erro) if erro.kind() == std::io::ErrorKind::WouldBlock => {}
-                    Err(_) => {
-                        let _ = estado.travar().map(|mut interno| { interno.pendentes.remove(&id); });
-                        let _ = app.emit(EVENTO_MESA_CANCELAR, serde_json::json!({"id": id}));
-                        return;
-                    }
-                }
-            }
+    match estado.despachar_pedido(app, kind, pedido, fluxo, prazo_do_pedido(kind)) {
+        Ok(resultado) => responder_http(fluxo, 200, &resultado),
+        Err(ErroDespachoMesa::PrazoEsgotado) => {
+            responder_http(fluxo, 504, &serde_json::json!({"error": "O Summa não respondeu a tempo. Tente de novo."}));
         }
+        Err(ErroDespachoMesa::ClienteCaiu | ErroDespachoMesa::Desconectado | ErroDespachoMesa::Interno(_)) => {}
     }
 }
 

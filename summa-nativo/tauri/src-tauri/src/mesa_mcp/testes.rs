@@ -34,9 +34,16 @@ fn registro_falso(pasta: &str) -> RegistroMesaHost {
     RegistroMesaHost { config, pasta: pasta.to_string() }
 }
 
+fn local_parts(config: ConfigMcpHost) -> (Vec<String>, BTreeMap<String, String>) {
+    match config {
+        ConfigMcpHost::Local { command, environment } => (command, environment),
+        ConfigMcpHost::Remoto { .. } => panic!("esperado ConfigMcpHost::Local"),
+    }
+}
+
 #[test]
 fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
-    let config = montar_config_mcp_host(
+    let (command, environment) = local_parts(montar_config_mcp_host(
         "/node".to_string(),
         "/casca/mesa-mcp.mjs".to_string(),
         "/casca/mesa-ponte.json".to_string(),
@@ -45,34 +52,34 @@ fn config_host_tem_comando_fixo_e_tokens_sem_entrada_do_renderer() {
         "e7972879-610a-4ddf-b122-45dc3520cd4d",
         Papel::Principal,
         false,
-    );
-    assert_eq!(config.command, vec!["/node", "/casca/mesa-mcp.mjs"]);
-    assert_eq!(config.environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
-    assert!(config.environment["LEARNING_DESK_ACTIVITY_BRIDGE"].contains("segredo-host"));
-    assert_eq!(config.environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
-    assert_eq!(config.environment["SUMMA_CONVERSA"], "e7972879-610a-4ddf-b122-45dc3520cd4d");
+    ));
+    assert_eq!(command, vec!["/node", "/casca/mesa-mcp.mjs"]);
+    assert_eq!(environment["SUMMA_MESA_BRIDGE"], "/casca/mesa-ponte.json");
+    assert!(environment["LEARNING_DESK_ACTIVITY_BRIDGE"].contains("segredo-host"));
+    assert_eq!(environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+    assert_eq!(environment["SUMMA_CONVERSA"], "e7972879-610a-4ddf-b122-45dc3520cd4d");
 }
 
 #[test]
 fn as_ferramentas_respondem_na_lingua_do_tutor() {
-    let config = |ingles| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", Papel::Principal, ingles);
-    assert_eq!(config(true).environment["LEARNING_DESK_TUTOR_LANGUAGE"], "en");
-    assert_eq!(config(false).environment["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
+    let env = |ingles| local_parts(montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", Papel::Principal, ingles)).1;
+    assert_eq!(env(true)["LEARNING_DESK_TUTOR_LANGUAGE"], "en");
+    assert_eq!(env(false)["LEARNING_DESK_TUTOR_LANGUAGE"], "pt-BR");
 }
 
 #[test]
 fn conversa_do_livro_so_recebe_as_ferramentas_daquele_livro() {
     let id = "c".repeat(64);
-    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false);
-    let livro = config(Papel::Livro(&id));
-    assert_eq!(livro.environment["SUMMA_BOOK_ONLY"], "1");
-    assert_eq!(livro.environment["SUMMA_BOOK_ID"], id);
-    assert!(!config(Papel::Principal).environment.contains_key("SUMMA_BOOK_ONLY"));
+    let env = |papel| local_parts(montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false)).1;
+    let livro = env(Papel::Livro(&id));
+    assert_eq!(livro["SUMMA_BOOK_ONLY"], "1");
+    assert_eq!(livro["SUMMA_BOOK_ID"], id);
+    assert!(!env(Papel::Principal).contains_key("SUMMA_BOOK_ONLY"));
 }
 
 #[test]
 fn a_lateral_registra_so_leitura_calculo_e_cartao() {
-    let config = |papel| montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false).environment;
+    let config = |papel| local_parts(montar_config_mcp_host("/node".into(), "/m.mjs".into(), "/p.json".into(), "t", 1, "c", papel, false)).1;
     let (lateral, principal) = (config(Papel::Lateral), config(Papel::Principal));
     assert_eq!(lateral["LEARNING_DESK_PDF_ONLY"], "1");
     for ponte in ["LEARNING_DESK_GGB_BRIDGE", "LEARNING_DESK_MATERIAL_BRIDGE"] {
@@ -83,6 +90,41 @@ fn a_lateral_registra_so_leitura_calculo_e_cartao() {
         assert_eq!(lateral[ponte], principal[ponte]);
     }
     assert!(!principal.contains_key("LEARNING_DESK_PDF_ONLY"));
+}
+
+#[test]
+fn corpo_put_remoto_usa_http_loopback_com_segredo_em_cabecalho_e_oauth_desligado() {
+    let config = montar_config_mcp_remoto("http://127.0.0.1:45678/mcp".to_string(), "segredo-conversa-1");
+    let corpo: serde_json::Value = serde_json::from_str(&corpo_config_mcp(&config)).unwrap();
+    let cfg = &corpo["config"];
+    assert_eq!(cfg["type"], "remote");
+    assert_eq!(cfg["url"], "http://127.0.0.1:45678/mcp");
+    assert_eq!(cfg["headers"][crate::mesa_mcp_http::CABECALHO_TOKEN_MCP], "segredo-conversa-1");
+    assert_eq!(cfg["oauth"], false);
+    assert_eq!(cfg["enabled"], true);
+    assert_eq!(cfg["codemode"], false);
+    assert!(cfg.get("command").is_none());
+    assert!(cfg.get("environment").is_none());
+    assert_eq!(corpo.as_object().unwrap().keys().cloned().collect::<Vec<_>>(), vec!["config"]);
+}
+
+#[test]
+fn falha_ao_subir_http_cai_automaticamente_para_o_caminho_local() {
+    let remoto = escolher_registro_mcp(
+        "/runtime/opencode-workspaces/ses_1",
+        || Ok(("http://127.0.0.1:50001/mcp".to_string(), "tok1".to_string())),
+        || panic!("não deve usar fallback quando HTTP sobe"),
+    ).unwrap();
+    assert!(matches!(remoto.config, ConfigMcpHost::Remoto { .. }));
+
+    let reserva = escolher_registro_mcp(
+        "/runtime/opencode-workspaces/ses_1",
+        || Err("bind recusado".to_string()),
+        || Ok(registro_falso("/runtime/opencode-workspaces/ses_1").config),
+    ).unwrap();
+    assert!(matches!(reserva.config, ConfigMcpHost::Local { .. }));
+    let corpo: serde_json::Value = serde_json::from_str(&corpo_config_mcp(&reserva.config)).unwrap();
+    assert_eq!(corpo["config"]["type"], "local");
 }
 
 #[test]
@@ -193,8 +235,8 @@ fn sem_node_as_ferramentas_sobem_pelo_opencode() {
     assert_eq!(escolher_motor(None, || None), None);
 
     let base = registro_falso("/p").config;
-    assert!(!com_motor(&node.unwrap(), base.clone()).environment.contains_key("BUN_BE_BUN"));
-    assert_eq!(com_motor(&opencode, base).environment["BUN_BE_BUN"], "1");
+    assert!(!local_parts(com_motor(&node.unwrap(), base.clone())).1.contains_key("BUN_BE_BUN"));
+    assert_eq!(local_parts(com_motor(&opencode, base)).1["BUN_BE_BUN"], "1");
 }
 
 #[cfg(unix)]

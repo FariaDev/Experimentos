@@ -19,6 +19,7 @@ import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {executarFerramentaMcp, listarFerramentasMcp} from './mesa-mcp-executor.mjs';
 import {identidadeHistorico} from './identidade-historico.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
@@ -3890,6 +3891,30 @@ async function identificarChamadaAtividade(/** @type {'atividade' | 'peca'} */ t
  * @returns {Promise<any>} o resultado que volta ao MCP
  */
 async function executarPedidoMesa(pedido) {
+  if (pedido.kind === 'mcp-tools-list') {
+    return listarFerramentasMcp({papel: pedido.papel, ingles: pedido.ingles === true});
+  }
+  if (pedido.kind === 'mcp-tool-call') {
+    const conversaMcp = typeof pedido.conversa === 'string' ? pedido.conversa : '';
+    return executarFerramentaMcp(pedido, {
+      delegarCartao: () => lateralSoltaViva && !pedidoDaConversaNaTela({conversa: conversaMcp}),
+      executarPonte: async (kind, corpo) => {
+        const sub = corpo && typeof corpo.kind === 'string' && corpo.kind !== kind ? corpo.kind : undefined;
+        const pedidoPonte = {
+          ...corpo,
+          ...(sub ? {cardKind: sub} : {}),
+          id: pedido.id,
+          kind,
+          conversa: conversaMcp,
+        };
+        try {
+          return await executarPedidoMesa(pedidoPonte);
+        } catch (erro) {
+          return {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
+        }
+      },
+    });
+  }
   if (pedido.kind === 'geogebra-run') {
     return metodosGgbQuadro.ggbTutorRun({command: pedido.command, continuar: pedido.continuar === true});
   }
