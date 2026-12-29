@@ -356,7 +356,7 @@ fn xournal_plugin_dirs_do_ambiente() -> Vec<PathBuf> {
 
 /// Limpa uma vez os restos da biblioteca de cadernos no boot (o
 /// `cleanNotebookLeftovers` fiel de `main.cjs:165`). Nunca lança.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_cadernos_limpar() -> ResultadoLimpeza {
     let dir = crate::dir_casca();
     let config = crate::opencode_processo::arquivo_config(Path::new(&dir));

@@ -1492,7 +1492,7 @@ pub struct RotulosRegistro {
     pub offset: Option<i64>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn casca_rotulos_get(caminho: String) -> Result<RotulosRegistro, String> {
     rotulos_validar_caminho(&caminho)?;
     let dir = std::path::PathBuf::from(dir_casca());

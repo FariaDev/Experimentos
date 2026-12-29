@@ -178,7 +178,7 @@ pub fn gravar_estudo(dir: &Path, nome: &str, texto: &str) -> Result<(), String> 
         .map_err(|e| format!("casca_estudo_gravar: escrita de {nome} falhou: {e}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_estudo_ler(nome: String) -> Result<Option<String>, String> {
     ler_estudo(&dir_casca(), &nome)
 }
@@ -415,7 +415,7 @@ pub(crate) fn listar_pdfs_curso_autorizado(
     Ok(pdfs)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_curso_pdfs_listar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
@@ -569,7 +569,7 @@ pub(crate) fn listar_livros_com_concessao(
     ids
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn casca_livros_listar(
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
 ) -> Vec<String> {
