@@ -11,6 +11,7 @@
     folha e os diálogos, --raised o que flutua ou se destaca (menu, campo, bloco).
     Cinzas sempre neutros (r=g=b): o branco da página não pode destoar. */
  --bg:light-dark(#ffffff,#161616);
+ --desk:light-dark(#ffffff,#101010);
  --surface:light-dark(#ffffff,#212121);
  --side:var(--bg);
  --nav:light-dark(#f5f5f5,#1d1d1d);

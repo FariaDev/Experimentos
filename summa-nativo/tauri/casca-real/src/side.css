@@ -1,5 +1,8 @@
 /* A lateral (redesenho, fatia 5): busca, ferramentas, matérias, sessões e
    Configurações. Só com os ícones, ela fica estreita; no Minimal ela sai do fluxo e desliza por cima da folha. */
+/* No escuro a folha não tem linha: a mesa mais escura é que desenha a aba e as folhas.
+   No Compacto o tutor é a própria mesa, e o tom fica o de sempre. */
+body:not(.nav-minimal)>main{--bg:var(--desk)}
 :root{--sheet-edge:light-dark(var(--border),var(--sheet-edge-dark,transparent))}
 body>header{
  position:fixed;inset:0 auto 0 0;z-index:8;width:var(--side-w);box-sizing:border-box;
@@ -88,9 +91,7 @@ body.nav-minimal.chat-collapsed #references{margin-right:10px}
 body.nav-minimal #tabs{background:none;height:52px;align-items:center;gap:4px;padding:0 10px}
 body.nav-minimal #tabs-list{align-items:center;gap:4px}
 body.nav-minimal .tab{height:34px;margin-bottom:0;padding-bottom:0;border-top-width:0;border-radius:var(--r-sm)}
-body.nav-minimal .tab:is(.on,.shown){background:var(--selected);border-color:transparent}
-/* Sem a faixa, o fundo mais claro diz qual das duas folhas não está em foco. */
-body.nav-minimal .tab.shown:not(.on){background:var(--hover)}
+body.nav-minimal .tab.on{background:var(--selected);border-color:transparent}
 body.nav-minimal .tab.on::before,body.nav-minimal .tab.on::after{display:none}
 body.nav-minimal #tabs>.icon-btn{margin-bottom:0}
 body.nav-minimal #stage{border:0;border-radius:0}
@@ -122,7 +123,7 @@ body.nav-rail>header #review-count{position:absolute;top:3px;right:3px;font-size
  body.nav-rail #references{padding:0 0 6px 6px}
  body.chat-collapsed #references{padding-right:10px}
  body.nav-rail.chat-collapsed #references{padding-right:6px}
- body.nav-rail #tabs{height:42px;padding:4px 4px 0 22px}
+ body.nav-rail #tabs{height:42px;padding:4px 4px 0 28px}
  body.nav-rail #messages{padding:10px 16px 16px}
 }
 
