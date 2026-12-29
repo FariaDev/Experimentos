@@ -449,6 +449,10 @@
   ],
   "Conta do Claude Code no OpenCode": [
    "opencode-providers-state.mjs"
+  ],
+  "Desempenho": [
+   "composer/slash.mjs",
+   "open-dialog.mjs"
   ]
  }
 }

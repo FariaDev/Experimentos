@@ -184,7 +184,7 @@ test('estados transitórios não substituem os últimos bounds normais', () => {
   assert.match(atual, /let transiente = janela_em_estado_transitorio\(&janela\);/);
   assert.match(atual, /geometria::bounds_para_salvar\(transiente, mini_normais, atuais, espelho\)/);
   assert.match(lib, /if !casca_real_ligada\(\) \|\| janela_em_estado_transitorio\(janela\)/);
-  assert.match(lib, /limites_atuais_da_janela\(&app\)\.or_else\(\|\| geometria::bounds_do_estado\(anterior\)\)/);
+  assert.match(lib, /limites_atuais_da_janela\(&app\)\s*\.or_else\(\|\| anterior_valor\.as_ref\(\)\.and_then\(geometria::bounds_do_valor\)\)/);
 });
 
 test('fechar em estado transitório restaura os últimos bounds do espelho normal', () => {
@@ -200,9 +200,9 @@ test('contratos da fatia: estado, comando registrado e recorte da própria janel
   assert.ok(geometria.includes('fn bounds_do_estado_exige_xy_e_tamanho_positivo'), 'teste da regra asBounds');
 
   const lib = LER('src-tauri/src/lib.rs');
-  assert.ok(lib.includes('geometria::ler_guardados_do_estado(dir_casca)'), 'startup lê os bounds do estado');
+  assert.match(lib, /estado_boot\.as_ref\(\)\.and_then\(geometria::bounds_do_valor\)/, 'startup lê os bounds do estado');
   assert.ok(lib.includes('janela::casca_ggb_capturar_vista'), 'comando da vista registrado');
-  assert.ok(lib.includes('mesclar_bounds_no_estado(&estado_json, limites)'), 'save injeta os bounds atuais');
+  assert.ok(lib.includes('mesclar_bounds_no_valor(&mut valor, limites)'), 'save injeta os bounds atuais');
 
   const mundo = LER('src-tauri/src/conferir/mundo.rs');
   assert.ok(mundo.includes('CGImageCreateWithImageInRect'), 'o recorte recorta a imagem da janela');

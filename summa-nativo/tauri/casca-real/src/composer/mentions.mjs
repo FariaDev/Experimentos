@@ -1,4 +1,5 @@
 // @ts-check
+import {openDialog} from '../open-dialog.mjs';
 import {icon} from '../../icons.mjs';
 import {build,renderChildren,applyIcons} from '../view-host.mjs';
 import core from '../generated/toolmentions.core.js';
@@ -81,7 +82,7 @@ const CHIP_HANDLERS={
 };
 
 function triggerMatch(){
- if(!field||document.querySelector('dialog[open]'))return null;
+ if(!field||openDialog())return null;
  const caret=field.selectionStart??field.value.length;
  const match=TRIGGER.exec(field.value.slice(0,caret));
  if(!match)return null;

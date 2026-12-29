@@ -7,6 +7,7 @@
    O módulo é só o fato e a classe no `body`; quem decide o que fazer com o
    tutor recolhido e com o chat lateral é o `main.mjs`/`tutor-header.mjs`. */
 
+import {openDialog} from '../open-dialog.mjs';
 const COMBO_KEY = 'e';
 let full = false;
 /** @type {{expandTutor?: () => void, keepPlace?: (change: () => void) => void} | null} */
@@ -60,7 +61,7 @@ export function toggleChatFull() {
    quando a pessoa troca o combo. Diálogo aberto não alterna (o resto do app
    também ignora atalhos de fundo com modal). */
 function onKey(event) {
-  if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]')) return;
+  if (event.defaultPrevented || event.isComposing || openDialog()) return;
   if (!(event.ctrlKey || event.metaKey) || event.altKey || !event.shiftKey) return;
   if (String(event.key || '').toLowerCase() !== COMBO_KEY) return;
   event.preventDefault();
