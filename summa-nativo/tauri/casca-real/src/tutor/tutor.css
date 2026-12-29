@@ -19,12 +19,16 @@
 body:is(.mini-mode,.livro-cheio,.free-blank.chat-full,[data-first-run],[data-news]) #chat-collapse{display:none}
 /* No Compacto as abas ficam dentro da folha, 10px abaixo: o botão desce junto. */
 body.nav-minimal #chat-collapse{top:20px;right:calc(16px + var(--right-w))}
+/* Sem a faixa das abas em cima dele, uma folha à parte ficaria espremida: aqui o tutor
+   é o próprio fundo da janela, sem borda, e o nome da sessão fica abaixo dos botões. */
+body.nav-minimal:not(.chat-collapsed,.chat-full,.mini-mode) #sidebar{--side:var(--bg);padding:0 0 6px}
+body.nav-minimal #chat{border:0;border-radius:0;background:none}
 @media (min-width:901px){
  body.nav-rail #chat-strip{height:42px;padding-top:4px}
  body.nav-rail #chat-collapse{top:7px}
  body.nav-rail #sidebar{padding:0 6px 6px 5px}
  body.nav-minimal.custom-titlebar #chat-strip{height:62px;padding-top:10px}
- body.nav-minimal:not(.custom-titlebar) #chat-strip{height:10px}
+ body.nav-minimal:not(.custom-titlebar) #chat-strip{height:16px}
  body.nav-minimal:not(.custom-titlebar,.chat-full,.mini-mode) #chat .chat-head{padding-right:52px}
 }
 @media (max-width:900px){#chat-strip{display:none}#sidebar{padding:0 10px 10px}}

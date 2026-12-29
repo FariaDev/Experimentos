@@ -1,18 +1,27 @@
 /* A tira de abas e a folha (redesenho, fatia 4): `#tabs` em cima, `#stage`
-   embaixo. A aba aberta tem o fundo da folha e encosta nela com os pés curvos; as
-   duas se leem como uma peça só. O peso do nome não muda ao abrir, para a aba não
+   embaixo. A aba aberta tem o fundo da folha e desce até ela em curva, com uma linha
+   só em volta das duas; as outras ficam soltas na tira, separadas por um traço. O peso do nome não muda ao abrir, para a aba não
    mudar de largura. A cor da matéria fica no ícone; lado a lado, só no da folha
    em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);contain:inline-size style}
-#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
+#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 22px;background:var(--bg);z-index:6}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0}
 /* As abas encolhem até 168px (`TAB_MIN`); daí em diante vão para o menu `#tabs-more`. */
 #tabs-list.measuring{flex:1 1 0}
 #tabs-list.measuring>.tab{flex:none}
-.tab{position:relative;flex:0 1 auto;min-width:0;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
+.tab{position:relative;flex:0 1 auto;min-width:0;box-sizing:border-box;height:30px;margin-bottom:var(--space-1);display:flex;align-items:center;border-radius:var(--r-inner);color:var(--muted);border:solid transparent;border-width:0 1px}
 .tab[hidden]{display:none}
 .tab:hover{color:var(--fg);background:var(--hover)}
-.tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
+.tab.shown{background:var(--hover);color:var(--fg)}
+/* 1px por cima da folha: cobre a linha dela, e os pés a continuam. */
+.tab.on{height:39px;margin-bottom:-1px;padding-bottom:2px;background:var(--surface);color:var(--fg);border-color:var(--sheet-edge);border-top-width:1px;border-radius:var(--r-sm) var(--r-sm) 0 0}
+.tab.on::before,.tab.on::after{
+ content:"";position:absolute;bottom:0;box-sizing:border-box;width:11px;height:11px;border:solid var(--sheet-edge);
+ box-shadow:0 0 0 6px var(--surface);clip-path:inset(0);pointer-events:none;
+}
+.tab.on::before{right:100%;border-width:0 1px 1px 0;border-bottom-right-radius:var(--r-sm)}
+.tab.on::after{left:100%;border-width:0 0 1px 1px;border-bottom-left-radius:var(--r-sm)}
+.tab:not(.on,.shown)+.tab:not(.on,.shown)::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:1px;background:var(--border)}
 .tab.on .tab-open>.icon{color:var(--subject)}
 .tab-open>.icon{transition:color var(--t-fast) var(--ease-out)}
 .tab-open{height:100%;flex:0 1 auto;min-width:0;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}

@@ -34,9 +34,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel{padding:1px;border-radi
 body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel::before{
  content:"";position:absolute;inset:0;z-index:5;border:1px solid var(--sheet-edge);border-radius:inherit;pointer-events:none;
 }
+/* A barra tem o fundo da folha: sem o canto dela, cobriria a curva da linha. */
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel>:is(.pdf-title,.pdf-find){border-radius:var(--r-md) var(--r-md) 0 0}
 body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel>.pdf-pop{margin:1px;max-width:calc(100% - 18px)}
 body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-width:min(240px,calc(100% - var(--space-5) - 2px))}
-#references:not(.ggb,.review) #stage:not(.panel):not(:has(>#livros-shelf:not([hidden]))):has(>#pdf-grid:not(.single)){border-color:transparent;border-radius:0;background:none}
+#references:not(.ggb,.review) #stage:not(.panel):not(:has(>#livros-shelf:not([hidden]))):has(>#pdf-grid:not(.single)){border-color:transparent;border-top-width:0;border-radius:0;background:none}
 
 .pdf-panel{
  background:var(--surface);color:var(--fg);
