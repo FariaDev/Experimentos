@@ -245,7 +245,7 @@ html.i18n-pending svg text{fill:transparent}
  .find-field,.livros-arxiv,.field-button,.review-ref-trigger,.op-select,
  .settings-body .set-btn,.op-provider>[data-action],.keys-kbd,.setup-choices button,.check-row:not([aria-pressed=true]),.plan-pill,
  .review-actions button,.review-kind-next,.review-show-all,.review-kind-chip,.treino-tomorrow,.notebook-note-actions button,
- .figure-choices button[aria-checked=true],.set-pills button[aria-pressed=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
+ .figure-choices button[aria-checked=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
  .livros-exercicio-form button,.livros-exercicio-acoes button,.livros-quiz-opcoes button,.livros-quiz-foot button,.livros-resolver
 ):not([aria-invalid=true]){box-shadow:inset 0 0 0 1px var(--border-strong)!important}
 /* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo

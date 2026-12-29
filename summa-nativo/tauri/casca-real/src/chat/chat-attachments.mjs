@@ -218,8 +218,8 @@ export function restoreAttachments(pending){
    (depois do handler de eventos do composer): o chat chama esta função. */
 /* ---------- menu Anexar (#90) ---------- */
 
-/* O clipe junta o que entra na mensagem (imagem, PDF, foto do celular), o que
-   se pede ao tutor e a escolha da janela do Conferir. O Conferir em si fica à
+/* O + junta o que entra na mensagem (imagem, PDF, foto do celular), o que
+   se pede ao tutor, a calculadora e a escolha da janela do Conferir. O Conferir em si fica à
    vista, na fileira. */
 const attachPop=()=>$('#attach-pop');
 function attachMenuOpen(){const pop=attachPop();return !!pop&&!pop.hidden;}
@@ -231,7 +231,7 @@ function placeAttachMenu(){
  if(!host)return;
  const box=host.getBoundingClientRect(),at=button.getBoundingClientRect();
  pop.style.bottom=`${Math.round(box.bottom-at.top+4)}px`;
- /* A borda é a da caixa de mensagem, não a do clipe. */
+ /* A borda é a da caixa de mensagem, não a do +. */
  pop.style.left=`${Math.max(8,Math.round((button.closest('#composer-box')??button).getBoundingClientRect().left-box.left))}px`;
  joinMenu(button,pop);
 }
@@ -251,6 +251,8 @@ function openAttachMenu(){
  $('#ask-graph').hidden=!canAskTool('geogebra');
  $('#ask-activity').hidden=!canAskTool('atividade');
  $('#check-window').hidden=!!$('#check')?.hidden;
+ const noTools=$('#check-window').hidden&&!!$('#calc-open')?.hidden;
+ for(const id of ['#attach-tools-sep','#attach-tools-label'])$(id)?.toggleAttribute('hidden',noTools);
  pop.hidden=false;
  $('#attach')?.setAttribute('aria-expanded','true');
  placeAttachMenu();
@@ -287,6 +289,7 @@ function initAttachMenu(){
  $('#ask-activity')?.addEventListener('click',()=>{closeAttachMenu();askTool('atividade');});
  $('#check-window')?.addEventListener('click',()=>{closeAttachMenu();openConferirWindows().catch(error=>toast(error.message));});
  $('#phone-photo')?.addEventListener('click',()=>closeAttachMenu());
+ $('#calc-open')?.addEventListener('click',()=>closeAttachMenu());
  attachPop()?.addEventListener('keydown',event=>{
   const items=attachItems();
   if(!items.length)return;

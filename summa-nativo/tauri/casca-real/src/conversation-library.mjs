@@ -55,12 +55,12 @@ export function initConversationLibrary({resume}){
   const favoriteLabel=node('label','');favoriteLabel.className='chat-library-favorite-filter';
   const favorites=node('input');favorites.type='checkbox';favorites.id='chat-library-favorites';favoriteLabel.innerHTML=icon('star');favoriteLabel.append(favorites,document.createTextNode(t('chatlib.ui.favoritesOnly')));
   const status=node('p','','study-muted');status.id='chat-library-status';status.setAttribute('role','status');
-  const row=node('div','','chat-library-filter-row');row.append(courses,topics,favoriteLabel,status);
+  const row=node('div','','chat-library-filter-row');row.append(courses,topics,favoriteLabel);
   filters.append(query,row);
   const list=node('div','','chat-library-list');list.id='chat-library-list';
   const editor=node('div','','study-card');editor.id='chat-library-editor';editor.hidden=true;
   const close=node('button','','icon-btn dialog-close');close.innerHTML=icon('close');close.type='button';close.title=t('common.close');close.setAttribute('aria-label',t('common.close'));close.onclick=()=>dialog.close();
-  const head=node('div','','study-head');head.append(title,close);
+  const head=node('div','','study-head');head.append(title,status,close);
   dialog.append(head,filters,list,editor);document.body.append(dialog);
   for(const input of [query,courses,topics,favorites])input.addEventListener(input===query?'input':'change',draw);
   dialog.addEventListener('close',()=>{editor.hidden=true;});
@@ -71,9 +71,11 @@ export function initConversationLibrary({resume}){
   const filtered=rows.filter(row=>(!course||row.courseId===course)&&(!topic||row.topic===topic)&&(!favorites||row.favorite)&&(!q||fold([row.title,readableMath(row.title),row.preview,row.topic,row.courseName].join(' ')).includes(q)));
   const list=dialog.querySelector('#chat-library-list');list.replaceChildren();
   dialog.querySelector('#chat-library-status').textContent=t('chatlib.ui.count',{count:filtered.length});
+  /* O nome do tutor só ajuda quando a lista mistura mais de um. */
+  const engineOf=row=>({claude:'Claude Code',opencode:'OpenCode'})[row.engine]||'Pi',mixed=new Set(rows.map(engineOf)).size>1;
   for(const row of filtered){
    const date=libraryDate(row.at);
-   const detail=[row.courseName,date,({claude:'Claude Code',opencode:'OpenCode'})[row.engine]||'Pi'].join(' · ');
+   const detail=[row.courseName,date,...(mixed?[engineOf(row)]:[])].join(' · ');
    const article=build(view.row(row.id,readableMath(row.title),detail,excerptOf(row),row.topic||'',!!row.favorite,!!row.current),{
     ResumeChat:async()=>{try{if(await resume(row)){dialog.close();}}catch(error){toast(error.message);}},
     FavoriteChat:async()=>{try{await window.desk.libraryChatUpdate({id:row.id,patch:{favorite:!row.favorite}});await refresh();focusFavorite(row.id);}catch(error){toast(error.message);}},

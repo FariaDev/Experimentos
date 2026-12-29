@@ -363,7 +363,7 @@ function paintComposerLabels(){
  /* Só o desenho cabe no botão redondo; o nome vai ao leitor de tela. */
  labelBtn($('#stop'),'square');$('#stop')?.setAttribute('aria-label',t('composer.stop'));
  labelBtn($('#send'),'arrowUp');
- labelBtn($('#attach'),'paperclip',t('composer.attach'));
+ labelBtn($('#attach'),'plus',t('composer.attachAria'));
  labelBtn($('#ask-here-btn'),'messageSquare',t('inline.button'));labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
 }
 paintComposerLabels();

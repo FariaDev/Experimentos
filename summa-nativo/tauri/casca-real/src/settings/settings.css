@@ -47,7 +47,7 @@
  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-2) 20px;width:100%;min-height:52px;margin:0;padding:var(--space-3) 0;
  border:0;border-top:1px solid var(--border);color:var(--fg);font-size:var(--fs-xl);
 }
-.settings-body :is(h3,h4)+.set-row,.settings-body :is(h3,h4)+div>.set-row:first-child,.settings-body .settings-filtered+.set-row{border-top:0}
+.settings-body :is(h3,h4,summary)+.set-row,.settings-body :is(h3,h4)+div>.set-row:first-child,.settings-body .settings-filtered+.set-row{border-top:0}
 .set-text{display:flex;flex-direction:column;flex:1;min-width:0}
 .set-desc{display:block;font-size:var(--fs-sm);line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .set-desc:empty{display:none}
@@ -110,7 +110,7 @@
  .set-check input[type=checkbox]:focus-visible{outline-color:Highlight}
 }
 
-/* Cartões do layout e pílulas das ferramentas. */
+/* Cartões do layout. */
 .set-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:var(--space-4) 0 14px}
 .set-cards button{height:auto;padding:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);border:0;background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-xl);font-weight:400}
 .set-cards svg{display:block;width:100%;height:auto;border-radius:var(--r-inner);background:var(--bg);box-shadow:0 0 0 1px var(--border)}
@@ -121,12 +121,12 @@
 .set-cards button:focus-visible{outline:2px solid var(--ring);outline-offset:6px;border-radius:var(--r-inner)}
 .set-cards .a{fill:var(--raised)}.set-cards .f{fill:var(--selected)}.set-cards .b{fill:var(--fg)}.set-cards .c{fill:var(--muted)}
 .set-cards .k1{fill:var(--sub-calc)}.set-cards .k2{fill:var(--sub-fis)}.set-cards .k3{fill:var(--sub-alg)}
-.set-pills{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-3)}
-/* Ligada tem fundo e a marca; desligada, só o contorno. */
-.settings-body .set-pills button{height:38px;padding:0 var(--space-6);border:1px solid var(--border-strong);border-radius:var(--r-round);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);font-weight:400}
-.settings-body .set-pills button:hover{background:var(--hover)}
-.settings-body .set-pills button[aria-pressed=true]{border-color:transparent;background:var(--selected);font-weight:600}
-.settings-body .set-pills button[aria-pressed=true]::before{content:"";flex:none;width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
+
+/* O que se muda pouco fica fechado; a busca abre quando acha algo aqui dentro. */
+.set-more{margin-top:var(--space-6)}
+.set-more>summary{display:flex;align-items:center;min-height:var(--ctl);width:max-content;padding:0 10px;margin:0 -10px var(--space-2);border-radius:var(--r-sm);color:var(--fg);font-size:var(--fs-xl);transition:background var(--t-fast) var(--ease-out)}
+.set-more>summary:hover{background:var(--hover)}
+.set-more>summary:focus-visible{outline:2px solid var(--ring);outline-offset:0}
 
 /* ---------- Matérias ---------- */
 

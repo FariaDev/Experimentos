@@ -1,7 +1,7 @@
 /* As vistas do Caderno, do Plano e das Notas: a aberta num fundo arredondado, como a
    linha aberta da lateral. O texto delas começa na coluna de leitura. */
-.notebook-segment{display:flex;gap:2px;margin-left:-14px}
-.notebook-segment button{height:32px;padding:0 14px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
+.notebook-segment{display:flex;align-self:flex-start;width:max-content;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
+.notebook-segment button{height:30px;padding:0 14px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 .notebook-segment button:hover{background:var(--hover);color:var(--fg)}
 .notebook-segment button[aria-selected=true]{background:var(--selected);color:var(--fg)}
 #notebook-notes[hidden]{display:none}
@@ -52,4 +52,4 @@
  .notebook-notes-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:22px}
  .notebook-notes-list{max-height:190px}
 }
-@media(max-width:1180px){#review-bar{gap:var(--space-2)}.notebook-segment{margin-left:-8px}.notebook-segment button{padding:0 8px}#review-bar :is(.review-pdf-notes,.review-training){padding:0 6px}#review-bar .review-pdf-notes{margin-right:-6px}}
+@media(max-width:1180px){#review-bar{gap:var(--space-2)}.notebook-segment button{padding:0 10px}#review-bar :is(.review-pdf-notes,.review-training){padding:0 10px}}

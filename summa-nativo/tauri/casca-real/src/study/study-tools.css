@@ -27,37 +27,43 @@
 .study-dialog .study-muted{color:var(--muted);font-size:var(--fs-sm)}
 .study-dialog .study-row{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:center}
 .study-dialog .study-card{padding:14px;border:1px solid var(--border);border-radius:var(--r-sm);margin-top:10px}
-/* A busca manda; embaixo, uma linha só com os filtros, do tamanho do texto deles, e
-   a contagem. A lista fica com o resto da altura. */
+/* A busca manda; embaixo, uma linha só com os filtros, os três da mesma altura e
+   cor. A contagem acompanha o título. A lista fica com o resto da altura. */
 .chat-library-dialog[open]{display:flex;flex-direction:column}
 .chat-library-dialog>*{flex:none}
 .chat-library-filters input[type=search]{box-sizing:border-box;width:100%;height:var(--field)}
-.chat-library-filter-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-height:30px;margin:var(--space-3) 0}
+.chat-library-filter-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-4) 0}
 .chat-library-dialog .chat-library-filter-row>:is(select,label){
- box-sizing:border-box;flex:0 1 auto;width:auto;max-width:220px;height:30px;margin:0;padding:0 var(--space-4);border-radius:var(--r-round);
+ box-sizing:border-box;flex:0 1 auto;width:auto;max-width:220px;height:var(--ctl);min-height:0;margin:0;padding:0 var(--space-4);border-radius:var(--r-round);
  background-color:var(--raised);color:var(--fg);font-size:var(--fs-md);transition:background var(--t-fast) var(--ease-out);
 }
 .chat-library-dialog .chat-library-filter-row>select{field-sizing:content;padding-right:28px;background-position:right 10px center;text-overflow:ellipsis}
 .chat-library-dialog .chat-library-filter-row>:is(select,label):hover{background-color:var(--hover)}
-.chat-library-dialog .chat-library-filter-row>label{position:relative;display:flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer;color:var(--muted)}
+.chat-library-dialog .chat-library-filter-row>label{position:relative;display:flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer}
 .chat-library-dialog .chat-library-filter-row>label .icon{width:14px;height:14px}
 .chat-library-dialog .chat-library-filter-row>label input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .chat-library-dialog .chat-library-filter-row>label:has(:checked){background-color:var(--selected);color:var(--fg)}
 .chat-library-dialog .chat-library-filter-row>label:has(:checked) .icon{color:var(--subject);fill:currentColor}
 .chat-library-dialog .chat-library-filter-row>label:has(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
-#chat-library-status{margin:0 0 0 auto;white-space:nowrap}
+.chat-library-dialog .study-head{align-items:baseline}
+.chat-library-dialog .study-head h2{flex:none}
+.chat-library-dialog .study-head .dialog-close{align-self:center;margin-left:auto}
+#chat-library-status{margin:0;white-space:nowrap}
 /* As linhas encostam nas bordas da lista: o texto fica na coluna dos filtros. */
-.chat-library-list{display:flex;flex-direction:column;flex:0 1 auto;gap:2px;min-height:120px;margin:0 -10px;overflow:auto}
+.chat-library-list{display:flex;flex-direction:column;flex:0 1 auto;min-height:120px;margin:0 -10px;overflow:auto}
+/* Uma linha fina separa as sessões; em cada uma, o assunto e "Sessão atual" ficam na
+   linha da matéria e da data. */
+.chat-library-row+.chat-library-row::before{content:"";position:absolute;inset:0 10px auto;border-top:1px solid var(--border)}
 .chat-library-row{position:relative;flex:none;border-radius:var(--r-sm);transition:background var(--t-fast) var(--ease-out)}
 .chat-library-row:is(:hover,:focus-within){background:var(--hover)}
-.chat-library-resume{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:10px 84px 10px 10px;border:0;border-radius:inherit;background:none;box-shadow:none;text-align:left;white-space:normal}
+.chat-library-resume{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-1) var(--space-3);width:100%;height:auto;padding:var(--space-6) 84px var(--space-6) 10px;border:0;border-radius:inherit;background:none;box-shadow:none;text-align:left;white-space:normal}
 .chat-library-resume:hover{background:none}
-.chat-library-resume strong{max-width:100%;overflow:hidden;font-weight:600;font-size:var(--fs-lg);text-overflow:ellipsis;white-space:nowrap}
-.chat-library-preview{color:var(--muted);font-size:var(--fs-sm);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chat-library-resume strong{flex:0 0 100%;overflow:hidden;font-weight:600;font-size:var(--fs-lg);text-overflow:ellipsis;white-space:nowrap}
+.chat-library-preview{order:1;flex:0 0 100%;color:var(--muted);font-size:var(--fs-sm);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chat-library-resume :is(.chat-library-preview,.chat-library-topic):empty{display:none}
-.chat-library-topic{margin-top:4px;font-size:var(--fs-2xs);color:var(--fg);background:var(--selected);border-radius:var(--r-xs);padding:2px 6px}
+.chat-library-topic{font-size:var(--fs-2xs);color:var(--fg);background:var(--selected);border-radius:var(--r-xs);padding:2px 6px}
 .chat-library-resume>span:last-child:not(.chat-library-topic,.chat-library-preview){font-size:var(--fs-sm);color:var(--subject)}
-.chat-library-row-actions{position:absolute;top:8px;right:8px;display:flex;gap:2px}
+.chat-library-row-actions{position:absolute;top:var(--space-4);right:8px;display:flex;gap:2px}
 .chat-library-row-actions .icon-btn{width:32px;height:32px;padding:0;color:var(--muted);opacity:0;transition:opacity var(--t-fast) var(--ease-out),background var(--t-fast) var(--ease-out)}
 .chat-library-row:is(:hover,:focus-within) .icon-btn,.chat-library-row .icon-btn[aria-pressed=true]{opacity:1}
 .chat-library-row-actions .icon-btn[aria-pressed=true]{color:var(--subject)}
