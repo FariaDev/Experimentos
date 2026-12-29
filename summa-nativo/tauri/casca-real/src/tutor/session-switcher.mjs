@@ -21,6 +21,7 @@ const LIMIT = Number(searchCore.maxLimit());
 
 /** @typedef {{id: string, fileName?: string, title?: string, snippet?: string}} Hit */
 /** @typedef {{search: (payload: {query: string, scope: {sources: string[], courses: string[]}, limit: number}) => Promise<{hits?: Hit[]}>,
+ *   cancel?: () => void,
  *   open: (hit: Hit) => any, courseId: () => string, onError?: (error: unknown) => void, waitMs?: number}} SearchHost */
 
 /** @type {SearchHost|null} */
@@ -170,6 +171,7 @@ function filter(keep = false) {
 function cancel() {
   clearTimeout(timer);
   turn++;
+  if (busy) host?.cancel?.();
   busy = false;
 }
 
