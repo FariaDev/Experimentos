@@ -4,6 +4,19 @@
    da tela não segura a conversa. */
 export const PDF_FIRST_MS=1000;
 
+/* A página pronta só aparece no próximo quadro. Sem esperar por ele, a conversa
+   (centenas de ms sem soltar a tela) passava na frente da página já desenhada.
+   O segundo quadro só vem depois de o primeiro chegar à tela; janela escondida
+   não tem quadros, daí o limite. */
+const FRAME_LIMIT_MS=120;
+function framePainted(){
+ if(typeof requestAnimationFrame!=='function')return Promise.resolve();
+ return new Promise(resolve=>{
+  const timer=setTimeout(resolve,FRAME_LIMIT_MS);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve(undefined);}));
+ });
+}
+
 /**
  * Desenha a conversa guardada depois da primeira página do PDF.
  * @param {{loads: Promise<any>[], pageDrawn: () => boolean, readerVisible: () => boolean, isCurrent: () => boolean, listEmpty: () => boolean, draw: () => void, limitMs?: number}} facts
@@ -18,6 +31,7 @@ export async function drawAfterPdf({loads,pageDrawn,readerVisible,isCurrent,list
   const page=async()=>{while(!late&&readerVisible()&&!pageDrawn())await new Promise(resolve=>setTimeout(resolve,16));};
   await Promise.race([Promise.allSettled(loads).then(page),limit]);
   clearTimeout(timer);
+  if(readerVisible()&&pageDrawn())await framePainted();
  }
  if(!isCurrent()||!listEmpty())return false;
  draw();
