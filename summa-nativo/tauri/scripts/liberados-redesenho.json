@@ -427,6 +427,9 @@
    "notebook-card.mjs",
    "notebook-facts.mjs",
    "notebook-open.mjs"
+  ],
+  "Conversa guardada na abertura": [
+   "history/history-after-pdf.mjs"
   ]
  }
 }

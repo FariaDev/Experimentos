@@ -3,6 +3,7 @@ import {icon} from '../icons.mjs';
 import {createLayoutSaver} from './layout-save.mjs';
 import {noteOwnScroll} from './chat/chat-scroll-view.mjs';
 export {distanceFromEnd,revealInChat,applyChatScroll} from './chat/chat-scroll-view.mjs';
+import {drawAfterPdf} from './history/history-after-pdf.mjs';
 import {showHistory,historyIdentityShown,resetAttachments,restoreAttachments} from './chat/chat.mjs';
 import {setPassivityEnabled,settlePassivity} from './chat/passivity-notice.mjs';
 import {adopt as adoptQueue} from './queue/queue.mjs';
@@ -519,20 +520,12 @@ function applyDesk(desk){
  return {title,specs,flags};
 }
 let courseLoadGeneration=0;
-/* Formatar uma conversa longa segura a tela por uns 400 ms: a primeira página do
-   PDF passa na frente. PDF lento, ou fora da tela, não segura a conversa. */
-const PDF_FIRST_MS=1000;
 /** @param {any} data @param {Promise<any>[]} loads @param {number} generation */
 async function drawSavedHistory(data,loads,generation){
  const messages=Array.isArray(data.messages)?data.messages:[],cards=data.cards||[];
  if(!messages.length&&!cards.length)return;
- if(loads.length){
-  let late=false;const limit=new Promise(resolve=>setTimeout(()=>{late=true;resolve(null);},PDF_FIRST_MS));
-  const drawn=async()=>{while(!late&&$('#pdf-grid').offsetParent&&!document.querySelector('#pdf-grid [data-rendered]'))await new Promise(resolve=>setTimeout(resolve,16));};
-  await Promise.race([Promise.allSettled(loads).then(drawn),limit]);
- }
- /* Lista já ocupada: o connect ou uma mensagem nova chegou antes e vale mais que a cópia do disco. */
- if(generation===courseLoadGeneration&&!$('#messages').childElementCount)showHistory(messages,cards,data.historyIdentity);
+ await drawAfterPdf({loads,pageDrawn:()=>!!document.querySelector('#pdf-grid [data-rendered]'),readerVisible:()=>!!$('#pdf-grid').offsetParent,
+  isCurrent:()=>generation===courseLoadGeneration,listEmpty:()=>!$('#messages').childElementCount,draw:()=>showHistory(messages,cards,data.historyIdentity)});
 }
 /* Aplica o `initialData` ao `S` de forma síncrona — todas as atribuições de
    estado da troca de matéria moram aqui, num lugar só (#722). O
