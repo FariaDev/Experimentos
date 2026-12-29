@@ -91,6 +91,14 @@ function host(){
  return dialogs.length?dialogs[dialogs.length-1]:document.body;
 }
 
+/* O balão que só repetiria o nome já escrito no próprio botão não aparece;
+   com o nome cortado ou fora da vista (lateral só com ícones), ele ajuda. */
+function repeatsName(el,text){
+ if(el.textContent.trim()!==text)return false;
+ const label=[...el.querySelectorAll('*')].find(node=>node.textContent.trim()===text&&!node.children.length)??el;
+ return label.getBoundingClientRect().width>2&&label.scrollWidth<=label.clientWidth+1&&el.scrollWidth<=el.clientWidth+1;
+}
+
 function place(){
  if(!target||targetGone(target)){reset();return;}
  if(!box)return;
@@ -101,13 +109,21 @@ function place(){
     cabeçalho "Plano de estudo"). */
  const expanded=target.getAttribute('aria-expanded')==='true';
  const text=target.getAttribute('data-tip')||'';
- if(!text||off||expanded||(!rect.width&&!rect.height)){
+ if(!text||off||expanded||(!rect.width&&!rect.height)||repeatsName(target,text)){
   paint(box,false,text,rect.top<FLIP);
   return;
  }
  const below=rect.top<FLIP;
  paint(box,true,text,below);
  const width=box.offsetWidth;
+ /* Na lateral, por cima taparia a linha de cima da lista: abre para o lado. */
+ if(target.closest('body>header')&&rect.right+GAP+width<=window.innerWidth-EDGE){
+  box.dataset.side='right';
+  box.style.left=`${Math.round(rect.right+GAP)}px`;
+  box.style.bottom='auto';
+  box.style.top=`${Math.max(EDGE,Math.min(Math.round(rect.top+rect.height/2-box.offsetHeight/2),window.innerHeight-box.offsetHeight-EDGE))}px`;
+  return;
+ }
  const center=rect.left+rect.width/2;
  const left=Math.max(EDGE,Math.min(Math.round(center-width/2),window.innerWidth-width-EDGE));
  box.style.left=`${left}px`;

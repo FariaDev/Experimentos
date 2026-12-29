@@ -2,11 +2,39 @@
    mensagem, menus, calculadora e o tutor recolhido. A conversa por dentro
    (código, tabelas, quiz, passos) continua no tutor-chat.css. */
 
-/* ---------- cabeçalho ---------- */
+/* ---------- a folha do tutor ----------
+   Uma folha como a dos PDFs, com o mesmo respiro em volta. O nome da sessão e os
+   botões dela moram dentro; a faixa de cima fica só com o botão que recolhe, que
+   não sai do lugar, e com os botões da janela. */
 #divider{background:transparent}
-/* O recuo de cima põe o título e os botões na linha do texto das abas, que se
-   apoiam na folha; os botões da janela e o da lateral seguem a mesma linha. */
-:where(#chat) .chat-head{height:46px;border:0;padding:8px 10px 0 var(--space-5)}
+#sidebar{--side:var(--surface);box-sizing:border-box;padding:0 10px 10px 9px;background:var(--bg)}
+#chat-strip{box-sizing:border-box;flex:none;height:46px;padding-top:8px}
+#chat{background:var(--surface);border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
+#chat>.chat-top{border-radius:var(--r-md) var(--r-md) 0 0}
+#chat>#composer{border-radius:0 0 var(--r-md) var(--r-md)}
+#chat-collapse{position:fixed;z-index:7;top:11px;right:calc(10px + var(--right-w));width:32px;height:32px;padding:0;color:var(--muted)}
+#chat-collapse:hover{background:var(--hover);color:var(--fg)}
+/* O desenho é o do botão da lateral, espelhado. */
+#chat-collapse .icon{transform:scaleX(-1)}
+body:is(.mini-mode,.livro-cheio,.free-blank.chat-full,[data-first-run],[data-news]) #chat-collapse{display:none}
+@media (min-width:901px){
+ body.nav-rail #chat-strip{height:42px;padding-top:4px}
+ body.nav-rail #chat-collapse{top:7px}
+ body.nav-rail #sidebar{padding:0 6px 6px 5px}
+ body.nav-minimal #chat-collapse{top:20px;right:calc(16px + var(--right-w))}
+ body.nav-minimal:not(.custom-titlebar) #chat-strip{height:10px}
+ body.nav-minimal:not(.custom-titlebar,.chat-full,.mini-mode) #chat .chat-head{padding-right:52px}
+}
+@media (max-width:900px){#chat-strip{display:none}#sidebar{padding:0 10px 10px}}
+body:is(.chat-full,.mini-mode) #sidebar{padding:0}
+body:is(.chat-full,.mini-mode) #chat-strip{display:none}
+body:is(.chat-full,.mini-mode) #chat{border:0;border-radius:0;background:var(--bg);--side:var(--bg)}
+body.chat-full #chat .chat-head{padding-top:8px}
+body.chat-full:not(.free-blank) #chat .chat-head{padding-right:calc(52px + var(--right-w))}
+body.chat-full.free-blank #chat .chat-head{padding-right:calc(10px + var(--right-w))}
+
+/* ---------- cabeçalho ---------- */
+:where(#chat) .chat-head{height:46px;border:0;padding:0 8px 0 var(--space-5)}
 #chat .chat-head-actions{margin-right:0}
 #chat .chat-head .icon-btn{width:var(--ctl);height:var(--ctl);border-radius:var(--r-sm);color:var(--muted)}
 #chat .chat-head .icon-btn:hover{color:var(--fg)}
@@ -50,10 +78,10 @@
 /* ---------- caixa de mensagem ---------- */
 #composer{padding:0 14px;background:var(--side)}
 #composer>#composer-box,body:not(.chat-full) #composer>#composer-box{
- margin:0;padding:var(--space-2);border:1px solid var(--border-strong);border-radius:var(--r-xl);background:var(--raised);box-shadow:none;
+ margin:0;padding:var(--space-3);border:1px solid var(--border-strong);border-radius:var(--r-xl);background:var(--raised);box-shadow:none;
 }
 #composer>#composer-box:focus-within{border-color:var(--fg)}
-#composer-box .composer-field{height:auto;min-height:1lh;max-height:none;padding:var(--space-1) 10px 0}
+#composer-box .composer-field{height:auto;min-height:1lh;max-height:none;padding:var(--space-2) 10px 0}
 #composer-box .composer-field:not([style*=height]) .cm-scroller{max-height:8lh}
 #composer-box .composer-actions{gap:2px;padding:var(--space-1) 0 0}
 #composer-box .composer-actions :is(#attach,#calc-open,#chat-restore){width:36px;height:36px;padding:0;justify-content:center;border-radius:var(--r-round)}
@@ -85,7 +113,7 @@
 
 /* ---------- linha de baixo: Vai junto e modelo ---------- */
 /* As duas pontas ficam na coluna do texto da caixa. */
-#composer>#composer-foot{height:32px;margin:0;padding:0 14px 0 15px;gap:12px;justify-content:space-between;position:static}
+#composer>#composer-foot{height:36px;margin:0;padding:0 19px;gap:12px;justify-content:space-between;position:static}
 #composer-foot>#context-line{flex:0 1 auto;padding:0;color:var(--muted);font-size:var(--fs-sm)}
 #composer-foot>#context-line:hover,#composer-foot>#context-line[aria-expanded=true]{color:var(--fg)}
 #context-line .goes-line-lead::after{content:":"}
@@ -172,16 +200,15 @@ body.chat-collapsed #sidebar{
  position:fixed;z-index:9;left:calc(50% + var(--side-w) / 2);right:auto;top:auto;bottom:26px;transform:translateX(-50%);
  width:min(620px,calc(100vw - var(--side-w) - 44px));min-width:0;height:auto;padding:0;border:0;background:transparent;overflow:visible;
 }
-body.chat-collapsed #chat{display:block}
-body.chat-collapsed #chat>:not(#composer){display:none}
+body.chat-collapsed #chat{display:block;border:0;background:none}
+body.chat-collapsed :is(#chat-strip,#chat>:not(#composer)){display:none}
 body.chat-collapsed #composer{position:relative;padding:0;background:transparent}
 body.chat-collapsed :is(#composer-grip,#composer-foot){display:none}
 body.chat-collapsed #composer>#composer-box{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
 body.chat-collapsed #composer-box>:is(#attachments,#mention-chips,#piece-ask,.queue-strip){flex:1 0 100%}
-/* A fileira se abre na mesma linha do campo: Mostrar conversa vem antes dele. */
+/* A fileira se abre na mesma linha do campo. */
 body.chat-collapsed #composer-box .composer-actions{display:contents}
 body.chat-collapsed #composer-box .composer-actions>*{order:3}
-body.chat-collapsed #composer-box .composer-actions>#chat-restore{order:1}
 body.chat-collapsed #composer-box #composer-field.composer-field{order:2;flex:1;min-width:0;height:auto!important;max-height:120px;padding:0 var(--space-2)}
 body.chat-collapsed #composer-box .composer-actions #check{margin-left:2px}
 body.chat-collapsed .pdf-viewport{padding-bottom:120px}

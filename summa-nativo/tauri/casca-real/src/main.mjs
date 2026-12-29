@@ -7,7 +7,7 @@ import {icon} from '../icons.mjs';
 import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {settleTutor} from './side-motion.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
@@ -167,9 +167,9 @@ $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const
 syncDividers();
 let replying=false,chatCollapsed=false,lastChatToggle=0;
 function setChatCollapsed(value){
- chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
+ const moved=chatCollapsed!==!!value;chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
  document.body.classList.toggle('chat-collapsed',chatCollapsed);
- $('#chat-restore').hidden=!chatCollapsed;
+ if(moved)settleTutor(chatCollapsed);
  /* Recolher esconde o #chat: menu ou lista abertos ficariam órfãos (e o Esc os
     consumiria sem se ver). */
  if(chatCollapsed){closeTutorPops();closeConferirNote();closePhonePop();}

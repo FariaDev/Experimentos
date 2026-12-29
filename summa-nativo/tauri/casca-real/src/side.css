@@ -9,12 +9,12 @@ body>header{
 /* Só as matérias e as sessões rolam: busca e ferramentas ficam no alto, e o aviso
    de atualização e as Configurações, embaixo. O que segue além da borda se apaga
    nela (`side-scroll.mjs`); `--pin` é a altura das ferramentas fixas. */
-#side-scroll{--fade:28px;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 -10px;padding:0 10px;overflow:hidden auto;scrollbar-width:none;scroll-padding:calc(var(--pin,0px) + 32px) 0 32px}
+#side-scroll{--fade:28px;--row-gap:2px;flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--row-gap);margin:0 -10px;padding:0 10px;overflow:hidden auto;scrollbar-width:none;scroll-padding:calc(var(--pin,0px) + 32px) 0 32px}
 #side-scroll::-webkit-scrollbar{display:none}
 #side-scroll:is(.more-up,.more-down){mask-image:linear-gradient(to bottom,black var(--pin,0px),var(--up,black) var(--pin,0px),black calc(var(--pin,0px) + var(--fade)),black calc(100% - var(--fade)),var(--down,black))}
 #side-scroll.more-up{--up:transparent}
 #side-scroll.more-down{--down:transparent}
-.side-tools{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-direction:column;background:var(--nav)}
+.side-tools{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-direction:column;gap:var(--row-gap);background:var(--nav)}
 .header-nav{flex:none;height:52px;padding-top:2px;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1)}
 body>header .icon-btn{flex:none;width:32px;height:32px;padding:0;color:var(--muted)}
 body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
@@ -22,9 +22,11 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
  position:relative;flex:none;width:100%;min-height:38px;height:auto;justify-content:flex-start;gap:11px;padding:0 10px;
  border:0;border-radius:var(--r-sm);background:none;box-shadow:none;
  color:var(--fg);font-size:var(--fs-lg);font-weight:400;text-align:left;
+ transition:background var(--t-fast) var(--ease-out),color var(--t-fast) var(--ease-out);
 }
 .side-row:hover{background:var(--hover)}
-.side-row:is(.here,[aria-current=true]){background:var(--selected);font-weight:600}
+.side-row:is(.here,[aria-current=true]){font-weight:600}
+.side-row:not(.side-session)[aria-current=true],#side-help[aria-current=true]{background:var(--selected);color:var(--fg)}
 .side-row>.icon,.side-row .study-plan-icon .icon{flex:none;width:18px;height:18px;margin:0 2px;color:var(--muted)}
 /* Ícone, figura e letra ocupam a mesma coluna de 22px, com o mesmo centro. */
 .side-row>.subject-fig{width:24px;height:24px;margin:0 -1px}
@@ -41,15 +43,16 @@ body>header .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .side-title{margin:20px 0 6px 10px;font-size:var(--fs-sm);color:var(--muted)}
 .side-head{flex:none;display:flex;align-items:center;justify-content:space-between;margin:16px 0 2px}
 .side-head .side-title{margin:0 0 0 10px}
-#side-sessions{flex:none;display:flex;flex-direction:column}
+#side-sessions{flex:none;display:flex;flex-direction:column;gap:var(--row-gap)}
 .side-gap{flex:1;min-height:var(--space-5)}
 #update-notice::before{content:"";flex:none;width:8px;height:8px;margin:0 7px;border-radius:var(--r-round);background:var(--subject)}
 /* Foto do celular ligada: o ponto verde fica sobre o ícone, também só com ícones. */
 #phone-live .icon{overflow:visible}
 #phone-live.on::before{content:"";position:absolute;left:25px;top:8px;width:8px;height:8px;border-radius:var(--r-round);background:var(--success);box-shadow:0 0 0 2px var(--nav)}
 .phone-live-count{margin-left:auto;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
-.side-foot{flex:none;display:flex;align-items:center;gap:var(--space-1)}
-.side-foot .side-row{width:auto;flex:1;min-width:0}
+.side-foot{flex:none;display:flex;align-items:center;gap:0}
+.side-foot .side-row{width:auto;flex:1;min-width:0;padding-right:4px}
+body.custom-titlebar:not(.nav-rail)>header .side-foot .icon-btn{width:28px}
 
 /* ---------- Minimal ---------- */
 #side-edge{display:none}
@@ -72,6 +75,8 @@ body.nav-minimal.nav-peek>header{transform:none;opacity:1;visibility:visible;poi
 @media (prefers-reduced-motion:reduce){body.nav-minimal>header{transform:none}}
 :root:is([data-motion=reduce],[data-effects=light]) body.nav-minimal>header{transform:none}
 /* O botão de cima já fixa a lateral; só com o tutor em tela cheia ele não está à vista. */
+body.nav-minimal.nav-leaving>header{left:0;top:0;bottom:0;width:248px;padding-top:0;border:0;border-right:1px solid var(--border);border-radius:0;box-shadow:none;opacity:1;visibility:visible;transition:none}
+body.nav-minimal.nav-leaving>header .header-nav{display:flex!important;height:52px!important}
 body.nav-minimal>header .header-nav{height:42px}
 body.nav-minimal:not(.chat-full)>header{padding-top:10px}
 body.nav-minimal:not(.chat-full)>header .header-nav{display:none}
@@ -92,8 +97,6 @@ body.nav-minimal #stage{border:0;border-radius:0}
 body.nav-minimal #pdf-grid{--sheet-gap:1px}
 body.nav-minimal .pdf-divider{background:var(--border)}
 body.nav-minimal .pdf-divider::after{content:"";position:absolute;inset:0 -4px}
-body.nav-minimal #sidebar{padding-top:10px}
-body.nav-minimal #chat .chat-head{padding-top:6px}
 
 /* ---------- larguras ---------- */
 /* Muito baixa (zoom alto), as ferramentas rolam junto. */
@@ -119,7 +122,6 @@ body.nav-rail>header #review-count{position:absolute;top:3px;right:3px;font-size
  body.chat-collapsed #references{padding-right:10px}
  body.nav-rail.chat-collapsed #references{padding-right:6px}
  body.nav-rail #tabs{height:42px;padding:4px 4px 0 10px}
- body.nav-rail #chat .chat-head{height:42px;min-height:42px;padding-top:4px}
  body.nav-rail #messages{padding:10px 16px 16px}
 }
 
@@ -128,8 +130,6 @@ body.nav-rail>header #review-count{position:absolute;top:3px;right:3px;font-size
  body>main{grid-template:minmax(0,1.1fr) minmax(0,1fr)/minmax(0,1fr)}
  #references{padding:0 10px 6px}
  body.nav-minimal #references{margin:10px 10px 6px;padding:0}
- /* O tutor fica embaixo: a barra dele não acompanha a das abas. */
- body:not(.chat-full) #chat .chat-head{padding-top:0}
  body>main>#divider{display:none}
  body:is(.chat-full,.chat-collapsed)>main{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 }
@@ -140,18 +140,20 @@ body.nav-rail>header #review-count{position:absolute;top:3px;right:3px;font-size
    No Mac o conteúdo sobe até o topo e os três botões do sistema ficam sobre a
    lateral (ou antes da primeira aba, no Minimal). No Windows e no Linux os
    botões ficam no fim da barra e o tutor abre espaço para eles. */
-:root{--lights-w:0px}
+:root{--lights-w:0px;--right-w:0px}
 body.mac-lights{--lights-w:62px}
 /* Em tela cheia os três botões somem, e o espaço deles também. */
 body.mac-lights.tela-cheia:not(.mini-mode){--lights-w:0px}
 body.mac-lights.nav-minimal:not(.tela-cheia) #tabs-nav{padding-left:82px}
 body.mac-lights.nav-minimal.chat-full:not(.mini-mode) .chat-head{padding-left:calc(var(--lights-w) + var(--space-7) + var(--space-0))}
 body.mac-lights.mini-mode #mini-head{padding-left:calc(var(--lights-w) + var(--space-7) + var(--space-0))}
-body.custom-titlebar.mini-mode #mini-head,body.custom-titlebar .setup-bar,body.custom-titlebar .chat-head{padding-right:calc(var(--space-2) + var(--titlebar-reserve,138px))}
-/* 5px: o ☰ na coluna dos ícones de baixo. */
-#app-menu-button{display:none;flex:none;margin-left:5px;width:32px;height:32px;padding:0;border:0;background:none;box-shadow:none;color:var(--muted)}
+body.custom-titlebar.mini-mode #mini-head,body.custom-titlebar .setup-bar{padding-right:calc(var(--space-2) + var(--titlebar-reserve,138px))}
+/* Sem os botões do sistema à esquerda, a busca sobe para a linha do botão que recolhe. */
+body.custom-titlebar:not(.nav-rail,.nav-minimal)>header #palette-field{position:absolute;top:8px;left:10px;width:calc(100% - 60px)}
+body.custom-titlebar.nav-rail>header .header-nav{height:46px}
+#app-menu-button{display:none;flex:none;width:32px;height:32px;padding:0;border:0;background:none;box-shadow:none;color:var(--muted)}
 body.custom-titlebar #app-menu-button{display:inline-flex;align-items:center;justify-content:center}
-.header-nav:has(#app-menu-button){justify-content:space-between}
 #app-menu-button:hover{background:var(--hover);color:var(--fg)}
-body.custom-titlebar.chat-collapsed #tabs{padding-right:calc(6px + var(--titlebar-reserve,138px))}
-@media (max-width:900px){#app-menu-button{margin-left:0}body.custom-titlebar .chat-head{padding-right:0}body.custom-titlebar #tabs{padding-right:calc(6px + var(--titlebar-reserve,138px))}}
+body.custom-titlebar{--right-w:var(--titlebar-reserve,138px)}
+body.chat-collapsed #tabs{padding-right:calc(46px + var(--right-w))}
+@media (max-width:900px){body #tabs{padding-right:calc(46px + var(--right-w))}}

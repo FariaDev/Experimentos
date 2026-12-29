@@ -36,7 +36,7 @@ const strip = {order: [], focus: 0};
 /** @type {FreeFacts|null} */
 let free = null;
 /** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
-const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
+const host = {open: () => {}, canOpen: () => true, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
 let painted = '';
 /** As reaberturas em fila: ⌘⇧T repetido não embaralha as posições. */
 let reopening = Promise.resolve(false);
@@ -593,7 +593,23 @@ function menuItem(label, name, run) {
   return button;
 }
 
+/** As ferramentas que ainda não têm aba, no fim do menu. */
+function paintAddTools() {
+  const pop = $('#tabs-add-pop');
+  if (!pop) return;
+  let box = $('#tabs-add-tools');
+  if (!box) {
+    box = Object.assign(document.createElement('div'), {id: 'tabs-add-tools'});
+    pop.append(box);
+  }
+  const items = ['review', 'geogebra', '/livros', 'plan'].filter((id) => !strip.order.includes(id) && host.canOpen(id))
+    .map((id) => { const {name, icon: mark} = faceOf(id); return menuItem(name, mark, () => host.open(id)); });
+  box.hidden = !items.length;
+  box.replaceChildren(...(items.length ? [document.createElement('hr'), ...items] : []));
+}
+
 function paintAddMenu() {
+  paintAddTools();
   const box = $('#tabs-add-course');
   if (!box) return;
   box.hidden = S.workspace?.kind === 'free';

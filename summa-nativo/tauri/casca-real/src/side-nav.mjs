@@ -11,6 +11,7 @@ import {subjectFigure} from './subject.mjs';
 import {sessionNameOf} from './session-labels.mjs';
 import {createPeek} from './side-peek.mjs';
 import {initSideScroll, revealCurrent} from './side-scroll.mjs';
+import {beginSlide} from './side-motion.mjs';
 import {effortKeyTarget} from './effort-strip.mjs';
 
 /** Quantas sessões a lateral mostra; todas ficam no título da sessão. */
@@ -60,14 +61,12 @@ function paintMinimalBar() {
     return;
   }
   const courses = host.courses();
-  const current = courses.find((course) => course?.id === S.currentCourseId);
-  const show = iconButton(state.all ? platformKeyText(t('nav.show')) : t('nav.peek', {course: String(current?.name || '')}), '');
+  const show = iconButton(platformKeyText(t('nav.show')), '');
   show.id = 'side-show';
   /* Sem dica: a lateral que aparece embaixo já mostra o que ele faz. */
   show.removeAttribute('title');
   show.addEventListener('click', () => setLayout('side'));
-  if (state.all) show.innerHTML = icon('sidebar');
-  else show.append(courseMark(current));
+  show.innerHTML = icon('sidebar');
   mark.replaceChildren(show);
   if (!state.all) return;
   const nav = document.createElement('nav');
@@ -128,11 +127,12 @@ function wirePeek() {
   }, true);
 }
 
-/* O ≡ do Windows e do Linux: no topo da lateral ou antes da primeira aba. */
+/* O ≡ do Windows e do Linux fica no pé, com as Configurações e o Guia: o alto é da busca. */
 function placeAppMenu() {
-  const button = $('#app-menu-button');
-  const place = isMinimal() ? $('#tabs-nav') : $('header .header-nav');
-  if (button && place && button.parentElement !== place) place.prepend(button);
+  const button = $('#app-menu-button'), place = $('.side-foot');
+  if (!button || !place || button.parentElement === place) return;
+  button.classList.add('icon-btn');
+  place.append(button);
 }
 
 let rail = false;
@@ -160,10 +160,12 @@ function paint() {
 
 /** @param {Partial<import('./side-nav-state.mjs').NavState>} patch @returns {void} */
 function change(patch) {
+  const slide = beginSlide();
   state = writeNavState(patch);
   peek.dismiss();
   paint();
   window.dispatchEvent(new Event('resize'));
+  slide();
 }
 
 /** @param {'side'|'compact'|'minimal'} layout @returns {void} */

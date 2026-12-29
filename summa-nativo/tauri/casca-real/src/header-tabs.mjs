@@ -109,6 +109,22 @@ function leaveToolTab(){if(leaveTools())markCourseTab(S.currentCourseId||'');}
 /* Abas travadas (resposta, ligação, troca): o fato vem do `setTabsDisabled`
    do estado; antes do primeiro, o que o estado já diz. */
 function tabsLocked(){return typeof S.tabsLocked==='boolean'?S.tabsLocked:!!(S.busy||S.connecting||S.switching);}
+/* Na lateral, o fundo marca só o que está aberto na folha: a ferramenta, ou a
+   matéria quando os PDFs estão à vista. A matéria e a sessão de uma ferramenta
+   aberta ficam só com o nome mais forte. */
+function markSideOpen(){
+ const tool=activeTool();
+ for(const button of document.querySelectorAll('body>header .side-row,#side-help')){
+  if(button.classList.contains('side-session')||button.id==='palette-field'||button.id==='new-tab')continue;
+  const id=button.id==='settings-trigger'?'settings':button.id==='side-help'?'guide':button.closest('#study-plan-menu')?'plan':/** @type {HTMLElement} */ (button).dataset.id||'';
+  if(!id)continue;
+  const course=id===S.currentCourseId;
+  button.classList.toggle('here',course);
+  if(tool?id===tool:course)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+ }
+}
+window.addEventListener('desk-tab-marked',()=>markSideOpen());
+window.addEventListener('desk-stage-panel',()=>markSideOpen());
 /* A figura entra antes do nome da matéria; a cor da matéria aberta, na página. */
 function drawSubjects(root){
  for(const button of root.querySelectorAll('button[data-id]')){
@@ -143,9 +159,6 @@ function arrangeSide(box){
  for(const button of box.querySelectorAll('button')){
   button.classList.add('side-row');
   const course=tabsCourses.find(c=>c?.id===button.dataset.id);
-  const here=!!course&&course.id===S.currentCourseId;
-  button.classList.toggle('here',here);
-  if(here)button.setAttribute('aria-current','true');
   if(course&&!button.querySelector('span')){const name=document.createElement('span');name.textContent=button.textContent.trim();button.replaceChildren(...button.querySelectorAll('.subject-fig'),name);}
   if(course&&!button.querySelector('.icon,.subject-fig')){const mark=document.createElement('span');mark.className='subject-initial';mark.textContent=button.textContent.trim().slice(0,1).toUpperCase();button.prepend(mark);}
   if(!button.title)button.title=button.querySelector('span:not(.subject-initial)')?.textContent||'';
@@ -164,6 +177,7 @@ function renderTabsView(){
  iconize(box);
  drawSubjects(box);
  arrangeSide(box);
+ markSideOpen();
  if(focused){const again=box.querySelector(`button[data-id="${CSS.escape(focused)}"]`);if(again&&!again.disabled&&document.activeElement!==again)again.focus();}
  window.dispatchEvent(new Event('desk-courses-painted'));
 }
@@ -335,7 +349,7 @@ function initHeaderTabs({openSettings,newCourse,closeSettings,syncPaletteField,m
  window.addEventListener('desk-tabs-lock',()=>renderTabsView());
  initStudyPlanView(()=>selectTab('plan'));
  initSidechatTab(selectTab);
- connectTabs({open:selectTab,leaveTool:leaveToolTab,activeTool,closeSettings});
+ connectTabs({open:selectTab,canOpen:tabVisible,leaveTool:leaveToolTab,activeTool,closeSettings});
  initTitleBar({doc:document,desk:/** @type {any} */ (window).desk,label:()=>t('chrome.appMenu'),languageEvent:LANGUAGE_EVENT});
 }
 

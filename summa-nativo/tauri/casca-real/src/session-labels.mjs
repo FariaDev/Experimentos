@@ -2,7 +2,7 @@
 import {$,S,applyEngineData,updateContextSummary} from './state.mjs';
 import tutorHeaderCore from './generated/tutorheader.core.js';
 import {t,text as translate,formatDate} from './ui-text.mjs';
-import {displayFreeTitle} from './study/free-names.mjs';
+import {STORED_DEFAULT_FREE_TITLE,displayFreeTitle} from './study/free-names.mjs';
 import {sessionEngine} from './engine-facts.mjs';
 import {readableMath} from './readable-math.mjs';
 
@@ -39,6 +39,11 @@ function sessionWhen(session,prefix){
  const started=Number(session?.started||0);
  return started>0?formatDate(started,WHEN_FORMAT):prefix;
 }
+/* A primeira linha da pergunta, cortada numa palavra inteira. */
+function firstAsk(preview){
+ const line=String(preview||'').trim().split('\n')[0].replace(/\s+/g,' ').trim();
+ return line.length<=60?line:`${line.slice(0,60).replace(/\s+\S*$/,'')}…`;
+}
 export function sessionNameParts(session){
  const bare=sessionTitleOf(session);
  const found=DATE_PREFIX.exec(bare);
@@ -47,8 +52,12 @@ export function sessionNameParts(session){
     passa o preview pelo corte do núcleo antes de montar a nota). Aqui só se
     separam data e assunto; `displayUserText` não entra porque vale para todo
     texto do aluno e cortaria um "[Desk context]" no meio da fala. */
- const subject=bare.replace(DATE_PREFIX,'').trim().replace(/\s+/g,' ').trim();
+ const stored=bare.replace(DATE_PREFIX,'').trim().replace(/\s+/g,' ').trim();
+ /* A sessão Livre nasce com um título igual para todas: enquanto o aluno não dá
+    um nome, vale o assunto da primeira pergunta. */
+ const subject=stored===STORED_DEFAULT_FREE_TITLE?firstAsk(session?.preview):stored;
  /* Sem data e sem assunto o título já é "Sessão"; ele próprio vira o assunto. */
+ if(!subject&&stored)return {name:displayFreeTitle(stored),subject:false,when};
  const shown=subject===STORED_CONFERIR_LABEL?t('conferir.sessionLabel'):readableMath(subject);
  const text=translate(tutorHeaderCore.sessionName(shown||(when?'':t('session.untitled')),when));
  return {name:text,subject:!!subject,when};
@@ -78,10 +87,24 @@ export async function refreshSessionName(){
  if(!nameless()||typeof window.desk?.conversations!=='function')return;
  const rows=await window.desk.conversations().catch(()=>null);
  const row=Array.isArray(rows)?rows.find(r=>(r.id||r.path)===path):null;
- const label=String(row?.title||row?.label||''),session=course===S.currentCourseId&&nameless();
- if(!session||!label||!sessionNameParts({label}).subject)return;
- session.label=label;session.preview=String(row.preview||'');
+ const label=String(row?.title||row?.label||''),preview=String(row?.preview||''),session=course===S.currentCourseId&&nameless();
+ if(!session||!label||!sessionNameParts({label,preview}).subject)return;
+ session.label=label;session.preview=preview;
  paintSessionTitle();
+}
+/* A lista da Livre chega sem a pergunta de cada sessão: sem ela, todas teriam o
+   mesmo nome. */
+async function nameFreeSessions(){
+ const course=S.currentCourseId,bare=()=>S.sessions.filter(s=>s.label===STORED_DEFAULT_FREE_TITLE&&!s.preview);
+ if(!bare().length||typeof window.desk?.conversations!=='function')return;
+ const rows=await window.desk.conversations().catch(()=>null);
+ if(!Array.isArray(rows)||course!==S.currentCourseId)return;
+ let named=false;
+ for(const session of bare()){
+  const preview=String(rows.find(r=>(r.id||r.path)===session.path)?.preview||'');
+  if(preview){session.preview=preview;named=true;}
+ }
+ if(named)paintSessionTitle();
 }
 export function fillSessions(data){
  /* Metadados do motor (engine/capabilities) entram ANTES do
@@ -94,4 +117,5 @@ export function fillSessions(data){
  S.currentSession=data.session||S.currentSession;
  if(previousSession!==S.currentSession)window.dispatchEvent(new Event('desk-conversation-changed'));
  paintSessionTitle();
+ void nameFreeSessions();
 }

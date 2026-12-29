@@ -10960,6 +10960,7 @@ function alturaBarraTitulo() {
     {seletor: '.livros-cheia .livros-leitor-cab', visivel: document.body.classList.contains('livro-cheio')},
     {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
     {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
+    {seletor: '#chat-strip', visivel: !document.body.classList.contains('chat-full')},
     {seletor: '.chat-head', visivel: !document.body.classList.contains('chat-collapsed') && (document.body.classList.contains('chat-full') || window.innerWidth > 900)},
     {seletor: '#tabs', visivel: true},
   ];

@@ -85,7 +85,7 @@ export function activity(text){
  const box=$('#activity');if(!box)return;
  const shown=translate(String(text||''));
  /* "Pensando…" já está no fim da conversa: aqui ela fica só para o leitor de tela. */
- box.toggleAttribute?.('data-quiet',shown===t('tutor.thinking')&&!!document.querySelector('.turn-wait'));
+ box.toggleAttribute?.('data-quiet',shown===t('tutor.thinking')&&!!$('#messages')?.querySelector('.turn-wait'));
  applyView(box,toastCore.activityView(shown));
 }
 /* Passo ao vivo no lugar da linha simples: ponto pulsante + rótulo curto. */

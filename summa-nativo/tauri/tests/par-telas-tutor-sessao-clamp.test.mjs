@@ -60,7 +60,7 @@ async function carregarSessionLabelsReal() {
      export const formatDate = (value, opts) => new Intl.DateTimeFormat('pt-BR', opts).format(new Date(value));`,
   );
   const stubVazio = 'data:text/javascript,' + encodeURIComponent(
-    'export const displayFreeTitle = (s) => s; export const sessionEngine = (e) => e;',
+    'export const STORED_DEFAULT_FREE_TITLE = \'Sessão livre\'; export const displayFreeTitle = (s) => s; export const sessionEngine = (e) => e;',
   );
   const reescrita = fonte
     .replace("'./state.mjs'", JSON.stringify(stubState))

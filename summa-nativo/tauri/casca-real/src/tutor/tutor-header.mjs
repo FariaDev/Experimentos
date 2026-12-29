@@ -418,7 +418,7 @@ function wire(){
 
 export function initTutorHeader(hostApi){
  host=hostApi;
- labelBtn($('#chat-collapse'),'panelRightClose');
+ labelBtn($('#chat-collapse'),'sidebar');
  labelBtn($('#new-session'),'plus');
  labelBtn($('#chat-more'),'more');
  /* A seta do título é do host (asset do ícone), fora do texto. */

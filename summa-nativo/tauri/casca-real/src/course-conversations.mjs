@@ -209,6 +209,8 @@ async function renderConversations(){
  }
 }
 
-window.addEventListener('desk-idle',()=>void refreshSessionName());
+/* A conversa vai ao disco um instante depois da resposta: a segunda olhada pega o
+   nome que a primeira não achou, e não faz nada quando ele já veio. */
+window.addEventListener('desk-idle',()=>void refreshSessionName().then(()=>setTimeout(()=>void refreshSessionName(),1200)));
 
 export {newSession,sessionSwitchBlocked,continueSession,openConversation,renderConversations};

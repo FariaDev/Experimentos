@@ -123,7 +123,7 @@ export function montarTutorLivro(coluna,id,titulo,signal){
  /* A escolha mora no rodapé do campo, na linha do antigo selo do motor: sem
     rótulo visível, o nome do modelo e o nível já dizem o que são (#521), no
     mesmo chip do composer (#548). */
- head.append(no('h2','',titulo),recolher);linha.append(chip,remover);rodape.append(expandir,parar,enviar);
+ recolher.classList.add('livros-tutor-recolher');head.append(no('h2','',titulo),recolher);linha.append(chip,remover);rodape.append(expandir,parar,enviar);
  /* A caixa inteira parece o campo: clicar no vazio dela também escreve. */
  caixa.addEventListener('click',e=>{if(e.target===caixa||e.target===rodape)campo.focus();},{signal});
  caixa.append(linha,campo,rodape);pe.append(junto,escolha.box,motor);
