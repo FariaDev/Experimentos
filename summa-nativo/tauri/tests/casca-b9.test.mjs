@@ -75,7 +75,7 @@ test('openDroppedPDF com caminho nativo valida no Rust e devolve name/path', asy
 test('openDroppedPDF sem caminho nativo recusa com o texto fiel', async () => {
   await assert.rejects(
     desk.openDroppedPDF({name: 'arrastado-no-dom.pdf'}, 0),
-    /Solte um arquivo PDF local neste leitor\./,
+    /err\.drop\.notPdf/,
   );
 });
 

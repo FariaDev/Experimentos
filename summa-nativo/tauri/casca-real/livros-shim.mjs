@@ -890,18 +890,20 @@ function criarMetodosLivros(deps) {
     const retorno = await concluirQuizOuProva({
       id, indice: prova.indice, card: item.card, pedidoFim: item.pedido.fim, opcao,
     });
-    prova.respondidas.add(indiceDaPergunta);
-    if (retorno.correct) prova.certas++;
+    /* Só vale como respondida depois de gravar: se a nota falha, a última resposta pode ser dada de novo. */
+    const certas = prova.certas + (retorno.correct ? 1 : 0);
     const total = prova.cartas.length;
-    const fim = prova.respondidas.size === total;
+    const fim = prova.respondidas.size + 1 === total;
     if (fim) {
       await enfileirarNoLivro(id, async () => {
         const atual = (await lerJsonLivro(id, 'provas-capitulos.json', {})) || {};
-        await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas: prova.certas, total}});
+        await gravarJsonLivro(id, 'provas-capitulos.json', {...atual, [capitulo]: {certas, total}});
       });
       provasAbertas.delete(key);
     }
-    return {...retorno, final: fim ? {certas: prova.certas, total} : null};
+    prova.respondidas.add(indiceDaPergunta);
+    prova.certas = certas;
+    return {...retorno, final: fim ? {certas, total} : null};
   }
 
   /* ---- tutor do livro: a conversa mora em `livro-conversa.mjs` ---- */

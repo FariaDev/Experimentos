@@ -12,6 +12,8 @@
 #chat{background:var(--surface);border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
 #chat :is(.chat-top,.chat-head){border-radius:var(--r-md) var(--r-md) 0 0;background:none}
 #chat>#composer{border-radius:0 0 var(--r-md) var(--r-md)}
+/* Em janela baixa a coluna rola por baixo do cabeçalho: ele precisa de fundo. */
+@media (max-height:700px){#chat :is(.chat-top,.chat-head){background:var(--side)}}
 #chat-collapse{position:fixed;z-index:7;top:11px;right:calc(10px + var(--right-w));width:32px;height:32px;padding:0;color:var(--muted)}
 #chat-collapse:hover{background:var(--hover);color:var(--fg)}
 /* O desenho é o do botão da lateral, espelhado. */
@@ -70,6 +72,7 @@ body.chat-full.free-blank #chat .chat-head{padding-right:calc(10px + var(--right
 #chat .tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]){
  margin:14px 22px 20px;padding:16px 18px;gap:14px;border-radius:var(--r-card);background:var(--raised);text-align:left;
 }
+body.chat-full #chat>.tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]){width:calc(100% - 44px);max-width:var(--reading-column);margin-inline:auto}
 /* Conversa vazia: o cartão fica no alto e a caixa, no pé da coluna. */
 #chat:has(>#messages:empty)>.tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]){margin-bottom:auto}
 #chat:has(>.tutor-state:is([data-state=off],[data-state=error],[data-state=resume]):not([hidden]))>#messages:empty{flex:0;min-height:0;padding:0}

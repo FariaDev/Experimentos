@@ -44,7 +44,21 @@ function firstAsk(preview){
  const line=String(preview||'').trim().split('\n')[0].replace(/\s+/g,' ').trim();
  return line.length<=60?line:`${line.slice(0,60).replace(/\s+\S*$/,'')}…`;
 }
+/* O nome que o aluno deu na janela Sessões vale em todo lugar. O host o guarda pelo
+   arquivo da conversa; aqui o caminho vira a mesma chave. */
+/** @type {Record<string,string>} */
+let givenNames={};
+const nameKey=path=>String(path||'').replace(/^.*[\\/]conversations[\\/]([^\\/]+\.json)$/,'conversations/$1');
+export async function refreshGivenNames(){
+ if(typeof window.desk?.sessionNames!=='function')return;
+ const names=await window.desk.sessionNames().catch(()=>null);
+ if(!names||typeof names!=='object'||JSON.stringify(names)===JSON.stringify(givenNames))return;
+ givenNames=names;
+ paintSessionTitle();
+}
 export function sessionNameParts(session){
+ const given=session?.path&&givenNames[nameKey(session.path)];
+ if(given)return {name:readableMath(displayFreeTitle(given)),subject:true,when:''};
  const bare=sessionTitleOf(session);
  const found=DATE_PREFIX.exec(bare);
  const when=found?sessionWhen(session,found[1]):'';
@@ -114,5 +128,6 @@ export function fillSessions(data){
  S.currentSession=data.session||S.currentSession;
  if(previousSession!==S.currentSession)window.dispatchEvent(new Event('desk-conversation-changed'));
  paintSessionTitle();
+ void refreshGivenNames();
  void nameFreeSessions();
 }

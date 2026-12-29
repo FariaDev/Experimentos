@@ -1397,8 +1397,8 @@ export function criarMetodosTutor(deps) {
          agora já encontra o envio em curso. */
       return contandoEnvio(async (envio) => {
       const incerta = typeof deps.estaEntregaIncerta === 'function' ? await deps.estaEntregaIncerta() === true : false;
-      if (incerta && donaDoCartao !== undefined) return {sent: false, retryable: false, uncertain: true, error: mensagemTutor('tutor.uncertainDelivery')};
-      if (incerta) return {sent: false, retryable: false, uncertain: true, error: 'O envio anterior ficou incerto. Abra outra sessão para continuar sem repetir a mensagem.'};
+      if (incerta && donaDoCartao !== undefined) return {sent: false, retryable: false, uncertain: true, notSent: true, error: mensagemTutor('tutor.uncertainDelivery')};
+      if (incerta) return {sent: false, retryable: false, uncertain: true, notSent: true, error: mensagemTutor('err.send.uncertainBefore')};
       if (typeof payload?.attemptId === 'string' && paradosAntes.delete(payload.attemptId)) return envioParado();
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const turnoAberto = tradutorTutor.ocupado();
@@ -1784,11 +1784,11 @@ export function criarMetodosTutor(deps) {
       }
       const lista = await sessoes.listaDoCurso(curso);
       const encontrada = lista.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
-      if (!encontrada) throw Error(`Conversa não encontrada: ${alvoInformado}`);
+      if (!encontrada) throw Error(mensagemTutor('err.session.notFound'));
       const caminho = String(encontrada.path);
-      if (!(await sessoes.existeNoDisco(caminho))) throw Error('Arquivo da sessão não existe mais.');
+      if (!(await sessoes.existeNoDisco(caminho))) throw Error(mensagemTutor('err.session.fileGone'));
       let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
-      if (!registro) throw Error(`Descritor de sessão inválido: ${nomeDoCaminhoConversa(caminho)}`);
+      if (!registro) throw Error(mensagemTutor('err.opencode.badSession'));
       /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
       invalidarConnect('abrir conversa da matéria');

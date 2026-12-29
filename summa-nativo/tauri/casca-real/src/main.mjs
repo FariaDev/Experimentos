@@ -225,6 +225,7 @@ window.addEventListener('keydown',e=>{
   const action=escapeDecisions.get(e)??decideEscape(collectEscapeFacts(document,S));
   if(action==='modal')return;
   if(action==='palette'){e.preventDefault();closePalette();return;}
+  if(action==='menu'){e.preventDefault();document.querySelectorAll('.row-menu:popover-open').forEach(menu=>/** @type {HTMLElement} */ (menu).hidePopover());return;}
   if(action==='popover'){
    e.preventDefault();
    $('#update-panel:popover-open')?.hidePopover();

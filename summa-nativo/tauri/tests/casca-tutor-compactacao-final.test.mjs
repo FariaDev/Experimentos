@@ -146,11 +146,11 @@ test('compact: timeout de 240000 ms conta desde o begin antes do POST e resolve 
   assert.equal(aviso.message, MSG_COMPACTADA);
 });
 
-test('compact: mensagens de perda, recusa, incerteza, ocupada e falha traduzem em pt-BR e en com action literal', async (t) => {
-  assert.equal(texto('pt-BR', RECUSADA), 'Não deu para opencode.action.compact agora; nada foi escrito e dá para tentar de novo.');
-  assert.equal(texto('en', RECUSADA), 'Could not opencode.action.compact right now; nothing was written and you can try again.');
-  assert.equal(texto('pt-BR', INCONFIRMADA), 'Não deu para confirmar opencode.action.compact agora. Pode ter entrado; nada será reenviado sozinho.');
-  assert.equal(texto('en', INCONFIRMADA), 'Could not confirm opencode.action.compact right now. It may have gone through; nothing will be resent automatically.');
+test('compact: mensagens de perda, recusa, incerteza, ocupada e falha traduzem em pt-BR e en, com a ação por extenso', async (t) => {
+  assert.equal(texto('pt-BR', RECUSADA), 'O tutor recusou a compactação. Nada foi enviado; tente de novo.');
+  assert.equal(texto('en', RECUSADA), 'The tutor refused the compaction. Nothing was sent; try again.');
+  assert.equal(texto('pt-BR', INCONFIRMADA), 'Não deu para confirmar a compactação. Pode ter chegado ao tutor; nada será reenviado sozinho.');
+  assert.equal(texto('en', INCONFIRMADA), 'Could not confirm the compaction. It may have reached the tutor; nothing will be resent automatically.');
   assert.equal(texto('pt-BR', PERDIDA), 'A conexão com o OpenCode caiu durante a compactação.');
   assert.equal(texto('en', PERDIDA), 'The connection to OpenCode dropped during compaction.');
   assert.equal(texto('pt-BR', MSG_COMPACTACAO_OCUPADA), 'O OpenCode já está compactando esta sessão.');

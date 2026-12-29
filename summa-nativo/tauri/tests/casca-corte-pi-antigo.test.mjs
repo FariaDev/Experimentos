@@ -310,7 +310,7 @@ test('shim: boot não retoma .jsonl Pi antigo, lista sem engine pi, abrir legado
   const antesOpen = chamadas.length;
   await assert.rejects(() => desk.openSession(`legado:${PI_REL}`), /Conversa legada inválida/,
     'token legado de .jsonl pi antigo é recusado');
-  await assert.rejects(() => desk.openSession(PI_ABS), /Conversa não encontrada/,
+  await assert.rejects(() => desk.openSession(PI_ABS), /err\.session\.notFound/,
     'abrir caminho .jsonl pi antigo recusa');
   assert.equal(chamadas.slice(antesOpen).some(({comando, args}) => (comando === 'casca_legado_ler' || comando === 'casca_conversa_ler')
     && String(args?.relativo || args?.nome || '').includes('pi-1700000000000.jsonl')), false,

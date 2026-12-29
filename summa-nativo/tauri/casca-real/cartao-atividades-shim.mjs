@@ -19,6 +19,7 @@ import {HOST_CSS, RUNTIME_SCRIPT} from './activity-page-script.mjs';
 import {LOCKDOWN_SCRIPT} from './activity-lockdown-script.mjs';
 import {normalizarPeca, idAtividadeSeguro, revisarEstadoPeca} from './peca-shim.mjs';
 import {descreverRecebido} from './figura-shim.mjs';
+import {mensagemTutor} from './tutor-fake.mjs';
 
 /** SHA-256 hex (a chave da sessão do cartão e o hash do documento). */
 const sha256HexTexto = (texto) => {
@@ -1798,15 +1799,15 @@ function criarMetodosCartaoAtividades(deps) {
     const inicio = noteCore.startSave(card.state);
     if (inicio.$ !== 'SaveStart.Write') {
       if (inicio.$ === 'SaveStart.Already') return cartaoPublico(card);
-      throw new Error('Esta nota foi descartada; ela não pode mais ser guardada.');
+      throw new Error(mensagemTutor('err.note.dismissed'));
     }
-    if (guardandoNotas.has(card.id)) throw new Error('Esta nota já está sendo guardada; aguarde.');
-    if (typeof deps.gravarNotaCurso !== 'function') throw new Error('Não foi possível guardar a nota.');
+    if (guardandoNotas.has(card.id)) throw new Error(mensagemTutor('err.note.saving'));
+    if (typeof deps.gravarNotaCurso !== 'function') throw new Error(mensagemTutor('err.note.write'));
     guardandoNotas.add(card.id);
     try {
-      if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
+      if (sessaoCartaoOuErro() !== sessao) throw new Error(mensagemTutor('err.note.sessionChanged'));
       const salvo = await deps.gravarNotaCurso(card.title, card.content);
-      if (sessaoCartaoOuErro() !== sessao) throw new Error('A sessão mudou; salve a nota na sessão atual.');
+      if (sessaoCartaoOuErro() !== sessao) throw new Error(mensagemTutor('err.note.sessionChanged'));
       const publico = cartaoPublico(await mudarCartao(sessao, card.id, (atual) => {
         atual.state = noteCore.confirmSave(atual.state);
         atual.saved = {title: String(salvo.title || atual.title), rel: String(salvo.rel || ''), path: String(salvo.path || '')};
@@ -1835,7 +1836,7 @@ function criarMetodosCartaoAtividades(deps) {
     emitirCartao({type: 'sending', conversationId: sessao, card: cartaoPublico(card)});
     let resultado;
     try {
-      if (typeof deps.enviarTextoTutor !== 'function') throw new Error('Não foi possível enviar o resultado ao tutor.');
+      if (typeof deps.enviarTextoTutor !== 'function') throw new Error(mensagemTutor('quiz.sendFailed'));
       resultado = await deps.enviarTextoTutor(ajudantes.resultText(card), sessao);
     } catch (error) {
       const incerto = error?.uncertain === true;

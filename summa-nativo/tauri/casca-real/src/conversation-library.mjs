@@ -4,6 +4,7 @@ import view from './generated/chatlibraryview.core.js';
 import {icon} from '../icons.mjs';
 import {build} from './view-host.mjs';
 import {S,toast} from './state.mjs';
+import {refreshGivenNames} from './session-labels.mjs';
 import {t,text as translated,formatDate,currentLanguage,LANGUAGE_EVENT} from './ui-text.mjs';
 import {displayFreeTitle} from './study/free-names.mjs';
 
@@ -63,7 +64,11 @@ export function initConversationLibrary({resume}){
   const head=node('div','','study-head');head.append(title,status,close);
   dialog.append(head,filters,list,editor);document.body.append(dialog);
   for(const input of [query,courses,topics,favorites])input.addEventListener(input===query?'input':'change',draw);
-  dialog.addEventListener('close',()=>{editor.hidden=true;});
+  dialog.addEventListener('close',()=>{
+   editor.hidden=true;
+   /* O menu que abriu Sessões já fechou: sem isto o foco cairia no nada. */
+   setTimeout(()=>{if(document.activeElement===document.body)document.querySelector('#session-title')?.focus({preventScroll:true});});
+  });
  }
  function draw(){
   const course=dialog.querySelector('#chat-library-course').value,topic=dialog.querySelector('#chat-library-topic').value;
@@ -99,7 +104,7 @@ export function initConversationLibrary({resume}){
   const topicLabel=node('label',t('chatlib.ui.topicLabel'));topicLabel.htmlFor=topic.id;
   const actions=node('div','','study-row');const save=node('button',t('common.save'));save.type='button';save.className='primary';
   const cancel=node('button',t('common.cancel'));cancel.type='button';cancel.onclick=()=>{editor.hidden=true;};
-  save.onclick=async()=>{save.disabled=true;try{await window.desk.libraryChatUpdate({id:row.id,patch:{title:title.value,topic:topic.value}});editor.hidden=true;await refresh();toast(t('chatlib.ui.saved'));}catch(error){toast(error.message);}finally{save.disabled=false;}};
+  save.onclick=async()=>{save.disabled=true;try{await window.desk.libraryChatUpdate({id:row.id,patch:{title:title.value,topic:topic.value}});void refreshGivenNames();editor.hidden=true;await refresh();toast(t('chatlib.ui.saved'));}catch(error){toast(error.message);}finally{save.disabled=false;}};
   actions.append(cancel,save);editor.append(titleLabel,title,topicLabel,topic,actions);title.focus();editor.scrollIntoView({block:'nearest'});
  }
  async function refresh(){

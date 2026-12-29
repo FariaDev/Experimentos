@@ -107,7 +107,7 @@ function place(){
  /* Com o próprio menu ou popover aberto, o balão repetiria o título do que
     acabou de abrir por cima dele (o Plano mostrava "Plano de estudo" sobre o
     cabeçalho "Plano de estudo"). */
- const expanded=target.getAttribute('aria-expanded')==='true';
+ const expanded=target.getAttribute('aria-expanded')==='true'&&target.id!=='chat-collapse'; // recolher não abre menu
  const text=target.getAttribute('data-tip')||'';
  if(!text||off||expanded||(!rect.width&&!rect.height)||repeatsName(target,text)){
   paint(box,false,text,rect.top<FLIP);
@@ -115,6 +115,8 @@ function place(){
  }
  const below=rect.top<FLIP;
  paint(box,true,text,below);
+ /* Encostado à direita pela dica anterior, o balão quebraria em duas linhas antes da medida. */
+ box.style.left='0';
  const width=box.offsetWidth;
  /* Na lateral, por cima taparia a linha de cima da lista: abre para o lado. */
  if(target.closest('body>header')&&rect.right+GAP+width<=window.innerWidth-EDGE){

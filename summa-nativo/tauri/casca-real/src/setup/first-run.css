@@ -98,7 +98,7 @@ body[data-first-run] #toast{z-index:60}
 
 @media (max-height:760px){.setup-card{padding-top:4vh}}
 /* Em janela baixa o passo rola, e os botões ficam presos ao pé dele. */
-@media (max-height:620px){
+@media (max-height:700px){
  .setup-card{padding-bottom:0}
  .setup-card>.setup-actions{position:sticky;bottom:0;margin-top:14px;padding:10px 0;background:var(--bg)}
 }

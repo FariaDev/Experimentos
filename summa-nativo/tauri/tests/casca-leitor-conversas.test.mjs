@@ -314,7 +314,7 @@ test('abrir Pi legado pelo seletor: token .jsonl Pi antigo é recusado (cortado 
 
 test('enviar numa conversa legada aberta é recusado como somente leitura (não vai ao tutor do porte)', async () => {
   await desk.openSession(`legado:${arquivoClaude}`);
-  await assert.rejects(desk.prompt({text: 'continua?'}), /somente leitura/i);
+  await assert.rejects(desk.prompt({text: 'continua?'}), /legacyReadOnly/);
 });
 
 test('sidechat histórico: abre o lateral da conversa legada sem o envelope; corrompido recusa', async () => {

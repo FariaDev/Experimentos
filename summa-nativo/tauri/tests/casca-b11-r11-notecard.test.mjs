@@ -125,7 +125,7 @@ test('R11 fábrica: descartada não guarda; erro de escrita mantém pendente', a
   await cartao.metodos.cardDismiss({id});
   await assert.rejects(
     cartao.metodos.noteCardSave({id}),
-    /Esta nota foi descartada; ela não pode mais ser guardada\./,
+    /err\.note\.dismissed/,
   );
   assert.equal(mundo.notas.size, 0);
 
@@ -149,7 +149,7 @@ test('R11 fábrica: sem curso/funil de escrita recusa com o texto fiel e não ma
   const {id} = await semFunil.mostrarCartaoNota({titulo: 'Sem funil', conteudo: '# texto'});
   await assert.rejects(
     semFunil.metodos.noteCardSave({id}),
-    /Não foi possível guardar a nota\./,
+    /err\.note\.write/,
   );
   const lista = await semFunil.metodos.cardList();
   assert.equal(lista[0].status, 'pending');
@@ -253,7 +253,7 @@ test('R11 desk: erros fiéis pelo clique — título ruim, sem curso, descartada
   semearCartaoNotaBoot({id: idZe(3), titulo: 'a/b inválido', conteudo: '# texto'});
   await assert.rejects(
     desk.noteCardSave({id: idZe(3)}),
-    /Título de nota inválido: use um título sem `\.\.`, sem barra e de até 120 caracteres\./,
+    /err\.note\.badTitle.*120/,
   );
   assert.equal((await relerCartaoBoot(idZe(3))).status, 'pending');
   assert.equal(notasBoot.size, 0);
@@ -262,7 +262,7 @@ test('R11 desk: erros fiéis pelo clique — título ruim, sem curso, descartada
   semCursoBoot = true;
   await assert.rejects(
     desk.noteCardSave({id: idZe(4)}),
-    /A pasta da matéria não está disponível para guardar a nota\./,
+    /err\.note\.badRoot/,
   );
   assert.equal((await relerCartaoBoot(idZe(4))).status, 'pending');
   assert.equal(notasBoot.size, 0);
@@ -270,7 +270,7 @@ test('R11 desk: erros fiéis pelo clique — título ruim, sem curso, descartada
   semearCartaoNotaBoot({id: idZe(5), titulo: 'Descartada', conteudo: '# texto', estado: 'NoteStatus.Dismissed'});
   await assert.rejects(
     desk.noteCardSave({id: idZe(5)}),
-    /Esta nota foi descartada; ela não pode mais ser guardada\./,
+    /err\.note\.dismissed/,
   );
 
   await assert.rejects(desk.noteCardSave({id: 'abc'}), /card-<uuid>/);

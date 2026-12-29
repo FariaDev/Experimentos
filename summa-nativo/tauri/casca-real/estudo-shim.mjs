@@ -113,7 +113,8 @@ function criarUndoStore(undoview) {
       if (!entrada) return {ok: false, reason: 'unknown'};
       entradas.delete(tx);
       if (entrada.scopeKey !== scopeKey) return {ok: false, reason: 'scope'};
-      return {ok: true, payload: entrada.payload};
+      /* `devolver`: a gravação falhou, então o Desfazer continua valendo. */
+      return {ok: true, payload: entrada.payload, devolver: () => { entradas.set(tx, entrada); }};
     },
     apagarChave(scopeKey) {
       for (const [token, entrada] of entradas) {
@@ -490,7 +491,7 @@ function criarMetodosEstudo(deps) {
     if (atual.some((one) => one.id === item.id)) return {ok: false, reason: 'duplicate', items: atual, scope: key};
     const pos = Math.max(0, Math.min(Number(index) || 0, atual.length));
     const proxima = [...atual.slice(0, pos), item, ...atual.slice(pos)].slice(0, anot.maxItems);
-    await persistirNotas(key, proxima, store, corrupt);
+    try { await persistirNotas(key, proxima, store, corrupt); } catch (erro) { decisao.devolver(); throw erro; }
     return {ok: true, items: proxima, scope: key};
   }
 
@@ -636,7 +637,7 @@ function criarMetodosEstudo(deps) {
     if (!item) return {ok: false, reason: 'unknown'};
     const scopeKey = String(token);
     void scopeKey;
-    await reviewSaveOp({courseId: cursoId, mode: 'add', item});
+    try { await reviewSaveOp({courseId: cursoId, mode: 'add', item}); } catch (erro) { decisao.devolver(); throw erro; }
     return {ok: true, items: await payloadReview()};
   }
 

@@ -1,4 +1,5 @@
 // @ts-check
+import {diskErrorText} from './disk-error.mjs';
 import {$,S,announceLink} from './state.mjs';
 import {build} from './view-host.mjs';
 import {applyAttrs,applyView} from './live-view.mjs';
@@ -24,7 +25,7 @@ export function toast(text){
  if(!text||text==='stopped')return;
  const box=$('#toast');if(!box)return;
  const asList=toastQueue.reduceRight((tail,it)=>({$:'Con',head:toastItemFact(it),tail}),{$:'Nil'});
- const next=toastCore.toastPush(asList,translate(String(text)));
+ const next=toastCore.toastPush(asList,translate(diskErrorText(text)));
  for(const old of toastQueue.splice(0)){clearTimeout(old.timer);old.el.remove();}
  const item={text:next.head.text,closing:next.head.closing};
  toastQueue.push(item);

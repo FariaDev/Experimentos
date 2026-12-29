@@ -145,6 +145,28 @@ test('a prova do capítulo pede uma pergunta por seção e uma que liga as seç�
   assert.ok(!m.contextos().some((c) => c.text.includes(GABARITO)));
 });
 
+test('a última resposta da prova do capítulo pode ser dada de novo se a nota não gravou', async () => {
+  const loja = new Map([[`${LIVRO}/indice.json`, b64(indice())]]);
+  let cheio = true;
+  const livros = criarMetodosLivros({
+    invoke: async (c, a) => {
+      const nome = `${a?.id}/${a?.nome}`;
+      if (/_ler$/.test(c)) return loja.get(nome) ?? null;
+      if (cheio && a?.nome === 'provas-capitulos.json') throw Error('No space left on device (os error 28)');
+      if (/_gravar$/.test(c)) loja.set(nome, a.base64);
+      return null;
+    }, nucleos, ajudantes,
+    coletarTutor: async () => JSON.stringify({question: 'Quanto é 2+2?', options: [{label: '3'}, {label: '4'}], correctAnswer: '4'}),
+  });
+  const {perguntas} = await livros.metodos.livrosProvaAbrir(LIVRO, 1), ultima = perguntas.length - 1;
+  const certa = (i) => perguntas[i].options.indexOf('4') + 1;
+  for (let i = 0; i < ultima; i++) await livros.metodos.livrosProvaConcluir(LIVRO, 1, i, certa(i));
+  await assert.rejects(livros.metodos.livrosProvaConcluir(LIVRO, 1, ultima, certa(ultima)));
+  cheio = false;
+  const fim = await livros.metodos.livrosProvaConcluir(LIVRO, 1, ultima, certa(ultima));
+  assert.deepEqual(fim.final, {certas: perguntas.length, total: perguntas.length});
+});
+
 test('sem o canal de instruções, elas vão no começo da mensagem', async (t) => {
   const m = await mundo(t, {instructionsStatus: 404});
   await m.livros.metodos.livrosExercicio(LIVRO, '2:4', 'conferir', 'Uma tabela').catch(() => null);

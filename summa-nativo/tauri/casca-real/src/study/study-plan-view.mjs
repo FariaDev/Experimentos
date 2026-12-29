@@ -88,6 +88,8 @@ function paintTrigger() {
   const label = trigger?.querySelector('.study-plan-now');
   const nowText = now ? t('plan.now', {text: now.text}) : '';
   if (label) label.textContent = nowText ? ` ${nowText}` : '';
+  /* O `title` do HTML venceria a dica pintada aqui e ficaria no idioma antigo. */
+  trigger?.removeAttribute('title');
   trigger?.setAttribute('data-tip', nowText || t('plan.title'));
 }
 
@@ -455,6 +457,8 @@ function onPopClick(event) {
   if (!(button instanceof HTMLElement)) return;
   const action = button.dataset.action || '';
   const id = button.dataset.id || '';
+  /* O segundo clique de um clique duplo cai na linha que subiu para o lugar da apagada. */
+  if ((action === 'remove' || action === 'exam-delete') && /** @type {MouseEvent} */ (event).detail > 1) return;
   if (action === 'add') addTaskAt('');
   else if (action === 'exam-add' || action === 'exam-edit') editExam(id);
   else if (action === 'exam-cancel') {

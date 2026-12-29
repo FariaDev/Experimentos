@@ -105,6 +105,7 @@ function mais(livro){
  abrir.innerHTML=icon('more');
  abrir.dataset.maisDe=livro.id;
  abrir.setAttribute('aria-label',t('livros.maisDe',{titulo:livro.titulo}));
+ abrir.title=t('livros.maisDe',{titulo:livro.titulo});
  abrir.setAttribute('aria-haspopup','menu');
  abrir.setAttribute('aria-expanded','false');
  return abrir;
@@ -166,7 +167,7 @@ function avisoRetirado(){
  const volta=botao(t('livros.desfazer'),()=>{
   const livro=retirado;if(!livro)return;
   retirado=null;
-  void aoLivro(()=>window.desk.livrosDevolver(livro.id)).then(()=>focarLivro(livro.id));
+  void aoLivro(()=>window.desk.livrosDevolver(livro.id).catch(erro=>{retirado??=livro;throw erro;})).then(()=>focarLivro(livro.id));
  },'plan-pill');
  aviso.append(elemento('span','',t('livros.retirado',{titulo:retirado?.titulo||''})),volta);
  return aviso;

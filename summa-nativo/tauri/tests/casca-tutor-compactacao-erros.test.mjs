@@ -118,7 +118,7 @@ test('compact: recusa HTTP comprovada rejeita com err.opencode.refused, flags e 
     });
   }
   assert.equal(avisos.length, 0, 'recusa HTTP não emite aviso no histórico');
-  assert.equal(texto('pt-BR', RECUSADA), 'Não deu para opencode.action.compact agora; nada foi escrito e dá para tentar de novo.');
+  assert.equal(texto('pt-BR', RECUSADA), 'O tutor recusou a compactação. Nada foi enviado; tente de novo.');
   cena.compactar = () => ACEITA;
   const proxima = desk.compact('');
   await microtarefas();
@@ -149,7 +149,7 @@ test('compact: resposta sem aceite e status fora da recusa rejeita com err.openc
     });
     assert.equal(postsCompact().length, antes + 1, `HTTP ${resposta.status}: um único POST, sem reenvio automático`);
   }
-  assert.equal(texto('pt-BR', INCONFIRMADA), 'Não deu para confirmar opencode.action.compact agora. Pode ter entrado; nada será reenviado sozinho.');
+  assert.equal(texto('pt-BR', INCONFIRMADA), 'Não deu para confirmar a compactação. Pode ter chegado ao tutor; nada será reenviado sozinho.');
 });
 
 test('compact: perda do SSE durante a espera rejeita com opencode.compact.lost e flags de incerteza', async (t) => {

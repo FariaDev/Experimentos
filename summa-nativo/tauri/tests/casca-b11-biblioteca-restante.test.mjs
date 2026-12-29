@@ -221,11 +221,11 @@ test('BIB-P1-7/P2-11: na Livre, a lista é o índice livre com a prévia do desc
 test('BIB-P1-3: soltar PDF na mesa Livre importa, foca no painel pedido e devolve os dados; painel inválido recusa', async () => {
   await assert.rejects(
     desk.openDroppedPDF({name: 'Aula Solta.pdf', caminhoTauri: '/origem/Aula Solta.pdf'}, 7),
-    /Leitor inválido\./,
+    /err\.pdf\.badReader/,
   );
   await assert.rejects(
     desk.openDroppedPDF({name: 'Aula Solta.pdf', caminhoTauri: '/origem/Aula Solta.pdf'}, 1.5),
-    /Leitor inválido\./,
+    /err\.pdf\.badReader/,
   );
   const solto = await desk.openDroppedPDF({name: 'Aula Solta.pdf', caminhoTauri: '/origem/Aula Solta.pdf'}, 1);
   assert.match(solto.path, /[\\/]free[\\/][^\\/]+[\\/]materials[\\/]Aula Solta\.pdf$/, 'a cópia gerenciada, não o original');
@@ -242,7 +242,7 @@ test('BIB-P2-8/P1-7: conversa livre não abre na matéria (e a lista da matéria
   await desk.switchCourse('curso-b1');
   const caminhoLivre = caminhoLivreBib;
   assert.ok(caminhoLivre, 'a conversa livre alocada tem caminho de descritor');
-  await assert.rejects(desk.openSession(caminhoLivre), /Conversa não encontrada\./);
+  await assert.rejects(desk.openSession(caminhoLivre), /err\.session\.notFound/);
   const estado = JSON.parse(String(estadoBibTexto || '{}'));
   const caminhoMateria = estado?.courseStates?.['curso-b1']?.session
     || estado?.courseStates?.['curso-b1']?.sessions?.find((/** @type {any} */ s) => s.path !== caminhoLivre)?.path;

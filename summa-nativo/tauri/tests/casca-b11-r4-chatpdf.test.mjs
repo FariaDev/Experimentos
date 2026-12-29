@@ -97,7 +97,7 @@ test('R4: picker cancelado é o notFile fiel e nada é concedido', async () => {
   escolhaCaminho = null;
   await assert.rejects(
     desk.attachChatPDF({name: 'Aula.pdf', type: 'application/pdf'}),
-    /Solte uma imagem ou um PDF deste computador\./,
+    /err\.chatpdf\.notFile/,
   );
   assert.ok(!comandos.some(([c]) => c === 'casca_chat_pdf_validar' || c === 'casca_chat_pdf_conceder'));
 });
@@ -106,7 +106,7 @@ test('R4: arquivo não-PDF sem caminho recusa na hora, sem abrir o picker', asyn
   resetarChatPdf();
   await assert.rejects(
     desk.attachChatPDF({name: 'foto.png', type: 'image/png'}),
-    /Solte uma imagem ou um PDF deste computador\./,
+    /err\.chatpdf\.notFile/,
   );
   assert.ok(!comandos.some(([c]) => c === 'casca_escolher'), 'o picker não abriu para imagem');
 });
@@ -126,7 +126,7 @@ test('R4: falha ao contar vira unreadable fiel e não concede', async () => {
   contarErro = new Error('InvalidPDF: xref quebrado');
   await assert.rejects(
     desk.attachChatPDF({name: 'Aula.pdf', caminhoTauri: '/tmp/Aula.pdf'}),
-    /Não foi possível ler Aula\.pdf \(InvalidPDF: xref quebrado\)\./,
+    /err\.chatpdf\.unreadable.*Aula\.pdf.*InvalidPDF: xref quebrado/,
   );
   assert.ok(!comandos.some(([c]) => c === 'casca_chat_pdf_conceder'));
 });
@@ -136,12 +136,12 @@ test('R4: contagem fora de 1..100000 é o pages inválido fiel e não concede', 
   contarValor = 0;
   await assert.rejects(
     desk.attachChatPDF({name: 'Aula.pdf', caminhoTauri: '/tmp/Aula.pdf'}),
-    /Contagem de páginas inválida: recebi 0\. Esperado: um inteiro de 1 a 100000\./,
+    /err\.chatpdf\.pages.*0$/,
   );
   contarValor = undefined;
   await assert.rejects(
     desk.attachChatPDF({name: 'Aula.pdf', caminhoTauri: '/tmp/Aula.pdf'}),
-    /Contagem de páginas inválida: recebi null\./,
+    /err\.chatpdf\.pages.*null/,
   );
   assert.ok(!comandos.some(([c]) => c === 'casca_chat_pdf_conceder'));
 });

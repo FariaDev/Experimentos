@@ -27,6 +27,7 @@
 /* Os textos do núcleo chegam como mensagens (chave e argumentos); a tradução é do idioma da interface (#41). */
 import {text as uiText} from './ui-text.mjs';
 import {toNat} from './bend-nat.mjs';
+import {diskErrorText} from './disk-error.mjs';
 
 const DEFAULT_TICK_MS = 500;
 const DONE_HIDE_MS = 3500;
@@ -235,7 +236,7 @@ async function undoActive() {
     }, DONE_HIDE_MS);
   } catch (error) {
     if (active !== request) return;
-    showError(String(error?.message || uiText(core.failedText())), nowOf() < active.deadline);
+    showError(uiText(diskErrorText(error?.message || uiText(core.failedText()))), nowOf() < active.deadline);
   }
 }
 
