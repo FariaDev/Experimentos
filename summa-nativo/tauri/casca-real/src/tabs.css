@@ -13,14 +13,15 @@
 .tab[hidden]{display:none}
 .tab:hover{color:var(--fg);background:var(--hover)}
 .tab.shown{background:var(--hover);color:var(--fg)}
-/* 1px por cima da folha: cobre a linha dela, e os pés a continuam. */
+/* 1px por cima da folha: cobre a linha dela, e os pés a continuam. O recorte anda 1px para dentro: a largura da
+   aba é quebrada, e sobraria um fio da borda reta. */
 .tab.on{height:39px;margin-bottom:-1px;padding-bottom:2px;background:var(--surface);color:var(--fg);border-color:var(--sheet-edge);border-top-width:1px;border-radius:var(--r-sm) var(--r-sm) 0 0}
 .tab.on::before,.tab.on::after{
  content:"";position:absolute;bottom:0;box-sizing:border-box;width:11px;height:11px;border:solid var(--sheet-edge);
- box-shadow:0 0 0 6px var(--surface);clip-path:inset(0);pointer-events:none;
+ box-shadow:0 0 0 6px var(--surface);pointer-events:none;
 }
-.tab.on::before{right:100%;border-width:0 1px 1px 0;border-bottom-right-radius:var(--r-sm)}
-.tab.on::after{left:100%;border-width:0 0 1px 1px;border-bottom-left-radius:var(--r-sm)}
+.tab.on::before{right:100%;clip-path:inset(0 -1px 0 1px);border-width:0 1px 1px 0;border-bottom-right-radius:var(--r-sm)}
+.tab.on::after{left:100%;clip-path:inset(0 1px 0 -1px);border-width:0 0 1px 1px;border-bottom-left-radius:var(--r-sm)}
 .tab:not(.on,.shown)+.tab:not(.on,.shown)::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:1px;background:var(--border)}
 .tab.on .tab-open>.icon{color:var(--subject)}
 .tab-open>.icon{transition:color var(--t-fast) var(--ease-out)}
