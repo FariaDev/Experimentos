@@ -76,32 +76,44 @@ function idCacheGgbValido(id) {
 export function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   /** @type {Map<string, string>} */
   const written = new Map();
+  /** @type {Map<string, Promise<void>>} */
+  const filas = new Map();
+  /** @param {string} id @param {() => Promise<void>} acao @returns {Promise<void>} */
+  function naVez(id, acao) {
+    const vez = (filas.get(id) || Promise.resolve()).then(acao);
+    const guardada = vez.catch(() => {});
+    filas.set(id, guardada);
+    guardada.then(() => { if (filas.get(id) === guardada) filas.delete(id); });
+    return vez;
+  }
   /** @param {string} id @param {string} value @returns {Promise<void>} */
-  async function persist(id, value) {
-    if (!id) return;
-    if (!value) {
-      if (written.has(id)) {
-        if (idCacheGgbValido(id)) {
-          try { await invoke('casca_ggb_cache_apagar', {id}); } catch { /* disco: ficar para trás é inofensivo */ }
+  function persist(id, value) {
+    if (!id) return Promise.resolve();
+    return naVez(id, async () => {
+      if (!value) {
+        if (written.has(id)) {
+          if (idCacheGgbValido(id)) {
+            try { await invoke('casca_ggb_cache_apagar', {id}); } catch { /* disco: ficar para trás é inofensivo */ }
+          }
+          written.delete(id);
         }
-        written.delete(id);
+        return;
       }
-      return;
-    }
-    if (!idCacheGgbValido(id)) {
-      log(`cache do applet não gravado: recebido id ${JSON.stringify(id)}; esperado ${FORMATO_ID_CACHE_GGB}.`);
-      return;
-    }
-    if (written.get(id) === value) return;
-    try {
-      await invoke('casca_ggb_cache_gravar', {id, valor: value});
-      written.set(id, value);
-    } catch (error) {
-      const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
-      log(linha);
-      /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
-      logFiel(linha);
-    }
+      if (!idCacheGgbValido(id)) {
+        log(`cache do applet não gravado: recebido id ${JSON.stringify(id)}; esperado ${FORMATO_ID_CACHE_GGB}.`);
+        return;
+      }
+      if (written.get(id) === value) return;
+      try {
+        await invoke('casca_ggb_cache_gravar', {id, valor: value});
+        written.set(id, value);
+      } catch (error) {
+        const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
+        log(linha);
+        /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
+        logFiel(linha);
+      }
+    });
   }
   /** @param {string} id @returns {Promise<string>} */
   async function read(id) {

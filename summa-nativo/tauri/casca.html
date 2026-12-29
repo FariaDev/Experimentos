@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3AI/fOzVqpBuKpqxYDV2lgQZ7TF+ATxuEI6zVAm/CZg=' 'wasm-unsafe-eval' 'sha256-3AI/fOzVqpBuKpqxYDV2lgQZ7TF+ATxuEI6zVAm/CZg=' 'sha256-3AI/fOzVqpBuKpqxYDV2lgQZ7TF+ATxuEI6zVAm/CZg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UStgm87+lp0Nv96WQdD85cl/xL8UVxd6KlT+N0+ygYQ=' 'wasm-unsafe-eval' 'sha256-UStgm87+lp0Nv96WQdD85cl/xL8UVxd6KlT+N0+ygYQ=' 'sha256-UStgm87+lp0Nv96WQdD85cl/xL8UVxd6KlT+N0+ygYQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8038,32 +8038,44 @@ function idCacheGgbValido(id) {
 function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   /** @type {Map<string, string>} */
   const written = new Map();
+  /** @type {Map<string, Promise<void>>} */
+  const filas = new Map();
+  /** @param {string} id @param {() => Promise<void>} acao @returns {Promise<void>} */
+  function naVez(id, acao) {
+    const vez = (filas.get(id) || Promise.resolve()).then(acao);
+    const guardada = vez.catch(() => {});
+    filas.set(id, guardada);
+    guardada.then(() => { if (filas.get(id) === guardada) filas.delete(id); });
+    return vez;
+  }
   /** @param {string} id @param {string} value @returns {Promise<void>} */
-  async function persist(id, value) {
-    if (!id) return;
-    if (!value) {
-      if (written.has(id)) {
-        if (idCacheGgbValido(id)) {
-          try { await invoke('casca_ggb_cache_apagar', {id}); } catch { /* disco: ficar para trás é inofensivo */ }
+  function persist(id, value) {
+    if (!id) return Promise.resolve();
+    return naVez(id, async () => {
+      if (!value) {
+        if (written.has(id)) {
+          if (idCacheGgbValido(id)) {
+            try { await invoke('casca_ggb_cache_apagar', {id}); } catch { /* disco: ficar para trás é inofensivo */ }
+          }
+          written.delete(id);
         }
-        written.delete(id);
+        return;
       }
-      return;
-    }
-    if (!idCacheGgbValido(id)) {
-      log(`cache do applet não gravado: recebido id ${JSON.stringify(id)}; esperado ${FORMATO_ID_CACHE_GGB}.`);
-      return;
-    }
-    if (written.get(id) === value) return;
-    try {
-      await invoke('casca_ggb_cache_gravar', {id, valor: value});
-      written.set(id, value);
-    } catch (error) {
-      const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
-      log(linha);
-      /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
-      logFiel(linha);
-    }
+      if (!idCacheGgbValido(id)) {
+        log(`cache do applet não gravado: recebido id ${JSON.stringify(id)}; esperado ${FORMATO_ID_CACHE_GGB}.`);
+        return;
+      }
+      if (written.get(id) === value) return;
+      try {
+        await invoke('casca_ggb_cache_gravar', {id, valor: value});
+        written.set(id, value);
+      } catch (error) {
+        const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
+        log(linha);
+        /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
+        logFiel(linha);
+      }
+    });
   }
   /** @param {string} id @returns {Promise<string>} */
   async function read(id) {
@@ -44283,22 +44295,33 @@ function alvoSnapshotGgb() {
   };
 }
 
+/* Com IPC nativo por fetch (connect-src 'self' ipc:), chamadas concorrentes
+   não preservam FIFO automático como postMessage: gravações no mesmo arquivo
+   (estado.json, pending.json, rotulos.json) entram em fila para que uma
+   escrita antiga nunca ultrapasse e sobrescreva a mais recente. */
+const naVezDaMesa = criarFilaDeLojas();
+
 async function gravarEstadoDaMesa(persistirGgb = true) {
   if (chamadoraEhLateral) return undefined;
-  try {
-    if (persistirGgb) await persistirGgbDaMateriaAtual();
-    const estado = estadoEmMemoria;
-    const livre = estado.free;
-    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
-    avisarPreferenciasALateral();
-    return resposta;
-  } catch (erro) {
-    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
-    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
-    throw erro;
-  }
+  const ggbId = persistirGgb ? idCursoDaMateriaParaCacheGgb() : '';
+  const ggbValor = typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '';
+  const estado = estadoEmMemoria;
+  const livre = estado.free;
+  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+  const estadoJson = JSON.stringify(salvo);
+  return naVezDaMesa('estado.json', async () => {
+    try {
+      if (ggbId) await ggbCache.persist(ggbId, ggbValor);
+      const resposta = await invoke('casca_gravar_estado', {estadoJson});
+      avisarPreferenciasALateral();
+      return resposta;
+    } catch (erro) {
+      /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+      registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+      throw erro;
+    }
+  });
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -49129,7 +49152,7 @@ const deskReal = {
     livreSessoes.afirmarSemMutacao();livreSessoes.afirmarSemNavegacao();
     garantirPdfLeitor(pedido.path);
     registrarReal('pdfPageLabelsSave', pedido.path);
-    return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
+    return naVezDaMesa('rotulos.json', () => invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null}));
   },
   /* ⌘⇧T pula a aba cujo arquivo sumiu. */
   pdfExists: (/** @type {string} */ caminho) => painelPdfExiste(caminho),
@@ -49377,19 +49400,21 @@ const deskReal = {
     /* A bandeja e a fila guardadas são as da Mesa; a página escondida da
        lateral só tem uma cópia velha delas. */
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_tray_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_tray_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       images: bandeja?.images ?? [], pdfs: bandeja?.pdfs ?? [], notebooks: bandeja?.notebooks ?? [],
-    });
+    }));
     registrarReal('traySave', `anexos=${resultado?.attachments?.length || 0} pdfs=${resultado?.pdfs?.length || 0}`);
     return resultado;
   },
   pendingSave: async (/** @type {any} */ fila) => {
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_fila_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_fila_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       items: fila?.items ?? [], held: fila?.held === true,
-    });
+    }));
     registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
     return resultado;
   },

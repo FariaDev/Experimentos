@@ -15,6 +15,7 @@ import {TEXTOS_PEDIDO, criarPedidoIsolado} from './pedido-isolado.mjs';
 import {markTutorPrompt} from './src/agents/tutor-prompt-text.mjs';
 import {TEXTO_OPENCODE_AUSENTE, publicarInstrucoesTutor, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
+import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
@@ -460,22 +461,33 @@ function alvoSnapshotGgb() {
   };
 }
 
+/* Com IPC nativo por fetch (connect-src 'self' ipc:), chamadas concorrentes
+   não preservam FIFO automático como postMessage: gravações no mesmo arquivo
+   (estado.json, pending.json, rotulos.json) entram em fila para que uma
+   escrita antiga nunca ultrapasse e sobrescreva a mais recente. */
+const naVezDaMesa = criarFilaDeLojas();
+
 async function gravarEstadoDaMesa(persistirGgb = true) {
   if (chamadoraEhLateral) return undefined;
-  try {
-    if (persistirGgb) await persistirGgbDaMateriaAtual();
-    const estado = estadoEmMemoria;
-    const livre = estado.free;
-    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-    const resposta = await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
-    avisarPreferenciasALateral();
-    return resposta;
-  } catch (erro) {
-    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
-    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
-    throw erro;
-  }
+  const ggbId = persistirGgb ? idCursoDaMateriaParaCacheGgb() : '';
+  const ggbValor = typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '';
+  const estado = estadoEmMemoria;
+  const livre = estado.free;
+  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+  const estadoJson = JSON.stringify(salvo);
+  return naVezDaMesa('estado.json', async () => {
+    try {
+      if (ggbId) await ggbCache.persist(ggbId, ggbValor);
+      const resposta = await invoke('casca_gravar_estado', {estadoJson});
+      avisarPreferenciasALateral();
+      return resposta;
+    } catch (erro) {
+      /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+      registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+      throw erro;
+    }
+  });
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -5306,7 +5318,7 @@ const deskReal = {
     livreSessoes.afirmarSemMutacao();livreSessoes.afirmarSemNavegacao();
     garantirPdfLeitor(pedido.path);
     registrarReal('pdfPageLabelsSave', pedido.path);
-    return await invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null});
+    return naVezDaMesa('rotulos.json', () => invoke('casca_rotulos_save', {caminho: pedido.path, offset: pedido.offset ?? null}));
   },
   /* ⌘⇧T pula a aba cujo arquivo sumiu. */
   pdfExists: (/** @type {string} */ caminho) => painelPdfExiste(caminho),
@@ -5554,19 +5566,21 @@ const deskReal = {
     /* A bandeja e a fila guardadas são as da Mesa; a página escondida da
        lateral só tem uma cópia velha delas. */
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_tray_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_tray_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       images: bandeja?.images ?? [], pdfs: bandeja?.pdfs ?? [], notebooks: bandeja?.notebooks ?? [],
-    });
+    }));
     registrarReal('traySave', `anexos=${resultado?.attachments?.length || 0} pdfs=${resultado?.pdfs?.length || 0}`);
     return resultado;
   },
   pendingSave: async (/** @type {any} */ fila) => {
     if (chamadoraEhLateral) return {items: [], attachments: [], pdfs: []};
-    const resultado = await invoke('casca_fila_gravar', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
+    const sessao = sessaoB7();
+    const resultado = await naVezDaMesa('pending.json', () => invoke('casca_fila_gravar', {
+      dirCasca: configCasca?.dir || '', sessao,
       items: fila?.items ?? [], held: fila?.held === true,
-    });
+    }));
     registrarReal('pendingSave', `itens=${resultado?.items?.length || 0}`);
     return resultado;
   },
