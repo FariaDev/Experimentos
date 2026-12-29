@@ -20,7 +20,7 @@ const catalogos = ['pt-BR', 'en'].map((id) => JSON.parse(fs.readFileSync(new URL
 const NADA = {materias: 0, conversas: 0, livros: 0, erros: false, cartoes: false};
 
 test('só aparece a medida que melhorou de verdade', () => {
-  const medida = (/** @type {number|null} */ antes, /** @type {number|null} */ agora) => R.ganhos({abrir: {antes, agora, unidade: 's'}}).map(({parte}) => parte);
+  const medida = (/** @type {number|null} */ antes, /** @type {number|null} */ agora) => R.ganhos({memoria: {antes, agora, unidade: 'MB'}}).map(({parte}) => parte);
   assert.deepEqual(medida(4, 1), [0.25]);
   assert.deepEqual(medida(4, 4.2), [], 'piorou');
   assert.deepEqual(medida(4, 3.9), [], 'diferença que se confunde com a variação');
@@ -34,6 +34,26 @@ test('o destaque é a comparação: vezes quando caiu à metade ou mais, por cen
   assert.deepEqual(destaque(400, 200), ['vezes', 2]);
   assert.deepEqual(destaque(400, 201), ['porcento', 50]);
   assert.deepEqual(destaque(299, 100), ['vezes', 2.9], 'não arredonda para cima');
+});
+
+test('cada sistema mostra os números dele, e nenhum fala do tempo de abrir', () => {
+  const html = document.documentElement, antes = html.dataset.platform;
+  const vistos = (/** @type {string|undefined} */ sistema) => {
+    if (sistema) html.dataset.platform = sistema; else delete html.dataset.platform;
+    return R.ganhos().map(({id, antes: de, agora}) => [id, de, agora]);
+  };
+  try {
+    assert.deepEqual(vistos(undefined), [['memoria', 393, 254], ['instalador', 169, 12]], 'o Mac não se marca no html');
+    assert.deepEqual(vistos('win32'), [['memoria', 240, 204], ['instalador', 126, 12]]);
+    assert.deepEqual(vistos('linux'), [['instalador', 132, 93]], 'a memória do Linux não foi medida com placa de vídeo');
+    assert.deepEqual(vistos('freebsd'), []);
+  } finally { if (antes) html.dataset.platform = antes; else delete html.dataset.platform; }
+  for (const catalogo of catalogos) assert.deepEqual(Object.keys(catalogo).filter((chave) => chave.startsWith('news.gain.')).sort(),
+    ['news.gain.before', 'news.gain.instalador.porcento', 'news.gain.instalador.vezes', 'news.gain.memoria.porcento', 'news.gain.memoria.vezes']);
+});
+
+test('nenhum texto diz que o app usa o navegador do sistema: o AppImage leva o WebKit dentro', () => {
+  for (const catalogo of catalogos) for (const chave of ['news.rebuiltBody', 'about.credit.tauri']) assert.doesNotMatch(catalogo[chave], /do sistema|system['’]s/, chave);
 });
 
 test('o botão do vídeo só com um endereço https', () => {
@@ -76,7 +96,7 @@ test('a experiência cobre os cartões da nota, e cada texto existe nas duas lí
   const cartoes = (nota?.groups || []).flatMap(({cards}) => cards.map(({title}) => title)).sort();
   const cenas = R.TELAS.novidades.filter(R.temCena).map((tela) => R.TEXTOS[tela][0]).filter((chave) => chave.startsWith('releaseNotes.'));
   assert.deepEqual([...cenas, ...R.CONFERIR, ...R.TAMBEM].sort(), cartoes);
-  const chaves = [...Object.values(R.TEXTOS).flat(), ...Object.keys(R.MEDIDAS).flatMap((id) => [`news.gain.${id}.vezes`, `news.gain.${id}.porcento`]),
+  const chaves = [...Object.values(R.TEXTOS).flat(), ...['memoria', 'instalador'].flatMap((id) => [`news.gain.${id}.vezes`, `news.gain.${id}.porcento`]),
     ...['courses', 'chats', 'books', 'cards'].flatMap((id) => [`news.${id}.one`, `news.${id}.other`])];
   for (const catalogo of catalogos) for (const chave of chaves) assert.ok(catalogo[chave], chave);
 });
