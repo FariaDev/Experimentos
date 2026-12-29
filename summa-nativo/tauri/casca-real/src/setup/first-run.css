@@ -1,6 +1,7 @@
 /* Primeira abertura em tela cheia (`prototipo/Abertura12.dc.html`). Só vale com
    `body[data-first-run]` (first-run.mjs); a Mesa fica `inert` atrás. Uma
-   pergunta por tela, à esquerda; a arte da marca ocupa o canto direito. */
+   pergunta por tela, à esquerda; a integral sai do pé da janela e as barras vão até a
+   borda direita (`setup-scene.mjs`). Sem marca no alto nem texto de vitrine. */
 
 #setup{display:none}
 body[data-first-run] #setup{
@@ -10,19 +11,17 @@ body[data-first-run] #setup{
 /* O aviso continua por cima da tela. */
 body[data-first-run] #toast{z-index:60}
 
-.setup-art{position:absolute;right:0;bottom:0;width:min(56vw,94vh);height:min(56vw,94vh);pointer-events:none}
-.setup-bar-column{fill:var(--subject);transition:y var(--t-slow) var(--ease-out),height var(--t-slow) var(--ease-out),fill .4s}
-.setup-bar-column.missing{fill:var(--raised)}
-.setup-bar-gap{fill:var(--bg);transition:opacity .4s}
+.setup-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.setup-scene-bar{fill:var(--subject)}
+.setup-scene[data-loading] .setup-scene-bar{transition:transform var(--t-slow) var(--ease-out)}
 .setup-integral{fill:var(--fg);stroke:var(--bg);stroke-width:2.6;paint-order:stroke}
 
-.setup-bar{position:relative;flex:none;height:64px;padding:0 24px 0 28px;display:flex;align-items:center;gap:20px}
-body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))}
-.setup-brand{display:flex;align-items:center;gap:9px;font-size:var(--fs-3xl);font-weight:600;color:var(--fg);white-space:nowrap}
+/* Só a faixa da janela: por ela se arrasta, e no canto ficam os botões do sistema. */
+.setup-bar{position:relative;flex:none;height:46px}
 .brand-mark{width:auto;height:24px;fill:var(--fg);overflow:visible}
 .brand-mark-bars{fill:var(--subject)}
-.setup-count{font-size:var(--fs-md);color:var(--muted);white-space:nowrap}
-.setup-bar .setup-segmented{margin-left:auto;align-self:center}
+.setup-count{margin:0 0 10px;font-size:var(--fs-md);color:var(--muted);font-variant-numeric:tabular-nums}
+.setup-top{position:relative;flex:none;display:flex;padding:var(--space-6) max(28px,7vw) 0}
 
 /* A pílula de escolha curta: a mesma das Configurações (choice-strip.mjs). */
 .setup-segmented{display:inline-flex;align-self:flex-start;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
@@ -30,10 +29,11 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-segmented button:hover{color:var(--fg)}
 .setup-segmented button[aria-checked="true"]{background:var(--selected);color:var(--fg);font-weight:600}
 
-.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:480px;max-width:calc(100% - 56px);margin-left:max(28px,7vw);padding:7vh 2px 28px;overflow:auto;scrollbar-width:none}
+/* Uma coluna à esquerda, na mesma margem do idioma. */
+.setup-card{position:relative;flex:1;min-height:0;box-sizing:border-box;width:484px;max-width:calc(100% - 56px);margin-left:max(28px,7vw);padding:9vh 2px 24px;overflow:auto;scrollbar-width:none}
 .setup-card::-webkit-scrollbar{display:none}
-.setup-card h1{margin:0;font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.12;letter-spacing:-.005em;text-wrap:balance;overflow-wrap:anywhere;outline:0}
-.setup-card[data-step=start] h1{font-size:var(--fs-setup-start);line-height:1.06}
+.setup-card h1{margin:0;font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.12;color:var(--fg-strong);text-wrap:balance;overflow-wrap:anywhere;outline:0}
+.setup-card[data-step=start] h1{font-size:calc(var(--fs-setup)*1.4);line-height:1.04}
 .setup-lead{margin:16px 0 0;font-size:var(--fs-field);line-height:1.5;color:var(--muted);text-wrap:pretty}
 
 .setup-card button{box-shadow:none}
@@ -68,8 +68,6 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 
 .setup-progress{margin-top:28px;font-size:var(--fs-lg)}
 .setup-progress>div:first-child{display:flex;justify-content:space-between;color:var(--muted);font-variant-numeric:tabular-nums}
-.setup-track{height:6px;margin-top:10px;border-radius:var(--r-mark);background:var(--raised);overflow:hidden}
-.setup-track i{display:block;height:100%;border-radius:var(--r-mark);background:var(--subject);transition:width .3s}
 .setup-copy{margin-top:24px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;border-radius:var(--r-md);background:var(--raised);font-size:var(--fs-lg)}
 .setup-copy span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
 .setup-copy button{flex:none;height:36px;padding:0 14px;border:0;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-md)}
@@ -85,7 +83,7 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-rows dd span{display:block;font-size:var(--fs-md);color:var(--muted)}
 .setup-row-actions{display:flex;flex-direction:column;align-items:flex-end}
 
-.setup-actions{margin-top:30px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.setup-actions{margin-top:30px;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-6)}
 .setup-actions .setup-main,.setup-actions .setup-second{height:44px;padding:0 22px;border:0;border-radius:var(--r-xl);font-size:var(--fs-lg);white-space:nowrap}
 .setup-main{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .setup-main:hover:enabled{background:var(--subject-hover)}
@@ -94,19 +92,18 @@ body.mac-lights .setup-bar{padding-left:calc(var(--lights-w) + 2*var(--space-7))
 .setup-second:hover{background:var(--selected)}
 .setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}
 .setup-card .setup-link:hover{background:var(--hover)}
-.setup-actions .setup-link{height:44px;font-size:var(--fs-lg)}
+/* A terceira saída é um botão como os outros dois, sem fundo até o mouse passar. */
+.setup-actions .setup-link{height:44px;padding:0 18px;border-radius:var(--r-xl);font-size:var(--fs-lg);font-weight:400;color:var(--muted);text-decoration:none}
+.setup-actions .setup-link:hover{color:var(--fg)}
 
-@media (max-width:1100px){
- .setup-card{padding-top:4vh}
- .setup-card h1{font-size:var(--fs-setup-small)}
- .setup-card[data-step=start] h1{font-size:var(--fs-setup-start-small)}
- .setup-art{width:46vw;height:46vw}
+@media (max-height:760px){.setup-card{padding-top:4vh}}
+/* Em janela baixa o passo rola, e os botões ficam presos ao pé dele. */
+@media (max-height:620px){
+ .setup-card{padding-bottom:0}
+ .setup-card>.setup-actions{position:sticky;bottom:0;margin-top:14px;padding:10px 0;background:var(--bg)}
 }
-@media (max-width:1000px){
- #setup:not([data-step="0"]) .setup-art{display:none}
- .setup-card{margin-inline:auto}
-}
+@media (max-height:620px),(max-width:760px){.setup-card h1,.setup-card[data-step=start] h1{font-size:var(--fs-hero)}}
 @media (prefers-reduced-motion:reduce){
- .setup-art *,.setup-track i{transition:none}
+ .setup-scene *{transition:none!important}
 }
-:root[data-motion=reduce] :is(.setup-art *,.setup-track i){transition:none}
+:root[data-motion=reduce] .setup-scene *{transition:none!important}

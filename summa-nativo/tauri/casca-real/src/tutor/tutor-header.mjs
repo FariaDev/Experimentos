@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {$,S,labelBtn,paintSessionTitle,refreshModelCatalog} from '../state.mjs';
 import {visibleEngines} from '../visible-engines-ui.mjs';
 import {icon} from '../../icons.mjs';
@@ -94,10 +95,11 @@ function openPop(selector){
  if(entry.center){
   const host=el.offsetParent?.getBoundingClientRect(),at=$(entry.trigger)?.getBoundingClientRect();
   if(host&&at)el.style.left=`${Math.max(6,Math.round(at.left-host.left))}px`;
+  joinMenu($(entry.trigger),el);
   if(selector==='#conversations-pop')resetSessionSearch();return;
  }
  if(entry.anchor)anchorPop(el,$(entry.trigger));
- else dropBelowHead(el);
+ else{dropBelowHead(el);joinMenu($(entry.trigger),el);}
  fitPop(el);
  if(selector==='#model-pop')resetModelSearch();/* depois de visível: a linha em uso precisa de layout para rolar até ela */
 }
@@ -418,8 +420,8 @@ function wire(){
 
 export function initTutorHeader(hostApi){
  host=hostApi;
- labelBtn($('#chat-collapse'),'panelRightClose');
- labelBtn($('#new-session'),'plus');
+ labelBtn($('#chat-collapse'),'sidebar');
+ labelBtn($('#new-session'),'squarePen');
  labelBtn($('#chat-more'),'more');
  /* A seta do título é do host (asset do ícone), fora do texto. */
  const title=$('#session-title');

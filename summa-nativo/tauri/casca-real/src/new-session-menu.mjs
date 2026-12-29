@@ -37,7 +37,7 @@ export function createNewSessionMenu({state, visibleEngines, engineReady, getHos
   function menuButton(choice) {
     const button = document.createElement('button');
     button.type = 'button'; button.id = `new-session-${choice.engine}`; button.setAttribute('role', 'menuitem'); button.dataset.engine = choice.engine;
-    button.innerHTML = icon('plus');
+    button.innerHTML = icon('squarePen');
     const label = document.createElement('span');
     label.textContent = choice.current ? t('header.newSessionCurrent', {engine: choice.label}) : choice.label;
     button.append(' ', label);

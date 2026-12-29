@@ -7,7 +7,7 @@ import {icon} from '../icons.mjs';
 import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {settleTutor} from './side-motion.mjs';import {initDialogOutside} from './dialog-outside.mjs';import {initSelectMenus} from './select-menu.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
@@ -165,11 +165,12 @@ let chatDrag=0;/* a medida só vai para o `html` ao soltar (readers.css, `--chat
 bindPointerDrag($('#divider'),e=>{chatDrag=Math.round(Math.max(310,Math.min(650,innerWidth-e.clientX)));$('main').style.setProperty('--chat-drag',`${chatDrag}px`);syncDividers(chatDrag);},()=>{if(chatDrag)document.documentElement.style.setProperty('--chat',`${chatDrag}px`);chatDrag=0;$('main').style.removeProperty('--chat-drag');save();thawGgbView();syncDividers();},freezeGgbView);
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
+initDialogOutside();initSelectMenus();
 let replying=false,chatCollapsed=false,lastChatToggle=0;
 function setChatCollapsed(value){
- chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
+ const moved=chatCollapsed!==!!value;chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
  document.body.classList.toggle('chat-collapsed',chatCollapsed);
- $('#chat-restore').hidden=!chatCollapsed;
+ if(moved)settleTutor(chatCollapsed);
  /* Recolher esconde o #chat: menu ou lista abertos ficariam órfãos (e o Esc os
     consumiria sem se ver). */
  if(chatCollapsed){closeTutorPops();closeConferirNote();closePhonePop();}
@@ -362,7 +363,7 @@ function paintComposerLabels(){
  /* Só o desenho cabe no botão redondo; o nome vai ao leitor de tela. */
  labelBtn($('#stop'),'square');$('#stop')?.setAttribute('aria-label',t('composer.stop'));
  labelBtn($('#send'),'arrowUp');
- labelBtn($('#attach'),'paperclip',t('composer.attach'));
+ labelBtn($('#attach'),'plus',t('composer.attachAria'));
  labelBtn($('#ask-here-btn'),'messageSquare',t('inline.button'));labelBtn($('#quote-btn'),'quote',t('quote.button'));labelBtn($('#annotate-btn'),'pencil',t('quote.annotate'));
 }
 paintComposerLabels();
@@ -627,7 +628,7 @@ function paletteAvailableActions(){
  command('settings',t('menu.settings'),'settings',{kbd:paletteKey('settings','⌘,'),run:()=>openSettings()});
  /* Uma ação só para sessão nova: o host escolhe o motor instalado e a sessão
     atual fica salva. */
- command('new-session',t('palette.newSession'),'plus',{search:t('palette.newSession.search'),disabled:busy,reason:waitReply,run:()=>newSession()});
+ command('new-session',t('palette.newSession'),'squarePen',{search:t('palette.newSession.search'),disabled:busy,reason:waitReply,run:()=>newSession()});
  command('export-chat',t('palette.exportSession'),'download',{search:t('palette.exportSession.search'),run:()=>exportSession()});
  command('session-library',t('palette.sessionLibrary'),'search',{search:t('palette.sessionLibrary.search'),run:()=>conversationLibrary.open().catch(error=>toast(error.message))});
  command('side-nav',t('palette.sideNav'),'sidebar',{kbd:paletteKey('side-nav','⌘.'),run:()=>toggleSideNav()});

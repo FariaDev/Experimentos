@@ -10,6 +10,7 @@ import {showUndoNotice,cancelUndoNotice} from './undo-deletion.mjs';
 import reviewCore from './generated/review.core.js';
 import {t,text as uiText} from './ui-text.mjs';
 import {message} from './i18n.mjs';
+import {icon} from '../icons.mjs';
 import {flashMark,savedMark} from './icon-motion.mjs';
 import {reviewPrompt} from './review-prompts.mjs';
 import {showProposal,silenceProposal,finishProposal} from './review-proposal.mjs';
@@ -129,7 +130,7 @@ function paint(){
   bar.querySelector('.review-pdf-notes')?.remove();
   /* As anotações nos PDFs eram item do menu Estudar; a porta agora é o Caderno. */
   const notes=document.createElement('button');
-  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.textContent=t('study.notes');
+  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.innerHTML=icon('textQuote');notes.append(t('study.notes'));
   bar.append(notes);
   bar.querySelector('.review-training')?.remove();
   /* À vista, o próprio treino tem a saída; de lado, o botão volta a ele. */

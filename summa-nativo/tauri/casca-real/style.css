@@ -11,6 +11,7 @@
     folha e os diálogos, --raised o que flutua ou se destaca (menu, campo, bloco).
     Cinzas sempre neutros (r=g=b): o branco da página não pode destoar. */
  --bg:light-dark(#ffffff,#161616);
+ --desk:light-dark(#ffffff,#101010);
  --surface:light-dark(#ffffff,#212121);
  --side:var(--bg);
  --nav:light-dark(#f5f5f5,#1d1d1d);
@@ -23,6 +24,7 @@
     medido em tests/contrast.test.mjs. */
  --faint:light-dark(#626262,#a8a8a8);
  --border:light-dark(#dcdcdc,#343434);
+ --row-line:light-dark(#efefef,#2a2a2a); /* fio entre opções de uma lista: mais apagado que a borda */
  /* Borda de controle: 3:1 sobre --raised e --hover nos dois temas. */
  --border-strong:light-dark(#808080,#7f7f7f);
  --raised:light-dark(#f1f1f1,#2a2a2a);
@@ -38,6 +40,8 @@
  --sub-geo:light-dark(#468bca,#6fa8dc);
  --sub-est:light-dark(#bb6ca8,#cf8bc0);
  --sub-qui:light-dark(#808e27,#a9b84f);
+ /* Só dos desenhos: o lápis da Livre e o cartão da letra. */
+ --sub-free:light-dark(#cf7257,#e08e75);--sub-letter:light-dark(#a6a6a6,#7c7c7c);
  --sub-none:light-dark(#303030,#e6e6e6);--sub-none-fg:light-dark(#ffffff,#161616);
 
  --subject:var(--sub-none);
@@ -123,7 +127,9 @@
  --trio-spark:#e8862a;
  /* Profundidade: sombra só no que flutua (menus, diálogos, avisos), discreta.
     (light-dark só em posição de cor: a sombra inteira não pode ser envolvida) */
- --shadow-pop:0 10px 32px rgb(0 0 0/.22);
+ --shadow-pop:0 10px 32px rgb(0 0 0/.22);--shadow-pop-up:0 -8px 28px rgb(0 0 0/.16);
+ /* Contorno do botão preso ao menu dele: aberto do lado do menu. */
+ --edge-open-down:-1px 0 var(--border),1px 0 var(--border),0 -1px var(--border);--edge-open-up:-1px 0 var(--border),1px 0 var(--border),0 1px var(--border);
  --shadow-dialog:0 18px 60px rgb(0 0 0/.36);
  --ring-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 16%,transparent);
  --ring-shadow-inset:inset 0 0 0 2px color-mix(in oklab,var(--ring) 30%,transparent);
@@ -177,7 +183,7 @@
    padrão. Os títulos têm medida própria. */
 body[data-first-run] #setup,#news{
  --fs-lg:15px;--fs-xl:16px;
- --fs-setup:42px;--fs-setup-small:36px;--fs-setup-start:52px;--fs-setup-start-small:44px;
+ --fs-setup:42px;--fs-setup-small:36px;--fs-setup-start-small:44px;
 }
 /* Degraus de leitura: pequenos e nomeados, sem slider. Quem não escolheu não
    tem atributo e cai nos valores acima. */
@@ -225,11 +231,11 @@ html.i18n-pending svg text{fill:transparent}
    secundário ≥ 7:1, borda ≥ 3:1 sobre a superfície). Sublinhar links: tudo o
    que é link ou botão com cara de link fica sublinhado o tempo todo, não só no
    hover. A redução de movimento escolhida fica em motion.css. */
-:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}
+:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--row-line:var(--border);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}
 /* O pedido do sistema vale sem precisar ligar aqui, como em Reduzir movimento.
    Aqui só as cores da primeira pintura: accessibility-preferences.mjs põe
    `data-contrast` também quando o pedido é do sistema, e o resto vem por ele. */
-@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}}
+@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--row-line:var(--border);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}}
 /* Foco mais grosso. Onde o foco era só um fio na borda da caixa, a caixa ganha o anel. */
 :root[data-contrast=more] :focus-visible{outline-width:3px!important}
 :root[data-contrast=more] :is(.livros-tutor-caixa,#sidechat-box,.livros-arxiv,.inline-in,.material-search):focus-within,
@@ -242,12 +248,12 @@ html.i18n-pending svg text{fill:transparent}
  .find-field,.livros-arxiv,.field-button,.review-ref-trigger,.op-select,
  .settings-body .set-btn,.op-provider>[data-action],.keys-kbd,.setup-choices button,.check-row:not([aria-pressed=true]),.plan-pill,
  .review-actions button,.review-kind-next,.review-show-all,.review-kind-chip,.treino-tomorrow,.notebook-note-actions button,
- .figure-choices button[aria-checked=true],.set-pills button[aria-pressed=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
+ .figure-choices button[aria-checked=true],#tabs-nav .icon-btn[aria-current=true],#image-dialog .image-tools button[aria-pressed=true],
  .livros-exercicio-form button,.livros-exercicio-acoes button,.livros-quiz-opcoes button,.livros-quiz-foot button,.livros-resolver
 ):not([aria-invalid=true]){box-shadow:inset 0 0 0 1px var(--border-strong)!important}
 /* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo
    mesmo caminho de Reduzir movimento. */
-:root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
+:root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-pop-up:var(--shadow-pop);--shadow-dialog:0 0 0 1px var(--border)}
 :root[data-effects=light] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* Texto espaçado: entrelinha e vão entre parágrafos na conversa, nos Livros e no
    Caderno. Título, código e fórmula têm a entrelinha deles e não mudam; a
@@ -267,10 +273,13 @@ html.i18n-pending svg text{fill:transparent}
 [data-subject=est]{--subject:var(--sub-est)}
 [data-subject=qui]{--subject:var(--sub-qui)}
 [data-subject=own]{--subject:var(--sub-own)}
+[data-subject=free]{--subject:var(--sub-free)}
+[data-subject=letter]{--subject:var(--sub-letter)}
 :root[data-accent=graphite],:root[data-accent=graphite] [data-subject]{--subject:var(--sub-none);--subject-fg:var(--sub-none-fg)}
 /* Figura da matéria: parada; mexe uma vez com o mouse em cima ou com o foco. */
 .subject-fig{width:20px;height:20px;flex:none;overflow:visible;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .subject-fig .c{fill:var(--subject);stroke:none}
+.subject-fig text{fill:currentColor;stroke:none}
 .subject-fig .barra{transform-box:fill-box;transform-origin:50% 100%}
 .subject-fig .pend{transform-origin:24px 7px;transform:rotate(26deg)}
 .subject-fig .cis{transform-origin:24px 40px}
@@ -338,14 +347,14 @@ button:active{background:var(--active)}
 button:disabled{cursor:default;opacity:.65;box-shadow:none}
 :is(.chat-pop,.attach-pop,.phone-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
-/* Caixa de marcar: círculo de 24px que enche com a cor principal. O interruptor
+/* Caixa de marcar: círculo de 18px que enche com a cor principal. O interruptor
    (`.set-check`, em settings.css) é outra peça. */
 input[type=checkbox]:not(.set-check>*){
- appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:24px;height:24px;margin:0;padding:0;
- border:2px solid var(--border-strong);border-radius:var(--r-round);background:transparent;cursor:pointer;
+ appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:18px;height:18px;margin:0;padding:0;
+ border:1.5px solid var(--border-strong);border-radius:var(--r-round);background:transparent;cursor:pointer;
  transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
 }
-input[type=checkbox]:not(.set-check>*)::before{content:"";width:6px;height:11px;margin-top:-3px;border:solid var(--primary-fg);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
+input[type=checkbox]:not(.set-check>*)::before{content:"";width:4px;height:8px;margin-top:-2px;border:solid var(--primary-fg);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
 input[type=checkbox]:not(.set-check>*):hover{border-color:var(--fg)}
 input[type=checkbox]:not(.set-check>*):checked{background:var(--primary);border-color:var(--primary)}
 input[type=checkbox]:not(.set-check>*):checked::before{opacity:1}
@@ -388,6 +397,8 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}
 }
 .icon-btn:hover{background:var(--hover);border-color:transparent;color:var(--fg)}
 .icon-btn:active{background:var(--active)}
+/* Indisponível não reage ao mouse. */
+.icon-btn:disabled:is(:hover,:active){background:transparent;color:inherit}
 
 /* Citação do material dentro da resposta (pdfref.bend): abre a página no leitor. */
 .pdf-ref{

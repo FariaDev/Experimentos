@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import {ACCOUNTS, initialSetup, goTo, nextSetup, backSetup, progressOf, restoreProgress, stepOf} from '../casca-real/src/setup/setup-flow.mjs';
 import {describeScreen, shortPath} from '../casca-real/src/setup/setup-screens.mjs';
 import {createAccountFlow} from '../casca-real/src/setup/setup-account.mjs';
-import {artColumns, artGaps} from '../casca-real/src/setup/setup-art.mjs';
+import {sceneBars, sceneGap, sceneLayout} from '../casca-real/src/setup/setup-scene.mjs';
+import {loadingScales} from '../casca-real/src/setup/setup-art.mjs';
 
 const pt = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'));
 const en = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8'));
@@ -17,7 +18,7 @@ const translator = (catalog) => (/** @type {string} */ key, /** @type {Record<st
 };
 const t = translator(pt);
 
-const install = () => ({phase: '', percent: -1, code: '', detail: '', running: false});
+const install = () => ({phase: '', percent: -1, reached: 0, code: '', detail: '', running: false});
 const login = () => ({url: '', instructions: '', opened: false, waiting: /** @type {any} */ (''), error: '', command: ''});
 const facts = (extra = {}) => ({recoveredFile: '', recovered: true, install: install(), login: login(), oldVersion: '1.0.220', services: [], xournalFound: true, canCapture: true, obsidian: '', ...extra});
 const filled = (/** @type {'setup'|'empty'} */ kind = 'setup') => ({...initialSetup(kind), name: 'Cálculo I', folder: '/casa/Faculdade/Cálculo I', pdfCount: 14, pdfNames: ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf'], notes: '/casa/Documentos/Summa'});
@@ -126,12 +127,44 @@ test('sem captura no sistema, "Outro programa" não aparece', () => {
   assert.deepEqual(args(false), ['xournal', 'paper']);
 });
 
-test('as barras refinam a cada passo e enchem com a instalação', () => {
-  for (const [step, bars] of [[0, 4], [1, 6], [2, 8], [3, 12], [4, 24], [5, 48]]) {
-    assert.equal(artGaps(step).filter((gap) => gap.visible).length, step === 5 ? 0 : bars - 1);
+test('as barras refinam a cada passo, até virarem a área embaixo da curva', () => {
+  const layout = sceneLayout(1440, 900, 609);
+  const counts = [0, 1, 2, 3, 4, 5].map((step) => sceneBars(layout, 1440, step).length);
+  assert.ok(counts.every((count, i) => !i || count > counts[i - 1]), String(counts));
+  assert.ok(sceneGap(layout, 4) > 0);
+  assert.equal(sceneGap(layout, 5), 0);
+});
+
+test('o desenho vai até a borda direita e não passa por cima do texto', () => {
+  for (const [width, height, text] of [[1920, 1080, 643], [1440, 900, 609], [1280, 720, 598], [900, 520, 571], [620, 800, 536]]) {
+    const layout = sceneLayout(width, height, text);
+    for (let step = 0; step <= 5; step++) {
+      const bars = sceneBars(layout, width, step), last = bars[bars.length - 1];
+      assert.ok(last.x + last.width >= width, `${width} passo ${step}: falta a borda direita`);
+      for (const bar of bars.filter((one) => one.height && one.x < text)) assert.ok(bar.height <= layout.low, `${width} passo ${step}: barra sobre o texto`);
+    }
   }
-  assert.equal(artColumns(3, 50).filter((column) => column.filled).length, 24);
-  assert.equal(artColumns(3, 0).some((column) => column.filled), false);
+});
+
+test('no carregamento as barras partem do mesmo toco e sobem uma por vez, sem descer', () => {
+  for (const width of [1280, 1440]) {
+    const layout = sceneLayout(width, 900, 609);
+    /* A lasca cortada pela borda sobe com a última barra inteira. */
+    const whole = sceneBars(layout, width, 3).filter((bar) => width - bar.x > bar.width * 0.3).length;
+    const heights = sceneBars(layout, width, 3).map((bar) => bar.height);
+    const shown = (/** @type {number} */ percent) => sceneBars(layout, width, 3, percent).map((bar) => bar.height * bar.scale);
+    const stub = shown(0)[0];
+    for (const percent of [-1, 0]) assert.ok(shown(percent).every((height) => Math.abs(height - stub) < 0.01), 'todas no mesmo ponto de partida');
+    assert.ok(shown(100).every((height, i) => Math.abs(height - heights[i]) < 0.01));
+    let before = shown(0);
+    for (let percent = 1; percent <= 100; percent++) {
+      const now = shown(percent), moving = now.slice(0, whole).filter((height, i) => height > stub + 0.01 && height < heights[i] - 0.01);
+      assert.ok(now.every((height, i) => height >= before[i]), `${percent}% desceu`);
+      assert.ok(moving.length <= 1, `${percent}%: mais de uma subindo`);
+      before = now;
+    }
+  }
+  assert.deepEqual(loadingScales([10, 20], 2, 50), [1, 0.1]);
 });
 
 /* ---------- a conta ---------- */
@@ -183,6 +216,15 @@ test('escolher a conta instala o programa e segue para a entrada dela', async ()
   assert.deepEqual(seen, ['install', 'signIn', 'signIn', 'connected']);
   assert.ok(names().indexOf('openCodeInstall') < names().indexOf('opencodeProviderLoginStart'));
   assert.deepEqual([world.accountId, world.ready], ['openai', true]);
+});
+
+test('a fase sem número, depois do download, não faz as barras descerem', async () => {
+  const {flow} = harness({openCodeInstall: () => new Promise(() => {})}, {found: '', installable: true});
+  void flow.pick(ACCOUNTS.openai);
+  await new Promise((resolve) => setImmediate(resolve));
+  const reached = [{phase: 'download', percent: 40}, {phase: 'download', percent: 30}, {phase: 'verify'}].map((payload) => { flow.progress(payload); return flow.install.reached; });
+  assert.deepEqual(reached, [40, 40, 40]);
+  assert.equal(flow.install.percent, -1, 'o texto não inventa número');
 });
 
 test('quem segue enquanto baixa não é puxado de volta', async () => {

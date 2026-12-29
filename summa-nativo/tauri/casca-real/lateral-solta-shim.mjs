@@ -123,7 +123,7 @@ export function esconderForaDoPainel(painel) {
  */
 export function marcarArrastoBarra() {
   if (typeof document === 'undefined') return;
-  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, .setup-bar, #mini-head, .sidechat-window .sidechat-head, .sidechat-window .sidechat-head-title').forEach((el) => {
+  document.querySelectorAll('body>header, .header-nav, .side-gap, #tabs, #tabs-list, .chat-head, #chat-strip, .setup-bar, #mini-head, .sidechat-window .sidechat-head, .sidechat-window .sidechat-head-title').forEach((el) => {
     if (!el.hasAttribute('data-tauri-drag-region')) el.setAttribute('data-tauri-drag-region', '');
   });
 }

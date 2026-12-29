@@ -23,7 +23,6 @@
 .release-install-ok{color:var(--fg-strong)}
 .release-install-ok::before{content:"✓ "}
 .release-install-error{margin-bottom:var(--space-3)!important;color:var(--danger-text)}
-.release-install-bar{display:block;width:100%;height:6px;margin-top:var(--space-2)}
 .release-logins{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}
 .release-login{display:flex;gap:var(--space-4);padding:var(--space-4) var(--space-5)}
 .release-login+.release-login{border-top:1px solid var(--border)}

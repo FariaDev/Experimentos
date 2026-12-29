@@ -52,15 +52,17 @@ test('a altura da caixa só é guardada quando a pessoa ajusta', () => {
   assert.equal(normalizarEstadoAoGravar(atual, {}).composerHeight, 96);
 });
 
-test('caixa: Conferir na fileira, um id de cada, e todo item do clipe com ação', () => {
+test('caixa: Conferir na fileira, um id de cada, e todo item do + com ação', () => {
   const pagina = ler('casca.html');
   const html = pagina.slice(0, pagina.indexOf('</main>'));
-  for (const id of ['messages', 'composer', 'send', 'stop', 'check', 'attach', 'attachments', 'activity', 'chat', 'calculator', 'calc-open', 'chat-collapse', 'chat-restore']) {
+  for (const id of ['messages', 'composer', 'send', 'stop', 'check', 'attach', 'attachments', 'activity', 'chat', 'calculator', 'calc-open', 'chat-restore']) {
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id);
   }
+  assert.equal(pagina.split('id="chat-collapse"').length - 1, 1, 'fora da coluna, para não sumir com ela');
   const fileira = html.slice(html.indexOf('class="composer-actions"'), html.indexOf('id="attach-pop"'));
   assert.match(fileira, /id="check"/);
   const menu = html.slice(html.indexOf('id="attach-pop"'), html.indexOf('id="model-pop"'));
+  assert.match(menu, /id="calc-open"/, 'a calculadora mora no +');
   const codigo = ler('casca-real/src/chat/chat-attachments.mjs') + ler('casca-real/src/main.mjs');
   for (const [, id] of menu.matchAll(/<button id="([\w-]+)"/g)) assert.match(codigo, new RegExp(`\\('#${id}'\\)\\??\\.(addEventListener|onclick)`), id);
 });

@@ -136,7 +136,7 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   });
   search.placeholder = t('notebook.search');
   search.setAttribute('aria-label', search.placeholder);
-  empty.textContent = t('notebook.empty');
+  empty.replaceChildren(Object.assign(document.createElement('strong'), {textContent: t('notebook.emptyTitle')}), t('notebook.empty'));
   /* Livre não tem matéria: nem notas, nem erros. */
   tabs[2].hidden = tabs[3].hidden = !course();
  }

@@ -7,6 +7,7 @@
    Dois leitores bastam para qualquer número de abas: sem lado a lado, a aba
    aberta fica sempre no primeiro; com lado a lado, clicar numa aba fora de
    vista troca o leitor que tem o foco. */
+import {joinMenu} from './menu-join.mjs';
 import {$, S, save, toast} from './state.mjs';
 import {icon} from '../icons.mjs';
 import {t, LANGUAGE_EVENT} from './ui-text.mjs';
@@ -36,7 +37,7 @@ const strip = {order: [], focus: 0};
 /** @type {FreeFacts|null} */
 let free = null;
 /** @type {{open: (id: string) => unknown, leaveTool: () => void, activeTool: () => string, closeSettings: () => Promise<boolean>}} */
-const host = {open: () => {}, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
+const host = {open: () => {}, canOpen: () => true, leaveTool: () => {}, activeTool: () => '', closeSettings: async () => true};
 let painted = '';
 /** As reaberturas em fila: ⌘⇧T repetido não embaralha as posições. */
 let reopening = Promise.resolve(false);
@@ -295,8 +296,11 @@ function closePdf(path) {
   if (panel === second || remaining) second?.clear();
 }
 
-function toggleBeside() {
+/** Divide a folha ou fica só com a do botão clicado; a outra volta quando dividir
+ * de novo. @param {PdfPanel} [from] */
+function toggleBeside(from) {
   const [first, second] = S.panels;
+  if (beside() && from === second && second.path) showInReader(first, second.path);
   if (!beside() && second && !second.path) {
     const paths = pdfPaths();
     const at = first.path ? paths.indexOf(first.path) : -1;
@@ -385,7 +389,7 @@ function tabNode(id, active, shown) {
   button.setAttribute('aria-controls', 'stage');
   button.tabIndex = active ? 0 : -1;
   button.title = face.name;
-  if (face.icon) button.innerHTML = icon(face.icon);
+  button.innerHTML = icon(face.icon || 'file');
   const label = document.createElement('span');
   const [head, tail] = splitTabName(face.name);
   if (tail) {
@@ -414,6 +418,22 @@ function paintSheetNames() {
   }
 }
 
+/** "Lado a lado" mora na barra de cada PDF, sempre antes do ⋯. Com a folha dividida,
+ * o mesmo botão fica aceso e deixa só o PDF em que ele está. */
+function paintBesideButtons() {
+  const two = beside(), hidden = !two && (!roomForTwo() || pdfPaths().length < 2);
+  const label = t(two ? 'tabs.onlyThis' : 'tabs.beside');
+  for (const panel of S.panels ?? []) {
+    const button = panel.q?.('.beside');
+    if (!button) continue;
+    button.hidden = hidden;
+    if (button.getAttribute('aria-label') === label && button.dataset.two === String(two)) continue;
+    button.dataset.two = String(two);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+}
+
 /** Repinta a tira; sem mudança, não troca nó nenhum (o foco e o hover ficam). */
 export function paintTabs() {
   const list = $('#tabs-list');
@@ -433,11 +453,7 @@ export function paintTabs() {
     if (focused) (current ?? list).querySelector('.tab-open')?.focus();
     window.dispatchEvent(new Event('desk-tabs-painted'));
   }
-  const pair = $('#tabs-beside');
-  if (pair) {
-    pair.hidden = !roomForTwo() || !!tool || !!free?.open || (pdfPaths().length < 2 && !beside());
-    pair.setAttribute('aria-pressed', String(beside()));
-  }
+  paintBesideButtons();
   fitTabs();
 }
 
@@ -514,7 +530,10 @@ function setMoreMenu(open, {focus = false} = {}) {
   }
   pop.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  if (open) placeUnder(pop, button);
+  if (open) {
+    placeUnder(pop, button);
+    joinMenu(button, pop);
+  }
   if (!focus) return;
   if (open) menuButtons(pop)[0]?.focus();
   else button.focus();
@@ -593,7 +612,23 @@ function menuItem(label, name, run) {
   return button;
 }
 
+/** As ferramentas que ainda não têm aba, no fim do menu. */
+function paintAddTools() {
+  const pop = $('#tabs-add-pop');
+  if (!pop) return;
+  let box = $('#tabs-add-tools');
+  if (!box) {
+    box = Object.assign(document.createElement('div'), {id: 'tabs-add-tools'});
+    pop.append(box);
+  }
+  const items = ['review', 'geogebra', '/livros', 'plan'].filter((id) => !strip.order.includes(id) && host.canOpen(id))
+    .map((id) => { const {name, icon: mark} = faceOf(id); return menuItem(name, mark, () => host.open(id)); });
+  box.hidden = !items.length;
+  box.replaceChildren(...(items.length ? [document.createElement('hr'), ...items] : []));
+}
+
 function paintAddMenu() {
+  paintAddTools();
   const box = $('#tabs-add-course');
   if (!box) return;
   box.hidden = S.workspace?.kind === 'free';
@@ -635,7 +670,10 @@ function setAddMenu(open, {focus = false} = {}) {
   if (open) paintAddMenu();
   pop.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
-  if (open) placeUnder(pop, button);
+  if (open) {
+    placeUnder(pop, button);
+    joinMenu(button, pop);
+  }
   if (!focus) return;
   if (open) menuButtons(pop)[0]?.focus();
   else button.focus();
@@ -748,9 +786,7 @@ export function connectTabs(actions) {
   if (sheet && typeof MutationObserver === 'function') new MutationObserver(fitTabs).observe(sheet, {attributes: true, attributeFilter: ['data-upto']});
   /* A letra do app chega depois da primeira pintura e muda a largura dos nomes. */
   void document.fonts?.ready?.then(fitTabs);
-  const pair = $('#tabs-beside');
-  pair.innerHTML = icon('columns');
-  pair.addEventListener('click', toggleBeside);
+  window.addEventListener('desk-beside', (event) => toggleBeside(/** @type {CustomEvent<{panel: PdfPanel}>} */ (event).detail?.panel));
   wireAddMenu();
   wireMoreMenu();
   window.addEventListener('desk-tab-marked', (event) => {

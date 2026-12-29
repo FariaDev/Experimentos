@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {enunciadoDesenhado} from './exercicio-recorte.mjs';
 import {icon} from '../../icons.mjs';
 import core from '../generated/livros.core.js';
@@ -454,6 +455,8 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
    c.titulo.setAttribute('aria-expanded',String(!c.sumario.hidden));
    c.mais.setAttribute('aria-expanded',String(!c.menu.hidden));
    c.marcas.setAttribute('aria-expanded',String(!c.marcasPop.hidden));
+   const botao=[[c.modo,c.modoPop],[c.titulo,c.sumario],[c.mais,c.menu],[c.marcas,c.marcasPop]].find(([,menu])=>menu===aberto);
+   if(botao)joinMenu(botao[0],botao[1]);
   }
   function pintarSumario(){
    const idxLido=secoes.findLastIndex(s=>s.pagina<=leuAte.pagina);

@@ -5,7 +5,7 @@ import {applyAttrs,applyView} from './live-view.mjs';
 import toastCore from './generated/toastview.core.js';
 import statusCore from './generated/statusview.core.js';
 import tutorHeaderCore from './generated/tutorheader.core.js';
-import {text as translate} from './ui-text.mjs';
+import {t,text as translate} from './ui-text.mjs';
 
 /* Fila de toasts, ponto de estado e faixa de atividade (#722: saíram de
    state.mjs, que reexporta o bloco). O import de volta de state.mjs só é
@@ -81,6 +81,12 @@ export function connectionState(state,label,reason){
  S.link={state:String(state||''),label:text,reason:state==='error'?String(reason||''):''};
  announceLink();
 }
-export function activity(text){const box=$('#activity');if(box)applyView(box,toastCore.activityView(translate(String(text||''))));}
+export function activity(text){
+ const box=$('#activity');if(!box)return;
+ const shown=translate(String(text||''));
+ /* "Pensando…" já está no fim da conversa: aqui ela fica só para o leitor de tela. */
+ box.toggleAttribute?.('data-quiet',shown===t('tutor.thinking')&&!!$('#messages')?.querySelector('.turn-wait'));
+ applyView(box,toastCore.activityView(shown));
+}
 /* Passo ao vivo no lugar da linha simples: ponto pulsante + rótulo curto. */
-export function activityLive(text){const box=$('#activity');if(box)applyView(box,toastCore.activityLiveView(translate(String(text||''))));}
+export function activityLive(text){const box=$('#activity');box?.removeAttribute?.('data-quiet');if(box)applyView(box,toastCore.activityLiveView(translate(String(text||''))));}

@@ -172,6 +172,8 @@ class NoFalso {
   getAttribute(nome) { return this._attrs.has(nome) ? this._attrs.get(nome) : null; }
   /** @param {string} nome */
   hasAttribute(nome) { return this._attrs.has(nome); }
+  /** @param {string} nome @param {boolean} [ligado] */
+  toggleAttribute(nome, ligado = !this.hasAttribute(nome)) { if (ligado) this.setAttribute(nome, ''); else this.removeAttribute(nome); return ligado; }
   /** @param {string} nome */
   removeAttribute(nome) { this._attrs.delete(nome); }
   getAttributeNames() { return [...this._attrs.keys()]; }

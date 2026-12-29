@@ -1,8 +1,8 @@
 /* Leitor de PDF: a numeração impressa e a área do arquivo solto. */
 
-/* A numeração impressa abre embaixo da pílula de controles. */
+/* A numeração impressa abre embaixo da barra. */
 .pdf-panel .pdf-printed{
- position:absolute;top:48px;right:8px;z-index:5;box-sizing:border-box;width:292px;max-width:calc(100% - 16px);
+ position:absolute;top:44px;right:6px;z-index:5;box-sizing:border-box;width:292px;max-width:calc(100% - 16px);
  display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;
  border:1px solid var(--border-strong);border-radius:var(--r-lg);background:var(--raised);box-shadow:var(--shadow-pop);color:var(--muted);font-size:var(--fs-sm);
 }

@@ -312,7 +312,7 @@ function createPanel(root,variant){
   label.append(field);
   form.append(label,el('p','fine',t('opencodeProviders.keyLead')));
   const row=el('div','op-key-actions');
-  row.append(actionButton(t('opencodeProviders.keyUse'),'key-submit',{},''),actionButton(t('opencodeProviders.cancel'),'key-cancel',{},''));
+  row.append(actionButton(t('opencodeProviders.keySave'),'key-submit',{},''),actionButton(t('opencodeProviders.cancel'),'key-cancel',{},''));
   form.append(row);
   if(keyHint)form.append(el('p','op-login-text',t(keyHint)));
   return form;
@@ -330,20 +330,22 @@ function createPanel(root,variant){
   if(sub)head.append(el('span','op-sub',sub));
   const meta=el('span','op-state-line');
   meta.append(el('span','op-status-dot',''),el('span','op-status',statusText(provider)));
-  body.append(head,meta);
+  body.append(head);
+  /* "Entrar" já diz que a conta não está ligada; o estado só aparece quando informa. */
+  if(provider.status!=='off'||!providerLoginAction(provider.plan))body.append(meta);
   row.classList.toggle('connected',provider.status==='connected');
   row.classList.toggle('expired',provider.status==='expired');
   row.append(mark(provider),body);
   if(provider.status!=='connected'){
    const loginAction=providerLoginAction(provider.plan);
+   if(provider.plan.kind==='oauth'&&provider.methods.some(method=>method.type==='key'&&method.usable)){
+    row.append(actionButton(t('opencodeProviders.keyUse'),'key',{provider:provider.id},'set-link'));
+   }
    if(loginAction){
     const label=provider.status==='expired'?'opencodeProviders.enterAgain':'opencodeProviders.enter';
     row.append(actionButton(t(label),loginAction,{provider:provider.id,method:provider.plan.methodID},''));
    }else{
     row.append(commandBlock(result,provider.command));
-   }
-   if(provider.plan.kind==='oauth'&&provider.methods.some(method=>method.type==='key'&&method.usable)){
-    row.append(actionButton(t('opencodeProviders.keyUse'),'key',{provider:provider.id},'set-link'));
    }
   }
   const progress=loginNode(provider);
@@ -403,9 +405,8 @@ function createPanel(root,variant){
   const nodes=[];
   if(variant==='settings'){
    const head=el('div','op-head');
-   head.append(el('span','set-group-label',t('opencodeProviders.title')));
-   head.append(actionButton(t('opencodeProviders.reload'),'refresh',{},'set-link'));
-   nodes.push(head,el('p','fine',t('opencodeProviders.lead')));
+   head.append(el('p','fine',t('opencodeProviders.lead')),actionButton(t('opencodeProviders.reload'),'refresh',{},'set-link'));
+   nodes.push(head);
   }else{
    nodes.push(el('p','op-title',t('opencodeProviders.title')));
   }

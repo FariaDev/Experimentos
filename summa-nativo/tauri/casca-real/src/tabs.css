@@ -1,19 +1,33 @@
 /* A tira de abas e a folha (redesenho, fatia 4): `#tabs` em cima, `#stage`
-   embaixo. A aba aberta tem o fundo da folha e a faixa na cor da matéria; ela e
-   a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
+   embaixo. A aba aberta tem o fundo da folha e se abre nela em curva, com uma linha
+   só em volta das duas; as outras ficam soltas na tira, separadas por um traço, e só
+   ganham fundo com o mouse. O peso do nome não muda ao abrir, para a aba não mudar
+   de largura. A cor da matéria fica no ícone; lado a lado, só no da folha
+   em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);contain:inline-size style}
-#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
+#tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 28px;background:var(--bg);z-index:7}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0}
 /* As abas encolhem até 168px (`TAB_MIN`); daí em diante vão para o menu `#tabs-more`. */
 #tabs-list.measuring{flex:1 1 0}
 #tabs-list.measuring>.tab{flex:none}
-.tab{position:relative;flex:0 1 auto;min-width:0;height:38px;display:flex;align-items:center;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--muted);overflow:hidden;border:solid transparent;border-width:0 1px}
+.tab{position:relative;flex:0 1 auto;min-width:0;box-sizing:border-box;height:30px;margin-bottom:var(--space-1);display:flex;align-items:center;border-radius:var(--r-inner);color:var(--muted);border:solid transparent;border-width:0 1px}
 .tab[hidden]{display:none}
 .tab:hover{color:var(--fg);background:var(--hover)}
-.tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
-.tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
+.tab.shown{color:var(--fg)}
+/* O topo é o do fundo com o mouse. Embaixo, 1px por cima da folha: cobre a linha dela,
+   e os pés a continuam. O recorte anda 1px para dentro: a largura da aba é quebrada, e
+   sobraria um fio da borda reta. */
+.tab.on{height:35px;margin-bottom:-1px;padding-bottom:6px;background:var(--surface);color:var(--fg);border-color:var(--sheet-edge);border-top-width:1px;border-radius:var(--r-sm) var(--r-sm) 0 0}
+.tab.on::before,.tab.on::after{
+ content:"";position:absolute;bottom:0;box-sizing:border-box;width:17px;height:17px;border:solid var(--sheet-edge);
+ box-shadow:0 0 0 8px var(--surface);pointer-events:none;
+}
+.tab.on::before{right:100%;clip-path:inset(0 -1px 0 1px);border-width:0 1px 1px 0;border-bottom-right-radius:var(--r-card)}
+.tab.on::after{left:100%;clip-path:inset(0 1px 0 -1px);border-width:0 0 1px 1px;border-bottom-left-radius:var(--r-card)}
+.tab:not(.on,.shown)+.tab:not(.on,.shown)::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:1px;background:var(--border)}
+.tab.on .tab-open>.icon{color:var(--subject)}
+.tab-open>.icon{transition:color var(--t-fast) var(--ease-out)}
 .tab-open{height:100%;flex:0 1 auto;min-width:0;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
-.tab:is(.on,.shown) .tab-open{font-weight:600}
 .tab-open:hover,.tab-open:active{background:none}
 .tab-open:focus-visible{outline-offset:-3px}
 .tab-open .icon{flex:none;width:16px;height:16px}
@@ -35,7 +49,6 @@
 #tabs>#tabs-more{width:auto;min-width:32px;gap:2px;padding:0 6px 0 9px;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 #tabs-more[hidden]{display:none}
 #tabs-more .icon{width:14px;height:14px}
-#tabs-beside{margin-left:auto}
 #tabs :is(#tabs-add-pop,#tabs-more-pop){top:42px;right:auto;width:264px}
 #tabs :is(#tabs-add-pop,#tabs-more-pop){overflow-y:auto}
 #tabs :is(#tabs-add-pop,#tabs-more-pop) :is(button,.more-row,hr){flex:none}
@@ -45,7 +58,7 @@
 #tabs-more-pop button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tabs-add-pop .menu-title{margin:0;padding:6px 10px 4px;font-size:var(--fs-sm);color:var(--muted)}
 #tabs :is(#tabs-add-pop,#tabs-more-pop) hr{width:auto;margin:5px 10px;border:0;border-top:1px solid var(--border)}
-#tabs-add-pop :is(#tabs-add-course,#free-bar):not([hidden]){display:flex;flex-direction:column}
+#tabs-add-pop :is(#tabs-add-course,#free-bar,#tabs-add-tools):not([hidden]){display:flex;flex-direction:column}
 #tabs>.material-pop{top:42px;left:14px;max-height:min(60vh,420px)}
 /* Coluna estreita: a ferramenta aberta em segundo plano fica só com o ícone. */
 :where(#references[data-upto~="560"]) .tab-tool:not(.on) .tab-open>span,:where(#references[data-upto~="560"]) .tab-tool:not(.on)>.tab-close{display:none}

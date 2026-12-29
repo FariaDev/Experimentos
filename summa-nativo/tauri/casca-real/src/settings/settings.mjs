@@ -1,4 +1,5 @@
 // @ts-check
+import {paintNavIcons} from './nav-icons.mjs';
 import settingsCore from '../generated/settingsview.core.js';
 import {applyIcons, preserveFocus, renderChildren} from '../view-host.mjs';
 import {icon} from '../../icons.mjs';
@@ -24,6 +25,7 @@ function renderNav(/** @type {boolean} */ focus, ring = true) {
   const tabs = $('#settings-tabs');
   if (!tabs) return;
   preserveFocus(tabs, () => renderChildren(tabs, settingsCore.navChildren(current), HANDLERS));
+  paintNavIcons(tabs, 'sec');
   const here = tabs.querySelector('[aria-current="page"]');
   if (focus) focusWithRing(here, ring);
   /* Em folha baixa as seções são uma linha que rola de lado. */

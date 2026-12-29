@@ -4,13 +4,15 @@
    atrás. É um <dialog> sem `showModal`: os atalhos do app já param com
    `dialog[open]`, e os botões da janela no Windows e no Linux seguem por cima.
 
-   O símbolo se desenha na abertura, encolhe para o canto da marca e refina as
-   barras a cada tela: é ele que diz quanto falta. */
+   O símbolo se desenha na abertura e volta no fim; nas cenas, quem diz quanto
+   falta é a conta em cima do título. */
 import {icon} from '../../icons.mjs';
 import {S, toast} from '../state.mjs';
-import {t, currentLanguage} from '../ui-text.mjs';
+import {t, currentLanguage, setUiLanguage, LANGUAGE_EVENT} from '../ui-text.mjs';
+import {initChoiceStrip, paintChoiceStrip} from '../settings/choice-strip.mjs';
 import {reducedMotion} from '../settings/accessibility-preferences.mjs';
-import {buildArt, paintArt} from '../setup/setup-art.mjs';
+import {svg} from '../setup/setup-art.mjs';
+import {buildScene, paintScene} from '../setup/setup-scene.mjs';
 import {MODOS} from '../livros/cheia.mjs';
 import {livroAtual} from '../livros/atual.mjs';
 import {CENAS, ajustarCena, escolherModo, medidasHtml, montarCena, pararCena} from './cenas.mjs';
@@ -88,16 +90,6 @@ function miolo() {
     + `<div class="n-palco"><div class="n-cena" aria-hidden="true"></div><button type="button" class="n-repetir" data-acao="repetir" aria-label="${t('news.replay')}" title="${t('news.replay')}">${icon('rotateCcw')}</button></div>`;
 }
 
-/** O símbolo grande no canto, ou pequeno no lugar da marca. @param {boolean} pequeno */
-function lugarDaArte(pequeno) {
-  const arte = um('.n-arte');
-  if (!pequeno) { arte.style.transform = 'none'; return; }
-  const el = /** @type {HTMLElement} */ (janela), fora = el.getBoundingClientRect(), marca = um('.n-marca').getBoundingClientRect(), lado = parseFloat(getComputedStyle(arte).width);
-  /* A janela abre crescendo: os retângulos vêm com essa escala; `lado` e o translate, não. */
-  const escala = fora.width / el.offsetWidth || 1;
-  arte.style.transform = `translate(${(marca.left - fora.left) / escala - (el.offsetWidth - lado)}px,${(marca.top - fora.top) / escala - 1 - (el.offsetHeight - lado)}px) scale(${30 / lado})`;
-}
-
 /** Pinta a tela de agora. @param {number} [sentido] 1 avança, -1 volta, 0 sem entrada */
 function pintar(sentido = 0) {
   if (!janela) return;
@@ -106,13 +98,14 @@ function pintar(sentido = 0) {
   janela.dataset.tela = id;
   janela.dataset.subject = cena ? CENAS[id].materia : 'calc';
   um('.n-corpo').innerHTML = miolo();
-  um('.setup-count').textContent = conta ? t('news.count', conta) : '';
+  if (conta) um('.n-texto,.n-largo').insertAdjacentHTML('afterbegin', `<p class="n-conta">${t('news.count', conta)}</p>`);
+  /** @type {ChildNode} */ (um('.n-pular').firstChild).textContent = t('news.skip');
+  um('.n-pe [data-acao=voltar]').textContent = t('news.previous');
   um('.n-pular').hidden = id === 'fim';
   um('.n-pe').hidden = solta;
   um('.n-pe [data-acao=voltar]').hidden = !estado.aqui;
   um('.n-pe [data-acao=avancar]').textContent = estado.aqui === telas().length - 1 ? t('setup.start.go') : t('news.next');
-  paintArt(um('.n-arte'), estado.caminho === 'boasVindas' ? estado.aqui + 1 : Math.min(5, estado.aqui));
-  lugarDaArte(!solta);
+  desenhar();
   if (cena) montarCena(um('.n-palco'), id);
   if (!sentido) return;
   [...um('.n-texto,.n-largo').children].forEach((el, i) => {
@@ -123,30 +116,31 @@ function pintar(sentido = 0) {
   focar(um(solta ? '.n-corpo .n-principal' : '.n-pe .n-principal'), sentido === 1 && teclado);
 }
 
+/** O desenho da primeira abertura, na medida desta tela; as cenas o escondem. */
+function desenhar() {
+  if (!janela) return;
+  const texto = um('.n-texto,.n-largo'), beira = janela.getBoundingClientRect().left;
+  paintScene(um('.n-arte'), {width: janela.clientWidth, height: janela.clientHeight, text: texto.getBoundingClientRect().right - beira + 24, step: estado.caminho === 'boasVindas' ? estado.aqui + 1 : Math.min(5, estado.aqui)});
+}
+
 /* A abertura: a caneta desenha a integral e as barras sobem embaixo dela. */
 async function desenharArte() {
   if (reducedMotion() || !janela) return;
-  const arte = um('.n-arte'), integral = /** @type {SVGPathElement} */ (arte.querySelector('.setup-integral')), barras = /** @type {SVGRectElement[]} */ ([...arte.querySelectorAll('.setup-bar-column')]);
-  const no = (/** @type {string} */ nome, /** @type {Record<string, string|number>} */ atributos) => {
-    const el = document.createElementNS('http://www.w3.org/2000/svg', nome);
-    for (const [chave, valor] of Object.entries(atributos)) el.setAttribute(chave, String(valor));
-    return el;
-  };
+  const arte = um('.n-arte'), integral = /** @type {SVGPathElement} */ (arte.querySelector('.setup-integral')), barras = /** @type {SVGRectElement[]} */ ([...arte.querySelectorAll('.setup-scene-bar')]);
   /* O contorno é simétrico pelo centro: a média dos dois lados é o caminho da caneta. */
   const pontos = (integral.getAttribute('d') || '').split('Z')[0].match(/-?\d+\.\d+/g)?.map(Number) || [];
   const lado = Array.from({length: Math.floor(pontos.length / 6)}, (_, i) => [pontos[i * 6], pontos[i * 6 + 1]]);
   const meia = lado.slice(0, Math.floor(lado.length / 2));
   const meio = meia.map(([x, y], i) => { const [u, v] = meia[meia.length - 1 - i]; return `${((x - u) / 2).toFixed(1)} ${((y - v) / 2).toFixed(1)}`; }).filter((_, i) => i % 6 === 0);
-  const mascara = no('mask', {id: 'news-pena', maskUnits: 'userSpaceOnUse', x: -60, y: -60, width: 130, height: 130});
-  const caneta = no('path', {d: `M-41 34L${meio.join('L')}L41 -34`, pathLength: 1, fill: 'none', stroke: '#fff', 'stroke-width': 19, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '1 2', transform: 'translate(-5.5 0) scale(0.93)'});
-  const grupo = no('g', {mask: 'url(#news-pena)'});
+  const mascara = svg('mask', {id: 'news-pena', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: janela.clientWidth, height: janela.clientHeight});
+  const caneta = svg('path', {d: `M-41 34L${meio.join('L')}L41 -34`, pathLength: 1, fill: 'none', stroke: '#fff', 'stroke-width': 19, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '1 2', transform: integral.getAttribute('transform') || ''});
+  const grupo = svg('g', {mask: 'url(#news-pena)'});
   mascara.append(caneta);
   integral.replaceWith(grupo);
   grupo.append(integral);
   arte.prepend(mascara);
   barras.forEach((barra, i) => {
-    const alta = Number(barra.getAttribute('height'));
-    barra.animate([{transform: `translateY(${alta}px) scaleY(0)`}, {transform: 'none'}], {duration: 550, delay: i * 17, easing: 'cubic-bezier(.2,0,.1,1)', fill: 'backwards'});
+    barra.animate([{transform: 'scaleY(0)'}, {transform: 'scaleY(1)'}], {duration: 550, delay: 120 + i * 60, easing: 'cubic-bezier(.2,0,.1,1)', fill: 'backwards'});
   });
   await caneta.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {duration: 1150, easing: 'cubic-bezier(.45,.05,.4,1)'}).finished.catch(() => {});
   grupo.replaceWith(integral);
@@ -227,36 +221,50 @@ function parar(sim) {
   }
 }
 
+/* Na primeira abertura, o idioma fica no pé, no mesmo lugar das outras telas dela. */
+function porIdioma() {
+  um('.setup-bar').insertAdjacentHTML('afterend', '<div id="news-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div>');
+  initChoiceStrip(um('#news-language'), {values: ['pt-BR', 'en'], value: currentLanguage(), labelOf: (/** @type {string} */ valor) => (valor === 'en' ? 'English' : 'Português'),
+    pick: async (/** @type {string} */ valor) => {
+      try { await setUiLanguage((await window.desk.languageSet({ui: valor})).ui); } catch (erro) { toast(/** @type {Error} */ (erro)?.message || String(erro)); }
+    }});
+}
+
+/** A mesma tela no outro idioma: a cena recomeça e o foco fica onde estava. */
+function trocouIdioma() {
+  if (!janela) return;
+  pintar();
+  const pilulas = janela.querySelector('#news-language');
+  if (pilulas) paintChoiceStrip(/** @type {HTMLElement} */ (pilulas), currentLanguage());
+}
+
 function montar() {
   document.getElementById('news-back')?.remove();
   janela = document.createElement('dialog');
   janela.id = 'news';
+  janela.dataset.caminho = estado.caminho;
   janela.setAttribute('aria-modal', 'true');
   janela.setAttribute('aria-labelledby', 'news-title');
-  janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region><span class="setup-brand"><span class="n-marca"></span>Summa</span><span class="setup-count"></span><button type="button" class="n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button></header>`
-    + `<div class="n-corpo"></div><footer class="n-pe">${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
-  const arte = buildArt();
-  arte.removeAttribute('id');
+  janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region></header>`
+    + `<div class="n-corpo"></div><footer class="n-pe"><button type="button" class="n-botao n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button>${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
+  if (estado.caminho === 'boasVindas') porIdioma();
+  const arte = buildScene();
   arte.classList.add('n-arte');
   janela.prepend(arte);
   janela.addEventListener('click', clicar);
   window.addEventListener('keydown', teclar, true);
+  window.addEventListener(LANGUAGE_EVENT, trocouIdioma);
   document.body.append(janela);
   janela.show();
   document.body.dataset.news = 'true';
   parar(true);
   olho = new ResizeObserver(() => {
     if (!janela) return;
-    const arteAgora = um('.n-arte'), palco = /** @type {HTMLElement|null} */ (janela.querySelector('.n-palco'));
-    arteAgora.style.transition = 'none';
-    lugarDaArte(tela() !== 'abre' && tela() !== 'fim');
+    const palco = /** @type {HTMLElement|null} */ (janela.querySelector('.n-palco'));
     if (palco) ajustarCena(palco);
-    void arteAgora.getBoundingClientRect();
-    arteAgora.style.transition = '';
+    desenhar();
   });
   olho.observe(janela);
-  /* A barra abre espaço para os botões da janela depois de montada, e a marca anda. */
-  olho.observe(um('.setup-bar'));
 }
 
 /** Tira a experiência da frente, sem encerrar. */
@@ -266,6 +274,7 @@ function esconder() {
   pararCena();
   olho?.disconnect();
   window.removeEventListener('keydown', teclar, true);
+  window.removeEventListener(LANGUAGE_EVENT, trocouIdioma);
   delete document.body.dataset.news;
   parar(false);
   janela = null;

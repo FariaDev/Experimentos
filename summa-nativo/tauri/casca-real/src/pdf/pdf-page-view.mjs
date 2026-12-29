@@ -221,7 +221,7 @@ const selectNode = (label, options, path) => viewEl('select', [
   classAttr('pdf-select'), ariaAttr('label', documentAria(label)), onAttr('change', 'OpenDoc'), attr('hidden', ''),
 ], optionNodes(options, path));
 
-/* ---------- controles da folha: a pílula no canto e os três menus ---------- */
+/* ---------- controles da folha: a barra do alto e os três menus ---------- */
 
 const iconBtn = (cls, iconName, aria, handler, more = []) => viewEl('button', [
   attr('type', 'button'), ...iconBtnAttrs(cls, iconName, aria), attr('title', aria), onAttr('click', handler), ...more,
@@ -267,6 +267,8 @@ const titleBar = ({label, options, path, findOpen}) => viewEl('div', [
     attr('title', findTitle()), boolAttr('aria-pressed', findOpen), onAttr('click', 'ToggleFind'),
   ], []),
   iconBtn('marks', 'bookmark', marksAria(label), 'ToggleMarks', menuBtnAttrs),
+  /* A tira de abas (`tabs.mjs`) diz quando aparece e troca o nome e o ícone. */
+  iconBtn('beside', 'columns', message('tabs.beside'), 'ToggleBeside', [attr('hidden', '')]),
   iconBtn('more', 'more', moreAria(label), 'ToggleMore', menuBtnAttrs),
 ]);
 
@@ -305,7 +307,7 @@ export const rotateBtnNode = (label, rotation) => itemNode('rotate', 'rotateCw',
 
 const moreMenu = (label, rotation) => popNode('pdf-more-pop', moreAria(label), [
   viewEl('div', [classAttr('more-zoom')], [
-    viewEl('span', [classAttr('more-zoom-title')], [viewText(zoomRowLabel())]),
+    viewEl('span', [classAttr('more-zoom-title'), dataAttr('icon', 'zoomIn')], [viewText(zoomRowLabel())]),
     iconBtn('out', 'minus', outAria(), 'ZoomOut'),
     viewEl('span', [classAttr('zoom-label')], []),
     iconBtn('in', 'plus', inAria(), 'ZoomIn'),
@@ -330,7 +332,7 @@ const stage = () => viewEl('div', [classAttr('pdf-stage')], [
   viewEl('div', [classAttr('pdf-viewport')], []),
 ]);
 
-/* A busca ocupa o lugar da pílula enquanto está aberta. */
+/* A busca ocupa o lugar da barra enquanto está aberta. */
 const findForm = (label) => viewEl('form', [
   classAttr('pdf-find'), attr('role', 'search'), onAttr('submit', 'Find'), attr('hidden', ''),
 ], [

@@ -2,6 +2,7 @@
 import {$} from './state.mjs';
 import {parseMessage} from './i18n.mjs';
 import {formatNumber,t,text} from './ui-text.mjs';
+import {loadingChart,paintChart} from './loading-chart.mjs';
 import {noteItems} from './update-notes.mjs';
 
 const updateSteps=['update.stepDownload','update.stepVerify','update.stepRestart'];
@@ -23,6 +24,7 @@ function panelSteps(){
  const download=panelNode('li');
  const bar=panelNode('div','bar');
  bar.setAttribute('aria-hidden','true');
+ bar.append(loadingChart());
  download.append(panelNode('span','',updateSteps[0]),panelNode('span','bytes'),bar);
  steps.append(download,...updateSteps.slice(1).map(key=>panelNode('li','',key)));
  return steps;
@@ -118,7 +120,7 @@ export function paintUpdatePanel({status,version,notes,size,label,bytes,percent}
  $('#update-panel-notes').hidden=!offered||!$('#update-panel-notes').childElementCount;
  $('#update-panel-status').textContent=!offered?label:size?t('update.dialogSize',{size}):t('update.dialogKeep');
  $('#update-panel-bytes').textContent=bytes;
- paintUpdateBar($('#update-panel-bar'),status,percent);
+ paintChart($('#update-panel-bar').firstElementChild,status==='downloading'?percent:status==='failed'?0:100);
  $('#update-panel-steps').dataset.updatePhase=status;
  $('#update-panel-steps').hidden=offered||status==='legacy-origin';
  $('#update-panel-start').hidden=!offered;

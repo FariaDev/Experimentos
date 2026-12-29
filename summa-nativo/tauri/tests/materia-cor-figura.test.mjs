@@ -72,3 +72,11 @@ test('sem cor de matéria, o botão principal contrasta com a letra e com o fund
   }
   assert.match(css, /\n\[data-subject\]\{--subject-fg:#161616\}/, 'com cor de matéria a letra volta a ser escura');
 });
+
+test('a Livre e a matéria sem figura têm desenho, fora da lista de escolha', () => {
+  const fonte = readFileSync(new URL('../casca-real/src/subject.mjs', import.meta.url), 'utf8');
+  assert.match(fonte, /export function subjectMark/);
+  assert.ok(!FIGURE_IDS.includes('free') && !FIGURE_IDS.includes('letter'));
+  const css = readFileSync(new URL('../casca-real/style.css', import.meta.url), 'utf8');
+  for (const id of ['free', 'letter']) assert.ok(css.includes(`[data-subject=${id}]{--subject:var(--sub-${id})}`), id);
+});

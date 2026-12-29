@@ -13,6 +13,7 @@ const TOP_BARS = [
   {selector: '.setup-bar', when: body => body.hasAttribute('data-first-run')},
   /* A última faixa até a borda direita: o cabeçalho do tutor ou, sem ele ao
      lado (recolhido ou janela estreita), a tira de abas. */
+  {selector: '#chat-strip', when: body => !body.classList.contains('chat-full')},
   {selector: '.chat-head', when: (body, win) => !body.classList.contains('chat-collapsed') && (body.classList.contains('chat-full') || win.innerWidth > 900)},
   {selector: '#tabs', when: () => true},
 ];
@@ -112,6 +113,7 @@ export function initTitleBar({doc, desk, label, languageEvent}) {
 }
 
 function addMenuButton(doc, desk, label) {
+  doc.querySelector('#app-menu-button[data-shim-menu]')?.remove();
   const button = doc.createElement('button');
   button.type = 'button';
   button.id = 'app-menu-button';

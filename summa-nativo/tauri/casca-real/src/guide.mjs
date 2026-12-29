@@ -1,4 +1,5 @@
 // @ts-check
+import {paintNavIcons} from './settings/nav-icons.mjs';
 import guideCore from './generated/guideview.core.js';
 import {focusWithRing, fromKeyboard} from './focus-ring.mjs';
 import {applyIcons, renderChildren} from './view-host.mjs';
@@ -69,6 +70,7 @@ function paintGuide() {
   renderChildren($('#guide-nav'), guideCore.guideNavNodes(all, query ? '' : current), {
     GuidePick: (/** @type {any} */ event) => pick(event.currentTarget?.dataset?.section, fromKeyboard(event)),
   });
+  paintNavIcons($('#guide-nav'), 'section');
   for (const section of sections()) section.hidden = !!query || section.dataset.section !== current;
   $('#guide-section-title').textContent = query ? t('guide.searchTitle', {query: state.query.trim()}) : text(guideCore.guideTitle(current));
   $('#guide-lead').textContent = !query ? text(guideCore.guideLead(current)) : hits.length ? t('guide.hits', {count: hits.length}) : '';

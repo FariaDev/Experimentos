@@ -87,6 +87,8 @@ async function paintOpenCode() {
   const row = rows.find((/** @type {any} */ item) => item.id === 'opencode');
   $('#cfg-opencode-name').textContent = ['OpenCode', row?.version].filter(Boolean).join(' ');
   $('#cfg-opencode-state').textContent = !row ? '' : row.state === 'ok' ? t('settings.tutor.upToDate') : text(row.hint || row.note || '');
+  /* Faltou ou está velho: a linha aparece sem procurar. */
+  if (row && row.state !== 'ok') /** @type {HTMLDetailsElement} */ ($('#tutor-more')).open = true;
 }
 
 /* ---------- pintura e ligação ---------- */

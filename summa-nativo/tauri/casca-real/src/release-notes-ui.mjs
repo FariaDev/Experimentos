@@ -4,6 +4,7 @@ import {copyText} from './copy.mjs';
 import {t} from './ui-text.mjs';
 import {providerIcon} from './provider-icons.mjs';
 import {icon} from '../icons.mjs';
+import {loadingChart, paintChart} from './loading-chart.mjs';
 import {RELEASE_NOTES, loadReleaseNotesSeen, pendingReleaseNotes, releaseNotesSeen} from './release-notes.mjs';
 
 /* Janela de novidades. Abre sozinha uma vez depois de atualizar e, a qualquer
@@ -27,7 +28,7 @@ const PLANS = Object.freeze([
 let setupView;
 
 let facts = {binary: '', oldVersion: '', platform: '', supported: false};
-let install = {state: 'idle', phase: '', percent: -1, errorCode: '', version: ''};
+let install = {state: 'idle', phase: '', percent: -1, reached: 0, errorCode: '', version: ''};
 let installedHere = false;
 let progressWired = false;
 
@@ -100,9 +101,9 @@ function paintInstall(box) {
   box.replaceChildren();
   if (install.state === 'installing') {
     box.append(make('p', 'release-install-status', setupView.installPhaseText(install.phase, t)));
-    const bar = make('progress', 'release-install-bar');
-    if (install.percent >= 0) /** @type {HTMLProgressElement} */ (bar).value = install.percent / 100;
-    box.append(bar);
+    const chart = loadingChart(t('setup.install.aria'));
+    paintChart(chart, install.reached);
+    box.append(chart);
     return;
   }
   if (facts.binary && !facts.oldVersion) {
@@ -134,7 +135,7 @@ function askInstall(box) {
 /** Roda o instalador da Mesa e relê a detecção. @param {HTMLElement} box @returns {Promise<void>} */
 async function runInstall(box) {
   if (install.state === 'installing') return;
-  install = {state: 'installing', phase: 'prepare', percent: -1, errorCode: '', version: ''};
+  install = {state: 'installing', phase: 'prepare', percent: -1, reached: 0, errorCode: '', version: ''};
   wireProgress(box);
   if (box.contains(document.activeElement)) box.focus({preventScroll: true});
   paintInstall(box);
@@ -145,12 +146,12 @@ async function runInstall(box) {
     const binary = String(data?.detectedOpenCode || result.detected?.detectedOpenCode || result.binary || '');
     facts = {...facts, binary, oldVersion: String(data?.detectedOpenCodeOldVersion || '')};
     S.detected = {...(S.detected || {}), opencode: binary};
-    install = {state: 'done', phase: 'done', percent: 100, errorCode: '', version: String(result.version || '')};
+    install = {state: 'done', phase: 'done', percent: 100, reached: 100, errorCode: '', version: String(result.version || '')};
     installedHere = true;
     window.dispatchEvent(new Event('desk-engine-facts'));
     refreshCommands(box);
   } catch (error) {
-    install = {state: 'error', phase: '', percent: -1, errorCode: String(/** @type {{code?: string}} */ (error)?.code || 'failed'), version: ''};
+    install = {state: 'error', phase: '', percent: -1, reached: 0, errorCode: String(/** @type {{code?: string}} */ (error)?.code || 'failed'), version: ''};
   }
   paintInstall(box);
   if (document.activeElement === box) {
@@ -168,7 +169,7 @@ function wireProgress(box) {
     const percent = Number(payload?.percent);
     /* O percentual só existe no download e nunca volta; as outras fases ficam sem número. */
     const shown = percent >= 0 ? Math.max(install.percent, Math.min(100, percent)) : -1;
-    install = {...install, phase: String(payload?.phase || install.phase), percent: shown};
+    install = {...install, phase: String(payload?.phase || install.phase), percent: shown, reached: Math.max(install.reached, shown)};
     paintInstall(document.querySelector('#release-install-box') || box);
   });
 }
@@ -344,7 +345,7 @@ export async function openReleaseNotes() {
  */
 export async function openOpenCodeSetup() {
   await loadFacts(await window.desk.getConfig());
-  if (install.state !== 'installing') install = {state: 'idle', phase: '', percent: -1, errorCode: '', version: ''};
+  if (install.state !== 'installing') install = {state: 'idle', phase: '', percent: -1, reached: 0, errorCode: '', version: ''};
   openReleaseDialog([], {title: 'tutor.opencode.install', blocks: [setupBlock()]});
   const box = /** @type {HTMLElement | null} */ (document.querySelector('#release-install-box'));
   if (box && facts.supported && !facts.binary && !facts.oldVersion) await runInstall(box);

@@ -34,7 +34,7 @@ const aperta = async (/** @type {HTMLElement} */ botao, /** @type {Espera} */ es
 /* ---------- peças do app ---------- */
 
 const caixa = (faixa = '', ligado = false) => `<div class="n-caixa"><div class="n-faixa">${faixa}</div><span>${t('composer.hint.online')}</span>`
-  + `<div class="n-acoes"><span class="n-clipe${ligado ? ' n-ligado' : ''}">${icon('paperclip')}</span><span class="n-conferir">${icon('scan')}${t('check.short')}</span><span class="n-enviar">${icon('arrowUp')}</span></div></div>`;
+  + `<div class="n-acoes"><span class="n-clipe${ligado ? ' n-ligado' : ''}">${icon('plus')}</span><span class="n-conferir">${icon('scan')}${t('check.short')}</span><span class="n-enviar">${icon('arrowUp')}</span></div></div>`;
 const conversa = () => `<div class="n-conversa"><p class="n-eu">${ex().pergunta}</p><p>${ex().resposta}</p></div>`;
 const abas = (/** @type {string} */ atual) => `<div class="n-abas">${['review', 'all', 'errors', 'notes'].map((id) => (id === atual ? `<b>${t(`notebook.${id}`)}</b>` : `<span>${t(`notebook.${id}`)}</span>`)).join('')}</div>`;
 const SECANTE = '<p class="n-eq"><i>m</i> = [ <i>f</i>(<i>a</i> + <i>h</i>) − <i>f</i>(<i>a</i>) ] ÷ <i>h</i></p>';

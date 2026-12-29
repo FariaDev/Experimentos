@@ -2,13 +2,21 @@
 import {icon} from '../icons.mjs';
 import {t,formatNumber,LANGUAGE_EVENT} from './ui-text.mjs';
 import {abrirLeitor} from './livros/leitor.mjs';
+import {loadingChart,paintChart} from './loading-chart.mjs';
 import {livroAtual} from './livros/atual.mjs';
+import {openRowMenu} from './study/row-menu.mjs';
 
 let livros=[],ocupado=false,falha='',falhaLivro='',link='';
 /** @type {{titulo:string,pagina:number,total:number}|null} */
 let montagem=null;
 /** @type {{id:string,titulo:string,secoes:Array<{titulo:string,pagina:number,nivel:number}>,marcadoresRecusados:boolean}|null} */
 let confirmacao=null;
+/** O livro cujo nome se edita ou que se pergunta se sai, no lugar da linha dele.
+ * @type {{id:string,modo:'nome'|'remover'}|null} */
+let emEdicao=null;
+/** O último livro tirado da estante, enquanto dá para desfazer.
+ * @type {{id:string,titulo:string}|null} */
+let retirado=null;
 const shelf=()=>document.querySelector('section#livros-shelf');
 const grid=()=>document.querySelector('#livros-grid');
 /** @type {(()=>void)|null} */
@@ -61,6 +69,12 @@ function barra(chave,atual,total) {
  return el;
 }
 
+function graficoDe({pagina,total}) {
+ const grafico=loadingChart(t('livros.montando'));
+ paintChart(grafico,total?pagina/total*100:-1);
+ return grafico;
+}
+
 /* Aviso reutilizável da estante (a faixa das Configurações): nasce no cartão
    do livro que falhou ao abrir; nas demais falhas, na célula da grade. */
 function alertaEstante() {
@@ -71,6 +85,7 @@ function alertaEstante() {
 }
 
 function capaDe(livro) {
+ if(!livro.capa)return elemento('span','livros-capa livros-capa-vazia');
  const capa=elemento('img','livros-capa');
  capa.src=livro.capa;
  capa.alt='';
@@ -81,9 +96,87 @@ function localDe(livro) {
  return livro.secao?(livro.capitulo?t('livros.secao',{capitulo:formatNumber(livro.capitulo),secao:livro.secao}):livro.secao):t('livros.inicio');
 }
 
+function mais(livro){
+ const abrir=botao('',()=>openRowMenu(abrir,[
+  {label:t('livros.renomear'),run:()=>editar(livro.id,'nome')},
+  null,
+  {label:t('livros.remover'),danger:true,run:()=>editar(livro.id,'remover')},
+ ]),'icon-btn livros-do-livro');
+ abrir.innerHTML=icon('more');
+ abrir.dataset.maisDe=livro.id;
+ abrir.setAttribute('aria-label',t('livros.maisDe',{titulo:livro.titulo}));
+ abrir.setAttribute('aria-haspopup','menu');
+ abrir.setAttribute('aria-expanded','false');
+ return abrir;
+}
+
+function editar(id,modo){
+ emEdicao={id,modo};pintar();
+ const alvo=grid()?.querySelector('.livros-edicao input,.livros-edicao .plan-pill');
+ if(alvo instanceof HTMLInputElement)alvo.select();
+ if(alvo instanceof HTMLElement)alvo.focus();
+}
+
+function fecharEdicao(){
+ const id=emEdicao?.id;
+ emEdicao=null;pintar();
+ Array.from(grid()?.querySelectorAll('button')||[]).find(botao=>botao.dataset.maisDe===id)?.focus();
+}
+
+async function aoLivro(acao){
+ falha='';falhaLivro='';
+ try{await acao();}
+ catch{falha='livros.erroMudar';}
+ await atualizarEstante();
+}
+
+function edicaoDe(livro){
+ const form=/** @type {HTMLFormElement} */ (elemento('form','livros-edicao')),corpo=elemento('div','livros-item-corpo'),acoes=elemento('div','livros-acoes');
+ form.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fecharEdicao();}});
+ const cancelar=botao(t('livros.cancelar'),fecharEdicao,'plan-pill');
+ if(emEdicao?.modo==='nome'){
+  const campo=/** @type {HTMLInputElement} */ (elemento('input'));
+  campo.type='text';campo.value=livro.titulo;campo.maxLength=200;campo.spellcheck=false;
+  campo.setAttribute('aria-label',t('livros.nome'));
+  const salvar=elemento('button','plan-pill primary',t('livros.salvar'));salvar.type='submit';
+  form.addEventListener('submit',e=>{
+   e.preventDefault();const novo=campo.value.trim();
+   if(novo&&novo!==livro.titulo){const antigo=livro.titulo;livro.titulo=novo;void aoLivro(()=>window.desk.livrosRenomear(livro.id,novo).catch(erro=>{livro.titulo=antigo;throw erro;}));}
+   fecharEdicao();
+  });
+  acoes.append(salvar,cancelar);corpo.append(campo,acoes);
+ }else{
+  const sim=elemento('button','plan-pill danger',t('livros.remover'));sim.type='submit';
+  form.addEventListener('submit',e=>{e.preventDefault();emEdicao=null;void remover(livro);});
+  acoes.append(cancelar,sim);
+  corpo.append(elemento('strong','',t('livros.removerPergunta',{titulo:livro.titulo})),elemento('p','',t('livros.removerTexto')),acoes);
+ }
+ form.append(capaDe(livro),corpo);
+ return form;
+}
+
+async function remover(livro){
+ await aoLivro(async()=>{await window.desk.livrosRemover(livro.id);livros=livros.filter(outro=>outro.id!==livro.id);retirado={id:livro.id,titulo:livro.titulo};});
+ /** @type {HTMLElement|null|undefined} */ (grid()?.querySelector('.livros-retirado button'))?.focus();
+}
+
+function avisoRetirado(){
+ const aviso=elemento('p','livros-retirado');
+ aviso.setAttribute('role','status');
+ const volta=botao(t('livros.desfazer'),()=>{
+  const livro=retirado;if(!livro)return;
+  retirado=null;
+  void aoLivro(()=>window.desk.livrosDevolver(livro.id)).then(()=>focarLivro(livro.id));
+ },'plan-pill');
+ aviso.append(elemento('span','',t('livros.retirado',{titulo:retirado?.titulo||''})),volta);
+ return aviso;
+}
+
 /* A linha toda abre o livro; o aviso de que ele não abriu fica logo abaixo dela. */
 function comAviso(livro,...linhas) {
  const item=elemento('article','livros-item');
+ if(emEdicao?.id===livro.id)linhas=[edicaoDe(livro)];
+ else linhas.push(mais(livro));
  item.append(...linhas);
  const alerta=falha==='livros.erroLeitor'&&falhaLivro===livro.id?alertaEstante():null;
  if(alerta)item.append(alerta);
@@ -131,7 +224,7 @@ function linhaMontagem(montagem) {
   linha.append(corpo);
  }else{
   const texto=montagem.total?t('livros.progresso',{pagina:montagem.pagina,total:montagem.total}):t('livros.preparando');
-  corpo.append(elemento('span','livros-local livros-progresso',texto),barra('livros.montando',montagem.pagina,montagem.total));
+  corpo.append(elemento('span','livros-local livros-progresso',texto),graficoDe(montagem));
   linha.append(elemento('span','livros-capa livros-capa-vazia'),corpo);
  }
  return linha;
@@ -148,7 +241,7 @@ function pintar() {
  if(!box)return;
  const vazia=!livros.length&&!montagem&&!confirmacao,atual=livroAtual(livros);
  box.classList.toggle('livros-estante-vazia',vazia);
- box.replaceChildren(...(vazia?[vazioEstante()]:[]),...(atual?[destaque(atual)]:[]),...livros.filter(livro=>livro!==atual).map(linhaLivro));
+ box.replaceChildren(...(retirado?[avisoRetirado()]:[]),...(vazia?[vazioEstante()]:[]),...(atual?[destaque(atual)]:[]),...livros.filter(livro=>livro!==atual).map(linhaLivro));
  if(montagem)box.append(linhaMontagem(montagem));
  /* A falha ao abrir já mora embaixo do livro; só as demais ficam no fim da
     estante, ou a do livro que saiu da listagem. */
@@ -182,16 +275,17 @@ function formularioArxiv() {
 function progresso(novo) {
  const anterior=montagem;
  montagem=novo;
- const bar=/** @type {HTMLProgressElement|null|undefined} */ (grid()?.querySelector('.livros-montagem progress'));
+ const bar=grid()?.querySelector('.livros-montagem .loading-chart');
  const linha=grid()?.querySelector('.livros-progresso');
  if(!anterior||!bar||!linha){pintar();return;}
  linha.textContent=novo.total?t('livros.progresso',{pagina:novo.pagina,total:novo.total}):t('livros.preparando');
- if(novo.total){bar.max=novo.total;bar.value=novo.pagina;}
+ if(novo.total)paintChart(bar,novo.pagina/novo.total*100);
 }
 
 function aplicarResultado(resultado) {
  if(resultado.estado==='confirmar'){confirmacao=resultado;return;}
  if(resultado.estado==='concluido'){
+  if(retirado?.id===resultado.livro.id)retirado=null;
   livros=[...livros.filter(livro=>livro.id!==resultado.livro.id),resultado.livro].sort((a,b)=>a.titulo.localeCompare(b.titulo));
  }
  montagem=null;
@@ -199,11 +293,16 @@ function aplicarResultado(resultado) {
 }
 
 function repintarEstante(){
+ /* Quem está digitando um nome não perde o que escreveu por causa da listagem. */
+ if(emEdicao&&grid()?.querySelector('.livros-edicao')&&livros.some(livro=>livro.id===emEdicao?.id))return;
+ emEdicao=null;
  const box=grid(),ativo=document.activeElement;
  const foco=box?.contains(ativo);
- const id=ativo instanceof HTMLButtonElement?ativo.dataset.livroId:undefined;
+ const {livroId,maisDe}=ativo instanceof HTMLButtonElement?ativo.dataset:{};
  pintar();
- if(foco)focarLivro(id);
+ const mesmoMais=maisDe&&Array.from(grid()?.querySelectorAll('button')||[]).find(botao=>botao.dataset.maisDe===maisDe);
+ if(mesmoMais)mesmoMais.focus();
+ else if(foco)focarLivro(livroId);
 }
 
 function restaurarEstante({livros:lista,pendente}) {
@@ -294,6 +393,7 @@ export function abrirLivroEmTelaCheia(id){
 /** Oculta a estante sem interromper uma importação. */
 export function fecharEstante(){
  fecharLeitor?.();fecharLeitor=null;
+ retirado=null;emEdicao=null;
  const box=grid(),painel=shelf();
  if(box instanceof HTMLElement)box.hidden=false;
  if(painel)painel.hidden=true;

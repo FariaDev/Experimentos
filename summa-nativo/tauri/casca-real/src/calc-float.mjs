@@ -2,7 +2,7 @@
 import {icon} from '../icons.mjs';
 import {t,LANGUAGE_EVENT} from './ui-text.mjs';
 
-/* O botão da calculadora, na fileira da caixa de mensagem. Aberta, ela fica por
+/* A calculadora, no menu + da caixa de mensagem. Aberta, ela fica por
    cima da caixa até a pessoa fechar (botão, × ou Esc); fechada, some. Aberta ou
    fechada é o mesmo `calculatorCollapsed` da 1.5.3. */
 
@@ -12,9 +12,9 @@ let shown=false;
 function paint(){
  const node=button();
  if(!node)return;
- const label=t(shown?'calc.floatHide':'calc.floatShow');
+ const label=t(shown?'calc.floatHide':'calc.title');
  node.setAttribute('aria-label',label);
- node.title=label;
+ node.innerHTML=`${icon('calculator')} <span>${label}</span>`;
  node.setAttribute('aria-expanded',String(shown));
 }
 
@@ -40,14 +40,13 @@ export function initCalcFloat({toggle,isOpen}){
  /* `state.mjs` remonta a calculadora quando a configuração muda: liga uma vez só. */
  if(!node||node.dataset.ready)return;
  node.dataset.ready='1';
- node.innerHTML=icon('calculator');
  node.addEventListener('click',toggle);
  document.getElementById('calculator')?.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!isOpen())return;
   event.preventDefault();
   event.stopPropagation();
   toggle();
-  node.focus();
+  document.getElementById('attach')?.focus();
  });
  window.addEventListener(LANGUAGE_EVENT,paint);
  paint();

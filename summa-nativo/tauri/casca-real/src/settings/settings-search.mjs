@@ -6,10 +6,10 @@
 import {text} from '../ui-text.mjs';
 
 /** Caixas que só agrupam linhas: a busca olha dentro delas. */
-const WRAPPERS = '#cfg-layout, #cfg-backup, #notify-mode, #keys-panel, .keys-groups, .keys-group, .set-courses';
+const WRAPPERS = '#cfg-layout, .set-more, #cfg-backup, #notify-mode, #keys-panel, #keys-fixed, .keys-groups, .keys-group, .set-courses';
 
 const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const isTitle = (/** @type {Element} */ el) => /^H[34]$/.test(el.tagName);
+const isTitle = (/** @type {Element} */ el) => /^(H[34]|SUMMARY)$/.test(el.tagName);
 
 /** As linhas de uma caixa, na ordem da tela, sem as escondidas.
  * @param {Element} box @returns {HTMLElement[]} */
@@ -51,6 +51,13 @@ export function filterSettingsSection(section, query) {
   clearSettingsFilter(section);
   const {units, shown} = matchOf(section, query);
   for (const unit of units) unit.classList.toggle('settings-filtered', !shown.has(unit));
+  /* O achado dentro de "Mais opções" aparece aberto. */
+  if (!fold(query)) return;
+  for (const more of /** @type {NodeListOf<HTMLDetailsElement>} */ (section.querySelectorAll('.set-more:not([open])'))) {
+    if (![...shown].some((unit) => unit.tagName !== 'SUMMARY' && more.contains(unit))) continue;
+    more.open = true;
+    more.dataset.found = '';
+  }
 }
 
 /**
@@ -60,6 +67,10 @@ export function filterSettingsSection(section, query) {
  */
 export function clearSettingsFilter(section) {
   for (const el of section.querySelectorAll('.settings-filtered')) el.classList.remove('settings-filtered');
+  for (const more of /** @type {NodeListOf<HTMLDetailsElement>} */ (section.querySelectorAll('.set-more[data-found]'))) {
+    more.open = false;
+    delete more.dataset.found;
+  }
 }
 
 /**

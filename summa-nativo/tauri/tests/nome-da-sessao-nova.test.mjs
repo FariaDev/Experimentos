@@ -11,7 +11,7 @@ instalarDomRenderer();
 let consultas = 0;
 instalarDeskFake({conversations: async () => { consultas += 1; antesDeResponder(); return linhas; }});
 const {S} = await import('../casca-real/src/state.mjs');
-const {refreshSessionName, sessionNameOf} = await import('../casca-real/src/session-labels.mjs');
+const {fillSessions, refreshSessionName, sessionNameOf} = await import('../casca-real/src/session-labels.mjs');
 
 const PERGUNTA = '24/12, 09:40 · Como derivo um produto?';
 function cena() {
@@ -38,4 +38,17 @@ test('trocar de matéria no meio da consulta não renomeia nada', async () => {
   antesDeResponder = () => { S.currentCourseId = 'fisica'; };
   await refreshSessionName();
   assert.equal(S.sessions[0].label, '24/12, 09:40');
+});
+
+test('cada sessão da Livre leva o assunto da primeira pergunta; o nome dado pelo aluno manda', async () => {
+  cena();
+  const pergunta = 'Por que o limite lateral pela direita pode ser diferente do limite pela esquerda?';
+  linhas = [{id: '/a', title: 'Sessão livre', preview: `${pergunta}\n\n[Contexto da Mesa]`}, {id: '/b', title: 'Sessão livre', preview: ''}, {id: '/c', title: 'Prova 2', preview: 'Oi'}];
+  fillSessions({session: '/b', sessions: linhas.map((r) => ({path: r.id, label: r.title, engine: 'opencode'}))});
+  await new Promise((ok) => setTimeout(ok, 0));
+  const [a, b, c] = S.sessions.map(sessionNameOf);
+  assert.match(a, /^Por que o limite lateral .*…$/);
+  assert.ok(a.length <= 61 && !a.includes('Contexto'));
+  assert.equal(b, 'Sessão livre');
+  assert.equal(c, 'Prova 2');
 });

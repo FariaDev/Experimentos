@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {bindPointerDrag} from '../pointer-drag.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from './pdfjs-loader.mjs';
 import {currentPageAt,pageLanding,pagesInBand,pdfKeyScroll,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
@@ -177,6 +178,7 @@ export class PdfPanel {
    ToggleFiles:()=>this.togglePop('files'),
    TogglePages:()=>this.togglePop('pages'),
    ToggleMarks:()=>this.togglePop('marks'),
+   ToggleBeside:()=>window.dispatchEvent(new CustomEvent('desk-beside',{detail:{panel:this}})),
    ToggleMore:()=>this.togglePop('more'),
    MarkPage:()=>markPage(this).catch(error=>toast(error.message)),
    MarkNamed:()=>markPageNamed(this).catch(error=>toast(error.message)),
@@ -203,6 +205,8 @@ export class PdfPanel {
   iconize(this.el);
   this.el.addEventListener('pointerdown',()=>{rememberPdfReader(this);readerFocused(this);});
   this.el.addEventListener('focusin',()=>readerFocused(this));
+  /* A área de soltar também abre: quem não arrasta clica nela. */
+  this.el.addEventListener('click',event=>{if(/** @type {Element} */ (event.target).closest?.('.sheet-drop'))this.openFile();});
   /* Quem recebe o foco é a folha, e quem rola é o miolo dela. */
   this.el.addEventListener('keydown',event=>{
    if(event.target!==this.el||event.ctrlKey||event.metaKey||event.altKey)return;
@@ -222,7 +226,7 @@ export class PdfPanel {
   this.paintViewport();
   renderInto(this.q('.zoom-label'),pdfView.zoomLabel(100));
   this.populate();
-  /* A numeração impressa abre embaixo da pílula; a área alvo do PDF solto cobre
+  /* A numeração impressa abre embaixo da barra; a área alvo do PDF solto cobre
      o palco. */
   this.printedRow=build(printedRowNode(this.label,this.printedOpen),this.handlers);
   iconize(this.printedRow);
@@ -259,23 +263,27 @@ export class PdfPanel {
  // estados de minimizar/busca (a `pinned` é do `state.mjs`, depois do build).
  shellFacts(){return{label:this.label,options:this.optionList(),path:this.path||'',findOpen:!!this.findOpen,rotation:this.rotation};}
  optionList(){return (S.library||[]).map(p=>({name:String(p.name??''),path:String(p.path??'')}));}
- /* Leitor sem material: numa matéria é a folha "Lista 0" (diz como pôr algo ali);
-    na aba Livre (e sem matéria) segue o vazio da própria aba. */
+ /* Leitor sem material: a folha "Lista 0" diz como pôr algo ali. Na Livre ela é a
+    mesma, menos "Abrir pasta", que é da matéria. */
  readerState(){
   if(this.loading)return{$:'PdfLoading'};
   if(this.failReason)return{$:'PdfFailed',reason:this.failReason,missing:this.failKind==='missing',name:this.fileName()};
   if(this.doc)return{$:'PdfReady'};
+  if(inFreeSpace())return{$:'PdfSheet',course:uiText(uiMessage('free.tab'))};
   return hasCourseSheet()?{$:'PdfSheet',course:String(S.activeCourseName||'')}:{$:'PdfEmpty'};
  }
  // Estado → miolo (`None` = carregando/erro não mexem no documento, como no Electron).
   paintViewport(){
    const state=this.readerState();
    /* Sem página aberta os controles não têm onde agir (#27 B3). */
+   this.el.toggleAttribute('data-free',inFreeSpace());
    this.el.toggleAttribute('data-no-material',state.$==='PdfSheet'||state.$==='PdfEmpty'||state.$==='PdfFailed');
   const frame=viewportNode(state);
   if(!frame)return;
   const box=this.q('.pdf-viewport');
   renderInto(box,frame,this.handlers);
+  /* Os três atalhos da folha vazia, na ordem do núcleo: abrir, pasta, pedir ao tutor. */
+  box.querySelectorAll('.sheet-link').forEach((link,index)=>{const name=['file','folder','filePen'][index];if(name)link.insertAdjacentHTML('afterbegin',icon(name));});
   iconize(box);
  }
  hasSheet(){return !!this.q('.pdf-viewport .reader-sheet');}
@@ -287,7 +295,7 @@ export class PdfPanel {
  // "Pedir ao tutor": abre o pedido de PDF já com a lista de exercícios escrita
  // (o diálogo é do free-study.mjs; aqui só se avisa, sem importar o módulo).
  askTutor(){
-  window.dispatchEvent(new CustomEvent('desk-reader-sheet',{detail:{action:'tutor',seed:uiText(readerSheet.tutorSeed(String(S.activeCourseName||'')))}}));
+  window.dispatchEvent(new CustomEvent('desk-reader-sheet',{detail:{action:'tutor',seed:uiText(readerSheet.tutorSeed(inFreeSpace()?'':String(S.activeCourseName||'')))}}));
  }
   populate(){const selected=this.path;renderChildren(this.q('.pdf-select'),optionNodes(this.optionList(),this.path||''));if(selected)this.q('.pdf-select').value=selected;}
  /** O nome do arquivo aberto, com a extensão. @returns {string} */
@@ -303,6 +311,7 @@ export class PdfPanel {
   for(const [key,[pop,button]] of Object.entries(POPS)){
    this.q(pop).hidden=key!==name;
    this.q(button).setAttribute('aria-expanded',String(key===name));
+   if(key===name)joinMenu(this.q(button),this.q(pop));
   }
   /* Na folha estreita o botão das marcas mora no "…", que recebe o foco por ele. */
   if(focus&&before&&!name){const button=this.q(POPS[before][1]);(button.getClientRects().length?button:this.q('.more')).focus();}
@@ -314,7 +323,8 @@ export class PdfPanel {
   if(name==='pages'){fillPageMenu(this).catch(fail);this.q('.page-number').focus();this.q('.page-number').select();return;}
   if(name==='marks')fillMarksMenu(this).catch(fail);
   if(name==='files'){fillFilesMenu(this,this.q('.pdf-files-pop'));(this.q('.pdf-files-pop [aria-checked=true]')||this.popItems(name)[0])?.focus();return;}
-  this.popItems(name)[0]?.focus();
+  /* No ⋯, o foco não cai no "−" do zoom, que abriria a dica dele por cima. */
+  (name==='more'?this.q('.fit'):this.popItems(name)[0])?.focus();
  }
  popItems(name){return [...this.q(POPS[name][0]).querySelectorAll('button')].filter(item=>!item.disabled&&item.getClientRects().length);}
  /* Setas andam pelos itens; escolher fecha, menos o que se ajusta aos poucos. */

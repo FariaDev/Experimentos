@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {S,toast,labelBtn} from '../state.mjs';
 import {icon} from '../../icons.mjs';
 import {growField} from '../field-grow.mjs';
@@ -99,7 +100,7 @@ export function mountSidechat(container){
     h('button',{type:'button',id:'sidechat-more',class:'icon-btn','aria-haspopup':'menu','aria-expanded':'false','aria-controls':'sidechat-more-pop'}),
     h('button',{type:'button',id:'sidechat-return',class:'icon-btn'}))),
   h('div',{id:'sidechat-more-pop',class:'chat-pop',role:'menu',hidden:''},
-   item('sidechat-new','plus'),
+   item('sidechat-new','squarePen'),
    item('sidechat-refresh','rotateCw'),
    item('sidechat-context','textQuote',{'aria-haspopup':'dialog','aria-expanded':'false'}),
    item('sidechat-detach','external')),
@@ -173,6 +174,7 @@ function toggleMorePop(){
  if(!morePop.hidden){hideMorePop({restoreFocus:true});return;}
  morePop.hidden=false;
  root.querySelector('#sidechat-more')?.setAttribute('aria-expanded','true');
+ joinMenu(root.querySelector('#sidechat-more'),morePop);
 }
 /** @param {{restoreFocus?: boolean}} [options] */ function hideMorePop({restoreFocus=false}={}){
  if(!morePop||morePop.hidden)return;
