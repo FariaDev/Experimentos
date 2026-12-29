@@ -1610,7 +1610,8 @@ fn limite_pdf_da_finalidade(finalidade: &str) -> (Option<u64>, bool) {
     }
 }
 
-/// Bytes de um PDF como base64 — o `readPDF` do preload da Summa, via Rust.
+/// Bytes crus de um PDF via `tauri::ipc::Response` (ArrayBuffer no WebView,
+/// sem base64 nem serialização JSON) — o `readPDF` do preload da Summa.
 /// Recusa caminho sem `.pdf` e arquivo inexistente dizendo o que veio.
 #[tauri::command(async)]
 fn ler_pdf(
@@ -1619,7 +1620,7 @@ fn ler_pdf(
     caminho: String,
     sessao: Option<String>,
     finalidade: Option<String>,
-) -> Result<String, String> {
+) -> Result<tauri::ipc::Response, String> {
     let dir = casca_dir_do_estado(&estado, "ler_pdf")?;
     let fin = finalidade.as_deref().unwrap_or("leitor");
     let canonico = concessoes::autorizar_leitura_pdf(
@@ -1637,7 +1638,7 @@ fn ler_pdf(
         limite_bytes,
         exigir_cabecalho,
     )?;
-    Ok(base64_codificar(&bytes))
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Resultado do download do arXiv: PDF em base64 e título do paper (ou None).

@@ -49,6 +49,20 @@ test('readPDF decodifica o base64 do ler_pdf em Uint8Array', async () => {
   assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('REAL desk.readPDF')));
 });
 
+test('readPDF aceita ArrayBuffer binário direto do ler_pdf (tauri::ipc::Response)', async () => {
+  const anterior = globalThis.__TAURI_INTERNALS__.invoke;
+  const bruto = new Uint8Array(Buffer.from('%PDF-binario')).buffer;
+  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => (comando === 'ler_pdf' ? bruto : anterior(comando, args));
+  try {
+    const bytes = await desk.readPDF(PDF);
+    assert.ok(bytes instanceof Uint8Array);
+    assert.equal(bytes.buffer, bruto);
+    assert.equal(new TextDecoder().decode(bytes), '%PDF-binario');
+  } finally {
+    globalThis.__TAURI_INTERNALS__.invoke = anterior;
+  }
+});
+
 test('openPDF devolve a escolha do diálogo (nunca o sintético configurado) e a concede', async () => {
   assert.deepEqual(await desk.openPDF(), {name: 'escolhido-no-dialogo.pdf', path: ESCOLHIDO});
   const bytes = await desk.readPDF(ESCOLHIDO);

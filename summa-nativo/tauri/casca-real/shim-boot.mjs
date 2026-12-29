@@ -4259,8 +4259,10 @@ async function renderThumbAmbitus(pagina) {
   }
 }
 
-/** Bytes base64 → Uint8Array (o `ler_pdf`/`ler_xopp` do Rust falam base64). */
+/** Bytes binários (`ArrayBuffer`/typed array do `ler_pdf` em Tauri 2) ou base64 (`ler_xopp`/mocks) → Uint8Array. */
 function bytesB64Executor(b64) {
+  if (b64 instanceof ArrayBuffer) return new Uint8Array(b64);
+  if (ArrayBuffer.isView(b64)) return new Uint8Array(b64.buffer, b64.byteOffset, b64.byteLength);
   const binario = atob(String(b64 || ''));
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
@@ -5264,8 +5266,8 @@ const deskReal = {
       return comAvisoDeConfig(await popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria)));
     }
   },
-  /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
-     aqui — o pdf.js recebe Uint8Array, o mesmo tipo que o IPC da Summa entrega. */
+  /* Leitor real (B.2): bytes crus do PDF via ler_pdf (tauri::ipc::Response →
+     ArrayBuffer, com fallback base64 nos mocks) — o pdf.js recebe Uint8Array. */
   readPDF: async (/** @type {string} */ caminho) => {
     registrarReal('readPDF', caminho);
     /* Portão do leitor (achado 2/P1): o `read-pdf` fiel passa pelo
@@ -5275,11 +5277,7 @@ const deskReal = {
        `ler_pdf` do tutor NÃO passa por aqui: o executor dele autoriza
        antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
     garantirPdfLeitor(caminho);
-    const base64 = /** @type {string} */ (await invoke('ler_pdf', {caminho}));
-    const binario = atob(base64);
-    const bytes = new Uint8Array(binario.length);
-    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-    return bytes;
+    return bytesB64Executor(await invoke('ler_pdf', {caminho}));
   },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o

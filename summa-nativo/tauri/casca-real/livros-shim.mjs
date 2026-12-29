@@ -22,8 +22,10 @@ import {textoLivro} from './livro-conversa.mjs';
 import {instrucoesExercicio, instrucoesQuiz} from './pedido-isolado.mjs';
 import {redigirDetalheDoErro} from './tutor-falhas.mjs';
 
-/** Decodifica base64 em bytes (WKWebView e Node). */
+/** Converte resposta binária (`ArrayBuffer`/view) ou base64 em Uint8Array (WKWebView e Node). */
 function bytesDeB64(b64) {
+  if (b64 instanceof ArrayBuffer) return new Uint8Array(b64);
+  if (ArrayBuffer.isView(b64)) return new Uint8Array(b64.buffer, b64.byteOffset, b64.byteLength);
   if (typeof atob === 'function') {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
