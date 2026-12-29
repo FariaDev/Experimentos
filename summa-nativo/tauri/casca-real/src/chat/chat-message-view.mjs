@@ -144,15 +144,20 @@ function paintMessage(el,text,images,live){
  const batch=turnState.historyStick!==null||paintingLazyShell;
  const body=el.querySelector('.body');
  paintMessageBody(body,displayUserText(text||''),images||[],live);
- paintImageAlts(body,el._imageSources);
- paintFiles(body,el._files,el);
- /* Rotular a página antes do evento: o marcador do histórico copia o `alt`
-    da imagem e é ele que o `history-media` devolve ao hidratar. */
- paintNotebooks(body,el._notebooks);
- window.dispatchEvent(new CustomEvent('desk-media-painted',{detail:{body}}));
- if(!live)hydrateAssets(body);
- if(!live)linkifyRefs(body);
- for(const img of body.querySelectorAll('img.shot'))wrapCopy(img);
+ /* Durante o stream vivo de texto do tutor não há imagens/anexos/mídia do
+    histórico para decorar; pular evita 4 querySelectorAll no corpo inteiro
+    a cada 80 ms. Ao encerrar (`live=false`), tudo roda normalmente. */
+ if(!live||(images&&images.length)||(el._files&&el._files.length)||(el._notebooks&&el._notebooks.length)){
+  paintImageAlts(body,el._imageSources);
+  paintFiles(body,el._files,el);
+  /* Rotular a página antes do evento: o marcador do histórico copia o `alt`
+     da imagem e é ele que o `history-media` devolve ao hidratar. */
+  paintNotebooks(body,el._notebooks);
+  window.dispatchEvent(new CustomEvent('desk-media-painted',{detail:{body}}));
+  if(!live)hydrateAssets(body);
+  if(!live)linkifyRefs(body);
+  for(const img of body.querySelectorAll('img.shot'))wrapCopy(img);
+ }
  if(batch)return;
  /* `send` e `stream` decidem só por `chatFollow` (nunca pela distância):
     medir aqui forçava um layout por repintura, sem mudar a rolagem. */
