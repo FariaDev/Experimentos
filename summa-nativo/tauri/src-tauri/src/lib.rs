@@ -507,7 +507,8 @@ fn linguas_da_interface_windows() -> Vec<String> {
 /// O locale do sistema do processo (o `systemLocale` fiel:
 /// `LEARNING_DESK_LOCALE` manda, senão o locale do SO). No macOS sai da
 /// primeira língua preferida do Foundation (sem subprocesso); no Windows, da
-/// lista de línguas da interface; no Linux, do ambiente da sessão.
+/// lista de línguas da interface; no Linux, do ambiente da sessão
+/// (`locale_do_ambiente`).
 fn locale_sistema_do_processo() -> String {
     if let Ok(valor) = std::env::var("LEARNING_DESK_LOCALE") {
         if !valor.trim().is_empty() {
@@ -534,14 +535,27 @@ fn locale_sistema_do_processo() -> String {
             return escolhido;
         }
     }
-    for nome in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(valor) = std::env::var(nome) {
-            if !valor.trim().is_empty() {
-                return valor;
-            }
+    locale_do_ambiente(|nome| std::env::var(nome).ok())
+}
+
+/// O idioma das mensagens numa sessão Linux, na ordem do GLib (a que o
+/// `app.getLocale()` da 1.5.3 seguia): `LANGUAGE`, uma lista separada por
+/// `:`, vem antes de `LC_ALL`, `LC_MESSAGES` e `LANG`.
+fn locale_do_ambiente(ler: impl Fn(&str) -> Option<String>) -> String {
+    if let Some(lista) = ler("LANGUAGE") {
+        let primeira = lista
+            .split(':')
+            .map(str::trim)
+            .find(|lingua| !matches!(*lingua, "" | "C" | "POSIX"));
+        if let Some(lingua) = primeira {
+            return lingua.to_string();
         }
     }
-    String::new()
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|nome| ler(nome))
+        .find(|valor| !valor.trim().is_empty())
+        .unwrap_or_default()
 }
 
 /// O idioma da interface resolvido neste processo (salvo > sistema):
@@ -3165,7 +3179,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod test_idioma_e_saida {
-    use super::{primeiro_locale_preferido, resolver_idioma_ui, saida_precisa_de_flush};
+    use super::{locale_do_ambiente, primeiro_locale_preferido, resolver_idioma_ui, saida_precisa_de_flush};
 
     #[test]
     fn lista_de_linguas_do_windows_vira_textos_na_ordem() {
@@ -3204,6 +3218,20 @@ mod test_idioma_e_saida {
         assert_eq!(primeiro_locale_preferido(&[], "en_US"), "en_US");
         assert_eq!(primeiro_locale_preferido(&["  ".to_string()], "pt_BR"), "pt_BR");
         assert_eq!(resolver_idioma_ui(None, &primeiro_locale_preferido(&["pt-BR".to_string()], "en_US")), "pt-BR");
+    }
+
+    #[test]
+    fn locale_do_linux_segue_a_ordem_do_glib() {
+        let com = |vars: &[(&str, &str)]| {
+            locale_do_ambiente(|nome| vars.iter().find(|(n, _)| *n == nome).map(|(_, v)| v.to_string()))
+        };
+        assert_eq!(com(&[("LANG", "pt_BR.UTF-8")]), "pt_BR.UTF-8");
+        /* Sistema em inglês com formatos do Brasil, e o contrário. */
+        assert_eq!(com(&[("LANGUAGE", "en_US:en"), ("LANG", "pt_BR.UTF-8")]), "en_US");
+        assert_eq!(com(&[("LANGUAGE", "pt_BR:pt:en"), ("LANG", "en_US.UTF-8")]), "pt_BR");
+        assert_eq!(com(&[("LANGUAGE", ""), ("LC_MESSAGES", "pt_PT.UTF-8"), ("LANG", "en_US")]), "pt_PT.UTF-8");
+        assert_eq!(com(&[("LANGUAGE", "C"), ("LC_ALL", "pt_BR.UTF-8"), ("LANG", "en_US")]), "pt_BR.UTF-8");
+        assert_eq!(com(&[]), "");
     }
 
     #[test]
