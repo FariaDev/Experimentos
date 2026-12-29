@@ -12,14 +12,15 @@
 /** @typedef {(comando: string, args?: Record<string, unknown>) => Promise<any>} InvocarTauri */
 
 /**
- * Converte resposta binária (`ArrayBuffer`/view) ou base64 (do comando `ler_pdf`) em bytes.
- * @param {string | ArrayBuffer | ArrayBufferView} base64
+ * Converte resposta binária (`ArrayBuffer`/view no IPC nativo, `Array` no fallback postMessage) ou base64 (do comando `ler_pdf`) em bytes.
+ * @param {string | ArrayBuffer | ArrayBufferView | number[]} base64
  * @returns {Uint8Array}
  * @example bytesDeBase64('aGVsbG8=') // Uint8Array [104, 101, 108, 108, 111]
  */
 export function bytesDeBase64(base64) {
   if (base64 instanceof ArrayBuffer) return new Uint8Array(base64);
   if (ArrayBuffer.isView(base64)) return new Uint8Array(base64.buffer, base64.byteOffset, base64.byteLength);
+  if (Array.isArray(base64)) return new Uint8Array(base64);
   const binario = atob(String(base64 ?? ''));
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);

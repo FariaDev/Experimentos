@@ -49,15 +49,23 @@ test('readPDF decodifica o base64 do ler_pdf em Uint8Array', async () => {
   assert.ok(globalThis.window.__deskChamadasBoot.some((l) => l.includes('REAL desk.readPDF')));
 });
 
-test('readPDF aceita ArrayBuffer binário direto do ler_pdf (tauri::ipc::Response)', async () => {
+test('readPDF aceita ArrayBuffer, Array de bytes (fallback postMessage) e base64 do ler_pdf', async () => {
   const anterior = globalThis.__TAURI_INTERNALS__.invoke;
-  const bruto = new Uint8Array(Buffer.from('%PDF-binario')).buffer;
-  globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => (comando === 'ler_pdf' ? bruto : anterior(comando, args));
+  const esperado = [...Buffer.from('%PDF-tres-formas')];
+  const bruto = new Uint8Array(esperado).buffer;
+  const formas = [
+    ['ArrayBuffer', bruto, true],
+    ['Array', esperado, false],
+    ['base64', Buffer.from(esperado).toString('base64'), false],
+  ];
   try {
-    const bytes = await desk.readPDF(PDF);
-    assert.ok(bytes instanceof Uint8Array);
-    assert.equal(bytes.buffer, bruto);
-    assert.equal(new TextDecoder().decode(bytes), '%PDF-binario');
+    for (const [rotulo, resposta, zeroCopy] of formas) {
+      globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => (comando === 'ler_pdf' ? resposta : anterior(comando, args));
+      const bytes = await desk.readPDF(PDF);
+      assert.ok(bytes instanceof Uint8Array, `${rotulo}: devolve Uint8Array`);
+      if (zeroCopy) assert.equal(bytes.buffer, bruto, 'ArrayBuffer reaproveita o buffer sem cópia');
+      assert.equal(new TextDecoder().decode(bytes), '%PDF-tres-formas', `${rotulo}: conteúdo preservado`);
+    }
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
   }

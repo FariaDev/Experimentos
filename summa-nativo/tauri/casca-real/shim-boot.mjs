@@ -4259,10 +4259,11 @@ async function renderThumbAmbitus(pagina) {
   }
 }
 
-/** Bytes binários (`ArrayBuffer`/typed array do `ler_pdf` em Tauri 2) ou base64 (`ler_xopp`/mocks) → Uint8Array. */
+/** Bytes binários (`ArrayBuffer`/view no IPC nativo, `Array` no fallback postMessage) ou base64 (`ler_xopp`/mocks) → Uint8Array. */
 function bytesB64Executor(b64) {
   if (b64 instanceof ArrayBuffer) return new Uint8Array(b64);
   if (ArrayBuffer.isView(b64)) return new Uint8Array(b64.buffer, b64.byteOffset, b64.byteLength);
+  if (Array.isArray(b64)) return new Uint8Array(b64);
   const binario = atob(String(b64 || ''));
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
