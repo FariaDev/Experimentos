@@ -13,7 +13,10 @@
 /** @typedef {'connected'|'expired'|'off'} ProviderStatus */
 /** @typedef {{id: string, type: string, label: string, hasForm: boolean, usable: boolean}} ProviderMethod */
 /** @typedef {{kind: 'oauth'|'key'|'unsupported', methodID: string, label: string, reason: string}} LoginPlan */
-/** @typedef {{id: string, name: string, status: ProviderStatus, environment: boolean, methods: ProviderMethod[], plan: LoginPlan, command: string}} ProviderRow */
+/* Conta que mora noutro programa (o Claude Agent usa o Claude Code): o OpenCode
+   aceita a conexão sem conferir e só depois avisa que falta entrar lá. */
+/** @typedef {''|'pending'|'claudeMissing'|'claudeLogin'|'outside'} OutsideNote */
+/** @typedef {{id: string, name: string, status: ProviderStatus, environment: boolean, note: OutsideNote, methods: ProviderMethod[], plan: LoginPlan, command: string}} ProviderRow */
 
 /** Os dois provedores que a primeira abertura e as Configurações mostram por nome. */
 export const CURATED = Object.freeze([
@@ -101,6 +104,29 @@ function usesEnvironment(raw) {
   return Array.isArray(raw) && raw.some((item) => isObject(item) && item.type === 'env');
 }
 
+/**
+ * O que falta numa conta de fora. Sem aviso do OpenCode ela pode estar boa ou
+ * ainda em conferência: quem desempata é ter modelo na lista.
+ * @param {string} id @param {unknown} raw @param {Set<string>|null} withModels provedores com modelo; `null` = não deu para saber
+ * @returns {OutsideNote}
+ */
+function outsideNote(id, raw, withModels) {
+  const outside = (Array.isArray(raw) ? raw : []).find((item) => isObject(item) && item.type === 'credential' && item.method === 'external');
+  if (!outside) return '';
+  if (!isObject(outside.status)) return withModels && !withModels.has(id) ? 'pending' : '';
+  if (id !== 'claude-agent') return 'outside';
+  return /not installed/i.test(String(outside.status.message || '')) ? 'claudeMissing' : 'claudeLogin';
+}
+
+/**
+ * Há conta de fora sem aviso, que só a lista de modelos confirma?
+ * @param {unknown} payload a resposta de `GET /api/integration`
+ * @returns {boolean} @example needsModelProof({data: []}) // false
+ */
+export function needsModelProof(payload) {
+  return integrationList(payload).some((item) => outsideNote(item.id, item.connections, new Set()) === 'pending');
+}
+
 /** @param {unknown} raw @returns {{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}} */
 function integrationOf(raw) {
   const source = isObject(raw) ? raw : {};
@@ -173,14 +199,15 @@ function commandOf(id, plan) {
   return `auth login ${id}`;
 }
 
-/** @param {{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}} integration @param {{preferred?: string[]}} [spec] @returns {ProviderRow} */
-function rowOf(integration, spec = {}) {
+/** @param {{id: string, name: string, methods: ProviderMethod[], connections: unknown[]}} integration @param {{preferred?: string[]}} [spec] @param {Set<string>|null} [withModels] @returns {ProviderRow} */
+function rowOf(integration, spec = {}, withModels = null) {
   const plan = loginPlan(integration, spec.preferred || []);
   return {
     id: integration.id,
     name: integration.name,
     status: statusOf(integration.connections),
     environment: usesEnvironment(integration.connections),
+    note: outsideNote(integration.id, integration.connections, withModels),
     methods: integration.methods.map((method) => ({...method})),
     plan,
     command: commandOf(integration.id, plan),
@@ -200,6 +227,7 @@ function safeRow(raw, fallback) {
     name: shortText(raw.name, MAX_NAME) || fallback.name,
     status,
     environment: raw.environment === true,
+    note: fallback.note,
     methods: /** @type {ProviderMethod[]} */ (methods),
     plan,
     command: shortText(raw.command, 200) || fallback.command,
@@ -210,10 +238,10 @@ function safeRow(raw, fallback) {
  * A vista da Mesa a partir da lista do servidor: os dois provedores por nome e
  * os outros (conectados primeiro; só os que têm algum método).
  * @param {unknown} payload
- * @param {{curated?: typeof CURATED}} [options]
+ * @param {{curated?: typeof CURATED, withModels?: Set<string>|null}} [options] `withModels`: provedores que têm modelo na lista
  * @returns {{providers: ProviderRow[], others: ProviderRow[]}}
  */
-export function providerView(payload, {curated = CURATED} = {}) {
+export function providerView(payload, {curated = CURATED, withModels = null} = {}) {
   const list = integrationList(payload);
   const byId = new Map(list.map((item) => [item.id, item]));
   const providers = curated.map((spec) => {
@@ -224,7 +252,7 @@ export function providerView(payload, {curated = CURATED} = {}) {
   const named = new Set(curated.map((spec) => spec.id));
   const others = list
     .filter((item) => !named.has(item.id))
-    .map((item) => rowOf(item))
+    .map((item) => rowOf(item, {}, withModels))
     .filter((row) => row.status !== 'off' || row.methods.some((method) => ['oauth', 'key', 'command', 'external'].includes(method.type)))
     .sort((left, right) => rank(left.status) - rank(right.status) || left.name.localeCompare(right.name, 'en'))
     .slice(0, MAX_OTHERS);

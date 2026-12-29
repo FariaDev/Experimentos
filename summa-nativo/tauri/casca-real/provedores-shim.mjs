@@ -9,7 +9,7 @@
    (unreachable — subir o OpenCode real é dono da etapa do tutor/servidor,
    ver RESULTADO-B6). A chave mora no cofre do sistema pelo Rust (`cofre.rs`) e
    nunca volta ao renderer: só a máscara do núcleo sai daqui. */
-import {normalizeAttempt, normalizeAttemptStatus, providerView, safeReason} from './src/opencode-providers-state.mjs';
+import {needsModelProof, normalizeAttempt, normalizeAttemptStatus, providerView, safeReason} from './src/opencode-providers-state.mjs';
 
 /**
  * @typedef {{
@@ -480,7 +480,14 @@ export function criarMetodosProvedores(deps) {
           registrarLogFiel('opencode', 'info', `provedores não lidos: ${outcome} ${safeReason(`HTTP ${resposta.status}`)}`);
           return {state: outcome === 'notFound' ? 'old' : outcome, binary: binario, platform};
         }
-        return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
+        /** @type {Set<string>|null} */
+        let withModels = null;
+        if (needsModelProof(resposta.payload)) {
+          const modelos = await tutorHttp('GET', '/api/model', undefined, 15000).catch(() => null);
+          const lista = modelos?.status === 200 ? modelos.payload?.data ?? modelos.payload : null;
+          if (Array.isArray(lista)) withModels = new Set(lista.map((/** @type {any} */ m) => String(m?.providerID || '')));
+        }
+        return {state: 'ready', ...providerView(resposta.payload, {withModels}), binary: binario, platform};
       } catch (erro) {
         const outcome = falhaDeTransporteProvedores(erro);
         /* opencode-providers-host.cjs:107: a falha de transporte da lista vai ao log fiel. */

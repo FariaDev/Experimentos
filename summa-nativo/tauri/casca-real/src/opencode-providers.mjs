@@ -70,16 +70,19 @@ function providerSub(provider){
 
 /** @param {ProviderRow} provider @returns {string} */
 function statusText(provider){
+ if(provider.note)return t(`opencodeProviders.note.${provider.note}`);
  if(provider.status==='connected')return t('opencodeProviders.connected')+(provider.environment?` · ${t('opencodeProviders.environment')}`:'');
  if(provider.status==='expired')return t('opencodeProviders.expired');
  return t('opencodeProviders.off');
 }
 
 /** @param {ProvidersResult} result @param {string} suffix @returns {HTMLElement} */
-function commandBlock(result,suffix){
+const commandBlock=(result,suffix)=>commandLine(`${binaryCommand(result)} ${suffix}`);
+/** @param {string} command @returns {HTMLElement} */
+function commandLine(command){
  const line=el('div','op-command');
- line.append(el('code','',`${binaryCommand(result)} ${suffix}`));
- const copy=actionButton(t('opencodeProviders.copy'),'copy',{copy:`${binaryCommand(result)} ${suffix}`},'set-link');
+ line.append(el('code','',command));
+ const copy=actionButton(t('opencodeProviders.copy'),'copy',{copy:command},'set-link');
  copy.setAttribute('aria-label',t('opencodeProviders.copy'));
  line.append(copy);
  return line;
@@ -368,7 +371,7 @@ function createPanel(root,variant){
   for(const provider of result.others){
    const option=/** @type {HTMLOptionElement} */(el('option'));
    option.value=provider.id;
-   option.textContent=provider.status==='connected'?`${provider.name} · ${t('opencodeProviders.connected')}`:provider.name;
+   option.textContent=provider.status==='connected'&&!provider.note?`${provider.name} · ${t('opencodeProviders.connected')}`:provider.name;
    select.append(option);
   }
   select.value=genericId;
@@ -377,7 +380,7 @@ function createPanel(root,variant){
   if(!chosen){if(genericId)details.append(el('p','op-login-text',t('opencodeProviders.failed')));return details;}
   const box=el('div','op-provider op-provider-generic');
   box.dataset.provider=chosen.id;
-  box.dataset.state=chosen.status;
+  box.dataset.state=chosen.note?'expired':chosen.status;
   const body=el('div','op-body');
   const meta=el('span','op-state-line');
   meta.append(el('span','op-status-dot',''),el('span','op-status',statusText(chosen)));
@@ -388,7 +391,9 @@ function createPanel(root,variant){
    if(method.type==='oauth')box.append(actionButton(method.label||t('opencodeProviders.oauthEnter'),'login',{provider:chosen.id,method:method.id},''));
    if(method.type==='key')box.append(actionButton(t('opencodeProviders.keyUse'),'key',{provider:chosen.id},'set-link'));
   }
-  if(!usable.length){
+  /* Já ligado no OpenCode, o comando dele não serve mais: ou está tudo certo, ou falta algo no outro programa. */
+  if(chosen.note==='claudeLogin')box.append(commandLine('claude auth login'));
+  else if(!usable.length&&chosen.status==='off'||chosen.note==='outside'){
    box.append(el('p','op-login-text',t('opencodeProviders.unsupported')));
    box.append(commandBlock(result,chosen.command));
   }

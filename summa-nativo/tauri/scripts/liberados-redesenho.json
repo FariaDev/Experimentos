@@ -446,6 +446,9 @@
   ],
   "Conversa guardada na abertura": [
    "history/history-after-pdf.mjs"
+  ],
+  "Conta do Claude Code no OpenCode": [
+   "opencode-providers-state.mjs"
   ]
  }
 }
