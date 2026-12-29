@@ -15,7 +15,6 @@ const nd='zimbrado';
 med('hoje',()=>docs.filter(d=>A(d).folded.includes(nd)).length);
 med('tabela',()=>docs.filter(d=>B(d).folded.includes(nd)).length);
 med('tabela sem mapa',()=>docs.filter(d=>C(d).includes(nd)).length);
-med('buscar no guardado',()=>g.filter(d=>d.includes(nd)).length);
 let g;med("guardar dobrado",()=>{g=docs.map(d=>C(d))});med("buscar no guardado",()=>g.filter(d=>d.includes("zimbrado")).length);
 const out=L.join(' | ');window.__r=out;fetch('/r',{method:'POST',body:JSON.stringify({r:out,done:1})}).catch(()=>{});
 </script>
