@@ -10,6 +10,7 @@ import test from 'node:test';
 import {
   FIM_HARNESS_PROVA,
   INICIO_HARNESS_PROVA,
+  minificarShimNoHtml,
   retirarBlocosProva,
   trocarShimNoHtml,
 } from '../scripts/shim-casca-prova.mjs';
@@ -186,4 +187,29 @@ test('vite.config.js: strip do inline só em casca.html release e redirect do re
     'redirect aponta para o módulo vazio');
   const vazio = readFileSync(path.join(raiz, 'casca-real', 'relogio-congelado-vazio.mjs'), 'utf8').trim();
   assert.equal(vazio, 'export {};', 'módulo vazio não carrega token nem código de prova');
+});
+
+test('minificarShimNoHtml: encolhe o inline release de casca.html, mantém JS válido e atualiza o hash CSP', async () => {
+  const {readFileSync} = await import('node:fs');
+  const {fileURLToPath} = await import('node:url');
+  const path = await import('node:path');
+  const vm = await import('node:vm');
+  const {minifySync} = await import('vite');
+  const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'casca.html'), 'utf8');
+  const semHarness = trocarShimNoHtml(html);
+  const minificado = minificarShimNoHtml(semHarness, (codigo) => {
+    const res = minifySync('shim-casca.js', codigo);
+    assert.equal(res.errors?.length || 0, 0, 'minificação sem erros');
+    return res.code;
+  });
+  assert.ok(minificado.length < semHarness.length * 0.55,
+    `esperado corte relevante no inline (${semHarness.length} -> ${minificado.length})`);
+  const inicio = minificado.indexOf('<script>(()=>{');
+  const fim = minificado.indexOf('</script>', inicio);
+  assert.ok(inicio >= 0 && fim > inicio, 'script minificado presente');
+  const inline = minificado.slice(inicio + '<script>'.length, fim);
+  assert.doesNotThrow(() => new vm.Script(inline), 'inline minificado precisa ser JS sintaticamente válido');
+  assert.ok(!inline.includes('<!--'), 'com `<!--` e `<script` no texto, o HTML ignora o `</script>` do shim');
+  const hash = sha256Base64(inline);
+  assert.equal(ocorrencias(minificado, `'sha256-${hash}'`), 3, 'hash CSP do inline minificado presente 3 vezes');
 });

@@ -6,9 +6,10 @@
    scripts/copiar-pdfjs.mjs para public/ (ver abaixo). */
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {defineConfig} from 'vite';
+import {defineConfig, minifySync} from 'vite';
 import {pluginFolhasViteIgnore} from './scripts/referencias-dist.mjs';
 import {trocarShimNoHtml} from './scripts/shim-casca-prova.mjs';
+import {minificarShimNoHtml} from './scripts/shim-casca-prova.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -84,6 +85,32 @@ function cascaReleaseSemHarness() {
   };
 }
 
+/* Minifica o shim inline de `casca.html` no build de produção (Vite não
+   minifica `<script>` clássico inline): encolhe ~1,6 MB e reduz o tempo de
+   parse síncrono na abertura, mantendo o hash SHA-256 do CSP sincronizado. */
+/** @returns {import('vite').Plugin} */
+function minificarShimCasca() {
+  return {
+    name: 'summa-nativo-minificar-shim-casca',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const arquivo = normalizarCaminhoVite(ctx?.filename);
+        if (arquivo !== 'casca.html' && !arquivo.endsWith('/casca.html')) return html;
+        if (process.env.SUMMA_SHIM_PROVA === '1') return html;
+        return minificarShimNoHtml(html, (codigo) => {
+          const resultado = minifySync('shim-casca.js', codigo);
+          if (resultado.errors?.length) {
+            throw new Error(`minificarShimCasca: erro ao minificar o shim inline: ${resultado.errors[0].message}`);
+          }
+          return resultado.code;
+        });
+      },
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -114,5 +141,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness()],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
 });
