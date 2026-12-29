@@ -431,6 +431,7 @@ const editorHandlers={
 function editorSections(){
  const groups=[];
  for(const action of CATALOG){
+  if(action.fixed)continue;
   let group=groups.find(item=>item.title===t(action.group));
   if(!group){group={title:t(action.group),rows:[]};groups.push(group);}
   const shown=format(effective(action.id));
@@ -444,6 +445,20 @@ function editorSections(){
   ));
  }
  return bendList(groups.map((group,index)=>shortcutCore.skSection(`keys-group-${index}`,group.title,bendList(group.rows))));
+}
+
+/* Os que não mudam ficam fechados, numa lista só; é HTML simples, sem gravação. */
+function paintFixed(){
+ const box=document.getElementById('keys-fixed');
+ if(!box)return;
+ box.replaceChildren(...CATALOG.filter(action=>action.fixed).map(action=>{
+  const row=document.createElement('div'),label=document.createElement('span'),keys=document.createElement('kbd');
+  row.className='keys-row is-fixed';row.dataset.action=action.id;
+  label.className='keys-label';label.textContent=t(action.label);
+  keys.className='keys-kbd';keys.textContent=action.combo?format(action.combo):platformKeyText(action.note||'');
+  row.append(label,keys);
+  return row;
+ }));
 }
 
 function setStatus(text,kind='info',conflict=false){
@@ -460,6 +475,7 @@ function refresh(){
  if(!panel||!shortcutCore)return;
  const fact=shortcutCore.skPanel(capturing||'',!!statusConflict,statusText,statusKind,Object.keys(overrides).length>0,editorSections());
  preserveFocus(panel,()=>renderChildren(panel,shortcutCore.skPanelChildren(fact),editorHandlers));
+ paintFixed();
 }
 
 /* A seção à vista pinta o painel; sair dela no meio de uma gravação a cancela. */

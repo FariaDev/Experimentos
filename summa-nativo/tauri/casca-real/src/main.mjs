@@ -628,7 +628,7 @@ function paletteAvailableActions(){
  command('settings',t('menu.settings'),'settings',{kbd:paletteKey('settings','⌘,'),run:()=>openSettings()});
  /* Uma ação só para sessão nova: o host escolhe o motor instalado e a sessão
     atual fica salva. */
- command('new-session',t('palette.newSession'),'plus',{search:t('palette.newSession.search'),disabled:busy,reason:waitReply,run:()=>newSession()});
+ command('new-session',t('palette.newSession'),'squarePen',{search:t('palette.newSession.search'),disabled:busy,reason:waitReply,run:()=>newSession()});
  command('export-chat',t('palette.exportSession'),'download',{search:t('palette.exportSession.search'),run:()=>exportSession()});
  command('session-library',t('palette.sessionLibrary'),'search',{search:t('palette.sessionLibrary.search'),run:()=>conversationLibrary.open().catch(error=>toast(error.message))});
  command('side-nav',t('palette.sideNav'),'sidebar',{kbd:paletteKey('side-nav','⌘.'),run:()=>toggleSideNav()});

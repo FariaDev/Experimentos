@@ -100,7 +100,7 @@ export function mountSidechat(container){
     h('button',{type:'button',id:'sidechat-more',class:'icon-btn','aria-haspopup':'menu','aria-expanded':'false','aria-controls':'sidechat-more-pop'}),
     h('button',{type:'button',id:'sidechat-return',class:'icon-btn'}))),
   h('div',{id:'sidechat-more-pop',class:'chat-pop',role:'menu',hidden:''},
-   item('sidechat-new','plus'),
+   item('sidechat-new','squarePen'),
    item('sidechat-refresh','rotateCw'),
    item('sidechat-context','textQuote',{'aria-haspopup':'dialog','aria-expanded':'false'}),
    item('sidechat-detach','external')),

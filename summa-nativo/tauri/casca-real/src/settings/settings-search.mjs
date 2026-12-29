@@ -6,7 +6,7 @@
 import {text} from '../ui-text.mjs';
 
 /** Caixas que só agrupam linhas: a busca olha dentro delas. */
-const WRAPPERS = '#cfg-layout, .set-more, #cfg-backup, #notify-mode, #keys-panel, .keys-groups, .keys-group, .set-courses';
+const WRAPPERS = '#cfg-layout, .set-more, #cfg-backup, #notify-mode, #keys-panel, #keys-fixed, .keys-groups, .keys-group, .set-courses';
 
 const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const isTitle = (/** @type {Element} */ el) => /^(H[34]|SUMMARY)$/.test(el.tagName);

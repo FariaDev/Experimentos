@@ -268,7 +268,7 @@ export function initSideNav(actions) {
   settings.addEventListener('click', () => host.openSettings());
   help.innerHTML = icon('help');
   help.addEventListener('click', () => host.openHelp());
-  fresh.innerHTML = icon('plus');
+  fresh.innerHTML = icon('squarePen');
   fresh.addEventListener('click', () => host.newSession());
   $('#side-toggle').addEventListener('click', toggleSideNav);
   $('#side-sessions').addEventListener('click', (event) => {

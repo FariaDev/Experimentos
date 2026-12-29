@@ -430,6 +430,7 @@
    "loading-chart.mjs",
    "menu-join.mjs",
    "menus.css",
+   "new-session-menu.mjs",
    "select-menu.mjs",
    "settings/nav-icons.mjs",
    "setup/setup-scene.mjs",

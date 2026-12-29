@@ -78,6 +78,7 @@ const icons={
  file:svg('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>'),
  /* Sem faísca (rodada 3 de revisão, 2026-12-04): a ✨ é a marca genérica de "IA".
     O PDF pelo tutor é um documento sendo escrito; as Novidades, o que mudou. */
+ squarePen:svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>'),
  filePen:svg('<path d="M12.5 21H6V3h8l4 4v6.5"/><path d="M14 3v4h4"/><path d="M19.4 15.6a1.4 1.4 0 0 0-2-2L12 19v2h2z"/>'),
  history:svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'),
  image:svg('<rect x="3" y="4" width="18" height="16"/><path d="m3 16 5-5 5 5 3-3 5 5"/>'),
