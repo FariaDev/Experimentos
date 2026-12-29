@@ -3486,6 +3486,7 @@
   "opencodeProviders.keyLead": "Cole a chave de API deste serviço. Ela fica guardada no OpenCode.",
   "opencodeProviders.keyField": "Chave de API",
   "opencodeProviders.keyUse": "Usar uma chave de API",
+  "opencodeProviders.keySave": "Guardar a chave",
   "opencodeProviders.keySaving": "Guardando a chave no OpenCode…",
   "opencodeProviders.keyRejected": "O serviço recusou a chave. Confira e tente de novo.",
   "opencodeProviders.keyNeeded": "Digite a chave de API antes de continuar.",

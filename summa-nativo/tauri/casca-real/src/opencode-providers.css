@@ -45,6 +45,8 @@
 .op-key input{width:100%}
 .op-key .fine{margin:0}
 .op-key-actions{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.op-login,.op-key{--field-fill:var(--surface)}
+.op-key-actions button:first-child{background:var(--selected)}
 .op-key-actions button,.op-code button,.op-login-body>button{height:28px;padding:0 10px;font-size:var(--fs-sm)}
 .op-command{display:flex;align-items:center;gap:var(--space-2);flex-basis:100%;order:8;max-width:100%;margin:2px 0 4px}
 .op-provider>.op-command{order:8}

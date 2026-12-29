@@ -312,7 +312,7 @@ function createPanel(root,variant){
   label.append(field);
   form.append(label,el('p','fine',t('opencodeProviders.keyLead')));
   const row=el('div','op-key-actions');
-  row.append(actionButton(t('opencodeProviders.keyUse'),'key-submit',{},''),actionButton(t('opencodeProviders.cancel'),'key-cancel',{},''));
+  row.append(actionButton(t('opencodeProviders.keySave'),'key-submit',{},''),actionButton(t('opencodeProviders.cancel'),'key-cancel',{},''));
   form.append(row);
   if(keyHint)form.append(el('p','op-login-text',t(keyHint)));
   return form;

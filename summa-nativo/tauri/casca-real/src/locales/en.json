@@ -3486,6 +3486,7 @@
   "opencodeProviders.keyLead": "Paste this service's API key. It is stored in OpenCode.",
   "opencodeProviders.keyField": "API key",
   "opencodeProviders.keyUse": "Use an API key",
+  "opencodeProviders.keySave": "Save the key",
   "opencodeProviders.keySaving": "Saving the key in OpenCode…",
   "opencodeProviders.keyRejected": "The service rejected the key. Check it and try again.",
   "opencodeProviders.keyNeeded": "Type the API key before continuing.",
