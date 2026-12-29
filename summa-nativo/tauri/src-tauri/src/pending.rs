@@ -220,6 +220,10 @@ fn normalizar_cadernos(bruto: &Value) -> Vec<Value> {
         if thumb_ok {
             cartao.insert("thumb".into(), json!(thumb_bruto));
         }
+        let pagina_id = texto(item.get("paginaId"));
+        if pagina_id.len() == 16 && pagina_id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+            cartao.insert("paginaId".into(), json!(pagina_id));
+        }
         if let Some(r) = recorte {
             cartao.insert("recorte".into(), r);
         }
@@ -829,6 +833,21 @@ mod testes_pending {
         assert_eq!(relido.attachments.len(), 1);
         assert_eq!(relido.pdfs[0]["pages"], json!(12));
         assert!(relido.live);
+    }
+
+    #[test]
+    fn caderno_da_bandeja_guarda_a_pagina_de_origem() {
+        let dir = dir_teste("caderno-origem");
+        let arquivo = std::path::Path::new(&dir).join("limites.xopp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&arquivo, b"x").unwrap();
+        let caderno = |pagina: u32, id: &str| json!({"caminho": arquivo, "pagina": pagina, "nome": "Limites", "paginaId": id});
+        let cadernos = json!([caderno(1, "0123456789abcdef"), caderno(2, "0123456789ABCDEF"), caderno(3, "curto")]);
+        let relido = normalizar_cadernos(&json!(normalizar_cadernos(&cadernos)));
+        assert_eq!(relido.len(), 3);
+        assert_eq!(relido[0]["paginaId"], json!("0123456789abcdef"));
+        assert!(relido[1].get("paginaId").is_none() && relido[2].get("paginaId").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

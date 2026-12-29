@@ -11,7 +11,8 @@ import {S, toast} from '../state.mjs';
 import {t, currentLanguage, setUiLanguage, LANGUAGE_EVENT} from '../ui-text.mjs';
 import {initChoiceStrip, paintChoiceStrip} from '../settings/choice-strip.mjs';
 import {reducedMotion} from '../settings/accessibility-preferences.mjs';
-import {buildArt, paintArt} from '../setup/setup-art.mjs';
+import {svg} from '../setup/setup-art.mjs';
+import {buildScene, paintScene} from '../setup/setup-scene.mjs';
 import {MODOS} from '../livros/cheia.mjs';
 import {livroAtual} from '../livros/atual.mjs';
 import {CENAS, ajustarCena, escolherModo, medidasHtml, montarCena, pararCena} from './cenas.mjs';
@@ -104,7 +105,7 @@ function pintar(sentido = 0) {
   um('.n-pe').hidden = solta;
   um('.n-pe [data-acao=voltar]').hidden = !estado.aqui;
   um('.n-pe [data-acao=avancar]').textContent = estado.aqui === telas().length - 1 ? t('setup.start.go') : t('news.next');
-  paintArt(um('.n-arte'), estado.caminho === 'boasVindas' ? estado.aqui + 1 : Math.min(5, estado.aqui));
+  desenhar();
   if (cena) montarCena(um('.n-palco'), id);
   if (!sentido) return;
   [...um('.n-texto,.n-largo').children].forEach((el, i) => {
@@ -115,30 +116,31 @@ function pintar(sentido = 0) {
   focar(um(solta ? '.n-corpo .n-principal' : '.n-pe .n-principal'), sentido === 1 && teclado);
 }
 
+/** O desenho da primeira abertura, na medida desta tela; as cenas o escondem. */
+function desenhar() {
+  if (!janela) return;
+  const texto = um('.n-texto,.n-largo'), beira = janela.getBoundingClientRect().left;
+  paintScene(um('.n-arte'), {width: janela.clientWidth, height: janela.clientHeight, text: texto.getBoundingClientRect().right - beira + 24, step: estado.caminho === 'boasVindas' ? estado.aqui + 1 : Math.min(5, estado.aqui)});
+}
+
 /* A abertura: a caneta desenha a integral e as barras sobem embaixo dela. */
 async function desenharArte() {
   if (reducedMotion() || !janela) return;
-  const arte = um('.n-arte'), integral = /** @type {SVGPathElement} */ (arte.querySelector('.setup-integral')), barras = /** @type {SVGRectElement[]} */ ([...arte.querySelectorAll('.setup-bar-column')]);
-  const no = (/** @type {string} */ nome, /** @type {Record<string, string|number>} */ atributos) => {
-    const el = document.createElementNS('http://www.w3.org/2000/svg', nome);
-    for (const [chave, valor] of Object.entries(atributos)) el.setAttribute(chave, String(valor));
-    return el;
-  };
+  const arte = um('.n-arte'), integral = /** @type {SVGPathElement} */ (arte.querySelector('.setup-integral')), barras = /** @type {SVGRectElement[]} */ ([...arte.querySelectorAll('.setup-scene-bar')]);
   /* O contorno é simétrico pelo centro: a média dos dois lados é o caminho da caneta. */
   const pontos = (integral.getAttribute('d') || '').split('Z')[0].match(/-?\d+\.\d+/g)?.map(Number) || [];
   const lado = Array.from({length: Math.floor(pontos.length / 6)}, (_, i) => [pontos[i * 6], pontos[i * 6 + 1]]);
   const meia = lado.slice(0, Math.floor(lado.length / 2));
   const meio = meia.map(([x, y], i) => { const [u, v] = meia[meia.length - 1 - i]; return `${((x - u) / 2).toFixed(1)} ${((y - v) / 2).toFixed(1)}`; }).filter((_, i) => i % 6 === 0);
-  const mascara = no('mask', {id: 'news-pena', maskUnits: 'userSpaceOnUse', x: -60, y: -60, width: 130, height: 130});
-  const caneta = no('path', {d: `M-41 34L${meio.join('L')}L41 -34`, pathLength: 1, fill: 'none', stroke: '#fff', 'stroke-width': 19, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '1 2', transform: 'translate(-5.5 0) scale(0.93)'});
-  const grupo = no('g', {mask: 'url(#news-pena)'});
+  const mascara = svg('mask', {id: 'news-pena', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: janela.clientWidth, height: janela.clientHeight});
+  const caneta = svg('path', {d: `M-41 34L${meio.join('L')}L41 -34`, pathLength: 1, fill: 'none', stroke: '#fff', 'stroke-width': 19, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '1 2', transform: integral.getAttribute('transform') || ''});
+  const grupo = svg('g', {mask: 'url(#news-pena)'});
   mascara.append(caneta);
   integral.replaceWith(grupo);
   grupo.append(integral);
   arte.prepend(mascara);
   barras.forEach((barra, i) => {
-    const alta = Number(barra.getAttribute('height'));
-    barra.animate([{transform: `translateY(${alta}px) scaleY(0)`}, {transform: 'none'}], {duration: 550, delay: i * 17, easing: 'cubic-bezier(.2,0,.1,1)', fill: 'backwards'});
+    barra.animate([{transform: 'scaleY(0)'}, {transform: 'scaleY(1)'}], {duration: 550, delay: 120 + i * 60, easing: 'cubic-bezier(.2,0,.1,1)', fill: 'backwards'});
   });
   await caneta.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {duration: 1150, easing: 'cubic-bezier(.45,.05,.4,1)'}).finished.catch(() => {});
   grupo.replaceWith(integral);
@@ -246,8 +248,7 @@ function montar() {
   janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region></header>`
     + `<div class="n-corpo"></div><footer class="n-pe"><button type="button" class="n-botao n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button>${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
   if (estado.caminho === 'boasVindas') porIdioma();
-  const arte = buildArt();
-  arte.removeAttribute('id');
+  const arte = buildScene();
   arte.classList.add('n-arte');
   janela.prepend(arte);
   janela.addEventListener('click', clicar);
@@ -261,6 +262,7 @@ function montar() {
     if (!janela) return;
     const palco = /** @type {HTMLElement|null} */ (janela.querySelector('.n-palco'));
     if (palco) ajustarCena(palco);
+    desenhar();
   });
   olho.observe(janela);
 }

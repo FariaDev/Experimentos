@@ -114,6 +114,32 @@ fn executar(mut comando: std::process::Command) -> Result<(), String> {
     Ok(())
 }
 
+/// Abre o Ambitus pelo registro do sistema (LaunchServices, `.desktop` ou App
+/// Paths). `false` quando o sistema não o conhece.
+pub fn abrir_ambitus() -> bool {
+    #[cfg(windows)]
+    return windows::programa_registrado("ambitus.exe").is_some_and(|programa| windows::abrir(programa.as_os_str()).is_ok());
+    #[cfg(not(windows))]
+    crate::processo::externo(&mut comando_ambitus())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[cfg(not(windows))]
+fn comando_ambitus() -> std::process::Command {
+    let (programa, argumentos): (_, &[&str]) = if cfg!(target_os = "macos") {
+        ("/usr/bin/open", &["-a", "Ambitus"])
+    } else {
+        ("gtk-launch", &["io.github.fariadev.Ambitus"])
+    };
+    let mut comando = std::process::Command::new(programa);
+    comando.args(argumentos);
+    comando
+}
+
 pub fn obsidian_disponivel() -> bool {
     #[cfg(windows)]
     return windows::obsidian_disponivel();
@@ -142,6 +168,9 @@ mod windows {
     use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
     use windows::Win32::System::Com::{
         CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::System::Registry::{
+        RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
     };
     use windows::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
     use windows::Win32::UI::Shell::{
@@ -210,6 +239,41 @@ mod windows {
         }
     }
 
+    /// O caminho completo que o instalador gravou em App Paths. Só pelo nome, o
+    /// Windows procuraria antes na pasta atual e no `PATH`.
+    pub(super) fn programa_registrado(nome: &str) -> Option<PathBuf> {
+        [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+            .into_iter()
+            .filter_map(|raiz| app_path(raiz, nome))
+            .find(|programa| programa.is_absolute() && programa.is_file())
+    }
+
+    fn app_path(raiz: HKEY, nome: &str) -> Option<PathBuf> {
+        let chave = utf16(OsStr::new(&format!(
+            r"Software\Microsoft\Windows\CurrentVersion\App Paths\{nome}"
+        )))
+        .ok()?;
+        let mut texto = [0u16; 1024];
+        let mut bytes = std::mem::size_of_val(&texto) as u32;
+        let lido = unsafe {
+            RegGetValueW(
+                raiz,
+                PCWSTR(chave.as_ptr()),
+                PCWSTR::null(),
+                RRF_RT_REG_SZ,
+                None,
+                Some(texto.as_mut_ptr().cast()),
+                Some(&mut bytes),
+            )
+        };
+        if lido.is_err() {
+            return None;
+        }
+        let fim = texto.iter().position(|&unidade| unidade == 0)?;
+        let caminho = OsString::from_wide(&texto[..fim]);
+        Some(PathBuf::from(caminho.to_string_lossy().trim().trim_matches('"')))
+    }
+
     pub(super) fn abrir_pasta(caminho: &Path) -> Result<(), String> {
         let absoluto = std::path::absolute(caminho).map_err(|e| e.to_string())?;
         let pasta = caminho_shell(&absoluto);
@@ -273,6 +337,14 @@ mod windows {
     #[cfg(test)]
     mod testes {
         use super::*;
+
+        #[test]
+        fn so_abre_programa_que_o_windows_registrou() {
+            assert_eq!(programa_registrado("summa-nao-existe-7f3a.exe"), None);
+            /* O PowerShell vem registrado em todo Windows. */
+            let achado = programa_registrado("powershell.exe").expect("App Paths do PowerShell");
+            assert!(achado.is_absolute() && achado.is_file(), "{achado:?}");
+        }
 
         #[test]
         fn caminhos_canonicos_chegam_ao_shell_sem_prefixo_verbatim() {

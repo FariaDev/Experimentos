@@ -3,6 +3,7 @@ import {icon} from '../icons.mjs';
 import {createLayoutSaver} from './layout-save.mjs';
 import {noteOwnScroll} from './chat/chat-scroll-view.mjs';
 export {distanceFromEnd,revealInChat,applyChatScroll} from './chat/chat-scroll-view.mjs';
+import {drawAfterPdf} from './history/history-after-pdf.mjs';
 import {showHistory,historyIdentityShown,resetAttachments,restoreAttachments} from './chat/chat.mjs';
 import {setPassivityEnabled,settlePassivity} from './chat/passivity-notice.mjs';
 import {adopt as adoptQueue} from './queue/queue.mjs';
@@ -519,6 +520,13 @@ function applyDesk(desk){
  return {title,specs,flags};
 }
 let courseLoadGeneration=0;
+/** @param {any} data @param {Promise<any>[]} loads @param {number} generation */
+async function drawSavedHistory(data,loads,generation){
+ const messages=Array.isArray(data.messages)?data.messages:[],cards=data.cards||[];
+ if(!messages.length&&!cards.length)return;
+ await drawAfterPdf({loads,pageDrawn:()=>!!document.querySelector('#pdf-grid [data-rendered]'),readerVisible:()=>!!$('#pdf-grid').offsetParent,
+  isCurrent:()=>generation===courseLoadGeneration,listEmpty:()=>!$('#messages').childElementCount,draw:()=>showHistory(messages,cards,data.historyIdentity)});
+}
 /* Aplica o `initialData` ao `S` de forma síncrona — todas as atribuições de
    estado da troca de matéria moram aqui, num lugar só (#722). O
    `loadCourse` é o orquestrador fino: publica o workspace, carrega os
@@ -567,8 +575,9 @@ function applyCourseData(data){
  /* Histórico Claude cacheado no descritor: o `init`/troca de conversa já o
     entrega e ele NÃO depende do connect ter dado certo — offline ou sem login,
     o que já foi conversado continua na tela (nunca um fallback para outro motor). O
-    connect bem-sucedido reaplica a mesma lista depois. */
- if(Array.isArray(data.messages)||data.cards?.length)showHistory(Array.isArray(data.messages)?data.messages:[],data.cards||[],data.historyIdentity);
+    connect bem-sucedido reaplica a mesma lista depois. Aqui a lista só esvazia:
+    quem desenha é o `drawSavedHistory`, depois da primeira página do PDF. */
+ if(Array.isArray(data.messages)||data.cards?.length)showHistory([]);
  /* Favoritos nomeados da matéria (popover do leitor): a lista inteira vem do
     main a cada troca de matéria — o nav.mjs monta as linhas do popover com isto. */
  S.bookmarks=Array.isArray(data.bookmarks)?data.bookmarks:[];
@@ -620,6 +629,7 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  attachSupport(S.panels);
  const loads=S.panels.flatMap((panel,i)=>{panel.populate();return pdfs[i]?.path?[panel.load(pdfs[i].path,pdfs[i])]:[];});
  beginTabs(order,active);
+ const history=drawSavedHistory(data,loads,loadGeneration);
  await Promise.all(loads);tempoMark('summa:loadcourse-pdfs-done',String(data?.courseId||''));
  if(loadGeneration!==courseLoadGeneration)return false;
  updateContextSummary();
@@ -630,7 +640,8 @@ export async function loadCourse(data,{publishWorkspace=true}={}){
  applyComposerHeight(composerField(),$('#chat'),chosenComposerHeight(data.state.composerHeight,LEGACY_READING_PX[String(S.readingSize)]||15));
  window.dispatchEvent(new CustomEvent('desk-layout-ready',{detail:{layout:data.state.viewLayout??null}}));
  save();
- return true;
+ await history;
+ return loadGeneration===courseLoadGeneration;
 }
 /* O tutor esperando resposta (`#pi-dialog` aberto) não é ocioso mesmo com o
    `busy` solto: trocar de matéria embora abandonaria a pergunta. */

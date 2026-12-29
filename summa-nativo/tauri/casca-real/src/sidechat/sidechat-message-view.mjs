@@ -12,7 +12,8 @@ import {build,htmlNode,applyIcons,renderChildren} from '../view-host.mjs';
 import talkCore from '../generated/talkview.core.js';
 import {t as uiT,text as uiText} from '../ui-text.mjs';
 import {message as uiMessage} from '../i18n.mjs';
-import {notebookChipNode,paintNotebookPageLabels} from '../notebook-card.mjs';
+import {paintNotebooks} from '../notebook-card.mjs';
+import {notebookFactsOf} from '../notebook-facts.mjs';
 
 /* Cartões de mensagem do chat lateral (#43 fase 2: saíram de sidechat.mjs).
    A bolha, as ações e o corpo vêm do MESMO componente do chat principal
@@ -99,7 +100,7 @@ export function normalizeSidechatMessage(raw){
  else if(typeof src.content==='string')text=src.content;
  else if(Array.isArray(src.content))text=src.content.filter(part=>part?.type==='text'&&typeof part.text==='string').map(part=>part.text).join('\n');
  if(src.turnMark&&typeof src.turnMark.text==='string'&&src.turnMark.text.trim())return {role:'assistant',text:String(src.turnMark.text),id:'',error:true,turnMark:true};
- return {role,text,id:String(src.id||''),...(Array.isArray(src.notebooks)&&src.notebooks.length?{notebooks:src.notebooks.slice(0,4).map(item=>({nome:String(item?.nome||''),pagina:Math.max(1,Math.trunc(Number(item?.pagina))||1)})).filter(item=>item.nome)}:{})};
+ return {role,text,id:String(src.id||''),...(Array.isArray(src.notebooks)&&src.notebooks.length?{notebooks:notebookFactsOf(src.notebooks)}:{})};
 }
 
 /* #183: o índice de cada fala é o MESMO da busca global (`docsFromMessages`):
@@ -168,21 +169,12 @@ function paintUserAttachments(body,message){
  const notebooks=Array.isArray(message.notebooks)?message.notebooks:[];
  /* Só imagem (#109) e sem a imagem (o histórico não guarda imagens): a bolha fica com a palavra "imagem", não some. */
  if(!images.length){
-  paintNotebookChips(body,notebooks);
+  paintNotebooks(body,notebooks);
   if(!notebooks.length&&!String(message.text||'').trim())body.append(h('span',{class:'message-file',text:uiT('attach.imageWord')}));
   return;
  }
  for(const src of images)body.append(h('img',{class:'shot',src,alt:uiT('talk.imageSent'),loading:'lazy',decoding:'async'}));
- /* A página vai na bolha como as imagens do tutor; sem elas (histórico que só
-    guardou o bloco), o chip antigo continua sendo a reserva. */
- if(!paintNotebookPageLabels(body,notebooks))paintNotebookChips(body,notebooks);
-}
-function paintNotebookChips(body,notebooks){
- const list=Array.isArray(notebooks)?notebooks:[];
- if(!list.length)return;
- const row=h('div',{class:'message-files'});
- for(const item of list)row.append(notebookChipNode(item));
- body.append(row);
+ paintNotebooks(body,notebooks);
 }
 export function paintSidechatBody(body,text,live){
  if(!body)return;

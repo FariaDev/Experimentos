@@ -18,6 +18,7 @@ import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {identidadeHistorico} from './identidade-historico.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -1431,6 +1432,8 @@ let connectNormalTutor = null;
  *  `criarMetodosTutor`; as trocas de conversa/matéria chamam antes de abrir. */
 /** @type {((motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void) | null} */
 let invalidarConnectTutor = null;
+/** @type {((caminho: string) => Promise<any[]>) | null} */
+let lerHistoricoGuardado = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
  *  Conferir, busca e matéria; o Rust acha o contrato pelo id da matéria
@@ -1925,6 +1928,7 @@ const ponteAmbitus = criarPonteAmbitus({
   ehArquivo: async (caminho) => {
     try { return !!(await invoke('casca_xopp_canonico', {caminho})); } catch { return false; }
   },
+  lancarAmbitus: () => invoke('casca_ambitus_lancar'),
   autorizarXopp: (caminho) => conjuntoXopp.autorizar(caminho),
   janelaPresente: () => true,
   emitirPagina: (pagina) => {
@@ -5659,6 +5663,8 @@ const deskReal = {
     registrarReal('ambitusInkStatus', `enabled=${status.enabled} reason=${status.reason}`);
     return status;
   },
+  /* A ponte vive na principal; na lateral solta o cartão não é clicável. */
+  ambitusOpenPage: chamadoraEhLateral ? undefined : (/** @type {unknown} */ pagina) => ponteAmbitus.openPage(pagina),
   ambitusInkSet: async (/** @type {unknown} */ payload) => {
     const desfecho = await ponteAmbitus.setInkReading(payload);
     registrarReal('ambitusInkSet', `ok=${desfecho.ok} reason=${'reason' in desfecho ? desfecho.reason : null}`);
@@ -5699,6 +5705,7 @@ const deskReal = {
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {(motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void} */ fn) => { invalidarConnectTutor = fn; },
+    registrarHistoricoGuardado: (/** @type {(caminho: string) => Promise<any[]>} */ fn) => { lerHistoricoGuardado = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
@@ -5742,10 +5749,7 @@ const deskReal = {
     blocoDeMencoes: (/** @type {unknown} */ mencoes) => nucleosB7().ajudantes.blocoDeMencoes(mencoes, idiomaTutorAtual()),
     registrarPromptAceito: (prompt) => obterEstudoB7().registrarPromptAceito(prompt),
     abrirRodadaProva: async (examId) => { await obterEstudoB7().abrirRodada(examId); },
-    capasDeSessao: (descritor) => {
-      const cartao = obterCartaoB7();
-      return typeof cartao?.cardList === 'function' ? cartao.cardList(descritor) : [];
-    },
+    capasDeSessao: cartoesDaConversaTutor,
     tutorBinario: () => String(configCasca?.tutorBinario || ''),
     plataforma: plataformaAtual,
     dirCasca: () => configCasca?.dir || '',
@@ -6179,7 +6183,7 @@ leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: ()
  *  `session: live.session, sessions: courseSessions()`), venha do tutor
  *  ligado ou desligado, a partir do estado + descritores. */
 async function popularSessoesDoEstado(dados) {
-  if (!dados || dados.courseId === ID_LIVRE) return dados;
+  if (!dados || dados.courseId === ID_LIVRE) return comHistoricoGuardado(dados);
   const curso = String(dados.courseId || cursoAtualB7().id || sessoes.cursoAtualId() || '');
   const atual = (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session)
     || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
@@ -6194,6 +6198,18 @@ async function popularSessoesDoEstado(dados) {
      (`course-state-host.cjs:215,253`): o rascunho preparado pelo tutor para
      este curso+sessão (`pdfDrafts` do estado isolado). */
   dados.pdfDraft = rascunhoCursoAtual(estadoEmMemoria, {courseId: dados.courseId, session: dados.session});
+  return comHistoricoGuardado(dados);
+}
+
+/** A conversa guardada vai no payload, como na 1.5.3 (`course-state-host.cjs:236`):
+ *  sem o OpenCode, ou enquanto ele não liga, é ela que a tela mostra. O `connect`
+ *  devolve a mesma `historyIdentity` quando nada mudou, e a lista não é remontada. */
+async function comHistoricoGuardado(/** @type {any} */ dados) {
+  if (!dados || chamadoraEhLateral || !lerHistoricoGuardado || !ehCaminhoDeConversaNativa(dados.session)) return dados;
+  try {
+    dados.messages = await lerHistoricoGuardado(dados.session);
+    dados.historyIdentity = await identidadeHistorico(dados);
+  } catch (erro) { registrarChamada('historicoGuardado', `conversa ilegível: ${erro}`); }
   return dados;
 }
 
@@ -6428,6 +6444,7 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
     try {
       const carga = await connectNormalTutor();
       carga.messages = await mesclarCargaRetomada(carga, token, sesLegado, sessaoAdotada);
+      carga.historyIdentity = await identidadeHistorico(carga);
       if (escopoLegadoVar?.sessao === sessaoAdotada && !escopoLegadoVar.nativeSessionId) {
         escopoLegadoVar.nativeSessionId = await idServidorSessaoAtual().catch(() => '');
       }
@@ -6499,6 +6516,7 @@ async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
       if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
       carga.messages = await mesclarCargaRetomada(carga, escopo.token,
         String(escopo.nativeSessionId || ''), String(escopo.sessao || ''));
+      carga.historyIdentity = await identidadeHistorico(carga);
       if (escopoLegadoVar === escopo && !escopo.nativeSessionId) {
         const idAtual = await idServidorSessaoAtual().catch(() => '');
         if (escopoLegadoVar === escopo && !escopo.nativeSessionId) escopo.nativeSessionId = idAtual;

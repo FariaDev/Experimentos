@@ -8,17 +8,26 @@ export const VIDEO = '';
 
 /**
  * A 1.5.3 (`antes`) e a versão nova (`agora`), medidas no mesmo computador.
- * É só preencher os números: a cena "Refeita por dentro" mostra o que diminuiu
- * e esconde o resto, inclusive o que estiver `null`.
- * Medianas de 7 rodadas num Mac (26/12/2026): aberta pela segunda vez, memória
- * com um PDF aberto somando os processos, e o .dmg.
- * @type {Record<'abrir'|'memoria'|'instalador', {antes: number|null, agora: number|null, unidade: 's'|'MB'}>}
+ * Cada sistema mostra só os números dele: o que está `null` não foi medido, ou
+ * não foi medido bem, e a cena "Refeita por dentro" esconde. Medianas de 7
+ * rodadas, com um PDF de mil páginas aberto e a memória de todos os processos do
+ * app somada. O tempo de abrir ficou igual e não entra.
+ * - darwin: num Mac, 26/12/2026, pelo `footprint`; o .dmg.
+ * - win32 e linux: `scripts/medicao/versoes.mjs`, nas máquinas do GitHub, 29/12/2026;
+ *   o instalador e o AppImage. A memória do Linux depende da placa de vídeo, que
+ *   lá não existe: fica de fora até alguém medir num computador com placa.
+ * @typedef {Record<string, {antes: number|null, agora: number|null, unidade: string}>} Medidas
+ * @type {Readonly<Record<'darwin'|'win32'|'linux', Medidas>>}
  */
 export const MEDIDAS = {
-  abrir: {antes: 1.02, agora: 1.03, unidade: 's'},
-  memoria: {antes: 393, agora: 254, unidade: 'MB'},
-  instalador: {antes: 169, agora: 12, unidade: 'MB'},
+  darwin: {memoria: {antes: 393, agora: 254, unidade: 'MB'}, instalador: {antes: 169, agora: 12, unidade: 'MB'}},
+  win32: {memoria: {antes: 240, agora: 204, unidade: 'MB'}, instalador: {antes: 126, agora: 12, unidade: 'MB'}},
+  linux: {memoria: {antes: null, agora: null, unidade: 'MB'}, instalador: {antes: 132, agora: 93, unidade: 'MB'}},
 };
+
+/** As medidas do sistema em que o app está: só o Windows e o Linux se marcam no `html` (shim-boot.mjs).
+ * @param {string} [sistema] @returns {Medidas} @example medidasDo('linux') === MEDIDAS.linux // true */
+export const medidasDo = (sistema = document.documentElement.dataset.platform || 'darwin') => /** @type {Record<string, Medidas>} */ (MEDIDAS)[sistema] || {};
 
 /** Abaixo disso a diferença se confunde com a variação de uma medida para outra. */
 const GANHO_MINIMO = 0.05;
@@ -87,11 +96,11 @@ export function podeExperimentar(tela, fatos) {
  * As medidas que melhoraram, prontas para desenhar. `parte` é o tamanho da barra
  * nova em relação à antiga. O destaque é `vezes` quando caiu à metade ou mais
  * (169 para 12 é 14× menor) e `porcento` a menos nos outros casos.
- * @param {Record<string, {antes: number|null, agora: number|null, unidade: string}>} [medidas]
+ * @param {Medidas} [medidas]
  * @returns {Array<{id: string, antes: number, agora: number, unidade: string, parte: number, forma: 'vezes'|'porcento', quanto: number}>}
- * @example ganhos({abrir: {antes: 4, agora: 1, unidade: 's'}})[0].parte // 0.25
+ * @example ganhos({memoria: {antes: 400, agora: 100, unidade: 'MB'}})[0].parte // 0.25
  */
-export function ganhos(medidas = MEDIDAS) {
+export function ganhos(medidas = medidasDo()) {
   return Object.entries(medidas).flatMap(([id, {antes, agora, unidade}]) => {
     if (!antes || !agora || agora > antes * (1 - GANHO_MINIMO)) return [];
     const vezes = antes / agora, parte = agora / antes;

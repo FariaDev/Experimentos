@@ -155,9 +155,8 @@ let shown = {step: 0};
 function drawScene() {
   const root = byId('setup'), card = byId('setup-card');
   if (!scene || !card || !root.clientWidth) return;
-  const variant = document.documentElement.dataset.abertura === 'b' ? 'b' : 'a';
   const text = card.offsetLeft + card.offsetWidth + 24;
-  const layout = paintScene(scene, variant, {width: root.clientWidth, height: root.clientHeight, text, ...shown});
+  const layout = paintScene(scene, {width: root.clientWidth, height: root.clientHeight, text, ...shown});
   card.style.marginBottom = `${Math.round(layout.low)}px`;
 }
 

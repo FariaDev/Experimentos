@@ -224,6 +224,7 @@ pub const COMANDOS: &[&str] = &[
     "casca_ambitus_responder",
     "casca_ambitus_identidade",
     "casca_ambitus_pronto",
+    "casca_ambitus_lancar",
     "casca_xournal_versao",
     "casca_opencode_fatos",
     "casca_xournal_ultima_pagina",

@@ -17,6 +17,7 @@ import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez,
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {esquecerSessaoPendenteDaConversa, guardarSessaoPendenteDaConversa, marcarFalhaDaSessaoPendenteDaConversa, naFilaDaConversa, sessaoPendenteDaConversa} from './fila-conversa.mjs';
 import {transcricaoImportada} from './backup-regras.mjs';
+import {identidadeHistorico} from './identidade-historico.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
 import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} from './turno-principal.mjs';
@@ -683,6 +684,16 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
   return true;
 }
 
+/** Quanto a abertura de outra conversa espera pelo tutor. */
+const ESPERA_ABRIR_MS = 1500;
+/** @param {Promise<unknown>} subida @returns {Promise<boolean>} o tutor ligou dentro do prazo */
+function ligouATempo(subida) {
+  return new Promise((ok) => {
+    const prazo = setTimeout(() => ok(false), ESPERA_ABRIR_MS);
+    subida.then(() => ok(true), () => ok(false)).finally(() => clearTimeout(prazo));
+  });
+}
+
 /**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
@@ -730,6 +741,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarInvalidadorConnect?: (fn: (motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void) => void,
+ *   registrarHistoricoGuardado?: (fn: (caminho: string) => Promise<any[]>) => void,
  *   limparEscopoLegado?: () => void,
  *   aoPararPonte?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
@@ -1156,6 +1168,15 @@ export function criarMetodosTutor(deps) {
     return {historico: await historicoParaTela(resolvidas, descricao), marcas};
   }
 
+  /** A conversa como está no disco, pronta para a tela, sem falar com o OpenCode. */
+  async function historicoGuardado(/** @type {string} */ caminho) {
+    const registro = await sessoes.lerRegistro(caminho);
+    if (!registro) return [];
+    const {historico, marcas} = await abrirHistoricoDaSessao(sessaoPublica({...registro, path: caminho}), registro, null, {lerServidor: false});
+    return injetarMarcasTurno(historico, marcas);
+  }
+  deps.registrarHistoricoGuardado?.(historicoGuardado);
+
   /** Resolve imagens da pergunta antiga como `resolveImageParts` fiel (data inline ou anexo; ausente omite). */
   async function resolverImagensDaPergunta(conteudo, descricao) {
     const idConversa = nomeDeConversaNativa(descricao.id).slice(0, -'.json'.length);
@@ -1262,11 +1283,12 @@ export function criarMetodosTutor(deps) {
     const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, aindaAtual);
     exigirAtual();
     const mensagens = injetarMarcasTurno(historico, marcas);
+    const cards = await cartoesDaSessao(descritorPublico(descricao));
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
       sessions: loja.sessions.map(descritorPublico),
-      messages: mensagens, cards: await cartoesDaSessao(descritorPublico(descricao)),
+      messages: mensagens, cards, historyIdentity: await identidadeHistorico({session: descricao.path, messages: mensagens, cards}),
       captureAvailable: capturaDisponivelNaCarga(),
       contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
     };
@@ -1736,13 +1758,13 @@ export function criarMetodosTutor(deps) {
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
-        messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
+        messages: [], cards: await cartoesDaSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
-      const ligado = tutorLigado();
+      let ligado = tutorLigado();
       /* D21: na 1.5.3 `open-session` troca a corrente e devolve os dados
          locais mesmo sem OpenCode (`session-library-host.cjs:82-90`); o
          renderer só então chama `connect`, onde a recusa nomeada aparece. */
@@ -1751,7 +1773,9 @@ export function criarMetodosTutor(deps) {
         : 'tutor desligado: troca local da sessão; a recusa do OpenCode vem no connect');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
-      if (ligado) await garantirTutor();
+      /* Tutor que falha ou demora não segura a conversa: ela abre do disco, e o
+         `connect` que o renderer chama em seguida espera por ele e mostra o erro. */
+      if (ligado) ligado = await ligouATempo(garantirTutor());
       const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
       const alvoInformado = typeof arquivo === 'string' ? arquivo : '';
       let alvo = alvoInformado;
@@ -1782,11 +1806,12 @@ export function criarMetodosTutor(deps) {
       await selecaoCorrenteTutor(modelos).catch(() => null);
       const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, null, {lerServidor: ligado});
       const mensagens = injetarMarcasTurno(historico, marcas);
+      const cards = await cartoesDaSessao(descritorPublico(descricao));
       const listaAtualizada = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
-        messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
+        messages: mensagens, cards, historyIdentity: await identidadeHistorico({session: descricao.path, messages: mensagens, cards}),
         captureAvailable: capturaDisponivelNaCarga(),
         contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };

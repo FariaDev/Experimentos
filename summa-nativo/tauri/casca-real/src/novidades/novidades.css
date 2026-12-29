@@ -1,6 +1,6 @@
 /* A experiência de Novidades das versões grandes (`experiencia.mjs`): uma tela
    por vez, com o texto à esquerda e uma cena do app no palco. A barra do alto e
-   a arte são as da primeira abertura (`setup/first-run.css`). */
+   o desenho são os da primeira abertura (`setup/first-run.css`). */
 #news{
  position:fixed;inset:0;z-index:70;box-sizing:border-box;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;border-radius:0;
  background:var(--bg);color:var(--fg);box-shadow:none;overflow:hidden;animation:none;container:news/size;
@@ -20,10 +20,8 @@
 #news .n-conta{margin-bottom:10px;color:var(--muted);font-size:var(--fs-md);font-variant-numeric:tabular-nums}
 body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,138px) + var(--space-5))}
 
-.n-arte{z-index:1;transition:opacity var(--t-base) var(--ease-out);width:min(56cqw,94cqh);height:min(56cqw,94cqh)}
-#news[data-tela=fim] .n-arte{width:min(50cqw,94cqh);height:min(50cqw,94cqh)}
+.n-arte{z-index:1;transition:opacity var(--t-base) var(--ease-out)}
 #news:not([data-tela=abre],[data-tela=fim]) .n-arte{opacity:0}
-.n-arte .setup-bar-column{transform-box:fill-box;transform-origin:50% 100%}
 
 /* Uma margem de fora só: a do texto, a da cena e a dos botões de baixo. */
 #news{--n-margem:max(28px,7cqw)}
@@ -31,12 +29,12 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
 .n-texto{align-self:center;max-width:440px;padding:8px 0 24px}
 #news h1{font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.08;text-wrap:balance;outline:0}
 #news .n-corpo-texto{margin-top:16px;font-size:var(--fs-field);color:var(--muted);text-wrap:pretty}
-.n-botoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.n-botoes{display:flex;flex-wrap:wrap;gap:var(--space-6);margin-top:28px}
 #news .n-botao{height:44px;padding:0 20px;border-radius:var(--r-round);background:var(--raised);color:var(--fg);font-size:inherit;white-space:nowrap}
 #news .n-botao:hover{background:var(--selected)}
 #news .n-principal{background:var(--subject);color:var(--subject-fg);font-weight:600}
 #news .n-principal:hover{background:var(--subject-hover)}
-.n-pe{position:relative;z-index:3;flex:none;display:flex;justify-content:flex-end;gap:10px;padding:14px var(--n-margem) 22px}
+.n-pe{position:relative;z-index:3;flex:none;display:flex;justify-content:flex-end;gap:var(--space-6);padding:14px var(--n-margem) 22px}
 .n-pe .n-botao{min-width:104px}
 /* No mesmo lugar da primeira abertura (`.setup-top`). */
 #news-language{position:absolute;z-index:3;top:calc(46px + var(--space-6));left:var(--n-margem)}

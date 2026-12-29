@@ -435,6 +435,16 @@
    "setup/setup-scene.mjs",
    "side-motion.mjs",
    "toast-queue.mjs"
+  ],
+  "Voltar ao Ambitus": [
+   "ambitus-page.mjs",
+   "chat/chat-message-view.mjs",
+   "notebook-card.mjs",
+   "notebook-facts.mjs",
+   "notebook-open.mjs"
+  ],
+  "Conversa guardada na abertura": [
+   "history/history-after-pdf.mjs"
   ]
  }
 }

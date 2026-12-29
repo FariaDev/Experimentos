@@ -1,6 +1,7 @@
 // @ts-check
 import {t} from './ui-text.mjs';
 import {icon} from '../icons.mjs';
+import {openNotebookPage} from './notebook-open.mjs';
 
 /* O desenho único do caderno anexado: o cartão da bandeja (a imagem da página
    ou o ícone do caderno, a etiqueta "pág. N" e ×) e o chip menor que fica como
@@ -82,10 +83,32 @@ export function paintNotebookPageLabels(body, notebooks) {
 }
 
 /**
- * O chip pequeno da reserva: o ícone do caderno, o nome e "pág. N" no estilo
- * dos chips de anexo, sem o caminho do arquivo. É o que uma mensagem antiga
- * (só com o bloco escondido, sem a imagem) mostra no lugar da página.
- * @param {{nome: string, pagina: number}} item
+ * Os cadernos na bolha: cada página que veio de um caderno salvo ganha o chip
+ * que a abre no Ambitus. Sem a imagem da página (mensagem antiga), o chip
+ * aparece mesmo quando não há para onde voltar.
+ * @param {HTMLElement} body o `.body` da bolha
+ * @param {import('./notebook-facts.mjs').NotebookFact[]} notebooks
+ * @returns {void}
+ * @example paintNotebooks(body, [{nome: 'Limites', pagina: 2, caminho: '/c/Limites.xopp'}])
+ */
+export function paintNotebooks(body, notebooks) {
+  const list = Array.isArray(notebooks) ? notebooks : [];
+  const chips = paintNotebookPageLabels(body, list) ? list.filter(canOpen) : list;
+  if (!chips.length) return;
+  const row = document.createElement('div');
+  row.className = 'message-files';
+  row.append(...chips.map((item) => notebookChipNode(item)));
+  body.append(row);
+}
+
+/** @param {{caminho?: string}} item @returns {boolean} */
+const canOpen = (item) => !!item.caminho && typeof globalThis.window?.desk?.ambitusOpenPage === 'function';
+
+/**
+ * O chip do caderno: o ícone, o nome e "pág. N" no estilo dos chips de anexo,
+ * sem o caminho do arquivo. Com o caderno salvo ele é um botão que abre a
+ * página no Ambitus.
+ * @param {import('./notebook-facts.mjs').NotebookFact} item
  * @param {{doc?: Document}} [options]
  * @returns {HTMLElement}
  * @example notebookChipNode({nome: 'Limites', pagina: 2})
@@ -94,9 +117,10 @@ export function notebookChipNode(item, {doc = document} = {}) {
   const page = t('sidechat.tray.page', {page: item.pagina});
   const chip = doc.createElement('div');
   chip.className = 'attachment message-file notebook-chip';
-  const file = doc.createElement('div');
+  const opens = canOpen(item);
+  const file = doc.createElement(opens ? 'button' : 'div');
   file.className = 'file notebook-chip-file';
-  file.title = `${item.nome} · ${page}`;
+  file.title = opens ? t('ambitus.open.action') : `${item.nome} · ${page}`;
   const book = doc.createElement('span');
   book.className = 'notebook-icon';
   book.setAttribute('aria-hidden', 'true');
@@ -111,6 +135,19 @@ export function notebookChipNode(item, {doc = document} = {}) {
   text.className = 'notebook-text';
   text.append(name, where);
   file.append(book, text);
+  if (opens) {
+    file.setAttribute('type', 'button');
+    file.setAttribute('aria-label', `${t('ambitus.open.action')}: ${notebookPageLabel(item)}`);
+    const mark = doc.createElement('span');
+    mark.className = 'notebook-icon';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = icon('external');
+    file.append(mark);
+    file.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void openNotebookPage(item, file);
+    });
+  }
   chip.append(file);
   return chip;
 }

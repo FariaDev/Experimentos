@@ -36,7 +36,7 @@ function tokenConfereAmbitus(dado, esperado) {
  * @param {{identidade: {token: string, porta: number}, broker: ReturnType<typeof criarBrokerPaginaAmbitus> | null,
  *   pickReader: () => Promise<{selection: {model: string, effort: string | null} | null, reason: string | null}>,
  *   readText: (pngBase64: string, opcoes: {signal: AbortSignal, selection: {model: string, effort: string | null}}) => Promise<{text: string | null, reason: string | null}>,
- *   sendPage: ((page: {caminho: string, pagina: number, nome: string, png?: string, recorte?: {x: number, y: number, largura: number, altura: number}}) => Promise<{ok: true} | {reason: string}>) | null,
+ *   sendPage: ((page: {caminho: string, pagina: number, nome: string, png?: string, paginaId?: string, recorte?: {x: number, y: number, largura: number, altura: number}}) => Promise<{ok: true} | {reason: string}>) | null,
  *   achatarPng?: (bytes: Uint8Array, log: (linha: string) => void) => Promise<Uint8Array>,
  *   requestTimeoutMs?: number, log?: (linha: string) => void, agora?: () => number}} deps
  * @returns {(pedido: PedidoRotasAmbitus) => Promise<RespostaRotasAmbitus>}
@@ -103,7 +103,8 @@ export function criarManipuladorRotasAmbitus(deps) {
         log('ambitus: recusado (Host ou token)');
         return responder(403, {reason: 'forbidden'});
       }
-      const caminho = new URL(pedido.caminho || '/', 'http://127.0.0.1').pathname;
+      const endereco = new URL(pedido.caminho || '/', 'http://127.0.0.1');
+      const caminho = endereco.pathname;
       const corpo = pedido.corpo || new Uint8Array(0);
       if (pedido.metodo === 'POST' && caminho === '/mandar-pagina') {
         if (!/^application\/json(;|$)/.test(pedido.contentType || '')) return responder(400, {reason: 'bad-request'});
@@ -124,7 +125,7 @@ export function criarManipuladorRotasAmbitus(deps) {
               if (pedido.sinal?.aborted) fn();
               else pedido.sinal?.addEventListener('abort', fn, {once: true});
             },
-          });
+          }, {sabeAbrir: endereco.searchParams.get('sabe') === 'abrir'});
         });
       }
       if (pedido.metodo === 'POST' && caminho === '/pagina-atual') {

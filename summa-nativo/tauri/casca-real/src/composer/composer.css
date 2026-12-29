@@ -225,6 +225,10 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 /* Chip da reserva (mensagem antiga, sem a imagem da página): o mesmo `.file`
    do chip de PDF, com o ícone do livro e o nome/página em duas linhas. */
 .message-file .notebook-chip-file{gap:var(--space-2);max-width:240px}
+.message-file button.notebook-chip-file{height:auto;padding-block:5px;background:var(--surface);text-align:left;color:inherit;cursor:pointer}
+.message-file button.notebook-chip-file:hover{background:var(--hover)}
+.message-file button.notebook-chip-file:active{background:var(--selected)}
+.message-file button.notebook-chip-file[aria-busy="true"]{opacity:max(.65,var(--dim-min,0));cursor:progress}
 .message-file .notebook-icon{display:flex;flex:none;color:var(--muted)}
 .message-file .notebook-icon .icon{width:14px;height:14px}
 .message-file .notebook-text{display:flex;flex-direction:column;min-width:0;line-height:1.3}

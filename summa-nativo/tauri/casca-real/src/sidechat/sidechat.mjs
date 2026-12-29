@@ -443,7 +443,7 @@ async function sendMessage(){
  /* Troca durante o forSend: sem bolha nem prompt ao id antigo; o texto volta à origem (#686). */
  if(sendStale()){restoreToOrigin();if(state.sendGen===token)state.sending=false;paintHeader();return;}
  const shown=text?(attached.pages||[]):(attached.images||[]); /* #109: sem texto, a bolha mostra a imagem anexada; com texto segue só com as páginas */
- const localUser={role:'user',text,id:'',...(Array.isArray(attached.notebooks)&&attached.notebooks.length?{notebooks:attached.notebooks.slice(0,4).map(({nome,pagina})=>({nome,pagina}))}:{}),...(shown.length?{images:shown.map(({dataUrl})=>dataUrl)}:{})};
+ const localUser={role:'user',text,id:'',...(Array.isArray(attached.notebooks)&&attached.notebooks.length?{notebooks:attached.notebooks.slice(0,4)}:{}),...(shown.length?{images:shown.map(({dataUrl})=>dataUrl)}:{})};
  state.messages.push(localUser);
  sideScroll?.setFollowing(true);
  renderMessages();
