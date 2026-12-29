@@ -836,6 +836,21 @@ mod testes_pending {
     }
 
     #[test]
+    fn caderno_da_bandeja_guarda_a_pagina_de_origem() {
+        let dir = dir_teste("caderno-origem");
+        let arquivo = std::path::Path::new(&dir).join("limites.xopp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&arquivo, b"x").unwrap();
+        let caderno = |pagina: u32, id: &str| json!({"caminho": arquivo, "pagina": pagina, "nome": "Limites", "paginaId": id});
+        let cadernos = json!([caderno(1, "0123456789abcdef"), caderno(2, "0123456789ABCDEF"), caderno(3, "curto")]);
+        let relido = normalizar_cadernos(&json!(normalizar_cadernos(&cadernos)));
+        assert_eq!(relido.len(), 3);
+        assert_eq!(relido[0]["paginaId"], json!("0123456789abcdef"));
+        assert!(relido[1].get("paginaId").is_none() && relido[2].get("paginaId").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn duas_bandejas_grandes_nao_apagam_as_das_outras_conversas() {
         let dir = dir_teste("soma");
         let grande = |n: usize| json!([{"dataUrl": format!("data:image/png;base64,{}", "A".repeat(n)), "mimeType": "image/png", "name": "a.png"}]);
