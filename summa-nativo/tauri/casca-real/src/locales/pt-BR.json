@@ -2944,6 +2944,7 @@
   "tabs.add.all": "Ver todos…",
   "tabs.add.computer": "PDF do computador…",
   "tabs.beside": "Lado a lado",
+  "tabs.onlyThis": "Só este PDF",
   "tabs.more": "Mais abas",
   "tabs.more.one": "Mais {count} aba",
   "tabs.drop.left": "{name} à esquerda",

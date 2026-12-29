@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {S,toast,conferirAppName,conferirHintText,labelBtn} from '../state.mjs';
 import {t,text as uiText,applyStaticText,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
@@ -222,6 +223,7 @@ export function bindSidechatAttach(parts, {prompt, root, onChange = () => {}}) {
     const box = host.getBoundingClientRect(), at = clip.getBoundingClientRect();
     pop.style.bottom = `${Math.round(box.bottom - at.top + 4)}px`;
     pop.style.left = `${Math.max(8, Math.round(at.left - box.left))}px`;
+    joinMenu(clip, pop);
   }
 
   function closeMenu({restoreFocus = false} = {}) {

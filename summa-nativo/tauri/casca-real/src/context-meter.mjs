@@ -62,7 +62,7 @@ function placeMeterTip(){
  if(!meter||!tip)return;
  const r=meter.getBoundingClientRect();
  tip.style.left=Math.round(Math.max(8,Math.min(r.left,innerWidth-tip.offsetWidth-8)))+'px';
- tip.style.top=Math.round(r.bottom+6)+'px';
+ tip.style.top=Math.round(r.bottom+10)+'px';
 }
 function setMeterTip(text){
  const meter=$('#ctx-meter'),tip=$('#ctx-tip');

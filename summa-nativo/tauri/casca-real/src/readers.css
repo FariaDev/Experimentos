@@ -65,7 +65,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .pdf-panel[data-no-material]>:is(.pdf-title,.pdf-find),.pdf-panel>.pdf-find[hidden]{display:none}
 .pdf-panel.finding>.pdf-title{visibility:hidden}
 /* Com uma folha só, a aba já diz o nome: a página fica à esquerda e as ações, à direita. */
-#pdf-grid.single .pdf-title>:is(.find-toggle,.marks,.more){order:2}
+#pdf-grid.single .pdf-title>:is(.find-toggle,.marks,.beside,.more){order:2}
 #pdf-grid.single .pdf-title>.back-slot{order:1;margin:0 0 0 6px}
 #pdf-grid.single .pdf-title>.find-toggle{margin-left:auto}
 #pdf-grid.single .pdf-title>.pdf-sep{display:none}
@@ -107,6 +107,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
  color:var(--muted);font-size:var(--fs-lg);font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .pager:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--fg)}
+.pdf-title .beside[hidden]{display:none}
+/* Uma folha vazia ao lado da outra: da barra dela fica só a saída. */
+#pdf-grid:not(.single) .pdf-panel[data-no-material]>.pdf-title{display:flex;justify-content:flex-end}
+#pdf-grid:not(.single) .pdf-panel[data-no-material]>.pdf-title>:not(.beside){display:none}
+#pdf-grid:not(.single) :where([data-upto~="380"]) .pdf-title :is(.prev,.next,.pdf-sep){display:none}
 :where([data-upto~="320"]) .pdf-title :is(.prev,.next,.pdf-sep){display:none}
 /* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
    a página e os menus descem junto. */
@@ -145,7 +150,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .pdf-goto{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 10px;font-size:var(--fs-lg)}
 .pdf-goto .page-number{width:72px;height:30px;padding:0 10px;border-radius:var(--r-inner);text-align:right;font-size:var(--fs-lg)}
 .more-zoom{display:flex;align-items:center;gap:2px;min-height:40px;padding:0 4px 0 10px;font-size:var(--fs-lg)}
-.more-zoom-title{margin-right:auto}
+.more-zoom-title{display:flex;align-items:center;gap:10px;margin-right:auto}
 .zoom-label{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 .pdf-pop.chat-pop button.switch::after{
  content:"";box-sizing:border-box;flex:none;width:var(--toggle-w);height:var(--toggle-h);margin-left:auto;padding:0;
@@ -284,8 +289,8 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
  --sheet-ink:var(--fg);--sheet-soft:var(--muted);
  container-type:inline-size;
  display:flex;flex-direction:column;justify-content:center;align-items:stretch;
- width:100%;min-height:100%;
- padding:clamp(24px,11%,58px) clamp(20px,10%,52px);
+ box-sizing:border-box;width:100%;height:100%;
+ padding:clamp(12px,5vh,58px) clamp(20px,10%,52px);
  background:var(--surface);color:var(--sheet-ink);text-align:left;
  /* O vazio é interface (#90): fonte do sistema, não a
     serifa da página do PDF. Medidas do canvas de 520px, escaladas pelo leitor. */
@@ -299,15 +304,16 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
 .reader-sheet .sheet-link{
  color:var(--fg);font-size:var(--fs-sm);font-weight:400;white-space:nowrap;
 }
+.reader-sheet .sheet-link .icon{flex:none;width:16px;height:16px;color:var(--muted)}
 .pdf-panel[data-free] .sheet-link:nth-of-type(2){display:none}
 .reader-sheet .sheet-link:focus-visible{outline-color:var(--accent-text)}
 .reader-sheet .sheet-drop{
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);
- min-height:clamp(120px,34cqw,210px);padding:clamp(14px,4.2cqw,22px) var(--space-5);text-align:center;
- border:1px dashed var(--sheet-line);border-radius:var(--r-sm);color:var(--sheet-soft);cursor:pointer;
+ box-sizing:border-box;flex:0 1 clamp(200px,62cqw,420px);min-height:84px;padding:clamp(14px,4.2cqw,22px) var(--space-5);text-align:center;
+ border:2px dashed var(--muted);border-radius:var(--r-lg);color:var(--sheet-soft);cursor:pointer;
  transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
 }
-.reader-sheet .sheet-drop:hover{border-color:var(--border-strong);background:var(--hover)}
+.reader-sheet .sheet-drop:hover{border-color:var(--fg);background:var(--hover)}
 .reader-sheet .sheet-drop:active{background:var(--active)}
 .reader-sheet .sheet-drop strong{font-family:var(--font-sans);font-size:var(--reading-size);font-weight:600;color:var(--sheet-ink)}
 .reader-sheet .sheet-drop small{font-size:var(--fs-sm)}

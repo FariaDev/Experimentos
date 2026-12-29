@@ -27,13 +27,27 @@
 .study-dialog .study-muted{color:var(--muted);font-size:var(--fs-sm)}
 .study-dialog .study-row{display:flex;flex-wrap:wrap;gap:var(--space-4);align-items:center}
 .study-dialog .study-card{padding:14px;border:1px solid var(--border);border-radius:var(--r-sm);margin-top:10px}
-.chat-library-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
-.chat-library-filters :is(input[type=search],select){box-sizing:border-box;width:100%;height:var(--field)}
-.chat-library-filters input[type=search]{grid-column:1/-1}
-.chat-library-favorite-filter{grid-column:1/-1;display:flex!important;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;margin:var(--space-2) 0 0!important;font-size:var(--fs-lg);color:var(--fg)}
-#chat-library-status{margin:var(--space-6) 0 var(--space-2)}
+/* A busca manda; embaixo, uma linha só com os filtros, do tamanho do texto deles, e
+   a contagem. A lista fica com o resto da altura. */
+.chat-library-dialog[open]{display:flex;flex-direction:column}
+.chat-library-dialog>*{flex:none}
+.chat-library-filters input[type=search]{box-sizing:border-box;width:100%;height:var(--field)}
+.chat-library-filter-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-height:30px;margin:var(--space-3) 0}
+.chat-library-dialog .chat-library-filter-row>:is(select,label){
+ box-sizing:border-box;flex:0 1 auto;width:auto;max-width:220px;height:30px;margin:0;padding:0 var(--space-4);border-radius:var(--r-round);
+ background-color:var(--raised);color:var(--fg);font-size:var(--fs-md);transition:background var(--t-fast) var(--ease-out);
+}
+.chat-library-dialog .chat-library-filter-row>select{field-sizing:content;padding-right:28px;background-position:right 10px center;text-overflow:ellipsis}
+.chat-library-dialog .chat-library-filter-row>:is(select,label):hover{background-color:var(--hover)}
+.chat-library-dialog .chat-library-filter-row>label{position:relative;display:flex;flex-direction:row;align-items:center;gap:6px;cursor:pointer;color:var(--muted)}
+.chat-library-dialog .chat-library-filter-row>label .icon{width:14px;height:14px}
+.chat-library-dialog .chat-library-filter-row>label input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.chat-library-dialog .chat-library-filter-row>label:has(:checked){background-color:var(--selected);color:var(--fg)}
+.chat-library-dialog .chat-library-filter-row>label:has(:checked) .icon{color:var(--subject);fill:currentColor}
+.chat-library-dialog .chat-library-filter-row>label:has(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
+#chat-library-status{margin:0 0 0 auto;white-space:nowrap}
 /* As linhas encostam nas bordas da lista: o texto fica na coluna dos filtros. */
-.chat-library-list{display:flex;flex-direction:column;gap:2px;max-height:48vh;margin:0 -10px;overflow:auto}
+.chat-library-list{display:flex;flex-direction:column;flex:0 1 auto;gap:2px;min-height:120px;margin:0 -10px;overflow:auto}
 .chat-library-row{position:relative;flex:none;border-radius:var(--r-sm);transition:background var(--t-fast) var(--ease-out)}
 .chat-library-row:is(:hover,:focus-within){background:var(--hover)}
 .chat-library-resume{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;height:auto;padding:10px 84px 10px 10px;border:0;border-radius:inherit;background:none;box-shadow:none;text-align:left;white-space:normal}

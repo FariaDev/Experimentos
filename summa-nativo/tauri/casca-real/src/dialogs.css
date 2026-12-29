@@ -108,11 +108,13 @@ kbd{
 .path-row{display:flex;gap:var(--space-2);margin-top:var(--space-1)}
 .path-row input{flex:1;min-width:0}
 /* ---------- Tooltip próprio ---------- */
-#ctx-tip::after,.tip::after{content:'';position:absolute;left:var(--tip-arrow,50%);bottom:-4px;width:8px;height:8px;border-radius:var(--r-xs);background:var(--fg-strong);transform:translateX(-50%) rotate(45deg)}
-#ctx-tip::after{left:var(--tip-arrow,18px);bottom:auto;top:-4px}
+/* A ponta nasce do corpo: 20px de base que se abrem em curva dos dois lados até a
+   ponta redonda. O 1px de cima entra no corpo, para não sobrar emenda. */
+#ctx-tip::after,.tip::after{content:'';position:absolute;left:calc(var(--tip-arrow,50%) - 10px);bottom:-7px;width:20px;height:8px;background:var(--fg-strong);clip-path:path("M0 0V1C4.5 1 6 2.6 7.8 5.2C8.8 6.8 9.3 7.6 10 7.6C10.7 7.6 11.2 6.8 12.2 5.2C14 2.6 15.5 1 20 1V0Z")}
+#ctx-tip::after{left:calc(var(--tip-arrow,24px) - 10px);bottom:auto;top:-7px;transform:rotate(180deg)}
 .tip{position:fixed;z-index:200;pointer-events:none;max-width:280px;padding:var(--space-1) var(--space-3);border-radius:var(--r-sm);background:var(--fg-strong);color:var(--bg);font-size:var(--fs-xs);line-height:1.45;white-space:nowrap;text-wrap:wrap;overflow-wrap:anywhere}
-.tip.below::after{bottom:auto;top:-4px}
-.tip[data-side=right]::after{top:50%;bottom:auto;left:-4px;transform:translateY(-50%) rotate(45deg)}
+.tip.below::after{bottom:auto;top:-7px;transform:rotate(180deg)}
+.tip[data-side=right]::after{top:calc(50% - 4px);bottom:auto;left:-13px;transform:rotate(90deg)}
 
 /* Ajustar o anexo (pedidos do Lucas, 2026-12-04/05): girar, recortar,
    realçar e voltar à original, em ícones à esquerda da fileira; Copiar e

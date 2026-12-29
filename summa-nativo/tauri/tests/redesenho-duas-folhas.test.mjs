@@ -21,7 +21,7 @@ function montar({lado = true} = {}) {
     pdfPaperChosenDark: () => false, createMaterialPicker: () => null, formOpen: () => lado, toggleReferencePanel: () => {}, setBeside: () => {},
     menuStep: () => null, xournalMenuAvailable: () => false, window: {dispatchEvent() {}}, document: {},
   };
-  const abas = new Function(...Object.keys(deps), `${fonte}\nreturn {beginTabs, activeTab, showPdf, showInReader, readerFocused, readerLoads, tabsSnapshot, faceOf};`)(...Object.values(deps));
+  const abas = new Function(...Object.keys(deps), `${fonte}\nreturn {beginTabs, activeTab, showPdf, showInReader, readerFocused, readerLoads, tabsSnapshot, faceOf, toggleBeside};`)(...Object.values(deps));
   /** O `load` do leitor na mesma ordem do real: guarda o seu, lê a memória, avisa a tira. */
   const leitor = (/** @type {string} */ path, /** @type {number} */ page) => {
     const este = {path, page,
@@ -85,4 +85,12 @@ test('com uma folha só, a aba aberta é sempre a do primeiro leitor', () => {
   assert.equal(ativa(abas), A);
   abas.showPdf(C);
   assert.equal(S.panels[0].path, C);
+});
+
+test('"Só este PDF" deixa a folha em que se clicou, na página dela', () => {
+  const {abas, S, estado} = montar();
+  abas.toggleBeside(S.panels[1]);
+  assert.deepEqual(estado(), [[B, 7], [A, 3]], 'a da direita passa para o primeiro lugar, que é o que fica');
+  abas.toggleBeside(S.panels[0]);
+  assert.deepEqual(estado(), [[B, 7], [A, 3]], 'a da esquerda já está no lugar');
 });

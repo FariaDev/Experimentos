@@ -3,7 +3,7 @@ import {$,S,save,updateContextSummary} from './state.mjs';
 
 /* ---------------------------------------------------------------------------
    O segundo lugar da folha: o PDF aberto ao lado (`tabs.mjs`). "Lado a lado" na
-   tira abre e fecha (`toggleReferencePanel`). A conversa à parte tem aba própria
+   barra do PDF abre e fecha (`toggleReferencePanel`). A conversa à parte tem aba própria
    (`sidechat/sidechat-tab.mjs`).
 
    - O painel 2 NÃO é recriado: ele é movido uma vez para dentro do
@@ -126,7 +126,7 @@ export function setOpen(open){
  save();
 }
 
-/* "Lado a lado" na tira: abre e fecha o segundo PDF. */
+/* "Lado a lado" na barra do PDF: abre e fecha o segundo PDF. */
 export function toggleReferencePanel(){setOpen(!supportState.open);}
 
 /* O segundo PDF aberto no estado guardado, sem contar a janela estreita: é o

@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {bindPointerDrag} from '../pointer-drag.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from './pdfjs-loader.mjs';
 import {currentPageAt,pageLanding,pagesInBand,pdfKeyScroll,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
@@ -177,6 +178,7 @@ export class PdfPanel {
    ToggleFiles:()=>this.togglePop('files'),
    TogglePages:()=>this.togglePop('pages'),
    ToggleMarks:()=>this.togglePop('marks'),
+   ToggleBeside:()=>window.dispatchEvent(new CustomEvent('desk-beside',{detail:{panel:this}})),
    ToggleMore:()=>this.togglePop('more'),
    MarkPage:()=>markPage(this).catch(error=>toast(error.message)),
    MarkNamed:()=>markPageNamed(this).catch(error=>toast(error.message)),
@@ -280,6 +282,8 @@ export class PdfPanel {
   if(!frame)return;
   const box=this.q('.pdf-viewport');
   renderInto(box,frame,this.handlers);
+  /* Os três atalhos da folha vazia, na ordem do núcleo: abrir, pasta, pedir ao tutor. */
+  box.querySelectorAll('.sheet-link').forEach((link,index)=>{const name=['file','folder','filePen'][index];if(name)link.insertAdjacentHTML('afterbegin',icon(name));});
   iconize(box);
  }
  hasSheet(){return !!this.q('.pdf-viewport .reader-sheet');}
@@ -307,6 +311,7 @@ export class PdfPanel {
   for(const [key,[pop,button]] of Object.entries(POPS)){
    this.q(pop).hidden=key!==name;
    this.q(button).setAttribute('aria-expanded',String(key===name));
+   if(key===name)joinMenu(this.q(button),this.q(pop));
   }
   /* Na folha estreita o botão das marcas mora no "…", que recebe o foco por ele. */
   if(focus&&before&&!name){const button=this.q(POPS[before][1]);(button.getClientRects().length?button:this.q('.more')).focus();}
@@ -318,7 +323,8 @@ export class PdfPanel {
   if(name==='pages'){fillPageMenu(this).catch(fail);this.q('.page-number').focus();this.q('.page-number').select();return;}
   if(name==='marks')fillMarksMenu(this).catch(fail);
   if(name==='files'){fillFilesMenu(this,this.q('.pdf-files-pop'));(this.q('.pdf-files-pop [aria-checked=true]')||this.popItems(name)[0])?.focus();return;}
-  this.popItems(name)[0]?.focus();
+  /* No ⋯, o foco não cai no "−" do zoom, que abriria a dica dele por cima. */
+  (name==='more'?this.q('.fit'):this.popItems(name)[0])?.focus();
  }
  popItems(name){return [...this.q(POPS[name][0]).querySelectorAll('button')].filter(item=>!item.disabled&&item.getClientRects().length);}
  /* Setas andam pelos itens; escolher fecha, menos o que se ajusta aos poucos. */

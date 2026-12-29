@@ -8,9 +8,11 @@
 @keyframes mesa-fade{from{opacity:0}to{opacity:1}}
 
 /* ---------- de onde cada um vem ---------- */
-:is(.pdf-find,.chat-pop,.material-pop,#conversations-pop,.palette){--motion-from:var(--from-drop)}
+/* O menu preso ao botão (`menu-join.mjs`) nasce no lugar, só com fade: se andasse,
+   abriria uma fresta entre os dois. */
+:is(.pdf-find,.material-pop,.palette){--motion-from:var(--from-drop)}
 :is(#toast .toast-item,.queue-strip,#ggb-bar,#undo-notice,#update-notice,
- .chat-pop.model-pop,.attach-pop,#context-dock,.slash-pop,.message,.sidechat-msg){--motion-from:var(--from-rise)}
+ .chat-pop.model-pop,#context-dock,.slash-pop,.message,.sidechat-msg){--motion-from:var(--from-rise)}
 dialog{--motion-from:var(--from-zoom)}
 
 /* ---------- entra e sai por [hidden] ----------

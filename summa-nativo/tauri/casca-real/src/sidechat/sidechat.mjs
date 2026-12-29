@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {S,toast,labelBtn} from '../state.mjs';
 import {icon} from '../../icons.mjs';
 import {growField} from '../field-grow.mjs';
@@ -173,6 +174,7 @@ function toggleMorePop(){
  if(!morePop.hidden){hideMorePop({restoreFocus:true});return;}
  morePop.hidden=false;
  root.querySelector('#sidechat-more')?.setAttribute('aria-expanded','true');
+ joinMenu(root.querySelector('#sidechat-more'),morePop);
 }
 /** @param {{restoreFocus?: boolean}} [options] */ function hideMorePop({restoreFocus=false}={}){
  if(!morePop||morePop.hidden)return;

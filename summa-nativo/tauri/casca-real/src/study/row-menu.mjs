@@ -1,5 +1,6 @@
 // @ts-check
 import {icon} from '../../icons.mjs';
+import {joinMenu} from '../menu-join.mjs';
 
 /* O menu de um botão ⋯ do Plano e das Estatísticas: abre embaixo do botão, some
    com Esc ou clique fora (`popover`), e anda com as setas. No WebKitGTK sem
@@ -79,12 +80,13 @@ export function openRowMenu(anchor, items, {align = 'end', className = ''} = {})
   if (native) menu.showPopover();
   else document.addEventListener('pointerdown', outside, true);
   const at = anchor.getBoundingClientRect();
-  if (align === 'start') menu.style.minWidth = `${Math.round(at.width)}px`;
+  if (align === 'start') menu.style.minWidth = `${Math.ceil(at.width) + 2}px`;
   const box = menu.getBoundingClientRect(), gap = 4, edge = 8;
   const below = at.bottom + gap + box.height <= innerHeight - edge;
   if (!native) menu.style.zIndex = '1000';
   menu.style.left = `${Math.max(edge, Math.min(align === 'start' ? at.left : at.right - box.width, innerWidth - box.width - edge))}px`;
   menu.style.top = `${Math.max(edge, below ? at.bottom + gap : at.top - gap - box.height)}px`;
+  joinMenu(anchor, menu);
   const first = /** @type {HTMLElement|null} */ (menu.querySelector('[aria-checked=true]') ?? menu.querySelector('button:not(:disabled)'));
   first?.focus();
   return menu;

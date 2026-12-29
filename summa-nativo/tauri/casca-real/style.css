@@ -124,7 +124,9 @@
  --trio-spark:#e8862a;
  /* Profundidade: sombra só no que flutua (menus, diálogos, avisos), discreta.
     (light-dark só em posição de cor: a sombra inteira não pode ser envolvida) */
- --shadow-pop:0 10px 32px rgb(0 0 0/.22);
+ --shadow-pop:0 10px 32px rgb(0 0 0/.22);--shadow-pop-up:0 -8px 28px rgb(0 0 0/.16);
+ /* Contorno do botão preso ao menu dele: aberto do lado do menu. */
+ --edge-open-down:-1px 0 var(--border),1px 0 var(--border),0 -1px var(--border);--edge-open-up:-1px 0 var(--border),1px 0 var(--border),0 1px var(--border);
  --shadow-dialog:0 18px 60px rgb(0 0 0/.36);
  --ring-shadow:0 0 0 3px color-mix(in oklab,var(--ring) 16%,transparent);
  --ring-shadow-inset:inset 0 0 0 2px color-mix(in oklab,var(--ring) 30%,transparent);
@@ -248,7 +250,7 @@ html.i18n-pending svg text{fill:transparent}
 ):not([aria-invalid=true]){box-shadow:inset 0 0 0 1px var(--border-strong)!important}
 /* Efeitos leves (redesenho nº 26): sem sombra nem desfoque. A animação sai pelo
    mesmo caminho de Reduzir movimento. */
-:root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-dialog:0 0 0 1px var(--border)}
+:root[data-effects=light]{--shadow-pop:0 0 0 1px var(--border);--shadow-pop-up:var(--shadow-pop);--shadow-dialog:0 0 0 1px var(--border)}
 :root[data-effects=light] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* Texto espaçado: entrelinha e vão entre parágrafos na conversa, nos Livros e no
    Caderno. Título, código e fórmula têm a entrelinha deles e não mudam; a
@@ -339,14 +341,14 @@ button:active{background:var(--active)}
 button:disabled{cursor:default;opacity:.65;box-shadow:none}
 :is(.chat-pop,.attach-pop,.phone-pop,.material-pop,.livros-pop){--field-fill:var(--selected)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
-/* Caixa de marcar: círculo de 24px que enche com a cor principal. O interruptor
+/* Caixa de marcar: círculo de 18px que enche com a cor principal. O interruptor
    (`.set-check`, em settings.css) é outra peça. */
 input[type=checkbox]:not(.set-check>*){
- appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:24px;height:24px;margin:0;padding:0;
- border:2px solid var(--border-strong);border-radius:var(--r-round);background:transparent;cursor:pointer;
+ appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;width:18px;height:18px;margin:0;padding:0;
+ border:1.5px solid var(--border-strong);border-radius:var(--r-round);background:transparent;cursor:pointer;
  transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
 }
-input[type=checkbox]:not(.set-check>*)::before{content:"";width:6px;height:11px;margin-top:-3px;border:solid var(--primary-fg);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
+input[type=checkbox]:not(.set-check>*)::before{content:"";width:4px;height:8px;margin-top:-2px;border:solid var(--primary-fg);border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
 input[type=checkbox]:not(.set-check>*):hover{border-color:var(--fg)}
 input[type=checkbox]:not(.set-check>*):checked{background:var(--primary);border-color:var(--primary)}
 input[type=checkbox]:not(.set-check>*):checked::before{opacity:1}

@@ -4,9 +4,9 @@
 /* ---------- caderno de revisão (aba) ---------- */
 /* Uma coluna de leitura: a tira de vistas, e embaixo o item do dia, a lista
    inteira ou as notas (notebook-notes.css). Serifa só no que é estudo. */
-#review-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:10px 32px 0;border:0;background:transparent}
+#review-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:4px 32px 0;border:0;background:transparent}
 #review-bar[hidden]{display:none}
-#review-bar :is(.review-pdf-notes,.review-training){height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
+#review-bar :is(.review-pdf-notes,.review-training){height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 #review-bar :is(.review-pdf-notes,.review-training):hover{background:var(--hover);color:var(--fg)}
 #review-bar .review-pdf-notes{margin-right:-10px}
 #review-bar .notebook-segment{margin-right:auto}

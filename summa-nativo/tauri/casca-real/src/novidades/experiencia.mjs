@@ -8,7 +8,8 @@
    falta é a conta em cima do título. */
 import {icon} from '../../icons.mjs';
 import {S, toast} from '../state.mjs';
-import {t, currentLanguage} from '../ui-text.mjs';
+import {t, currentLanguage, setUiLanguage, LANGUAGE_EVENT} from '../ui-text.mjs';
+import {initChoiceStrip, paintChoiceStrip} from '../settings/choice-strip.mjs';
 import {reducedMotion} from '../settings/accessibility-preferences.mjs';
 import {buildArt, paintArt} from '../setup/setup-art.mjs';
 import {MODOS} from '../livros/cheia.mjs';
@@ -97,6 +98,8 @@ function pintar(sentido = 0) {
   janela.dataset.subject = cena ? CENAS[id].materia : 'calc';
   um('.n-corpo').innerHTML = miolo();
   if (conta) um('.n-texto,.n-largo').insertAdjacentHTML('afterbegin', `<p class="n-conta">${t('news.count', conta)}</p>`);
+  /** @type {ChildNode} */ (um('.n-pular').firstChild).textContent = t('news.skip');
+  um('.n-pe [data-acao=voltar]').textContent = t('news.previous');
   um('.n-pular').hidden = id === 'fim';
   um('.n-pe').hidden = solta;
   um('.n-pe [data-acao=voltar]').hidden = !estado.aqui;
@@ -216,6 +219,23 @@ function parar(sim) {
   }
 }
 
+/* Na primeira abertura, o idioma fica no pé, no mesmo lugar das outras telas dela. */
+function porIdioma() {
+  um('.n-pular').insertAdjacentHTML('afterend', '<div id="news-language" class="effort-strip setup-segmented" role="radiogroup" aria-label="Idioma / Language"></div>');
+  initChoiceStrip(um('#news-language'), {values: ['pt-BR', 'en'], value: currentLanguage(), labelOf: (/** @type {string} */ valor) => (valor === 'en' ? 'English' : 'Português'),
+    pick: async (/** @type {string} */ valor) => {
+      try { await setUiLanguage((await window.desk.languageSet({ui: valor})).ui); } catch (erro) { toast(/** @type {Error} */ (erro)?.message || String(erro)); }
+    }});
+}
+
+/** A mesma tela no outro idioma: a cena recomeça e o foco fica onde estava. */
+function trocouIdioma() {
+  if (!janela) return;
+  pintar();
+  const pilulas = janela.querySelector('#news-language');
+  if (pilulas) paintChoiceStrip(/** @type {HTMLElement} */ (pilulas), currentLanguage());
+}
+
 function montar() {
   document.getElementById('news-back')?.remove();
   janela = document.createElement('dialog');
@@ -225,12 +245,14 @@ function montar() {
   janela.setAttribute('aria-labelledby', 'news-title');
   janela.innerHTML = `<header class="setup-bar" data-tauri-drag-region></header>`
     + `<div class="n-corpo"></div><footer class="n-pe"><button type="button" class="n-botao n-pular" data-acao="fechar">${t('news.skip')}<kbd>Esc</kbd></button>${botao('voltar', t('news.previous'))}${botao('avancar', t('news.next'), 'n-principal')}</footer><p class="n-dito" role="status"></p>`;
+  if (estado.caminho === 'boasVindas') porIdioma();
   const arte = buildArt();
   arte.removeAttribute('id');
   arte.classList.add('n-arte');
   janela.prepend(arte);
   janela.addEventListener('click', clicar);
   window.addEventListener('keydown', teclar, true);
+  window.addEventListener(LANGUAGE_EVENT, trocouIdioma);
   document.body.append(janela);
   janela.show();
   document.body.dataset.news = 'true';
@@ -250,6 +272,7 @@ function esconder() {
   pararCena();
   olho?.disconnect();
   window.removeEventListener('keydown', teclar, true);
+  window.removeEventListener(LANGUAGE_EVENT, trocouIdioma);
   delete document.body.dataset.news;
   parar(false);
   janela = null;

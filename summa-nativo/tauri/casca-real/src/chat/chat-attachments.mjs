@@ -1,4 +1,5 @@
 // @ts-check
+import {joinMenu} from '../menu-join.mjs';
 import {$,S,toast,save,paintComposerSend} from '../state.mjs';
 import {t,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {icon} from '../../icons.mjs';
@@ -232,6 +233,7 @@ function placeAttachMenu(){
  pop.style.bottom=`${Math.round(box.bottom-at.top+4)}px`;
  /* A borda é a da caixa de mensagem, não a do clipe. */
  pop.style.left=`${Math.max(8,Math.round((button.closest('#composer-box')??button).getBoundingClientRect().left-box.left))}px`;
+ joinMenu(button,pop);
 }
 /** @param {{restoreFocus?: boolean}} [options] */
 function closeAttachMenu({restoreFocus=false}={}){

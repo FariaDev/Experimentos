@@ -53,14 +53,15 @@ export function initConversationLibrary({resume}){
   const courses=node('select');courses.id='chat-library-course';courses.setAttribute('aria-label',t('chatlib.ui.filterCourse'));
   const topics=node('select');topics.id='chat-library-topic';topics.setAttribute('aria-label',t('chatlib.ui.filterTopic'));
   const favoriteLabel=node('label','');favoriteLabel.className='chat-library-favorite-filter';
-  const favorites=node('input');favorites.type='checkbox';favorites.id='chat-library-favorites';favoriteLabel.append(favorites,document.createTextNode(` ${t('chatlib.ui.favoritesOnly')}`));
-  filters.append(query,courses,topics,favoriteLabel);
+  const favorites=node('input');favorites.type='checkbox';favorites.id='chat-library-favorites';favoriteLabel.innerHTML=icon('star');favoriteLabel.append(favorites,document.createTextNode(t('chatlib.ui.favoritesOnly')));
   const status=node('p','','study-muted');status.id='chat-library-status';status.setAttribute('role','status');
+  const row=node('div','','chat-library-filter-row');row.append(courses,topics,favoriteLabel,status);
+  filters.append(query,row);
   const list=node('div','','chat-library-list');list.id='chat-library-list';
   const editor=node('div','','study-card');editor.id='chat-library-editor';editor.hidden=true;
   const close=node('button','','icon-btn dialog-close');close.innerHTML=icon('close');close.type='button';close.title=t('common.close');close.setAttribute('aria-label',t('common.close'));close.onclick=()=>dialog.close();
   const head=node('div','','study-head');head.append(title,close);
-  dialog.append(head,filters,status,list,editor);document.body.append(dialog);
+  dialog.append(head,filters,list,editor);document.body.append(dialog);
   for(const input of [query,courses,topics,favorites])input.addEventListener(input===query?'input':'change',draw);
   dialog.addEventListener('close',()=>{editor.hidden=true;});
  }
@@ -110,12 +111,18 @@ export function initConversationLibrary({resume}){
   courses.value=groups.has(course)?course:'';
   topics.replaceChildren(new Option(t('chatlib.ui.allTopics'),''));
   for(const value of [...new Set(rows.map(row=>row.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,currentLanguage())))topics.add(new Option(value,value));
-  topics.value=[...topics.options].some(o=>o.value===topic)?topic:'';draw();
+  topics.value=[...topics.options].some(o=>o.value===topic)?topic:'';
+  /* Filtro que não separa nada não aparece, e escondido não filtra. */
+  const favorites=dialog.querySelector('#chat-library-favorites');
+  courses.hidden=groups.size<2;if(courses.hidden)courses.value='';
+  topics.hidden=new Set(rows.map(row=>row.topic||'')).size<2;if(topics.hidden)topics.value='';
+  favorites.parentElement.hidden=!rows.some(row=>row.favorite);if(favorites.parentElement.hidden)favorites.checked=false;
+  draw();
  }
  async function open(){
   if(document.querySelector('dialog[open]'))return;
   ensure();dialog.querySelector('#chat-library-query').value='';dialog.querySelector('#chat-library-favorites').checked=false;
-  await refresh();const courses=dialog.querySelector('#chat-library-course');courses.value=[...courses.options].some(o=>o.value===S.currentCourseId)?S.currentCourseId:'';
+  await refresh();const courses=dialog.querySelector('#chat-library-course');courses.value=!courses.hidden&&[...courses.options].some(o=>o.value===S.currentCourseId)?S.currentCourseId:'';
   dialog.querySelector('#chat-library-topic').value='';draw();dialog.showModal();dialog.querySelector('#chat-library-query').focus();
  }
  return {open};

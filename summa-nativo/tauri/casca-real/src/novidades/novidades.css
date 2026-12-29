@@ -25,7 +25,9 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
 #news:not([data-tela=abre],[data-tela=fim]) .n-arte{opacity:0}
 .n-arte .setup-bar-column{transform-box:fill-box;transform-origin:50% 100%}
 
-.n-corpo{position:relative;z-index:2;flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,33cqw) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0 3cqw;padding:0 28px 0 max(28px,10cqw)}
+/* Uma margem de fora só: a do texto, a da cena e a dos botões de baixo. */
+#news{--n-margem:max(28px,7cqw)}
+.n-corpo{position:relative;z-index:2;flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,30cqw) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0 2.5cqw;padding:0 var(--n-margem)}
 .n-texto{align-self:center;max-width:440px;padding:8px 0 24px}
 #news h1{font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.08;text-wrap:balance;outline:0}
 /* Na primeira abertura, a letra dos passos que vêm em volta. */
@@ -36,8 +38,14 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
 #news .n-botao:hover{background:var(--selected)}
 #news .n-principal{background:var(--subject);color:var(--subject-fg);font-weight:600}
 #news .n-principal:hover{background:var(--subject-hover)}
-.n-pe{position:relative;z-index:3;flex:none;display:flex;justify-content:flex-end;gap:10px;padding:14px 28px 22px max(28px,10cqw)}
+.n-pe{position:relative;z-index:3;flex:none;display:flex;justify-content:flex-end;gap:10px;padding:14px var(--n-margem) 22px}
 .n-pe .n-botao{min-width:104px}
+/* No meio da janela e na altura do pé da primeira abertura (`.setup-foot`). */
+#news-language{position:absolute;left:50%;bottom:22px;translate:-50% 0}
+@container (max-width:680px){
+ .n-pe{flex-wrap:wrap}
+ #news-language{position:static;order:-1;translate:none;margin:0 calc(50% - 90px) 4px}
+}
 .n-escolha{display:flex;flex-direction:column;gap:2px;margin:18px 0 0 -14px}
 #news .n-escolha button{height:auto;min-height:40px;padding:6px 14px;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:inherit;text-align:left;justify-content:flex-start}
 #news .n-escolha button:hover{background:var(--hover)}

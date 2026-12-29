@@ -267,6 +267,8 @@ const titleBar = ({label, options, path, findOpen}) => viewEl('div', [
     attr('title', findTitle()), boolAttr('aria-pressed', findOpen), onAttr('click', 'ToggleFind'),
   ], []),
   iconBtn('marks', 'bookmark', marksAria(label), 'ToggleMarks', menuBtnAttrs),
+  /* A tira de abas (`tabs.mjs`) diz quando aparece e troca o nome e o ícone. */
+  iconBtn('beside', 'columns', message('tabs.beside'), 'ToggleBeside', [attr('hidden', '')]),
   iconBtn('more', 'more', moreAria(label), 'ToggleMore', menuBtnAttrs),
 ]);
 
@@ -305,7 +307,7 @@ export const rotateBtnNode = (label, rotation) => itemNode('rotate', 'rotateCw',
 
 const moreMenu = (label, rotation) => popNode('pdf-more-pop', moreAria(label), [
   viewEl('div', [classAttr('more-zoom')], [
-    viewEl('span', [classAttr('more-zoom-title')], [viewText(zoomRowLabel())]),
+    viewEl('span', [classAttr('more-zoom-title'), dataAttr('icon', 'zoomIn')], [viewText(zoomRowLabel())]),
     iconBtn('out', 'minus', outAria(), 'ZoomOut'),
     viewEl('span', [classAttr('zoom-label')], []),
     iconBtn('in', 'plus', inAria(), 'ZoomIn'),

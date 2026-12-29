@@ -14,10 +14,10 @@ import {targetGone} from './tooltip-target.mjs';
 const SKIP='[data-no-tip], #ctx-tip'; // elementos com balão próprio (não entram na delegação)
 
 const DELAY=150; // espera antes de mostrar (troca de alvo já visível é na hora)
-const GAP=8;     // distância entre o alvo e o balão
+const GAP=10;    // distância entre o alvo e o balão
 const EDGE=8;    // respiro mínimo das bordas da janela
 const FLIP=64;   // alvo colado no topo: o balão abre para baixo
-const ARROW=10;  // recuo mínimo da setinha
+const ARROW=18;  // recuo mínimo da setinha
 
 /** @type {HTMLElement|null} */
 let box=null;     // .tip criado sob demanda
