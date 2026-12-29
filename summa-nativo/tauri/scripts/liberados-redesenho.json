@@ -428,6 +428,7 @@
    "dialog-outside.mjs",
    "menus.css",
    "select-menu.mjs",
+   "settings/nav-icons.mjs",
    "side-motion.mjs",
    "toast-queue.mjs"
   ]
