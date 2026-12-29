@@ -209,9 +209,12 @@ export function clearLatestAnswer(){
 }
 export function markLatestAnswer(){
  const box=$('#messages');if(!box)return;
- const answers=[...box.querySelectorAll('.message:not(.user)')].filter(el=>el.querySelector('.msg-review'));
+ const answers=box.querySelectorAll('.message:not(.user)');
+ let last;
+ for(let i=answers.length-1;i>=0;i--){
+  if(answers[i].querySelector('.msg-review')){last=answers[i];break;}
+ }
  clearLatestAnswer();
- const last=answers.at(-1);
  last?.setAttribute('data-latest-answer','');
  /* #164: o refazer acompanha a última resposta, não o marcador de salvar (que
     some durante o streaming para o ícone não parecer disponível). */

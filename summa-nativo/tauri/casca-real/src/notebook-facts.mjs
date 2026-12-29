@@ -114,6 +114,7 @@ export function notebookFactsOf(raw) {
  */
 export function attachedNotebooks(text) {
   const source = String(text ?? '');
+  if (!source.includes('[')) return [];
   /* O bloco da Summa vem depois da fala: vale o último, e não um colado nela. */
   const header = [...source.matchAll(HEADER)].at(-1);
   if (!header) return [];

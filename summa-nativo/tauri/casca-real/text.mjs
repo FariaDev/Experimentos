@@ -48,14 +48,18 @@ export function displayUserText(text){
     Claude usam canal de sistema, mas a bolha é a mesma). */
  let t=withoutTutorPrompt(text);
  if(!t)return '';
- /* O resultado do cartão é um prompt da Mesa, não fala do aluno: depois do
-    reload a bolha não pode repetir o marcador nem o conteúdo do cartão. */
- const result=t.match(/^\[Resultado do cartão: [^\]]+\]\n([\s\S]*)$/);
- if(result)return /^(?:Quiz|Pergunta):/m.test(result[1])?uiT('quiz.sentQuiz'):uiT('quiz.sentAsk');
- for(const block of CONTEXT_BLOCKS)t=t.replace(block,'');
- /* Só imagem (#109): o pedido leva a frase padrão marcada; a bolha fica só com a imagem. */
- if(isImageOnlyPrompt(t))return '';
- if(/^\/conferir\b/.test(t.trim())||/Conferência visual solicitada pelo usuário/.test(text)){
+ /* Todos os blocos de contexto/cartão/imagem começam por `[`: sem `[` no texto,
+    pula o conjunto inteiro de 11 regexes. */
+ if(t.includes('[')){
+  /* O resultado do cartão é um prompt da Mesa, não fala do aluno: depois do
+     reload a bolha não pode repetir o marcador nem o conteúdo do cartão. */
+  const result=t.match(/^\[Resultado do cartão: [^\]]+\]\n([\s\S]*)$/);
+  if(result)return /^(?:Quiz|Pergunta):/m.test(result[1])?uiT('quiz.sentQuiz'):uiT('quiz.sentAsk');
+  for(const block of CONTEXT_BLOCKS)t=t.replace(block,'');
+  /* Só imagem (#109): o pedido leva a frase padrão marcada; a bolha fica só com a imagem. */
+  if(isImageOnlyPrompt(t))return '';
+ }
+ if((t.includes('/conferir')&&/^\/conferir\b/.test(t.trim()))||text.includes('Conferência visual solicitada pelo usuário')){
   const extra=t.replace(/^\/conferir\s*/,'').replace(/^Confira minha resolução e indique o primeiro erro relevante\.?\s*/i,'').trim();
   const label=uiT('conferir.sessionLabel');
   return extra&&extra!=='Confira minha resolução.'?`${label}\n${extra}`:label;
