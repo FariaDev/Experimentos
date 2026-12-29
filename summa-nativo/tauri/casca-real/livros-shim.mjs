@@ -221,8 +221,9 @@ function criarMetodosLivros(deps) {
     return {progresso: total ? lidos / total : 0, capitulo, secao, pagina, lidoEm: Number(leitura?.lidoEm) || 0};
   }
 
-  async function resumoLivro(id) {
-    const livro = await prepararLivro(id);
+  /** @param {string} id @param {any} [base] o índice já lido, para não ler duas vezes */
+  async function resumoLivro(id, base) {
+    const livro = base ? {id, ...preparar(base)} : await prepararLivro(id);
     const capaBruta = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
     const capaB64 = !temBytesLivro(capaBruta)
       ? ''
@@ -302,15 +303,26 @@ function criarMetodosLivros(deps) {
 
   async function livrosListar() {
     const ids = await invoke('casca_livros_listar');
-    const livros = [];
-    for (const id of ids) {
-      try {
-        const livro = await enfileirarNoLivro(id, async () => ((await lerIndiceBruto(id)).removido ? null : resumoLivro(id)));
-        if (livro) livros.push(livro);
-      } catch {
-        /* livro sem índice legível sai da estante, como na 1.5.3 */
+    /** @type {any[]} */
+    const lidos = new Array(ids.length).fill(null);
+    let proximo = 0;
+    /* Alguns de cada vez: um por um a estante espera a soma das leituras, e
+       todos juntos encheriam a memória de índices. */
+    const leitor = async () => {
+      while (proximo < ids.length) {
+        const i = proximo++, id = ids[i];
+        try {
+          lidos[i] = await enfileirarNoLivro(id, async () => {
+            const base = await lerIndiceBruto(id);
+            return base.removido ? null : resumoLivro(id, base);
+          });
+        } catch {
+          /* livro sem índice legível sai da estante, como na 1.5.3 */
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({length: 4}, leitor));
+    const livros = lidos.filter(Boolean);
     livros.sort((a, b) => a.titulo.localeCompare(b.titulo));
     return {livros, pendente: confirmacaoPendente()};
   }

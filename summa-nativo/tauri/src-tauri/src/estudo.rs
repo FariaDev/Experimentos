@@ -450,12 +450,6 @@ fn ler_livro_bytes(dir: &Path, id: &str, nome: &str) -> Result<Option<Vec<u8>>, 
     }
 }
 
-/// Bytes em base64 de um arquivo do livro; ausente vira `None`.
-#[cfg(test)]
-pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, String> {
-    Ok(ler_livro_bytes(dir, id, nome)?.map(|bytes| crate::base64_codificar(&bytes)))
-}
-
 /// Grava um arquivo do livro a partir de base64 (atômico). JSON é conferido.
 pub fn gravar_livro(dir: &Path, id: &str, nome: &str, base64: &str) -> Result<(), String> {
     let caminho = caminho_livro(dir, id, nome)?;
@@ -2014,6 +2008,12 @@ pub fn gravar_exportacao(caminho: &Path, texto: &str) -> Result<(), String> {
     }
     gravar_atomico(caminho, texto.as_bytes())
         .map_err(|e| format!("casca_exportar_chat: escrita de {:?} falhou: {e}", caminho.display()))
+}
+
+/// Bytes em base64 de um arquivo do livro; ausente vira `None`.
+#[cfg(test)]
+pub fn ler_livro(dir: &Path, id: &str, nome: &str) -> Result<Option<String>, String> {
+    Ok(ler_livro_bytes(dir, id, nome)?.map(|bytes| crate::base64_codificar(&bytes)))
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo=' 'wasm-unsafe-eval' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo=' 'sha256-TAWBNmjVAy+B3Rh0RUzl/aI+5oMza4xRxrk02bHCQWo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QCtdLUU2LzUYDmHJP/mmy4x06lHXzqUdb8wP93/Ug90=' 'wasm-unsafe-eval' 'sha256-QCtdLUU2LzUYDmHJP/mmy4x06lHXzqUdb8wP93/Ug90=' 'sha256-QCtdLUU2LzUYDmHJP/mmy4x06lHXzqUdb8wP93/Ug90='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -13524,8 +13524,9 @@ function criarMetodosLivros(deps) {
     return {progresso: total ? lidos / total : 0, capitulo, secao, pagina, lidoEm: Number(leitura?.lidoEm) || 0};
   }
 
-  async function resumoLivro(id) {
-    const livro = await prepararLivro(id);
+  /** @param {string} id @param {any} [base] o índice já lido, para não ler duas vezes */
+  async function resumoLivro(id, base) {
+    const livro = base ? {id, ...preparar(base)} : await prepararLivro(id);
     const capaBruta = await invoke('casca_livro_ler', {id, nome: 'capa.png'});
     const capaB64 = !temBytesLivro(capaBruta)
       ? ''
@@ -13605,15 +13606,26 @@ function criarMetodosLivros(deps) {
 
   async function livrosListar() {
     const ids = await invoke('casca_livros_listar');
-    const livros = [];
-    for (const id of ids) {
-      try {
-        const livro = await enfileirarNoLivro(id, async () => ((await lerIndiceBruto(id)).removido ? null : resumoLivro(id)));
-        if (livro) livros.push(livro);
-      } catch {
-        /* livro sem índice legível sai da estante, como na 1.5.3 */
+    /** @type {any[]} */
+    const lidos = new Array(ids.length).fill(null);
+    let proximo = 0;
+    /* Alguns de cada vez: um por um a estante espera a soma das leituras, e
+       todos juntos encheriam a memória de índices. */
+    const leitor = async () => {
+      while (proximo < ids.length) {
+        const i = proximo++, id = ids[i];
+        try {
+          lidos[i] = await enfileirarNoLivro(id, async () => {
+            const base = await lerIndiceBruto(id);
+            return base.removido ? null : resumoLivro(id, base);
+          });
+        } catch {
+          /* livro sem índice legível sai da estante, como na 1.5.3 */
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({length: 4}, leitor));
+    const livros = lidos.filter(Boolean);
     livros.sort((a, b) => a.titulo.localeCompare(b.titulo));
     return {livros, pendente: confirmacaoPendente()};
   }
