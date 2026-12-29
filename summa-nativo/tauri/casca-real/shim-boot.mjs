@@ -2206,10 +2206,26 @@ function instalarSincroniaTituloAbaCaderno() {
   if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
   if (sincroniaTituloCadernoInstalada) return;
   sincroniaTituloCadernoInstalada = true;
-  sincronizarTituloAbaCaderno();
-  new MutationObserver(sincronizarTituloAbaCaderno).observe(document.body, {
-    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'],
-  });
+  /** @type {MutationObserver | null} */
+  let obsBotao = null;
+  const ligarNoBotao = (/** @type {Element} */ botao) => {
+    sincronizarTituloAbaCaderno();
+    obsBotao?.disconnect();
+    obsBotao = new MutationObserver(sincronizarTituloAbaCaderno);
+    obsBotao.observe(botao, {attributes: true, attributeFilter: ['aria-label', 'title']});
+  };
+  const existente = document.querySelector('#review-tab');
+  if (existente) {
+    ligarNoBotao(existente);
+  } else {
+    const descoberta = new MutationObserver(() => {
+      const achado = document.querySelector('#review-tab');
+      if (!achado) return;
+      descoberta.disconnect();
+      ligarNoBotao(achado);
+    });
+    descoberta.observe(document.body, {childList: true, subtree: true});
+  }
   registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
 }
 
@@ -2267,10 +2283,21 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
   };
   const procurarCorpoBackup = () => {
     const corpo = document.querySelector('#mesa-backup-panel .mesa-bkp-body');
-    if (corpo) ligarCorpoBackup(corpo);
+    if (corpo) {
+      ligarCorpoBackup(corpo);
+      return true;
+    }
+    return false;
   };
-  procurarCorpoBackup();
-  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true, subtree: true});
+  if (!procurarCorpoBackup()) {
+    /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
+       `subtree: true` evita acordar em cada mensagem do chat ou página de PDF,
+       e desconecta assim que o painel monta. */
+    const obsDescoberta = new MutationObserver(() => {
+      if (procurarCorpoBackup()) obsDescoberta.disconnect();
+    });
+    obsDescoberta.observe(document.body, {childList: true});
+  }
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', reajustarAtual);
   }
@@ -6150,6 +6177,7 @@ const deskReal = {
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
     if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
     else await gravarMudancaAvulsa('sidechatAlwaysOnTop');
+    ultimoTopoAplicado = String(valor);
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -10639,7 +10667,10 @@ if (ehLateralSoltado) {
       void pedirAPrincipal('ocupado', {pergunta: aviso.dados.pergunta, ocupado: lateral.respondendo()})
         .catch((erro) => registrarChamada('sidechatPedido', `ocupado: ${erro.message}`));
     }
-    if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
+    if (aviso?.assunto === 'preferencias') {
+      estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
+      sincronizarSempreNoTopo();
+    }
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
         estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
@@ -10779,11 +10810,21 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
+    sincronizarSempreNoTopo();
     const faixaDeAvisos = document.querySelector('#toast');
     if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
-    new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
-    const ciclo = setInterval(pintarSozinho, 1000);
-    ciclo.unref?.();
+    let pintarAgendado = false;
+    const agendarPintarSozinho = () => {
+      if (pintarAgendado) return;
+      pintarAgendado = true;
+      queueMicrotask(() => {
+        pintarAgendado = false;
+        pintarSozinho();
+      });
+    };
+    /* Só filhos diretos do `body` podem aparecer por fora do painel; sem
+       `setInterval(1000)` nem `subtree: true` na janela lateral parada. */
+    new MutationObserver(agendarPintarSozinho).observe(document.body, {childList: true});
     registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
     /* Sonda da fatia 8 na janela solta: chip/pino no DOM e, só sob a
        costura detach, clique real no item "sempre por cima" do menu ···
@@ -10812,18 +10853,15 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
   })();
 }
 
-/* B.11 fatia 5: a janela lateral nascida do `window.open` fiel não recebe o
-   flag na criação; a varredura aplica o estado enquanto o painel está montado. */
+/* B.11 fatia 5: aplica `sidechatAlwaysOnTop` por evento (abertura da janela
+   lateral, boot/preferências e alternância), sem varredura `setInterval(1000)`. */
 let ultimoTopoAplicado = '';
-if (typeof setInterval !== 'undefined') {
-  const varreduraTopo = setInterval(() => {
-    if (typeof document === 'undefined' || !document.querySelector('#sidechat')) return;
-    const chave = String(estadoEmMemoria.sidechatAlwaysOnTop === true);
-    if (chave === ultimoTopoAplicado) return;
-    ultimoTopoAplicado = chave;
-    void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
-  }, 1000);
-  varreduraTopo.unref?.();
+function sincronizarSempreNoTopo() {
+  if (typeof document === 'undefined' || !document.querySelector('#sidechat')) return;
+  const chave = String(estadoEmMemoria.sidechatAlwaysOnTop === true);
+  if (chave === ultimoTopoAplicado) return;
+  ultimoTopoAplicado = chave;
+  void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
 }
 
 /* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
@@ -10905,10 +10943,15 @@ const cicloEstudo = criarCicloEstudo({
   modoProva: () => relogioProvaMs !== null,
 });
 const avisarCicloEstudo = (/** @type {string} */ tipo) => {
-  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+  if (typeof tipo === 'string' && tipo) {
+    cicloEstudo.evento(tipo);
+    sincronizarBatimentoEstudo();
+  }
 };
 function encerrarCicloEstudo() {
-  return cicloEstudo.encerrar();
+  const promessa = cicloEstudo.encerrar();
+  sincronizarBatimentoEstudo();
+  return promessa;
 }
 escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
   const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
@@ -10921,18 +10964,32 @@ escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
-   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
-   do sistema no Rust e disparamos o tique. */
+   Fora do modo de prova, pausa o timer e evita o IPC `casca_estudo_ocioso`
+   enquanto a janela está escondida/minimizada ou o sistema suspenso. */
+/** @type {ReturnType<typeof setInterval> | null} */
+let batimentoEstudoId = null;
+function baterEstudoAgora() {
+  if (typeof document === 'undefined' || !cicloEstudo.deveBater()) return;
+  void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+    cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+  });
+}
+function sincronizarBatimentoEstudo() {
+  if (ehLateralSoltado || typeof setInterval === 'undefined') return;
+  if (cicloEstudo.deveBater()) {
+    if (batimentoEstudoId === null) {
+      batimentoEstudoId = setInterval(baterEstudoAgora, 15000);
+      batimentoEstudoId?.unref?.();
+    }
+  } else if (batimentoEstudoId !== null) {
+    if (typeof clearInterval === 'function') clearInterval(batimentoEstudoId);
+    batimentoEstudoId = null;
+  }
+}
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   armarBackupAutomatico();
-  const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined') return;
-    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
-      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
-    });
-  }, 15000);
-  batimentoEstudo.unref?.();
+  batimentoEstudoId = setInterval(baterEstudoAgora, 15000);
+  batimentoEstudoId?.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 

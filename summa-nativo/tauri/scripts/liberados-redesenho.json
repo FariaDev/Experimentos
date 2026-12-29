@@ -463,6 +463,7 @@
    "markdown.mjs",
    "math-cache.mjs",
    "open-dialog.mjs",
+   "tutor/tutor-health.mjs",
    "worklog/worklog.mjs"
   ]
  }
