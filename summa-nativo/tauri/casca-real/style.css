@@ -24,6 +24,7 @@
     medido em tests/contrast.test.mjs. */
  --faint:light-dark(#626262,#a8a8a8);
  --border:light-dark(#dcdcdc,#343434);
+ --row-line:light-dark(#efefef,#2a2a2a); /* fio entre opções de uma lista: mais apagado que a borda */
  /* Borda de controle: 3:1 sobre --raised e --hover nos dois temas. */
  --border-strong:light-dark(#808080,#7f7f7f);
  --raised:light-dark(#f1f1f1,#2a2a2a);
@@ -230,11 +231,11 @@ html.i18n-pending svg text{fill:transparent}
    secundário ≥ 7:1, borda ≥ 3:1 sobre a superfície). Sublinhar links: tudo o
    que é link ou botão com cara de link fica sublinhado o tempo todo, não só no
    hover. A redução de movimento escolhida fica em motion.css. */
-:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}
+:root[data-contrast=more]{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--row-line:var(--border);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}
 /* O pedido do sistema vale sem precisar ligar aqui, como em Reduzir movimento.
    Aqui só as cores da primeira pintura: accessibility-preferences.mjs põe
    `data-contrast` também quando o pedido é do sistema, e o resto vem por ele. */
-@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}}
+@media (prefers-contrast:more){:root{--muted:light-dark(#393939,#e0e0e0);--faint:light-dark(#474747,#d0d0d0);--border:light-dark(#8d8d8d,#7a7a7a);--row-line:var(--border);--border-strong:light-dark(#525252,#a8a8a8);--sheet-edge-dark:var(--border);--selected:light-dark(#cfcfcf,#4a4a4a);--active:light-dark(#c4c4c4,#5a5a5a);--dim-min:.75}}
 /* Foco mais grosso. Onde o foco era só um fio na borda da caixa, a caixa ganha o anel. */
 :root[data-contrast=more] :focus-visible{outline-width:3px!important}
 :root[data-contrast=more] :is(.livros-tutor-caixa,#sidechat-box,.livros-arxiv,.inline-in,.material-search):focus-within,

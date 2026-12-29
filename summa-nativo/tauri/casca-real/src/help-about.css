@@ -67,12 +67,12 @@ body>header:is([data-update-phase="downloading"],[data-update-phase="verifying"]
 /* Avisos de atualização (#45): uma linha por ferramenta, sem toast nem modal. */
 .about-notices{display:flex;flex-direction:column}
 .about-notice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:var(--space-3) 0}
-.about-notice + .about-notice{border-top:1px solid var(--border)}
+.about-notice + .about-notice{border-top:1px solid var(--row-line)}
 .about-notice .update-text{flex:1 1 180px;min-width:0;margin:0;font-size:var(--fs-sm)}
 .about-notice .notice-btn{height:28px;padding:0 8px;border:0;background:transparent;box-shadow:none;color:var(--accent-text);font-size:var(--fs-sm)}
 .about-notice .notice-btn:hover{text-decoration:underline}
 .component-rows{display:flex;flex-direction:column}
-.component-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-top:1px solid var(--border)}
+.component-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-top:1px solid var(--row-line)}
 .component-row:first-child{border-top:0}
 .component-main{flex:1;min-width:0}
 .component-head{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}
