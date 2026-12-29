@@ -3,6 +3,8 @@ import {$,S,markCourseTab,updateContextSummary,toast} from './state.mjs';
 import {text,t} from './ui-text.mjs';
 import boardCore from './generated/ggbboard.core.js';
 import {addAttachments} from './chat/chat.mjs';
+import {applyIcons} from './view-host.mjs';
+import {icon} from '../icons.mjs';
 import overlayCore from './generated/overlay.core.js';
 import {toNat} from './bend-nat.mjs';
 import {overlayWatch} from './overlay-watch.mjs';
@@ -63,7 +65,7 @@ function renderGgbState(){
   body.textContent=t('ggb.bar.note');
   retry.hidden=true;
  }
- syncGgbHint();
+ syncBoardNote();
 }
 function ggbArea(){
  const ref=$('#stage').getBoundingClientRect(),bar=$('#ggb-bar');
@@ -151,19 +153,10 @@ function dataUrlFile(dataUrl,name='geogebra.png'){
    quantas construções ficaram guardadas; o botão só existe com algo a voltar.
    O aviso é discreto e some sozinho (a trilha do que foi guardado é o botão). */
 let noteTimer=0;
-/* Uma frase por vez na barra (#689): com o aviso visível (o do quadro, o
-   "Carregando…" ou a falha), a dica estática some; ela só volta quando o
-   aviso sai de cena — as duas juntas estouravam a altura da barra. */
-function syncGgbHint(){
- const hint=$('#ggb-hint'),note=$('#ggb-board-note');
- if(!hint||!note)return;
- /* Com o estado do miolo visível (rodada 3, ajuste de revisão), a barra não
-    repete o carregando/a falha. No carregamento o miolo já mostra a dica da
-    barra (`ggb.bar.note`), então ela some dali para não repetir a frase na
-    tela (rodada 4); na falha o miolo diz outra coisa e a dica volta. */
- if(boardLoading){note.hidden=true;hint.hidden=true;return;}
- if(boardFailed){note.hidden=true;hint.hidden=false;return;}
- hint.hidden=!note.hidden;
+/* Com o estado à vista no miolo (carregando ou falha), a barra não o repete. */
+function syncBoardNote(){
+ const note=$('#ggb-board-note');
+ if(note&&(boardLoading||boardFailed))note.hidden=true;
 }
 function showBoardNote(note){
  const el=$('#ggb-board-note');
@@ -171,8 +164,8 @@ function showBoardNote(note){
  delete el.dataset.i18n;
  el.textContent=note?text(note):'';
  el.hidden=!note;
- if(note)noteTimer=/** @type {any} */ (setTimeout(()=>{el.hidden=true;el.textContent='';syncGgbHint();},12000));
- syncGgbHint();
+ if(note)noteTimer=/** @type {any} */ (setTimeout(()=>{el.hidden=true;el.textContent='';syncBoardNote();},12000));
+ syncBoardNote();
 }
 /* A barra espelha o carregamento do applet (auditoria de UI/UX, rodada 1,
    A4): "Carregando…" desde a abertura até o `ggb-ready` chegar; falha fica à
@@ -185,7 +178,7 @@ function showBoardLoading(){
  el.dataset.i18n='ggb.bar.loading';
  el.textContent=t(el.dataset.i18n);
  el.hidden=false;
- syncGgbHint();
+ syncBoardNote();
  renderGgbState();
 }
 function hideBoardLoading(){
@@ -197,7 +190,7 @@ function hideBoardLoading(){
  delete el.dataset.i18n;
  el.textContent='';
  el.hidden=true;
- syncGgbHint();
+ syncBoardNote();
  renderGgbState();
 }
 window.desk.onGgbReady?.((status)=>{
@@ -221,7 +214,7 @@ window.desk.onGgbReady?.((status)=>{
  el.dataset.i18n='ggb.bar.failed';
  el.textContent=t(el.dataset.i18n);
  el.hidden=false;
- syncGgbHint();
+ syncBoardNote();
  renderGgbState();
  if(!alreadyFailed)sendGgbRect();
 });
@@ -253,6 +246,7 @@ $('#ggb-state-retry').onclick=async()=>{
  sendGgbRect();
  try{await window.desk.ggbRetry?.();}catch(e){toast(e.message);}
 };
+applyIcons($('#ggb-bar'),icon);
 $('#ggb-back').onclick=async()=>{
  try{
   const result=await window.desk.ggbRestore();

@@ -10,7 +10,7 @@
 #sidebar{--side:var(--surface);box-sizing:border-box;padding:0 10px 10px 9px;background:var(--bg)}
 #chat-strip{box-sizing:border-box;flex:none;height:46px;padding-top:8px}
 #chat{background:var(--surface);border:1px solid var(--sheet-edge);border-radius:var(--r-md)}
-#chat>.chat-top{border-radius:var(--r-md) var(--r-md) 0 0}
+#chat :is(.chat-top,.chat-head){border-radius:var(--r-md) var(--r-md) 0 0;background:none}
 #chat>#composer{border-radius:0 0 var(--r-md) var(--r-md)}
 #chat-collapse{position:fixed;z-index:7;top:11px;right:calc(10px + var(--right-w));width:32px;height:32px;padding:0;color:var(--muted)}
 #chat-collapse:hover{background:var(--hover);color:var(--fg)}
@@ -34,7 +34,7 @@ body.chat-full:not(.free-blank) #chat .chat-head{padding-right:calc(52px + var(-
 body.chat-full.free-blank #chat .chat-head{padding-right:calc(10px + var(--right-w))}
 
 /* ---------- cabeçalho ---------- */
-:where(#chat) .chat-head{height:46px;border:0;padding:0 8px 0 var(--space-5)}
+:where(#chat) .chat-head{height:40px;border:0;padding:0 8px 0 var(--space-5)}
 #chat .chat-head-actions{margin-right:0}
 #chat .chat-head .icon-btn{width:var(--ctl);height:var(--ctl);border-radius:var(--r-sm);color:var(--muted)}
 #chat .chat-head .icon-btn:hover{color:var(--fg)}

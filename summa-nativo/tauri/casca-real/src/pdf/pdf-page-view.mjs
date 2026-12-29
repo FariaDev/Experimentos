@@ -221,7 +221,7 @@ const selectNode = (label, options, path) => viewEl('select', [
   classAttr('pdf-select'), ariaAttr('label', documentAria(label)), onAttr('change', 'OpenDoc'), attr('hidden', ''),
 ], optionNodes(options, path));
 
-/* ---------- controles da folha: a pílula no canto e os três menus ---------- */
+/* ---------- controles da folha: a barra do alto e os três menus ---------- */
 
 const iconBtn = (cls, iconName, aria, handler, more = []) => viewEl('button', [
   attr('type', 'button'), ...iconBtnAttrs(cls, iconName, aria), attr('title', aria), onAttr('click', handler), ...more,
@@ -330,7 +330,7 @@ const stage = () => viewEl('div', [classAttr('pdf-stage')], [
   viewEl('div', [classAttr('pdf-viewport')], []),
 ]);
 
-/* A busca ocupa o lugar da pílula enquanto está aberta. */
+/* A busca ocupa o lugar da barra enquanto está aberta. */
 const findForm = (label) => viewEl('form', [
   classAttr('pdf-find'), attr('role', 'search'), onAttr('submit', 'Find'), attr('hidden', ''),
 ], [

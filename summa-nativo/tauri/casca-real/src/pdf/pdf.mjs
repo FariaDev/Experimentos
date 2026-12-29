@@ -203,6 +203,8 @@ export class PdfPanel {
   iconize(this.el);
   this.el.addEventListener('pointerdown',()=>{rememberPdfReader(this);readerFocused(this);});
   this.el.addEventListener('focusin',()=>readerFocused(this));
+  /* A área de soltar também abre: quem não arrasta clica nela. */
+  this.el.addEventListener('click',event=>{if(/** @type {Element} */ (event.target).closest?.('.sheet-drop'))this.openFile();});
   /* Quem recebe o foco é a folha, e quem rola é o miolo dela. */
   this.el.addEventListener('keydown',event=>{
    if(event.target!==this.el||event.ctrlKey||event.metaKey||event.altKey)return;
@@ -222,7 +224,7 @@ export class PdfPanel {
   this.paintViewport();
   renderInto(this.q('.zoom-label'),pdfView.zoomLabel(100));
   this.populate();
-  /* A numeração impressa abre embaixo da pílula; a área alvo do PDF solto cobre
+  /* A numeração impressa abre embaixo da barra; a área alvo do PDF solto cobre
      o palco. */
   this.printedRow=build(printedRowNode(this.label,this.printedOpen),this.handlers);
   iconize(this.printedRow);

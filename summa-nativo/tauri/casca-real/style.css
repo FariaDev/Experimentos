@@ -388,6 +388,8 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}
 }
 .icon-btn:hover{background:var(--hover);border-color:transparent;color:var(--fg)}
 .icon-btn:active{background:var(--active)}
+/* Indisponível não reage ao mouse. */
+.icon-btn:disabled:is(:hover,:active){background:transparent;color:inherit}
 
 /* Citação do material dentro da resposta (pdfref.bend): abre a página no leitor. */
 .pdf-ref{

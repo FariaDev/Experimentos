@@ -4,7 +4,7 @@
 /* ---------- caderno de revisão (aba) ---------- */
 /* Uma coluna de leitura: a tira de vistas, e embaixo o item do dia, a lista
    inteira ou as notas (notebook-notes.css). Serifa só no que é estudo. */
-#review-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 0;border:0;background:transparent}
+#review-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-5);box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:10px 32px 0;border:0;background:transparent}
 #review-bar[hidden]{display:none}
 #review-bar :is(.review-pdf-notes,.review-training){height:34px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 #review-bar :is(.review-pdf-notes,.review-training):hover{background:var(--hover);color:var(--fg)}
@@ -14,7 +14,7 @@
 #review-view{container-type:inline-size;container-name:review-main;flex:1;min-height:0;overflow:auto;background:transparent}
 #review-view[hidden]{display:none}
 :is(.review-main,.review-all){box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:0 32px 48px;font-size:var(--fs-xl);line-height:1.5}
-.review-progress{display:flex;align-items:center;gap:14px;margin:44px 0 20px;color:var(--muted)}
+.review-progress{display:flex;align-items:center;gap:14px;margin:28px 0 18px;color:var(--muted)}
 /* Um traço por item: preto até onde o aluno está. */
 .review-bar-track{appearance:none;width:min(240px,calc(var(--steps,1) * 31px - 5px));height:4px;border:0;background:var(--border);
  mask-image:repeating-linear-gradient(90deg,black 0 calc((100% + 5px) / var(--steps,1) - 5px),transparent 0 calc((100% + 5px) / var(--steps,1)))}
@@ -118,7 +118,7 @@
 .review-done>.card-pile{margin-bottom:22px}
 .review-empty{margin:6px 0 24px;color:var(--muted)}
 /* ---------- todos ---------- */
-.review-all{padding-top:22px}
+.review-all{padding-top:14px}
 .review-pattern{margin:var(--space-3) 0 0;color:var(--muted);overflow-wrap:anywhere}
 .review-group-title{margin:30px 0 10px;font-size:var(--fs-xl);font-weight:600;color:var(--fg)}
 .review-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;width:calc(100% + 24px);min-height:52px;height:auto;margin:0 -12px;padding:var(--space-3) 12px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);text-align:left}

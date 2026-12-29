@@ -16,7 +16,7 @@ main{height:100vh;margin-left:var(--side-w);display:grid;grid-template-rows:minm
    (dentro da conta). Os controles têm --ctl; onde a barra quebra, cada linha
    continua com --bar. A altura dos controles entra com especificidade zero
    (`:where`): quem precisa de outra a dá. */
-.chat-head,#ggb-bar{
+.chat-head{
  min-height:var(--bar);padding:var(--bar-y) var(--pad) calc(var(--bar-y) - 1px);row-gap:calc(var(--bar-y) * 2);
  border:0;border-bottom:1px solid var(--border);border-radius:0;margin:0;
 }
@@ -34,33 +34,43 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel{padding:1px;border-radi
 body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel::before{
  content:"";position:absolute;inset:0;z-index:5;border:1px solid var(--sheet-edge);border-radius:inherit;pointer-events:none;
 }
-body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel>:is(.pdf-title,.pdf-find,.pdf-pop){margin:1px;max-width:calc(100% - 18px)}
+body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel>.pdf-pop{margin:1px;max-width:calc(100% - 18px)}
 body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-width:min(240px,calc(100% - var(--space-5) - 2px))}
 #references:not(.ggb,.review) #stage:not(.panel):not(:has(>#livros-shelf:not([hidden]))):has(>#pdf-grid:not(.single)){border-color:transparent;border-radius:0;background:none}
 
 .pdf-panel{
  background:var(--surface);color:var(--fg);
  overflow:hidden;display:flex;flex-direction:column;min-width:0;outline:none;flex:1 1 0;
- /* Âncora da pílula de controles e dos menus dela. */
+ /* Âncora dos menus da barra. */
  position:relative;contain:inline-size style;
  /* A largura dela vira `data-upto` (`width-steps.mjs`), e não `@container`. */
 }
 
-/* A pílula fica por cima da página: usa as cores do papel, não as do tema. */
-.pdf-panel[data-paper=light]:not([data-no-material]){color-scheme:only light}
-.pdf-panel[data-paper=dark]:not([data-no-material]){color-scheme:only dark}
+/* A folha usa as cores do papel; a barra e os menus dela, as do tema. */
+.pdf-panel[data-paper=light]:not([data-no-material])>.pdf-stage{color-scheme:only light}
+.pdf-panel[data-paper=dark]:not([data-no-material])>.pdf-stage{color-scheme:only dark}
 
 /* ---------- controles da folha ---------- */
 
+/* Uma barra de verdade, de ponta a ponta e fora da folha: a página começa embaixo
+   dela e nunca passa por trás dos botões. */
 .pdf-panel>:is(.pdf-title,.pdf-find){
- position:absolute;top:8px;right:8px;z-index:6;box-sizing:border-box;height:36px;max-width:calc(100% - 16px);
- display:flex;align-items:center;padding:2px;border-radius:var(--r-md);background:var(--surface);color:var(--fg);
+ flex:none;position:relative;z-index:6;box-sizing:border-box;width:100%;height:40px;
+ display:flex;align-items:center;padding:0 6px;border-bottom:1px solid var(--border);background:var(--surface);color:var(--fg);
 }
-.pdf-panel:is([data-no-material],.finding)>.pdf-title,.pdf-panel[data-no-material]>.pdf-find,.pdf-panel>.pdf-find[hidden]{display:none}
+/* A busca cobre a barra: abrir e fechar não mexe na página. */
+.pdf-panel>.pdf-find{position:absolute;inset:0 0 auto}
+.pdf-panel[data-no-material]>:is(.pdf-title,.pdf-find),.pdf-panel>.pdf-find[hidden]{display:none}
+.pdf-panel.finding>.pdf-title{visibility:hidden}
+/* Com uma folha só, a aba já diz o nome: a página fica à esquerda e as ações, à direita. */
+#pdf-grid.single .pdf-title>:is(.find-toggle,.marks,.more){order:2}
+#pdf-grid.single .pdf-title>.back-slot{order:1;margin:0 0 0 6px}
+#pdf-grid.single .pdf-title>.find-toggle{margin-left:auto}
+#pdf-grid.single .pdf-title>.pdf-sep{display:none}
 .pdf-panel>:is(.pdf-title,.pdf-find) .icon-btn{flex:none;width:32px;height:32px}
 .pdf-panel .icon-btn:disabled{opacity:max(.35,var(--dim-min,0))}
 .pdf-title .icon-btn[aria-expanded=true]{background:var(--hover);color:var(--fg)}
-/* "Voltar para a p. X" (back-point.mjs): na pílula, para não cobrir mais folha. */
+/* "Voltar para a p. X" (back-point.mjs). */
 .back-slot{display:flex;flex:none;align-items:center;margin-right:6px;border-radius:var(--r-inner);background:var(--raised)}
 .back-slot[hidden]{display:none}
 .back-slot .back{
@@ -75,17 +85,14 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .back-dismiss .icon{width:14px;height:14px}
 :where([data-upto~="520"]) .back-slot .back-full{display:none}:where([data-upto~="520"]) .back-slot .back-short{display:inline}
 :where([data-upto~="300"]) .back-slot .back-short{display:none}
-/* Folha estreita com a volta à vista: a pílula não cresce para fora. Buscar e
+/* Folha estreita com a volta à vista: a barra não cresce para fora. Buscar e
    marcas vão para o "…", e as setas cedem o lugar ao nome do arquivo. */
 :where([data-upto~="380"]) .pdf-title:has(.back-slot:not([hidden])) :is(.prev,.next,.pdf-sep,.find-toggle,.marks){display:none}
 .pdf-panel:where([data-upto~="380"]):has(.back-slot:not([hidden])) .pdf-pop button.narrow-only{display:flex}
 .pdf-title .marks.on{color:var(--subject)}
 .pdf-title .marks.on .icon{fill:currentColor}
-/* Com duas folhas, cada uma diz o nome à esquerda. A barra passa a ir de ponta a
-   ponta, e o vão entre o nome e os controles deixa passar clique e rolagem. */
+/* Com duas folhas, cada uma diz o nome à esquerda. */
 .pdf-name{display:none}
-#pdf-grid:not(.single) .pdf-title{left:8px;pointer-events:none}
-#pdf-grid:not(.single) .pdf-title>*{pointer-events:auto}
 #pdf-grid:not(.single) .pdf-name{
  display:block;flex:0 1 auto;min-width:0;height:32px;margin-right:auto;padding:0 8px;border:0;border-radius:var(--r-inner);
  background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:600;text-align:left;
@@ -101,14 +108,14 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 :where([data-upto~="320"]) .pdf-title :is(.prev,.next,.pdf-sep){display:none}
 /* Sem espaço ao lado de "1 de 6", o nome fica com a linha de cima só para ele, e
    a página e os menus descem junto. */
-#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title{height:68px;padding-top:34px;justify-content:flex-end}
-#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-name{position:absolute;top:2px;left:2px;max-width:calc(100% - 4px)}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title{height:72px;padding-top:36px;justify-content:flex-end}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-name{position:absolute;top:4px;left:4px;max-width:calc(100% - 4px)}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title .icon-btn{width:28px}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
-.pdf-panel:where([data-upto~="240"])>.pdf-find{height:68px;flex-wrap:wrap;justify-content:flex-end}
+.pdf-panel:where([data-upto~="240"])>.pdf-find{height:72px;flex-wrap:wrap;justify-content:flex-end}
 :where([data-upto~="240"]) .pdf-find .find-field{flex:1 0 100%;margin-right:0}
-#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-pop{top:80px;max-height:calc(100% - 92px)}
-#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-files-pop{top:44px;max-height:calc(100% - 56px)}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-pop{top:76px;max-height:calc(100% - 88px)}
+#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-files-pop{top:40px;max-height:calc(100% - 52px)}
 /* Mais estreita ainda, buscar e marcas passam para dentro do "…". */
 .pdf-more-pop .narrow-only{display:none}
 :where([data-upto~="200"]) .pdf-title :is(.find-toggle,.marks){display:none}
@@ -125,9 +132,10 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 .find-count{padding:0 6px;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
-.pdf-pop.chat-pop{top:48px;right:14px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 60px)}
+.pdf-pop.chat-pop{top:44px;right:6px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 56px)}
 .pdf-more-pop.chat-pop{width:276px}
-.pdf-files-pop.chat-pop{right:auto;left:8px;width:auto;min-width:min(180px,calc(100% - 18px))}
+.pdf-files-pop.chat-pop{right:auto;left:6px;width:auto;min-width:min(180px,calc(100% - 18px))}
+#pdf-grid.single .pdf-nav-pop.chat-pop{right:auto;left:6px}
 .pdf-files-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdf-pop>*{flex-shrink:0}
 .pdf-pop hr{flex:none;width:auto;height:1px;margin:5px 8px;border:0;background:var(--border)}
@@ -203,11 +211,9 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
 .pdf-viewport.inverted .pdf-page{background:var(--pdf-dark-paper);isolation:isolate}
 .pdf-viewport.inverted .pdf-page canvas{mix-blend-mode:lighten}
 /* A página vai de uma borda à outra do leitor (o `render` do pdf.mjs mede a
-   largura útil do palco). Os 46px do alto são da pílula de controles, para ela
-   não cobrir o começo do texto; o `pdf-scroll.mjs` desconta esse espaço. A folha
-   é uma só: entre as páginas fica um fio. */
-.pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content;padding-top:46px}
-#pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-document{padding-top:78px}
+   largura útil do palco). A folha é uma só:
+   entre as páginas fica um fio. */
+.pdf-document{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:max-content}
 .pdf-document>.pdf-page+.pdf-page{box-shadow:var(--pdf-line)}
 .pdf-viewport.inverted .pdf-page+.pdf-page{box-shadow:var(--pdf-dark-line)}
 /* A folha de prévia dos materiais (`pdf-template.css`) também se chama
@@ -221,7 +227,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
    template do material redefine --muted aqui para #5c6670, 5,85:1 — os dois
    passam). A opacidade antiga (.65) compunha para 3,23:1 (achado 6 da
    rodada 3 de UI/UX); tests/uiux-r3b-css.test.mjs confere os dois pares. */
-/* A 16 px da borda: mais perto, o número da página de cima escapava por trás da pílula. */
+/* A 16 px da borda: mais perto, o número da página de cima ficava torto. */
 .pdf-page::before{content:attr(data-page);position:absolute;right:var(--space-4);bottom:var(--space-1);font-size:var(--fs-2xs);color:var(--muted)}
 .pdf-page:not([data-rendered]){overflow:hidden}
 /* Num livro de 700 páginas, cada uma posicionada (e o número dela) era uma camada
@@ -295,8 +301,11 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
 .reader-sheet .sheet-drop{
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);
  min-height:clamp(120px,34cqw,210px);padding:clamp(14px,4.2cqw,22px) var(--space-5);text-align:center;
- border:1px dashed var(--sheet-line);border-radius:var(--r-sm);color:var(--sheet-soft);
+ border:1px dashed var(--sheet-line);border-radius:var(--r-sm);color:var(--sheet-soft);cursor:pointer;
+ transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
 }
+.reader-sheet .sheet-drop:hover{border-color:var(--border-strong);background:var(--hover)}
+.reader-sheet .sheet-drop:active{background:var(--active)}
 .reader-sheet .sheet-drop strong{font-family:var(--font-sans);font-size:var(--reading-size);font-weight:600;color:var(--sheet-ink)}
 .reader-sheet .sheet-drop small{font-size:var(--fs-sm)}
 .reader-sheet .sheet-drop-icon{display:inline-flex;color:var(--sheet-soft)}

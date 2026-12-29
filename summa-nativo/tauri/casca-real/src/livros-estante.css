@@ -58,7 +58,9 @@
 
 .livros-novo{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:26px}
 .livros-adicionar{display:flex;align-items:center;gap:9px;padding:0 18px 0 14px}
-.livros-arxiv{display:flex;flex:1;align-items:center;min-width:230px;height:40px;padding:0 5px 0 18px;border:1px solid transparent;border-radius:var(--r-round);background:var(--raised)}
+.livros-arxiv{display:flex;flex:1;align-items:center;min-width:230px;height:40px;padding:0 5px 0 18px;border:1px solid transparent;border-radius:var(--r-round);background:var(--raised);transition:background var(--t-fast) var(--ease-out)}
+.livros-arxiv:hover{background:var(--selected)}
+.livros-arxiv:hover button{background:var(--active)}
 .livros-arxiv:focus-within{border-color:var(--ring)}
 .livros-arxiv input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--fg);font-size:inherit}
 .livros-arxiv button{flex:none;height:30px;padding:0 14px;border:0;border-radius:var(--r-round);background:var(--selected);box-shadow:none;color:var(--fg)}

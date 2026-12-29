@@ -74,7 +74,7 @@ export function openRowMenu(anchor, items, {align = 'end', className = ''} = {})
     if (/** @type {ToggleEvent} */ (event).newState === 'closed') closed();
   });
   /* Um diálogo aberto deixa o resto da página inerte: o menu nasce dentro dele. */
-  (anchor.closest('dialog[open]') ?? document.body).append(menu);
+  (anchor.closest?.('dialog[open]') ?? document.body).append(menu);
   anchor.setAttribute('aria-expanded', 'true');
   if (native) menu.showPopover();
   else document.addEventListener('pointerdown', outside, true);
