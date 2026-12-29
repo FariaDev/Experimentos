@@ -808,17 +808,22 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    task=page.render({canvasContext:screenContext(canvas),viewport,transform:drawn.transform,intent:'display'});
    this.renderTasks.set(n,task);await task.promise;if(this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(stale())return;
-   const textView=await makeTextLayer(page,viewport);
-   if(stale())return;
    const previous=el.querySelector(':scope > canvas');
    if(previous){previous.width=0;previous.height=0;}
+   /* Mostra o canvas logo que o raster termina, sem bloquear atrás do
+      getTextContent + montagem dos spans do textLayer (diminui folhas em branco
+      na rolagem rápida). `data-rendered` só fecha depois do textLayer pronto. */
    releaseFold(el);installCanvas(el,canvas);installed=true;
+   refold(this,el);tempoMark('summa:pdf-page-rendered',String(n));
+   const textView=await makeTextLayer(page,viewport);
+   if(stale())return;
    if(textView){
     if(this.findTerm)highlightLayer(textView,this.findTerm);
     el.append(textView.layer);
     if(this.findOcc?.page===n)this.paintActiveHit();
+    if(this.fold)refold(this,el);
    }
-   refold(this,el);el.dataset.rendered=key;tempoMark('summa:pdf-page-rendered',String(n));
+   el.dataset.rendered=key;
   }catch(e){const text=renderFailText(e,n);if(text&&!stale()){deskLogError(`PDF não renderizou a página ${n}: ${causeText(e)}`);toast(text);}}  finally{
    if(task&&this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(canvas&&!installed){canvas.width=0;canvas.height=0;}
