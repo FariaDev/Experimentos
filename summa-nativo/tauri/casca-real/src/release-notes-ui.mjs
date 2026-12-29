@@ -167,7 +167,7 @@ function wireProgress(box) {
     if (install.state !== 'installing') return;
     const percent = Number(payload?.percent);
     /* O percentual só existe no download e nunca volta; as outras fases ficam sem número. */
-    const shown = Number.isFinite(percent) ? Math.max(install.percent, Math.min(100, percent)) : -1;
+    const shown = percent >= 0 ? Math.max(install.percent, Math.min(100, percent)) : -1;
     install = {...install, phase: String(payload?.phase || install.phase), percent: shown};
     paintInstall(document.querySelector('#release-install-box') || box);
   });

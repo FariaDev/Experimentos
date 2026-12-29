@@ -55,7 +55,13 @@ export function instalarCorteGitBackup(documento) {
   const podar = () => podarControlesGitBackup(corpo);
   podar();
   if (typeof MutationObserver !== 'undefined' && typeof corpo.querySelectorAll === 'function') {
-    new MutationObserver(podar).observe(corpo, {childList: true, subtree: true});
+    /* Os controles só existem dentro do painel do Backup. Sem ele, não há o que
+       procurar: varrer a janela aqui custava caro a cada página que o PDF desenha. */
+    const vigiar = () => {
+      const painel = typeof documento.getElementById === 'function' ? documento.getElementById('mesa-backup-panel') : corpo;
+      if (painel) podarControlesGitBackup(painel);
+    };
+    new MutationObserver(vigiar).observe(corpo, {childList: true, subtree: true});
   }
   return true;
 }

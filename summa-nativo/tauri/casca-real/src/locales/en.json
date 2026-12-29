@@ -1,5 +1,6 @@
 {
   "copy.failed": "Could not copy. Select the text and press Ctrl+C.",
+  "copy.failedImage": "Could not copy the image. Try again.",
   "exam.round.offer": "No-hints round",
   "exam.round.noHints": "No hints until you submit",
   "exam.round.delivered": "Round submitted",

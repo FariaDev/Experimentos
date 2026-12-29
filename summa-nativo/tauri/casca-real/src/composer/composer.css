@@ -5,8 +5,8 @@
    Dentro da caixa, uma pílula de contexto (o que segue com a mensagem) e o
    botão de lápis que edita o contexto de estudo. A caixa guarda a fila, os
    anexos (a captura do Conferir entra aqui), o campo e a fileira de ações; o
-   foco acende o fio do composer. A caixa é container: em coluna estreita a
-   fileira troca rótulos por ícones em vez de estourar. Enviar é a ação
+   foco acende o fio do composer. A caixa sabe a própria largura
+   (`data-upto`, do `width-steps.mjs`): em coluna estreita a fileira troca rótulos por ícones em vez de estourar. Enviar é a ação
    principal (acento); Parar fica neutro. O menu Anexar (#90) fica em
    `#attach-pop`, fora da fileira. */
 
@@ -68,7 +68,7 @@
 #composer-box>.queue-strip .queue-label{padding-left:0}
 #composer-box>#attachments{padding:var(--space-3) 0 0}
 #composer-box>.mention-chips{padding:var(--space-3) 0 0}
-.composer-box{container-type:inline-size}
+.composer-box{contain:inline-size style}
 /* Região ao vivo do aviso de sem internet (#142): fora da vista, mas lida pelo
    leitor de tela; o texto só troca quando o estado vira. */
 #offline-live{
@@ -319,10 +319,8 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 /* O nome do programa no botão não empurra Enviar para fora: corta com reticências. */
 /* Caixa estreita: os controles que ainda têm rótulo o perdem; o nome
    acessível segue completo (aria-label / título). */
-@container (max-width:419px){
- .composer-actions .label-full{display:none}
- .composer-actions .label-short{display:inline}
-}
+:where(.composer-box[data-upto~="419"]) .composer-actions .label-full{display:none}
+:where(.composer-box[data-upto~="419"]) .composer-actions .label-short{display:inline}
 
 /* ---------- Fila de mensagens ----------
    Faixa do núcleo `core/composerview.bend` (a mesma view da Conversa): rótulo

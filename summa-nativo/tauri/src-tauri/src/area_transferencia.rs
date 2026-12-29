@@ -55,12 +55,15 @@ mod linux {
             *area = Some(arboard::Clipboard::new()?);
         }
         let Some(aberta) = area.as_mut() else { return Ok(()) };
-        match conteudo {
+        let escrito = match conteudo {
             Conteudo::Texto(texto) => aberta.set_text(texto.as_str()),
             Conteudo::Imagem { largura, altura, rgba } => aberta.set_image(arboard::ImageData {
                 width: *largura, height: *altura, bytes: rgba.as_slice().into(),
             }),
-        }
+        };
+        /* Uma conexão que caiu não volta: a próxima cópia abre outra. */
+        if escrito.is_err() { *area = None; }
+        escrito
     }
 
     fn area_gtk() -> gtk::Clipboard {

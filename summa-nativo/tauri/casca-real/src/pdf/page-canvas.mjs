@@ -27,6 +27,18 @@ export function pageCanvas(viewport, scale) {
   return {canvas, transform: output === 1 ? null : [output, 0, 0, output, 0, 0]};
 }
 
+/* No Linux, o canvas na placa de vídeo vira uma camada própria por página: o
+   WebKitGTK remonta a tela inteira a cada passo da rolagem, e tudo o que fica por
+   cima (o texto selecionável, a pílula) vira camada também. Na memória, a página é
+   pintada junto com a folha. No Mac o desenho segue na placa. */
+const SCREEN_CANVAS = Object.freeze({alpha: false, willReadFrequently: globalThis.document?.documentElement?.dataset.platform === 'linux'});
+/**
+ * Contexto do canvas que fica na folha.
+ * @param {HTMLCanvasElement} canvas @returns {CanvasRenderingContext2D|null}
+ * @example page.render({canvasContext: screenContext(canvas), viewport})
+ */
+export const screenContext = (canvas) => canvas.getContext('2d', SCREEN_CANVAS);
+
 /**
  * Desenha a página fora da tela em pelo menos `EXPORT_MIN_SCALE`, sem o filtro
  * do modo escuro (é o PDF, não a tela). Quem chama zera o canvas depois.

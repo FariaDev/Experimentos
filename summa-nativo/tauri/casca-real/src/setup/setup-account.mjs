@@ -277,7 +277,7 @@ export function createAccountFlow({desk, show, screen, paint, choose, relink, li
     progress(payload) {
       if (!install.running) return;
       const percent = Number(payload?.percent);
-      const next = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : -1;
+      const next = percent >= 0 ? Math.min(100, percent) : -1;
       install.phase = String(payload?.phase || install.phase);
       install.percent = next < 0 ? -1 : Math.max(install.percent, next);
       paint();

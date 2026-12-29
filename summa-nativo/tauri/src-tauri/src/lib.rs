@@ -63,6 +63,8 @@ mod ggb_pack;
 mod impressao;
 mod impressao_documentos;
 mod isolamento_webview;
+#[cfg(target_os = "linux")]
+mod placa_video;
 mod janela;
 mod zipmin;
 mod livre;
@@ -2452,6 +2454,8 @@ fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, 
 
 pub fn run() {
     opencode_orfaos::marcar_inicio();
+    #[cfg(target_os = "linux")]
+    placa_video::preparar();
     #[cfg(windows)]
     notificacao::declarar_aumid_do_processo();
     // Espelho terminal do `npm run geogebra:offline` fiel

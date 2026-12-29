@@ -5,11 +5,12 @@
 
    node scripts/medicao/medir.mjs <binário> abertura|uso|abas|parada|parada-lateral|parada-coberta|parada-livro */
 import {spawn, spawnSync} from 'node:child_process';
-import {appendFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {appendFileSync, existsSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from '../isolamento-captura.mjs';
 import {semearAbrirRedesenho} from '../semente-estado-travado.mjs';
+import {conversaLonga} from './conversa-longa.mjs';
 import {TELAS} from '../par-telas/index.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -44,31 +45,6 @@ function memoria(/** @type {number} */ pid) {
   return Number(/phys_footprint: (\d+)/.exec(saida)?.[1] || 0) / 1048576;
 }
 
-/** Trocas inventadas (40, ou `MEDIR_TROCAS`), com fórmula, código e lista, no lugar da conversa da semente. */
-function conversaLonga(/** @type {string} */ runtime) {
-  const pasta = path.join(runtime, 'conversations');
-  for (const nome of readdirSync(pasta).filter((item) => item.endsWith('.json'))) {
-    const arquivo = path.join(pasta, nome);
-    const texto = readFileSync(arquivo, 'utf8');
-    if (!texto.includes('quadrado')) continue;
-    const conversa = JSON.parse(texto);
-    conversa.messages = Array.from({length: Number(process.env.MEDIR_TROCAS || 40)}, (_vazio, i) => {
-      const n = i + 1, hora = 1797174002000 + n * 4000;
-      return [
-        {role: 'user', content: [{type: 'text', text: `E o exercício ${n}?`}], timestamp: hora},
-        {role: 'assistant', content: [{type: 'text', text: [
-          `Use a **regra do produto** no item ${n}:`,
-          `$$\\frac{d}{dx}\\left[x^{${n}}\\cos x\\right]=${n}x^{${n - 1}}\\cos x-x^{${n}}\\operatorname{sen}x$$`,
-          `Confira o sinal de $u'v$ e de $uv'$ antes de somar. ${'O fator comum aparece nos dois termos. '.repeat(1 + (n % 5))}`,
-          `1. $u=x^{${n}}$\n2. $v=\\cos x$`,
-          ...(n % 4 ? [] : [`\`\`\`js\nconst f = (x) => x ** ${n} * Math.cos(x);\nconsole.log(f(1));\n\`\`\``]),
-        ].join('\n\n')}], timestamp: hora + 2000},
-      ];
-    }).flat();
-    writeFileSync(arquivo, JSON.stringify(conversa));
-  }
-}
-
 async function principal() {
   const [informado = '', cena = ''] = process.argv.slice(2);
   const binario = path.resolve(informado);
@@ -79,7 +55,7 @@ async function principal() {
   const iso = criarBaseIsolada(`medicao-${cena}`);
   const materia = semearAbrirRedesenho(iso, /** @type {any} */ (TELAS)[cena === 'parada-livro' ? 'livros-leitura' : 'tutor-sessao'], 'claro', 'pt');
   conferirSementeSintetica(iso.runtimeDir, materia);
-  conversaLonga(iso.runtimeDir);
+  conversaLonga(iso.runtimeDir, Number(process.env.MEDIR_TROCAS || 40));
   /* A mesma janela para todas as versões: as novas encolhem a que não cabe na tela. */
   const janela = {x: 60, y: 40, width: 1192, height: 763};
   writeFileSync(path.join(iso.runtimeDir, 'janela-limites.json'), JSON.stringify(janela));

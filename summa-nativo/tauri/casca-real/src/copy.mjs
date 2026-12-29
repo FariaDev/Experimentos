@@ -10,7 +10,7 @@ const onLinux = () => document.documentElement.dataset?.platform === 'linux';
 /** @param {{text?: string, png?: string}} data */
 async function copyChecked(data) {
   const copied = await window.desk.copyToClipboard(data).catch(() => false);
-  if (!copied) throw Error(message('copy.failed'));
+  if (!copied) throw Error(message(data.png ? 'copy.failedImage' : 'copy.failed'));
 }
 
 /**

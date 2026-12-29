@@ -415,6 +415,11 @@
   "Peça da matéria em aba própria": [
    "activity-card-dom.mjs",
    "study/free-study-loader.mjs"
+   ],
+  "Desempenho no WebKitGTK": [
+   "pdf/page-canvas.mjs",
+   "pointer-drag.mjs",
+   "width-steps.mjs"
   ]
  }
 }

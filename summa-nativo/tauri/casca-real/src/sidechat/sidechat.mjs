@@ -20,6 +20,7 @@ import {revealMessageBubble} from '../chat/reveal-message.mjs';
 import {sidechatAttachParts,bindSidechatAttach} from './sidechat-attach.mjs';
 import {setAlwaysOnTop,toggleAlwaysOnTop} from './sidechat-detach.mjs';
 import {createSidechatTurnMark} from './sidechat-turn-mark.mjs';
+import {watchWidthSteps} from '../width-steps.mjs';
 /* ---------------------------------------------------------------------------
    Chat lateral: uma conversa INDEPENDENTE da principal, no espaço da área de
    apoio (segundo leitor). Estado e DOM isolados: nada aqui usa `#messages`,
@@ -115,7 +116,7 @@ export function mountSidechat(container){
    attachParts.pop,attachParts.input));
  model=createSidechatModel({state,api:()=>api(),changed:()=>freeLimit.hide()});
  root.querySelector('#sidechat-composer').append(model.el);
- container.append(root);
+ container.append(root);watchWidthSteps(root.querySelector('#sidechat-box'),[419]);
  window.addEventListener('desk-tutor-link',syncLegacyLateral);
  syncLegacyLateral();
  labelBtn(root.querySelector('#sidechat-more'),'more');

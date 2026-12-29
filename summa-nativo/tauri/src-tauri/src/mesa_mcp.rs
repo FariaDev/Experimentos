@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::mesa::EstadoMesa;
 
@@ -295,25 +295,26 @@ where
 #[tauri::command]
 pub async fn casca_mesa_mcp_registrar(
     app: AppHandle,
-    estado: State<'_, EstadoMesa>,
     pasta: String,
     replace: Option<bool>,
     livro: Option<String>,
     lateral: Option<bool>,
     idioma: Option<String>,
 ) -> Result<ResultadoRegistroMcp, String> {
-    let papel = match livro.as_deref() {
-        Some(id) => Papel::Livro(id),
-        None if lateral == Some(true) => Papel::Lateral,
-        None => Papel::Principal,
-    };
-    let registro = preparar_registro_mesa_host(&app, &estado, &pasta, papel, idioma.as_deref() == Some("en"))?;
     let substituir = replace.unwrap_or(false);
-    let app_http = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let papel = match livro.as_deref() {
+            Some(id) => Papel::Livro(id),
+            None if lateral == Some(true) => Papel::Lateral,
+            None => Papel::Principal,
+        };
+        /* Conferir o Node pode levar alguns segundos: fica fora das tarefas do app. */
+        let registro = preparar_registro_mesa_host(
+            &app, &app.state::<EstadoMesa>(), &pasta, papel, idioma.as_deref() == Some("en"),
+        )?;
         executar_registro_mcp(&registro, substituir, |metodo, rota, corpo| {
             crate::tutor::pedido_http_autenticado(
-                &app_http,
+                &app,
                 metodo,
                 rota,
                 corpo,

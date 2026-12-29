@@ -242,10 +242,18 @@ function instalarCicloMaterializacaoMensagens(documento) {
     try { return materializarMensagensProximas(documento, janela); } catch { return {adicionadas: 0, removidas: 0}; }
   };
   let agendado = false;
+  /* Com o divisor andando, cada quadro muda a altura das mensagens e rola a
+     conversa. Trocar as mensagens montadas nessa hora refaz o layout delas
+     várias vezes; o que está na tela já aparece sozinho, e a conta sai ao soltar. */
+  let arrastando = false;
+  const aoArrastar = (/** @type {any} */ evento) => {
+    arrastando = Boolean(evento?.detail?.active);
+    if (!arrastando) aoMudar();
+  };
   /** @type {number|null} */
   let quadro = null;
   const agendar = () => {
-    if (agendado) return;
+    if (agendado || arrastando) return;
     agendado = true;
     const rodar = () => { agendado = false; quadro = null; executar(); };
     if (typeof janela.requestAnimationFrame === 'function') quadro = janela.requestAnimationFrame(rodar);
@@ -284,14 +292,20 @@ function instalarCicloMaterializacaoMensagens(documento) {
   if (chat && chat !== lista && typeof chat.addEventListener === 'function') {
     chat.addEventListener('scroll', aoRolar, {passive: true});
   }
-  if (typeof janela.addEventListener === 'function') janela.addEventListener('resize', aoMudar);
+  if (typeof janela.addEventListener === 'function') {
+    janela.addEventListener('resize', aoMudar);
+    janela.addEventListener('desk-drag', aoArrastar);
+  }
   const desconectar = () => {
     if (observador) observador.disconnect();
     lista.removeEventListener('scroll', aoRolar);
     if (chat && chat !== lista && typeof chat.removeEventListener === 'function') {
       chat.removeEventListener('scroll', aoRolar);
     }
-    if (typeof janela.removeEventListener === 'function') janela.removeEventListener('resize', aoMudar);
+    if (typeof janela.removeEventListener === 'function') {
+      janela.removeEventListener('resize', aoMudar);
+      janela.removeEventListener('desk-drag', aoArrastar);
+    }
     if (quadro !== null && typeof janela.cancelAnimationFrame === 'function') janela.cancelAnimationFrame(quadro);
     if (espera !== null) janela.clearTimeout(espera);
     espera = null;

@@ -59,12 +59,14 @@ fn alvo() -> Option<String> {
     Some(format!("{so}-{cpu}{basico}{musl}"))
 }
 
-fn cliente(prazo: Duration) -> Result<reqwest::Client, Falha> {
+/// Com o registro em https, nem o pacote nem um redirecionamento saem dele.
+fn cliente(prazo: Duration, registro: &str) -> Result<reqwest::Client, Falha> {
     crate::garantir_provedor_rustls();
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(20))
         .timeout(prazo)
         .user_agent("Summa")
+        .https_only(registro.starts_with("https://"))
         .build()
         .map_err(|e| falha("failed", "failed", e))
 }
@@ -76,7 +78,7 @@ struct Pacote {
 
 async fn achar_pacote(registro: &str, alvo: &str, versao: &str) -> Result<Pacote, Falha> {
     let url = format!("{registro}/@opencode%2fcli-{alvo}/{versao}");
-    let resposta = cliente(Duration::from_secs(30))?.get(&url).send().await
+    let resposta = cliente(Duration::from_secs(30), registro)?.get(&url).send().await
         .map_err(|e| falha("network", "network", e))?;
     if resposta.status().as_u16() == 404 {
         return Err(falha("version", "versionMissing", format!("{versao} para {alvo}: HTTP 404")));
@@ -97,9 +99,9 @@ async fn achar_pacote(registro: &str, alvo: &str, versao: &str) -> Result<Pacote
     }
 }
 
-async fn baixar(pacote: &Pacote, destino: &Path, avisar: &(dyn Fn(&str, i64) + Send + Sync)) -> Result<(), Falha> {
+async fn baixar(registro: &str, pacote: &Pacote, destino: &Path, avisar: &(dyn Fn(&str, i64) + Send + Sync)) -> Result<(), Falha> {
     let recusa = |e: String| falha("network", "download", e);
-    let mut resposta = cliente(Duration::from_secs(600))?.get(&pacote.tarball).send().await
+    let mut resposta = cliente(Duration::from_secs(600), registro)?.get(&pacote.tarball).send().await
         .map_err(|e| recusa(e.to_string()))?;
     if !resposta.status().is_success() {
         return Err(recusa(format!("HTTP {}", resposta.status())));
@@ -157,7 +159,8 @@ fn colocar(novo: &Path, final_: &Path) -> Result<(), Falha> {
     #[cfg(windows)]
     {
         let ocupado = |e: std::io::Error| falha("busy", "busy", e);
-        let antigo = final_.with_extension(format!("exe.old-{}", std::process::id()));
+        let antigo = final_.with_extension(format!("exe.old-{}", std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())));
         let tinha = final_.exists();
         if tinha { std::fs::rename(final_, &antigo).map_err(ocupado)?; }
         if let Err(erro) = std::fs::rename(novo, final_) {
@@ -187,11 +190,12 @@ async fn instalar(
     let pacote = achar_pacote(registro, alvo, versao).await?;
     let pasta = runtime.join("opencode").join(versao).join("bin");
     std::fs::create_dir_all(&pasta).map_err(falha_do_disco)?;
-    let [tgz, novo] = ["baixando", "novo"].map(|fim| pasta.join(format!(".opencode-{fim}-{}{}", std::process::id(),
-        if cfg!(windows) { ".exe" } else { "" })));
+    let id = std::process::id();
+    let tgz = pasta.join(format!(".opencode-baixando-{id}.tgz"));
+    let novo = pasta.join(format!(".opencode-novo-{id}{}", std::env::consts::EXE_SUFFIX));
     let _limpeza = Temporarios([tgz.clone(), novo.clone()]);
     avisar("download", 0);
-    baixar(&pacote, &tgz, avisar).await?;
+    baixar(registro, &pacote, &tgz, avisar).await?;
     avisar("extract", -1);
     let instalado = pasta.join(NOME);
     let (para, esperada) = (instalado.clone(), versao.to_string());

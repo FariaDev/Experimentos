@@ -8,11 +8,11 @@ import test from 'node:test';
 
 const css = readFileSync(new URL('../casca-real/src/readers.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** As regras de `@container leitor (max-width)` que valem nesta folha. @param {number} folha */
+/** As regras de `data-upto` (`width-steps.mjs`) que valem nesta folha. @param {number} folha */
 function regras(folha) {
   let saida = '';
-  for (const [, max, corpo] of css.matchAll(/@container leitor \(max-width:(\d+)px\)\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)) {
-    if (folha <= Number(max)) saida += corpo;
+  for (const [, antes, max, resto] of css.matchAll(/([^{}]*?):where\(\[data-upto~="(\d+)"\]\) ?([^{}]*\{[^{}]*\})/g)) {
+    if (folha <= Number(max)) saida += `${antes}${resto}`;
   }
   return saida;
 }

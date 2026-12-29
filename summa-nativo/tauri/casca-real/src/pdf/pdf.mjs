@@ -1,7 +1,7 @@
 // @ts-check
 import {bindPointerDrag} from '../pointer-drag.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from './pdfjs-loader.mjs';
-import {currentPageAt,pageLanding,pdfKeyScroll,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
+import {currentPageAt,pageLanding,pagesInBand,pdfKeyScroll,restoredScrollTop,scrollToRemember,zoomedScrollTop} from './pdf-scroll.mjs';
 import {createPdfMeasurer,fillPdfLayout,firstPaintPages,measuredViewport,pageBoxes,reestimate} from './pdf-layout.mjs';
 import {icon} from '../../icons.mjs';
 import {$,S,toast,save,updateContextSummary,updateWindowTitle,layoutSnapshot,loadCourse,deskLogError} from '../state.mjs';
@@ -29,13 +29,14 @@ import {causeText} from '../error-detail.mjs';
 import {translatedPanelLabel} from '../settings/layout-settings.mjs';
 import {paintPdfDropHint} from './pdf-reader-labels.mjs';
 import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findTermFor,highlightLayer,indexedPageText,makeTextLayer,markActiveHit,pageHitsList} from './pdf-find.mjs';
-import {pageCanvas,exportPageCanvas} from './page-canvas.mjs';
+import {pageCanvas,exportPageCanvas,screenContext} from './page-canvas.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
 import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
 import {backPageSeen,backPanelLoads,dismissBack} from './back-point.mjs';
 import {fillFilesMenu,readerFocused,readerLoads} from '../tabs.mjs';
 import {tempoMark} from '../startup-marks.mjs';
+import {watchWidthSteps} from '../width-steps.mjs';
 // A moldura do leitor é do aplicador (`pdf-page-view.mjs`, #720/ADR 0003) e o
 // chrome (classes do painel, placeholder, rótulos de página/zoom) do
 // `core/pdfview.bend`; do `core/pdfpageview.bend` ficam as regras de domínio
@@ -152,6 +153,7 @@ export class PdfPanel {
   /** @type {string} */ this.configuredLabel=configuredLabel;
   /** @type {Map<number, any>} */ this.renderTasks=new Map();
   /** Páginas do pdf.js que este leitor desenhou e ainda não soltou. @type {Map<number, any>} */ this.drawnPages=new Map();
+  /** Índices das páginas com desenho ou desenhando: o descarte olha só estas. @type {Set<number>} */ this.inked=new Set();
   /** @type {number} */ this.version=0;
   /** @type {number} */ this._renderSeq=0;
   this._findRevision=0;
@@ -208,6 +210,7 @@ export class PdfPanel {
    if(top===null)return;
    event.preventDefault();view.scrollTop=top;
   });
+  watchWidthSteps(this.el,[520,380,320,300,240,200]);
   $('#pdf-grid').append(this.el);this.q=s=>this.el.querySelector(s);
   this.q('.pdf-find input').addEventListener('input',()=>this.clearFind());
   // Shift+Enter recua uma ocorrência; o submit não diz a tecla (TASK-179).
@@ -656,7 +659,10 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.populate();this.paintViewport();updateContextSummary();updateWindowTitle();
  }
  cancelRenders(){for(const task of this.renderTasks.values())try{task.cancel();}catch{}this.renderTasks.clear();}
- updatePageUI(force=false){
+ /* Rolando, a cada página só muda o que está em cima da folha; o resto (contexto do
+    tutor, título da janela, numeração impressa) espera a rolagem parar. */
+ updatePageUI(force=false,scrolling=false){
+  clearTimeout(this._pageTimer);
   if(!this.doc)return;
   const page=toNat(this.page),total=toNat(this.doc.numPages);
   const pageInput=this.q('.page-number');
@@ -669,6 +675,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   pager.textContent=uiT('pdf.view.pager',{page:String(page),total:String(total)});
   this.q('.prev').disabled=this.page<=1;this.q('.next').disabled=this.page>=this.doc.numPages;
   this.paintMark();
+  if(scrolling){this._pageTimer=setTimeout(()=>this.updatePageUI(),160);return;}
   renderInto(this.q('.zoom-label'),pdfView.zoomLabel(roundNat(this.zoom*100)));
   this.paintPrinted();
   this.updateFindCount();updateContextSummary();updateWindowTitle();backPageSeen(this);
@@ -701,7 +708,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   for(const mark of this.el.querySelectorAll('.pdf-hl'))mark.replaceWith(mark.textContent??'');
   this.updateFindCount();
  }
- updateCurrentPage(){if(this.loading||this._gotoPending!=null||!this.pageEls.length||!this.el.isConnected)return;const box=this.q('.pdf-viewport');const page=currentPageAt(this.pageEls,this.page,box,this._pageHead);if(page!==this.page){this.page=page;this.updatePageUI();}}
+ updateCurrentPage(){if(this.loading||this._gotoPending!=null||!this.pageEls.length||!this.el.isConnected)return;const box=this.q('.pdf-viewport');const page=currentPageAt(this.pageEls,this.page,box,this._pageHead);if(page!==this.page){this.page=page;this.updatePageUI(false,true);}}
  // Primeira pintura progressiva (#835): mede só o lote em volta da página
  // atual e monta todas as caixas (reais no lote, estimadas no resto); o
  // resto é medido em segundo plano (`pdf-layout.mjs`). A rotação efetiva é
@@ -714,7 +721,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   try{const first=firstPaintPages(this.page,doc.numPages);for(const n of first){await layout.measure(n);if(seq!==this._renderSeq||doc!==this.doc)return;}
    const estimate=layout.viewportOf(first[0]);if(!estimate)return;
    beforeRelayout(this);const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
-   /* Mesmo documento e mesma volta: a folha à vista espera a nova no lugar dela. */const held=frame&&prevLayout?.doc===doc&&this._heldRotation===this.rotation?holdVisiblePages(box,this.pageEls):new Map();this._heldRotation=this.rotation;if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];showHeldPages(this.pageEls,held);for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
+   /* Mesmo documento e mesma volta: a folha à vista espera a nova no lugar dela. */const held=frame&&prevLayout?.doc===doc&&this._heldRotation===this.rotation?holdVisiblePages(box,this.pageEls):new Map();this._heldRotation=this.rotation;if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];showHeldPages(this.pageEls,held);this.inked=new Set(held.keys());for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
    this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;refold(this);box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
    this.updatePageUI();tempoMark('summa:pdf-layout');this._shown=true;this.renderVisible();requestAnimationFrame(()=>{this._layingOut=false;this.updateCurrentPage();});
    fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});
@@ -746,9 +753,9 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   const keepTop=box.scrollTop-box.clientHeight*PDF_KEEP_UP,keepBottom=box.scrollTop+box.clientHeight*PDF_KEEP_DOWN;
   const center=box.scrollTop+box.clientHeight/2;
   const retained=[];
-  for(let i=0;i<this.pageEls.length;i++){
-   const el=this.pageEls[i],canvas=el.querySelector(':scope > canvas');
-   if(!canvas&&!el.dataset.rendering)continue;
+  for(const i of this.inked){
+   const el=this.pageEls[i],canvas=el?.querySelector(':scope > canvas');
+   if(!el||!canvas&&!el.dataset.rendering){this.inked.delete(i);continue;}
    const mid=el.offsetTop+el.offsetHeight/2;
    const pixels=(canvas?canvas.width*canvas.height:0)+[...(el._pendingCanvases||[])].reduce((sum,c)=>sum+c.width*c.height,0);
    retained.push({n:i+1,el,pixels,inBand:el.offsetTop+el.offsetHeight>=bandTop&&el.offsetTop<=bandBottom,inKeep:mid>=keepTop&&mid<=keepBottom,distance:Math.abs(mid-center)});
@@ -768,7 +775,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   }
   this.dropDrawnPages(keptPages);
  }
- renderVisible(){if(!this.doc||!this.pageEls.length)return;cancelAnimationFrame(this._visibleFrame);this._visibleFrame=requestAnimationFrame(()=>{if(!this.el.isConnected)return;const box=this.q('.pdf-viewport'),top=box.scrollTop-box.clientHeight*PDF_RENDER_UP,bottom=box.scrollTop+box.clientHeight*PDF_RENDER_DOWN;for(let i=0;i<this.pageEls.length;i++){const el=this.pageEls[i];if(el.offsetTop+el.offsetHeight>=top&&el.offsetTop<=bottom)this.renderPage(i+1,el);}this.evictPages(box,top,bottom);});}
+ renderVisible(){if(!this.doc||!this.pageEls.length)return;cancelAnimationFrame(this._visibleFrame);this._visibleFrame=requestAnimationFrame(()=>{if(!this.el.isConnected)return;const box=this.q('.pdf-viewport'),top=box.scrollTop-box.clientHeight*PDF_RENDER_UP,bottom=box.scrollTop+box.clientHeight*PDF_RENDER_DOWN;const [from,to]=pagesInBand(this.pageEls,top,bottom);for(let i=from;i<=to;i++)this.renderPage(i+1,this.pageEls[i]);this.evictPages(box,top,bottom);});}
  async renderPage(n,el){
   if(!this.el.isConnected||!el.isConnected)return;
   const key=`${this.version}:${this.zoom}:${this.rotation}:${window.devicePixelRatio||1}`;
@@ -779,7 +786,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   const gen=(el._renderGen||0)+1;el._renderGen=gen;
   const doc=this.doc,version=this.version;
   const stale=()=>doc!==this.doc||version!==this.version||el._renderGen!==gen||el.dataset.rendering!==key||!el.isConnected;
-  el.dataset.rendering=key;
+  el.dataset.rendering=key;this.inked.add(n-1);
   let canvas=null,task=null,installed=false;
   try{
    if(!el._viewport){await measuredViewport(this,n);if(stale())return;}
@@ -788,7 +795,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    this.drawnPages.set(n,page);
    const viewport=el._viewport,drawn=pageCanvas(viewport,window.devicePixelRatio||1);canvas=drawn.canvas;// escala da tela (#252)
    (el._pendingCanvases??=new Set()).add(canvas);
-   task=page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport,transform:drawn.transform,intent:'display'});
+   task=page.render({canvasContext:screenContext(canvas),viewport,transform:drawn.transform,intent:'display'});
    this.renderTasks.set(n,task);await task.promise;if(this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(stale())return;
    const textView=await makeTextLayer(page,viewport);
@@ -811,7 +818,8 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  }
 }
 export function pdfSplitValue(){const raw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pdf-left'));return Number.isFinite(raw)?Math.round(raw*1000)/100000:0.5;}
-export function setPdfSplitPct(value){document.documentElement.style.setProperty('--pdf-left',`${Math.round(Math.max(.2,Math.min(.8,value))*1000)/10}%`);sayPdfSplit(S.pdfDivider);}
+const pdfSplitClamp=value=>Math.round(Math.max(.2,Math.min(.8,value))*1000)/1000;
+export function setPdfSplitPct(value){document.documentElement.style.setProperty('--pdf-left',`${Math.round(pdfSplitClamp(value)*1000)/10}%`);sayPdfSplit(S.pdfDivider);}
 /* O separador com foco diz ao leitor de tela quanto da largura é da primeira folha. */
 function sayPdfSplit(div){div?.setAttribute('aria-valuenow',String(Math.round(pdfSplitValue()*100)));}
 export function makePdfDivider(){
@@ -819,7 +827,8 @@ export function makePdfDivider(){
  const first=$('#pdf-grid').firstElementChild;
  if(first)first.after(div);else $('#pdf-grid').append(div);
  sayPdfSplit(div);
- bindPointerDrag(div,e=>{const grid=$('#pdf-grid').getBoundingClientRect();setPdfSplitPct((e.clientX-grid.left)/grid.width);},save);
+ let split=0;/* a medida só vai para o `html` ao soltar (readers.css, `--pdf-drag`) */
+ bindPointerDrag(div,e=>{const grid=$('#pdf-grid').getBoundingClientRect();split=pdfSplitClamp((e.clientX-grid.left)/grid.width);div.previousElementSibling?.style.setProperty('--pdf-drag',`${split*100}%`);div.setAttribute('aria-valuenow',String(Math.round(split*100)));},()=>{if(split)setPdfSplitPct(split);split=0;div.previousElementSibling?.style.removeProperty('--pdf-drag');save();});
  div.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();setPdfSplitPct(pdfSplitValue()+(e.key==='ArrowLeft'?-.02:.02));save();});
  return div;
 }

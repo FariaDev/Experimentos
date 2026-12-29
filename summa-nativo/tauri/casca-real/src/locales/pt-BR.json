@@ -1,5 +1,6 @@
 {
   "copy.failed": "Não consegui copiar. Selecione o texto e use Ctrl+C.",
+  "copy.failedImage": "Não consegui copiar a imagem. Tente de novo.",
   "exam.round.offer": "Rodada sem dicas",
   "exam.round.noHints": "Sem dicas até você entregar",
   "exam.round.delivered": "Rodada entregue",
