@@ -385,7 +385,7 @@ function tabNode(id, active, shown) {
   button.setAttribute('aria-controls', 'stage');
   button.tabIndex = active ? 0 : -1;
   button.title = face.name;
-  if (face.icon) button.innerHTML = icon(face.icon);
+  button.innerHTML = icon(face.icon || 'file');
   const label = document.createElement('span');
   const [head, tail] = splitTabName(face.name);
   if (tail) {

@@ -2,6 +2,7 @@
 import * as worklog from '../worklog/worklog.mjs';
 import * as timeline from '../timeline.mjs';
 import {$,activity,activityLive} from '../state.mjs';
+import {QUIET_MS,turnWait} from './turn-wait.mjs';
 import {t as uiT} from '../ui-text.mjs';
 import {createWorkLogView} from '../worklog/worklog-view.mjs';
 import {activitySlots,assistantAnchors,turnState} from './chat-turn-state.mjs';
@@ -90,7 +91,7 @@ function appendAssistantDelta(delta,key){
  block.text+=String(delta||'');turnState.assistantText=block.text;
  /* Só texto de verdade conta como resposta: um `"\n"` seguido de 403
     escondia o motivo (o `settleAssistantBlock` usa `.trim()`). */
- if(String(delta||'').trim())turnState.turnHadAnswer=true;
+ if(String(delta||'').trim()){turnState.turnHadAnswer=true;turnState.lastDeltaAt=Date.now();turnWait(false);}
  updateMessage(block.el,turnState.assistantText,[],true);
  return block;
 }
@@ -172,7 +173,7 @@ function openTurnLog(){
  if(turnState.turnLog)return;
  turnState.lastSettledTurn=null;
  turnState.turnLog=worklog.createLog(Date.now());
- turnState.turnHadAnswer=false;turnState.turnFreeLimit=false;
+ turnState.turnHadAnswer=false;turnState.turnFreeLimit=false;turnState.lastDeltaAt=0;
  turnState.turnTrack=timeline.beginTrack(timeline.createTrack());
  turnState.turnClosed=false;
  turnState.turnActivityCalls=new Set();
@@ -325,12 +326,14 @@ function paintLive(){
  if(!turnState.turnLog)return;
  /* Um aviso de limite visível manda na faixa: o relógio do turno não apaga o
     motivo da pausa a cada segundo (a limpeza é do `agent_settled`/RESUMED). */
- if(turnState.limitShown)return;
+ if(turnState.limitShown){turnWait(false);return;}
  /* Com o diário vivo na conversa, a faixa de baixo repetia o mesmo rótulo e o
     relógio (2026-10-21, captura do autor: "pensando" duas vezes). Ela só fala
     quando não há diário à vista. */
- if(liveWorkShown()){activity('');return;}
+ if(liveWorkShown()||Date.now()-turnState.lastDeltaAt<QUIET_MS){activity('');turnWait(false);return;}
  const step=worklog.runningStep(turnState.turnLog);
+ /* Sem passo em curso, a espera fica no fim da conversa, onde o diário vai nascer. */
+ if(!step||step.kind===worklog.STEP.THINKING){if(turnWait(true,{since:turnState.turnLog.startedAt}))return;}else turnWait(false);
  const text=step?worklog.liveLabel(step):uiT('tutor.thinking');
  activityLive(`${text} · ${worklog.formatDuration(Date.now()-turnState.turnLog.startedAt)}`);
 }

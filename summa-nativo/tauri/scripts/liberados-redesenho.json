@@ -317,7 +317,7 @@
   "Treinar para a prova": [
    "generated/treino.core.js",
    "treino.mjs"
-   ],
+  ],
   "Resumo dos erros antes da prova": [
    "erros-resumo.mjs"
   ],
@@ -415,11 +415,17 @@
   "Peça da matéria em aba própria": [
    "activity-card-dom.mjs",
    "study/free-study-loader.mjs"
-   ],
+  ],
   "Desempenho no WebKitGTK": [
    "pdf/page-canvas.mjs",
    "pointer-drag.mjs",
    "width-steps.mjs"
+  ],
+  "Críticas de quem testou": [
+   "chat/chat-turn-state.mjs",
+   "chat/chat-turn.mjs",
+   "chat/turn-wait.mjs",
+   "toast-queue.mjs"
   ]
  }
 }

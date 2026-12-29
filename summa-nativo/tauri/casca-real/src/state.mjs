@@ -23,7 +23,7 @@ import {captureViewLayout} from './layout-presets.mjs';
 import {t,text as translate,currentLanguage} from './ui-text.mjs';
 import {updateContextDock,contextDockOpen} from './context-dock.mjs';
 import {message} from './i18n.mjs';
-import {applyAttrsOn} from './live-view.mjs';
+import {applyAttrsOn} from './live-view.mjs';import {turnWait} from './chat/turn-wait.mjs';
 import {updateMeter,renderAutoCompact,refreshMeter,installContextMeter} from './context-meter.mjs';
 export {refreshMeter};
 import {toast,connectionState,activity,activityLive} from './toast-queue.mjs';
@@ -337,7 +337,7 @@ function paintWritingProgramLabels(){
  label('cfg-desk-xournal-label','settings.features.xournal','settings.features.xournalGeneric');
  label('cfg-desk-conferir-label','settings.features.conferir','settings.features.conferirGeneric');
 }
-export function setBusy(value){S.busy=value;if(value){if(!S.busySince)S.busySince=Date.now();}else{S.busySince=0;S.busyStall=0;}setTabsDisabled(value||!!S.connecting||S.switching);const locked=value||!!S.connecting||S.switching;const title=$('#session-title');if(title)title.disabled=locked;setModelPickerDisabled(value||S.uncertain||!S.connected||capabilities().modelSelection!==true);setEffortStripDisabled(value||S.uncertain||!S.connected||capabilities().effort!==true);applyAttrsOn('#send',boxCore.sendButton(value));applyAttrsOn('#stop',boxCore.stopButton(value));$('#attach').disabled=value;$('#send').disabled=value;updateCheckButton();if(value)activity(message('tutor.thinking'));else if(S.connected)activity('');paintComposerSend();window.dispatchEvent(new CustomEvent('desk-busy',{detail:{busy:!!value}}));}
+export function setBusy(value){S.busy=value;if(value){if(!S.busySince)S.busySince=Date.now();}else{S.busySince=0;S.busyStall=0;}setTabsDisabled(value||!!S.connecting||S.switching);const locked=value||!!S.connecting||S.switching;const title=$('#session-title');if(title)title.disabled=locked;setModelPickerDisabled(value||S.uncertain||!S.connected||capabilities().modelSelection!==true);setEffortStripDisabled(value||S.uncertain||!S.connected||capabilities().effort!==true);applyAttrsOn('#send',boxCore.sendButton(value));applyAttrsOn('#stop',boxCore.stopButton(value));$('#attach').disabled=value;$('#send').disabled=value;updateCheckButton();if(value)activity(message('tutor.thinking'));else if(S.connected)activity('');turnWait(!!value,{since:S.busySince||undefined});paintComposerSend();window.dispatchEvent(new CustomEvent('desk-busy',{detail:{busy:!!value}}));}
 /* A trava das abas de matéria é árvore do núcleo (`core/tabsview.bend`,
    `courseTabsAt`: a matéria atual fica livre, as outras travam com a dica —
    #42); aqui só se registra o fato e o `main.mjs` re-renderiza as abas. O

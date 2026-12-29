@@ -4732,6 +4732,7 @@ function delegarB7(obter, nomes) {
 
 const NOMES_LIVROS_B7 = [
   'livrosListar', 'livrosImportar', 'livrosImportarArxiv', 'livrosConfirmar', 'livrosAbrir',
+  'livrosRenomear', 'livrosRemover', 'livrosDevolver',
   'livrosSalvarLeitura', 'livrosCorrigirBlocos', 'livrosMarcas', 'livrosMarcar', 'livrosExercicio',
   'livrosQuizAbrir', 'livrosQuizConcluir', 'livrosQuizDispensar', 'livrosProvaAbrir', 'livrosProvaConcluir',
   'livrosTutorAbrir', 'livrosTutorEnviar', 'livrosTutorParar', 'livrosTutorSelecao',

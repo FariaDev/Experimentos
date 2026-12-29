@@ -1,6 +1,8 @@
 /* A tira de abas e a folha (redesenho, fatia 4): `#tabs` em cima, `#stage`
-   embaixo. A aba aberta tem o fundo da folha e a faixa na cor da matéria; ela e
-   a folha se leem como uma peça só. Lado a lado, a faixa é só da folha em foco. */
+   embaixo. A aba aberta tem o fundo da folha e encosta nela com os pés curvos; as
+   duas se leem como uma peça só. O peso do nome não muda ao abrir, para a aba não
+   mudar de largura. A cor da matéria fica no ícone; lado a lado, só no da folha
+   em foco. */
 #references{display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:0 0 10px 10px;background:var(--bg);contain:inline-size style}
 #tabs{position:relative;flex:none;height:46px;display:flex;align-items:flex-end;gap:2px;padding:8px 6px 0 14px;background:var(--bg)}
 #tabs-list{display:flex;align-items:flex-end;gap:2px;min-width:0}
@@ -11,9 +13,9 @@
 .tab[hidden]{display:none}
 .tab:hover{color:var(--fg);background:var(--hover)}
 .tab:is(.on,.shown){background:var(--surface);color:var(--fg);border-color:var(--sheet-edge)}
-.tab.on::before{content:"";position:absolute;inset:0 -1px auto;height:3px;background:var(--subject)}
+.tab.on .tab-open>.icon{color:var(--subject)}
+.tab-open>.icon{transition:color var(--t-fast) var(--ease-out)}
 .tab-open{height:100%;flex:0 1 auto;min-width:0;gap:8px;max-width:240px;padding:0 14px;border:0;border-radius:inherit;background:none;box-shadow:none;color:inherit;font-size:var(--fs-lg);font-weight:400}
-.tab:is(.on,.shown) .tab-open{font-weight:600}
 .tab-open:hover,.tab-open:active{background:none}
 .tab-open:focus-visible{outline-offset:-3px}
 .tab-open .icon{flex:none;width:16px;height:16px}

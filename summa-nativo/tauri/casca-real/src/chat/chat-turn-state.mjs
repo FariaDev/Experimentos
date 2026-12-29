@@ -51,6 +51,8 @@ const turnState={
     (`turnFreeLimit`, que já tem aviso próprio). Nascem no `openTurnLog` e o
     `settleTurn` os lê antes de recolher. */
  turnHadAnswer:false,turnFreeLimit:false,
+ /* Quando chegou o último pedaço de texto: enquanto ele corre, a espera não aparece. */
+ lastDeltaAt:0,
 };
 /* Posição lógica das ferramentas JÁ declaradas nesta mensagem (id → {index,el}):
    um texto que só chega no `message_end` e pertence a um índice ANTERIOR nasce

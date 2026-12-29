@@ -18,9 +18,9 @@
 /* O fio de cima é a alça da altura: 8px de pegada invisível e um traço de
    32×2 que só aparece no hover e no foco. O duplo clique volta às três linhas. */
 #composer-grip{position:absolute;left:0;right:0;top:0;z-index:1;height:var(--space-3);cursor:row-resize}
-#composer-grip::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--space-7) + var(--space-3));height:var(--space-0);border-radius:var(--r-xs);background:var(--border-strong);opacity:0;transform:translate(-50%,-50%)}
+#composer-grip::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--space-7) + var(--space-3));height:var(--space-0);border-radius:var(--r-xs);background:var(--border-strong);opacity:0;transform:translate(-50%,-50%);transition:opacity var(--t-fast) var(--ease-out)}
 #composer-grip:hover::after,#composer-grip:focus-visible::after{opacity:1}
-#composer-grip:hover,#composer-grip:focus-visible{border-top:var(--space-0) solid var(--ring)}
+#composer-grip:focus-visible::after{background:var(--ring)}
 #composer-grip:focus-visible{outline:none}
 /* O chat lateral segue a mesma regra: dois composers, uma só forma. */
 #composer{border-top:1px solid var(--border);transition:border-color var(--t-fast) var(--ease-out)}

@@ -256,12 +256,36 @@ function criarMetodosLivros(deps) {
 
   /* ---- estante / abertura / leitura / correção ---- */
 
+  /* Tirar da estante é uma marca no índice: o PDF, as marcas, os exercícios e a
+     conversa continuam no disco. Desfazer, ou adicionar o mesmo PDF (o id é o
+     hash dele), traz o livro de volta como estava. */
+  /** @param {string} id @param {boolean} removido */
+  const livroForaDaEstante = (id, removido) => enfileirarNoLivro(id, async () => {
+    const {removido: antes, ...indice} = await lerIndiceBruto(id);
+    if (Boolean(antes) === removido) return;
+    await gravarJsonLivro(id, 'indice.json', removido ? {...indice, removido: true} : indice);
+  });
+  /** @param {string} id */
+  const livrosRemover = async (id) => { await livroForaDaEstante(id, true); return {ok: true}; };
+  /** @param {string} id */
+  const livrosDevolver = async (id) => { await livroForaDaEstante(id, false); return {ok: true}; };
+
+  /** @param {string} id @param {string} titulo */
+  const livrosRenomear = (id, titulo) => enfileirarNoLivro(id, async () => {
+    const novo = String(titulo ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const indice = await lerIndiceBruto(id);
+    if (!novo) return {titulo: indice.titulo};
+    await gravarJsonLivro(id, 'indice.json', {...indice, titulo: novo});
+    return {titulo: novo};
+  });
+
   async function livrosListar() {
     const ids = await invoke('casca_livros_listar');
     const livros = [];
     for (const id of ids) {
       try {
-        livros.push(await enfileirarNoLivro(id, () => resumoLivro(id)));
+        const livro = await enfileirarNoLivro(id, async () => ((await lerIndiceBruto(id)).removido ? null : resumoLivro(id)));
+        if (livro) livros.push(livro);
       } catch {
         /* livro sem índice legível sai da estante, como na 1.5.3 */
       }
@@ -992,6 +1016,7 @@ function criarMetodosLivros(deps) {
       if (!obtido) return {estado: 'cancelado'};
       const {bytes, titulo} = obtido;
       const id = await sha256Hex(bytes);
+      if (await lerIndiceBruto(id).then((indice) => indice.removido, () => false)) await livroForaDaEstante(id, false);
       if (await existeLivroCompleto(id)) return {estado: 'concluido', livro: await resumoLivro(id)};
       const restaurado = await lerIndiceBruto(id).catch(() => null);
       if (typeof deps.indexar !== 'function') throw new Error('livros: indexador indisponível nesta casca');
@@ -1055,6 +1080,9 @@ function criarMetodosLivros(deps) {
     livrosImportar,
     livrosImportarArxiv,
     livrosConfirmar,
+    livrosRenomear,
+    livrosRemover,
+    livrosDevolver,
     livrosAbrir,
     livrosSalvarLeitura,
     livrosCorrigirBlocos,
@@ -1078,6 +1106,9 @@ function criarMetodosLivros(deps) {
     registrarReal('livrosImportar', 'B.7');
     registrarReal('livrosImportarArxiv', 'B.7');
     registrarReal('livrosConfirmar', 'B.7');
+    registrarReal('livrosRenomear', 'B.7');
+    registrarReal('livrosRemover', 'B.7');
+    registrarReal('livrosDevolver', 'B.7');
     registrarReal('livrosAbrir', 'B.7');
     registrarReal('livrosSalvarLeitura', 'B.7');
     registrarReal('livrosCorrigirBlocos', 'B.7');

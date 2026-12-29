@@ -11,6 +11,23 @@
 .livros-linha{display:flex;align-items:center;gap:20px;padding:10px 14px;border-radius:var(--r-lg)}
 .livros-montagem{display:flex;align-items:center;gap:20px;padding:10px 0}
 
+/* ⋯ de cada livro: por cima da linha, que é um botão só. */
+.livros-item{position:relative}
+.livros-item>.livros-linha{padding-inline-end:46px}
+.livros-mais{position:absolute;top:50%;right:-6px;width:32px;height:32px;margin-top:-16px;color:var(--muted)}
+.livros-destaque~.livros-mais{top:14px;margin-top:0}
+
+/* Renomear ou remover, no lugar da linha. */
+.livros-edicao{display:flex;align-items:center;gap:20px;margin:0 0 6px;padding:10px 0}
+.livros-edicao .livros-capa{align-self:flex-start}
+.livros-edicao .livros-item-corpo{gap:var(--space-2)}
+.livros-edicao .danger{color:var(--danger-text)}
+.livros-edicao p{margin:0 0 var(--space-1);color:var(--muted)}
+.livros-edicao input{width:100%;height:36px;box-sizing:border-box;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg);color:var(--fg);font-size:inherit}
+.livros-edicao input:focus{outline:0;border-color:var(--ring)}
+.livros-retirado{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:0 0 14px;color:var(--muted)}
+.livros-retirado span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* A capa preenche a moldura (pedido do Lucas, 2026-12-04): o que sobra de uma
    página mais comprida sai embaixo, nunca em faixas dos lados. */
 .livros-capa{flex:none;width:46px;height:62px;object-fit:cover;object-position:top center;border-radius:var(--r-mark);background:var(--raised);box-shadow:0 0 0 1px var(--border)}

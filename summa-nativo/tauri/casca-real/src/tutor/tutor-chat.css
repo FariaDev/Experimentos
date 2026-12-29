@@ -461,6 +461,9 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 /* Pé da coluna (#42): a linha de atividade ("Pensando… · 5min 43s"), a linha
    "Vai junto" e o texto do campo começam na mesma margem, --pad. */
 #activity{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-sm);color:var(--muted);padding:0 var(--pad);min-height:18px;white-space:nowrap;overflow:hidden}
+/* A espera já está no fim da conversa (`turn-wait.mjs`); aqui fica só para o leitor de tela. */
+#activity[data-quiet]>*{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+.turn-wait{display:flex;min-height:28px;margin:0 0 var(--space-4);font-size:var(--fs-lg)}
 #activity .activity-label{overflow:hidden;text-overflow:ellipsis}
 @keyframes pulse{50%{opacity:.35}}
 /* Busca da conversa (#122): barra logo abaixo do cabeçalho, com a medida do
