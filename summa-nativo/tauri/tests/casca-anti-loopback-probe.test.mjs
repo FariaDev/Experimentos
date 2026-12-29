@@ -33,6 +33,7 @@ import {
   executarProvaAntiLoopback,
   portaAntiLoopbackModo,
 } from '../casca-real/antiloopback-prova.mjs';
+import {adicionarIpcWindowsNoCsp} from '../scripts/shim-casca-prova.mjs';
 
 const executar = promisify(execFile);
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,7 +59,21 @@ test('anti-loopback estático: rewrite não vira loopback e CSP ficou estreita',
   assert.equal(prova.reescritaWindows, 'http://mesa-activity.act-abc12345--v1.mesa-activity.localhost/index.html');
   assert.equal(prova.frameSrc, 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html');
   const shell = readFileSync(join(RAIZ, 'casca.html'), 'utf8');
-  assert.ok(shell.includes("connect-src 'self'"), 'CSP de casca.html não foi afrouxada');
+  const cspDe = (/** @type {string} */ html) => {
+    const m = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+    assert.ok(m, 'meta CSP presente');
+    return m[1];
+  };
+  const cspRastreada = cspDe(shell);
+  assert.ok(cspRastreada.includes("connect-src 'self' ipc:;"), 'CSP de casca.html permite apenas self e ipc:');
+  assert.equal(cspRastreada.includes('http://ipc.localhost'), false, 'casca.html rastreada não abre http://ipc.localhost');
+  assert.equal(cspDe(adicionarIpcWindowsNoCsp(shell, 'darwin')).includes('http://ipc.localhost'), false, 'macOS não recebe http://ipc.localhost');
+  assert.equal(cspDe(adicionarIpcWindowsNoCsp(shell, 'linux')).includes('http://ipc.localhost'), false, 'Linux não recebe http://ipc.localhost');
+  assert.equal(
+    cspDe(adicionarIpcWindowsNoCsp(shell, 'win32')).includes("connect-src 'self' ipc: http://ipc.localhost;"),
+    true,
+    'build/dev Windows recebe http://ipc.localhost apenas para o IPC nativo do WebView2',
+  );
 });
 
 test('anti-loopback listener: controle positivo e vazamento contam separados', async () => {

@@ -6,7 +6,7 @@
   <!-- CSP frouxa só do protótipo: o applet do GeoGebra (iframe) e o wasm do
        pdf.js precisam dela; a Summa de verdade usa o CSP fechado do
        index.html dela. Não portar assim. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' blob: data:; worker-src * blob:; frame-src * blob:; img-src * data: blob:; connect-src * blob: data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' blob: data:; worker-src * blob:; frame-src * blob:; img-src * data: blob:; connect-src * blob: data: ipc:">
   <title>Summa Nativo (Tauri) — protótipo</title>
   <link rel="stylesheet" href="/src/estilo.css">
 </head>

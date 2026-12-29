@@ -130,3 +130,23 @@ export function minificarShimNoHtml(html, minificar) {
      em texto e regex, onde `\x3c` vale o mesmo. */
   return substituirInlineShimNoHtml(html, (inline) => minificar(inline).replaceAll('<!--', '\\x3c!--'));
 }
+
+const CONNECT_SRC_CASCA_POSIX = "connect-src 'self' ipc:;";
+const CONNECT_SRC_CASCA_WINDOWS = "connect-src 'self' ipc: http://ipc.localhost;";
+
+/**
+ * No Windows, o transporte nativo de fetch do Tauri 2 usa `http://ipc.localhost`;
+ * em macOS/Linux esse host seria loopback real e nunca entra no CSP.
+ * @param {string} html
+ * @param {NodeJS.Platform} [plataforma]
+ * @returns {string}
+ */
+export function adicionarIpcWindowsNoCsp(html, plataforma = process.platform) {
+  if (plataforma !== 'win32') return html;
+  if (!html.includes(CONNECT_SRC_CASCA_POSIX)) {
+    throw new ErroShimCascaProva(
+      `diretiva connect-src da casca ausente; esperado ${CONNECT_SRC_CASCA_POSIX}`,
+    );
+  }
+  return html.replace(CONNECT_SRC_CASCA_POSIX, CONNECT_SRC_CASCA_WINDOWS);
+}

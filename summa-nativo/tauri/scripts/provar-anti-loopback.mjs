@@ -479,7 +479,12 @@ export function validarEstaticoAntiLoopback() {
   const frameSrc = 'frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html';
   assert.equal(shell.includes(frameSrc), true, 'frame-src final presente no casca.html');
   assert.equal(shell.includes('http://*/index.html'), false, 'curinga amplo removido');
-  assert.equal(shell.includes("connect-src 'self'"), true, 'connect-src da casca continua estrito (sem afrouxar CSP)');
+  const cspMeta = shell.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+  assert.ok(cspMeta, 'meta Content-Security-Policy presente no casca.html');
+  const connectMatch = cspMeta[1].match(/\bconnect-src ([^;]+);/);
+  assert.ok(connectMatch, 'connect-src presente no CSP de casca.html');
+  assert.equal(connectMatch[1], "'self' ipc:", 'connect-src da casca permite apenas self e ipc: (sem loopback HTTP/WS)');
+  assert.equal(/(?:https?:|wss?:|localhost|127\.0\.0\.1)/i.test(connectMatch[1]), false, 'connect-src de casca.html não abre loopback HTTP/WS');
   assert.equal(shell.includes(CAMINHO_CONTROLE_ANTILOOPBACK), false, 'a sonda não mora no casca.html (janela de prova separada)');
   return {reescritaWindows, frameSrc};
 }

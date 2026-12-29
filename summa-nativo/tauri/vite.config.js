@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {defineConfig, minifySync} from 'vite';
 import {pluginFolhasViteIgnore} from './scripts/referencias-dist.mjs';
 import {trocarShimNoHtml} from './scripts/shim-casca-prova.mjs';
-import {minificarShimNoHtml} from './scripts/shim-casca-prova.mjs';
+import {adicionarIpcWindowsNoCsp, minificarShimNoHtml} from './scripts/shim-casca-prova.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -82,6 +82,25 @@ function cascaReleaseSemHarness() {
       const origem = normalizarCaminhoVite(importer);
       if (!origem.endsWith('casca-real/renderer.mjs')) return null;
       return path.join(TAURI_DIR, 'casca-real', 'relogio-congelado-vazio.mjs');
+    },
+  };
+}
+
+/* Libera `http://ipc.localhost` no `connect-src` de `casca.html` SOMENTE no
+   Windows (dev e build): o transporte nativo por fetch do Tauri 2 no WebView2
+   usa essa origem, enquanto em macOS/Linux ela seria loopback real e fica
+   bloqueada. */
+/** @returns {import('vite').Plugin} */
+function cspIpcWindows() {
+  return {
+    name: 'summa-nativo-csp-ipc-windows',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, ctx) {
+        const arquivo = normalizarCaminhoVite(ctx?.filename);
+        if (arquivo !== 'casca.html' && !arquivo.endsWith('/casca.html')) return html;
+        return adicionarIpcWindowsNoCsp(html, process.platform);
+      },
     },
   };
 }
@@ -199,5 +218,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), katexSomenteWoff2(), semCatalogoNodeNoNavegador(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), katexSomenteWoff2(), semCatalogoNodeNoNavegador(), pluginFolhasViteIgnore(TAURI_DIR), cspIpcWindows(), cascaReleaseSemHarness(), minificarShimCasca()],
 });
