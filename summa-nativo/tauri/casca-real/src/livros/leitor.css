@@ -1,5 +1,5 @@
 .livros-leitor{position:relative;display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;background:var(--surface);container:leitor/inline-size}
-.livros-leitor-cab{display:flex;flex:none;align-items:center;gap:var(--space-1);height:52px;padding:0 14px;font-size:var(--fs-xl)}
+.livros-leitor-cab{display:flex;flex:none;align-items:center;gap:var(--space-1);box-sizing:border-box;height:40px;padding:0 6px;border-bottom:1px solid var(--border);font-size:var(--fs-lg)}
 .livros-leitor-cab .icon-btn{width:32px;height:32px;border-radius:var(--r-inner)}
 .livros-leitor-cab .icon-btn:hover:not(:disabled){background:var(--hover)}
 .livros-leitor-cab .icon-btn[aria-expanded=true]{background:var(--selected)}
@@ -17,7 +17,7 @@
 .livros-trilha[hidden]{display:none}
 .livros-anterior{margin-inline-start:auto}
 @container leitor (max-width:560px){.livros-trilha{display:none}}
-.livros-vista{flex:1;min-height:0;overflow:auto;padding:8px 32px 90px;background:var(--surface);scrollbar-width:thin;container-type:size}
+.livros-vista{flex:1;min-height:0;overflow:auto;padding:22px 32px 90px;background:var(--surface);scrollbar-width:thin;container-type:size}
 .livros-vista:focus{outline:0}
 .livros-vista:focus-visible{outline:1px solid var(--ring);outline-offset:-1px}
 /* #327: 620px é o piso; numa tela alta a página cresce até caber inteira na
@@ -166,7 +166,7 @@
 #sidebar.livros-conversa>#chat{display:none}
 .livros-tutor{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;background:var(--side)}
 .livros-tutor[hidden]{display:none}
-.livros-tutor-head{display:flex;flex:none;align-items:center;gap:var(--space-2);height:46px;padding:0 10px 0 var(--space-5)}
+.livros-tutor-head{display:flex;flex:none;align-items:center;gap:var(--space-2);height:40px;padding:0 10px 0 var(--space-5)}
 .livros-tutor-head h2{flex:1;min-width:0;margin:0;overflow:hidden;font-size:var(--fs-lg);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .livros-tutor-head .icon-btn{width:var(--ctl);height:var(--ctl);border:0;border-radius:var(--r-sm);background:none;color:var(--muted)}
 .livros-tutor-head .icon-btn:hover{background:var(--hover);color:var(--fg)}
@@ -211,14 +211,14 @@ body.chat-collapsed #sidebar .livros-tutor{display:block;background:none}
 body.chat-collapsed #sidebar .livros-tutor[hidden]{display:none}
 body.chat-collapsed #sidebar .livros-tutor>:not(.livros-tutor-form),body.chat-collapsed #sidebar .livros-tutor-pe{display:none}
 body.chat-collapsed #sidebar .livros-tutor-form{padding:0}
-/* A fileira se abre na linha do campo: Mostrar o tutor vem antes dele. */
 body.chat-collapsed #sidebar .livros-tutor-caixa{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
 body.chat-collapsed #sidebar .livros-tutor-chips{flex:0 0 auto;margin-inline-end:50%}
 body.chat-collapsed #sidebar .livros-tutor-caixa textarea{flex:1;order:2;width:auto;min-width:0;max-height:120px;padding:0 var(--space-2)}
 body.chat-collapsed #sidebar .livros-tutor-rodape{display:contents}
 body.chat-collapsed #sidebar .livros-tutor-rodape>*{order:3}
 body.chat-collapsed .livros-vista{padding-bottom:130px}
-body.chat-collapsed #sidebar .livros-tutor-rodape .livros-tutor-mostrar{display:grid;order:1}
+/* Recolher e mostrar é o botão do alto, o mesmo da sessão; o daqui é só da tela cheia. */
+body:not(.livro-cheio) .livros-tutor-recolher{display:none}
 .livros-resolver{position:absolute;z-index:1;display:inline-flex;align-items:center;justify-content:center;translate:0 -50%;height:28px;padding:0 12px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:0 0 0 1px var(--border);color:var(--fg);font-size:var(--fs-lg);font-weight:400}
 .livros-resolver .icon{display:none;width:16px;height:16px}
 .livros-resolver[hidden]{display:none}
@@ -285,7 +285,7 @@ body.livro-cheio .livros-leitura-layout{position:fixed;inset:0;z-index:20;visibi
 .livros-leitor-cab [hidden]{display:none}
 /* A leitura é a janela inteira: um contorno em volta dela não diz onde o foco está. */
 .livros-cheia .livros-vista:focus-visible{outline:0}
-.livros-cheia .livros-leitor-cab{padding-inline:calc(14px + var(--lights-w)) 14px}
+.livros-cheia .livros-leitor-cab{height:46px;border-bottom:0;padding-inline:calc(14px + var(--lights-w)) 14px}
 body.custom-titlebar .livros-cheia .livros-leitor-cab{padding-inline-end:calc(14px + var(--titlebar-reserve,138px))}
 .livros-modo{display:flex;align-items:center;gap:6px;flex:none;height:34px;margin-inline-start:8px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
 .livros-modo svg{width:16px;height:16px;color:var(--muted)}

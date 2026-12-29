@@ -27,13 +27,14 @@ export function axisStep(max) {
 /**
  * @param {import('./study-stats-range.mjs').SeriesDay[]} series
  * @param {ChartCourses} courses
- * @returns {HTMLElement}
+ * @returns {HTMLElement|null}
  * @example statsChart(summary.series, {order: ['calc'], name, paint})
  */
 export function statsChart(series, courses) {
   const {mode, buckets} = bucketSeries(series);
   const total = chartTotalSeconds(buckets);
-  if (!(total > 0)) return node('p', {class: 'stats-empty'}, [t('stats.chart.empty')]);
+  /* O título já diz que não houve estudo: um gráfico vazio repetiria. */
+  if (!(total > 0)) return null;
   const max = Math.max(...buckets.map((bucket) => bucket.seconds));
   const step = axisStep(max), top = step * 2;
   const args = {days: series.length, weeks: buckets.length, months: buckets.length, total: spoken(total), peak: spoken(max)};

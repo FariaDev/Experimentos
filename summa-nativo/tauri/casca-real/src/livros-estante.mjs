@@ -94,7 +94,7 @@ function mais(livro){
   {label:t('livros.renomear'),run:()=>editar(livro.id,'nome')},
   null,
   {label:t('livros.remover'),danger:true,run:()=>editar(livro.id,'remover')},
- ]),'icon-btn livros-mais');
+ ]),'icon-btn livros-do-livro');
  abrir.innerHTML=icon('more');
  abrir.dataset.maisDe=livro.id;
  abrir.setAttribute('aria-label',t('livros.maisDe',{titulo:livro.titulo}));

@@ -3,13 +3,13 @@
    de cima são os dele (`.notebook-segment`). */
 #study-plan-pop{container-type:inline-size;container-name:plan;flex:1;min-height:0;overflow-y:auto}
 #study-plan-pop[hidden],.plan-page [hidden]{display:none}
-.plan-page{box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:20px 32px 48px;font-size:var(--fs-xl);line-height:1.5;color:var(--fg)}
+.plan-page{box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:10px 32px 48px;font-size:var(--fs-xl);line-height:1.5;color:var(--fg)}
 body.chat-collapsed .plan-page{padding-bottom:130px}
 .plan-page h2{margin:0;font-family:var(--serif);font-weight:600;font-size:var(--fs-display);line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
 .plan-page h3{margin:30px 0 10px;font-size:var(--fs-xl);font-weight:600}
 .plan-page p{margin:0}
 .plan-page button{white-space:nowrap}
-.plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:34px}
+.plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-top:28px}
 .plan-head p{margin-top:4px;color:var(--muted)}
 .plan-head>:first-child{min-width:0}
 .plan-pill{flex:none;height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-xl);font-weight:400}
@@ -81,7 +81,6 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .stats-range label{display:flex;align-items:center;gap:8px;color:var(--muted)}
 .stats-range input{height:36px;padding:0 12px;border:0;border-radius:var(--r-md);background:var(--raised);color:var(--fg);font:inherit}
 .plan-page .stats-warn{margin-top:20px}
-.plan-page .stats-empty{margin-top:34px;color:var(--muted)}
 .stats-chart{position:relative;height:210px;margin:34px 0 58px 52px}
 .stats-line{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--border);line-height:0;font-size:var(--fs-sm);color:var(--muted)}
 .stats-line b{position:absolute;right:calc(100% + 10px);font-weight:400;white-space:nowrap}

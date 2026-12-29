@@ -66,10 +66,7 @@ export function sessionNameOf(session){return sessionNameParts(session).name;}
 export function paintSessionTitle(){
  const title=$('#session-title');if(!title)return;
  const current=S.sessions.find(s=>s.path===S.currentSession);
- /* Na aba Livre o campo ao lado já mostra o título da sessão; repetir o padrão
-    "Sessão livre" no cabeçalho gasta a linha com a mesma palavra duas vezes. */
- const named=sessionNameOf(current);
- const text=S.workspace?.kind==='free'&&displayFreeTitle(named)===t('free.title.placeholder')?t('session.untitled'):named;
+ const text=sessionNameOf(current);
  title.dataset.session=S.currentSession||'';
  title.dataset.engine=current?.engine||S.engine;
  const span=title.querySelector('.session-title-text');

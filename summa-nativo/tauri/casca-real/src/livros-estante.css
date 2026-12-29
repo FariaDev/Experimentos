@@ -14,8 +14,8 @@
 /* ⋯ de cada livro: por cima da linha, que é um botão só. */
 .livros-item{position:relative}
 .livros-item>.livros-linha{padding-inline-end:46px}
-.livros-mais{position:absolute;top:50%;right:-6px;width:32px;height:32px;margin-top:-16px;color:var(--muted)}
-.livros-destaque~.livros-mais{top:14px;margin-top:0}
+.livros-do-livro{position:absolute;top:50%;right:-6px;width:32px;height:32px;margin-top:-16px;color:var(--muted)}
+.livros-destaque~.livros-do-livro{top:14px;margin-top:0}
 
 /* Renomear ou remover, no lugar da linha. */
 .livros-edicao{display:flex;align-items:center;gap:20px;margin:0 0 6px;padding:10px 0}

@@ -84,6 +84,7 @@ body.nav-minimal:not(.chat-full)>header .header-nav{display:none}
 body.nav-minimal #side-edge{display:block;position:fixed;inset:60px auto 0 0;width:8px;z-index:8}
 body.nav-minimal.nav-peek #side-edge{top:54px;width:248px}
 body.nav-minimal #references{margin:10px 0 10px 10px;padding:0;border-radius:var(--r-md);background:var(--surface);outline:1px solid var(--sheet-edge)}
+body.nav-minimal.chat-collapsed #references{margin-right:10px}
 body.nav-minimal #tabs{background:none;height:52px;align-items:center;gap:4px;padding:0 10px}
 body.nav-minimal #tabs-list{align-items:center;gap:4px}
 body.nav-minimal .tab{height:34px;border-radius:var(--r-sm)}

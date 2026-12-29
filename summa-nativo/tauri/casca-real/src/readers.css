@@ -297,6 +297,7 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-panel:focus-visible::after{in
 .reader-sheet .sheet-link{
  color:var(--fg);font-size:var(--fs-sm);font-weight:400;white-space:nowrap;
 }
+.pdf-panel[data-free] .sheet-link:nth-of-type(2){display:none}
 .reader-sheet .sheet-link:focus-visible{outline-color:var(--accent-text)}
 .reader-sheet .sheet-drop{
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);

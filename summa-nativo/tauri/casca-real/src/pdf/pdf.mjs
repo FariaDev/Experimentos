@@ -261,18 +261,20 @@ export class PdfPanel {
  // estados de minimizar/busca (a `pinned` é do `state.mjs`, depois do build).
  shellFacts(){return{label:this.label,options:this.optionList(),path:this.path||'',findOpen:!!this.findOpen,rotation:this.rotation};}
  optionList(){return (S.library||[]).map(p=>({name:String(p.name??''),path:String(p.path??'')}));}
- /* Leitor sem material: numa matéria é a folha "Lista 0" (diz como pôr algo ali);
-    na aba Livre (e sem matéria) segue o vazio da própria aba. */
+ /* Leitor sem material: a folha "Lista 0" diz como pôr algo ali. Na Livre ela é a
+    mesma, menos "Abrir pasta", que é da matéria. */
  readerState(){
   if(this.loading)return{$:'PdfLoading'};
   if(this.failReason)return{$:'PdfFailed',reason:this.failReason,missing:this.failKind==='missing',name:this.fileName()};
   if(this.doc)return{$:'PdfReady'};
+  if(inFreeSpace())return{$:'PdfSheet',course:uiText(uiMessage('free.tab'))};
   return hasCourseSheet()?{$:'PdfSheet',course:String(S.activeCourseName||'')}:{$:'PdfEmpty'};
  }
  // Estado → miolo (`None` = carregando/erro não mexem no documento, como no Electron).
   paintViewport(){
    const state=this.readerState();
    /* Sem página aberta os controles não têm onde agir (#27 B3). */
+   this.el.toggleAttribute('data-free',inFreeSpace());
    this.el.toggleAttribute('data-no-material',state.$==='PdfSheet'||state.$==='PdfEmpty'||state.$==='PdfFailed');
   const frame=viewportNode(state);
   if(!frame)return;
@@ -289,7 +291,7 @@ export class PdfPanel {
  // "Pedir ao tutor": abre o pedido de PDF já com a lista de exercícios escrita
  // (o diálogo é do free-study.mjs; aqui só se avisa, sem importar o módulo).
  askTutor(){
-  window.dispatchEvent(new CustomEvent('desk-reader-sheet',{detail:{action:'tutor',seed:uiText(readerSheet.tutorSeed(String(S.activeCourseName||'')))}}));
+  window.dispatchEvent(new CustomEvent('desk-reader-sheet',{detail:{action:'tutor',seed:uiText(readerSheet.tutorSeed(inFreeSpace()?'':String(S.activeCourseName||'')))}}));
  }
   populate(){const selected=this.path;renderChildren(this.q('.pdf-select'),optionNodes(this.optionList(),this.path||''));if(selected)this.q('.pdf-select').value=selected;}
  /** O nome do arquivo aberto, com a extensão. @returns {string} */
