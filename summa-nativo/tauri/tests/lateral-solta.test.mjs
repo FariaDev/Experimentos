@@ -57,7 +57,8 @@ test('mandar ao tutor escreve no campo da principal, com citação, foco e aviso
   const {pedir, registros, registrarChamada} = ligar({tutor: (/** @type {any} */ {texto}) => ajudantes.mandarAoTutor(texto)});
   const evento = cliqueNoTutor('linha 1\n\nlinha 2');
   tratarCliqueDaLateralSolta(evento, pedir, registrarChamada);
-  await espera(900);
+  /* A gravação do rascunho tem folga própria; num computador lento ela passa de 900 ms. */
+  for (let i = 0; i < 100 && salvos.at(-1)?.draft !== campo.value; i += 1) await espera(50);
   assert.deepEqual(registros, []);
   assert.equal(evento.parado, true, 'o renderer da lateral não escreve no campo escondido dela');
   assert.equal(campo.value, 'já escrito\n\nDa conversa à parte:\n> linha 1\n>\n> linha 2\n\n');
