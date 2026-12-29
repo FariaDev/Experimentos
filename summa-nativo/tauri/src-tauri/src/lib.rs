@@ -2466,6 +2466,41 @@ fn nascer_no_tamanho_salvo<R: tauri::Runtime>(contexto: &mut tauri::Context<R>, 
     }
 }
 
+/// URL inicial da casca real (`casca.html?lang=<idioma>[&tema=<tema>]`),
+/// evitando o carregamento intermediário de `index.html` + `location.replace`.
+fn url_da_casca_inicial(idioma: &str, tema: Option<&str>) -> String {
+    let mut url = if matches!(idioma, "en" | "pt-BR") {
+        format!("casca.html?lang={idioma}")
+    } else {
+        "casca.html".to_string()
+    };
+    if let Some(tema) = tema.filter(|t| matches!(*t, "claro" | "escuro")) {
+        url.push(if url.contains('?') { '&' } else { '?' });
+        url.push_str("tema=");
+        url.push_str(tema);
+    }
+    url
+}
+
+/// Abre a janela `principal` diretamente em `casca.html` quando a casca real
+/// está ligada (sempre no release; só `SUMMA_NATIVO_CASCA=0` cai em `index.html`).
+fn configurar_url_inicial<R: tauri::Runtime>(
+    contexto: &mut tauri::Context<R>,
+    casca_real: bool,
+    idioma: &str,
+    tema: Option<&str>,
+) {
+    if !casca_real {
+        return;
+    }
+    let url = tauri::WebviewUrl::App(url_da_casca_inicial(idioma, tema).into());
+    for janela in &mut contexto.config_mut().app.windows {
+        if janela.label == "principal" {
+            janela.url = url.clone();
+        }
+    }
+}
+
 pub fn run() {
     opencode_orfaos::marcar_inicio();
     #[cfg(target_os = "linux")]
@@ -2537,6 +2572,13 @@ pub fn run() {
     aparencia::configurar_fundo_inicial(&mut contexto);
     let casca = dir_casca_sem_criar();
     nascer_no_tamanho_salvo(&mut contexto, geometria::ler_guardados_do_estado(&casca).or_else(|| geometria::ler_guardados(&casca)));
+    let do_boot = ler_config_inicial();
+    configurar_url_inicial(
+        &mut contexto,
+        do_boot.casca_real,
+        &do_boot.idioma_resolvido,
+        do_boot.tema.as_deref(),
+    );
     let construtor = construtor.on_page_load(|webview, carga| {
         if webview.label() == "principal" && carga.event() == tauri::webview::PageLoadEvent::Finished {
             aviso_abertura::janela_carregada();
@@ -2561,7 +2603,7 @@ pub fn run() {
             move |_ctx, pedido| impressao_documentos::responder_impressao(&documentos, pedido)
         })
         .manage(documentos_impressao)
-        .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
+        .manage(EstadoConfig(Mutex::new(do_boot)))
         .manage(concessoes::EstadoConcessoes::novo())
         .manage(config_corrompida::EstadoAvisoConfig::default())
         .manage(pacote::EstadoPacote::novo())
@@ -3271,6 +3313,27 @@ mod test_idioma_e_saida {
         assert_eq!(medida(Some((1100.0, 700.0))), (1100.0, 700.0));
         assert_eq!(medida(Some((300.0, 200.0))), (720.0, 650.0));
         assert_eq!(medida(None), (1600.0, 1020.0));
+    }
+
+    #[test]
+    fn janela_abre_direto_na_casca_real_com_idioma_e_tema() {
+        use super::{configurar_url_inicial, contexto_do_app, url_da_casca_inicial};
+        assert_eq!(url_da_casca_inicial("pt-BR", None), "casca.html?lang=pt-BR");
+        assert_eq!(url_da_casca_inicial("en", Some("escuro")), "casca.html?lang=en&tema=escuro");
+        assert_eq!(url_da_casca_inicial("en", Some("invalido")), "casca.html?lang=en");
+        assert_eq!(url_da_casca_inicial("", Some("claro")), "casca.html?tema=claro");
+
+        let mut contexto = contexto_do_app::<tauri::test::MockRuntime>();
+        configurar_url_inicial(&mut contexto, true, "en", Some("claro"));
+        assert_eq!(
+            contexto.config().app.windows[0].url,
+            tauri::WebviewUrl::App("casca.html?lang=en&tema=claro".into())
+        );
+
+        let mut contexto_calco = contexto_do_app::<tauri::test::MockRuntime>();
+        let padrao = contexto_calco.config().app.windows[0].url.clone();
+        configurar_url_inicial(&mut contexto_calco, false, "pt-BR", None);
+        assert_eq!(contexto_calco.config().app.windows[0].url, padrao);
     }
 
     #[test]
