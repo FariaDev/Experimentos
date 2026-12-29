@@ -91,7 +91,7 @@ function appendAssistantDelta(delta,key){
  block.text+=String(delta||'');turnState.assistantText=block.text;
  /* Só texto de verdade conta como resposta: um `"\n"` seguido de 403
     escondia o motivo (o `settleAssistantBlock` usa `.trim()`). */
- if(String(delta||'').trim()){turnState.turnHadAnswer=true;turnState.lastDeltaAt=Date.now();turnWait(false);}
+ if(String(delta||'').trim()){turnState.turnHadAnswer=true;turnState.lastDeltaAt=Date.now();if(!turnState.limitShown)activity('');turnWait(false);}
  updateMessage(block.el,turnState.assistantText,[],true);
  return block;
 }

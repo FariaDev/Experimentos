@@ -34,19 +34,20 @@ select[aria-expanded=true]{background-color:var(--selected)}
 :is([data-joined],#_#_#_)[aria-expanded=true]{z-index:13;background-color:var(--raised);color:var(--fg)}
 :is([data-joined=down],#_#_#_)[aria-expanded=true]{border-radius:var(--r-sm) var(--r-sm) 0 0;box-shadow:var(--edge-open-down)}
 :is([data-joined=up],#_#_#_)[aria-expanded=true]{border-radius:0 0 var(--r-sm) var(--r-sm);box-shadow:var(--edge-open-up)}
-/* As duas curvas do encontro, com 8px (o `FOOT` do módulo) mais a borda. */
-:is([data-joined],#_#_#_)[aria-expanded]::before,
-:is([data-joined],#_#_#_)[aria-expanded]::after{
- content:"";position:absolute;width:9px;height:9px;margin:0;border:0;border-radius:0;opacity:0;pointer-events:none;transition:opacity var(--t-fast) var(--ease-out);
+/* As duas curvas do encontro, com 8px (o `FOOT` do módulo) mais a borda. Só existem
+   com o menu aberto: apagando aos poucos, o WebKit as deixava na tela depois de fechar. */
+:is([data-joined],#_#_#_)[aria-expanded=true]::before,
+:is([data-joined],#_#_#_)[aria-expanded=true]::after{
+ content:"";position:absolute;width:9px;height:9px;margin:0;border:0;border-radius:0;pointer-events:none;
 }
-:is([data-joined],#_#_#_)[aria-expanded]::before{right:calc(100% + var(--join-b,0px));left:auto;--foot-x:0}
-:is([data-joined],#_#_#_)[aria-expanded]::after{left:calc(100% + var(--join-b,0px));right:auto;--foot-x:100%}
-:is([data-joined=down],#_#_#_)[aria-expanded]::before,
-:is([data-joined=down],#_#_#_)[aria-expanded]::after{top:auto;bottom:calc(-1px - var(--join-b,0px));background:radial-gradient(circle at var(--foot-x) 0,transparent 7.5px,var(--border) 8px 8.5px,var(--raised) 9px)}
-:is([data-joined=up],#_#_#_)[aria-expanded]::before,
-:is([data-joined=up],#_#_#_)[aria-expanded]::after{bottom:auto;top:calc(-1px - var(--join-b,0px));background:radial-gradient(circle at var(--foot-x) 100%,transparent 7.5px,var(--border) 8px 8.5px,var(--raised) 9px)}
-:is([data-joined],#_#_#_)[aria-expanded=true]:not([data-flush-left])::before,
-:is([data-joined],#_#_#_)[aria-expanded=true]:not([data-flush-right])::after{opacity:1}
+:is([data-joined],#_#_#_)[aria-expanded=true]::before{right:calc(100% + var(--join-b,0px));left:auto;--foot-x:0}
+:is([data-joined],#_#_#_)[aria-expanded=true]::after{left:calc(100% + var(--join-b,0px));right:auto;--foot-x:100%}
+:is([data-joined=down],#_#_#_)[aria-expanded=true]::before,
+:is([data-joined=down],#_#_#_)[aria-expanded=true]::after{top:auto;bottom:calc(-1px - var(--join-b,0px));background:radial-gradient(circle at var(--foot-x) 0,transparent 7.5px,var(--border) 8px 8.5px,var(--raised) 9px)}
+:is([data-joined=up],#_#_#_)[aria-expanded=true]::before,
+:is([data-joined=up],#_#_#_)[aria-expanded=true]::after{bottom:auto;top:calc(-1px - var(--join-b,0px));background:radial-gradient(circle at var(--foot-x) 100%,transparent 7.5px,var(--border) 8px 8.5px,var(--raised) 9px)}
+:is([data-joined],#_#_#_)[aria-expanded=true][data-flush-left]::before,
+:is([data-joined],#_#_#_)[aria-expanded=true][data-flush-right]::after{content:none}
 
 /* A borda do menu vira fundo, para poder abrir na largura do botão; a sombra
    não passa por cima dele. */

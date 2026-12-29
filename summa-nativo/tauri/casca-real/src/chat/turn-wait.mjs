@@ -35,7 +35,11 @@ export function turnWait(on, {since = Date.now()} = {}) {
   if (end) list.scrollTop = list.scrollHeight;
   /* A mensagem que chega depois entra acima dela. */
   if (typeof MutationObserver === 'function') {
-    last ??= new MutationObserver(() => { if (line?.parentNode === list && list.lastElementChild !== line) list.append(line); });
+    last ??= new MutationObserver(() => {
+      /* O diário vivo chegou: ele fala no lugar da espera. */
+      if (list.querySelector('.work[data-live="true"]')) { turnWait(false); return; }
+      if (line?.parentNode === list && list.lastElementChild !== line) list.append(line);
+    });
     last.disconnect();
     last.observe(list, {childList: true});
   }

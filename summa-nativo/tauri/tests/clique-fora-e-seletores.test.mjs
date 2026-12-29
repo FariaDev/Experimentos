@@ -26,7 +26,7 @@ class No extends EventTarget {
     return null;
   }
   querySelectorAll() { return this.filhos; }
-  querySelector() { return this.filhos[0] ?? null; }
+  querySelector(/** @type {string} */ seletor) { return (seletor === '.row-menu' ? this.filhos.find((no) => /** @type {any} */ (no).className === 'row-menu') : this.filhos[0]) ?? null; }
   getBoundingClientRect() { return {left: 100, right: 300, top: 100, bottom: 200, width: 200, height: 100}; }
   focus() { globalThis.document && Object.assign(globalThis.document, {activeElement: this}); }
   close() { this.open = false; this.fechou += 1; }
@@ -61,10 +61,26 @@ test('clicar fora fecha o diálogo; clicar dentro ou arrastar para fora, não', 
   assert.equal(dialogo.fechou, 1);
 });
 
+test('com um menu aberto no diálogo, o clique fora fecha só o menu; edição cancelada não prende o diálogo', (t) => {
+  const {doc, manda, clica} = montar(t);
+  initDialogOutside(/** @type {any} */ (doc));
+  const dialogo = new No({tagName: 'DIALOG', open: true}), menu = new No({className: 'row-menu'}), campo = new No({tagName: 'TEXTAREA', getClientRects: () => [1]});
+  dialogo.append(menu, campo);
+  clica(dialogo);
+  assert.equal(dialogo.fechou, 0);
+  menu.remove();
+  manda('input', campo);
+  clica(dialogo);
+  assert.equal(dialogo.fechou, 0, 'com o campo à vista, o texto segura');
+  Object.assign(campo, {getClientRects: () => []});
+  clica(dialogo);
+  assert.equal(dialogo.fechou, 1);
+});
+
 test('com texto escrito, com pedido do tutor ou com recusa ao Esc, o clique fora não fecha', (t) => {
   const {doc, manda, clica} = montar(t);
   initDialogOutside(/** @type {any} */ (doc));
-  const escrito = new No({tagName: 'DIALOG', open: true}), campo = new No({tagName: 'TEXTAREA'});
+  const escrito = new No({tagName: 'DIALOG', open: true}), campo = new No({tagName: 'TEXTAREA', getClientRects: () => [1]});
   escrito.append(campo);
   manda('input', campo);
   clica(escrito);

@@ -4,8 +4,11 @@
    fora não fecha: seria perder o que a pessoa escreveu. O pedido do tutor também
    fica: fechá-lo já é uma resposta. */
 
-/** Diálogos em que se digitou desde que abriram. @type {WeakSet<Element>} */
-const typed = new WeakSet();
+/** Os campos em que se digitou desde que o diálogo abriu. @type {WeakMap<Element, Set<Element>>} */
+const typed = new WeakMap();
+
+/** Um campo que já saiu da tela (edição cancelada) não prende o diálogo. @param {Element} dialog */
+const hasText = (dialog) => [...typed.get(dialog) ?? []].some((field) => field.getClientRects().length > 0);
 
 /** @param {Element} target @returns {boolean} busca não conta como texto a perder */
 const holdsText = (target) => target.matches('textarea,[contenteditable=true],.cm-content,input:not([type=search],[type=checkbox],[type=radio],[type=range],[type=file])');
@@ -33,14 +36,20 @@ export function initDialogOutside(doc = document) {
   let pressed = null;
   doc.addEventListener('input', (event) => {
     const target = event.target instanceof Element ? event.target : null, dialog = target?.closest('dialog');
-    if (dialog && target && holdsText(target)) typed.add(dialog);
+    if (!dialog || !target || !holdsText(target)) return;
+    if (!typed.has(dialog)) typed.set(dialog, new Set());
+    typed.get(dialog)?.add(target);
   }, true);
   doc.addEventListener('close', (event) => { if (event.target instanceof Element) typed.delete(event.target); }, true);
-  doc.addEventListener('pointerdown', (event) => { pressed = event.button === 0 ? veilOf(event) : null; }, true);
+  /* Com um menu aberto dentro do diálogo, o clique fora fecha só o menu. */
+  doc.addEventListener('pointerdown', (event) => {
+    const dialog = event.button === 0 ? veilOf(event) : null;
+    pressed = dialog?.querySelector('.row-menu') ? null : dialog;
+  }, true);
   doc.addEventListener('click', (event) => {
     const dialog = veilOf(event), same = dialog === pressed;
     pressed = null;
-    if (!dialog || !same || typed.has(dialog)) return;
+    if (!dialog || !same || hasText(dialog)) return;
     if (dialog.dispatchEvent(new Event('cancel', {cancelable: true}))) dialog.close();
   });
 }
