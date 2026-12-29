@@ -565,13 +565,18 @@ function criarMetodosEstudo(deps) {
    *  `course-state-host.cjs:191-196`). @param {string} [courseId] */
   async function payloadReview(courseId = (deps.cursoAtual?.() || {}).id) {
     const store = await lerReviewStore();
+    const entradasLivro = Object.entries(store).filter(([chave]) => ehLivroKey(chave));
+    const estadosLivro = typeof deps.livroReferenciaExiste === 'function'
+      ? await Promise.all(entradasLivro.map(([chave]) => deps.livroReferenciaExiste(chave)))
+      : entradasLivro.map(() => true);
     const livros = [];
-    for (const [chave, lista] of Object.entries(store)) {
-      if (!ehLivroKey(chave)) continue;
-      const refState = typeof deps.livroReferenciaExiste !== 'function' || await deps.livroReferenciaExiste(chave) ? 'ok' : 'missing';
+    for (let i = 0; i < entradasLivro.length; i += 1) {
+      const [chave, lista] = entradasLivro[i];
+      const refState = estadosLivro[i] ? 'ok' : 'missing';
       for (const item of normalizarListaReview(lista)) if (item.ref.path === chave) livros.push({...item, refState});
     }
-    return [...(ehCursoLivreEstudo(courseId) ? [] : await lerItensReview(courseId)), ...livros];
+    const daMateria = ehCursoLivreEstudo(courseId) ? [] : normalizarListaReview(store[chaveCurso(courseId)]);
+    return [...daMateria, ...livros];
   }
 
   async function escreverItensReview(courseId, items) {
