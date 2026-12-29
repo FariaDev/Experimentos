@@ -1351,7 +1351,10 @@ export function criarLateral(deps) {
     const textoDoFio = prefixo ? markTutorPrompt(prefixo, mensagem) : mensagem;
     const promptId = uuid();
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
-      .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
+      .map((item) => ({
+        nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1),
+        ...(item?.caminho ? {caminho: item.caminho} : {}), ...(item?.paginaId ? {paginaId: item.paginaId} : {}), ...(item?.recorte ? {recorte: item.recorte} : {}),
+      }))
       .filter((item) => item.nome);
     const imagensDaFala = propria
       ? imagens.map((imagem) => ({type: 'image', data: imagem.uri.slice(imagem.uri.indexOf(',') + 1), mimeType: imagem.mime})) : [];

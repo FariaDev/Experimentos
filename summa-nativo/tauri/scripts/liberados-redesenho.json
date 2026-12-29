@@ -420,6 +420,13 @@
    "pdf/page-canvas.mjs",
    "pointer-drag.mjs",
    "width-steps.mjs"
+  ],
+  "Voltar ao Ambitus": [
+   "ambitus-page.mjs",
+   "chat/chat-message-view.mjs",
+   "notebook-card.mjs",
+   "notebook-facts.mjs",
+   "notebook-open.mjs"
   ]
  }
 }

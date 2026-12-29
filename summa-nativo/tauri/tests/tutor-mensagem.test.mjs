@@ -91,7 +91,9 @@ test('o caderno anexado vai com caminho e página, depois dos PDFs, e a bolha s�
     `- caderno “lista 1”, pág. 3, trecho x=0 y=286 largura=595 altura=555 pt, arquivo ${XOPP} (a imagem anexada é só esse trecho; releia com ler_caderno só se precisar do resto da página)`,
   ].join('\n')), texto);
   assert.equal(displayUserText(texto), 'e esta página?');
-  assert.deepEqual(attachedNotebooks(texto), [{nome: 'Lista $& 1', pagina: 2}, {nome: 'lista 1', pagina: 3}]);
+  assert.deepEqual(attachedNotebooks(texto), [
+    {nome: 'Lista $& 1', pagina: 2, caminho: XOPP}, {nome: 'lista 1', pagina: 3, caminho: XOPP, recorte: {...recorte, y: 286}},
+  ]);
   assert.doesNotMatch(await P.perguntar(desk, {text: 'oi', notebooks: []}), /Cadernos anexados/);
 });
 

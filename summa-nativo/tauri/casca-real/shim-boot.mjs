@@ -1925,6 +1925,7 @@ const ponteAmbitus = criarPonteAmbitus({
   ehArquivo: async (caminho) => {
     try { return !!(await invoke('casca_xopp_canonico', {caminho})); } catch { return false; }
   },
+  lancarAmbitus: () => invoke('casca_ambitus_lancar'),
   autorizarXopp: (caminho) => conjuntoXopp.autorizar(caminho),
   janelaPresente: () => true,
   emitirPagina: (pagina) => {
@@ -5658,6 +5659,8 @@ const deskReal = {
     registrarReal('ambitusInkStatus', `enabled=${status.enabled} reason=${status.reason}`);
     return status;
   },
+  /* A ponte vive na principal; na lateral solta o cartão não é clicável. */
+  ambitusOpenPage: chamadoraEhLateral ? undefined : (/** @type {unknown} */ pagina) => ponteAmbitus.openPage(pagina),
   ambitusInkSet: async (/** @type {unknown} */ payload) => {
     const desfecho = await ponteAmbitus.setInkReading(payload);
     registrarReal('ambitusInkSet', `ok=${desfecho.ok} reason=${'reason' in desfecho ? desfecho.reason : null}`);

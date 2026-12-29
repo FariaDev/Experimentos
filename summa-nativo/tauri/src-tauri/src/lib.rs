@@ -3085,6 +3085,7 @@ pub fn run() {
             ambitus::casca_ambitus_responder,
             ambitus::casca_ambitus_identidade,
             ambitus::casca_ambitus_pronto,
+            ambitus::casca_ambitus_lancar,
             sobre::casca_xournal_versao,
             sobre::casca_opencode_fatos,
             sobre::casca_xournal_ultima_pagina,
