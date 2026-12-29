@@ -144,6 +144,26 @@ function katexSomenteWoff2() {
   };
 }
 
+/* `ui-text.mjs` tem um ramo exclusivo do Node (`readNodeCatalog`) com
+   `new URL(\`./locales/${language}.json\`, import.meta.url)`. O Vite analisa
+   esse template estaticamente e emite cópias cruas `.json` de pt-BR e en
+   (~916 KB) que nunca são lidas no WebView (os idiomas vêm como chunks `.js`
+   via `locale-loader.mjs`). No build de navegador o ramo é morto. */
+/** @returns {import('vite').Plugin} */
+function semCatalogoNodeNoNavegador() {
+  const URL_LOCALE_NODE = /new URL\(`\.\/locales\/\$\{language\}\.json`,\s*import\.meta\.url\)/g;
+  return {
+    name: 'summa-nativo-sem-catalogo-node-no-navegador',
+    enforce: 'pre',
+    apply: 'build',
+    transform(code, id) {
+      if (!normalizarCaminhoVite(id).endsWith('/ui-text.mjs') || !URL_LOCALE_NODE.test(code)) return null;
+      URL_LOCALE_NODE.lastIndex = 0;
+      return {code: code.replace(URL_LOCALE_NODE, 'null'), map: null};
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -174,5 +194,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), katexSomenteWoff2(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), katexSomenteWoff2(), semCatalogoNodeNoNavegador(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
 });
