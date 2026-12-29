@@ -4,6 +4,7 @@
    (o locale-loader.mjs copiado usa a forma que o Node aceita e o servidor
    de dev/barra por MIME). As pastas de dados do pdf.js vão por
    scripts/copiar-pdfjs.mjs para public/ (ver abaixo). */
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defineConfig, minifySync} from 'vite';
@@ -111,6 +112,38 @@ function minificarShimCasca() {
   };
 }
 
+/* WKWebView, WebView2 e WebKitGTK suportam WOFF2 nativamente: os 40 arquivos
+   .woff e .ttf redundantes do KaTeX (~800 KB já comprimidos) nunca são
+   carregados e inflavam o binário e os instaladores nos três sistemas. */
+/** @returns {import('vite').Plugin} */
+function katexSomenteWoff2() {
+  const filtrar = (/** @type {string} */ code) => code.replace(/@font-face\s*\{[^}]+\}/g, (bloco) => {
+    if (!bloco.includes('.woff2')) return bloco;
+    return bloco
+      .replace(/,\s*url\([^)]+\.woff\)\s*format\(["']woff["']\)/g, '')
+      .replace(/,\s*url\([^)]+\.ttf\)\s*format\(["']truetype["']\)/g, '');
+  });
+  return {
+    name: 'summa-nativo-katex-somente-woff2',
+    enforce: 'pre',
+    apply: 'build',
+    transform(code, id) {
+      const limpo = normalizarCaminhoVite(id);
+      if (!limpo.endsWith('.css')) return null;
+      if (limpo.endsWith('/katex/dist/katex.min.css')) {
+        const filtrado = filtrar(code);
+        return filtrado === code ? null : {code: filtrado, map: null};
+      }
+      if (code.includes("@import '../node_modules/katex/dist/katex.min.css';")) {
+        const katexCss = filtrar(fs.readFileSync(path.join(TAURI_DIR, 'node_modules/katex/dist/katex.min.css'), 'utf8'))
+          .replace(/url\(fonts\//g, 'url(../node_modules/katex/dist/fonts/');
+        return {code: code.replace("@import '../node_modules/katex/dist/katex.min.css';", katexCss), map: null};
+      }
+      return null;
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -141,5 +174,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), katexSomenteWoff2(), pluginFolhasViteIgnore(TAURI_DIR), cascaReleaseSemHarness(), minificarShimCasca()],
 });
