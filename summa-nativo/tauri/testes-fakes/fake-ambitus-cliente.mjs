@@ -13,7 +13,8 @@
    - descoberta: ler `{version, port, token, pid}` do arquivo da ponte
      (modo 0600 conferido antes de usar o token);
    - auth: cabeçalho `x-summa-token` + Host loopback na porta da ponte;
-   - `GET /pedido-pagina`: long-poll → 200 `{pedido}` | 204 | 409;
+   - `GET /pedido-pagina`: long-poll → 200 `{pedido}` | 204 | 409; com
+     `?sabe=abrir`, também 200 `{pedido, abrir}` (abrir uma página);
    - `POST /pagina-atual`: JSON `{pedido, caminho, pagina, nome, png}`;
    - `POST /mandar-pagina`: JSON `{caminho, pagina, nome, png}`;
    - `POST /ler-tinta`: corpo `image/png` → `{text}` ou `{reason}`.
@@ -167,15 +168,25 @@ export function criarClienteAmbitusFake({identidade, sinal}) {
 
   return {
     /** Long-poll fiel: segura até o host pedir a página (ou 204/409). */
-    async pedidoPagina() {
-      const {status, corpo} = await chamar('/pedido-pagina', {method: 'GET'});
+    async pedidoPagina({sabeAbrir = false} = {}) {
+      const {status, corpo} = await chamar(sabeAbrir ? '/pedido-pagina?sabe=abrir' : '/pedido-pagina', {method: 'GET'});
       if (status === 204) return {tipo: 'vazio'};
       if (status === 409) return {tipo: 'substituido'};
       if (status !== 200 || typeof corpo?.pedido !== 'string') {
         throw new ErroClienteAmbitusFake('ERRO_PEDIDO_PAGINA',
           `status=${status} corpo=${JSON.stringify(corpo)}; esperado 200 {pedido}, 204 ou 409`);
       }
-      return {tipo: 'pedido', pedido: corpo.pedido};
+      return 'abrir' in corpo ? {tipo: 'abrir', pedido: corpo.pedido, abrir: corpo.abrir} : {tipo: 'pedido', pedido: corpo.pedido};
+    },
+
+    /**
+     * Conta como foi a abertura da página (`openAnswerJson` do Ambitus).
+     * @param {string} pedido @param {Record<string, unknown>} desfecho `{aberto, caminho, pagina, exata}` ou `{erro}`
+     */
+    async responderAbertura(pedido, desfecho) {
+      return chamar('/pagina-atual', {
+        method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({pedido, ...desfecho}),
+      });
     },
 
     /**
@@ -198,14 +209,14 @@ export function criarClienteAmbitusFake({identidade, sinal}) {
 
     /**
      * Manda a página ao chat lateral (`/mandar-pagina` fiel).
-     * @param {{caminho: string, pagina?: number, nome?: string, png?: Uint8Array}} pagina
+     * @param {{caminho: string, pagina?: number, nome?: string, png?: Uint8Array, paginaId?: string, recorte?: Record<string, number>}} pagina
      */
-    async mandarPagina({caminho, pagina = 1, nome = 'Caderno Sintético', png}) {
+    async mandarPagina({caminho, pagina = 1, nome = 'Caderno Sintético', png, paginaId, recorte}) {
       const {status, corpo} = await chamar('/mandar-pagina', {
         method: 'POST',
         headers: {'content-type': 'application/json'},
         body: JSON.stringify({
-          caminho, pagina, nome,
+          caminho, pagina, nome, paginaId, recorte,
           ...(png ? {png: Buffer.from(png).toString('base64')} : {}),
         }),
       });
