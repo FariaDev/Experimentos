@@ -257,12 +257,12 @@ fn dir_casca() -> String {
 
 /// Migração da primeira abertura, uma vez só, no início do setup
 /// (antes de qualquer uso da pasta): com `SUMMA_NATIVO_CASCA_DIR`
-/// definida ela nunca roda. Falha mostra diálogo nativo ao aluno e
-/// encerra o app sem criar a pasta do porte, para não abrir vazio e
-/// nunca mais migrar.
-fn migrar_pasta_propria_uma_vez() -> Result<(), boot_recusado::Recusa> {
+/// definida ela nunca roda. Devolve `Ok(true)` só quando arquivos foram
+/// copiados da 1.5.3. Falha mostra diálogo nativo ao aluno e encerra o
+/// app sem criar a pasta do porte, para não abrir vazio e nunca mais migrar.
+fn migrar_pasta_propria_uma_vez() -> Result<bool, boot_recusado::Recusa> {
     if std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty()) {
-        return Ok(());
+        return Ok(false);
     }
     let (casa, appdata, xdg) = (
         std::env::var("HOME").ok(),
@@ -273,16 +273,18 @@ fn migrar_pasta_propria_uma_vez() -> Result<(), boot_recusado::Recusa> {
     let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
     match migracao::migrar_para_pasta_propria(
         std::path::Path::new(&destino), std::path::Path::new(&origem)) {
-        Ok(res) if !res.copiados.is_empty() => diag!(
-            "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
-            res.copiados.len(), origem, destino),
-        Ok(_) => {}
+        Ok(res) if !res.copiados.is_empty() => {
+            diag!(
+                "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
+                res.copiados.len(), origem, destino);
+            Ok(true)
+        }
+        Ok(_) => Ok(false),
         Err(erro) => {
             eprintln!("Summa Nativo: a migração dos dados da Summa 1.5.3 falhou e nada foi copiado. {erro}");
-            return Err(aviso_falha_migracao(&erro));
+            Err(aviso_falha_migracao(&erro))
         }
     }
-    Ok(())
 }
 
 /// Lojas que o porte lê em outro formato: uma vez, inclusive para quem já
@@ -323,10 +325,13 @@ fn aviso_falha_migracao(detalhe: &str) -> boot_recusado::Recusa {
 /// Restauração interrompida por queda volta ao estado anterior antes de
 /// qualquer leitura da pasta; se não der, o app não abre, como na 1.5.3
 /// (`boot-host.mts:69-72`).
-fn recuperar_restauracao_no_boot(dir: &str) -> Result<(), boot_recusado::Recusa> {
+fn recuperar_restauracao_no_boot(dir: &str) -> Result<bool, boot_recusado::Recusa> {
     match restauracao::recuperar_no_boot(std::path::Path::new(dir)) {
-        Ok(0) => {}
-        Ok(quantas) => diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}"),
+        Ok(0) => Ok(false),
+        Ok(quantas) => {
+            diag!("[backup] restaurações interrompidas desfeitas no boot: {quantas}");
+            Ok(true)
+        }
         Err(erro) => {
             eprintln!("[backup] a restauração interrompida não foi recuperada: {erro}");
             /* `err.restore.interrupted` do catálogo (`backup-textos.mjs`). */
@@ -335,10 +340,9 @@ fn recuperar_restauracao_no_boot(dir: &str) -> Result<(), boot_recusado::Recusa>
             } else {
                 "Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados."
             };
-            return Err(boot_recusado::Recusa {titulo: "Summa", mensagem: mensagem.to_string()});
+            Err(boot_recusado::Recusa {titulo: "Summa", mensagem: mensagem.to_string()})
         }
     }
-    Ok(())
 }
 
 /// Só a pasta padrão de dados é compartilhada entre aberturas.
@@ -408,9 +412,22 @@ pub(crate) fn pdf_da_casca() -> Option<String> {
     )
 }
 
-fn ler_config_inicial() -> ConfigInicial {
+/// Lê e interpreta `estado.json` uma vez só (sem criar a pasta) para o boot.
+fn ler_estado_json_do_dir(dir: &str) -> Option<serde_json::Value> {
+    let texto = config::ler_texto_com_retry(&std::path::Path::new(dir).join("estado.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&texto).ok()
+}
+
+fn idioma_salvo_do_valor(estado: Option<&serde_json::Value>) -> Option<String> {
+    let idioma = estado?.get("uiLanguage").and_then(|v| v.as_str())?;
+    matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
+}
+
+fn ler_config_inicial_com_estado(casca_dir: String, estado: Option<&serde_json::Value>) -> ConfigInicial {
     let pdf = pdf_dos_argumentos();
     let tema_bruto = prova_envs::tema();
+    let idioma_salvo = idioma_salvo_do_valor(estado);
+    let idioma_resolvido = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
     ConfigInicial {
         pdf,
         tema: tema_bruto.filter(|t| t == "claro" || t == "escuro"),
@@ -426,22 +443,18 @@ fn ler_config_inicial() -> ConfigInicial {
         debug: desklog::debug_ligado(),
         autoteste_caderno: autoteste_caderno_de(prova_envs::autoteste_caderno()),
         casca_real: casca_real_ligada(),
-        casca_dir: dir_casca_sem_criar(),
-        idioma_salvo: idioma_salvo_do_estado(),
-        idioma_resolvido: idioma_resolvido_do_processo().to_string(),
+        casca_dir,
+        idioma_salvo,
+        idioma_resolvido,
     }
 }
 
 /// O `uiLanguage` do `estado.json` isolado, quando é um idioma conhecido
 /// (`pt-BR`/`en`); qualquer outra coisa vale como não guardado.
 pub(crate) fn idioma_salvo_do_estado() -> Option<String> {
-    /* Leitura pura: este getter roda na construção do estado inicial, antes
-       da migração; não pode criar a pasta do porte (nem no caminho de falha
+    /* Leitura pura: não pode criar a pasta do porte (nem no caminho de falha
        do diálogo). */
-    let texto = config::ler_texto_com_retry(&std::path::Path::new(&format!("{}/estado.json", dir_casca_sem_criar()))).ok()?;
-    let valor: serde_json::Value = serde_json::from_str(&texto).ok()?;
-    let idioma = valor.get("uiLanguage").and_then(|v| v.as_str())?;
-    matches!(idioma, "pt-BR" | "en").then(|| idioma.to_string())
+    idioma_salvo_do_valor(ler_estado_json_do_dir(&dir_casca_sem_criar()).as_ref())
 }
 
 /// O `resolveUi` fiel (`core/language.bend`, espelhado em JS por
@@ -1415,11 +1428,10 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
 /// Os ajustes de numeração da 1.5.3 moram no estado copiado (`pdfPageOffsets`);
 /// aqui o arquivo é outro. Só importa enquanto ele não existe: depois, manda o
 /// que a pessoa ajustou no app novo.
-fn importar_rotulos_do_estado(dir: &std::path::Path) {
+fn importar_rotulos_do_estado_com(dir: &std::path::Path, estado: Option<&serde_json::Value>) {
     let destino = caminho_rotulos_em(dir);
     if destino.exists() { return; }
-    let Some(estado) = config::ler_texto_com_retry(&dir.join("estado.json")).ok()
-        .and_then(|texto| serde_json::from_str::<serde_json::Value>(&texto).ok()) else { return };
+    let Some(estado) = estado else { return };
     let mut mapa = serde_json::Map::new();
     for (caminho, valor) in estado["pdfPageOffsets"].as_object().into_iter().flatten() {
         let _ = rotulos_aplicar(&mut mapa, caminho, valor.as_i64());
@@ -1428,6 +1440,12 @@ fn importar_rotulos_do_estado(dir: &std::path::Path) {
     if let Err(erro) = config::gravar_atomico(&destino, serde_json::Value::Object(mapa).to_string().as_bytes()) {
         eprintln!("[rotulos] ajustes da 1.5.3 não importados: {erro}");
     }
+}
+
+#[cfg(test)]
+fn importar_rotulos_do_estado(dir: &std::path::Path) {
+    let estado = ler_estado_json_do_dir(&dir.to_string_lossy());
+    importar_rotulos_do_estado_com(dir, estado.as_ref());
 }
 
 fn rotulos_validar_caminho(caminho: &str) -> Result<(), String> {
@@ -2029,7 +2047,7 @@ fn interno_do_monitor(_monitor: &tauri::Monitor) -> Option<bool> {
 /// fina da B.11): externo marcado primeiro, senão o não-primário,
 /// senão o interno/primário; bounds guardados só quando a faixa de
 /// título aparece na tela alvo.
-fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
+fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str, estado: Option<&serde_json::Value>) {
     use tauri::Manager;
     let Some(janela) = app.get_webview_window("principal") else { return };
     let Ok(monitores) = app.available_monitors() else { return };
@@ -2057,7 +2075,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     // Os bounds do estado mandam (a chave `bounds` do `estado.json`, o
     // `state.bounds` do `desk.json` fiel); o arquivo da B.9 fica como
     // reserva para estados nascidos antes da fusão no save.
-    let (guardados, fonte) = match geometria::ler_guardados_do_estado(dir_casca) {
+    let (guardados, fonte) = match estado.and_then(geometria::bounds_do_valor) {
         Some(limites) => (Some(limites), "estado"),
         None => match geometria::ler_guardados(dir_casca) {
             Some(limites) => (Some(limites), "arquivo"),
@@ -2642,10 +2660,18 @@ pub fn run() {
        montado aqui e ajustado em memória, nunca o tauri.conf.json. */
     let mut contexto = contexto_do_app();
     isolamento_webview::preparar_janela_principal(&mut contexto);
-    aparencia::configurar_fundo_inicial(&mut contexto);
     let casca = dir_casca_sem_criar();
-    nascer_no_tamanho_salvo(&mut contexto, geometria::ler_guardados_do_estado(&casca).or_else(|| geometria::ler_guardados(&casca)));
-    let do_boot = ler_config_inicial();
+    /* Uma única leitura/parse de `estado.json` alimenta fundo, tamanho, URL,
+       idioma, concessões, colocação da janela e aparência no boot (antes eram
+       até 11 leituras/parses síncronos na thread principal). */
+    let estado_boot = ler_estado_json_do_dir(&casca);
+    aparencia::configurar_fundo_inicial(&mut contexto, estado_boot.as_ref());
+    nascer_no_tamanho_salvo(
+        &mut contexto,
+        estado_boot.as_ref().and_then(geometria::bounds_do_valor).or_else(|| geometria::ler_guardados(&casca)),
+    );
+    let do_boot = ler_config_inicial_com_estado(casca, estado_boot.as_ref());
+    let idioma_inicial = do_boot.idioma_resolvido.clone();
     configurar_url_inicial(
         &mut contexto,
         do_boot.casca_real,
@@ -2871,21 +2897,31 @@ pub fn run() {
                 _ => {}
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             // Primeira abertura: cópia única da 1.5.3 para a pasta
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
-            if let Err(recusa) = migrar_pasta_propria_uma_vez() {
-                boot_recusado::recusar(app.handle(), recusa);
-                return Ok(());
-            }
-            /* Lido antes da cópia, o idioma guardado na 1.5.3 ainda não existia. */
-            if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
-                config.idioma_salvo = idioma_salvo_do_estado();
-                config.idioma_resolvido = idioma_resolvido_do_processo().to_string();
-            }
+            let migrou = match migrar_pasta_propria_uma_vez() {
+                Ok(migrou) => migrou,
+                Err(recusa) => {
+                    boot_recusado::recusar(app.handle(), recusa);
+                    return Ok(());
+                }
+            };
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
             let dir_boot = dir_casca();
+            /* Reaproveita o estado já lido; só relê quando a migração copiou a 1.5.3. */
+            let mut estado_boot = estado_boot;
+            let mut idioma_boot = idioma_inicial;
+            if migrou {
+                estado_boot = ler_estado_json_do_dir(&dir_boot);
+                let idioma_salvo = idioma_salvo_do_valor(estado_boot.as_ref());
+                idioma_boot = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
+                if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
+                    config.idioma_salvo = idioma_salvo;
+                    config.idioma_resolvido = idioma_boot.clone();
+                }
+            }
             /* #664/#684: o config ilegível sai para a cópia antes de qualquer
                gravação; o aviso espera o `init` da webview. */
             match config_corrompida::preparar_no_boot(&dir_boot) {
@@ -2901,16 +2937,35 @@ pub fn run() {
                     return Ok(());
                 }
             }
-            if let Err(recusa) = recuperar_restauracao_no_boot(&dir_boot) {
-                boot_recusado::recusar(app.handle(), recusa);
-                return Ok(());
+            let recuperou = match recuperar_restauracao_no_boot(&dir_boot) {
+                Ok(recuperou) => recuperou,
+                Err(recusa) => {
+                    boot_recusado::recusar(app.handle(), recusa);
+                    return Ok(());
+                }
+            };
+            if recuperou {
+                estado_boot = ler_estado_json_do_dir(&dir_boot);
+                let idioma_salvo = idioma_salvo_do_valor(estado_boot.as_ref());
+                idioma_boot = resolver_idioma_ui(idioma_salvo.as_deref(), &locale_sistema_do_processo()).to_string();
+                if let Ok(mut config) = app.state::<EstadoConfig>().0.lock() {
+                    config.idioma_salvo = idioma_salvo;
+                    config.idioma_resolvido = idioma_boot.clone();
+                }
             }
             /* Pré-aquece a detecção/versão do OpenCode em paralelo ao resto do
                setup e ao boot da WebView para não travar o primeiro casca_config. */
             app.state::<PreAquecimentoTutor>().iniciar(dir_boot.clone());
             converter_lojas_da_153();
-            importar_rotulos_do_estado(std::path::Path::new(&dir_boot));
-            let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
+            importar_rotulos_do_estado_com(std::path::Path::new(&dir_boot), estado_boot.as_ref());
+            {
+                let dir_orfaos = dir_boot.clone();
+                let _ = std::thread::Builder::new()
+                    .name("summa-orfaos-boot".into())
+                    .spawn(move || {
+                        let _ = opencode_orfaos::recolher_na_partida(&dir_orfaos);
+                    });
+            }
             /* G1/AT1: no modo de prova `antiloopback-<porta>`, a sonda roda nesta
                janela auxiliar do protocolo `mesa-prova`, sem a CSP da casca que
                mascararia fetch/iframes; fora desse modo nada é criado. */
@@ -2923,10 +2978,11 @@ pub fn run() {
             use tauri::Manager as _;
             {
                 let concessoes = app.state::<concessoes::EstadoConcessoes>();
-                concessoes::carregar_do_disco(
+                concessoes::carregar_do_disco_com_estado(
                     &concessoes,
                     std::path::Path::new(&dir_boot),
                     pdf_da_casca().as_deref(),
+                    estado_boot.as_ref(),
                 );
             }
             // B.11 phone (DECISÃO D23): o host de celular publica os
@@ -2955,20 +3011,20 @@ pub fn run() {
                     use tauri::Manager;
                     let transporte = app.state::<ambitus::TransporteAmbitus>();
                     let concessoes_vivas = app.state::<concessoes::EstadoConcessoes>().inner().clone();
-                    match ambitus::iniciar(&transporte, app.handle(), &dir_casca(), concessoes_vivas) {
+                    match ambitus::iniciar(&transporte, app.handle(), &dir_boot, concessoes_vivas) {
                         Ok(porta) => {
                             diag!("[casca-ambitus] ponte no ar porta={porta}")
                         }
                         Err(erro) => diag!("[casca-ambitus] ponte nao subiu: {erro}"),
                     }
                 }
-                colocar_janela(app.handle(), &dir_casca());
+                colocar_janela(app.handle(), &dir_boot, estado_boot.as_ref());
                 // Reação em runtime a remoção/mudança de monitor/escala (fiel
                 // `display-removed`/`display-metrics-changed` dos três hosts).
                 monitores::instalar(app.handle().clone());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
-                        rotulos: menu::rotulos_do_idioma(idioma_resolvido_do_processo()),
+                        rotulos: menu::rotulos_do_idioma(&idioma_boot),
                         conferir: true,
                         capturar_disponivel: conferir::capturar_disponivel(),
                         conferir_app: None,
@@ -2983,9 +3039,13 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 menu::instalar_atalhos_gtk(app.handle());
             }
-            aparencia::aplicar_no_boot(app.handle());
+            aparencia::aplicar_no_boot(app.handle(), estado_boot.as_ref());
             #[cfg(target_os = "linux")]
-            atalho_linux::garantir_no_boot();
+            {
+                let _ = std::thread::Builder::new()
+                    .name("summa-atalho-linux".into())
+                    .spawn(atalho_linux::garantir_no_boot);
+            }
             aviso_abertura::boot_aceito();
             medicao::ligar(app.handle());
             Ok(())

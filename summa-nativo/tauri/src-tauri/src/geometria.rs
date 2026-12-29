@@ -250,9 +250,13 @@ pub fn ler_guardados_do_estado(dir: &str) -> Option<Limites> {
     bounds_do_estado(&texto)
 }
 
+pub fn bounds_do_valor(valor: &serde_json::Value) -> Option<Limites> {
+    limites_do_valor(valor.get("bounds")?)
+}
+
 pub fn bounds_do_estado(texto: &str) -> Option<Limites> {
     let valor: serde_json::Value = serde_json::from_str(texto).ok()?;
-    limites_do_valor(valor.get("bounds")?)
+    bounds_do_valor(&valor)
 }
 
 /// Funde os bounds no JSON do estado sem tocar o resto (o `bounds` que

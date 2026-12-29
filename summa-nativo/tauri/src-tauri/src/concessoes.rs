@@ -640,11 +640,12 @@ fn coletar_materiais_livres(estado: &Value, dir_casca: &Path, saida: &mut Vec<Pa
 }
 
 /// Carrega no boot as fontes confiáveis já presentes em disco antes de qualquer
-/// `casca_gravar_estado` ou leitura de PDF.
-pub fn carregar_do_disco(
+/// `casca_gravar_estado` ou leitura de PDF, reaproveitando o `estado.json` já lido.
+pub fn carregar_do_disco_com_estado(
     concessoes: &EstadoConcessoes,
     dir_casca: &Path,
     pdf_partida: Option<&str>,
+    estado: Option<&Value>,
 ) {
     if let Some(pdf) = pdf_partida.map(str::trim).filter(|p| !p.is_empty()) {
         concessoes.conceder_biblioteca_pdf(pdf);
@@ -654,35 +655,45 @@ pub fn carregar_do_disco(
             concessoes.conceder_biblioteca_pdf(dir_casca.join("livros").join(id).join("livro.pdf"));
         }
     }
-    if let Ok(texto) = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json")) {
-        if let Ok(estado) = serde_json::from_str::<Value>(&texto) {
-            let mut materiais_livres = Vec::new();
-            coletar_materiais_livres(&estado, dir_casca, &mut materiais_livres);
-            concessoes.conceder_biblioteca_pdfs(materiais_livres);
+    if let Some(estado) = estado {
+        let mut materiais_livres = Vec::new();
+        coletar_materiais_livres(estado, dir_casca, &mut materiais_livres);
+        concessoes.conceder_biblioteca_pdfs(materiais_livres);
 
-            let mut restaurados = HashSet::new();
-            if let Some(obj) = estado.as_object() {
-                coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
-                coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
-                if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
-                    for curso in cursos.values() {
-                        coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
-                        coletar_de_session_studies(
-                            curso.get("sessionStudies").and_then(Value::as_object),
-                            &mut restaurados,
-                        );
-                    }
+        let mut restaurados = HashSet::new();
+        if let Some(obj) = estado.as_object() {
+            coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut restaurados);
+            coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut restaurados);
+            if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
+                for curso in cursos.values() {
+                    coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut restaurados);
+                    coletar_de_session_studies(
+                        curso.get("sessionStudies").and_then(Value::as_object),
+                        &mut restaurados,
+                    );
                 }
             }
-            for caminho in restaurados {
-                concessoes.conceder_avulso_pdf(caminho);
-            }
-            for caminho in coletar_xopps_paineis_do_estado(&estado) {
-                concessoes.conceder_xopp(caminho);
-            }
+        }
+        for caminho in restaurados {
+            concessoes.conceder_avulso_pdf(caminho);
+        }
+        for caminho in coletar_xopps_paineis_do_estado(estado) {
+            concessoes.conceder_xopp(caminho);
         }
     }
     conceder_xopps_pendentes(concessoes, dir_casca);
+}
+
+#[cfg(test)]
+pub fn carregar_do_disco(
+    concessoes: &EstadoConcessoes,
+    dir_casca: &Path,
+    pdf_partida: Option<&str>,
+) {
+    let estado = crate::config::ler_texto_com_retry(&dir_casca.join("estado.json"))
+        .ok()
+        .and_then(|texto| serde_json::from_str::<Value>(&texto).ok());
+    carregar_do_disco_com_estado(concessoes, dir_casca, pdf_partida, estado.as_ref());
 }
 
 fn caminho_pdf_permitido(
