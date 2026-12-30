@@ -210,19 +210,33 @@ addEventListener('pageshow',()=>{uploader.wake();ligacao.ligar();});
 "#;
 const CODIGO_JS: &str = r#"
 const texts=JSON.parse(document.getElementById('texts').textContent);
-const form=document.getElementById('code-form'),input=document.getElementById('code'),error=document.getElementById('code-error');
+const form=document.getElementById('code-form'),input=document.getElementById('code'),button=form.querySelector('button'),error=document.getElementById('code-error');
 let sending=false;
+const digits=()=>input.value.replace(/\D/g,'');
+function fail(text,invalid){error.textContent=text;input.setAttribute('aria-invalid',invalid?'true':'false');}
+/* Colado com espaço, traço ou a palavra junto: ficam os números, em dois grupos. */
+input.addEventListener('input',()=>{
+ fail('',false);
+ if(input.selectionStart!==input.value.length)return;
+ const d=digits().slice(0,6);
+ input.value=d.length>3?d.slice(0,3)+' '+d.slice(3):d;
+});
 form.addEventListener('submit',async(event)=>{
  event.preventDefault();
- const code=input.value.replace(/\D/g,'');
- if(sending||code.length!==6){input.focus();return;}
- sending=true;error.textContent='';
+ if(sending)return;
+ const code=digits();
+ if(code.length!==6){fail(texts.short,true);input.focus();return;}
+ sending=true;fail('',false);
+ /* Celular que saiu da rede não recusa: sem prazo, o botão ficava mudo. */
+ const controller=new AbortController(),late=setTimeout(()=>controller.abort(),8000);
  try{
-  const reply=await fetch('/code',{method:'POST',body:code,headers:{'Content-Type':'text/plain'},cache:'no-store'});
+  const reply=await fetch('/code',{method:'POST',body:code,headers:{'Content-Type':'text/plain'},cache:'no-store',signal:controller.signal});
   if(reply.ok){location.replace((await reply.json()).path);return;}
-  error.textContent=reply.status===403?texts.wrong:reply.status===429?texts.locked:texts.gone;
-  if(reply.status===403){input.value='';input.focus();}
- }catch{error.textContent=texts.network;}
+  if(reply.status===403){input.value='';fail(texts.wrong,true);input.focus();}
+  else if(reply.status===429){input.value='';fail(texts.locked,true);input.disabled=button.disabled=true;}
+  else fail(texts.offline,false);
+ }catch{fail(texts.offline,false);}
+ finally{clearTimeout(late);}
  sending=false;
 });
 "#;
@@ -673,13 +687,13 @@ pub fn pagina_codigo_html(lang: &str, nonce: &str, look_css: &str, cast_css: &st
     let avisos = serde_json::json!({
         "wrong": texto(lang, "phone.page.code.wrong"),
         "locked": texto(lang, "phone.page.code.locked"),
-        "network": texto(lang, "phone.page.network"),
-        "gone": texto(lang, "phone.page.gone"),
+        "short": texto(lang, "phone.page.code.short"),
+        "offline": texto(lang, "phone.page.code.offline"),
     })
     .to_string()
     .replace('<', "\\u003c");
     format!(
-        "{cabeca}<body>\n<main class=\"phone-main\">\n{brand}\n<h1>{titulo}</h1>\n<form id=\"code-form\" class=\"code-form\" novalidate>\n<input id=\"code\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"7\" aria-label=\"{titulo}\" required autofocus>\n<p id=\"code-error\" role=\"alert\"></p>\n<button class=\"btn primary\" type=\"submit\">{enter}</button>\n</form>\n</main>\n<script id=\"texts\" type=\"application/json\">{avisos}</script>\n<script nonce=\"{nonce}\">{CODIGO_JS}</script>\n</body>\n</html>",
+        "{cabeca}<body>\n<main class=\"phone-main code-page\">\n{brand}\n<h1>{titulo}</h1>\n<form id=\"code-form\" class=\"code-form\" novalidate>\n<div class=\"code-field\">\n<input id=\"code\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" aria-label=\"{titulo}\" aria-describedby=\"code-error\" autofocus>\n<p id=\"code-error\" role=\"alert\"></p>\n</div>\n<button class=\"btn primary\" type=\"submit\">{enter}</button>\n</form>\n</main>\n<script id=\"texts\" type=\"application/json\">{avisos}</script>\n<script nonce=\"{nonce}\">{CODIGO_JS}</script>\n</body>\n</html>",
         cabeca = cabeca(lang, nonce, look_css, cast_css),
         brand = brand_html(),
         titulo = t("title"),
