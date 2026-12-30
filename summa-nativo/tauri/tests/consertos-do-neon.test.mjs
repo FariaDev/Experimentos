@@ -55,3 +55,10 @@ test('Conferir GeoGebra manda ao tutor a mesma imagem que a conversa mostra', ()
   const corpo = fonte.slice(fonte.indexOf('export async function conferirGeogebra'));
   assert.match(corpo.slice(0, corpo.indexOf('\n}\n')), /promptWithPassivity\(\{text,refs:refs\(\),images:\[\{dataUrl:shot\.dataUrl\}\]\}/);
 });
+
+test('Fazer backup agora trava o botão até a cópia acabar, mesmo repintando no meio', () => {
+  const fonte = ler('settings/settings-backup.mjs');
+  assert.match(fonte, /running \? undefined : attempt\('cfg-bk-now'/);
+  assert.match(fonte, /finally \{ lock\(false\); \}/);
+  assert.equal(fonte.match(/#cfg-bk-run'\)\.disabled = (on|running) \|\| /g)?.length, 2);
+});
