@@ -10621,6 +10621,8 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     if (!painel) return;
     if (painel.parentElement !== document.body) document.body.appendChild(painel);
     if (painel.hidden) painel.hidden = false;
+    /* `add` repetido também é mudança para o observador lá embaixo, e o laço travaria a janela. */
+    if (!document.body.classList.contains('sidechat-pronta')) document.body.classList.add('sidechat-pronta');
     marcarArrastoBarra();
     esconderForaDoPainel(painel);
     /* Título da janela solta (fatia 16): aqui o nome acessível da janela
@@ -10641,7 +10643,9 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
   });
   void (async () => {
     const estilo = document.createElement('style');
-    estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
+    /* Até o painel chegar, a janela fica lisa: sem isto a Summa inteira aparecia espremida nela. */
+    estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}'
+      + 'body.sidechat-window:not(.sidechat-pronta)>*{visibility:hidden!important}';
     document.head.appendChild(estilo);
     document.body.classList.add('sidechat-window');
     if (plataformaAtual() === 'darwin') document.body.classList.add('mac-lights');
@@ -10649,12 +10653,12 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
     await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
-    await esperarSonda(() => document.querySelector('#sidechat-prompt'), 3000);
     for (let tentativa = 0; tentativa < 14 && !document.querySelector('#sidechat-prompt'); tentativa += 1) {
       document.querySelector('#sidechat-toggle')?.click();
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
+    document.body.classList.add('sidechat-pronta');
     const faixaDeAvisos = document.querySelector('#toast');
     if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
     new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});

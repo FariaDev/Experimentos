@@ -3,6 +3,7 @@
    aqui pelo caminho inteiro: clique, comando, execução na principal, resposta. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {instalarDeskFake, instalarDomRenderer, lerParagrafosDoHtml, registrarGanchoNodeModules} from './ajuda-renderer-prova-dom.mjs';
 
 registrarGanchoNodeModules();
@@ -303,4 +304,10 @@ test('fechar a janela solta sem resposta libera quem perguntou se ela está ocup
   const espera = pergunta.perguntar();
   aberta = false;
   assert.equal(await espera, false);
+});
+
+test('a janela solta pode avisar e marcar o ícone: a resposta de lá também termina longe dos olhos', () => {
+  const lateral = JSON.parse(readFileSync(new URL('../src-tauri/capabilities/comandos-lateral.json', import.meta.url), 'utf8'));
+  assert.ok(lateral.permissions.includes('allow-casca-notificar'));
+  assert.ok(lateral.permissions.includes('allow-casca-badge'));
 });
