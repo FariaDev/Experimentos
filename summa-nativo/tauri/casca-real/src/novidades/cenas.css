@@ -95,8 +95,8 @@
 .n-fone{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;width:272px;height:494px;padding:14px 8px 12px;border:8px solid light-dark(#cfcfcf,#4a4a4a);border-radius:34px;background:var(--bg);overflow:hidden}
 .n-fone>b{font-size:16px;font-weight:600}
 .n-fone small{height:20px;font-size:13px;color:var(--muted);white-space:nowrap}
-.n-fone-botao{display:grid;place-items:center;width:100%;min-height:44px;margin-top:auto;border-radius:var(--r-md);background:var(--sub-none);color:var(--sub-none-fg);font-weight:600}
-.n-fone-botao.n-aperta{opacity:.65}
+.n-fone-botao{display:grid;place-items:center;width:100%;min-height:44px;margin-top:auto;border-radius:var(--r-round);background:var(--primary);color:var(--primary-fg);font-weight:600}
+.n-fone-botao.n-aperta{background:var(--primary-hover)}
 .n-mesa{position:relative;flex:none;width:240px;height:320px}
 .n-mesa>*{position:absolute;left:0;top:0}
 .n-torta,.n-corte,.n-corte img,.n-quadro{display:block;width:240px;height:320px}
@@ -106,7 +106,6 @@
 .n-quadro{overflow:visible}
 .n-quadro path{fill:rgb(0 0 0/.47);fill-rule:evenodd;stroke:var(--subject);stroke-width:2}
 .n-quadro circle{fill:rgb(255 255 255/.87);stroke:var(--subject);stroke-width:3}
-.n-voo{position:absolute;z-index:6;transform-origin:0 0;border-radius:var(--r-xs);box-shadow:0 8px 24px rgb(0 0 0/.27)}
 
 /* Caderno: erros e Anki */
 .n-caderno{position:absolute;inset:0;padding:22px 28px;background:var(--surface)}
@@ -120,15 +119,15 @@
 .n-item .n-errei{color:var(--grade-again);text-decoration:none}
 .n-anki{display:grid;grid-template-columns:1fr 236px;gap:30px}
 .n-anki .n-item{padding:7px 0;text-wrap:pretty}
-.n-exportar{display:inline-block;margin:12px 0 0 -14px;padding:6px 14px;border-radius:var(--r-round);color:var(--muted)}
-.n-exportar.n-aperta{background:var(--selected);color:var(--fg)}
+.n-exportar{display:inline-block;margin-top:14px;padding:6px 16px;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line)}
+.n-exportar.n-aperta{background:var(--btn-hover)}
 .n-pilhas{display:flex;flex-direction:column;gap:26px;padding-top:4px}
 .n-pilha{position:relative;height:150px}
 .n-cartao{position:absolute;left:28px;top:4px;width:170px;height:100px;padding:12px 14px;border:1.5px solid var(--fg);border-radius:var(--r-md);background:var(--bg);font-family:var(--serif);font-size:14px;line-height:1.35;overflow:hidden}
 .n-cartao:last-of-type{border-bottom:7px solid var(--subject)}
 .n-pilha p{position:absolute;inset:auto 0 0;font-size:13px;color:var(--muted);text-align:center}
 .n-pilha p b{color:var(--fg);font-size:14px;font-weight:600}
-.n-aviso{position:absolute;left:50%;bottom:16px;z-index:4;transform:translateX(-50%);padding:9px 16px;border-radius:var(--r-md);background:var(--sub-none);color:var(--sub-none-fg);font-size:13.5px;white-space:nowrap}
+.n-aviso{position:absolute;left:50%;bottom:16px;z-index:4;transform:translateX(-50%);padding:9px 16px;border-radius:var(--r-toast);background:var(--fg);color:var(--bg);font-size:13.5px;white-space:nowrap}
 
 /* conferir: a conta escrita à mão */
 .n-conta{display:grid;grid-template-columns:316px 1fr;gap:20px;padding:24px 6px}

@@ -32,6 +32,7 @@ export const RELEASE_NOTES = Object.freeze([
         {icon: 'plug', title: 'releaseNotes.summa2.zen', body: 'releaseNotes.summa2.zenBody'},
         {icon: 'clock', title: 'releaseNotes.summa2.old', body: 'releaseNotes.summa2.oldBody'},
         {icon: 'history', title: 'releaseNotes.summa2.git', body: 'releaseNotes.summa2.gitBody'},
+        {icon: 'pencil', title: 'releaseNotes.summa2.ambitus', body: 'releaseNotes.summa2.ambitusBody'},
       ]},
     ],
   },

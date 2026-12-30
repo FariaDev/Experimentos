@@ -29,27 +29,34 @@ test('só aparece a medida que melhorou de verdade', () => {
 
 test('o destaque é a comparação: vezes quando caiu à metade ou mais, por cento no resto', () => {
   const destaque = (/** @type {number} */ antes, /** @type {number} */ agora) => R.ganhos({memoria: {antes, agora, unidade: 'MB'}}).map(({forma, quanto}) => [forma, quanto])[0];
-  assert.deepEqual(destaque(393, 254), ['porcento', 35]);
-  assert.deepEqual(destaque(169, 12), ['vezes', 14]);
+  assert.deepEqual(destaque(326.5, 250.4), ['porcento', 23]);
+  assert.deepEqual(destaque(169, 10.5), ['vezes', 16]);
   assert.deepEqual(destaque(400, 200), ['vezes', 2]);
   assert.deepEqual(destaque(400, 201), ['porcento', 50]);
   assert.deepEqual(destaque(299, 100), ['vezes', 2.9], 'não arredonda para cima');
+  assert.deepEqual(destaque(126, 10), ['vezes', 12], 'nem acima de dez');
 });
 
 test('cada sistema mostra os números dele, e nenhum fala do tempo de abrir', () => {
   const html = document.documentElement, antes = html.dataset.platform;
-  const vistos = (/** @type {string|undefined} */ sistema) => {
+  const navegador = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const vistos = (/** @type {string|undefined} */ sistema, agente = 'Macintosh; Intel Mac OS X') => {
+    Object.defineProperty(globalThis, 'navigator', {configurable: true, value: {userAgent: agente}});
     if (sistema) html.dataset.platform = sistema; else delete html.dataset.platform;
     return R.ganhos().map(({id, antes: de, agora}) => [id, de, agora]);
   };
   try {
-    assert.deepEqual(vistos(undefined), [['memoria', 393, 254], ['instalador', 169, 12]], 'o Mac não se marca no html');
-    assert.deepEqual(vistos('win32'), [['memoria', 240, 204], ['instalador', 126, 12]]);
-    assert.deepEqual(vistos('linux'), [['instalador', 132, 93]], 'a memória do Linux não foi medida com placa de vídeo');
+    assert.deepEqual(vistos(undefined), [['memoria', 326.5, 250.4], ['instalador', 169, 10.5]], 'o Mac não se marca no html');
+    assert.deepEqual(vistos('win32'), [['memoria', 245, 197], ['instalador', 126, 10]]);
+    assert.deepEqual(vistos('linux'), [['instalador', 132, 91]], 'no Linux com o compositor a 2.0.0 gasta mais memória');
     assert.deepEqual(vistos('freebsd'), []);
-  } finally { if (antes) html.dataset.platform = antes; else delete html.dataset.platform; }
+    assert.deepEqual(vistos(undefined, 'X11; FreeBSD amd64'), [], 'sistema desconhecido não mostra os números do Mac');
+  } finally {
+    if (navegador) Object.defineProperty(globalThis, 'navigator', navegador);
+    if (antes) html.dataset.platform = antes; else delete html.dataset.platform;
+  }
   for (const catalogo of catalogos) assert.deepEqual(Object.keys(catalogo).filter((chave) => chave.startsWith('news.gain.')).sort(),
-    ['news.gain.before', 'news.gain.instalador.porcento', 'news.gain.instalador.vezes', 'news.gain.memoria.porcento', 'news.gain.memoria.vezes']);
+    ['news.gain.instalador.before', 'news.gain.instalador.porcento', 'news.gain.instalador.vezes', 'news.gain.memoria.before', 'news.gain.memoria.porcento', 'news.gain.memoria.vezes']);
 });
 
 test('nenhum texto diz que o app usa o navegador do sistema: o AppImage leva o WebKit dentro', () => {

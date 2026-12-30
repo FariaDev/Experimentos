@@ -102,10 +102,9 @@ const listaDeErros = () => {
       return `<h4>${t(`review.kind.${tipo}`)}<span>${deste.length}</span></h4>${deste.map(([, questao, fonte]) => `<div class="n-item"><span>${questao}</span><em>${fonte}</em></div>`).join('')}`;
     }).join('')}</div>`;
 };
-const GIROS = [-3, 2.5, -1, 0];
 const pilha = (/** @type {string} */ nome, /** @type {number} */ qual) => {
   const deste = ex().cartoes.filter((cartao) => cartao[0] === qual);
-  return `<div class="n-pilha">${deste.map(([, questao], i) => `<div class="n-cartao" style="transform:translate(${i * 3 - 4}px,${4 - i * 3}px) rotate(${GIROS[i]}deg)">${questao}</div>`).join('')}<p><b>${nome}</b><br>${t('news.cards', {count: deste.length})}</p></div>`;
+  return `<div class="n-pilha">${deste.map(([, questao], i) => `<div class="n-cartao" style="transform:translate(${i * 3 - 4}px,${4 - i * 3}px)">${questao}</div>`).join('')}<p><b>${nome}</b><br>${t('news.cards', {count: deste.length})}</p></div>`;
 };
 
 /* ---------- conferir ---------- */
@@ -159,7 +158,7 @@ export const CENAS = {
       um('.n-quadro', cena).style.display = um('.n-torta', cena).style.display = 'none';
       mostra([um('.n-limpa', cena)], true);
       um('.n-limpa', cena).style.visibility = 'visible';
-      um('.n-fone>b', cena).textContent = t('phone.page.review.title');
+      um('.n-fone>b', cena).textContent = t('phone.page.title');
       um('small', cena).textContent = t('phone.page.sent', {n: 1, total: 1});
       um('.n-fone-botao', cena).textContent = t('phone.page.more');
       um('.n-faixa', cena).classList.add('n-cheia');
@@ -183,17 +182,10 @@ export const CENAS = {
       botao.textContent = t('phone.page.review.send');
       await espera(1100);
       await aperta(botao, espera);
-      /* A folha pronta voa do celular para a caixa de mensagem. */
+      /* Como no app: a foto só aparece na caixa de mensagem. */
       faixa.classList.add('n-cheia');
-      const chegada = um('img', faixa), de = caixaEm(limpa, cena), para = caixaEm(chegada, cena), voo = /** @type {HTMLElement} */ (limpa.cloneNode());
-      chegada.style.visibility = 'hidden';
-      voo.className = 'n-voo';
-      Object.assign(voo.style, {visibility: '', left: `${de.x}px`, top: `${de.y}px`, width: `${de.w}px`, height: `${de.h}px`});
-      cena.append(voo);
-      const dx = para.x - de.x, dy = para.y - de.y;
-      await anima(voo, [{transform: 'none'}, {transform: `translate(${dx * 0.55}px,${dy * 0.2 - 30}px) scale(.55)`, offset: 0.5}, {transform: `translate(${dx}px,${dy}px) scale(${para.w / de.w})`}], 520, {easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both'});
-      chegada.style.visibility = '';
-      voo.remove();
+      surge(um('img', faixa));
+      titulo.textContent = t('phone.page.title');
       legenda.textContent = t('phone.page.sent', {n: 1, total: 1});
       botao.textContent = t('phone.page.more');
     },
@@ -232,20 +224,13 @@ export const CENAS = {
     html: () => `<div class="n-caderno">${abas('all')}<div class="n-anki"><div>${ex().cartoes.map(([, questao]) => `<div class="n-item"><span>${questao}</span></div>`).join('')}<span class="n-exportar">${t('review.anki.export')}</span></div>`
       + `<div class="n-pilhas">${ex().baralhos.map(pilha).join('')}</div></div></div><div class="n-aviso">${t('review.anki.saved', {count: ex().cartoes.length})}</div>`,
     async vai(cena, espera) {
-      const aviso = um('.n-aviso', cena), cartoes = todos('.n-cartao', cena), rotulos = todos('.n-pilha p', cena), exportar = um('.n-exportar', cena), itens = todos('.n-item', cena);
-      const de = [0, 1].flatMap((baralho) => ex().cartoes.flatMap((cartao, i) => (cartao[0] === baralho ? [i] : [])));
+      const aviso = um('.n-aviso', cena), pilhas = todos('.n-pilha', cena), exportar = um('.n-exportar', cena);
       aviso.style.opacity = '0';
-      mostra([...cartoes, ...rotulos], false);
+      mostra(pilhas, false);
       await espera(1100);
       await aperta(exportar, espera, 180);
-      await Promise.all(cartoes.map((cartao, i) => {
-        const origem = itens[de[i]], a = caixaEm(origem.offsetParent ? origem : exportar, cena), b = caixaEm(cartao, cena), fim = cartao.style.transform;
-        cartao.style.visibility = '';
-        cartao.style.zIndex = '9';
-        return anima(cartao, [{transform: `translate(${a.x - b.x}px,${a.y - b.y - 30}px) scale(.8)`, opacity: 0}, {opacity: 1, offset: 0.25}, {transform: fim, opacity: 1}], 560, {delay: de[i] * 90}).then(() => { cartao.style.zIndex = ''; });
-      }));
-      mostra(rotulos, true);
-      for (const rotulo of rotulos) surge(rotulo);
+      mostra(pilhas, true);
+      for (const cada of pilhas) surge(cada);
       await espera(250);
       aviso.style.opacity = '';
       anima(aviso, [{opacity: 0, transform: 'translate(-50%,8px)'}, {opacity: 1, transform: 'translate(-50%,0)'}], 200);
@@ -325,7 +310,7 @@ export function ajustarCena(palco) {
 /** As medidas que melhoraram: a comparação em destaque, os valores embaixo, com a barra antiga e a nova no mesmo eixo.
  * @param {ReturnType<typeof import('./roteiro.mjs').ganhos>} lista @returns {string} */
 export function medidasHtml(lista) {
-  const valor = (/** @type {number} */ n, /** @type {string} */ unidade) => `${formatNumber(n, {maximumFractionDigits: n < 10 ? 1 : 0})} ${unidade}`;
+  const valor = (/** @type {number} */ n, /** @type {string} */ unidade) => `${formatNumber(n, {maximumFractionDigits: n < 100 ? 1 : 0})} ${unidade}`;
   return lista.length ? `<dl class="n-medidas">${lista.map(({id, antes, agora, unidade, parte, forma, quanto}) => `<div><dt>${t(`news.gain.${id}.${forma}`, {n: formatNumber(quanto)})}</dt>`
-    + `<dd><i aria-hidden="true"><u style="width:${(parte * 100).toFixed(1)}%"></u></i>${t('news.gain.before', {now: valor(agora, unidade), before: valor(antes, unidade)})}</dd></div>`).join('')}</dl>` : '';
+    + `<dd><i aria-hidden="true"><u style="width:${(parte * 100).toFixed(1)}%"></u></i>${t(`news.gain.${id}.before`, {now: valor(agora, unidade), before: valor(antes, unidade)})}</dd></div>`).join('')}</dl>` : '';
 }
