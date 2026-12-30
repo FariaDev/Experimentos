@@ -36,7 +36,7 @@ const ABERTURA = `(async()=>{
   const marcas={conversa_ms:()=>{const l=document.querySelectorAll('#messages .message');return l.length>1&&l[l.length-1].querySelector('.katex')},pdf_ms:()=>{const c=q('.pdf-page canvas');return c&&c.width>100}};
   while(Object.keys(m).length<2){if(Date.now()>fim){window.__medida={erro:'faltou marca: '+JSON.stringify(m)+' de '+Object.keys(marcas)};return}
     for(const n in marcas)if(!m[n]&&marcas[n]())m[n]=await pintado();await quadro()}
-  for(const r of performance.getEntriesByType('mark'))if(/^summa:/.test(r.name)&&!(r.name in m))m['marca_'+r.name.slice(6)]=performance.timeOrigin+r.startTime;
+  for(const r of performance.getEntriesByType('mark'))if(/^summa:/.test(r.name)&&!('marca_'+r.name.slice(6) in m))m['marca_'+r.name.slice(6)]=performance.timeOrigin+r.startTime;
   m.navegou=performance.timeOrigin;
   window.__medida=m})()`;
 

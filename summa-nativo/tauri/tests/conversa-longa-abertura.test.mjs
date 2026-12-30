@@ -1,8 +1,8 @@
 // @ts-check
 /* Regressões de desempenho e equivalência na abertura de conversa longa:
-   1. `finishLazyHistory` formata a cauda inicial (60 bolhas) sem disparar
+   1. `finishLazyHistory` formata a cauda inicial (16 bolhas) sem disparar
       `aroundHistoryLayout` (0 `getBoundingClientRect`, 0 `overflowAnchor`) e
-      desinscreve as 60 bolhas do `IntersectionObserver`; `formatLazyShell`
+      desinscreve as 16 bolhas do `IntersectionObserver`; `formatLazyShell`
       chamado depois (rolagem) mantém a âncora funcionando normalmente.
    2. `identidadeHistorico` produz o mesmo SHA-256 da implementação anterior
       (inclusive chaves fora de ordem, índices numéricos, `toJSON` e `__proto__`)
@@ -124,7 +124,7 @@ test('finishLazyHistory formata a cauda sem forçar layout nem tocar overflowAnc
     assert.equal(formattedCount, HISTORY_LAZY_TAIL_BUBBLES);
     assert.equal(rectCalls, 0, 'finishLazyHistory não força getBoundingClientRect');
     assert.equal(overflowAnchorWrites, 0, 'finishLazyHistory não escreve style.overflowAnchor');
-    assert.equal(unobserved, HISTORY_LAZY_TAIL_BUBBLES, 'as 60 bolhas da cauda saem do IntersectionObserver');
+    assert.equal(unobserved, HISTORY_LAZY_TAIL_BUBBLES, `as ${HISTORY_LAZY_TAIL_BUBBLES} bolhas da cauda saem do IntersectionObserver`);
 
     /* Depois da abertura (rolagem), formatLazyShell continua ancorando normalmente. */
     const scrolled = formatLazyShell(/** @type {any} */ (fakeChildren[10]));

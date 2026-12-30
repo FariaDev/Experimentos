@@ -607,6 +607,7 @@ pub async fn casca_sidechat_soltar(
     sempre_topo: Option<bool>,
 ) -> Result<bool, String> {
     if let Some(janela) = app.get_webview_window(ROTULO_LATERAL) {
+        crate::memoria_webview::preparar_visivel(&janela);
         let _ = janela.show();
         let _ = janela.set_focus();
         return Ok(true);

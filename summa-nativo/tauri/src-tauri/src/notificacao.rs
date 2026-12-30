@@ -455,6 +455,7 @@ pub(crate) fn abrir_destino(destino: &Destino) {
     }
     #[cfg(not(target_os = "linux"))]
     {
+        crate::memoria_webview::preparar_visivel(&janela);
         let _ = janela.unminimize();
         let _ = janela.show();
         let _ = janela.set_focus();

@@ -4,20 +4,31 @@
    renderer; este módulo, importado pelo `renderer.mjs` antes do `main`,
    publica o conferidor em `globalThis.__summaConferirMaterial` — o mesmo
    endereço que o `nucleos-casca.mjs` e o `figura-publicar.mjs` usam para o
-   shim embutido reusar o MESMO código do renderer. */
-import {
-  prepareMaterialMarkdown, checkMaterialMath, materialTemplateHash,
-} from './src/materials/template.mjs';
+   shim embutido reusar o MESMO código do renderer. O `template.mjs` (que puxa
+   o `katex.mjs` de 253 KiB min / 589 KiB crus) só é importado na primeira
+   chamada, sem pesar na partida nem em sessões sem fórmulas. */
 import {message as uiMsg} from './src/i18n.mjs';
+
+/** @type {Promise<typeof import('./src/materials/template.mjs')> | null} */
+let templatePromessa = null;
+
+function carregarTemplate() {
+  templatePromessa ??= import('./src/materials/template.mjs').catch((erro) => {
+    templatePromessa = null;
+    throw erro;
+  });
+  return templatePromessa;
+}
 
 /**
  * Validação pura do material (sem DOM): título único, headings por
  * estrutura Markdown e matemática tokenizada fora de código/escape.
  * @param {{title?: string, markdown?: string}} [pedido]
- * @returns {{markdown: string, diagnostics: any[], blocking: any[], message: string, templateHash: string}}
- * @example conferirMaterial({title: 'Resumo', markdown: '# Resumo'}).blocking // []
+ * @returns {Promise<{markdown: string, diagnostics: any[], blocking: any[], message: string, templateHash: string}>}
+ * @example (await conferirMaterial({title: 'Resumo', markdown: '# Resumo'})).blocking // []
  */
-export function conferirMaterial({title = '', markdown = ''} = {}) {
+export async function conferirMaterial({title = '', markdown = ''} = {}) {
+  const {prepareMaterialMarkdown, checkMaterialMath, materialTemplateHash} = await carregarTemplate();
   const prepared = prepareMaterialMarkdown({title: String(title ?? ''), markdown: String(markdown ?? '')});
   const math = checkMaterialMath(prepared.markdown);
   const diagnostics = [...prepared.diagnostics, ...math.diagnostics];

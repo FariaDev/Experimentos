@@ -464,6 +464,7 @@
    "figures/svg-blank.mjs",
    "history/history-format-lazy.mjs",
    "history/history-media.mjs",
+   "history/history-scroll-anchor.mjs",
    "markdown.mjs",
    "math-cache.mjs",
    "open-dialog.mjs",

@@ -210,6 +210,7 @@ export function aquecerAlturasDasMensagens(documento) {
   const lista = documento?.querySelector ? documento.querySelector('#messages') : null;
   const largura = Number(lista?.clientWidth) || 0;
   if (!lista || !(largura > 0) || !(Number(lista.clientHeight) > 0)) return 0;
+  if (typeof lista.hasAttribute === 'function' && lista.hasAttribute('data-lazy-bg')) return 0;
   const lote = [];
   const alvos = listarMensagensAlvo(lista);
   for (let i = alvos.length - 1; i >= 0 && lote.length < LOTE_AQUECIMENTO; i -= 1) {
@@ -313,7 +314,7 @@ function instalarCicloMaterializacaoMensagens(documento) {
     agendado = false;
     documento.__shimMensagensRolagemCiclo = null;
   };
-  documento.__shimMensagensRolagemCiclo = {executar, desconectar};
+  documento.__shimMensagensRolagemCiclo = {executar, aquecerDepois, desconectar};
   executar();
   aquecerDepois();
 }

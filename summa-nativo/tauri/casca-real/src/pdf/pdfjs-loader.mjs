@@ -6,33 +6,12 @@
    juntos não avaliam o módulo duas vezes (#desempenho). */
 
 const WORKER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
-const RENDERER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.renderer.mjs', import.meta.url).href;
 
-/**
- * Confere se o motor atual suporta desenhar o PDF em worker (`pdf.renderer.mjs`).
- * Sem `OffscreenCanvas` 2D, `transferToImageBitmap`, `createImageBitmap` ou
- * `FontFace`/`document.fonts` (WKWebView e WebKitGTK antigos, ou testes Node),
- * o leitor fica no desenho na thread principal sem tentar subir o worker.
- * @param {any} [env]
- * @returns {boolean}
- * @example supportsWorkerRenderer(globalThis)
- */
-export function supportsWorkerRenderer(env = globalThis) {
-  if (typeof env?.Worker !== 'function') return false;
-  if (typeof env?.OffscreenCanvas !== 'function') return false;
-  if (typeof env.OffscreenCanvas.prototype?.transferToImageBitmap !== 'function') return false;
-  if (typeof env?.createImageBitmap !== 'function') return false;
-  if (typeof env?.FontFace !== 'function' || !env?.document?.fonts) return false;
-  try {
-    const probe = new env.OffscreenCanvas(1, 1);
-    const ctx = probe.getContext('2d', {alpha: false});
-    probe.width = 0;
-    probe.height = 0;
-    return !!ctx;
-  } catch {
-    return false;
-  }
-}
+/* O pdf.js 6.5 também sabe desenhar num segundo worker (`rendererSrc`). Fica
+   desligado: ele guarda outra cópia das fontes e imagens e não adianta a página.
+   Medido sem ele, no Linux: livro de 417 páginas 539 → 454 MB, página pronta em
+   2999 ms e não 3691, escaneado sem quadros acima de 50 ms na rolagem; no WebView
+   do Mac M2: 7 a 26 MB a menos e a primeira página de 1 a 37 ms antes. */
 
 /**
  * URLs dos dados de pdf.js relativos à página que os carrega.
@@ -49,12 +28,12 @@ export function pdfjsDataUrls(base) {
  * Cria um carregador de pdf.js com import injetável (teste) e uma promessa só.
  * `loadPdfjs()` devolve o mesmo módulo nas chamadas seguintes; uma falha libera
  * a próxima tentativa.
- * @param {{load?: () => Promise<any>, workerRenderer?: () => boolean}} [options]
+ * @param {{load?: () => Promise<any>}} [options]
  * @returns {() => Promise<any>}
  * @example const loadPdfjs = createPdfjsLoader();
  * const pdfjs = await loadPdfjs();
  */
-export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs-dist/build/pdf.mjs'), workerRenderer = supportsWorkerRenderer} = {}) {
+export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs-dist/build/pdf.mjs')} = {}) {
   /** @type {Promise<any> | null} */
   let pending = null;
   return function loadPdfjs() {
@@ -63,7 +42,6 @@ export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs
       .then(load)
       .then((pdfjs) => {
         pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL;
-        pdfjs.GlobalWorkerOptions.rendererSrc = workerRenderer() ? RENDERER_URL : '';
         return pdfjs;
       })
       .catch((error) => {

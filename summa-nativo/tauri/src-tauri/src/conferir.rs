@@ -842,6 +842,7 @@ fn disparar_se_ligado(app: &tauri::AppHandle) {
     drop(interno);
     let _ = app.emit_to("principal", "casca-menu-check", ());
     if let Some(janela) = app.get_webview_window("principal") {
+        crate::memoria_webview::preparar_visivel(&janela);
         let _ = janela.unminimize();
         let _ = janela.show();
         let _ = janela.set_focus();
