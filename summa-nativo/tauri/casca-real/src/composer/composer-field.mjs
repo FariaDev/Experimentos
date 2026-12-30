@@ -43,6 +43,20 @@ export function setComposerText(text,doc=document){
 }
 
 /**
+ * Troca o texto entre `from` e `to` como quem digita: o ⌘Z desfaz a inserção e
+ * o que já estava escrito continua com o desfazer dele. O cursor fica no fim do
+ * trecho. Campo sem editor (testes de Node) recebe o `value` inteiro.
+ * @param {ComposerField} field @param {number} from @param {number} to @param {string} text
+ * @returns {void}
+ * @example replaceComposerRange(field,field.value.length,field.value.length,'> trecho')
+ */
+export function replaceComposerRange(field,from,to,text){
+ if(typeof field.insertText!=='function'){field.value=field.value.slice(0,from)+text+field.value.slice(to);return;}
+ field.setSelectionRange(from,to);
+ field.insertText(text);
+}
+
+/**
  * Põe um pedido pronto no Composer. O que o aluno já escrevia fica, e o pedido
  * entra embaixo; repetir o mesmo pedido não o duplica.
  * @param {string} text
@@ -51,8 +65,9 @@ export function setComposerText(text,doc=document){
  * @example addComposerText('Monte um plano para a P1')
  */
 export function addComposerText(text,doc=document){
- const typed=composerText(doc).trimEnd(),added=String(text??'');
- const full=!typed?added:typed.endsWith(added.trim())?typed:`${typed}\n\n${added}`;
- setComposerText(full,doc);
+ const field=composerField(doc),typed=composerText(doc).trimEnd(),added=String(text??'').replace(/\r\n?/g,'\n');
+ const tail=!typed?added:typed.endsWith(added.trim())?'':`\n\n${added}`;
+ const full=typed+tail;
+ if(field&&full!==field.value)replaceComposerRange(field,typed.length,field.value.length,tail);
  return full;
 }

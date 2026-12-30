@@ -485,6 +485,10 @@
   ],
   "Fechar as críticas do amigo": [
    "chat/chat-search-view.mjs"
+  ],
+  "Consertos das sugestões do Neon": [
+   "livros/leitura-gravar.mjs",
+   "livros/leitor.mjs"
   ]
  }
 }

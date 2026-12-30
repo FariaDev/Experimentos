@@ -150,7 +150,18 @@ pub fn gravar_cache(dir: &Path, id: &str, valor: &str) -> Result<(), String> {
     let base = dir.join("ggb");
     std::fs::create_dir_all(&base)
         .map_err(|erro| format!("casca_ggb_cache_gravar: criar {} falhou: {erro}", base.display()))?;
-    std::fs::write(&caminho, valor.as_bytes())
+    /* No Windows, `a:b.b64` é um fluxo dentro do arquivo `a`: não há troca por
+       temporário (o rename falha), então esse id grava direto, como na 1.5.3. */
+    if cfg!(windows) && id.contains(':') {
+        return std::fs::write(&caminho, valor.as_bytes())
+            .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()));
+    }
+    /* `gravar_atomico` criaria a subpasta de um id com barra; aqui ele falha. */
+    if let Some(pai) = caminho.parent() {
+        std::fs::metadata(pai)
+            .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()))?;
+    }
+    crate::config::gravar_atomico(&caminho, valor.as_bytes())
         .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()))
 }
 
