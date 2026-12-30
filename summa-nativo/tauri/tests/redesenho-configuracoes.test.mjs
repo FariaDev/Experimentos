@@ -88,3 +88,23 @@ test('toda opção das Configurações antigas continua existindo', () => {
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'id repetido');
 });
+
+test('os nomes dos PDFs aparecem no idioma da tela e ficam guardados como estavam', async () => {
+  const {translatedTerm, savedTerm} = await import('../casca-real/src/settings/layout-settings.mjs');
+  const ui = await import('../casca-real/src/ui-text.mjs');
+  Object.assign(globalThis, {document: Object.assign(new EventTarget(), {documentElement: {}, querySelectorAll: () => []})});
+  await ui.setUiLanguage('en');
+  try {
+    assert.equal(translatedTerm('Limites', 0), 'Limits');
+    assert.equal(savedTerm('Limits', ['Limites'], 0), 'Limites');
+    assert.deepEqual([translatedTerm('Prova', 0), savedTerm('Prova', ['Limites'], 0), savedTerm('Limits', ['Prova'], 0)], ['Prova', 'Prova', 'Limits']);
+  } finally { await ui.setUiLanguage('pt-BR'); }
+  assert.equal(translatedTerm('Limites', 0), 'Limites');
+});
+
+test('o Guia usa os mesmos nomes de atalho das Configurações', () => {
+  const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
+  const linhas = [...casca.matchAll(/class="guide-key" data-key="([\w-]+)"[^\n]*?data-i18n="([\w.-]+)">/g)];
+  assert.equal(linhas.length, 21);
+  for (const [, id, chave] of linhas) assert.equal(chave, `keys.action.${id}`);
+});

@@ -168,7 +168,8 @@ function paint(){
  grading.paint(view.querySelector('.review-grades'),known);
  restoreFocus(key);
  if(known&&rowWait){
-  const id=rowWait;rowWait='';
+  /* Mudar a pergunta muda o id do cartão: vale o que tem a pergunta salva. */
+  const id=scheduleItems().find(item=>item.question===rowQuestion)?.id||rowWait;rowWait='';
   if(notebook.all())(view.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)||view.querySelector('.review-row'))?.focus({preventScroll:true});
  }
 }
@@ -585,7 +586,7 @@ $('#review-dialog')?.addEventListener('close',event=>{
    dialog._key=payload.key||null;dialog._fromMessage=fromMessage;
    return;
   }
-  if(mode==='edit'&&cardFrom)backToAll();
+  if(mode==='edit'&&cardFrom)backToAll(item.question);
   if(mode==='add')flashMark(fromMessage?.querySelector('.msg-review'),savedMark(),t('talk.saved'));
   toast(message(mode==='edit'?'review.updated':'review.saved'));
  });
@@ -596,9 +597,10 @@ $('#review-dialog')?.addEventListener('close',event=>{
 /** O cartão aberto a partir de "Todos": salvo, a pessoa volta à lista, na linha dele. */
 let cardFrom='';
 /** A linha que recebe o foco quando a agenda relida chegar. */
-let rowWait='';
-function backToAll(){
- rowWait=cardFrom;cardFrom='';
+let rowWait='',rowQuestion='';
+/** @param {string} question a pergunta salva */
+function backToAll(question){
+ rowQuestion=question;rowWait=cardFrom;cardFrom='';
  notebook.showAll();
 }
 

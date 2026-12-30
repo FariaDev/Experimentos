@@ -45,7 +45,7 @@ const TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES = {
     cancelar: 'Cancelar',
   },
   en: {
-    remover: {titulo: 'Remove the OpenCode key?', detalhe: 'The •••••••• key leaves Summa\'s vault and the default model goes back to free.', confirmar: 'Remove key'},
+    remover: {titulo: 'Delete the OpenCode key?', detalhe: 'The •••••••• key leaves Summa\'s vault and the default model goes back to free.', confirmar: 'Delete key'},
     usarArquivo: {titulo: 'Use the key from the OpenCode file?', detalheComArquivo: (/** @type {string} */ arquivo) => `Summa will read ${arquivo} and store its key in the vault.`, confirmar: 'Use this key'},
     cancelar: 'Cancel',
   },
