@@ -8,6 +8,7 @@
    continuam lendo a conversa. A casca da #118 é formatada só quando a ocorrência
    é visitada. */
 import {createChatSearchSource,fold,foldText,searchEntries,stepHit} from './chat-search.mjs';
+import {icon} from '../../icons.mjs';
 import {t,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {messageScroller} from '../state.mjs';
 import {revealInChat} from './chat-scroll-view.mjs';
@@ -103,10 +104,13 @@ function ensureBar(){
   countEl.setAttribute('role','status');
   countEl.setAttribute('aria-live','polite');
   countEl.hidden=true;
-  const prev=button('previous',t('chat.search.prev'),'↑');
-  const next=button('next',t('chat.search.next'),'↓');
-  const close=button('close',t('chat.search.close'),'×');
-  root.append(label,input,countEl,prev,next,close);
+  const prev=button('previous',t('chat.search.prev'),'chevronUp');
+  const next=button('next',t('chat.search.next'),'chevronDown');
+  const close=button('close',t('chat.search.close'),'close');
+  const box=document.createElement('div');
+  box.className='find-box';
+  box.append(label,input,countEl,prev,next,close);
+  root.append(box);
   top.after(root);
   bar={root,input,countEl,label,prev,next,close};
   input.addEventListener('input',()=>{current=-1;result=null;countEl.hidden=true;clearHighlight();schedulePreview();});
@@ -133,7 +137,7 @@ function button(kind,label,glyph){
   const el=document.createElement('button');
   el.type='button';
   el.className=`chat-find-${kind}`;
-  el.textContent=glyph;
+  el.innerHTML=icon(glyph);
   el.title=label;
   el.setAttribute('aria-label',label);
   return el;

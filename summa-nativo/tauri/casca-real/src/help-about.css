@@ -16,12 +16,12 @@
 .about-update .update-text{flex:1;min-width:0;margin:0;font-size:var(--fs-sm)}
 .update-main{font-weight:600;color:var(--fg-strong)}
 .update-muted{color:var(--muted)}
-.about-update button:not(.icon-btn){height:30px;padding:0 10px;box-shadow:none}
-.about-update button:not(.icon-btn,.btn-layer){border:0;background:transparent;color:var(--accent-text)}
+.about-update button:not(.icon-btn){height:30px;padding:0 10px}
+.about-update button:not(.icon-btn,.btn-layer){border:0;background:transparent;box-shadow:none;color:var(--accent-text)}
 .about-update button:not(.icon-btn,.btn-layer):hover{text-decoration:underline}
-.about-update button.primary{padding:0 14px;background:var(--accent-fill);color:var(--accent-fg);border-radius:var(--r-round)}
+.about-update button.primary{padding:0 14px;background:var(--primary);box-shadow:none;color:var(--primary-fg);border-radius:var(--r-round)}
 .about-update button.primary:hover{text-decoration:none;background:var(--primary-hover)}
-.about-update button.primary[disabled]{opacity:max(.55,var(--dim-min,0))}
+.about-update button.primary[disabled]{background:var(--selected);color:var(--faint);opacity:1}
 .about-update .icon-btn{width:30px;height:30px;color:var(--muted)}
 .update-icon[data-state="download"]{background:transparent;border:2px solid var(--border);border-top-color:var(--accent-text);box-sizing:border-box;animation:update-spin var(--t-loop) linear infinite}
 .update-about-steps{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-size:var(--fs-xs);color:var(--muted);line-height:1.2}

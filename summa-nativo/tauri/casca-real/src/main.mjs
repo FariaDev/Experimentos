@@ -414,7 +414,8 @@ function openPrintedNumbers(){
  const panel=S.panels?.find(item=>item.doc);
  if(!panel){toast(t('settings.pdfs.noPdf'));return;}
  selectTab(S.currentCourseId);
- if(!panel.printedOpen)panel.togglePrinted();
+ /* Depois do clique, que senão fecharia o menu recém-aberto. */
+ setTimeout(()=>{if(panel.openPop!=='printed')panel.togglePrinted();});
 }
 /* `section`/`focus` levam a aba a um campo (o "Ajustes do tutor" abre em Tutor);
    sem eles, abre onde estava. */
@@ -642,7 +643,7 @@ function paletteAvailableActions(){
  command('chat-full',t(isChatFull()?'palette.chatFull.leave':'palette.chatFull'),'maximize2',{kbd:paletteKey('chat-full','⌘⇧E'),run:()=>toggleChatFull()});
  calculatorCommands(command);
  command('mini-mode',t(isMiniMode()?'palette.miniMode.leave':'palette.miniMode'),isMiniMode()?'maximize2':'pictureInPicture2',{kbd:paletteKey('mini-mode','⌘⇧M'),search:t('palette.miniMode.search'),run:()=>toggleMiniMode()});
- actions.push({id:'layout-save',label:t('palette.layoutSave'),section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open()});
+ actions.push({id:'layout-save',label:t('palette.layoutSave'),section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open({naming:true})});
  const presets=[...builtinPresets(),...(layoutPresetsUi?.list().presets||[])];
  for(const preset of presets){
   const summary=summaryOf(preset.layout);

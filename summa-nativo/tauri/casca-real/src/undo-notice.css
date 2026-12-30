@@ -35,7 +35,7 @@ body:is(.free-blank.chat-full,.livro-cheio){--notice-bottom:32px}
 }
 #undo-notice[hidden]{display:none}
 /* Num diálogo é a mesma pílula, no meio da janela como ele. */
-body dialog #undo-notice{top:auto;bottom:32px;left:50%;max-width:min(520px,calc(100vw - 32px))}
+dialog #undo-notice#undo-notice{top:auto;bottom:32px;left:50%;max-width:min(520px,calc(100vw - 32px))}
 #undo-notice .undo-notice-text{flex:1;margin:0;font-size:var(--fs-lg);overflow-wrap:anywhere}
 #undo-notice .undo-notice-error{flex:0 0 100%;margin:4px 0;font-size:var(--fs-md);overflow-wrap:anywhere}
 #undo-notice .undo-notice-actions{display:flex;align-items:center;gap:var(--space-1)}

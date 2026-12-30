@@ -2,6 +2,7 @@
 import layoutCore from './generated/mesaqollayout.core.js';
 import {t, text, LANGUAGE_EVENT} from './ui-text.mjs';
 import {roundNat} from './bend-nat.mjs';
+import {icon} from '../icons.mjs';
 
 /* ---------------------------------------------------------------------------
    Layouts pessoais da Mesa (renderer): captura, aplicação e a UI do diálogo.
@@ -346,10 +347,12 @@ function buildDialog(doc) {
   const name = el(doc, 'input', {id: 'layout-preset-name', type: 'text', maxlength: '60', placeholder: t('layout.dialog.namePlaceholder'), 'aria-label': t('layout.dialog.nameAria')});
   const status = el(doc, 'p', {id: 'layout-preset-status', class: 'fine', role: 'status'});
   const apply = el(doc, 'button', {type: 'button', id: 'layout-preset-apply', class: 'primary', text: t('layout.dialog.apply')});
-  const save = el(doc, 'button', {type: 'button', id: 'layout-preset-save', text: t('layout.dialog.save')});
+  const save = el(doc, 'button', {type: 'button', id: 'layout-preset-save', class: 'primary', text: t('layout.dialog.save')});
   const rename = el(doc, 'button', {type: 'button', id: 'layout-preset-rename', text: t('layout.dialog.rename')});
   const remove = el(doc, 'button', {type: 'button', id: 'layout-preset-delete', text: t('layout.dialog.delete')});
-  const close = el(doc, 'button', {type: 'button', id: 'layout-presets-close', class: 'icon-btn', 'aria-label': t('common.close'), text: '×'});
+  const close = el(doc, 'button', {type: 'button', id: 'layout-presets-close', class: 'icon-btn', 'aria-label': t('common.close')});
+  close.innerHTML = icon('close');
+  const cancel = el(doc, 'button', {type: 'button', id: 'layout-presets-cancel', text: t('common.cancel')});
   const selectLabel = el(doc, 'label', {for: 'layout-preset-select', text: t('layout.dialog.label')});
   const nameLabel = el(doc, 'label', {for: 'layout-preset-name', text: t('layout.dialog.name')});
   const title = el(doc, 'h2', {id: 'layout-presets-title', text: t('layout.dialog.title')});
@@ -360,11 +363,11 @@ function buildDialog(doc) {
     summary,
     nameLabel,
     name,
-    el(doc, 'div', {class: 'layout-preset-actions'}, [apply, save, rename, remove]),
+    el(doc, 'div', {class: 'layout-preset-actions'}, [apply, save, rename, remove, cancel]),
     status,
   ]);
   doc.body.append(dialog);
-  return {dialog, select, summary, name, status, apply, save, rename, remove, close, title, selectLabel, nameLabel};
+  return {dialog, select, summary, name, status, apply, save, rename, remove, close, cancel, title, selectLabel, nameLabel};
 }
 
 /** Monta o diálogo de layouts pessoais uma vez.
@@ -383,6 +386,8 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
   const refs = buildDialog(doc);
   let store = normalizeStore(null);
   let ready = false;
+  /* Escolher um layout e salvar o de agora são duas tarefas: cada uma mostra só o seu. */
+  let saving = false;
 
   function allPresets() {
     return [...builtinPresets(), ...store.presets];
@@ -404,7 +409,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
     if (built.length) {
       const group = doc.createElement('optgroup');
       group.label = t('layout.group.builtin');
-      for (const preset of built) group.append(new Option(t('layout.builtinSuffix', {name: preset.name}), preset.id));
+      for (const preset of built) group.append(new Option(preset.name, preset.id));
       refs.select.append(group);
     }
     if (store.presets.length) {
@@ -418,12 +423,19 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
     const preset = selected();
     refs.summary.textContent = preset ? summaryOf(preset.layout) : '';
     const personal = !!preset && preset.builtin !== true;
+    for (const node of [refs.selectLabel, refs.select, refs.summary, refs.apply]) node.hidden = saving;
+    refs.save.hidden = !saving;
+    /* Só o layout da pessoa se renomeia ou apaga. */
+    for (const node of [refs.rename, refs.remove]) node.hidden = saving || !personal;
+    for (const node of [refs.nameLabel, refs.name]) node.hidden = !saving && !personal;
+    refs.title.textContent = t(saving ? 'layout.dialog.titleSave' : 'layout.dialog.title');
     refs.apply.disabled = !preset;
     refs.save.disabled = !hasLayoutSurface();
-    refs.rename.disabled = !personal;
-    refs.remove.disabled = !personal;
-    if (preset && (syncName || !personal)) refs.name.value = preset.name;
+    if (!saving && preset && (syncName || !personal)) refs.name.value = preset.name;
   }
+
+  /* A linha das Configurações repete os nomes. */
+  const changed = () => globalThis.window?.dispatchEvent?.(new Event('desk-layout-presets'));
 
   async function reload() {
     try {
@@ -433,7 +445,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
       setStatus(error?.message || t('layout.status.readFail'));
     }
     ready = true;
-    render();
+    render(true);
   }
 
   async function command(payload) {
@@ -441,6 +453,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
       const result = await deps.save(payload);
       store = normalizeStore(result);
       render();
+      changed();
       return true;
     } catch (error) {
       setStatus(error?.message || t('layout.status.saveFail'));
@@ -453,9 +466,11 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
   async function open({naming = false} = {}) {
     if (refs.dialog.open) return;
     setStatus('');
+    saving = naming;
+    render();
     refs.dialog.showModal();
     await reload();
-    if (naming) {
+    if (saving) {
       refs.name.value = '';
       refs.name.focus();
     } else refs.select.focus();
@@ -467,6 +482,13 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
 
   refs.select.addEventListener('change', () => render(true));
   refs.close.addEventListener('click', close);
+  refs.cancel.addEventListener('click', close);
+  /* Enter no nome salva, ou renomeia o layout escolhido. */
+  refs.name.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    (saving ? refs.save : refs.rename).click();
+  });
   refs.dialog.addEventListener('click', (event) => {
     if (event.target === refs.dialog) close();
   });
@@ -478,7 +500,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
       setStatus(t('layout.status.notReady'));
       return;
     }
-    setStatus(t('layout.status.applied', {name: preset.name}));
+    close();
     onApplied?.(preset);
   });
   refs.save.addEventListener('click', async () => {
@@ -497,8 +519,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
     if (!(await command({action: 'upsert', preset: {name, layout}}))) return;
     const created = store.presets.find((preset) => !before.has(preset.id)) || store.presets.find((preset) => preset.name === name);
     if (created) refs.select.value = created.id;
-    render();
-    setStatus(t('layout.status.saved', {name}));
+    close();
   });
   refs.rename.addEventListener('click', async () => {
     const preset = selected();
@@ -538,6 +559,7 @@ function buildLayoutPresetsUI({api, onApplied, document: docArg} = {}) {
     refs.rename.textContent = t('layout.dialog.rename');
     refs.remove.textContent = t('layout.dialog.delete');
     refs.close.setAttribute('aria-label', t('common.close'));
+    refs.cancel.textContent = t('common.cancel');
     if (ready) render();
   }
   globalThis.window?.addEventListener?.(LANGUAGE_EVENT, relabel);

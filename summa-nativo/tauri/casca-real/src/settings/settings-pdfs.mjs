@@ -2,6 +2,7 @@
 /* PDFs das Configurações: que arquivo a matéria abre na primeira aba e ao lado
    (`desk.panels`). Um campo por termo: "Lista, parte 1" continua um termo só.
    Campo vazio herda o padrão, e a nota diz qual é. */
+import {icon} from '../../icons.mjs';
 import {$, S} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {defaultPanelLabel, defaultPanelToggle, savedPanelLabel, savedPanelToggle, translatedPanelLabel, translatedPanelToggle} from './layout-settings.mjs';
@@ -55,7 +56,8 @@ function termRow(index, term, at) {
     type: 'text', class: 'cfg-layout-prefer-input', id: `cfg-layout-prefer-${index + 1}-${at}`, value: term,
     placeholder: t('settings.layout.example', {term: DEFAULT_TERMS[index]}), 'aria-label': t('settings.layout.termAria', {term: at + 1, reader: index + 1}),
   }));
-  const remove = el('button', {type: 'button', class: 'icon-btn cfg-layout-prefer-remove', title: t('settings.layout.removeTitle'), 'aria-label': t('settings.layout.removeAria', {term: at + 1, reader: index + 1})}, ['×']);
+  const remove = el('button', {type: 'button', class: 'icon-btn cfg-layout-prefer-remove', title: t('settings.layout.removeTitle'), 'aria-label': t('settings.layout.removeAria', {term: at + 1, reader: index + 1})});
+  remove.innerHTML = icon('close');
   const row = el('div', {class: 'set-term'}, [input, remove]);
   remove.addEventListener('click', () => {
     row.remove();
@@ -123,12 +125,17 @@ export function paintPdfSettings() {
   });
   kids.push(el('label', {class: 'set-row set-check'}, [el('span', {class: 'set-text'}, [t('settings.pdfs.two')]), both]));
   $('#cfg-layout').replaceChildren(...kids);
+  paintPresetNames();
+}
+
+function paintPresetNames() {
   $('#cfg-presets-names').textContent = presets.all().map((preset) => preset.name).join(', ');
 }
 
 /** @param {typeof presets} ui @returns {void} */
 export function initPdfSettings(ui) {
   presets = ui;
+  window.addEventListener('desk-layout-presets', paintPresetNames);
   $('#layout-presets-open').addEventListener('click', () => presets.open());
   $('#cfg-presets-save').addEventListener('click', () => presets.open({naming: true}));
 }
