@@ -241,7 +241,8 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .phone-qr svg{display:block;width:100%;height:100%}
 #phone-state{text-align:center}
 #phone-address-row{text-align:center}
-#phone-address{display:block;font-size:var(--fs-sm);color:var(--fg);overflow-wrap:anywhere;user-select:all}
+#phone-address{display:block;font-size:var(--fs-md);color:var(--fg);overflow-wrap:anywhere;user-select:all}
+#phone-pop #phone-code{margin:var(--space-1) 0 0;text-align:center;font-variant-numeric:tabular-nums}
 #phone-network-field{display:flex;align-items:center;gap:var(--space-3);margin:var(--space-3) 0 0}
 #phone-network-field select{flex:1;min-width:0}
 #phone-hint p{margin:var(--space-3) 0 0}

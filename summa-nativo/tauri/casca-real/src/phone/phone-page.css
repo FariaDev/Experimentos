@@ -148,3 +148,17 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 #view-status{text-align:center;font-size:15px}
 #view-status.bad{color:var(--bad)}
 .view .btn{font-family:inherit}
+
+/* ---------- endereço curto: o código de seis números ---------- */
+.code-form{display:flex;flex-direction:column;gap:10px}
+.code-field{display:flex;flex-direction:column;gap:6px}
+#code{width:100%;min-height:64px;padding:0 16px;border:1px solid var(--edge);border-radius:var(--r-sm);background:var(--card);color:var(--fg);font:inherit;font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:.3em;text-align:center}
+#code:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+#code[aria-invalid=true]{border-color:var(--bad);outline:2px solid var(--bad);outline-offset:-1px}
+#code:disabled{background:var(--layer)}
+/* A linha do aviso existe mesmo vazia: o botão não desce quando ele chega. */
+#code-error{min-height:1.45em;color:var(--bad);font-size:15px;font-weight:600}
+.code-form .btn{font-family:inherit}
+.code-form .btn:disabled{border-color:var(--layer);background:var(--layer);color:var(--muted);cursor:default}
+/* Teclado aberto em tela pequena: o botão continua à vista. */
+@media (max-height:420px){.phone-main.code-page{padding-top:12px;gap:10px}}
