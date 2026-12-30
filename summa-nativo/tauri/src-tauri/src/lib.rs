@@ -3319,6 +3319,7 @@ pub fn run() {
             desklog::casca_desk_log,
             desklog::casca_abrir_log,
             area_transferencia::casca_area_copiar,
+            area_transferencia::casca_area_colar,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,
             pending::casca_tray_gravar,

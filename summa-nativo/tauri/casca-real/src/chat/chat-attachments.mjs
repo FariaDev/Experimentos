@@ -11,6 +11,7 @@ import attachview from '../generated/attachview.core.js';
 import attachCore from '../generated/attachments.core.js';
 import {MAX_CHAT_PDFS} from './chat-pdf.mjs';
 import {isPdfFile} from '../pdf/pdf-drop.mjs';
+import {pastedImages,hidesPaste,readHiddenPaste} from '../paste-image.mjs';
 import {renderChildren,patchTree} from '../view-host.mjs';
 import {addAttachmentPreviews,bendList} from './chat-assets.mjs';
 import {imageFacts} from '../attach-image-facts.mjs';
@@ -318,8 +319,15 @@ export function installAttachmentListeners(){
   /* Colar durante a resposta entra na bandeja como o texto digitado: o envio
      com o tutor ocupado enfileira (followUp) pelo caminho do texto, levando o
      anexo no item da fila. */
-  const files=[...(e.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
-  if(files.length){e.preventDefault();addAttachments(files);}
+  const files=pastedImages(e.clipboardData);
+  if(files.length){e.preventDefault();addAttachments(files);return;}
+  if(!hidesPaste(e.clipboardData))return;
+  const gen=S.attachGen,field=/** @type {any} */ (/** @type {HTMLElement} */ (e.target)?.closest?.('summa-composer'));
+  readHiddenPaste().then(({text,files:found})=>{
+   if(gen!==S.attachGen)return;
+   if(text)field?.insertText(text);
+   else if(found.length)addAttachments(found);
+  });
  });
  document.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files'))e.preventDefault();});
  document.addEventListener('drop',e=>{if([...(e.dataTransfer?.types||[])].includes('Files'))e.preventDefault();});
