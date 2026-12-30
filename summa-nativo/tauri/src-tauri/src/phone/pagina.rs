@@ -176,7 +176,10 @@ function showSubject(subject){
  const box=$('subject');
  box.hidden=!subject;
  box.lastElementChild.textContent=subject?subject.name:'';
- for(const tone of ['light','dark'])document.documentElement.style.setProperty('--subject-'+tone,subject?subject[tone]:'transparent');
+ const root=document.documentElement;
+ for(const tone of ['light','dark'])root.style.setProperty('--subject-'+tone,subject?subject[tone]:'transparent');
+ root.style.setProperty('--subject-fill',subject&&subject.fill||'transparent');
+ root.toggleAttribute('data-fill',!!(subject&&subject.fill));
 }
 showSubject(inicio.subject);
 function showLink(state){
@@ -316,14 +319,15 @@ fn textos_json(lang: &str, max_mb: u64) -> String {
 
 /* ---------- look: as cores da Mesa na página (phone-look.cjs fiel) ---------- */
 
-const BASE_TOKENS: [(&str, &str); 5] = [
+const BASE_TOKENS: [(&str, &str); 6] = [
     ("bg", "bg"),
     ("card", "surface"),
     ("fg", "fg"),
     ("muted", "muted"),
     ("line", "border"),
+    ("edge", "btn-edge"),
 ];
-/// Os botões ficam em Grafite: a cor da matéria aparece só ao lado do nome dela.
+/// A base é Grafite; o botão principal leva a cor da matéria (`showSubject`).
 const ACENTOS: [&str; 1] = ["graphite"];
 const BAD: (&str, &str) = ("#bd1c67", "#e78eaa"); // (light, dark) do mock P1
 
@@ -428,6 +432,18 @@ pub fn tons_da_figura(figura: &str) -> (String, String) {
         .get(&format!("sub-{nome}"))
         .cloned()
         .unwrap_or_else(|| ("#303030".to_string(), "#e6e6e6".to_string()))
+}
+
+/// A cor do botão principal da figura: o `--fill` do bloco `[data-subject=…]` do
+/// `style.css`. Vazio sem figura, e a página fica em Grafite.
+pub fn botao_da_figura(figura: &str) -> String {
+    STYLE_CSS
+        .split_once(&format!("\n[data-subject={figura}]{{"))
+        .and_then(|(_, bloco)| bloco.split('}').next())
+        .and_then(|bloco| bloco.split("--fill:").nth(1))
+        .map(|valor| valor.split(';').next().unwrap_or_default().trim().to_string())
+        .filter(|cor| cor.len() == 7 && cor.starts_with('#'))
+        .unwrap_or_default()
 }
 
 /// CSS do `:root` da página para tema e acento da Mesa (`phoneLookCss` fiel).
@@ -676,6 +692,11 @@ mod test_pagina {
         let look = phone_look_css("dark", "graphite").unwrap();
         assert!(look.starts_with(":root{color-scheme:dark;"), "look: {look}");
         assert!(look.contains("--accent:"), "look com acento: {look}");
+        assert!(look.contains("--edge:#606060"), "contorno dos botões: {look}");
+        for figura in ["calc", "fis", "alg", "geo", "est", "comp", "qui"] {
+            assert_eq!(super::botao_da_figura(figura).len(), 7, "cor do botão de {figura}");
+        }
+        assert_eq!([super::botao_da_figura(""), super::botao_da_figura("own")], ["", ""]);
         let cast = phone_cast_css().unwrap();
         assert!(cast.contains("--amber:#e8862a"), "cast com âmbar");
         let html = pagina_phone_html("pt-BR", "nonce-teste", 15, &look, &cast, &serde_json::json!({"v": 0, "subject": null}));

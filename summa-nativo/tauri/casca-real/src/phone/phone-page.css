@@ -40,8 +40,12 @@ h1{margin:0;font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.015
 
 /* ---------- botões ---------- */
 .actions{display:grid;gap:10px}
-.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--fg);font-size:17px;font-weight:600;line-height:1;cursor:pointer}
-.btn.primary{min-height:64px;border-color:var(--accent);background:var(--accent);color:var(--on-accent);font-size:18px}
+/* As peças do app: o principal é cheio, na cor da matéria com letra branca (sem
+   matéria, Grafite); o secundário é contorno; cinza cheio é só o desligado. */
+:root{--primary:var(--accent);--on-primary:var(--on-accent)}
+:root[data-fill]{--primary:var(--subject-fill);--on-primary:#fff}
+.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border:1px solid var(--edge);border-radius:999px;background:var(--card);color:var(--fg);font-size:17px;font-weight:600;line-height:1;cursor:pointer}
+.btn.primary{min-height:64px;border-color:var(--primary);background:var(--primary);color:var(--on-primary);font-size:18px}
 label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 .btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .phone-main[data-state=sending] .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -101,7 +105,8 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 .phone-main[data-review=on]>:not(.review,.notice){display:none!important}
 .phone-main[data-review=on] .review{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
 .review.busy{cursor:progress}
-.review button:disabled{opacity:.55}
+.review button:disabled{opacity:.65}
+.review .btn.primary:disabled{border-color:transparent;background:var(--line);color:var(--fg)}
 .review-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .review-head h2{margin:0;font-size:20px;line-height:1.2;font-weight:600;color:var(--fg-strong);outline:none}
 .link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--fg);font:inherit;font-size:16px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

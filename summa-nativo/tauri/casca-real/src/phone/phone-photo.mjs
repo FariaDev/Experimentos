@@ -131,7 +131,7 @@ function tellSubject(){
  if(!isLive()&&!phone.starting)return;
  const course=S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId);
  const {figure,tones}=subjectOf(course),own=S.currentAccent!=='graphite';
- const subject=course&&course.kind!=='free'?{name:String(course.name||''),figure:own?figure:'',light:own&&tones?.light||'',dark:own&&tones?.dark||''}:null;
+ const subject=course&&course.kind!=='free'?{name:String(course.name||''),figure:own?figure:'',light:own&&tones?.light||'',dark:own&&tones?.dark||'',fill:own&&tones?.fill||''}:null;
  const key=JSON.stringify(subject);
  if(key===told)return;
  told=key;
