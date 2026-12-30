@@ -10,19 +10,49 @@
 import {anchoredScrollTop, pageOffsets, scrollAnchorAt} from './pdf-scroll.mjs';
 import {refold} from './page-fold.mjs';
 
-/** @typedef {{width: number, height: number}} PdfViewport */
+/** @typedef {{width: number, height: number, clone?: (options: {scale?: number, rotation?: number}) => PdfViewport}} PdfViewport */
 /** @typedef {HTMLElement & {_viewport?: PdfViewport}} PdfPageEl */
-/** @typedef {{rotate: number, getViewport: (options: {scale: number, rotation: number}) => PdfViewport}} PdfPageLike */
-/** @typedef {{numPages: number, getPage: (n: number) => Promise<PdfPageLike>}} PdfDocLike */
+/** @typedef {{rotate: number, getViewport: (options: {scale: number, rotation?: number}) => PdfViewport}} PdfPageLike */
+/** @typedef {{numPages: number, getPage: (n: number) => Promise<PdfPageLike>, _ajustarAlturaPagina?: (altura: number, numero: number) => number}} PdfDocLike */
 /** @typedef {{doc: PdfDocLike | null, _renderSeq: number, _layout: PdfMeasurer | null, pageEls: PdfPageEl[], _pageH: number[], _pageGap: number, _pageHead?: number, _layingOut: boolean, scrollY: number, _scrollWitness: number | null, q: (selector: string) => ({scrollTop: number, offsetWidth: number} | null), updateCurrentPage: () => void}} PdfPanelHost */
-/** @typedef {{measure: (n: number) => Promise<PdfViewport>, viewportOf: (n: number) => (PdfViewport | undefined), has: (n: number) => boolean, doc: PdfDocLike}} PdfMeasurer */
+/** @typedef {{measure: (n: number) => Promise<PdfViewport>, measureSync: (n: number) => (PdfViewport | undefined), viewportOf: (n: number) => (PdfViewport | undefined), has: (n: number) => boolean, doc: PdfDocLike}} PdfMeasurer */
 
 /** Páginas seguintes à atual medidas antes da primeira pintura. */
 export const PDF_FIRST_AFTER = 4;
 
 /** Páginas por lote do preenchimento em segundo plano: pequeno bastante
  * para a rolagem e a pintura respirarem entre lotes. */
-export const PDF_MEASURE_CHUNK = 8;
+export const PDF_MEASURE_CHUNK = 16;
+
+/**
+ * Cache intrínseco por documento (`WeakMap<doc, Map<page, {rotate, base}>>`):
+ * guarda apenas a rotação nativa e um `PageViewport` em escala 1 (sem reter
+ * `PDFPageProxy` nem imagens). Em zoom, redimensionamento ou giro do mesmo
+ * documento, o viewport novo sai de `base.clone(...)` de forma síncrona, sem
+ * repetir centenas de chamadas `doc.getPage(n)` pelo worker.
+ * @type {WeakMap<object, Map<number, {rotate: number, base: PdfViewport}>>}
+ */
+const intrinsicByDoc = new WeakMap();
+
+/**
+ * @param {PdfDocLike} doc
+ * @param {number} n
+ * @param {{rotate: number, base: PdfViewport}} intrinsic
+ * @param {number} available
+ * @param {number} rotation
+ * @param {number} zoom
+ * @returns {PdfViewport}
+ */
+function viewportFromIntrinsic(doc, n, {rotate, base}, available, rotation, zoom) {
+  const turned = (rotate + rotation) % 360;
+  const unscaled = /** @type {(o: {scale?: number, rotation?: number}) => PdfViewport} */ (base.clone)({scale: 1, rotation: turned});
+  const scale = Math.max(0.1, available / unscaled.width) * zoom;
+  const viewport = /** @type {(o: {scale?: number, rotation?: number}) => PdfViewport} */ (base.clone)({scale, rotation: turned});
+  if (typeof doc._ajustarAlturaPagina === 'function') {
+    viewport.height = doc._ajustarAlturaPagina(viewport.height, n);
+  }
+  return viewport;
+}
 
 /**
  * Páginas do lote da primeira pintura, na ordem de medir: a atual primeiro
@@ -73,17 +103,42 @@ export function createPdfMeasurer({doc, available, rotation, zoom, isCurrent}) {
   const cache = new Map();
   /** @type {Map<number, Promise<PdfViewport>>} */
   const inflight = new Map();
+  let intrinsic = intrinsicByDoc.get(doc);
+  if (!intrinsic) {
+    intrinsic = new Map();
+    intrinsicByDoc.set(doc, intrinsic);
+  }
+  /**
+   * Computa o viewport de forma síncrona se a geometria intrínseca da página
+   * já foi lida antes neste documento (zoom, giro, redimensionamento).
+   * @param {number} n página 1-based
+   * @returns {PdfViewport | undefined}
+   */
+  function measureSync(n) {
+    const known = cache.get(n);
+    if (known) return known;
+    const saved = intrinsic?.get(n);
+    if (!saved) return undefined;
+    const viewport = viewportFromIntrinsic(doc, n, saved, available, rotation, zoom);
+    if (isCurrent()) cache.set(n, viewport);
+    return viewport;
+  }
   /**
    * @param {number} n página 1-based
    * @returns {Promise<PdfViewport>}
    */
   function measure(n) {
-    const known = cache.get(n);
-    if (known) return Promise.resolve(known);
+    const sync = measureSync(n);
+    if (sync) return Promise.resolve(sync);
     const pending = inflight.get(n);
     if (pending) return pending;
     const job = (async () => {
-      const viewport = viewportForPage(await doc.getPage(n), available, rotation, zoom);
+      const page = await doc.getPage(n);
+      const viewport = viewportForPage(page, available, rotation, zoom);
+      const base = page.getViewport({scale: 1});
+      if (typeof base?.clone === 'function') {
+        intrinsic?.set(n, {rotate: page.rotate || 0, base});
+      }
       if (isCurrent()) cache.set(n, viewport);
       return viewport;
     })();
@@ -94,7 +149,7 @@ export function createPdfMeasurer({doc, available, rotation, zoom, isCurrent}) {
     job.then(done, done);
     return job;
   }
-  return {measure, viewportOf: (n) => cache.get(n), has: (n) => cache.has(n), doc};
+  return {measure, measureSync, viewportOf: (n) => cache.get(n), has: (n) => cache.has(n), doc};
 }
 
 /**
@@ -150,7 +205,7 @@ export function pageBoxes(measurer, totalPages, estimate, estimates) {
   /** @type {number[]} */
   const heights = [];
   for (let n = 1; n <= totalPages; n++) {
-    const viewport = measurer.viewportOf(n) ?? estimates?.[n - 1] ?? estimate;
+    const viewport = measurer.viewportOf(n) ?? measurer.measureSync?.(n) ?? estimates?.[n - 1] ?? estimate;
     boxes.push({n, width: `${viewport.width}px`, height: `${viewport.height}px`});
     heights.push(viewport.height);
   }
@@ -265,17 +320,27 @@ export async function fillPdfLayout(host, measurer, seq, doc, onFailed, onDone) 
     if (!current()) return;
     /** @type {Array<[number, PdfViewport]>} */
     const entries = [];
+    /** @type {number[]} */
+    const asyncPages = [];
     const end = Math.min(total, start + PDF_MEASURE_CHUNK - 1);
     for (let n = start; n <= end; n++) {
-      try {
-        entries.push([n, await measurer.measure(n)]);
-      } catch (error) {
-        onFailed(n, error);
-      }
+      const sync = measurer.measureSync?.(n);
+      if (sync) entries.push([n, sync]);
+      else asyncPages.push(n);
+    }
+    if (asyncPages.length) {
+      const settled = await Promise.allSettled(asyncPages.map((n) => measurer.measure(n)));
       if (!current()) return;
+      for (let i = 0; i < settled.length; i++) {
+        const res = settled[i];
+        if (res.status === 'fulfilled') entries.push([asyncPages[i], res.value]);
+        else onFailed(asyncPages[i], res.reason);
+      }
     }
     if (entries.length && current()) applyMeasuredSizes(host, entries);
-    await new Promise((done) => setTimeout(done, 0));
+    if (asyncPages.length || start + PDF_MEASURE_CHUNK <= total && (start - 1) % (PDF_MEASURE_CHUNK * 16) === 0) {
+      await new Promise((done) => setTimeout(done, 0));
+    }
   }
   if (current()) onDone();
 }

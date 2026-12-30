@@ -605,15 +605,21 @@ export class PdfPanel {
    const pages=[],pattern=findPattern(term);let total=0;
    const limit=Math.min(doc.numPages,400),limited=limit<doc.numPages;
    if(limited)toast(uiMessage('pdf.find.limited',{max:limit}));
-   for(let n=1;n<=limit;n++){
-    const text=await this.pageText(doc,n);
+   const FIND_BATCH=8;
+   for(let start=1;start<=limit;start+=FIND_BATCH){
+    const end=Math.min(limit,start+FIND_BATCH-1);
+    const batch=[];
+    for(let n=start;n<=end;n++)batch.push(this.pageText(doc,n));
+    const texts=await Promise.all(batch);
     // A geração da carga invalida a varredura no ato do `load` (o `doc` só
     // troca depois do PDF novo abrir; sem isto a varredura do doc antigo
     // terminava nessa janela e deixava contador/estado presos no doc novo).
     if(version!==this.version||doc!==this.doc||revision!==this._findRevision)return;
-    let count=0;
-    for(const _match of text.matchAll(pattern))count++;
-    if(count){pages.push({page:n,count});total+=count;}
+    for(let i=0;i<texts.length;i++){
+     let count=0;
+     for(const _match of texts[i].matchAll(pattern))count++;
+     if(count){pages.push({page:start+i,count});total+=count;}
+    }
    }
    if(version!==this.version||doc!==this.doc||revision!==this._findRevision)return;
    const cycle=this.findTerm===term&&this.findPages.length>0,forward=!this._findBackward;
