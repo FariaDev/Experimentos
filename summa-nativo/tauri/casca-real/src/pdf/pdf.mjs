@@ -33,6 +33,7 @@ import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findT
 import {pageCanvas,exportPageCanvas,useHardwareCanvas} from './page-canvas.mjs';
 import {acquirePageLease,cleanupPageIfIdle,createPageCleanupScheduler} from './pdf-page-cleanup.mjs';
 import {openPdfDocumentSource} from './pdf-range.mjs';
+import {orderBandPages,snapshotInkedGeometry} from './pdf-render-queue.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
 import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
@@ -786,7 +787,15 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   if(!mark||!this._revealHit)return;
   this._revealHit=false;this.scrollY=centerFindMark(this.q('.pdf-viewport'),mark);this.updateFindCount();
  }
- refreshFind(){for(const el of this.pageEls)if(el.dataset.rendered)delete el.dataset.rendered;this.renderVisible();}
+ refreshFind(){
+  for(const mark of this.el.querySelectorAll('.pdf-hl'))mark.replaceWith(mark.textContent??'');
+  if(this.findTerm){
+   for(const el of this.pageEls){
+    if(el._textView)highlightLayer(el._textView,this.findTerm);
+   }
+  }
+  this.renderVisible();
+ }
  clearFind(){
   this._findRevision++;
   if(!this.findTerm)return;
@@ -816,6 +825,8 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   // GC) e sobe a geração: render em voo não instala canvas atrasado na página.
   el._renderGen=(el._renderGen||0)+1;releaseFold(el);
   delete el.dataset.rendering;delete el.dataset.rendered;
+  delete el.dataset.textRendering;delete el.dataset.textRendered;
+  el._textView=null;
   const canvas=el.querySelector(':scope > canvas');
   if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}
   for(const pending of el._pendingCanvases||[]){pending.width=0;pending.height=0;}
@@ -841,23 +852,21 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    cleanupPageIfIdle(this.doc,n,page);
   }
  }
- evictPages(box,bandTop,bandBottom){
+ renderKey(){return `${this.version}:${this.zoom}:${this.rotation}:${window.devicePixelRatio||1}`;}
+ evictPages(box,bandTop,bandBottom,snapshot,extraBandPages){
   if(!this.doc||box.clientHeight<=0)return;
   const keepTop=box.scrollTop-box.clientHeight*PDF_KEEP_UP,keepBottom=box.scrollTop+box.clientHeight*PDF_KEEP_DOWN;
   const center=box.scrollTop+box.clientHeight/2;
-  const retained=[];
-  for(const i of this.inked){
-   const el=this.pageEls[i],canvas=el?.querySelector(':scope > canvas');
-   if(!el||!canvas&&!el.dataset.rendering){this.inked.delete(i);continue;}
-   const mid=el.offsetTop+el.offsetHeight/2;
-   const pixels=(canvas?canvas.width*canvas.height:0)+[...(el._pendingCanvases||[])].reduce((sum,c)=>sum+c.width*c.height,0);
-   retained.push({n:i+1,el,pixels,inBand:el.offsetTop+el.offsetHeight>=bandTop&&el.offsetTop<=bandBottom,inKeep:mid>=keepTop&&mid<=keepBottom,distance:Math.abs(mid-center)});
-  }
+  const {stale,retained}=snapshot||snapshotInkedGeometry(this.inked,this.pageEls,{bandTop,bandBottom,keepTop,keepBottom,center});
+  for(const i of stale)this.inked.delete(i);
   // A banda pintada é intocável e conta primeiro no orçamento; fora dela,
   // retém do mais perto para o mais longe enquanto couber no orçamento.
   let kept=0,keptPixels=0;
-  const keptPages=new Set();
+  const keptPages=new Set(extraBandPages||[]);
   for(const item of retained)if(item.inBand){kept++;keptPixels+=item.pixels;keptPages.add(item.n);}
+  for(const n of keptPages){
+   if(!retained.some(item=>item.n===n))kept++;
+  }
   retained.sort((a,b)=>a.distance-b.distance);
   for(const item of retained){
    if(item.inBand)continue;
@@ -868,15 +877,90 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   }
   this.dropDrawnPages(keptPages);
  }
- renderVisible(){if(!this.doc||!this.pageEls.length)return;cancelAnimationFrame(this._visibleFrame);this._visibleFrame=requestAnimationFrame(()=>{if(!this.el.isConnected)return;const box=this.q('.pdf-viewport'),top=box.scrollTop-box.clientHeight*PDF_RENDER_UP,bottom=box.scrollTop+box.clientHeight*PDF_RENDER_DOWN;const [from,to]=pagesInBand(this.pageEls,top,bottom);for(let i=from;i<=to;i++)this.renderPage(i+1,this.pageEls[i]);this.evictPages(box,top,bottom);});}
- async renderPage(n,el){
+ flushDeferredBuffer(){
+  const pending=this._deferredBuffer;
+  if(!pending||pending.key!==this.renderKey()||pending.doc!==this.doc){this._deferredBuffer=null;return;}
+  if(pending.waitFor.size>0)return;
+  this._deferredBuffer=null;
+  for(const i of pending.buffer){
+   const el=this.pageEls[i];
+   if(el)this.renderPage(i+1,el,{needText:false});
+  }
+ }
+ renderVisible(){
+  if(!this.doc||!this.pageEls.length)return;
+  cancelAnimationFrame(this._visibleFrame);
+  this._visibleFrame=requestAnimationFrame(()=>{
+   if(!this.el.isConnected||!this.doc)return;
+   const box=this.q('.pdf-viewport');
+   const viewTop=box.scrollTop,viewBottom=viewTop+box.clientHeight;
+   const top=viewTop-box.clientHeight*PDF_RENDER_UP,bottom=viewTop+box.clientHeight*PDF_RENDER_DOWN;
+   const keepTop=viewTop-box.clientHeight*PDF_KEEP_UP,keepBottom=viewTop+box.clientHeight*PDF_KEEP_DOWN;
+   const center=viewTop+box.clientHeight/2;
+   // Fase pura de leitura: mede banda, ordem visível->buffer e páginas retidas
+   // ANTES de qualquer escrita de data-rendering, evitando layout síncrono forçado.
+   const [from,to]=pagesInBand(this.pageEls,top,bottom);
+   const {visible,buffer}=orderBandPages(this.pageEls,from,to,viewTop,viewBottom);
+   const snapshot=box.clientHeight>0?snapshotInkedGeometry(this.inked,this.pageEls,{bandTop:top,bandBottom:bottom,keepTop,keepBottom,center}):null;
+   const key=this.renderKey();
+   const bandPages=new Set();
+   for(let i=from;i<=to;i++)bandPages.add(i+1);
+   this.evictPages(box,top,bottom,snapshot,bandPages);
+   const waitFor=new Set();
+   for(const i of visible){
+    const el=this.pageEls[i];
+    if(el&&el.dataset.rendered!==key)waitFor.add(i+1);
+   }
+   this._deferredBuffer=buffer.length?{doc:this.doc,key,waitFor,buffer}:null;
+   for(const i of visible)this.renderPage(i+1,this.pageEls[i],{needText:true});
+   if(!waitFor.size)this.flushDeferredBuffer();
+  });
+ }
+ async mountTextLayerForPage(n,el,key,gen,existingPage=null){
+  const doc=this.doc,version=this.version;
+  if(!doc||!el?.isConnected||el._renderGen!==gen||el.dataset.rendered!==key)return;
+  if(el.dataset.textRendered===key||el.dataset.textRendering===key)return;
+  const stale=()=>doc!==this.doc||version!==this.version||el._renderGen!==gen||el.dataset.rendered!==key||!el.isConnected;
+  el.dataset.textRendering=key;
+  const releaseLease=acquirePageLease(doc,n);
+  try{
+   const page=existingPage||await doc.getPage(n);
+   if(stale()||!el._viewport)return;
+   const textView=await makeTextLayer(page,el._viewport);
+   if(stale())return;
+   el._textView=textView;
+   if(textView){
+    if(this.findTerm)highlightLayer(textView,this.findTerm);
+    const prev=el.querySelector(':scope > .textLayer');
+    if(prev)prev.remove();
+    el.append(textView.layer);
+    if(this.findOcc?.page===n)this.paintActiveHit();
+    if(this.fold)refold(this,el);
+   }
+   el.dataset.textRendered=key;
+  }finally{
+   if(el._renderGen===gen&&el.dataset.textRendering===key)delete el.dataset.textRendering;
+   releaseLease();
+  }
+ }
+ async renderPage(n,el,{needText=true}={}){
   if(!this.el.isConnected||!el.isConnected)return;
-  const key=`${this.version}:${this.zoom}:${this.rotation}:${window.devicePixelRatio||1}`;
-  if(el.dataset.rendered===key||el.dataset.rendering===key)return;
+  const key=this.renderKey();
+  if(el.dataset.rendered===key){
+   if(needText&&el.dataset.textRendered!==key&&el.dataset.textRendering!==key){
+    void this.mountTextLayerForPage(n,el,key,el._renderGen||0);
+   }
+   return;
+  }
+  if(el.dataset.rendering===key){
+   if(needText)el._wantTextKey=key;
+   return;
+  }
   // Geração por elemento: descarte/repintura sobe o número e invalida o render
   // em voo mesmo que a chave volte igual — página descartada não recebe canvas
   // atrasado, e o `finally` não apaga a marca de um render novo.
   const gen=(el._renderGen||0)+1;el._renderGen=gen;
+  el._wantTextKey=needText?key:'';
   const doc=this.doc,version=this.version;
   const stale=()=>doc!==this.doc||version!==this.version||el._renderGen!==gen||el.dataset.rendering!==key||!el.isConnected;
   el.dataset.rendering=key;this.inked.add(n-1);
@@ -897,24 +981,27 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    if(previous){previous.width=0;previous.height=0;}
    /* Mostra o canvas logo que o raster termina, sem bloquear atrás do
       getTextContent + montagem dos spans do textLayer (diminui folhas em branco
-      na rolagem rápida). `data-rendered` só fecha depois do textLayer pronto. */
+      na rolagem rápida). Páginas de pré-desenho fora da vista adiam o
+      textLayer até entrarem na tela. */
    releaseFold(el);installCanvas(el,canvas);installed=true;
-   refold(this,el);tempoMark('summa:pdf-page-rendered',String(n));
-   const textView=await makeTextLayer(page,viewport);
-   if(stale())return;
-   if(textView){
-    if(this.findTerm)highlightLayer(textView,this.findTerm);
-    el.append(textView.layer);
-    if(this.findOcc?.page===n)this.paintActiveHit();
-    if(this.fold)refold(this,el);
-   }
    el.dataset.rendered=key;
+   refold(this,el);tempoMark('summa:pdf-page-rendered',String(n));
+   if(this._deferredBuffer?.key===key&&this._deferredBuffer.waitFor.delete(n)){
+    this.flushDeferredBuffer();
+   }
+   const wantText=needText||el._wantTextKey===key||(this.findTerm&&this.findPages?.some(h=>h.page===n));
+   if(wantText){
+    await this.mountTextLayerForPage(n,el,key,gen,page);
+   }
   }catch(e){const text=renderFailText(e,n);if(text&&!stale()){deskLogError(`PDF não renderizou a página ${n}: ${causeText(e)}`);toast(text);}}  finally{
    if(task&&this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(canvas&&!installed){canvas.width=0;canvas.height=0;}
    el._pendingCanvases?.delete(canvas);
    const finishedOk=!stale();
    if(el._renderGen===gen&&el.dataset.rendering===key)delete el.dataset.rendering;
+   if(this._deferredBuffer?.key===key&&this._deferredBuffer.waitFor.delete(n)){
+    this.flushDeferredBuffer();
+   }
    releaseLease();
    if(page){
     if(this.drawnPages.get(n)===page&&finishedOk)this.pageCleanup().markDone(n);
