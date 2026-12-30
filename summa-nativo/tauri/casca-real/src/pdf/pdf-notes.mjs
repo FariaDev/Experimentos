@@ -118,8 +118,7 @@ const CSS = `
 .study-notes-dialog #study-note-note{min-height:84px}
 .study-notes-dialog .study-notes-compose .study-footer{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-4)}
 .study-notes-compose .study-footer #study-note-kind{margin-right:auto;width:auto}
-.study-notes-undo #undo-notice{margin:var(--space-3) 0 0;flex-direction:row;align-items:center;gap:var(--space-4);background:var(--surface-2,var(--hover));border-color:transparent}
-.study-notes-undo #undo-notice .undo-notice-actions{margin-left:auto}
+.study-notes-undo #undo-notice{margin:var(--space-3) 0 0}
 `;
 
 function injectStyle() {

@@ -6,6 +6,7 @@ import {formatDate, t, LANGUAGE_EVENT} from './ui-text.mjs';
 import stateCore from './generated/state.core.js';
 import {hasMod} from './shortcut-mod.mjs';
 import {platformKeyText} from './platform-key-text.mjs';
+import {icon} from '../icons.mjs';
 
 const STORE = 'mesa.notebookView';
 /** Preenche a caixa de mensagem sem enviar. @param {string} text
@@ -75,6 +76,11 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
  const list = node('div', 'notebook-notes-list');
  const search = node('input', 'notebook-notes-search');
  const rows = node('div', 'notebook-notes-rows');
+ const fresh = button('notebook-note-new', '', () => startNew());
+ const freshEmpty = button('notebook-note-new', '', () => startNew());
+ /** O nome da nota que ainda não existe. */
+ const naming = node('input', 'notebook-note-name');
+ naming.hidden = true;
  const reader = node('div', 'notebook-notes-reader');
  const segment = node('div', 'notebook-segment');
  /** As vistas do Caderno: o item do dia, a lista inteira, os erros e as notas. */
@@ -110,12 +116,18 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   next.focus();
  });
  document.querySelector('#review-bar')?.prepend(segment);
- list.append(search, rows);
+ list.append(search, fresh, naming, rows);
  /* A medida é a da folha, não a da janela: `view` é o contêiner, `body` a grade. */
  const body = node('div', 'notebook-notes-body');
  body.append(list, reader);
  view.append(body, empty);
  search.addEventListener('input', paintRows);
+ naming.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') { event.preventDefault(); void createNote(); }
+  else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); endNew(); (entries.length ? fresh : freshEmpty).focus(); }
+ });
+ naming.addEventListener('blur', () => { if (!naming.value.trim()) endNew(); });
  window.addEventListener(LANGUAGE_EVENT, () => { paintTabs(); paintRows(); paintReader(); });
  window.addEventListener('desk-workspace', () => {
   if (openedCourse === course()) return;
@@ -130,13 +142,19 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   const here = shownView();
   segment.setAttribute('aria-label', t('tabs.review'));
   tabs.forEach((tab, at) => {
-   tab.textContent = t(`notebook.${VIEWS[at]}`);
+   tab.textContent = tab.dataset.label = t(`notebook.${VIEWS[at]}`);
    tab.setAttribute('aria-selected', String(VIEWS[at] === here));
    tab.tabIndex = VIEWS[at] === here ? 0 : -1;
   });
   search.placeholder = t('notebook.search');
   search.setAttribute('aria-label', search.placeholder);
-  empty.replaceChildren(Object.assign(document.createElement('strong'), {textContent: t('notebook.emptyTitle')}), t('notebook.empty'));
+  for (const el of [fresh, freshEmpty]) {
+   el.innerHTML = icon('plus');
+   el.append(t('notebook.new'));
+  }
+  naming.placeholder = t('notebook.newName');
+  naming.setAttribute('aria-label', naming.placeholder);
+  empty.replaceChildren(Object.assign(document.createElement('strong'), {textContent: t('notebook.emptyTitle')}), t('notebook.empty'), freshEmpty);
   /* Livre não tem matéria: nem notas, nem erros. */
   tabs[2].hidden = tabs[3].hidden = !course();
  }
@@ -326,10 +344,48 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
   } catch (reason) { if (id === reading && active && notes) report(reason); }
  }
 
+ function startNew() {
+  if (!leaveEdit()) return;
+  naming.hidden = false;
+  fresh.hidden = true;
+  view.classList.remove('is-empty');
+  naming.focus();
+ }
+
+ function endNew() {
+  naming.hidden = true;
+  naming.value = '';
+  fresh.hidden = false;
+  view.classList.toggle('is-empty', !entries.length);
+ }
+
+ /** Cria o arquivo já com o nome e abre a nota para escrever. */
+ async function createNote() {
+  const title = naming.value.trim(), courseId = course();
+  if (!title || saving) return;
+  saving = true;
+  try {
+   const {rel} = await api.courseNotesCreate({courseId, title});
+   if (courseId !== course() || !active || !notes) return;
+   /* O que estava em edição já teve a pergunta no `startNew`. */
+   editing = false;
+   editor = null;
+   endNew();
+   search.value = '';
+   await reload(rel);
+   const note = documentNote;
+   if (!note || note.rel !== rel) return;
+   caret = note.content.length;
+   editing = true;
+   paintReader();
+  } catch (reason) { report(reason); }
+  finally { saving = false; }
+ }
+
  function sync() {
   view.hidden = !active || !notes;
   reviewView.hidden = !active || notes;
-  view.classList.toggle('is-empty', !entries.length);
+  view.classList.toggle('is-empty', !entries.length && naming.hidden);
   paintTabs();
  }
 
@@ -377,6 +433,7 @@ export function createNotebookNotes({course, api, ask, review, error, shown}) {
    paintReader();
   }
   search.value = '';
+  endNew();
   paintRows();
   all = errors = false;
   notes = Boolean(openedCourse) && Boolean(preferred || localStorage.getItem(STORE) === 'notes');

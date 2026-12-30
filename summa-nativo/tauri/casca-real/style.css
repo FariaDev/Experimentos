@@ -265,6 +265,7 @@ html.i18n-pending svg text{fill:transparent}
 :root[data-text-spacing] .livros-texto-atual:has(+ .livros-texto-atual)::before{bottom:-1.5em}
 :root[data-underline-links] :is(a[href],.set-link,.guide-link,.component-link,.step-link,.setup-link){text-decoration:underline;text-underline-offset:.18em}
 [data-subject]{--subject-fg:#161616}
+[data-subject]{--subject-hover:light-dark(color-mix(in oklab,var(--subject) 90%,white),color-mix(in oklab,var(--subject) 84%,var(--fg)))}
 [data-subject=calc]{--subject:var(--sub-calc)}
 [data-subject=fis]{--subject:var(--sub-fis)}
 [data-subject=alg]{--subject:var(--sub-alg)}

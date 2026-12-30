@@ -18,6 +18,8 @@
    e os pés a continuam. O recorte anda 1px para dentro: a largura da aba é quebrada, e
    sobraria um fio da borda reta. */
 .tab.on{height:35px;margin-bottom:-1px;padding-bottom:6px;background:var(--surface);color:var(--fg);border-color:var(--sheet-edge);border-top-width:1px;border-radius:var(--r-sm) var(--r-sm) 0 0}
+/* A ferramenta aberta não encolhe: o nome dela é curto, e a conta das abas já o prevê. */
+.tab.on.tab-tool{flex-shrink:0}
 .tab.on::before,.tab.on::after{
  content:"";position:absolute;bottom:0;box-sizing:border-box;width:17px;height:17px;border:solid var(--sheet-edge);
  box-shadow:0 0 0 8px var(--surface);pointer-events:none;
@@ -50,7 +52,7 @@
 #tabs-more[hidden]{display:none}
 #tabs-more .icon{width:14px;height:14px}
 #tabs :is(#tabs-add-pop,#tabs-more-pop){top:42px;right:auto;width:264px}
-#tabs :is(#tabs-add-pop,#tabs-more-pop){overflow-y:auto}
+#tabs :is(#tabs-add-pop,#tabs-more-pop){overflow-y:auto;outline:0}
 #tabs :is(#tabs-add-pop,#tabs-more-pop) :is(button,.more-row,hr){flex:none}
 #tabs-more-pop .more-row{position:relative;display:flex}
 #tabs-more-pop .more-row>:first-child{flex:1;min-width:0;padding-right:38px}

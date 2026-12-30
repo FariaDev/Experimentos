@@ -599,8 +599,7 @@ fn instalar_menu_interno(
             SubmenuBuilder::new(app, rotulo(pedido, "menu.window", "Janela"))
                 .item(&PredefinedMenuItem::minimize(app, None)?)
                 .item(&PredefinedMenuItem::zoom(app, None)?)
-                .item(&PredefinedMenuItem::separator(app)?)
-                .item(&PredefinedMenuItem::close_window(app, None)?)
+                /* Sem "Fechar janela": o ⌘W é da aba, e o menu nativo o tomaria antes da tela. */
                 .item(&PredefinedMenuItem::separator(app)?)
                 .item(&PredefinedMenuItem::bring_all_to_front(app, None)?)
                 .build()?,

@@ -130,7 +130,7 @@ function paint(){
   bar.querySelector('.review-pdf-notes')?.remove();
   /* As anotações nos PDFs eram item do menu Estudar; a porta agora é o Caderno. */
   const notes=document.createElement('button');
-  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.innerHTML=icon('textQuote');notes.append(t('study.notes'));
+  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.innerHTML=icon('textQuote');notes.append(Object.assign(document.createElement('span'),{textContent:t('study.notes')}));notes.setAttribute('aria-label',t('study.notes'));notes.dataset.tip=t('study.notes');
   bar.append(notes);
   bar.querySelector('.review-training')?.remove();
   /* À vista, o próprio treino tem a saída; de lado, o botão volta a ele. */
@@ -400,8 +400,8 @@ async function saveReview(payload){
 async function removeItem(id){
  const item=entryItem(id);
  if(!item)return;
- if(!confirm(t('review.confirmRemove',{question:item.question.slice(0,60)})))return;
- if(await saveReview({mode:'remove',item:coreItemPlain(item)}))toast(message('review.removed'));
+ /* Sem pergunta antes: o aviso já oferece Desfazer. */
+ await saveReview({mode:'remove',item:coreItemPlain(item)});
 }
 
 /* ---------- o diálogo ---------- */
@@ -455,6 +455,7 @@ export function openReviewDialog(options={}){
  dialog._proposalSilent=false;
  fillReviewDialog(options);
  /* O Esc não muda o `returnValue`: sem isto valeria o Guardar da vez anterior. */
+ const heading=dialog._mode==='edit'&&$('#review-dialog-title');if(heading)heading.textContent=t('review.editTitle');
  if(!dialog.open){dialog.returnValue='';dialog.showModal();}
 }
 

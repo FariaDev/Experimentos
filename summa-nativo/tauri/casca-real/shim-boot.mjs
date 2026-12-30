@@ -1637,6 +1637,10 @@ conversasLivro = criarConversasLivro({
   lerTutor: (id) => obterLivrosB7().lerJsonLivro(id, 'tutor.json', null),
   gravarTutor: (id, valor) => obterLivrosB7().gravarJsonLivro(id, 'tutor.json', valor),
   emitir: (id, state) => dispararOuvintes('onLivrosTutor', {id, state}),
+  terminou: async ({livro, falhou}) => {
+    const indice = await obterLivrosB7().lerJsonLivro(livro, 'indice.json', null);
+    window.dispatchEvent(new CustomEvent('desk-book-turn-end', {detail: {id: livro, title: String(indice?.titulo || ''), broke: falhou}}));
+  },
   falaDoLivro: (texto) => nucleosB7().ajudantes.falaDoLivro(texto),
   selecaoPadrao: async () => {
     const selecao = await selecaoCorrenteTutor(Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []);
@@ -3562,6 +3566,7 @@ function obterEstudoB7() {
       const existe = await invoke('casca_livro_referencia_existe', {id}).catch(() => null);
       return existe === true;
     },
+    gravarNotaCurso: gravarNotaCursoB7,
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
@@ -4811,6 +4816,54 @@ function stemNotaTitulo(titulo, maxTitulo) {
   return texto;
 }
 
+/* Funil de gravação da nota do cartão (#139), espelho de
+   `services.noteSave` + `course-notes.saveNote` da fiel: conteúdo e
+   título revalidados aqui (os textos são os de `err.note.badContent`/
+   `badTitle`/`badRoot`/`noName` do catálogo pt-BR, os mesmos que o host
+   fiel entrega ao renderer), nome saneado pelo `stemNotaTitulo` e
+   colisão avançando `-2`, `-3`, … sem nunca sobrescrever. O Rust
+   (`criar_nota`) é só o I/O exclusivo: nome tomado volta `NOTA_EXISTE`
+   e só ele avança a tentativa. */
+/** @param {unknown} titulo @param {unknown} conteudo @returns {Promise<any>} */
+async function gravarNotaCursoB7(titulo, conteudo) {
+  /* Preguiçoso como na fábrica do cartão: o destructure do nascimento
+     pode ser o fallback vazio do boot (antes da publicação de
+     `__summaB7` pelo ESM do renderer). */
+  const nucleosAgora = nucleosB7().nucleos;
+  const maxTitulo = Number(nucleosAgora.tutornotes.maxTitle());
+  const maxConteudo = Number(nucleosAgora.tutornotes.maxContent());
+  const texto = typeof conteudo === 'string' ? conteudo : '';
+  if (!texto.trim() || texto.length > maxConteudo) {
+    throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
+  }
+  const tituloRuim = (/** @type {string} */ valor) => !valor || valor.length > maxTitulo
+    || valor.includes('..') || valor.includes('/') || valor.includes('\\')
+    || valor.includes('\n') || valor.includes('\r');
+  const erroTitulo = () => new Error(mensagemTutor('err.note.badTitle', {max: maxTitulo}));
+  const limpo = typeof titulo === 'string' ? titulo.trim() : '';
+  if (tituloRuim(limpo)) throw erroTitulo();
+  const stem = stemNotaTitulo(limpo, maxTitulo);
+  if (!stem || tituloRuim(stem)) throw erroTitulo();
+  const {id: courseId} = cursoAtualB7();
+  const freeSessionId = courseId === ID_LIVRE ? livreSessoes.ativo()?.id : undefined;
+  for (let tentativa = 0; tentativa < 500; tentativa += 1) {
+    const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
+    try {
+      return await invoke('casca_curso_notas_criar', {courseId, freeSessionId, rel, conteudo: texto});
+    } catch (erro) {
+      const mensagem = String(/** @type {any} */ (erro)?.message || erro);
+      if (mensagem.includes('NOTA_EXISTE')) continue;
+      if (mensagem.includes('NOTA_CONTEUDO')) {
+        throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
+      }
+      /* `NOTA_CAMINHO` e o resto, depois das recusas acima, são falha da
+         pasta da matéria no comando — o texto fiel desse caminho. */
+      throw new Error(mensagemTutor('err.note.badRoot'));
+    }
+  }
+  throw new Error(mensagemTutor('err.note.noName'));
+}
+
 function obterCartaoB7() {
   const pronto = nucleosB7Prontos();
   if (cartaoB7 && (cartaoB7Pronto || !pronto)) return cartaoB7;
@@ -4850,52 +4903,7 @@ function obterCartaoB7() {
       if (sessao !== sessaoB7()) return {sent: false, retryable: true, error: '\u{E000}quiz.wrongConversation'};
       return deskReal.enviarResultadoCartao(texto, sessao);
     },
-    /* Funil de gravação da nota do cartão (#139), espelho de
-       `services.noteSave` + `course-notes.saveNote` da fiel: conteúdo e
-       título revalidados aqui (os textos são os de `err.note.badContent`/
-       `badTitle`/`badRoot`/`noName` do catálogo pt-BR, os mesmos que o host
-       fiel entrega ao renderer), nome saneado pelo `stemNotaTitulo` e
-       colisão avançando `-2`, `-3`, … sem nunca sobrescrever. O Rust
-       (`criar_nota`) é só o I/O exclusivo: nome tomado volta `NOTA_EXISTE`
-       e só ele avança a tentativa. */
-    gravarNotaCurso: async (titulo, conteudo) => {
-      /* Preguiçoso como na fábrica do cartão: o destructure do nascimento
-         pode ser o fallback vazio do boot (antes da publicação de
-         `__summaB7` pelo ESM do renderer). */
-      const nucleosAgora = nucleosB7().nucleos;
-      const maxTitulo = Number(nucleosAgora.tutornotes.maxTitle());
-      const maxConteudo = Number(nucleosAgora.tutornotes.maxContent());
-      const texto = typeof conteudo === 'string' ? conteudo : '';
-      if (!texto.trim() || texto.length > maxConteudo) {
-        throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
-      }
-      const tituloRuim = (/** @type {string} */ valor) => !valor || valor.length > maxTitulo
-        || valor.includes('..') || valor.includes('/') || valor.includes('\\')
-        || valor.includes('\n') || valor.includes('\r');
-      const erroTitulo = () => new Error(mensagemTutor('err.note.badTitle', {max: maxTitulo}));
-      const limpo = typeof titulo === 'string' ? titulo.trim() : '';
-      if (tituloRuim(limpo)) throw erroTitulo();
-      const stem = stemNotaTitulo(limpo, maxTitulo);
-      if (!stem || tituloRuim(stem)) throw erroTitulo();
-      const {id: courseId} = cursoAtualB7();
-      const freeSessionId = courseId === ID_LIVRE ? livreSessoes.ativo()?.id : undefined;
-      for (let tentativa = 0; tentativa < 500; tentativa += 1) {
-        const rel = tentativa === 0 ? `Notas/${stem}.md` : `Notas/${stem}-${tentativa + 1}.md`;
-        try {
-          return await invoke('casca_curso_notas_criar', {courseId, freeSessionId, rel, conteudo: texto});
-        } catch (erro) {
-          const mensagem = String(/** @type {any} */ (erro)?.message || erro);
-          if (mensagem.includes('NOTA_EXISTE')) continue;
-          if (mensagem.includes('NOTA_CONTEUDO')) {
-            throw new Error(mensagemTutor('err.note.badContent', {max: maxConteudo}));
-          }
-          /* `NOTA_CAMINHO` e o resto, depois das recusas acima, são falha da
-             pasta da matéria no comando — o texto fiel desse caminho. */
-          throw new Error(mensagemTutor('err.note.badRoot'));
-        }
-      }
-      throw new Error(mensagemTutor('err.note.noName'));
-    },
+    gravarNotaCurso: gravarNotaCursoB7,
     temaAtual: () => (typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : '') || estadoEmMemoria.theme || 'system',
     /* DECISÃO B.11 nº 7 (fatia 12): o documento de peça sai do runtime de
        peças (peca-shim) — corpo do roteiro + folha do kit. */
@@ -4941,7 +4949,7 @@ const NOMES_ESTUDO_B7 = [
   'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
   'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
   'examRound',
-  'courseNotesList', 'courseNotesRead', 'courseNotesWrite',
+  'courseNotesList', 'courseNotesRead', 'courseNotesWrite', 'courseNotesCreate',
   'courseNotesReveal', 'courseNotesObsidian', 'courseNotesOpenObsidian',
 ];
 const NOMES_CARTAO_B7 = [
@@ -7064,6 +7072,10 @@ async function tratarPdfSoltado(carga) {
   return;
 }
 escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga); });
+/* Clique na notificação: o Rust devolve o destino à janela que avisou. */
+escutarEventoTauri('casca-notificacao-abrir', (destino) => {
+  window.dispatchEvent(new CustomEvent('desk-notification-open', {detail: destino}));
+});
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
@@ -7129,6 +7141,8 @@ function backupPreguicoso() {
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando() || conversasLivro?.tradutorOcupado() === true ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
+      ocupadoNaSolta: () => ocupadoNaSolta.perguntar(),
+      aoEsperarSolta: (esperando) => { window.dispatchEvent?.(new CustomEvent('desk-restauro-espera', {detail: {esperando}})); },
       idioma: () => idioma,
       registrarLogFiel,
       /* Fiel `main.cjs:270-271` (`mutate:freeMutate`, `persist:()=>persist(true)`):

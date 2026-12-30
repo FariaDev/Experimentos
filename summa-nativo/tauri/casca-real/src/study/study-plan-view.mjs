@@ -16,6 +16,7 @@ import {growField} from '../field-grow.mjs';
 import {startExamRound} from './no-hints-round.mjs';
 import {isoOfDay, localDayOf} from './study-stats-range.mjs';
 import * as plan from './study-plan.mjs';
+import {showUndoNotice} from '../undo-deletion.mjs';
 
 /** @typedef {{id: string, action: string}} FocusTarget controle a focar depois de repintar (`data-id` + `data-action`) */
 /** @typedef {{courseId: string, id: string, name: string, date: string}} ExamDraft prova aberta no formulário, ainda não salva */
@@ -30,7 +31,7 @@ let part = 'plan';
 let examDraft = null;
 
 /**
- * O Plano vale só numa matéria: no Livre e sem matéria o gatilho some.
+ * O Plano vale só numa matéria: no Livre o gatilho fica desligado.
  * @param {{kind: string} | null} workspace
  * @example planAvailable({kind: 'free'}) // false no Livre
  */
@@ -81,7 +82,10 @@ function baseName(path) {
  */
 function paintTrigger() {
   if (!menu) return;
-  menu.hidden = !planAvailable(S.workspace);
+  /* Na Livre a linha fica, desligada: sumir faria as matérias pularem embaixo do cursor. */
+  menu.hidden = !S.currentCourseId || !planShown(S.appConfig?.desk);
+  const row = /** @type {HTMLButtonElement|null} */ (menu.querySelector('.study-plan-trigger'));
+  if (row) row.disabled = !planAvailable(S.workspace);
   const cur = plan.studyPlanSnapshot();
   const now = cur.tasks.find((task) => task.id === plan.currentTaskId(cur));
   const trigger = menu.querySelector('.study-plan-trigger');
@@ -90,7 +94,7 @@ function paintTrigger() {
   if (label) label.textContent = nowText ? ` ${nowText}` : '';
   /* O `title` do HTML venceria a dica pintada aqui e ficaria no idioma antigo. */
   trigger?.removeAttribute('title');
-  trigger?.setAttribute('data-tip', nowText || t('plan.title'));
+  trigger?.setAttribute('data-tip', row?.disabled ? t('plan.freeTip') : nowText || t('plan.title'));
 }
 
 /**
@@ -154,7 +158,7 @@ function openPdfMenu(anchor, id) {
 /** Os dois rótulos de cima; sem matéria aberta só há Estatísticas, e eles saem. @returns {HTMLElement} */
 function partTabs() {
   const box = make('div', {class: 'notebook-segment', role: 'tablist', 'aria-label': t('plan.trigger')}, ['plan', 'stats'].map((id) => make('button', {
-    type: 'button', role: 'tab', id: `plan-tab-${id}`, 'data-part': id, 'aria-controls': `plan-${id}`, 'aria-selected': String(part === id), tabindex: part === id ? '0' : '-1',
+    type: 'button', role: 'tab', id: `plan-tab-${id}`, 'data-part': id, 'data-label': t(id === 'plan' ? 'plan.trigger' : 'plan.stats'), 'aria-controls': `plan-${id}`, 'aria-selected': String(part === id), tabindex: part === id ? '0' : '-1',
   }, [t(id === 'plan' ? 'plan.trigger' : 'plan.stats')])));
   box.hidden = !planAvailable(S.workspace);
   return box;
@@ -428,6 +432,12 @@ function openTaskPage(id) {
   openRef(baseName(task.pdf), task.page, task.pdf).catch((error) => toast(error.message));
 }
 
+/** O mesmo aviso do Caderno; aqui o Desfazer é da própria tela. @param {string} text @param {() => void} undo */
+function offerUndo(text, undo) {
+  const course = String(S.currentCourseId || '');
+  showUndoNotice({text, undo, scopeKey: course, scopeNow: () => String(S.currentCourseId || '')}).catch(() => {});
+}
+
 /**
  * Subir, descer, apagar: reordena ou tira a tarefa e leva o foco ao vizinho.
  * @param {string} action
@@ -439,7 +449,13 @@ function moveOrRemove(action, id) {
   const cur = plan.studyPlanSnapshot();
   if (action === 'remove') {
     const {plan: next, focusId} = plan.removeTaskAt(cur, id);
+    const index = cur.tasks.findIndex((task) => task.id === id), task = cur.tasks[index];
     commitPlan(next, focusId ? {id: focusId, action: 'text'} : {id: '', action: 'add'});
+    if (task?.text.trim()) offerUndo(t('plan.taskRemoved'), () => {
+      const now = plan.studyPlanSnapshot();
+      if (now.tasks.some((one) => one.id === id)) return;
+      commitPlan({...now, tasks: [...now.tasks.slice(0, index), task, ...now.tasks.slice(index)]}, {id, action: 'text'});
+    });
     return;
   }
   commitPlan(plan.moveTask(cur, id, action === 'up' ? -1 : 1), {id, action});
@@ -466,7 +482,14 @@ function onPopClick(event) {
     renderPop();
     focusControl({id, action: id ? 'exam-edit' : 'exam-add'});
   }
-  else if (action === 'exam-delete') commitExam(plan.removeExam(plan.studyPlanSnapshot(), id), {id: '', action: 'exam-add'});
+  else if (action === 'exam-delete') {
+    const exam = plan.studyPlanSnapshot().exams.find((one) => one.id === id);
+    commitExam(plan.removeExam(plan.studyPlanSnapshot(), id), {id: '', action: 'exam-add'});
+    if (exam) offerUndo(t('plan.examRemoved'), () => {
+      const now = plan.studyPlanSnapshot();
+      if (!now.exams.some((one) => one.id === id)) commitExam({...now, exams: [...now.exams, exam]}, {id, action: 'exam-edit'});
+    });
+  }
   else if (action === 'exam-plan' || action === 'exam-mock') useExamOffer(id, action === 'exam-plan' ? 'plan' : 'mock');
   else if (action === 'exam-round') {
     void startExamRound(id);
@@ -552,6 +575,20 @@ export function initStudyPlanView(openPlan = () => {}) {
   pop.addEventListener('change', onPopChange);
   pop.addEventListener('input', onPopInput);
   pop.addEventListener('keydown', onPopKey);
+  /* A linha deixada em branco some ao sair dela. O repinte também tira o foco: por isso a espera. */
+  pop.addEventListener('focusout', (event) => {
+    const field = /** @type {HTMLElement} */ (event.target);
+    if (field?.dataset?.action !== 'text') return;
+    const id = field.dataset.id || '';
+    setTimeout(() => {
+      const now = /** @type {HTMLElement|null} */ (document.activeElement);
+      if (!document.hasFocus() || (now?.dataset?.id === id && now.closest('#study-plan-pop'))) return;
+      const result = plan.removeEmptyTask(plan.studyPlanSnapshot(), id);
+      if (!result.removed) return;
+      const keep = now?.closest('#study-plan-pop') && now.dataset.action ? {id: now.dataset.id || '', action: now.dataset.action} : null;
+      commitPlan(result.plan, keep);
+    });
+  });
   menu.querySelector('.study-plan-trigger')?.addEventListener('click', () => { part = 'plan'; openPlan(); });
   window.addEventListener('desk-stage-panel', (event) => {
     if (/** @type {CustomEvent<{id: string}>} */ (event).detail?.id === 'plan') renderPop();

@@ -6,6 +6,8 @@
 
 export const COMPOSER_DEFAULT_LINES = 1;
 export const COMPOSER_MIN_LINES = 1;
+/** O que não é campo: o cabeçalho, os botões, o rodapé e um pedaço da conversa sempre à vista. */
+const COMPOSER_REST = 260;
 
 /** Altura de `lines` linhas do campo, em px inteiros.
  *  @param {number} lines @param {number} lineHeight
@@ -31,7 +33,7 @@ export function chosenComposerHeight(saved, readingSize) {
 }
 
 /** Piso, teto e padrão da altura para a coluna atual. O teto é metade da
- *  coluna; numa coluna baixa demais para duas linhas, o piso de duas linhas
+ *  coluna, ou menos se a conversa fosse sumir; numa coluna baixa demais para duas linhas, o piso de duas linhas
  *  vence (o campo nunca desaparece).
  *  @param {{lineHeight:number, columnHeight:number}} facts
  *  @returns {{min:number, max:number, default:number}}
@@ -41,8 +43,8 @@ export function composerHeightLimits({lineHeight, columnHeight}) {
   const line = Number(lineHeight);
   if (!Number.isFinite(line) || line <= 0) return {min: 0, max: Infinity, default: 0};
   const min = composerHeightForLines(COMPOSER_MIN_LINES, line);
-  const half = Number(columnHeight) / 2;
-  const max = Number.isFinite(half) && half > 0 ? Math.max(min, Math.round(half)) : Infinity;
+  const column = Number(columnHeight);
+  const max = column > 0 && Number.isFinite(column) ? Math.max(min, Math.round(Math.min(column / 2, column - COMPOSER_REST))) : Infinity;
   return {min, max, default: composerHeightForLines(COMPOSER_DEFAULT_LINES, line)};
 }
 

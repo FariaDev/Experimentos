@@ -328,7 +328,7 @@ function handleChatEvent(e){
   if(turnState.turnLog){
    /* O código de saída fica no log da Mesa; o diário conta em português. */
    const said=String(e.message||'').includes('tutor.error.stopped')?tutorStateCore.reasonLine(String(e.message)):e.message;
-   const error=worklog.addError(turnState.turnLog,uiT('tutor.error.diary',{reason:uiText(String(said))}));
+   const error=worklog.addError(turnState.turnLog,uiText(String(said)));
    if(error){
     /* Só conta se o diário vai abrir sozinho (E3: sem resposta parcial);
        recolhido, o motivo ficaria escondido sem o aviso. */

@@ -216,6 +216,8 @@ export function origemSandboxPostMessageAceita(origem) {
  *  por postMessage. Recarregar a página cancela os que estavam no ar, e o Rust
  *  repetia todos: o menu reabria sozinho, uma pergunta ao tutor podia ir duas
  *  vezes. Com a página saindo, a falha não volta a quem pediu e nada se repete.
+ *  O que é pedido já na saída (a gravação do `beforeunload`) nem sai por `fetch`,
+ *  que seria cancelado: a recusa manda direto por postMessage, uma vez só.
  *  @param {any} janela */
 export function naoRepetirComandosAoSair(janela) {
   const original = janela.fetch;
@@ -234,8 +236,9 @@ export function naoRepetirComandosAoSair(janela) {
     throw erro;
   });
   janela.fetch = (/** @type {any} */ alvo, /** @type {any} */ opcoes) => {
+    if (!/^(?:ipc:\/\/localhost|https?:\/\/ipc\.localhost)\//.test(String(alvo?.url ?? alvo))) return original.call(janela, alvo, opcoes);
+    if (saindo) return Promise.reject(new TypeError('a página está saindo'));
     const pedido = original.call(janela, alvo, opcoes);
-    if (!/^(?:ipc:\/\/localhost|https?:\/\/ipc\.localhost)\//.test(String(alvo?.url ?? alvo))) return pedido;
     return calarNaSaida(pedido).then((resposta) => {
       for (const leitura of ['json', 'text', 'arrayBuffer']) {
         const ler = resposta[leitura];

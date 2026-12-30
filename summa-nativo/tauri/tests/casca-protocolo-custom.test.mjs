@@ -258,3 +258,11 @@ test('resposta cortada no meio pela saída também não repete, e outros endere�
   await p.assentar();
   assert.deepEqual(p.repetidos, ['./textos/pt.json']);
 });
+
+test('gravação pedida já na saída vai direto pelo caminho reserva, sem passar pelo fetch', async () => {
+  const p = paginaComIpc();
+  p.ouvintes.beforeunload();
+  p.mandar('ipc://localhost/casca_fila_gravar');
+  await p.assentar();
+  assert.deepEqual(p.repetidos, ['ipc://localhost/casca_fila_gravar']);
+});
