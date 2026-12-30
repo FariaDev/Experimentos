@@ -11,9 +11,18 @@ globalThis.document = /** @type {any} */ ({
   readyState: 'complete', visibilityState: 'visible', hasFocus: () => emFoco,
   querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {},
 });
-globalThis.localStorage = /** @type {any} */ ({getItem: () => JSON.stringify({sound: false, notify: true, focused: false}), setItem: () => {}});
+let comSom = false;
+globalThis.localStorage = /** @type {any} */ ({getItem: () => JSON.stringify({sound: comSom, notify: true, focused: false}), setItem: () => {}});
+const notas = [];
+const parametro = () => ({setValueAtTime: () => {}, linearRampToValueAtTime: () => {}, exponentialRampToValueAtTime: () => {}, cancelScheduledValues: () => {}});
+class Audio {
+  state = 'running'; currentTime = 0; destination = {};
+  createOscillator() { return {frequency: {setValueAtTime: (f) => notas.push(f)}, connect: () => {}, start: () => {}, stop: () => {}, addEventListener: () => {}}; }
+  createGain() { return {gain: parametro(), connect: () => {}}; }
+}
 const janela = new EventTarget();
 globalThis.window = /** @type {any} */ (janela);
+/** @type {any} */ (janela).AudioContext = Audio;
 /** @type {any} */ (janela).desk = {
   testMode: async () => false,
   onEvent: (fn) => { ouvintes.tutor = fn; },
@@ -64,6 +73,17 @@ test('conversa à parte e livro também avisam', () => {
   janela.dispatchEvent(new CustomEvent('desk-book-turn-end', {detail: {id: 'l1', title: 'Geometria analítica', broke: false}}));
   assert.deepEqual(avisos.map((a) => a.destination), [{kind: 'side', course: 'calculo', session: 's1'}, {kind: 'book', book: 'l1'}]);
   assert.match(avisos[1].title, /^Geometria analítica: /);
+});
+
+test('o som de resposta pronta sobe e o de erro desce, mais grave', () => {
+  comSom = true;
+  notas.length = 0;
+  emitir({type: 'agent_start'}, {type: 'agent_settled'});
+  assert.deepEqual(notas, [523, 698]);
+  notas.length = 0;
+  emitir({type: 'agent_start'}, {type: 'agent_settled', isError: true});
+  assert.deepEqual(notas, [440, 330]);
+  comSom = false;
 });
 
 test('título longo é cortado; sem matéria, o nome do app', () => {
