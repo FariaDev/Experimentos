@@ -286,6 +286,7 @@ body.livro-cheio .livros-leitura-layout{position:fixed;inset:0;z-index:20;visibi
 /* A leitura é a janela inteira: um contorno em volta dela não diz onde o foco está. */
 .livros-cheia .livros-vista:focus-visible{outline:0}
 .livros-cheia .livros-leitor-cab{height:46px;border-bottom:0;padding-inline:calc(14px + var(--lights-w)) 14px}
+body.mac-lights:not(.tela-cheia) .livros-cheia .livros-leitor-cab{padding-inline-start:calc(var(--lights-w) + var(--space-7) + var(--space-0))}
 body.custom-titlebar .livros-cheia .livros-leitor-cab{padding-inline-end:calc(14px + var(--titlebar-reserve,138px))}
 .livros-modo{display:flex;align-items:center;gap:6px;flex:none;height:34px;margin-inline-start:8px;padding:0 10px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
 .livros-modo svg{width:16px;height:16px;color:var(--muted)}
