@@ -475,7 +475,8 @@ test('pausa durante rolagem, digitação, IME, seleção e escrita do tutor (des
     // 3. Seleção sai -> retoma; durante digitação (keydown/input/composition) volta a pausar.
     env.setSelecao({rangeCount: 0, isCollapsed: true, getRangeAt: () => null, toString: () => ''});
     documento.dispatchEvent(new Event('selectionchange'));
-    await esperar(15);
+    // O relógio do Windows anda de 15 em 15 ms: espera a primeira bolha, não um prazo fixo.
+    for (let i = 0; i < 400 && !formatadosBg.length; i++) await esperar(1);
     const aposSelecao = formatadosBg.length;
     assert.ok(aposSelecao > 0 && aposSelecao < 14, `retomou após limpar seleção (${aposSelecao})`);
 
