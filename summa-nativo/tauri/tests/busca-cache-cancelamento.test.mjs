@@ -182,3 +182,12 @@ test('busca antiga é cancelada assim que outra consulta começa e cede fatias p
   assert.equal(nova.cancelled, undefined);
   assert.equal(nova.hits.length, 1, 'busca nova termina normal e encontra o último documento');
 });
+
+test('buscas do tutor em paralelo na mesma matéria valem as duas', async (t) => {
+  const corpus = montarCorpus(2, 2);
+  t.after(() => corpus.limpar());
+  const env = criarMotorDeTeste(corpus);
+  const buscar = (/** @type {string} */ query) => env.motor.search({query, soCurso: 'calculo', scope: {sources: ['pdf'], courses: ['calculo']}, limit: 5});
+  const respostas = await Promise.all([buscar('integral definida'), buscar('derivada parcial'), buscar('limite lateral')]);
+  assert.deepEqual(respostas.map((r) => r.cancelled), [undefined, undefined, undefined], 'cada ferramenta espera a própria resposta');
+});

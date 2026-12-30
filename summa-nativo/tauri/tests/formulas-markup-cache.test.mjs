@@ -120,6 +120,10 @@ test('markup: mantém MathML completo, não re-sanitiza fórmula do cache e prot
   markup('<a href="https://exemplo.test" title="$y^2$">link</a>', true);
   assert.ok(purifyInputs.some((s) => s.includes('title="') && s.includes('katex')), 'token em atributo entra antes do DOMPurify');
 
+  // Atributo mal fechado: a aspa solta engana quem lê o HTML cru, mas a fórmula não pode abrir a aspa do título
+  const armadilha = markup('<a b=c"> <img title=">$ onerror=alert(1) x$">', true);
+  assert.doesNotMatch(armadilha, /title="[^"]*<span data-tex="/, 'fórmula nunca é colada dentro de um atributo já pronto');
+
   // Texto literal MATHPLACEHOLDER0END do modelo não colide com fórmula real
   const colisao = markup('literal MATHPLACEHOLDER0END e fórmula $z^2$', true);
   assert.ok(colisao.includes('literal MATHPLACEHOLDER0END'), 'texto literal preservado intacto');

@@ -219,3 +219,19 @@ test('publicoDeCaminho lê o descritor uma única vez e rotuloDaSessao preserva 
   assert.equal(rotuloDaSessao({started: d1, preview: 'Cálculo'}), rotuloDaSessao({started: d1, preview: 'Cálculo'}));
   assert.notEqual(rotuloDaSessao({started: d1, preview: 'Cálculo'}), rotuloDaSessao({started: d2, preview: 'Cálculo'}));
 });
+
+test('conversa criada enquanto outra abria não some da lista gravada', async () => {
+  const m = criarMundoSessoes(4);
+  const listaBase = await m.loja.listaDoCurso(CURSO);
+  /* Chega uma quinta conversa entre a leitura da lista e a gravação. */
+  const novo = criarMundoSessoes(5);
+  const extra = novo.sessoesEstado[4];
+  const nome = extra.path.split('/').pop() || '';
+  m.arquivos.set(nome, /** @type {any} */ (novo.arquivos.get(nome)));
+  m.estado.courseStates[CURSO].sessions = [...m.estado.courseStates[CURSO].sessions, extra];
+
+  const alvo = m.sessoesEstado[1].path;
+  const lista = await m.loja.definirCorrenteDoCurso(CURSO, alvo, {listaBase});
+  assert.ok(lista.some((s) => s.path === extra.path), 'a lista devolvida traz a conversa nova');
+  assert.ok(m.estado.courseStates[CURSO].sessions.some((/** @type {any} */ s) => s.path === extra.path), 'e a gravada também');
+});
