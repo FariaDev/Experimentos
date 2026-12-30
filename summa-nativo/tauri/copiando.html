@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Janela da cópia da primeira abertura (src-tauri/src/janela_copia.rs). Só mostra: não chama comando nenhum. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Summa</title>
+<style>
+@font-face{font-family:"Wix Madefor Text";src:url("casca-real/src/fonts/WixMadeforText.woff2") format("woff2");font-weight:400 700}
+@font-face{font-family:"STIX Two Text";src:url("casca-real/src/fonts/STIXTwoText.woff2") format("woff2");font-weight:400 700}
+/* As cores são as de casca-real/style.css. */
+:root{color-scheme:light dark;--fg:light-dark(#161616,#f4f4f4);--muted:light-dark(#565656,#b0b0b0)}
+:root[data-tema=light]{color-scheme:light}
+:root[data-tema=dark]{color-scheme:dark}
+body{
+  margin:0;height:100vh;box-sizing:border-box;padding:0 40px;overflow:hidden;cursor:default;user-select:none;-webkit-user-select:none;
+  display:flex;flex-direction:column;justify-content:center;
+  color:var(--fg);background:light-dark(#ffffff,#161616);
+  font:14px/1.45 "Wix Madefor Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+}
+h1{margin:0 0 18px;font:600 23px/1.2 "STIX Two Text",Georgia,serif}
+#barra{height:4px;border-radius:2px;background:light-dark(#dcdcdc,#343434);overflow:hidden}
+#feito{height:100%;border-radius:2px;background:var(--fg);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
+p{margin:12px 0 0;display:flex;justify-content:space-between;gap:16px;color:var(--muted)}
+#porcento{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){#feito{transition:none}}
+</style>
+</head>
+<body>
+<h1 id="titulo">Copiando seus estudos</h1>
+<div id="barra" role="progressbar" aria-labelledby="titulo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="feito"></div></div>
+<p><span id="nota">Isso só acontece na primeira vez.</span><span id="porcento">0%</span></p>
+<script>
+const pedido = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+document.documentElement.dataset.tema = pedido.get('tema') || 'auto';
+if (pedido.get('lang') === 'en') {
+  document.documentElement.lang = 'en';
+  $('titulo').textContent = 'Copying your studies';
+  $('nota').textContent = 'This only happens the first time.';
+}
+/* O Rust chama com a parte já feita, de 0 a 1. */
+window.progresso = parte => {
+  const inteiro = Math.floor(parte * 100);
+  $('feito').style.transform = `scaleX(${parte})`;
+  $('barra').setAttribute('aria-valuenow', inteiro);
+  $('porcento').textContent = inteiro + '%';
+};
+</script>
+</body>
+</html>
