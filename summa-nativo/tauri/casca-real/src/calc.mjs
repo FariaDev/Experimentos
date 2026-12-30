@@ -137,6 +137,11 @@ export function initCalculator(){
  if(!section)return false;
  initCalcFloat({toggle:()=>handlers.ToggleCalc(),isOpen:()=>!state.collapsed});
  render();
+ /* O resultado é da última conta feita: ao lado de outra, enganaria. */
+ section.addEventListener('input',event=>{
+  if(event.target?.id!=='expression'||state.result==null||state.result==='')return;
+  state.expression=event.target.value;state.result='';renderResult();
+ });
  return true;
 }
 

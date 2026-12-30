@@ -301,12 +301,6 @@ function numberedTabs(){
 function digitTab(n){
  return numberedTabs().filter(t=>t.dataset.id!=='mesa-free')[n-1];
 }
-function cycleToTab(dir){
- const tabs=numberedTabs();
- if(tabs.length<2)return;
- const i=tabs.findIndex(t=>t.classList.contains('active'));
- selectTab(tabs[((i<0?0:i)+dir+tabs.length)%tabs.length].dataset.id);
-}
 
 /**
  * Aplica a escolha de abas (#326) depois do boot ou do Salvar: a ferramenta
@@ -332,11 +326,12 @@ function refreshTabsOnReviewCount(){if(reviewCount()!==renderedReviewCount)rende
 
 /**
  * Recebe as ações do main e liga a medição das abas (resize e troca de conteúdo).
- * @param {{openSettings:Function, newCourse:()=>void, closeSettings:()=>Promise<boolean>, syncPaletteField:Function, menu:Record<string,Function>}} actions
+ * @param {{openSettings:Function, newCourse:()=>void, closeSettings:()=>Promise<boolean>, openGuide:()=>void, closeGuide:()=>Promise<boolean>, syncPaletteField:Function, menu:Record<string,Function>}} actions
  * @returns {void}
  * @example initHeaderTabs({openSettings,syncPaletteField,menu:{OpenHelp:openHelp}});
  */
-function initHeaderTabs({openSettings,newCourse,closeSettings,syncPaletteField,menu}){
+function initHeaderTabs({openSettings,newCourse,closeSettings,openGuide,closeGuide,syncPaletteField,menu}){
+ headerActions.openGuide=openGuide;
  headerActions.openSettings=openSettings;
  headerActions.newCourse=newCourse;
  headerActions.syncPaletteField=syncPaletteField;
@@ -349,8 +344,8 @@ function initHeaderTabs({openSettings,newCourse,closeSettings,syncPaletteField,m
  window.addEventListener('desk-tabs-lock',()=>renderTabsView());
  initStudyPlanView(()=>selectTab('plan'));
  initSidechatTab(selectTab);
- connectTabs({open:selectTab,canOpen:tabVisible,leaveTool:leaveToolTab,activeTool,closeSettings});
+ connectTabs({open:selectTab,canOpen:tabVisible,leaveTool:leaveToolTab,activeTool,closeSettings,closeGuide});
  initTitleBar({doc:document,desk:/** @type {any} */ (window).desk,label:()=>t('chrome.appMenu'),languageEvent:LANGUAGE_EVENT});
 }
 
-export {activeTabId,applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,numberedTabs,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs};
+export {activeTabId,applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,numberedTabs,digitTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs};

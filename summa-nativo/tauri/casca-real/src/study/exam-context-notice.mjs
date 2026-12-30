@@ -51,8 +51,10 @@ export function createExamContextNotice({paint, openNotebook, openTraining, open
     const hit = examNotice(studyPlanSnapshot(), day, due);
     if (!hit) return [];
     const {exam, days, dueCount} = hit;
-    const notice = t(days === 0 ? 'context.exam.today' : days === 1 ? 'context.exam.oneDay' : 'context.exam',
-      {exam: exam.name, course: S.activeCourseName, days});
+    const named = exam.name.toLocaleLowerCase().includes(String(S.activeCourseName || '').toLocaleLowerCase());
+    const key = days === 0 ? 'context.exam.today' : days === 1 ? 'context.exam.oneDay' : 'context.exam';
+    /* "P2 de Cálculo" já diz a matéria. */
+    const notice = t(named ? `${key}.named` : key, {exam: exam.name, course: S.activeCourseName, days});
     const text = dueCount > 0 ? t(dueCount === 1 ? 'context.exam.oneDue' : 'context.exam.due', {notice, count: dueCount}) : notice;
     return [{id: 'exam', text, actions: [
       ...(dueCount > 0 ? [{text: t('context.exam.open'), run: openNotebook}] : []),

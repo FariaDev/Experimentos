@@ -564,7 +564,8 @@ export class PdfPanel {
    // O mesmo termo já está destacado: o passo só troca a ativa, sem repintar.
    if(!cycle)this.refreshFind();
    if(!total){this.findActive=0;this.findOcc=null;this.updateFindCount();toast(limited?uiMessage('pdf.find.noneLimited',{max:limit}):uiMessage('pdf.find.none'));return;}
-   this.stepFind(findCore.findTarget(cycle,forward,pageHitsList(pages),toNat(this.findAnchor()),toNat(cycle?this.findActive:0)));
+   // Termo novo entra na primeira ocorrência da página aberta em diante, e dá a volta.
+   this.stepFind(findCore.findTarget(cycle||forward,forward,pageHitsList(pages),toNat(this.findAnchor()),toNat(cycle?this.findActive:0)));
    toast(uiMessage(cycle?'pdf.find.cycle':'pdf.find.found',{page:this.findOcc.page}));
    }catch(e){toast(e.message);}
    finally{button.disabled=false;}
@@ -605,6 +606,8 @@ export class PdfPanel {
   if(hadFocus)this.q('.rotate')?.focus();
  }
  nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY=zoomedScrollTop(this.scrollY,this.zoom/before,this._pageHead);this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>this.render(),50);}
+ /** ⌘0: volta a 100%. */
+ resetZoom(){this.nudgeZoom(1-this.zoom);}
  rememberScroll(){Object.assign(this,scrollToRemember(this.q('.pdf-viewport')));}
  /** Guarda página, zoom, giro e rolagem do PDF aberto, para qualquer folha. */
  keepPlace(){if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});}

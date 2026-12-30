@@ -1,13 +1,13 @@
 // @ts-check
 /* Atalho de zoom do leitor (#111): ⌘/Ctrl + (=/+) aumenta e ⌘/Ctrl - diminui o
-   zoom do leitor selecionado — o último em que a pessoa clicou ou rolou,
+   zoom do leitor (⌘/Ctrl 0 volta a 100%) selecionado — o último em que a pessoa clicou ou rolou,
    enquanto ele continua visível e aberto. O zoom da janela não muda. Sem leitor
    selecionado o atalho não é consumido: o comportamento anterior continua
    valendo (a tecla segue para o menu/Chromium). */
 
 export const ZOOM_STEP=.2;
 
-/** @typedef {{el?: HTMLElement, doc: unknown, minimized?: boolean, nudgeZoom: (delta: number) => void}} ZoomReader */
+/** @typedef {{el?: HTMLElement, doc: unknown, minimized?: boolean, nudgeZoom: (delta: number) => void, resetZoom?: () => void}} ZoomReader */
 /** @type {ZoomReader|null} */
 let selected=null;
 
@@ -60,11 +60,11 @@ export function selectedPdfReader(){
  * @example handlePdfZoomKey(event,S.panels) // true
  */
 export function handlePdfZoomKey(event,panels){
- const intent=zoomIntent(event);
- if(!intent)return false;
+ const intent=zoomIntent(event),reset=!event?.altKey&&!event?.shiftKey&&!!(event?.metaKey||event?.ctrlKey)&&event.key==='0';
+ if(!intent&&!reset)return false;
  const panel=selectedPdfReader();
  if(!panel||!Array.isArray(panels)||!panels.includes(panel))return false;
  event.preventDefault?.();
- panel.nudgeZoom(intent*ZOOM_STEP);
+ if(reset)panel.resetZoom?.();else panel.nudgeZoom(intent*ZOOM_STEP);
  return true;
 }

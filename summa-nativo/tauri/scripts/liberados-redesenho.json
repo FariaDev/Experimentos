@@ -457,6 +457,10 @@
   "Desempenho": [
    "composer/slash.mjs",
    "open-dialog.mjs"
+  ],
+  "Rodada de UX": [
+   "pdf/pdf-zoom.mjs",
+   "undo-notice.css"
   ]
  }
 }

@@ -192,6 +192,12 @@ export async function resolverMensagensDaConversa(invoke, nomeConversa, mensagen
   return mudou ? saida : mensagens;
 }
 
+/** O trecho citado do PDF abre a mensagem com ">": o nome da sessão é a pergunta, não ele. @param {string} texto */
+function semCitacao(texto) {
+  const pergunta = texto.replace(/^(?:[ \t]*>[^\n]*(?:\n|$)|\s*\n)+/, '').trim();
+  return pergunta || texto.replace(/^[ \t]*>[ \t]?/gm, '').trim();
+}
+
 /**
  * `previewOf` fiel (`native-persistence.cjs:21-27`): a prévia guardada manda;
  * sem ela, a primeira fala do aluno cortada em 160 caracteres.
@@ -202,7 +208,7 @@ export function previaDaConversaNativa(mensagens, previaAtual) {
   if (typeof previaAtual === 'string' && previaAtual) return previaAtual;
   const primeira = (Array.isArray(mensagens) ? mensagens : []).find((item) => item?.role === 'user');
   const parte = Array.isArray(primeira?.content) ? primeira.content.find((item) => item?.type === 'text') : null;
-  return parte && typeof parte === 'object' && 'text' in parte ? String(parte.text).slice(0, 160) : '';
+  return parte && typeof parte === 'object' && 'text' in parte ? semCitacao(String(parte.text)).slice(0, 160) : '';
 }
 
 const CONVERSA_NOME_RE = /^(?:opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;

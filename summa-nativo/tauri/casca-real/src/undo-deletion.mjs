@@ -2,7 +2,7 @@
 /* Aviso "Desfazer" para remoções do Caderno e das Anotações (renderer).
  *
  * Independente do toast global (não importa `state.mjs`, não usa `#toast`):
- * monta o próprio aviso efêmero com UM botão Desfazer, contador visível e
+ * monta o próprio aviso efêmero com UM botão Desfazer e
  * mensagem de erro acessível. O CSS mora em `src/undo-notice.css` (o
  * integrador liga o `<link>` no `index.html`).
  *
@@ -15,7 +15,7 @@
  *     `{ok, reason, scope, items}`);
  *   - o token NASCE no backend; este módulo só o devolve ao host no clique.
  *
- * O contador (`core.undoview.noticeMs`) só esconde a tela quando termina: o
+ * O prazo (`core.undoview.noticeMs`) só esconde a tela quando termina: o
  * token continua no processo do host até o prazo real (`ttlMs`). Nenhuma função
  * daqui apaga dados de recuperação.
  *
@@ -28,6 +28,7 @@
 import {text as uiText} from './ui-text.mjs';
 import {toNat} from './bend-nat.mjs';
 import {diskErrorText} from './disk-error.mjs';
+import {icon} from '../icons.mjs';
 
 const DEFAULT_TICK_MS = 500;
 const DONE_HIDE_MS = 3500;
@@ -98,21 +99,15 @@ function install() {
   const text = element('p', {class: 'undo-notice-text'});
   const error = element('p', {class: 'undo-notice-error', role: 'alert', hidden: true});
   const undo = element('button', {type: 'button', class: 'undo-notice-undo'});
-  const timer = element('span', {class: 'undo-notice-timer', 'aria-hidden': 'true'});
-  const close = element('button', {type: 'button', class: 'undo-notice-close', text: '×'});
-  const actions = element('div', {class: 'undo-notice-actions'}, [undo, timer, close]);
-  root.append(text, error, actions);
+  const close = element('button', {type: 'button', class: 'undo-notice-close'});
+  close.innerHTML = icon('close');
+  const actions = element('div', {class: 'undo-notice-actions'}, [undo, close]);
+  root.append(text, actions, error);
   undo.addEventListener('click', () => { void undoActive(); });
   close.addEventListener('click', () => cancelUndoNotice());
   docOf().body.append(root);
-  refs = {root, text, error, undo, timer, close, actions};
+  refs = {root, text, error, undo, close, actions};
   return refs;
-}
-
-function paintTimer(core) {
-  const ms = Number(core.remainingMs(toNat(nowOf()), toNat(active.deadline)));
-  refs.timer.textContent = `${Number(core.secondsLeft(toNat(nowOf()), toNat(active.deadline)))}s`;
-  return ms;
 }
 
 function stopClocks() {
@@ -137,7 +132,6 @@ function hideNotice() {
   refs.undo.disabled = false;
   refs.error.hidden = true;
   refs.error.textContent = '';
-  refs.timer.textContent = '';
   if (focused) {
     if (typeof deps.restoreFocus === 'function') deps.restoreFocus();
     else if (typeof refs.undo.blur === 'function') refs.undo.blur();
@@ -185,12 +179,7 @@ function tick() {
     cancelUndoNotice();
     return;
   }
-  const core = active.core;
-  if (nowOf() >= active.deadline) {
-    hideNotice();
-    return;
-  }
-  paintTimer(core);
+  if (nowOf() >= active.deadline) hideNotice();
 }
 
 async function undoActive() {
@@ -203,6 +192,12 @@ async function undoActive() {
   if (nowOf() >= active.deadline) {
     /* O host ainda tem o token até o TTL dele; a tela só parou de contar. */
     hideNotice();
+    return;
+  }
+  if (active.undo) {
+    const {undo} = active;
+    hideNotice();
+    undo();
     return;
   }
   active.busy = true;
@@ -224,7 +219,6 @@ async function undoActive() {
       return;
     }
     refs.text.textContent = kind === 'note' ? uiText(core.restoredNote()) : uiText(core.restoredReview());
-    refs.timer.textContent = '';
     if (typeof onUndone === 'function') {
       try {
         await onUndone(result);
@@ -243,8 +237,9 @@ async function undoActive() {
 /* Mostra o aviso de UMA remoção. `scopeKey`/`scopeNow` desativam o aviso quando
  * o escopo muda; `onUndone` recebe a resposta do host (ex.: `{items}`) para o
  * chamador redesenhar. */
-export async function showUndoNotice({kind = 'review', token = '', expiresAt = 0, scopeKey = '', scopeNow = null, onUndone = null, restoreFocus = null, container = null, reviewCourseId = ''} = {}) {
-  if (typeof token !== 'string' || !token) return false;
+export async function showUndoNotice({kind = 'review', token = '', expiresAt = 0, scopeKey = '', scopeNow = null, onUndone = null, restoreFocus = null, container = null, reviewCourseId = '', text = '', undo = null} = {}) {
+  /* Com `undo`, a remoção é da própria tela (Plano) e não passa pelo host. */
+  if (typeof undo !== 'function' && (typeof token !== 'string' || !token)) return false;
   install();
   const core = await ensureCore();
   cancelUndoNotice();
@@ -261,12 +256,13 @@ export async function showUndoNotice({kind = 'review', token = '', expiresAt = 0
     scopeKey: String(scopeKey || ''),
     scopeNow: typeof scopeNow === 'function' ? scopeNow : null,
     onUndone,
+    undo: typeof undo === 'function' ? undo : null,
     deadline,
     busy: false,
     interval: 0,
     timeout: 0,
   };
-  refs.text.textContent = active.kind === 'note' ? uiText(core.noticeNote()) : uiText(core.noticeReview());
+  refs.text.textContent = text ? text : active.kind === 'note' ? uiText(core.noticeNote()) : uiText(core.noticeReview());
   refs.error.hidden = true;
   refs.error.textContent = '';
   refs.undo.disabled = false;
@@ -276,7 +272,6 @@ export async function showUndoNotice({kind = 'review', token = '', expiresAt = 0
   refs.close.title = uiText(core.closeTitle());
   refs.close.setAttribute('aria-label', uiText(core.closeTitle()));
   refs.root.hidden = false;
-  paintTimer(core);
   active.interval = timersOf().setInterval(tick, DEFAULT_TICK_MS);
   return true;
 }

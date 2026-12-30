@@ -198,6 +198,13 @@ export function activateTab(id) {
   }
 }
 
+/** Ctrl+Tab: a aba ao lado, dando a volta. @param {number} step @returns {void} @example cycleTab(1) */
+export function cycleTab(step) {
+  const count = strip.order.length, at = strip.order.indexOf(activeTab());
+  if (!count || (count === 1 && at === 0)) return;
+  activateTab(strip.order[at < 0 ? (step > 0 ? 0 : count - 1) : (at + step + count) % count]);
+}
+
 const isPiece = (/** @type {string} */ id) => !!free?.pieces.some((piece) => piece.id === id);
 /* Na Livre, material não fecha: fechar daria a impressão de apagar. A peça
    fecha, porque volta pelo cartão da conversa. */
@@ -663,8 +670,8 @@ function paintAddMenu() {
   box.replaceChildren(...nodes);
 }
 
-/** @param {boolean} open @param {{focus?: boolean}} [options] */
-function setAddMenu(open, {focus = false} = {}) {
+/** @param {boolean} open @param {{focus?: boolean, mouse?: boolean}} [options] com o mouse o foco vai ao menu, sem contorno no primeiro item */
+function setAddMenu(open, {focus = false, mouse = false} = {}) {
   const pop = $('#tabs-add-pop'), button = $('#tabs-add');
   if (!pop || !button || pop.hidden === !open) return;
   if (open) paintAddMenu();
@@ -675,7 +682,7 @@ function setAddMenu(open, {focus = false} = {}) {
     joinMenu(button, pop);
   }
   if (!focus) return;
-  if (open) menuButtons(pop)[0]?.focus();
+  if (open) (mouse ? pop : menuButtons(pop)[0])?.focus();
   else button.focus();
 }
 
@@ -699,7 +706,8 @@ function wireMenuKeys(pop, close) {
 function wireAddMenu() {
   const pop = $('#tabs-add-pop'), button = $('#tabs-add');
   button.innerHTML = icon('plus');
-  button.addEventListener('click', () => setAddMenu(pop.hidden, {focus: true}));
+  pop.tabIndex = -1;
+  button.addEventListener('click', (event) => setAddMenu(pop.hidden, {focus: true, mouse: event.detail > 0}));
   /* Em captura: o menu fecha antes de o item agir, e o diálogo que ele abrir
      devolve o foco ao +. */
   pop.addEventListener('click', (event) => {

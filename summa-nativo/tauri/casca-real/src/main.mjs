@@ -8,7 +8,7 @@ import {icon} from '../icons.mjs';
 import {$,S,toast,reapplyDeskFlags,updateWindowTitle,toastFailure,conferirAppName,updateCheckButton,applyCaptureAvailability,cancelConnect,connectionState,save,studySnapshot,pageRefs,refs,layoutSnapshot,updateContextSummary,applyStudy,applyTheme,applyAccent,ACCENT_IDS,labelBtn,settings,connect,invalidateConnect,loadCourse,switchCourse,supportsCapability,relabelTutorColumn,relabelFreeCourseName,paintComposerSend} from './state.mjs';
 import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySession} from './visible-engines-ui.mjs';
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
-import {toggleReferencePanel,supportState} from './support.mjs';import {closeTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {settleTutor} from './side-motion.mjs';import {initDialogOutside} from './dialog-outside.mjs';import {initSelectMenus} from './select-menu.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
+import {toggleReferencePanel,supportState} from './support.mjs';import {activeTab,closeTab,cycleTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {settleTutor} from './side-motion.mjs';import {initDialogOutside} from './dialog-outside.mjs';import {initSelectMenus} from './select-menu.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
@@ -55,7 +55,7 @@ import * as queue from './queue/queue.mjs';
 import {toggleDensity} from './settings/density.mjs';import './settings/composer-settings.mjs';
 import {openEditor as openShortcuts} from './keys.mjs';
 import {initKeyHints} from './key-hints.mjs';
-import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
+import {applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,digitTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs,closeLivrosTab,showStagePanel} from './header-tabs.mjs';
 import {initUpdateProgress,openAbout,openHelp,paintUpdateNotice,syncUpdateNotice} from './about-update.mjs';
 import {initComposerResize} from './composer/composer-resize.mjs';
 import {initSideNav,toggleSideNav} from './side-nav.mjs';
@@ -246,9 +246,10 @@ window.addEventListener('keydown',e=>{
  if(hasMod(e)&&e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();if(!S.busy)conferir();return;}
  if(hasMod(e)&&e.shiftKey&&e.key.toLowerCase()==='g'){e.preventDefault();conferirGeogebra();return;}
  if(hasMod(e)){
-  if(e.key==='Tab'){e.preventDefault();cycleToTab(e.shiftKey?-1:1);return;}
+  if(e.key==='Tab'){e.preventDefault();cycleTab(e.shiftKey?-1:1);return;}
   if(!e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();openSettings();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();const panel=S.panels.find(p=>p.el.contains(document.activeElement))||S.panels[0];if(panel&&panel.doc)panel.toggleInvert();return;}
+  if(!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='w'){e.preventDefault();closeTab(activeTab()).catch(err=>toast(err.message));return;}
   if(e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();reopenTab();return;}
   if(e.shiftKey&&e.key.toLowerCase()==='d'){e.preventDefault();toggleDensityMode();return;}
   /* ⌃⌘F é a tela cheia do macOS: fica com o menu. */
