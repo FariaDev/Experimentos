@@ -6975,6 +6975,8 @@ function backupPreguicoso() {
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando() || conversasLivro?.tradutorOcupado() === true ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
+      ocupadoNaSolta: () => ocupadoNaSolta.perguntar(),
+      aoEsperarSolta: (esperando) => { window.dispatchEvent?.(new CustomEvent('desk-restauro-espera', {detail: {esperando}})); },
       idioma: () => idioma,
       registrarLogFiel,
       /* Fiel `main.cjs:270-271` (`mutate:freeMutate`, `persist:()=>persist(true)`):

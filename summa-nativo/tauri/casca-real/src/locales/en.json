@@ -290,6 +290,7 @@
   "backup.msg.restored.one": "Restored: {count} file{remapped}{kept}.{warnings}",
   "backup.msg.restored.other": "Restored: {count} files{remapped}{kept}.{warnings}",
   "backup.msg.restoring": "Restoring…",
+  "backup.msg.waitingSidechat": "Waiting for the side chat to finish its reply. To restore now, stop the reply there.",
   "backup.msg.runFail": "Backup failed: {error}",
   "backup.msg.running": "Backing up…",
   "backup.msg.saveFail": "Could not save: {error}",

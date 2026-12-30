@@ -23,6 +23,8 @@ import {mensagemTutor} from './tutor-fake.mjs';
  * @property {() => string | null} [cursoAtivoId]
  * @property {() => Array<{id?: unknown, name?: unknown, path?: unknown}>} [cursos]
  * @property {() => (false | 'operacao' | 'lateral')} [ocupado]
+ * @property {() => Promise<boolean>} [ocupadoNaSolta] há resposta em curso na conversa à parte solta
+ * @property {(esperando: boolean) => void} [aoEsperarSolta]
  * @property {() => string} [idioma]
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
@@ -52,6 +54,8 @@ export function criarBackupShim(deps) {
   const cursoAtivoId = deps.cursoAtivoId || (() => null);
   const cursos = deps.cursos || (() => []);
   const ocupado = deps.ocupado || (() => false);
+  const ocupadoNaSolta = deps.ocupadoNaSolta || (async () => false);
+  const aoEsperarSolta = deps.aoEsperarSolta || (() => {});
   const estatisticaSimples = deps.estatisticaSimples || (async (caminho) => {
     const info = await invoke('casca_stat_simples', {caminho}).catch(() => null);
     return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
@@ -80,6 +84,19 @@ export function criarBackupShim(deps) {
     /* Fiel `main.cjs:270`: `message('err.sidechat.busy')` do catálogo, resolvido
        pelo renderer no idioma da interface. */
     if (estado === 'lateral') throw new Error(mensagemTutor('err.sidechat.busy'));
+  }
+
+  /** Restaurar derruba o servidor, que é o mesmo da conversa à parte solta:
+   *  em vez de cortar a resposta de lá, espera ela terminar. Com o tutor daqui
+   *  ocupado não espera: a guarda recusa em seguida. */
+  async function esperarConversaSolta() {
+    if (ocupado() === 'operacao' || !(await ocupadoNaSolta())) return;
+    aoEsperarSolta(true);
+    try {
+      do {
+        await new Promise((resolver) => { /** @type {any} */ (setTimeout(resolver, 1000)).unref?.(); });
+      } while (await ocupadoNaSolta());
+    } finally { aoEsperarSolta(false); }
   }
 
   /**
@@ -290,19 +307,27 @@ export function criarBackupShim(deps) {
       /* O `guarded` fiel (`study-backup-host.cjs:33-42`): `mutate`, `idle` e
          `persist` só depois do "sim"; o `withRestore` fiel suspende os
          snapshots do GeoGebra (`ggb.withoutSnapshots`). */
-      const {resultado, dados} = await guarded(() => withRestore(async () => {
-        /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
-           restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
-        invalidarConnect('restauração de backup');
-        const aplicado = await invoke('casca_copia_aplicar', {
-          runtime,
-          planId: String(planId),
-          materials: materiais,
-          restaurarConfig,
-        });
-        const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
-        return {resultado: aplicado, dados: recarregado};
-      }));
+      /** @type {{resultado: any, dados: any} | null} */
+      let feito = null;
+      while (!feito) {
+        await esperarConversaSolta();
+        feito = await guarded(() => withRestore(async () => {
+          /* Uma pergunta feita lá entre a espera e a vez: espera de novo. */
+          if (await ocupadoNaSolta()) return null;
+          /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
+             restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
+          invalidarConnect('restauração de backup');
+          const aplicado = await invoke('casca_copia_aplicar', {
+            runtime,
+            planId: String(planId),
+            materials: materiais,
+            restaurarConfig,
+          });
+          const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
+          return {resultado: aplicado, dados: recarregado};
+        }));
+      }
+      const {resultado, dados} = feito;
       const decorado = await decorarPlano(plano);
       planosEmCache.delete(String(planId));
       return {
