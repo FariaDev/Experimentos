@@ -127,9 +127,10 @@ button.study-note-open:is(:hover,:active){background:none}
 .study-notes-bar .study-notes-status:not(.error){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .study-notes-dialog .study-notes-bar label{display:flex;flex-direction:row;align-items:center;gap:var(--space-2);margin:0;font-size:var(--fs-sm)}
 .study-notes-bar label[hidden]{display:none}
-.study-notes-dialog .study-notes-bar select{height:36px;padding-block:0;border-radius:var(--r-round);font-size:var(--fs-md)}
+#study-notes-dialog .study-notes-bar select{height:36px;min-height:36px;padding-block:0;border-radius:var(--r-round);font-size:var(--fs-md)}
 #study-notes-dialog #study-notes-material-filter{max-width:170px;text-overflow:ellipsis}
-.study-notes-bar #study-note-new{height:36px;font-size:var(--fs-md);font-weight:600}
+/* Filtro e botão com a mesma altura; o peso é o de todo botão secundário. */
+.study-notes-bar #study-note-new{height:36px;font-size:var(--fs-md)}
 .study-notes-dialog .study-notes-ref{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font-size:var(--fs-sm);color:var(--muted)}
 .study-notes-form #study-note-page{width:64px}
 .study-notes-dialog .study-notes-ref .study-notes-page-label{display:inline;margin:0}
