@@ -761,6 +761,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this._pageCleanup?.cancel();
   this.cancelRenders();
   cancelAnimationFrame(this._visibleFrame);
+  this._deferredBuffer=null;this._pendingFillLayout=null;
   for(const el of this.pageEls)this.releasePageCanvas(el);
   this.inked.clear();
   this.dropDrawnPages();
@@ -842,7 +843,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  // nativa do PDF mais a volta do usuário: entra na base (fit), no viewport
  // final e na chave de render — o PDF.js cuida da geometria; nada de
  // `transform` CSS na página.
- async render(retry=false){if(!this.doc||!this.el.offsetWidth)return;const seq=++this._renderSeq,doc=this.doc,box=this.q('.pdf-viewport');this.cancelRenders();
+ async render(retry=false){if(!this.doc||!this.el.offsetWidth)return;const seq=++this._renderSeq,doc=this.doc,box=this.q('.pdf-viewport');this.cancelRenders();this._deferredBuffer=null;this._pendingFillLayout=null;
   const width=box.clientWidth;const style=getComputedStyle(box),available=width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
   const prevLayout=this._layout;const layout=createPdfMeasurer({doc,available,rotation:this.rotation,zoom:this.zoom,isCurrent:()=>seq===this._renderSeq&&doc===this.doc});this._layout=layout;
   try{const first=firstPaintPages(this.page,doc.numPages);for(const n of first){await layout.measure(n);if(seq!==this._renderSeq||doc!==this.doc)return;}
@@ -850,8 +851,11 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    beforeRelayout(this);const prevEstimates=prevLayout&&prevLayout.doc===doc?reestimate(this._pageH,this.pageEls.map(el=>el._viewport),this.page,estimate,doc.numPages):undefined;const {boxes,heights}=pageBoxes(layout,doc.numPages,estimate,prevEstimates);this._layingOut=true;const frame=viewportNode({$:'PdfReady'},boxes);
    /* Mesmo documento e mesma volta: a folha à vista espera a nova no lugar dela. */const held=frame&&prevLayout?.doc===doc&&this._heldRotation===this.rotation?holdVisiblePages(box,this.pageEls):new Map();this._heldRotation=this.rotation;if(frame){for(const el of this.pageEls)this.releasePageCanvas(el);renderInto(box,frame);}this.pageEls=[...box.querySelectorAll('.pdf-page')];showHeldPages(this.pageEls,held);this.inked=new Set(held.keys());for(let i=0;i<this.pageEls.length;i++){const vp=layout.viewportOf(i+1);if(vp)this.pageEls[i]._viewport=vp;}
    this._pageH=heights;const docEl=box.querySelector('.pdf-document');this._pageGap=docEl?parseFloat(getComputedStyle(docEl).rowGap)||0:0;this._pageHead=docEl?parseFloat(getComputedStyle(docEl).paddingTop)||0:0;refold(this);box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;const top=restoredScrollTop(this.pageEls,this.page,box,this._pageHead);if(top!==box.scrollTop){box.scrollTop=top;this.scrollY=box.scrollTop;}
+   /* Medir o resto do documento só depois de a página visível pintar: em PDFs
+      longos os lotes de `doc.getPage` disputam o único worker do pdf.js com o
+      raster da primeira página. */
+   this._pendingFillLayout=()=>{fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});};
    this.updatePageUI();tempoMark('summa:pdf-layout');this._shown=true;this.renderVisible();requestAnimationFrame(()=>{this._layingOut=false;this.updateCurrentPage();});
-   fillPdfLayout(this,layout,seq,doc,(n,e)=>deskLogError(`PDF não mediu a página ${n}: ${causeText(e)}`),()=>{tempoMark('summa:pdf-layout-completo');this.updateCurrentPage();});
   }catch(e){this._layingOut=false;const text=prepareFailText(e);if(text&&seq===this._renderSeq&&doc===this.doc){deskLogError(`PDF não preparou: ${causeText(e)}`);if(this._shown){/* Documento já mostrado (resize/zoom): mantém o que está na tela, tenta de novo uma vez e só então avisa no balão; o painel é só da abertura, sem documento utilizável. */if(!retry)await this.render(true);else toast(text);}else{/* Mesmo estado da falha de abertura (#842): a frase mora no painel com o Abrir outro; sem balão duplicando. */this.loading=false;this.failReason=text;this.paintViewport();this.paintPrinted();updateContextSummary();}}}} releasePageCanvas(el){
   // Zera o backing store antes de soltar o canvas (a memória sai agora, não no
   // GC) e sobe a geração: render em voo não instala canvas atrasado na página.
@@ -909,6 +913,12 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   }
   this.dropDrawnPages(keptPages);
  }
+ startPendingFillLayout(){
+  const run=this._pendingFillLayout;
+  if(!run)return;
+  this._pendingFillLayout=null;
+  run();
+ }
  flushDeferredBuffer(){
   const pending=this._deferredBuffer;
   if(!pending||pending.key!==this.renderKey()||pending.doc!==this.doc){this._deferredBuffer=null;return;}
@@ -918,6 +928,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    const el=this.pageEls[i];
    if(el)this.renderPage(i+1,el,{needText:false});
   }
+  this.startPendingFillLayout();
  }
  renderVisible(){
   if(!this.doc||!this.pageEls.length)return;
@@ -943,7 +954,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
     const el=this.pageEls[i];
     if(el&&el.dataset.rendered!==key)waitFor.add(i+1);
    }
-   this._deferredBuffer=buffer.length?{doc:this.doc,key,waitFor,buffer}:null;
+   this._deferredBuffer=(buffer.length||this._pendingFillLayout)?{doc:this.doc,key,waitFor,buffer}:null;
    for(const i of visible)this.renderPage(i+1,this.pageEls[i],{needText:true});
    if(!waitFor.size)this.flushDeferredBuffer();
   });
