@@ -336,16 +336,18 @@ const stage = () => viewEl('div', [classAttr('pdf-stage')], [
 const findForm = (label) => viewEl('form', [
   classAttr('pdf-find'), attr('role', 'search'), onAttr('submit', 'Find'), attr('hidden', ''),
 ], [
-  viewEl('label', [classAttr('find-field')], [
-    viewEl('i', [dataAttr('icon', 'search')], []),
-    viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
+  viewEl('div', [classAttr('find-box')], [
+    viewEl('label', [classAttr('find-field')], [
+      viewEl('i', [dataAttr('icon', 'search')], []),
+      viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
+    ]),
+    viewEl('span', [classAttr('find-count'), attr('role', 'status'), attr('hidden', '')], []),
+    iconBtn('find-prev', 'chevronLeft', message('pdf.view.findPrev'), 'FindPrev'),
+    viewEl('button', [
+      attr('type', 'submit'), ...iconBtnAttrs('find-next', 'chevronRight', message('pdf.view.findNext')), attr('title', message('pdf.view.findNext')),
+    ], []),
+    iconBtn('find-close', 'close', message('pdf.view.findClose'), 'ToggleFind'),
   ]),
-  viewEl('span', [classAttr('find-count'), attr('role', 'status'), attr('hidden', '')], []),
-  iconBtn('find-prev', 'chevronLeft', message('pdf.view.findPrev'), 'FindPrev'),
-  viewEl('button', [
-    attr('type', 'submit'), ...iconBtnAttrs('find-next', 'chevronRight', message('pdf.view.findNext')), attr('title', message('pdf.view.findNext')),
-  ], []),
-  iconBtn('find-close', 'close', message('pdf.view.findClose'), 'ToggleFind'),
 ]);
 
 /** O painel inteiro do leitor (a `section`), montado uma vez por matéria.

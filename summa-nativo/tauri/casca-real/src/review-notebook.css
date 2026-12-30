@@ -124,10 +124,14 @@
 .review-all{padding-top:14px}
 .review-pattern{margin:var(--space-3) 0 0;color:var(--muted);overflow-wrap:anywhere}
 .review-group-title{margin:30px 0 10px;font-size:var(--fs-xl);font-weight:600;color:var(--fg)}
-.review-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;width:calc(100% + 24px);min-height:52px;height:auto;margin:0 -12px;padding:var(--space-3) 12px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);text-align:left}
-.review-anki{height:32px;margin:30px 0 0 -10px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--muted);font-size:var(--fs-lg)}
-.review-anki:hover{background:var(--hover);color:var(--fg)}
+.review-row{display:grid;position:relative;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:20px;width:calc(100% + 24px);min-height:52px;height:auto;margin:0 -12px;padding:var(--space-3) 12px;border:0;border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);text-align:left}
+.review-anki{height:36px;margin:30px 0 0;padding:0 16px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-lg)}
+.review-anki:hover{background:var(--selected)}
 .review-row:hover{background:var(--hover)}
+/* Fio entre as linhas e seta no fim, como nas Configurações: sem eles a lista parecia texto corrido. */
+.review-row+.review-row::before{content:"";position:absolute;inset:0 12px auto;height:1px;background:var(--row-line)}
+.review-row::after{content:"";width:7px;height:7px;margin-right:3px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.review-row:hover::after{border-color:var(--fg)}
 .review-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .review-row-meta{display:flex;gap:20px;font-size:var(--fs-lg);color:var(--muted);white-space:nowrap}
 .review-row-src{max-width:22ch;overflow:hidden;text-overflow:ellipsis}

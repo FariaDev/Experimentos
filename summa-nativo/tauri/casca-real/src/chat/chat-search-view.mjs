@@ -107,7 +107,10 @@ function ensureBar(){
   const prev=button('previous',t('chat.search.prev'),'chevronUp');
   const next=button('next',t('chat.search.next'),'chevronDown');
   const close=button('close',t('chat.search.close'),'close');
-  root.append(label,input,countEl,prev,next,close);
+  const box=document.createElement('div');
+  box.className='find-box';
+  box.append(label,input,countEl,prev,next,close);
+  root.append(box);
   top.after(root);
   bar={root,input,countEl,label,prev,next,close};
   input.addEventListener('input',()=>{current=-1;result=null;countEl.hidden=true;clearHighlight();schedulePreview();});

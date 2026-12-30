@@ -1,7 +1,9 @@
 /* Leitor de PDF: a numeração impressa e a área do arquivo solto. */
 
 /* A numeração impressa é mais um menu do "…": borda, fundo e lugar vêm do `.pdf-pop`. */
-.pdf-panel .pdf-printed{display:flex;flex-flow:row wrap;align-items:center;gap:8px;padding:12px;color:var(--fg);font-size:var(--fs-md)}
+/* `:not(#_)`: o menus.css dá 6px a todo menu, contando com os 10px de cada linha; aqui não há linhas, e o texto começa nos mesmos 16px. */
+.pdf-panel .pdf-printed:not(#_){padding:14px 16px 16px}
+.pdf-panel .pdf-printed{display:flex;flex-flow:row wrap;align-items:center;gap:8px;color:var(--fg);font-size:var(--fs-md)}
 .pdf-panel .pdf-printed[hidden]{display:none}
 .pdf-panel .pdf-printed :is(input,button){width:auto;height:36px;min-height:0;margin:0;padding:0 12px;border:1px solid transparent;border-radius:var(--r-md);background:var(--surface);box-shadow:none;font-size:var(--fs-md)}
 .pdf-panel .pdf-printed input{border-color:var(--border)}

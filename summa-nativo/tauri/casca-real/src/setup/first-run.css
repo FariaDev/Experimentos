@@ -87,8 +87,9 @@ body[data-first-run] #toast{z-index:60}
 .setup-actions .setup-main,.setup-actions .setup-second{height:44px;padding:0 22px;border:0;border-radius:var(--r-xl);font-size:var(--fs-lg);white-space:nowrap}
 .setup-main{background:var(--subject);color:var(--subject-fg);font-weight:600}
 .setup-main:hover:enabled{background:var(--subject-hover)}
-/* Sem fundo: cheio, o Continuar apagado ficava igual ao Voltar ao lado. */
-.setup-main:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--muted);opacity:1;cursor:default}
+/* A mesma cor, desbotada: em cinza, o Continuar apagado ficava igual ao Voltar ao lado. */
+#setup:not([data-subject]) .setup-main:disabled{--subject:var(--sub-calc)}
+.setup-main:disabled{background:color-mix(in oklab,var(--subject) 36%,var(--bg));color:var(--muted);opacity:1;cursor:default}
 .setup-second{background:var(--raised);color:var(--fg)}
 .setup-second:hover{background:var(--selected)}
 .setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}

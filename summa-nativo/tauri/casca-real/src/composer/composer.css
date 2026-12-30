@@ -273,7 +273,8 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .composer-actions #stop:hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
 .primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}
 .primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
-.primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1;box-shadow:none}
+/* Desligado é a própria cor, desbotada: o cinza é dos botões secundários, que estão ligados. */
+.primary:disabled{background:color-mix(in oklab,var(--primary) 36%,var(--bg));border-color:transparent;color:var(--muted);opacity:1;box-shadow:none}
 /* Conferir com outros programas (tickets #35 e #38): a caixa de mensagem só tem
    o botão Conferir. Quando o programa faltou, `#check-note` (árvore do
    `core/conferir.bend`) diz a frase e oferece "Escolher outro programa…"; flutua
