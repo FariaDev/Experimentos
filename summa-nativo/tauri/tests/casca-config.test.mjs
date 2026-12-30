@@ -630,3 +630,16 @@ test('atalhos: decidirTecla remapeia o combo novo para o padrao e engole o padra
   assert.equal(outro, null);
   assert.equal(decidirTecla(entrada.current, [entrada], true), null);
 });
+
+test('os PDFs principais: o padrão acha o nome nos dois idiomas, e o que a pessoa digitou não muda', async () => {
+  const {escolherPdfPreferidoMetodos: escolher} = await import('../casca-real/config-metodos.mjs');
+  const {normalizarDeskConfig} = await import('../casca-real/config-shim.mjs');
+  const pdf = (/** @type {string} */ name) => ({name, path: `/m/${name}`});
+  const [enunciado, formulas] = normalizarDeskConfig(null).panels;
+  for (const nomes of [['Aula.pdf', 'Limits.pdf', 'Formula sheet.pdf'], ['Aula.pdf', 'Limites.pdf', 'Formulário.pdf']]) {
+    const usados = new Set();
+    assert.deepEqual([enunciado, formulas].map((p) => escolher(nomes.map(pdf), p, usados)), nomes.slice(1).map((n) => `/m/${n}`));
+  }
+  assert.equal(escolher(['Aula.pdf', 'Limits.pdf', 'Prova.pdf'].map(pdf), {prefer: ['Prova']}, new Set()), '/m/Prova.pdf');
+  assert.deepEqual(normalizarDeskConfig({panels: [{prefer: ['Prova']}, {prefer: ['Resumo']}]}).panels.map((/** @type {any} */ p) => p.prefer), [['Prova'], ['Resumo']]);
+});

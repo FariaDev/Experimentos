@@ -5,14 +5,11 @@
 import {icon} from '../../icons.mjs';
 import {$, S} from '../state.mjs';
 import {t} from '../ui-text.mjs';
-import {defaultPanelLabel, defaultPanelToggle, savedPanelLabel, savedPanelToggle, translatedPanelLabel, translatedPanelToggle} from './layout-settings.mjs';
+import {defaultPanelLabel, defaultPanelToggle, defaultTerm, savedPanelLabel, savedPanelToggle, savedTerm, translatedTerm, translatedPanelLabel, translatedPanelToggle} from './layout-settings.mjs';
 import {saveDesk} from './settings-save.mjs';
 import {paintSwitch, rowError, wireSwitch} from './settings-row.mjs';
 
 /** @typedef {{label?: string, prefer?: string[], toggle?: string}} Panel */
-/* Os termos que o `normalizeDesk` herda: casam com o nome do arquivo, então não
-   passam pelo catálogo. */
-const DEFAULT_TERMS = ['Limites', 'Formul'];
 const TITLES = ['settings.pdfs.first', 'settings.pdfs.beside'];
 /** Leitor com a edição aberta. */
 let editing = -1;
@@ -40,7 +37,8 @@ async function savePanel(index) {
   const next = {
     ...saved,
     label: savedPanelLabel(value('.cfg-layout-label'), String(saved.label ?? ''), index),
-    prefer: [...box.querySelectorAll('.cfg-layout-prefer-input')].map((input) => /** @type {HTMLInputElement} */ (input).value.trim()).filter(Boolean),
+    prefer: [...box.querySelectorAll('.cfg-layout-prefer-input')].map((input) => /** @type {HTMLInputElement} */ (input).value.trim()).filter(Boolean)
+      .map((term) => savedTerm(term, saved.prefer || [], index)),
     ...(index === 1 ? {toggle: savedPanelToggle(value('.cfg-layout-toggle'), String(saved.toggle ?? ''))} : {}),
   };
   rowError(box);
@@ -53,8 +51,8 @@ async function savePanel(index) {
 /** @param {number} index @param {string} term @param {number} at */
 function termRow(index, term, at) {
   const input = /** @type {HTMLInputElement} */ (el('input', {
-    type: 'text', class: 'cfg-layout-prefer-input', id: `cfg-layout-prefer-${index + 1}-${at}`, value: term,
-    placeholder: t('settings.layout.example', {term: DEFAULT_TERMS[index]}), 'aria-label': t('settings.layout.termAria', {term: at + 1, reader: index + 1}),
+    type: 'text', class: 'cfg-layout-prefer-input', id: `cfg-layout-prefer-${index + 1}-${at}`, value: translatedTerm(term, index),
+    placeholder: t('settings.layout.example', {term: defaultTerm(index)}), 'aria-label': t('settings.layout.termAria', {term: at + 1, reader: index + 1}),
   }));
   const remove = el('button', {type: 'button', class: 'icon-btn cfg-layout-prefer-remove', title: t('settings.layout.removeTitle'), 'aria-label': t('settings.layout.removeAria', {term: at + 1, reader: index + 1})});
   remove.innerHTML = icon('close');
@@ -87,7 +85,7 @@ function editor(index, panel) {
   return box;
 }
 
-const summary = (/** @type {number} */ index) => t('settings.pdfs.names', {terms: (panels()[index]?.prefer?.length ? panels()[index].prefer : [DEFAULT_TERMS[index]])?.join(', ') || ''});
+const summary = (/** @type {number} */ index) => t('settings.pdfs.names', {terms: (panels()[index]?.prefer?.length ? panels()[index].prefer || [] : [defaultTerm(index)]).map((term) => translatedTerm(term, index)).join(', ')});
 
 function paintSummaries() {
   for (const index of [0, 1]) {

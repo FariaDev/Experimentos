@@ -52,7 +52,9 @@ const TITULOS_EXECUTAVEL_METODOS = {
 export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   const tokens = (Array.isArray(painel?.prefer) ? painel.prefer : [painel?.prefer])
     .filter((token) => typeof token === 'string' && token.trim())
-    .map((token) => token.trim().toLowerCase());
+    .map((token) => token.trim().toLowerCase())
+    /* O padrão é guardado em português; em inglês o arquivo se chama "Limits". */
+    .flatMap((token) => (token === 'limites' ? [token, 'limits'] : [token]));
   const livres = biblioteca.filter((item) => !usados.has(item.path));
   if (tokens.length) {
     const achado = livres.find((item) => tokens.some((token) => item.path.toLowerCase().includes(token) || item.name.toLowerCase().includes(token)));

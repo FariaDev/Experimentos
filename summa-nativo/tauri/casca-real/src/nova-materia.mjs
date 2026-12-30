@@ -177,16 +177,34 @@ function show() {
   dialog.showModal();
 }
 
+/** O que "Estudar sem matéria" deixou digitado na primeira abertura; vale até haver uma matéria. */
+async function leftFromSetup() {
+  if ((S.appConfig?.courses || []).length) return null;
+  const left = await /** @type {any} */ (window).desk?.firstRunProgress?.().catch(() => null);
+  return left && typeof left === 'object' ? left : null;
+}
+
 /**
- * Abre o diálogo vazio.
+ * Abre o diálogo vazio, ou com o nome, a pasta e a figura da primeira abertura.
  * @param {(course: {id: string, name: string, folder: string, figure: string}) => Promise<unknown>} createCourse
  * @returns {void}
  * @example openNewCourse(createFirstCourse);
  */
 export function openNewCourse(createCourse) {
   editing = null;
-  create = createCourse;
+  create = async (course) => {
+    await createCourse(course);
+    /** @type {any} */ (window).desk?.firstRunSaveProgress?.(null)?.catch(() => {});
+  };
   show();
+  void leftFromSetup().then((left) => {
+    const input = /** @type {HTMLInputElement} */ (node('new-course-name'));
+    if (!left || editing || input.value || folder) return;
+    input.value = String(left.nome || '');
+    folder = String(left.pasta || '');
+    chosen ||= String(left.figura || '');
+    paint();
+  });
 }
 
 /**
