@@ -481,6 +481,10 @@
    "main.mjs",
    "header-tabs.mjs",
    "livros-estante.mjs"
+  ],
+  "Consertos das sugestões do Neon": [
+   "livros/leitura-gravar.mjs",
+   "livros/leitor.mjs"
   ]
  }
 }

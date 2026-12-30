@@ -3084,6 +3084,7 @@
   "livros.passoTitulo": "Passo {n} de {total} nesta seção",
   "livros.leuAte": "Leu até a página {n}, passo {passo}",
   "livros.erroLeitor": "Não foi possível abrir este livro. Adicione de novo ou escolha outro.",
+  "livros.erroPosicao": "Não deu para guardar sua posição no livro. Ele continua aberto, e a Summa tenta de novo na próxima página.",
   "livros.marcas": "Marcas",
   "livros.marcas.marcar": "Marcar esta página",
   "livros.marcas.desmarcar": "Desmarcar esta página",

@@ -17,6 +17,8 @@ import {montarProvaCapitulo} from './prova-capitulo-view.mjs';
 import {montarInspetor} from './blocos-view.mjs';
 import {montarMarcas} from './marcas-view.mjs';
 import {registrarLivroAberto} from './aberto.mjs';
+import {gravadorDeLeitura} from './leitura-gravar.mjs';
+import {toast} from '../state.mjs';
 import {MODOS,guardarModo,lerModo,parDe,textoDoLivro} from './cheia.mjs';
 import {montarCheia} from './cheia-view.mjs';
 
@@ -151,7 +153,12 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
  let vizinha;
  let cheia=false,modo=lerModo();
  let geracao=0;
+ /** @type {ReturnType<typeof setTimeout>|undefined} */
+ let nitidez;
+ /* Não guardar a posição avisa e deixa o livro aberto: a próxima gravação leva tudo de novo. */
+ const gravador=gravadorDeLeitura({gravar:leitura=>window.desk.livrosSalvarLeitura(id,leitura),falhou:()=>toast(t('livros.erroPosicao'))});
  const fechar=()=>{
+  clearTimeout(nitidez);void gravador.fechar();
   vida.abort();carregando?.render.cancel();layout.remove();document.body.classList.remove('livro-cheio');void pdf?.destroy().catch(()=>{});
  };
  c.voltar.onclick=voltar;
@@ -199,8 +206,6 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
    c.zoomValor.disabled=zoom===1;
    c.menos.disabled=zoom<=ZOOM_MIN;c.zoomMais.disabled=zoom>=ZOOM_MAX;
   }
-  /** @type {ReturnType<typeof setTimeout>|undefined} */
-  let nitidez;
   /**
    * Muda o zoom pelo CSS na hora, mantendo o ponto `ancora` (da tela) no lugar,
    * e redesenha a página nítida quando o gesto para.
@@ -219,16 +224,18 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
    clearTimeout(nitidez);
    const atuais=[folha,vizinha?.folha];
    nitidez=setTimeout(()=>{for(const f of [folha,vizinha?.folha])if(f&&atuais.includes(f))void f.nitidez(escala());},180);
-   salvar();
+   salvar(true);
   }
   /** O passo seguinte (dir 1) ou anterior (dir −1) a partir de um zoom qualquer da pinça. */
   const passoDe=(/** @type {number} */ dir)=>dir>0?ZOOMS.find(n=>n>zoom+0.001)??ZOOM_MAX:[...ZOOMS].reverse().find(n=>n<zoom-0.001)??ZOOM_MIN;
   const preferencias=()=>({ativa,inverter:invertida,...(papelClaro?{papel:'light'}:{}),largura:larga,zoom,texto:emTexto});
-  function salvar(){
+  /** @param {boolean} [gesto] a pinça manda dezenas de passos por segundo: só o último vai ao disco */
+  function salvar(gesto=false){
    const ponto=pontoExibido(pagina,passo);
    if(passo>0)leuAte=core.avancar({$:'Ponto',...leuAte},{$:'Ponto',...ponto});
    tutor.local(leuAte.pagina);
-   void window.desk.livrosSalvarLeitura(id,{...ponto,...preferencias()}).catch(()=>{if(!signal.aborted)erro();});
+   const leitura={...ponto,...preferencias()};
+   if(gesto)gravador.depois(leitura);else void gravador.agora(leitura);
   }
   const atual=()=>secoes.findLastIndex(secao=>secao.pagina<=pagina);
   const nome=secao=>secao.titulo||t('livros.inicio');
@@ -424,7 +431,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
      leuAte=core.avancar({$:'Ponto',...leuAte},ponto);vizinha.folha.pintar(ponto.passo,false);
      tutor.local(leuAte.pagina);
      /* As duas entram já na fila: a última deixa o livro na página aberta. */
-     void Promise.all([ponto,pontoExibido(pagina,passo)].map(p=>window.desk.livrosSalvarLeitura(id,{pagina:p.pagina,passo:p.passo,...preferencias()}))).catch(()=>{if(!signal.aborted)erro();});
+     void gravador.agora(...[ponto,pontoExibido(pagina,passo)].map(p=>({pagina:p.pagina,passo:p.passo,...preferencias()})));
     }
    }
    const visto=folha.visivelAte(fundo);
