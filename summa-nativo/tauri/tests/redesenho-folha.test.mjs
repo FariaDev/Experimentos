@@ -75,10 +75,12 @@ test('menu do PDF: uma ação só devolve a página à largura da folha', () => 
 
 test('na lateral de 62 px os três botões da janela cabem antes do fio', () => {
   const {x, passo} = pontoDasLuzes({largura: 720});
+  assert.deepEqual(pontoDasLuzes({largura: 720, icones: true}), {x: 4, y: 27, passo: 20}, 'no meio das abas da janela estreita');
+  assert.deepEqual(pontoDasLuzes({largura: 1440, icones: true}), {x: 4, y: 23, passo: 20}, 'no meio das abas, que ali ficam 4 px mais altas');
   assert.ok(passo, 'a distância do sistema (23 px) não cabe');
   assert.ok(x + 2 * passo + 14 <= 60, `terminam em ${x + 2 * passo + 14}`);
   assert.equal(pontoDasLuzes({largura: 1440}).passo, undefined);
-  assert.deepEqual(pontoDasLuzes({largura: 1440, minimal: true, livroCheio: true}), {x: 20, y: 27}, 'no meio da barra do livro em tela cheia');
+  assert.deepEqual(pontoDasLuzes({largura: 1440, minimal: true, livroCheio: true}), {x: 20, y: 23}, 'no meio da barra do livro em tela cheia');
   assert.deepEqual(pontoDasLuzes({largura: 1440, primeiraVez: true}), {x: 20, y: 32}, 'no meio da barra de 64 px da configuração inicial');
   assert.deepEqual(pontoDasLuzes({largura: 720, minimal: true}), {x: 24, y: 36});
 });

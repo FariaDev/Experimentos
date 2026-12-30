@@ -18,9 +18,12 @@
 export function pontoDasLuzes({largura, primeiraVez = false, mini = false, minimal = false, icones = false, tutorInteiro = false, livroCheio = false}) {
   if (primeiraVez) return {x: 20, y: 32};
   if (mini) return {x: 14, y: 23};
-  if (livroCheio) return {x: 20, y: 27};
+  /* A barra do livro em tela cheia tem 46px e nenhum recuo em cima. */
+  if (livroCheio) return {x: 20, y: 23};
   if (minimal) return {x: tutorInteiro ? 16 : 24, y: 36};
-  return icones || largura <= 900 ? {x: 4, y: 27, passo: 20} : {x: 20, y: 27};
+  /* Na lateral de ícones as abas sobem 4px, menos na janela estreita (side.css). */
+  if (largura <= 900) return {x: 4, y: 27, passo: 20};
+  return icones ? {x: 4, y: 23, passo: 20} : {x: 20, y: 27};
 }
 
 const TRACO_MAXIMIZAR = 'M6 6h12v12H6z';
