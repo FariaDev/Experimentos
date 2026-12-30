@@ -75,7 +75,7 @@ async function indexarLivro(bytes, progresso, {formulas = false} = {}) {
   const pdfjs = await loadPdfjs();
   const loading = pdfjs.getDocument({
     data: new Uint8Array(bytes), ...pdfjsDataUrls(document.baseURI), cMapPacked: true,
-    isEvalSupported: false, disableFontFace: true, verbosity: 0, worker: sharedPdfWorker(pdfjs),
+    isEvalSupported: false, disableFontFace: true, disableWorkerRendering: true, verbosity: 0, worker: sharedPdfWorker(pdfjs),
   });
   try {
     const doc = await loading.promise;
