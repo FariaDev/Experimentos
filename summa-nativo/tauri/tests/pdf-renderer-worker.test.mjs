@@ -5,6 +5,7 @@
    e `page.render({canvas})` sem `canvasContext` (obrigatório no pdf.js 6.5
    para o `RendererWorker` assumir o desenho). */
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -142,6 +143,8 @@ test('useHardwareCanvas desliga HWA só no Linux e export/peek passam canvas sem
 });
 
 test('copiar-pdfjs entrega pdf.renderer.mjs em public/pdfjs-worker/ e a CSP de casca.html libera worker-src self', () => {
+  /* No CI o teste roda antes do build: a cópia é feita aqui, pelo script de verdade. */
+  execFileSync(process.execPath, [path.join(RAIZ, 'scripts', 'copiar-pdfjs.mjs')], {cwd: RAIZ});
   const origem = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.renderer.min.mjs');
   const copiado = path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.renderer.mjs');
   assert.ok(fs.existsSync(copiado), `faltou ${copiado}; esperado copiar-pdfjs antes`);
