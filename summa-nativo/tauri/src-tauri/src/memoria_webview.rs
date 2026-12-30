@@ -1,8 +1,8 @@
-//! Redução de memória do WebView2 no Windows quando a janela sai da tela.
+//! Redução de memória do WebView2 no Windows quando a janela é minimizada.
 //!
 //! Usa `ICoreWebView2_19::SetMemoryUsageTargetLevel`:
 //! - `LOW` quando a janela principal (`principal`) ou a lateral solta
-//!   (`mesa-sidechat`) é minimizada ou escondida: o Chromium libera caches e
+//!   (`mesa-sidechat`) é minimizada: o Chromium libera caches e
 //!   páginas ociosas da RAM sem suspender JS, SSE do tutor, sons nem
 //!   notificações (ao contrário de `TrySuspend`).
 //! - `NORMAL` antes de a janela voltar a aparecer (`unminimize`/`show`, foco
@@ -30,10 +30,11 @@ pub(crate) fn janela_acompanhada(rotulo: &str) -> bool {
     rotulo == crate::janela::ROTULO_PRINCIPAL || rotulo == crate::janela::ROTULO_LATERAL
 }
 
-/// Minimizada ou escondida -> `Baixo`; visível e aberta -> `Normal`.
+/// Só minimizada -> `Baixo`. Escondida não conta: a janela nasce escondida, e o
+/// nível baixo na partida atrasaria a abertura e podia ficar até o primeiro foco.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub(crate) fn nivel_desejado(minimizada: bool, visivel: bool) -> NivelMemoria {
-    if minimizada || !visivel {
+pub(crate) fn nivel_desejado(minimizada: bool) -> NivelMemoria {
+    if minimizada {
         NivelMemoria::Baixo
     } else {
         NivelMemoria::Normal
@@ -55,7 +56,7 @@ pub(crate) enum AcaoEvento {
 pub(crate) fn acao_para_evento(
     rotulo: &str,
     evento: &tauri::WindowEvent,
-    ler_estado: impl FnOnce() -> (bool, bool),
+    ler_minimizada: impl FnOnce() -> bool,
 ) -> AcaoEvento {
     if !janela_acompanhada(rotulo) {
         return AcaoEvento::Ignorar;
@@ -64,8 +65,7 @@ pub(crate) fn acao_para_evento(
         tauri::WindowEvent::Destroyed => AcaoEvento::Esquecer,
         tauri::WindowEvent::Focused(true) => AcaoEvento::Aplicar(NivelMemoria::Normal),
         tauri::WindowEvent::Focused(false) | tauri::WindowEvent::Resized(_) => {
-            let (minimizada, visivel) = ler_estado();
-            AcaoEvento::Aplicar(nivel_desejado(minimizada, visivel))
+            AcaoEvento::Aplicar(nivel_desejado(ler_minimizada()))
         }
         _ => AcaoEvento::Ignorar,
     }
@@ -159,30 +159,25 @@ pub(crate) fn preparar_visivel(janela: &tauri::WebviewWindow) {
     let _ = janela;
 }
 
-/// Sincroniza o nível com o estado atual de minimizada/visível da webview
+/// Sincroniza o nível com a janela minimizada ou não
 /// (por exemplo, logo após `janela.minimize()`).
 pub(crate) fn sincronizar_webview(janela: &tauri::WebviewWindow) {
     #[cfg(target_os = "windows")]
     {
         let minimizada = janela.is_minimized().unwrap_or(false);
-        let visivel = janela.is_visible().unwrap_or(true);
-        aplicar_se_mudou(janela, nivel_desejado(minimizada, visivel));
+        aplicar_se_mudou(janela, nivel_desejado(minimizada));
     }
     #[cfg(not(target_os = "windows"))]
     let _ = janela;
 }
 
-/// Acompanha minimização, ocultação, restauração e destruição da janela
+/// Acompanha minimização, restauração e destruição da janela
 /// principal e da lateral solta em `on_window_event`.
 pub(crate) fn ao_evento_janela(janela: &tauri::Window, evento: &tauri::WindowEvent) {
     #[cfg(target_os = "windows")]
     {
         use tauri::Manager as _;
-        match acao_para_evento(janela.label(), evento, || {
-            let minimizada = janela.is_minimized().unwrap_or(false);
-            let visivel = janela.is_visible().unwrap_or(true);
-            (minimizada, visivel)
-        }) {
+        match acao_para_evento(janela.label(), evento, || janela.is_minimized().unwrap_or(false)) {
             AcaoEvento::Aplicar(desejado) => {
                 if let Some(webview) = janela.app_handle().get_webview_window(janela.label()) {
                     aplicar_se_mudou(&webview, desejado);
@@ -217,11 +212,9 @@ mod testes {
     }
 
     #[test]
-    fn minimizada_ou_escondida_pede_nivel_baixo_e_visivel_pede_normal() {
-        assert_eq!(nivel_desejado(false, true), NivelMemoria::Normal);
-        assert_eq!(nivel_desejado(true, true), NivelMemoria::Baixo);
-        assert_eq!(nivel_desejado(false, false), NivelMemoria::Baixo);
-        assert_eq!(nivel_desejado(true, false), NivelMemoria::Baixo);
+    fn so_minimizada_pede_nivel_baixo() {
+        assert_eq!(nivel_desejado(false), NivelMemoria::Normal);
+        assert_eq!(nivel_desejado(true), NivelMemoria::Baixo);
     }
 
     #[test]
@@ -295,38 +288,38 @@ mod testes {
         // Resized com janela minimizada -> Baixo (principal e lateral).
         let resized_zero = WindowEvent::Resized(PhysicalSize::new(0, 0));
         assert_eq!(
-            acao_para_evento(ROTULO_PRINCIPAL, &resized_zero, || (true, true)),
+            acao_para_evento(ROTULO_PRINCIPAL, &resized_zero, || true),
             AcaoEvento::Aplicar(NivelMemoria::Baixo)
         );
         assert_eq!(
-            acao_para_evento(ROTULO_LATERAL, &resized_zero, || (true, true)),
+            acao_para_evento(ROTULO_LATERAL, &resized_zero, || true),
             AcaoEvento::Aplicar(NivelMemoria::Baixo)
         );
 
-        // Focused(false) com janela escondida -> Baixo; visível aberta -> Normal.
+        // Focused(false) com a janela minimizada -> Baixo; aberta -> Normal.
         assert_eq!(
-            acao_para_evento(ROTULO_PRINCIPAL, &WindowEvent::Focused(false), || (false, false)),
+            acao_para_evento(ROTULO_PRINCIPAL, &WindowEvent::Focused(false), || true),
             AcaoEvento::Aplicar(NivelMemoria::Baixo)
         );
         assert_eq!(
-            acao_para_evento(ROTULO_PRINCIPAL, &WindowEvent::Focused(false), || (false, true)),
+            acao_para_evento(ROTULO_PRINCIPAL, &WindowEvent::Focused(false), || false),
             AcaoEvento::Aplicar(NivelMemoria::Normal)
         );
 
         // Resized após restaurar (mesmo sem foco) -> Normal.
         let resized_ok = WindowEvent::Resized(PhysicalSize::new(1280, 800));
         assert_eq!(
-            acao_para_evento(ROTULO_LATERAL, &resized_ok, || (false, true)),
+            acao_para_evento(ROTULO_LATERAL, &resized_ok, || false),
             AcaoEvento::Aplicar(NivelMemoria::Normal)
         );
 
         // Destroyed -> Esquecer; janelas auxiliares -> Ignorar.
         assert_eq!(
-            acao_para_evento(ROTULO_LATERAL, &WindowEvent::Destroyed, || (false, false)),
+            acao_para_evento(ROTULO_LATERAL, &WindowEvent::Destroyed, || false),
             AcaoEvento::Esquecer
         );
         assert_eq!(
-            acao_para_evento(crate::impressao::ROTULO_JANELA, &resized_zero, || (true, false)),
+            acao_para_evento(crate::impressao::ROTULO_JANELA, &resized_zero, || true),
             AcaoEvento::Ignorar
         );
     }

@@ -93,7 +93,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           nova="$(find "$(cygpath "$LOCALAPPDATA")/Summa" -maxdepth 1 -name '*.exe' ! -iname 'uninstall*' | head -1)"
-          node scripts/medicao/versoes.mjs --antes "$LOCALAPPDATA/Programs/Summa/electron.exe" --agora "$(cygpath -w "$nova")" --pdf mil.pdf --rodadas ${{ matrix.rodadas }} --espera ${{ matrix.espera }} --foto fotos
+          node scripts/medicao/versoes.mjs --antes "$LOCALAPPDATA/Programs/Summa/electron.exe" --agora "$(cygpath -w "$nova")" --pdf mil.pdf --rodadas ${{ matrix.rodadas }} --espera ${{ matrix.espera }} --foto fotos ${{ matrix.rotulo == 'windows' && '--minimizada' || '' }}
       - name: Fotos da rodada de aquecimento
         if: always()
         run: for f in fotos/*.jpg; do echo "FOTO $(basename "$f") $(base64 < "$f" | tr -d '\r\n')"; done
