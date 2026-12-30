@@ -238,8 +238,8 @@ function montarAmbienteGgb(opcoes = {}) {
   };
 }
 
-test('constante nomeada GGB_PRAZO_OCIOSO_MS existe e vale 60 s', () => {
-  assert.equal(GGB_PRAZO_OCIOSO_MS, 60000);
+test('constante nomeada GGB_PRAZO_OCIOSO_MS existe e vale 10 min', () => {
+  assert.equal(GGB_PRAZO_OCIOSO_MS, 600000);
 });
 
 test('fecha após o prazo ocioso salvando antes, limpa ouvinte message e reabre com o mesmo desenho', async () => {

@@ -474,6 +474,17 @@ export function criarLojaDeSessoes(deps) {
     });
   }
 
+  /** A lista lida no começo da operação só pode ser gravada se o estado ainda
+   *  tem as mesmas conversas: outra pode ter nascido (ou sido apagada) enquanto
+   *  esta esperava o servidor.
+   * @param {unknown} lista @param {string} cursoId @param {string} caminho @returns {boolean} */
+  function listaAindaVale(lista, cursoId, caminho) {
+    if (!Array.isArray(lista)) return false;
+    const daLista = new Set(lista.map((s) => s.path).filter((p) => p !== caminho));
+    const guardadas = new Set(estadoDoCurso(cursoId).sessions.map((s) => s.path).filter((p) => p && p !== caminho));
+    return daLista.size === guardadas.size && [...daLista].every((p) => guardadas.has(p));
+  }
+
   /**
    * `persist()` fiel nos campos da conversa: grava a corrente e a lista do
    * curso no estado (equivalente ao `desk.json`) e devolve a lista persistida.
@@ -487,8 +498,8 @@ export function criarLojaDeSessoes(deps) {
     /** @type {Array<Record<string, any>>} */
     let lista = [];
     if (cursoId && cursoId !== idLivre) {
-      lista = Array.isArray(listaBase)
-        ? await atualizarItemNaLista(listaBase, caminho, registroAtual)
+      lista = listaAindaVale(listaBase, cursoId, caminho)
+        ? await atualizarItemNaLista(/** @type {any[]} */ (listaBase), caminho, registroAtual)
         : await listaDoCurso(cursoId, {sessaoAtual: caminho});
       const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
       patch.courseStates = {

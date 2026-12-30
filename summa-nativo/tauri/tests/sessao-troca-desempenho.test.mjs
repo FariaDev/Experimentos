@@ -185,7 +185,7 @@ test('sem casca_stat_simples: 1 leitura por sessão, 0 .turn na lista e erros ex
   m.arquivos.set(nomeCorrompido, {texto: '{invalido', mtimeMs: 1});
   await assert.rejects(
     () => m.metodos.openSession(corrompido),
-    new RegExp(`Descritor de sessão inválido: ${nomeCorrompido}`),
+    /err\.opencode\.badSession/,
   );
 
   /* Arquivo removido entre a listagem e a leitura: devolve o erro de arquivo ausente. */
@@ -203,7 +203,7 @@ test('sem casca_stat_simples: 1 leitura por sessão, 0 .turn na lista e erros ex
     }
     return origGet(k);
   };
-  await assert.rejects(() => m2.metodos.openSession(alvo2), /Arquivo da sessão não existe mais\./);
+  await assert.rejects(() => m2.metodos.openSession(alvo2), /err\.session\.fileGone/);
   assert.ok(nomeSumido.endsWith('.json'));
 });
 

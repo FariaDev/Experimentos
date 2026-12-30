@@ -2283,21 +2283,13 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
   };
   const procurarCorpoBackup = () => {
     const corpo = document.querySelector('#mesa-backup-panel .mesa-bkp-body');
-    if (corpo) {
-      ligarCorpoBackup(corpo);
-      return true;
-    }
-    return false;
+    if (corpo) ligarCorpoBackup(corpo);
   };
-  if (!procurarCorpoBackup()) {
-    /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
-       `subtree: true` evita acordar em cada mensagem do chat ou página de PDF,
-       e desconecta assim que o painel monta. */
-    const obsDescoberta = new MutationObserver(() => {
-      if (procurarCorpoBackup()) obsDescoberta.disconnect();
-    });
-    obsDescoberta.observe(document.body, {childList: true});
-  }
+  procurarCorpoBackup();
+  /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
+     `subtree: true` não acorda em cada mensagem do chat ou página de PDF, e
+     segue ligado porque o painel pode ser desmontado e criado de novo. */
+  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true});
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', reajustarAtual);
   }
@@ -10824,18 +10816,19 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     sincronizarSempreNoTopo();
     const faixaDeAvisos = document.querySelector('#toast');
     if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
-    let pintarAgendado = false;
-    const agendarPintarSozinho = () => {
-      if (pintarAgendado) return;
-      pintarAgendado = true;
-      queueMicrotask(() => {
-        pintarAgendado = false;
-        pintarSozinho();
-      });
+    /* A repintura refaz o título, a barra de arrasto e o `hidden` do painel, que
+       mudam dentro dele: o observador segue a árvore inteira, mas junta as
+       mudanças a cada 250 ms. Parada, a janela não acorda (sem `setInterval`). */
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let pinturaMarcada = null;
+    const marcarPintura = () => {
+      pinturaMarcada ??= setTimeout(() => { pinturaMarcada = null; pintarSozinho(); }, 250);
     };
-    /* Só filhos diretos do `body` podem aparecer por fora do painel; sem
-       `setInterval(1000)` nem `subtree: true` na janela lateral parada. */
-    new MutationObserver(agendarPintarSozinho).observe(document.body, {childList: true});
+    new MutationObserver((mudancas) => {
+      /* Algo novo solto no `body` some na hora, sem esperar a junta. */
+      if (mudancas.some((m) => m.type === 'childList' && m.target === document.body)) pintarSozinho();
+      else marcarPintura();
+    }).observe(document.body, {childList: true, attributes: true, subtree: true});
     registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
     /* Sonda da fatia 8 na janela solta: chip/pino no DOM e, só sob a
        costura detach, clique real no item "sempre por cima" do menu ···

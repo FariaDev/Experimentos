@@ -193,18 +193,20 @@ function pieceLinksAsAnchors(text){
  const spans=codeRanges(text);
  return text.replace(PIECE_LINK,(match,offset)=>spans.some(range=>offset<range.end&&offset+match.length>range.start)?match:'](#mesa-peca:');
 }
-/* Verifica, respeitando aspas de atributo, se o token aparece dentro de uma
-   tag HTML (`<a title="TOKEN">`). Se aparecer, o placeholder precisa entrar
-   antes do DOMPurify para nunca quebrar um atributo. */
-function tokenInsideTag(html,token){
+/* Diz se, no HTML já serializado pelo DOMPurify, o token só aparece como texto.
+   Dentro de uma tag (`<a title="TOKEN">`) ou com SVG, MathML ou elemento de
+   texto cru por perto, a fórmula tem de passar pelo DOMPurify no lugar dela. */
+const SPECIAL_CONTEXT=/<(?:svg|math|textarea|title|select|noscript|template|xmp)[\s/>]/i;
+function mathOnlyInText(html,token){
+ if(SPECIAL_CONTEXT.test(html))return false;
  let nextTok=html.indexOf(token);
- if(nextTok===-1)return false;
+ if(nextTok===-1)return true;
  let inTag=false,quote=0;
  for(let i=0;i<html.length;i++){
   if(i===nextTok){
-   if(inTag)return true;
+   if(inTag)return false;
    nextTok=html.indexOf(token,i+token.length);
-   if(nextTok===-1)return false;
+   if(nextTok===-1)return true;
    i+=token.length-1;
    continue;
   }
@@ -214,7 +216,7 @@ function tokenInsideTag(html,token){
   else if(c===34||c===39){quote=c;}
   else if(c===62){inTag=false;}
  }
- return false;
+ return true;
 }
 export function resetMarkupStats(){markupCalls=0;markupStrips=0;mathCache.reset();}
 export function markup(text,allowAssets=true){
@@ -277,23 +279,22 @@ export function markup(text,allowAssets=true){
   });
  }
  const mathRe=math.length?new RegExp(`${mathToken}(\\d+)END`,'g'):null;
- const deferSafeMath=math.length>0&&!tokenInsideTag(html,mathToken);
- if(mathRe){
-  if(deferSafeMath){
-   /* Substitui antes do DOMPurify só o que NÃO foi sanitizado no cache (fallback/pendente). */
-   if(mathSafe.some(ok=>!ok)){
-    html=html.replace(mathRe,(all,n)=>mathSafe[Number(n)]?all:math[Number(n)]);
-   }
-  }else{
-   html=html.replace(mathRe,(_,n)=>math[Number(n)]);
-  }
- }
- if(assets.length){
+ /* Fórmula já sanitizada só entra depois do DOMPurify; fallback cru e marcador
+    provisório passam por ele junto com o resto. */
+ const unsafeMath=mathRe?html.replace(mathRe,(all,n)=>mathSafe[Number(n)]?all:math[Number(n)]):html;
+ const withAssets=source=>{
+  if(!assets.length)return source;
   const figure=n=>{const asset=assets[Number(n)];return `<figure class="asset" data-asset="${attrValue(asset.source)}"${asset.alt?` data-caption="${attrValue(asset.alt)}"`:''}></figure>`;};
-  html=html.replace(/<p>\s*ASSETPLACEHOLDER(\d+)END\s*<\/p>/g,(_,n)=>figure(n)).replace(/ASSETPLACEHOLDER(\d+)END/g,(_,n)=>figure(n));
+  return source.replace(/<p>\s*ASSETPLACEHOLDER(\d+)END\s*<\/p>/g,(_,n)=>figure(n)).replace(/ASSETPLACEHOLDER(\d+)END/g,(_,n)=>figure(n));
+ };
+ let clean=DOMPurify.sanitize(withAssets(unsafeMath),sanitizeConfig());
+ if(mathRe){
+  /* A conferência é na SAÍDA do DOMPurify, que é bem formada: no HTML cru um
+     atributo mal fechado enganaria a varredura e a fórmula abriria a aspa. Um
+     token que sumiu com um atributo também volta para o caminho antigo. */
+  if(clean.split(mathToken).length===unsafeMath.split(mathToken).length&&mathOnlyInText(clean,mathToken))clean=clean.replace(mathRe,(_,n)=>math[Number(n)]);
+  else clean=DOMPurify.sanitize(withAssets(html.replace(mathRe,(_,n)=>math[Number(n)])),sanitizeConfig());
  }
- let clean=DOMPurify.sanitize(html,sanitizeConfig());
- if(deferSafeMath&&mathRe)clean=clean.replace(mathRe,(_,n)=>math[Number(n)]);
  if(codes.length)clean=clean.replace(/CODEPLACEHOLDER(\d+)END/g,(_,n)=>codes[Number(n)]||'');
  if(blankSvgs.sources.length)clean=clean.replace(/SVGEMPTY(\d+)END/g,(_,n)=>svgFallbackHtml(blankSvgs.sources[Number(n)]||''));
  return clean;

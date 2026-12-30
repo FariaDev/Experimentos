@@ -19,8 +19,10 @@ import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 export const CHAVE_GGB_ANTIGA = 'curso-b1';
 /** Prazo de carga do applet (`OPEN_DEADLINE_MS` do host Electron). */
 export const GGB_PRAZO_CARGA_MS = 25000;
-/** Tempo com a aba do GeoGebra escondida antes de fechar o iframe e liberar memória. */
-export const GGB_PRAZO_OCIOSO_MS = 60000;
+/** Tempo com a aba do GeoGebra escondida antes de fechar o iframe e liberar
+ *  memória. O desenho volta igual, mas o Ctrl+Z do applet não: o prazo é longo
+ *  para não atingir quem só foi ler o PDF e volta. */
+export const GGB_PRAZO_OCIOSO_MS = 600000;
 
 /**
  * @typedef {{offline: boolean, comando: string | null}} ConfigGgb

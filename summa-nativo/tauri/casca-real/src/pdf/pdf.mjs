@@ -47,8 +47,8 @@ import {watchWidthSteps} from '../width-steps.mjs';
 const pdfCache=new Map(),pdfInflight=new Map();
 export const PDF_CACHE_IDLE_MS=60000;
 /** Libera documentos PDF em cache que não estão abertos em nenhum painel
- *  ativo, devolvendo memória do worker do PDF.js quando o app fica ocioso ou
- *  ao fechar painéis. */
+ *  ativo, devolvendo memória do worker do PDF.js quando o app fica ocioso.
+ *  Fechar um painel não passa por aqui: as outras abas reabrem do cache. */
 export function releaseUnusedPdfCache(cache=pdfCache,panels=S.panels){
  let freed=0;
  for(const [key,entry] of [...cache.entries()]){
@@ -699,7 +699,6 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.keepPlace();backPanelLoads(this,null);
   this.version++;this.releaseRenderedPages();this.clearFind();
   Object.assign(this,{path:null,doc:null,loading:false,failReason:'',textDoc:null,textPages:null,pageLabels:[],pageOffset:null,pageEls:[],_layout:null,page:1,zoom:1,scrollX:0,scrollY:0,rotation:0});
-  releaseUnusedPdfCache();
   this.paintPaper();
   this.populate();this.paintViewport();updateContextSummary();updateWindowTitle();
  }

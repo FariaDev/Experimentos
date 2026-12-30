@@ -301,7 +301,10 @@ if (!corpo.includes(`${SOMBRA_DATA_REAL}\n`)) {
   throw new Error(`gerar-shim-casca: sombra do Date real ausente em ${fonte}; esperado a linha ${SOMBRA_DATA_REAL};`);
 }
 const corpoSemSombra = corpo.replace(`${SOMBRA_DATA_REAL}\n`, '');
-const blocoEmbutido = [SOMBRA_DATA_REAL, ...prefixos, corpoSemSombra].join('\n');
+/* `<!--` seguido de `<script` dentro do inline põe o leitor de HTML em modo
+   escapado: o `</script>` do shim deixa de fechar o bloco e o renderer some do
+   dist. `\x3c` vale o mesmo em string, template e regex. */
+const blocoEmbutido = [SOMBRA_DATA_REAL, ...prefixos, corpoSemSombra].join('\n').replaceAll('<!--', '\\x3c!--');
 
 const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
 const bloco = cabeca + blocoEmbutido.replace(/\n?$/, '\n') + '})();\n</script>';

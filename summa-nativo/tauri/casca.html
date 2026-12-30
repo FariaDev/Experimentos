@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8=' 'wasm-unsafe-eval' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8=' 'sha256-D5WcM875/59+Yr5EG1GOezy7BLEsGSJdA1NJjxI40x8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t1br3Vcj4m+yj3PlSjGpppCr9y5rIvFpu7wwFPvyBXc=' 'wasm-unsafe-eval' 'sha256-t1br3Vcj4m+yj3PlSjGpppCr9y5rIvFpu7wwFPvyBXc=' 'sha256-t1br3Vcj4m+yj3PlSjGpppCr9y5rIvFpu7wwFPvyBXc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8706,8 +8706,10 @@ function origemSandboxPostMessageAceita(origem) {
 const CHAVE_GGB_ANTIGA = 'curso-b1';
 /** Prazo de carga do applet (`OPEN_DEADLINE_MS` do host Electron). */
 const GGB_PRAZO_CARGA_MS = 25000;
-/** Tempo com a aba do GeoGebra escondida antes de fechar o iframe e liberar memória. */
-const GGB_PRAZO_OCIOSO_MS = 60000;
+/** Tempo com a aba do GeoGebra escondida antes de fechar o iframe e liberar
+ *  memória. O desenho volta igual, mas o Ctrl+Z do applet não: o prazo é longo
+ *  para não atingir quem só foi ler o PDF e volta. */
+const GGB_PRAZO_OCIOSO_MS = 600000;
 
 /**
  * @typedef {{offline: boolean, comando: string | null}} ConfigGgb
@@ -16564,7 +16566,9 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora, 
     const canal = soCurso ? `curso:${soCurso}` : 'ui';
     const seq = (activeSeq.get(canal) || 0) + 1;
     activeSeq.set(canal, seq);
-    const cancelada = () => activeSeq.get(canal) !== seq;
+    /* Na busca do tutor (`soCurso`) cada pedido é de uma ferramenta que espera a
+       resposta: duas em paralelo valem as duas, sem cancelar a primeira. */
+    const cancelada = () => !soCurso && activeSeq.get(canal) !== seq;
     let sliceStart = nowHiRes();
     const maybeYield = async () => {
       if (cancelada()) return true;
@@ -19846,7 +19850,7 @@ function normalizarSpecAtividade(bruto, idioma = 'pt-BR') {
 }
 
 const escaparHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const escaparScriptInline = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\u0021--');
+const escaparScriptInline = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/\x3c!--/g, '<\\u0021--');
 const escaparEstiloInline = (v) => String(v).replace(/<\/style/gi, '<\\/style');
 
 /** CSP do documento sem KaTeX/gráficos (o documento semeado não os usa). */
@@ -21651,7 +21655,7 @@ function textosRoteiroShim(idioma) {
 }
 
 const escaparHtmlPeca = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const escaparScriptPeca = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\u0021--');
+const escaparScriptPeca = (v) => String(v).replace(/<\/script/gi, '<\\/script').replace(/\x3c!--/g, '<\\u0021--');
 
 /** `jsonSize` fiel (activity-messages.mjs). */
 function tamanhoJsonPeca(value) {
@@ -28447,6 +28451,17 @@ function criarLojaDeSessoes(deps) {
     });
   }
 
+  /** A lista lida no começo da operação só pode ser gravada se o estado ainda
+   *  tem as mesmas conversas: outra pode ter nascido (ou sido apagada) enquanto
+   *  esta esperava o servidor.
+   * @param {unknown} lista @param {string} cursoId @param {string} caminho @returns {boolean} */
+  function listaAindaVale(lista, cursoId, caminho) {
+    if (!Array.isArray(lista)) return false;
+    const daLista = new Set(lista.map((s) => s.path).filter((p) => p !== caminho));
+    const guardadas = new Set(estadoDoCurso(cursoId).sessions.map((s) => s.path).filter((p) => p && p !== caminho));
+    return daLista.size === guardadas.size && [...daLista].every((p) => guardadas.has(p));
+  }
+
   /**
    * `persist()` fiel nos campos da conversa: grava a corrente e a lista do
    * curso no estado (equivalente ao `desk.json`) e devolve a lista persistida.
@@ -28460,8 +28475,8 @@ function criarLojaDeSessoes(deps) {
     /** @type {Array<Record<string, any>>} */
     let lista = [];
     if (cursoId && cursoId !== idLivre) {
-      lista = Array.isArray(listaBase)
-        ? await atualizarItemNaLista(listaBase, caminho, registroAtual)
+      lista = listaAindaVale(listaBase, cursoId, caminho)
+        ? await atualizarItemNaLista(/** @type {any[]} */ (listaBase), caminho, registroAtual)
         : await listaDoCurso(cursoId, {sessaoAtual: caminho});
       const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
       patch.courseStates = {
@@ -50193,21 +50208,13 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
   };
   const procurarCorpoBackup = () => {
     const corpo = document.querySelector('#mesa-backup-panel .mesa-bkp-body');
-    if (corpo) {
-      ligarCorpoBackup(corpo);
-      return true;
-    }
-    return false;
+    if (corpo) ligarCorpoBackup(corpo);
   };
-  if (!procurarCorpoBackup()) {
-    /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
-       `subtree: true` evita acordar em cada mensagem do chat ou página de PDF,
-       e desconecta assim que o painel monta. */
-    const obsDescoberta = new MutationObserver(() => {
-      if (procurarCorpoBackup()) obsDescoberta.disconnect();
-    });
-    obsDescoberta.observe(document.body, {childList: true});
-  }
+  procurarCorpoBackup();
+  /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
+     `subtree: true` não acorda em cada mensagem do chat ou página de PDF, e
+     segue ligado porque o painel pode ser desmontado e criado de novo. */
+  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true});
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', reajustarAtual);
   }
@@ -58734,18 +58741,19 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     sincronizarSempreNoTopo();
     const faixaDeAvisos = document.querySelector('#toast');
     if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
-    let pintarAgendado = false;
-    const agendarPintarSozinho = () => {
-      if (pintarAgendado) return;
-      pintarAgendado = true;
-      queueMicrotask(() => {
-        pintarAgendado = false;
-        pintarSozinho();
-      });
+    /* A repintura refaz o título, a barra de arrasto e o `hidden` do painel, que
+       mudam dentro dele: o observador segue a árvore inteira, mas junta as
+       mudanças a cada 250 ms. Parada, a janela não acorda (sem `setInterval`). */
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let pinturaMarcada = null;
+    const marcarPintura = () => {
+      pinturaMarcada ??= setTimeout(() => { pinturaMarcada = null; pintarSozinho(); }, 250);
     };
-    /* Só filhos diretos do `body` podem aparecer por fora do painel; sem
-       `setInterval(1000)` nem `subtree: true` na janela lateral parada. */
-    new MutationObserver(agendarPintarSozinho).observe(document.body, {childList: true});
+    new MutationObserver((mudancas) => {
+      /* Algo novo solto no `body` some na hora, sem esperar a junta. */
+      if (mudancas.some((m) => m.type === 'childList' && m.target === document.body)) pintarSozinho();
+      else marcarPintura();
+    }).observe(document.body, {childList: true, attributes: true, subtree: true});
     registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
     /* Sonda da fatia 8 na janela solta: chip/pino no DOM e, só sob a
        costura detach, clique real no item "sempre por cima" do menu ···

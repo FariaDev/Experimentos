@@ -369,7 +369,9 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
     const canal = soCurso ? `curso:${soCurso}` : 'ui';
     const seq = (activeSeq.get(canal) || 0) + 1;
     activeSeq.set(canal, seq);
-    const cancelada = () => activeSeq.get(canal) !== seq;
+    /* Na busca do tutor (`soCurso`) cada pedido é de uma ferramenta que espera a
+       resposta: duas em paralelo valem as duas, sem cancelar a primeira. */
+    const cancelada = () => !soCurso && activeSeq.get(canal) !== seq;
     let sliceStart = nowHiRes();
     const maybeYield = async () => {
       if (cancelada()) return true;
