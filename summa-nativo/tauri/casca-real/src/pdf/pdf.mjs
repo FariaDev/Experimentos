@@ -31,6 +31,7 @@ import {translatedPanelLabel} from '../settings/layout-settings.mjs';
 import {paintPdfDropHint} from './pdf-reader-labels.mjs';
 import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findTermFor,highlightLayer,indexedPageText,makeTextLayer,markActiveHit,pageHitsList} from './pdf-find.mjs';
 import {pageCanvas,exportPageCanvas,useHardwareCanvas} from './page-canvas.mjs';
+import {acquirePageLease,cleanupPageIfIdle,createPageCleanupScheduler} from './pdf-page-cleanup.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
 import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
@@ -285,14 +286,14 @@ export class PdfPanel {
   /* Escondido (tela inteira do tutor, painel minimizado) o navegador zera a
      rolagem do viewport: isso não é a pessoa rolando e não pode sobrescrever a
      posição gravada (#98). */
-  box.addEventListener('scroll',()=>{if(this._scrollWitness!=null&&Math.abs(this._scrollWitness-box.scrollTop)<1)this._scrollWitness=null;else this._gotoPending=null;if(this._layingOut)return;if(!box.offsetWidth){this._hidden=true;return;}rememberPdfReader(this);this.scrollX=box.scrollLeft;this.scrollY=box.scrollTop;this.updateCurrentPage();this.renderVisible();hideQuoteButton();save();},{passive:true});
+  box.addEventListener('scroll',()=>{if(this._scrollWitness!=null&&Math.abs(this._scrollWitness-box.scrollTop)<1)this._scrollWitness=null;else this._gotoPending=null;if(this._layingOut)return;if(!box.offsetWidth){this._hidden=true;return;}rememberPdfReader(this);this.scrollX=box.scrollLeft;this.scrollY=box.scrollTop;this._pageCleanup?.touch();this.updateCurrentPage();this.renderVisible();hideQuoteButton();save();},{passive:true});
   /* Rolar com a mão põe a folha em foco; a rolagem do próprio app não. */
   box.addEventListener('wheel',()=>readerFocused(this),{passive:true});
   box.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();this.nudgeZoom(e.deltaY>0?-.2:.2);}},{passive:false});
   /* Sem largura o painel está fora do layout (tela inteira do tutor, painel
      minimizado): não redimensiona nem grava rolagem 0 — só marca que voltou, e
      a volta devolve a posição que a pessoa deixou (#98). */
-  this.resize=new ResizeObserver(()=>{const w=box.clientWidth;if(!box.offsetWidth){this._hidden=true;return;}if(this._hidden){this._hidden=false;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;}if(w===this._width)return;this._width=w;this.rememberScroll();clearTimeout(this.resizeTimer);this.resizeTimer=setTimeout(()=>this.render(),120);});this.resize.observe(box);
+  this.resize=new ResizeObserver(()=>{const w=box.clientWidth;if(!box.offsetWidth){this._hidden=true;return;}if(this._hidden){this._hidden=false;box.scrollLeft=this.scrollX;box.scrollTop=this.scrollY;}if(w===this._width)return;this._width=w;this.rememberScroll();this._pageCleanup?.touch();clearTimeout(this.resizeTimer);this.resizeTimer=setTimeout(()=>{this.resizeTimer=null;this.render();},120);});this.resize.observe(box);
  }
  get label(){return translatedPanelLabel(this.configuredLabel);}
  // Fatos do painel para o aplicador: rótulo, biblioteca, documento atual e os
@@ -417,7 +418,11 @@ export class PdfPanel {
  async pageText(doc,n){
   if(this.textDoc!==doc){this.textDoc=doc;this.textPages=new Map();}
   if(this.textPages.has(n))return this.textPages.get(n);
-  const job=(async()=>indexedPageText(await (await doc.getPage(n)).getTextContent()))();
+  const job=(async()=>{
+   const release=acquirePageLease(doc,n);
+   try{return indexedPageText(await (await doc.getPage(n)).getTextContent());}
+   finally{release();}
+  })();
   this.textPages.set(n,job);
   try{return await job;}catch(e){this.textPages.delete(n);throw e;}
  }
@@ -570,8 +575,22 @@ export class PdfPanel {
   }catch(e){toast(e.message);}finally{if(canvas){canvas.width=0;canvas.height=0;}}
  }
  /** A página `n` em 2× para o tutor (#252); quem chama zera. @param {number} n @returns {Promise<HTMLCanvasElement|null>} */
- async exportCanvas(n){const doc=this.doc;if(!doc)return null;const viewport=this.pageEls[n-1]?._viewport||await measuredViewport(this,n).catch(()=>null);if(!viewport||this.doc!==doc)return null;const page=await doc.getPage(n);try{return await exportPageCanvas(page,viewport,window.devicePixelRatio||1);}finally{page.cleanup();}}
- fitWidth(){const ratio=1/this.zoom;this.zoom=1;this.scrollY=zoomedScrollTop(this.scrollY,ratio,this._pageHead);this.render();save(true);}
+ async exportCanvas(n){
+  const doc=this.doc;if(!doc)return null;
+  const viewport=this.pageEls[n-1]?._viewport||await measuredViewport(this,n).catch(()=>null);
+  if(!viewport||this.doc!==doc)return null;
+  const release=acquirePageLease(doc,n);
+  let page=null;
+  try{
+   page=await doc.getPage(n);
+   return await exportPageCanvas(page,viewport,window.devicePixelRatio||1);
+  }finally{
+   release();
+   const keptByPanel=this.drawnPages?.has(n)||(S.panels||[]).some(p=>p&&p!==this&&p.doc===doc&&p.drawnPages?.has(n));
+   if(page&&!keptByPanel)cleanupPageIfIdle(doc,n,page);
+  }
+ }
+ fitWidth(){const ratio=1/this.zoom;this.zoom=1;this.scrollY=zoomedScrollTop(this.scrollY,ratio,this._pageHead);this._pageCleanup?.touch();this.render();save(true);}
  async find(e){
   e.preventDefault();
   if(!this.doc)return;
@@ -640,7 +659,7 @@ export class PdfPanel {
   swapInto(btn,rotateBtnNode(this.label,toNat(this.rotation)),this.handlers);
   if(hadFocus)this.q('.rotate')?.focus();
  }
- nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY=zoomedScrollTop(this.scrollY,this.zoom/before,this._pageHead);this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>this.render(),50);}
+ nudgeZoom(delta){this.rememberScroll();const before=this.zoom;this.zoom=Math.max(.5,Math.min(4,+(this.zoom+delta).toFixed(2)));this.scrollY=zoomedScrollTop(this.scrollY,this.zoom/before,this._pageHead);this.q('.zoom-label').textContent=`${Math.round(this.zoom*100)}%`;this._pageCleanup?.touch();save(true);clearTimeout(this.zoomTimer);this.zoomTimer=setTimeout(()=>{this.zoomTimer=null;this.render();},50);}
  rememberScroll(){Object.assign(this,scrollToRemember(this.q('.pdf-viewport')));}
  /** Guarda página, zoom, giro e rolagem do PDF aberto, para qualquer folha. */
  keepPlace(){if(this.path&&this.doc)pdfMemory.set(this.path,{page:this.page,zoom:this.zoom,scrollX:this.scrollX,scrollY:this.scrollY,rotation:this.rotation});}
@@ -704,6 +723,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
  }
  /** Solta todos os canvases e páginas do pdf.js retidos (painel escondido ou descartado). */
  releaseRenderedPages(){
+  this._pageCleanup?.cancel();
   this.cancelRenders();
   cancelAnimationFrame(this._visibleFrame);
   for(const el of this.pageEls)this.releasePageCanvas(el);
@@ -715,7 +735,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   this.version++;this._renderSeq++;
   this.releaseRenderedPages();
   unfold(this);
-  clearTimeout(this.resizeTimer);clearTimeout(this._pageTimer);clearTimeout(this._findTimer);clearTimeout(this.zoomTimer);
+  clearTimeout(this.resizeTimer);this.resizeTimer=null;clearTimeout(this._pageTimer);clearTimeout(this._findTimer);clearTimeout(this.zoomTimer);this.zoomTimer=null;
   try{this.resize?.disconnect();}catch{}
   try{this.unwatchWidth?.();}catch{}
   try{this._unwatchScroll?.();}catch{}
@@ -802,14 +822,21 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   if(layer)layer.remove();
  }
  /* O pdf.js guarda a lista de operações e as imagens decodificadas de cada
-    página desenhada até alguém chamar `cleanup`. Solta as que não estão em
-    `keep`; página ainda desenhando é solta por ele quando o desenho acaba. O
-    zoom não passa por aqui: redesenha a folha à vista com o que já foi lido. */
+    página desenhada até alguém chamar `cleanup`. Além do descarte fora da
+    banda (`evictPages`), o agendador pós-desenho solta páginas fora da vista
+    após curto repouso e páginas visíveis quando a pessoa para de rolar/dar
+    zoom, sempre respeitando empréstimos ativos (sem corrida com render, texto,
+    busca, dobra ou captura). */
+ pageCleanup(){
+  return this._pageCleanup??=createPageCleanupScheduler({panel:this,getPanels:()=>S.panels||[]});
+ }
  /** @param {Set<number>} [keep] páginas que continuam no leitor @returns {void} */
  dropDrawnPages(keep){
+  if(!keep?.size)this._pageCleanup?.cancel();
   for(const [n,page] of this.drawnPages){
    if(keep?.has(n))continue;
-   this.drawnPages.delete(n);page.cleanup();
+   this.drawnPages.delete(n);this._pageCleanup?.forget(n);
+   cleanupPageIfIdle(this.doc,n,page);
   }
  }
  evictPages(box,bandTop,bandBottom){
@@ -851,10 +878,12 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
   const doc=this.doc,version=this.version;
   const stale=()=>doc!==this.doc||version!==this.version||el._renderGen!==gen||el.dataset.rendering!==key||!el.isConnected;
   el.dataset.rendering=key;this.inked.add(n-1);
-  let canvas=null,task=null,installed=false;
+  const releaseLease=acquirePageLease(doc,n);
+  let page=null,canvas=null,task=null,installed=false;
   try{
+   this.pageCleanup().touch();
    if(!el._viewport){await measuredViewport(this,n);if(stale())return;}
-   const page=await doc.getPage(n);
+   page=await doc.getPage(n);
    if(stale())return;
    this.drawnPages.set(n,page);
    const viewport=el._viewport,drawn=pageCanvas(viewport,window.devicePixelRatio||1);canvas=drawn.canvas;// escala da tela (#252)
@@ -882,7 +911,13 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    if(task&&this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(canvas&&!installed){canvas.width=0;canvas.height=0;}
    el._pendingCanvases?.delete(canvas);
+   const finishedOk=!stale();
    if(el._renderGen===gen&&el.dataset.rendering===key)delete el.dataset.rendering;
+   releaseLease();
+   if(page){
+    if(this.drawnPages.get(n)===page&&finishedOk)this.pageCleanup().markDone(n);
+    else if(!this.drawnPages.has(n))cleanupPageIfIdle(doc,n,page);
+   }
   }
  }
 }

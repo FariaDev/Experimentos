@@ -464,6 +464,7 @@
    "markdown.mjs",
    "math-cache.mjs",
    "open-dialog.mjs",
+   "pdf/pdf-page-cleanup.mjs",
    "pdf/pdfjs-loader.mjs",
    "tutor/tutor-health.mjs",
    "worklog/worklog.mjs"

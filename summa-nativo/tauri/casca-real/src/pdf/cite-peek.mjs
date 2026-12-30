@@ -4,6 +4,7 @@
    aberto. Aqui ficam o lugar na janela, o tempo de espera, o cache do desenho e
    os gestos; quem abre o arquivo entra por parâmetro (`load`). */
 import {pageCanvas} from './page-canvas.mjs';
+import {acquirePageLease, cleanupPageIfIdle} from './pdf-page-cleanup.mjs';
 
 export const PEEK_DELAY = 300;
 export const PEEK_WIDTH = 300;
@@ -69,17 +70,22 @@ export function placePeek(at, view, aspect, answer = null) {
  */
 export async function renderPeekPage(doc, number, rotation, dpr) {
   if (number > doc.numPages) return null;
-  const page = await doc.getPage(number);
-  const turned = ((page.rotate || 0) + rotation) % 360;
-  const base = page.getViewport({scale: 1, rotation: turned});
-  const viewport = page.getViewport({scale: PEEK_WIDTH / base.width, rotation: turned});
-  const {canvas, transform} = pageCanvas(viewport, Math.min(2, dpr || 1));
+  const releaseLease = acquirePageLease(doc, number);
+  let page = null;
   try {
+    page = await doc.getPage(number);
+    const turned = ((page.rotate || 0) + rotation) % 360;
+    const base = page.getViewport({scale: 1, rotation: turned});
+    const viewport = page.getViewport({scale: PEEK_WIDTH / base.width, rotation: turned});
+    const {canvas, transform} = pageCanvas(viewport, Math.min(2, dpr || 1));
     await page.render({canvas, viewport, transform}).promise;
-  } finally { page.cleanup(); }
-  canvas.style.width = '';
-  canvas.style.height = '';
-  return {canvas, aspect: viewport.height / viewport.width};
+    canvas.style.width = '';
+    canvas.style.height = '';
+    return {canvas, aspect: viewport.height / viewport.width};
+  } finally {
+    releaseLease();
+    if (page) cleanupPageIfIdle(doc, number, page);
+  }
 }
 
 /**
