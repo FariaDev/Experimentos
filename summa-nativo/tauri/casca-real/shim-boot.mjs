@@ -5494,15 +5494,14 @@ const deskReal = {
     const bruto = await invoke('ler_pdf_inicio', {caminho});
     if (bruto == null) return null;
     const raw = bytesB64Executor(bruto);
-    if (raw.byteLength < 8) return null;
-    const view = new DataView(raw.buffer, raw.byteOffset, 8);
-    const total = Number(view.getBigUint64(0, true));
-    const initial = raw.slice(8);
-    return {total, initial};
+    if (raw.byteLength < 16) return null;
+    const view = new DataView(raw.buffer, raw.byteOffset, 16);
+    const total = Number(view.getBigUint64(0, true)), versao = Number(view.getBigUint64(8, true));
+    return {total, versao, initial: raw.slice(16)};
   },
-  readPDFRange: async (/** @type {string} */ caminho, /** @type {number} */ begin, /** @type {number} */ end) => {
+  readPDFRange: async (/** @type {string} */ caminho, /** @type {number} */ begin, /** @type {number} */ end, /** @type {{total: number, versao: number}} */ aberto) => {
     garantirPdfLeitor(caminho);
-    return bytesB64Executor(await invoke('ler_pdf_faixa', {caminho, inicio: begin, fim: end}));
+    return bytesB64Executor(await invoke('ler_pdf_faixa', {caminho, inicio: begin, fim: end, total: aberto?.total ?? 0, versao: aberto?.versao ?? 0}));
   },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o

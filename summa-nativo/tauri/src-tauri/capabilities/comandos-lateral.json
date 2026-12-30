@@ -52,6 +52,8 @@
     "allow-casca-area-copiar",
     "allow-casca-xopp-canonico",
     "allow-ler-pdf",
+    "allow-ler-pdf-inicio",
+    "allow-ler-pdf-faixa",
     "allow-casca-rotulos-get",
     "allow-casca-caminho-real",
     "allow-casca-stat-simples",

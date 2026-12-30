@@ -5,6 +5,7 @@
    existe ou volta null, e reaproveitamento zero-copy de `Uint8Array`. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 
@@ -134,4 +135,35 @@ test('createPdfRangeTransport propaga erro de faixa sem travar e respeita abort(
   finish(new Uint8Array(100));
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(delivered2, [], 'após abort() não entrega faixa atrasada');
+});
+
+test('sem a leitura por faixas o livro abre inteiro; com ela, cada faixa leva a versão do arquivo', async () => {
+  const full = new Uint8Array([37, 80, 68, 70]);
+  const recusado = await openPdfDocumentSource('/x/a.pdf', {
+    readPDFStart: async () => { throw new Error('ler_pdf_inicio not allowed by ACL'); },
+    readPDFRange: async () => new Uint8Array(0),
+    readPDF: async () => full,
+  }, async () => ({}));
+  assert.equal(recusado.source.data, full);
+
+  /** @type {any[]} */
+  const pedidos = [];
+  class Base { constructor(length, initial) { this.length = length; this.initialData = initial; } onDataRange() {} }
+  const {source} = await openPdfDocumentSource('/x/b.pdf', {
+    readPDFStart: async () => ({total: 9000, versao: 77, initial: full}),
+    readPDFRange: async (...args) => { pedidos.push(args); return new Uint8Array(1); },
+    readPDF: async () => full,
+  }, async () => ({PDFDataRangeTransport: Base}));
+  source.range.requestDataRange(100, 200);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(pedidos, [['/x/b.pdf', 100, 200, {total: 9000, versao: 77}]]);
+});
+
+test('a leitura por faixas tem permissão nas duas janelas (sem ela, livro grande não abria)', () => {
+  const ler = (p) => readFileSync(new URL(`../src-tauri/${p}`, import.meta.url), 'utf8');
+  const comandos = ler('comandos_app.rs'), principal = ler('capabilities/comandos-principal.json'), lateral = ler('capabilities/comandos-lateral.json');
+  for (const nome of ['ler_pdf', 'ler_pdf_inicio', 'ler_pdf_faixa']) {
+    assert.ok(comandos.includes(`"${nome}"`), nome);
+    for (const cap of [principal, lateral]) assert.ok(cap.includes(`"allow-${nome.replaceAll('_', '-')}"`), nome);
+  }
 });

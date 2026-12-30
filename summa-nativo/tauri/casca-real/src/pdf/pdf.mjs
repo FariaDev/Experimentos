@@ -80,6 +80,41 @@ export function bindPdfCacheIdleRelease(doc=typeof document!=='undefined'?docume
  return()=>{clear();doc.removeEventListener?.('visibilitychange',onVisibility);};
 }
 bindPdfCacheIdleRelease();
+/* Arquivo cuja leitura por faixas falhou (mudou no disco com o livro aberto, o
+   pendrive saiu): dali em diante ele abre inteiro, sem tentar faixas de novo. */
+const semFaixas=new Set();
+function reopenWhole(file,hit){
+ if(pdfCache.get(file)===hit)pdfCache.delete(file);
+ for(const p of S.panels||[])if(p?.doc===hit.doc&&p.path===file)void p.load(file);
+}
+async function openPdf(file){
+ const desk=semFaixas.has(file)?{readPDF:path=>window.desk.readPDF(path)}:window.desk;
+ /* Os bytes iniciais (ou o arquivo todo, se pequeno) e o pdf.js sobem juntos;
+    PDFs grandes (> 2 MiB) entram por PDFDataRangeTransport para não copiar o
+    arquivo inteiro pelo IPC nem mantê-lo todo no worker antes da 1ª página. */
+ const {pdfjs,source,onRangeError}=await openPdfDocumentSource(file,desk,loadPdfjs,()=>tempoMark('summa:pdf-bytes'),()=>tempoMark('summa:pdfjs'));
+ // JBIG2/JPEG 2000 e perfis ICC precisam dos decodificadores locais. Sem
+ // wasmUrl o PDF.js pode concluir a página omitindo partes da imagem.
+ // As pastas partem da base do documento: Vite reescreve `new URL` literal
+ // junto de `import.meta.url` e, no build, elas ficam fora do bundle.
+ const loading=pdfjs.getDocument({...source,...pdfjsDataUrls(document.baseURI),cMapPacked:true,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs)});
+ /** @type {any} */
+ let hit=null;
+ let broken=false;
+ const lost=new Promise(resolve=>onRangeError(()=>{
+  if(broken)return;
+  broken=true;semFaixas.add(file);
+  void Promise.resolve(loading.destroy()).catch(()=>{});
+  resolve(null);
+  if(hit)reopenWhole(file,hit);
+ }));
+ const opening=loading.promise.catch(error=>{if(broken)return null;throw error;});
+ const doc=await Promise.race([opening,lost]);
+ if(broken||!doc)return openPdf(file);
+ tempoMark('summa:pdf-doc');
+ hit={doc,loading};
+ return hit;
+}
 async function cachedPdf(file){
  if(pdfCache.has(file)){
   const hit=pdfCache.get(file);
@@ -88,18 +123,7 @@ async function cachedPdf(file){
  }
  if(pdfInflight.has(file))return pdfInflight.get(file);
  const job=(async()=>{
-  /* Os bytes iniciais (ou o arquivo todo, se pequeno) e o pdf.js sobem juntos;
-     PDFs grandes (> 2 MiB) entram por PDFDataRangeTransport para não copiar o
-     arquivo inteiro pelo IPC nem mantê-lo todo no worker antes da 1ª página. */
-  const {pdfjs,source,onRangeError}=await openPdfDocumentSource(file,window.desk,loadPdfjs,()=>tempoMark('summa:pdf-bytes'),()=>tempoMark('summa:pdfjs'));
-  // JBIG2/JPEG 2000 e perfis ICC precisam dos decodificadores locais. Sem
-  // wasmUrl o PDF.js pode concluir a página omitindo partes da imagem.
-  // As pastas partem da base do documento: Vite reescreve `new URL` literal
-  // junto de `import.meta.url` e, no build, elas ficam fora do bundle.
-  const loading=pdfjs.getDocument({...source,...pdfjsDataUrls(document.baseURI),cMapPacked:true,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs)});
-  onRangeError(()=>{try{loading.destroy();}catch{}});
-  const doc=await loading.promise;tempoMark('summa:pdf-doc');
-  const hit={doc,loading};
+  const hit=await openPdf(file);
   pdfCache.set(file,hit);
   if(pdfCache.size>4){
    for(const [key,entry] of pdfCache){

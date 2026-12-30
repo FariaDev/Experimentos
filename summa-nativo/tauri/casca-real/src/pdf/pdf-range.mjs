@@ -84,10 +84,12 @@ export async function openPdfDocumentSource(file, desk, loadPdfjs, onBytesReady 
   const [payload, pdfjs] = await Promise.all([
     (async () => {
       if (canRange) {
-        const started = await desk.readPDFStart(file);
+        /* Se a leitura por faixas não estiver de pé, o arquivo entra inteiro, como
+           sempre entrou; o motivo de uma recusa de verdade vem dessa segunda leitura. */
+        const started = await Promise.resolve(desk.readPDFStart(file)).catch(() => null);
         if (started && typeof started.total === 'number' && started.initial instanceof Uint8Array) {
           onBytesReady();
-          return {kind: 'start', total: started.total, initial: started.initial};
+          return {kind: 'start', total: started.total, versao: started.versao, initial: started.initial};
         }
       }
       const bytes = await desk.readPDF(file);
@@ -104,7 +106,7 @@ export async function openPdfDocumentSource(file, desk, loadPdfjs, onBytesReady 
       pdfjs,
       payload.total,
       payload.initial,
-      (begin, end) => desk.readPDFRange(file, begin, end),
+      (begin, end) => desk.readPDFRange(file, begin, end, {total: payload.total, versao: payload.versao}),
       (error) => rangeErrorHandler(error),
     );
     return {

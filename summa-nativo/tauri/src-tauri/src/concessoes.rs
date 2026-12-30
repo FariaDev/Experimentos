@@ -1163,7 +1163,17 @@ pub(crate) const PDF_LIMITE_INTEIRO_PADRAO: u64 = 2 * 1024 * 1024;
 pub(crate) const PDF_FAIXA_INICIAL_PADRAO: u64 = 256 * 1024;
 pub(crate) const PDF_MAX_FAIXA_BYTES: u64 = 16 * 1024 * 1024;
 
-/// Lê o cabeçalho binário `[u64 LE tamanho_total][bytes iniciais ou inteiros]`
+/// A versão do arquivo aberto, em microssegundos da última gravação (cabe num
+/// número do JavaScript). Uma faixa pedida com outra versão é recusada: metade
+/// de um PDF velho com metade do novo desenharia páginas quebradas.
+fn versao_do_arquivo(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|quando| quando.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_micros() as u64)
+}
+
+/// Lê o cabeçalho binário `[u64 LE tamanho_total][u64 LE versão][bytes iniciais ou inteiros]`
 /// de um PDF já autorizado: arquivos até `limite_inteiro` voltam inteiros em
 /// uma única ida ao disco/IPC; arquivos maiores devolvem só `inicio_bytes`
 /// para o `PDFDataRangeTransport` buscar o restante sob demanda.
@@ -1193,8 +1203,9 @@ pub(crate) fn ler_inicio_pdf_com_tamanho(
     } else {
         teto_inicio.min(total)
     };
-    let mut saida = Vec::with_capacity(8 + ler_ate as usize);
+    let mut saida = Vec::with_capacity(16 + ler_ate as usize);
     saida.extend_from_slice(&total.to_le_bytes());
+    saida.extend_from_slice(&versao_do_arquivo(&meta).to_le_bytes());
     arq.take(ler_ate).read_to_end(&mut saida).map_err(|erro| {
         format!("ler_pdf_inicio: recebido {caminho:?} ({erro}); esperado arquivo legível.")
     })?;
@@ -1202,12 +1213,15 @@ pub(crate) fn ler_inicio_pdf_com_tamanho(
 }
 
 /// Lê a faixa `[inicio, fim)` de um PDF já autorizado, sem carregar o arquivo
-/// inteiro na memória. Rejeita faixas invertidas ou acima de `PDF_MAX_FAIXA_BYTES`.
+/// inteiro na memória. Rejeita faixas invertidas ou acima de
+/// `PDF_MAX_FAIXA_BYTES`, e arquivo que mudou desde a abertura (`esperado` é o
+/// tamanho e a versão de `ler_inicio_pdf_com_tamanho`).
 pub(crate) fn ler_faixa_pdf(
     canonico: &Path,
     caminho: &str,
     inicio: u64,
     fim: u64,
+    esperado: (u64, u64),
 ) -> Result<Vec<u8>, String> {
     use std::io::{Read, Seek, SeekFrom};
     if fim < inicio {
@@ -1233,6 +1247,11 @@ pub(crate) fn ler_faixa_pdf(
         ));
     }
     let total = meta.len();
+    if (total, versao_do_arquivo(&meta)) != esperado {
+        return Err(format!(
+            "ler_pdf_faixa: {caminho:?} mudou desde que foi aberto; esperado o mesmo arquivo."
+        ));
+    }
     if inicio >= total || pedido == 0 {
         return Ok(Vec::new());
     }

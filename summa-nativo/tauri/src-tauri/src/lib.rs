@@ -1806,6 +1806,8 @@ fn ler_pdf_faixa(
     caminho: String,
     inicio: u64,
     fim: u64,
+    total: u64,
+    versao: u64,
 ) -> Result<tauri::ipc::Response, String> {
     let dir = casca_dir_do_estado(&estado, "ler_pdf_faixa")?;
     let canonico = concessoes::autorizar_leitura_pdf(
@@ -1815,7 +1817,7 @@ fn ler_pdf_faixa(
         None,
         Some("leitor"),
     )?;
-    let bytes = concessoes::ler_faixa_pdf(&canonico, &caminho, inicio, fim)?;
+    let bytes = concessoes::ler_faixa_pdf(&canonico, &caminho, inicio, fim, (total, versao))?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 
