@@ -62,6 +62,7 @@ function textoDaMarca(lista) {
  * @param {{lateral: Record<string, any>, invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   lerTutor: (id: string) => Promise<any>, gravarTutor: (id: string, valor: any) => Promise<any>,
  *   emitir: (id: string, estado: Record<string, any>) => void,
+ *   terminou?: (fim: {livro: string, falhou: boolean}) => unknown,
  *   falaDoLivro: (texto: string) => Record<string, any>,
  *   selecaoPadrao: () => Promise<{model?: string | null, effort?: string | null} | null>,
  *   registrarFalha: (detalhe: string) => void}} deps `lateral` são as dependências do chat lateral desta janela
@@ -216,6 +217,7 @@ export function criarConversasLivro(deps) {
     if (tipo === 'desk_retry') { conversa.semRede = frase(evento.message); avisar(conversa); return; }
     if (tipo === 'agent_settled' || tipo === 'desk_error') conversa.semRede = '';
     if (tipo === 'message_start' || tipo === 'message_end' || tipo === 'agent_settled') conversa.parcial = '';
+    const parada = conversa.pediuParar || evento?.cancelled === true;
     if (tipo === 'agent_settled' && conversa.pediuParar) {
       conversa.parou = Date.now() - conversa.inicio;
       conversa.pediuParar = false;
@@ -223,7 +225,14 @@ export function criarConversasLivro(deps) {
     if (tipo === 'desk_error' || tipo === 'turn_mark') conversa.erro = frase(evento.message);
     else if (tipo === 'agent_settled' && evento.isError === true && !conversa.erro) conversa.erro = `${MARCA}livros.tutor.semResposta`;
     if (['message_end', 'desk_error', 'turn_mark', 'agent_settled'].includes(tipo)) avisar(conversa);
-    if (tipo === 'agent_settled') soltarSemFalhar(conversa);
+    if (tipo === 'agent_settled') {
+      soltarSemFalhar(conversa);
+      if (!parada) {
+        const falhou = conversa.falhou || evento.uncertain === true;
+        void Promise.resolve(deps.terminou?.({livro: conversa.livro, falhou}))
+          .catch((erro) => deps.registrarFalha(redigirDetalheDoErro(`tutor do livro: aviso: ${erro?.message || erro}`)));
+      }
+    }
   }
 
   /** @param {string} livro @param {any} registro @param {any[]} antigas */

@@ -8,7 +8,7 @@ import {t} from './ui-text.mjs';
 // As chaves moram em Configurações, Tutor ("Quando ele terminar"). WebAudio,
 // Notification, badge e localStorage continuam aqui.
 const KEY='mesa.notify';
-const TITLE='Summa';
+const APP='Summa';
 const DEFAULTS={sound:true,notify:true,focused:false};
 // Modos antigos (um select com 4 opções) migrados sem perder a escolha.
 const LEGACY={off:{sound:false,notify:false},notify:{sound:false,notify:true},sound:{sound:true,notify:false},both:{sound:true,notify:true}};
@@ -20,6 +20,11 @@ const PEAK=0.12,ATTACK=0.01,RELEASE=0.2,NOTE=0.09,DELAY=0.11;
 const FIELDS={sound:'sound',desktop:'notify',focused:'focused'};
 
 let started=false,audio=null,voices=[],errored=false;
+// Matéria e conversa do turno em curso, guardadas no começo dele.
+let turn=null,failed=false;
+const sideFailed=new Set();
+/* Quem abre a conversa do aviso é a página (`main.mjs`); este módulo não importa o estado. */
+let host={context:()=>({course:'',name:'',session:''}),open:async()=>{}};
 const wired=new WeakSet();
 
 function $(selector){return document.querySelector(selector);}
@@ -112,24 +117,31 @@ function beep(){
  }catch{}
 }
 
-// Texto curto e limpo para a notificação (até 140 caracteres, como no chat).
-function normalize(text){
- return String(text||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,140);
+/* O aviso não repete a resposta: o começo cru dela pode ter fórmula embaralhada. */
+function shortName(name){
+ const clean=String(name||'').replace(/\s+/g,' ').trim();
+ return clean.length>48?`${clean.slice(0,47).trimEnd()}…`:clean;
 }
 
-function assistantPreview(){
- const bodies=document.querySelectorAll('.message.assistant .body');
- const node=bodies.length?bodies[bodies.length-1]:null;
- const text=node?(node.innerText||node.textContent||''):'';
- return normalize(text)||t('notify.replyReady');
+/**
+ * Título e frase do aviso.
+ * @param {string} name matéria ou livro @param {boolean} broke a resposta não veio @param {string} [where] 'side' ou 'book'
+ * @returns {{title: string, body: string}}
+ * @example noticeText('Cálculo', false) // {title: 'Cálculo: resposta pronta', …}
+ */
+export function noticeText(name,broke,where=''){
+ const subject=shortName(name)||APP;
+ const title=t(broke?'notify.titleFailed':'notify.titleReady',{name:subject});
+ if(broke)return {title,body:t('notify.tutorError')};
+ return {title,body:t(where==='side'?'notify.bodySide':where==='book'?'notify.bodyBook':'notify.replyReady')};
 }
 
 function focused(){
  return document.hasFocus()&&document.visibilityState==='visible';
 }
 
-function nativeNotify(body){
- try{window.desk.notify({title:TITLE,body}).catch(()=>{});}catch{}
+function nativeNotify(notice){
+ try{window.desk.notify(notice).catch(()=>{});}catch{}
 }
 
 function setBadge(value){
@@ -138,19 +150,15 @@ function setBadge(value){
 
 // Um aviso só: som e notificação leem as mesmas opções.
 // Com a janela em foco e sem "Avisar mesmo com a janela em foco", não faz nada.
-function announce(preview){
+function announce(notice){
  const current=readSettings();
  if(!current.sound&&!current.notify)return;
  const away=!focused();
  if(!away&&!current.focused)return;
  if(current.sound)beep();
  if(!current.notify)return;
- nativeNotify(preview);
+ nativeNotify(notice);
  if(away)setBadge(1);
-}
-
-function onIdle(){
- announce(assistantPreview());
 }
 
 function onFocus(){
@@ -158,18 +166,63 @@ function onFocus(){
  setBadge(0);
 }
 
+function announceMain(broke){
+ const where=turn||host.context();
+ announce({...noticeText(where.name,broke),destination:{kind:'tutor',course:where.course,session:where.session}});
+}
+
 function onEvent(e){
  if(!e||typeof e!=='object')return;
- if(e.type==='agent_start'){errored=false;return;} // turno novo: o erro antigo não engole mais um aviso
+ if(e.type==='agent_start'){errored=false;failed=false;turn=host.context();return;} // turno novo: o erro antigo não engole mais um aviso
  if(e.type==='agent_settled'){
-  if(errored){errored=false;return;} // desk_error já avisou; o agent_end logo depois não duplica
-  onIdle();
+  const already=errored,broke=failed||e.isError===true||e.uncertain===true;
+  errored=false;failed=false;
+  // desk_error já avisou; e quem apertou Parar não precisa de aviso.
+  if(!already&&e.cancelled!==true)announceMain(broke);
+  turn=null;
   return;
  }
  if(e.type==='desk_error'){
+  // Erro que não encerra o turno: o fecho dele é que avisa.
+  if(e.fatal===false){return;}
   errored=true;
-  announce(normalize(e.message)||t('notify.tutorError'));
+  announceMain(true);
  }
+}
+
+function announceSide(broke){
+ const where=host.context();
+ announce({...noticeText(where.name,broke,'side'),destination:{kind:'side',course:where.course,session:where.session}});
+}
+
+function onSideEvent(payload){
+ const e=payload?.event,id=String(payload?.id||'');
+ if(!e||!id)return;
+ if(e.type==='agent_start'){sideFailed.delete(id);return;}
+ if((e.type==='desk_error'||e.type==='error')&&e.fatal!==false){
+  if(!sideFailed.has(id)){sideFailed.add(id);announceSide(true);}
+  return;
+ }
+ if(e.type!=='agent_settled')return;
+ // O erro fatal já avisou.
+ if(sideFailed.delete(id)||e.cancelled===true)return;
+ announceSide(e.isError===true||e.uncertain===true);
+}
+
+function onBookEnd(event){
+ const {id,title,broke}=/** @type {CustomEvent} */ (event).detail||{};
+ if(!id)return;
+ announce({...noticeText(title,!!broke,'book'),destination:{kind:'book',book:String(id)}});
+}
+
+function onOpen(event){
+ const destination=/** @type {CustomEvent} */ (event).detail;
+ if(destination&&typeof destination==='object')void Promise.resolve(host.open(destination)).catch(()=>{});
+}
+
+/** Liga a página: de onde vem o turno e como abrir a conversa do aviso. */
+export function setNotifyHost(next){
+ host={...host,...next};
 }
 
 function buildSettings(){
@@ -190,6 +243,9 @@ export async function init(){
  if(test||started)return;
  started=true;
  window.desk.onEvent(onEvent);
+ window.desk.onSidechatEvent?.(onSideEvent);
+ window.addEventListener('desk-book-turn-end',onBookEnd);
+ window.addEventListener('desk-notification-open',onOpen);
  window.addEventListener('focus',onFocus);
  document.addEventListener('pointerdown',unlockAudio,{once:true});
  document.addEventListener('keydown',unlockAudio,{once:true});

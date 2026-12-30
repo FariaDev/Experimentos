@@ -218,7 +218,7 @@ function selectTab(id,target=''){
     respondendo. Outra matéria troca. */
  const had=leaveTools();
  if(id===S.currentCourseId){if(had)markCourseTab(id);return;}
- selectCourse(id);
+ return selectCourse(id);
 }
 /**
  * Abre o Caderno e rola até o item do dia DEPOIS da ativação sob demanda; se a
@@ -353,4 +353,4 @@ function initHeaderTabs({openSettings,newCourse,closeSettings,syncPaletteField,m
  initTitleBar({doc:document,desk:/** @type {any} */ (window).desk,label:()=>t('chrome.appMenu'),languageEvent:LANGUAGE_EVENT});
 }
 
-export {activeTabId,applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,numberedTabs,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs};
+export {LIVROS_TAB_ID,activeTabId,applyTabChoice,menuHandlers,renderTabsView,renderMenus,selectTab,openReviewToday,moveTabFocus,focusEdgeTab,numberedTabs,digitTab,cycleToTab,getTabsCourses,setTabsCourses,refreshTabsOnReviewCount,initHeaderTabs};

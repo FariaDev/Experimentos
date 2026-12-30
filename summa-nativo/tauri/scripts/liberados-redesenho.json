@@ -457,6 +457,13 @@
   "Desempenho": [
    "composer/slash.mjs",
    "open-dialog.mjs"
+  ],
+  "Avisos com a matéria e a conversa certa": [
+   "notify-open.mjs",
+   "notify.mjs",
+   "main.mjs",
+   "header-tabs.mjs",
+   "livros-estante.mjs"
   ]
  }
 }
