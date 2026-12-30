@@ -30,7 +30,7 @@ import {causeText} from '../error-detail.mjs';
 import {translatedPanelLabel} from '../settings/layout-settings.mjs';
 import {paintPdfDropHint} from './pdf-reader-labels.mjs';
 import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findTermFor,highlightLayer,indexedPageText,makeTextLayer,markActiveHit,pageHitsList} from './pdf-find.mjs';
-import {pageCanvas,exportPageCanvas,screenContext} from './page-canvas.mjs';
+import {pageCanvas,exportPageCanvas,useHardwareCanvas} from './page-canvas.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
 import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
@@ -93,7 +93,7 @@ async function cachedPdf(file){
   // wasmUrl o PDF.js pode concluir a página omitindo partes da imagem.
   // As pastas partem da base do documento: Vite reescreve `new URL` literal
   // junto de `import.meta.url` e, no build, elas ficam fora do bundle.
-  const loading=pdfjs.getDocument({data:bytes,...pdfjsDataUrls(document.baseURI),cMapPacked:true,worker:sharedPdfWorker(pdfjs)});
+  const loading=pdfjs.getDocument({data:bytes,...pdfjsDataUrls(document.baseURI),cMapPacked:true,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs)});
   const doc=await loading.promise;tempoMark('summa:pdf-doc');
   const hit={doc,loading};
   pdfCache.set(file,hit);
@@ -859,7 +859,7 @@ const explicitRotation=Object.prototype.hasOwnProperty.call(settings,'rotation')
    this.drawnPages.set(n,page);
    const viewport=el._viewport,drawn=pageCanvas(viewport,window.devicePixelRatio||1);canvas=drawn.canvas;// escala da tela (#252)
    (el._pendingCanvases??=new Set()).add(canvas);
-   task=page.render({canvasContext:screenContext(canvas),viewport,transform:drawn.transform,intent:'display'});
+   task=page.render({canvas,viewport,transform:drawn.transform,intent:'display'});
    this.renderTasks.set(n,task);await task.promise;if(this.renderTasks.get(n)===task)this.renderTasks.delete(n);
    if(stale())return;
    const previous=el.querySelector(':scope > canvas');

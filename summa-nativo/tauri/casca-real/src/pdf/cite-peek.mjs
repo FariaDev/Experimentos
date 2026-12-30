@@ -75,7 +75,7 @@ export async function renderPeekPage(doc, number, rotation, dpr) {
   const viewport = page.getViewport({scale: PEEK_WIDTH / base.width, rotation: turned});
   const {canvas, transform} = pageCanvas(viewport, Math.min(2, dpr || 1));
   try {
-    await page.render({canvasContext: canvas.getContext('2d', {alpha: false}), viewport, transform}).promise;
+    await page.render({canvas, viewport, transform}).promise;
   } finally { page.cleanup(); }
   canvas.style.width = '';
   canvas.style.height = '';
