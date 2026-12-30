@@ -81,20 +81,31 @@ const element = (tag, props = {}, children = []) => {
 
 const CSS = `
 .study-notes-dialog .study-notes-field{width:100%}
-.study-notes-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow:auto}
-.study-notes-list{gap:0}
-.study-note-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-3);align-items:center;padding:var(--space-3) 2px;border-bottom:1px solid var(--border)}
-.study-note-card:first-child{border-top:1px solid var(--border)}
-.study-note-card .study-note-meta{grid-column:1;grid-row:1;color:var(--muted);font-size:var(--fs-sm);display:flex;flex-wrap:wrap;gap:6px}
-button.study-note-open{height:auto;margin:0 -4px;padding:0 4px;border:0;border-radius:var(--radius-sm,6px);background:none;color:inherit;font-size:inherit;text-align:left;overflow-wrap:anywhere;white-space:normal;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
-button.study-note-open:hover{background:none;color:var(--fg);text-decoration-color:currentColor}
-.study-note-card.found{background:var(--hover);box-shadow:-8px 0 0 var(--hover),8px 0 0 var(--hover)}
-.study-note-card>p{grid-column:1/-1}
-.study-note-card .study-note-quote{margin:6px 0 0;padding-left:var(--space-3);border-left:2px solid var(--border-strong);font-family:var(--serif);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
-.study-note-card .study-note-body{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.study-note-actions{grid-column:2;grid-row:1;display:flex;gap:2px}
-.study-note-actions button{height:24px;padding:0 var(--space-2);border-color:transparent;background:transparent;font-size:var(--fs-sm);color:var(--muted)}
-.study-note-actions button:hover{background:var(--hover);color:var(--fg)}
+#study-notes-dialog.study-notes-dialog{width:min(660px,calc(100vw - 32px));max-width:none}
+.study-notes-list{list-style:none;margin:var(--space-4) -12px 0;padding:0;max-height:min(52vh,460px);overflow:auto}
+/* Cada linha é o que a pessoa escreveu; clicar leva à página. */
+.study-note-card{display:flex;align-items:flex-start;border-radius:var(--r-sm)}
+.study-note-card+.study-note-card{box-shadow:0 -1px 0 var(--row-line)}
+.study-note-card:is(:hover,:focus-within,.found){background:var(--hover)}
+.study-note-open{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;justify-content:stretch;gap:4px var(--space-5);height:auto;min-height:0;padding:14px 0 14px 12px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;text-align:left;white-space:normal}
+button.study-note-open:is(:hover,:active){background:none}
+.study-note-open>.study-note-meta{grid-column:2;grid-row:1;color:var(--muted);font-size:var(--fs-sm);white-space:nowrap}
+.study-note-quote,.study-note-body{grid-column:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.study-note-body{font-size:var(--fs-lg)}
+.study-note-quote{color:var(--muted);font-family:var(--serif);font-size:var(--fs-md)}
+.study-note-quote:first-child{color:var(--fg);font-size:var(--fs-lg)}
+.study-note-actions{display:flex;gap:2px;padding:10px 6px 0 var(--space-2)}
+.study-note-actions button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;background:none;box-shadow:none;color:var(--faint)}
+.study-note-card:is(:hover,:focus-within) .study-note-actions button{color:var(--muted)}
+.study-note-card .study-note-actions button:hover{background:var(--selected);color:var(--fg)}
+.study-note-actions .icon{width:15px;height:15px}
+/* Com mouse, os botões só aparecem na linha em uso; no toque ficam sempre. */
+@media(hover:hover){
+  .study-note-card:not(:hover,:focus-within) .study-note-actions{opacity:0}
+  .study-note-card:not(:hover,:focus-within) .study-note-meta{transform:translateX(62px)}
+}
+/* Escrevendo, a lista encolhe para o formulário caber. */
+.study-notes-dialog:has(.study-notes-compose:not([hidden])) .study-notes-list{max-height:26vh}
 .study-notes-form .study-row label{display:flex;flex-direction:column;gap:var(--space-2)}
 .study-notes-form #study-note-page{width:88px}
 .study-notes-status{min-height:20px;color:var(--muted);margin:var(--space-4) 0 0}
@@ -107,10 +118,14 @@ button.study-note-open:hover{background:none;color:var(--fg);text-decoration-col
 /* Rodada 4 (pedido do Lucas, 2026-12-05): menos caixa e menos rótulo. O
    trecho é citação (serifa, fio à esquerda) e só aparece com conteúdo; a
    observação é o campo principal; tipo e botões dividem a última linha. */
-.study-notes-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-5);margin-top:var(--space-4)}
-.study-notes-bar .study-notes-status{margin:0;min-height:0;flex:1 1 auto}
+.study-notes-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin-top:var(--space-4)}
+.study-notes-bar .study-notes-status{margin:0;min-height:0;flex:1 1 90px}
+.study-notes-bar .study-notes-status:not(.error){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .study-notes-dialog .study-notes-bar label{display:flex;flex-direction:row;align-items:center;gap:var(--space-2);margin:0;font-size:var(--fs-sm)}
 .study-notes-bar label[hidden]{display:none}
+.study-notes-dialog .study-notes-bar select{height:36px;padding-block:0;border-radius:var(--r-round);font-size:var(--fs-md)}
+#study-notes-dialog #study-notes-material-filter{max-width:170px;text-overflow:ellipsis}
+.study-notes-bar #study-note-new{height:36px;font-size:var(--fs-md);font-weight:600}
 .study-notes-dialog .study-notes-ref{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font-size:var(--fs-sm);color:var(--muted)}
 .study-notes-form #study-note-page{width:64px}
 .study-notes-dialog .study-notes-ref .study-notes-page-label{display:inline;margin:0}
@@ -121,7 +136,6 @@ button.study-note-open:hover{background:none;color:var(--fg);text-decoration-col
 .study-notes-dialog #study-note-note{min-height:84px}
 .study-notes-dialog .study-notes-compose .study-footer{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-4)}
 .study-notes-compose .study-footer #study-note-kind{margin-right:auto;width:auto}
-.study-notes-undo #undo-notice{margin:var(--space-3) 0 0}
 `;
 
 function injectStyle() {
@@ -154,27 +168,38 @@ function currentReader() {
 function renderStatus() {
   if (!refs) return;
   refs.status.classList.toggle('error', !!state.error);
-  const total = state.items.length;
-  refs.status.textContent = text(state.error) || (state.editing ? '' : total ? text(notesCore.countText(toNat(total))) : text(notesCore.emptyText()));
+  const total = visibleItems().length;
+  refs.status.textContent = text(state.error) || (state.editing ? '' : total ? countLine(total) : text(notesCore.emptyText()));
 }
 
+/* Com um PDF só, o nome dele fica aqui, uma vez. */
+function countLine(total) {
+  const names = [...new Set(state.items.map((item) => item.ref.name))];
+  return [text(notesCore.countText(toNat(total))), names.length === 1 ? pdfLabel(names[0]) : ''].filter(Boolean).join(' · ');
+}
+
+const pdfLabel = (/** @type {string} */ name) => String(name || '').replace(/\.pdf$/i, '');
+
 function renderFilters() {
-  const pages = [...new Set(state.items.map((item) => item.ref.page))].sort((a, b) => a - b);
   const materials = [...new Set(state.items.map((item) => item.ref.name).filter(Boolean))];
   /* Filtro sem opção (a última nota da página saiu, ou outra matéria) escondia a
      lista inteira com o seletor mostrando outra coisa; volta a Todas. */
-  if (!pages.includes(state.pageFilter)) state.pageFilter = 0;
   if (!materials.includes(state.materialFilter)) state.materialFilter = '';
+  /* Página só diz algo dentro de um PDF: com vários, primeiro se escolhe qual. */
+  const pages = materials.length > 1 && !state.materialFilter ? [] : [...new Set(state.items
+    .filter((item) => !state.materialFilter || item.ref.name === state.materialFilter)
+    .map((item) => item.ref.page))].sort((a, b) => a - b);
+  if (!pages.includes(state.pageFilter)) state.pageFilter = 0;
   refs.pageFilter.replaceChildren(
-    element('option', {value: '', text: text(notesCore.filterAllLabel()), selected: state.pageFilter === 0}),
+    element('option', {value: '', text: t('annot.allPages'), selected: state.pageFilter === 0}),
     ...pages.map((page) => element('option', {value: String(page), text: text(notesCore.pageLabel(wholeNat(page))), selected: state.pageFilter === page}))
   );
   /* Filtro de uma opção só não filtra nada: sai da vista. */
   hideLabel(refs.pageFilter, pages.length < 2);
   hideLabel(refs.materialFilter, materials.length < 2);
   refs.materialFilter.replaceChildren(
-    element('option', {value: '', text: text(notesCore.filterAllLabel()), selected: state.materialFilter === ''}),
-    ...materials.map((name) => element('option', {value: name, text: name, selected: state.materialFilter === name}))
+    element('option', {value: '', text: t('annot.allPdfs'), selected: state.materialFilter === ''}),
+    ...materials.map((name) => element('option', {value: name, text: pdfLabel(name), selected: state.materialFilter === name}))
   );
 }
 
@@ -197,21 +222,25 @@ function renderList() {
     if (state.items.length) list.append(element('li', {class: 'study-notes-empty', text: text(notesCore.emptyText())}));
     return;
   }
+  const materials = new Set(items.map((item) => item.ref.name)).size;
   for (const item of items) {
-    const kind = text(notesCore.kindLabel({$: item.kind === 'duvida' ? 'NoteDoubt' : 'NoteNote'}));
-    const where = [text(notesCore.pageLabel(wholeNat(item.ref.page))), item.ref.name].filter(Boolean).join(' · ');
+    /* O PDF só se repete quando há mais de um à vista; a observação é o comum, e só a dúvida se anuncia. */
+    const meta = [
+      item.kind === 'duvida' ? text(notesCore.kindLabel({$: 'NoteDoubt'})) : '',
+      materials > 1 ? pdfLabel(item.ref.name) : '',
+      `${t('annot.pageShort')} ${item.ref.page}`,
+    ].filter(Boolean).join(' · ');
+    const goes = !!(item.ref.path && deps.openRef);
+    const row = element(goes ? 'button' : 'div', {type: goes ? 'button' : null, class: 'study-note-open', title: goes ? t('annot.openPage') : null, onclick: () => { if (goes) openItem(item); }}, [
+      item.note ? element('span', {class: 'study-note-body', text: item.note}) : null,
+      item.quote ? element('span', {class: 'study-note-quote', text: item.quote}) : null,
+      element('span', {class: 'study-note-meta', text: meta}),
+    ]);
     const card = element('li', {class: 'study-note-card', 'data-note-id': item.id}, [
-      element('div', {class: 'study-note-meta'}, [
-        element('span', {text: kind}),
-        item.ref.path && deps.openRef
-          ? element('button', {type: 'button', class: 'study-note-open', text: where, title: t('annot.openPage'), onclick: () => openItem(item)})
-          : element('span', {text: where}),
-      ]),
-      item.quote ? element('p', {class: 'study-note-quote', text: item.quote}) : null,
-      item.note ? element('p', {class: 'study-note-body', text: item.note}) : null,
+      row,
       element('div', {class: 'study-note-actions'}, [
-        element('button', {type: 'button', class: 'study-note-edit', 'data-note-id': item.id, text: t('common.edit'), onclick: () => editItem(item)}),
-        element('button', {type: 'button', class: 'study-note-remove', 'data-note-id': item.id, text: text(notesCore.removeLabel()), title: text(notesCore.removeTitle()), onclick: () => removeItem(item)}),
+        element('button', {type: 'button', class: 'study-note-edit', 'data-note-id': item.id, title: t('annot.edit'), 'aria-label': t('annot.edit'), icon: 'pencil', onclick: () => editItem(item)}),
+        element('button', {type: 'button', class: 'study-note-remove', 'data-note-id': item.id, title: text(notesCore.removeTitle()), 'aria-label': text(notesCore.removeTitle()), icon: 'close', onclick: () => removeItem(item)}),
       ]),
     ]);
     list.append(card);
@@ -395,8 +424,8 @@ function editItem(item) {
   refs.note.focus();
 }
 
+/* Sem pergunta antes, como no Caderno: o aviso já oferece Desfazer. */
 async function removeItem(item) {
-  if (!deps.document.defaultView.confirm(t('annot.confirmRemove', {page: item.ref.page}))) return;
   if (await save({mode: 'remove', id: item.id}) && state.editing === item.id) stopNote();
   else render();
 }
@@ -464,13 +493,13 @@ function ensureDialog() {
     ]),
     element('div', {class: 'study-notes-bar'}, [
       status,
-      element('label', {for: 'study-notes-page-filter'}, [element('span', {text: text(notesCore.filterPageLabel())}), element('select', {id: 'study-notes-page-filter', onchange: () => {
-        state.pageFilter = Number(refs.pageFilter.value) || 0;
-        renderList();
-      }})]),
-      element('label', {for: 'study-notes-material-filter'}, [element('span', {text: t('annot.material')}), element('select', {id: 'study-notes-material-filter', onchange: () => {
+      element('label', {for: 'study-notes-material-filter'}, [element('span', {class: 'sr-only', text: t('annot.material')}), element('select', {id: 'study-notes-material-filter', onchange: () => {
         state.materialFilter = refs.materialFilter.value || '';
-        renderList();
+        render();
+      }})]),
+      element('label', {for: 'study-notes-page-filter'}, [element('span', {class: 'sr-only', text: text(notesCore.filterPageLabel())}), element('select', {id: 'study-notes-page-filter', onchange: () => {
+        state.pageFilter = Number(refs.pageFilter.value) || 0;
+        render();
       }})]),
       newNote,
     ]),
@@ -481,7 +510,9 @@ function ensureDialog() {
   const dialog = element('dialog', {class: 'study-dialog study-notes-dialog', id: 'study-notes-dialog', 'aria-labelledby': 'study-notes-title', 'aria-modal': 'true'}, [form]);
   dialog.addEventListener('close', () => {
     state.open = false;
-    cancelUndoNotice();
+    /* Fechar a janela não tira o Desfazer: o aviso continua na tela. */
+    const notice = refs?.undo.firstElementChild;
+    if (notice) deps.document.body.append(notice);
   });
   deps.document.body.append(dialog);
   refs = {

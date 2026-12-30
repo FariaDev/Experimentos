@@ -218,6 +218,7 @@ async function undoActive() {
       showError(reasonText(core, result.reason));
       return;
     }
+    refs.undo.hidden = true; /* já voltou: não há o que desfazer */
     refs.text.textContent = kind === 'note' ? uiText(core.restoredNote()) : uiText(core.restoredReview());
     if (typeof onUndone === 'function') {
       try {
@@ -266,6 +267,7 @@ export async function showUndoNotice({kind = 'review', token = '', expiresAt = 0
   refs.error.hidden = true;
   refs.error.textContent = '';
   refs.undo.disabled = false;
+  refs.undo.hidden = false;
   refs.undo.textContent = uiText(core.undoLabel());
   refs.undo.title = uiText(core.undoTitle());
   refs.undo.setAttribute('aria-label', uiText(core.undoTitle()));

@@ -1,6 +1,6 @@
 // @ts-check
 /* As anotações de um PDF não se perdem: salvar guarda no lugar certo, falha e
-   fechar mantêm o que foi escrito, e só Remover confirmado apaga. */
+   fechar mantêm o que foi escrito, e Remover apaga com Desfazer. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {instalarDomRenderer, registrarGanchoNodeModules} from './ajuda-renderer-prova-dom.mjs';
@@ -129,12 +129,9 @@ test('editar muda a nota escolhida e não a move para a página que está aberta
   assert.deepEqual(host.notas.map((n) => [n.id, n.note, n.ref.name, n.ref.page]), [['a', 'revista', 'series.pdf', 2], ['b', 'outra', 'series.pdf', 5]]);
 });
 
-test('Remover só apaga depois de confirmado', async () => {
-  await abrir([nota('a', 'fica?')]);
+test('Remover apaga sem perguntar, porque o aviso oferece Desfazer', async () => {
+  await abrir([nota('a', 'sai')]);
   resposta.confirmar = false;
-  await clicar('.study-note-remove');
-  assert.deepEqual(naLista(), ['fica?']);
-  resposta.confirmar = true;
   await clicar('.study-note-remove');
   assert.deepEqual([host.notas, naLista()], [[], []]);
 });
@@ -186,7 +183,7 @@ test('passar da edição de uma nota para outra pergunta antes de descartar', as
 test('a anotação leva à página dela no PDF e fecha a lista', async () => {
   await abrir([nota('n1', 'a primeira', 7)]);
   const ir = dialogo().querySelector('.study-note-open');
-  assert.match(ir.textContent, /7.*series\.pdf/);
+  assert.match(ir.textContent, /a primeira.*p\. 7/);
   await clicar('.study-note-open');
   assert.deepEqual(idas.at(-1), ['series.pdf', 7, '/cursos/calc/series.pdf']);
   assert.equal(dialogo().open, false);
@@ -198,4 +195,17 @@ test('vinda da busca, a lista abre na anotação achada, sem formulário por cim
   openPdfNotes({path: '/cursos/calc/series.pdf', name: 'series.pdf', page: 2, find: 'n2'}); await assentar();
   assert.equal(dialogo().querySelector('.study-notes-compose').hidden, true);
   assert.deepEqual(dialogo().querySelectorAll('.study-note-card').map((/** @type {any} */ el) => el.classList.contains('found')), [false, true]);
+});
+
+test('com vários PDFs, o filtro de página só oferece páginas depois de escolher um deles', async () => {
+  const outra = nota('c', 'outra', 9);
+  await abrir([nota('a', 'uma', 1), nota('b', 'duas', 2), {...outra, ref: {...outra.ref, name: 'outro.pdf'}}]);
+  const paginas = () => dialogo().querySelector('#study-notes-page-filter').children.length;
+  const material = dialogo().querySelector('#study-notes-material-filter');
+  assert.equal(paginas(), 1);
+  material.value = 'series.pdf';
+  material.dispatchEvent(new g.Event('change')); await assentar();
+  assert.equal(paginas(), 3);
+  assert.deepEqual(naLista(), ['uma', 'duas']);
+  assert.match(aviso(), /^2 /);
 });
