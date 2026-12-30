@@ -9,8 +9,8 @@
    Um dono por decisão: o descritor manda nos metadados da conversa; o estado
    manda na lista e na corrente. Nada aqui lê nem escreve `tutor-sessoes.json`. */
 import {
-  atualizarConversaNativa, criarConversaNativa, existeConversaNativa,
-  gravarConversaNativa, lerConversaNativa, recuperarConversaNativa,
+  analisarConversaNativa, atualizarConversaNativa, criarConversaNativa, existeConversaNativa,
+  gravarConversaNativa, lerConversaNativa, recuperarConversaNativa, versaoEscritaConversa,
 } from './loja-conversa.mjs';
 import sessionsCore from './src/generated/sessions.core.js';
 
@@ -18,6 +18,11 @@ const LS_DESCRITOR_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 const LS_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LS_LIVRE = 'mesa-free';
 const LS_SEM_ARQUIVO = 'Sessão indisponível — arquivo preservado';
+const LS_CONCORRENCIA_IO = 16;
+const LS_CACHE_INFO_MAX = 512;
+const LS_CACHE_ROTULO_MAX = 1024;
+/** @type {Map<string, string>} */
+const cacheRotuloSessao = new Map();
 
 /** @param {string} caminho @returns {string} */
 export function nomeDoCaminhoConversa(caminho) {
@@ -82,18 +87,36 @@ export function rotuloDaSessao({started, preview, path} = {}) {
   const carimbo = started || sessionsCore.sessionStartedFromPath(String(path || ''));
   const data = carimbo ? new Date(/** @type {number} */ (carimbo)) : null;
   const valida = !!data && !Number.isNaN(data.getTime());
-  let visivel = String(preview || '');
+  const textoBruto = String(preview || '');
+  const chaveQuando = valida && data
+    ? `${data.getDate()}/${data.getMonth() + 1},${data.getHours()}:${data.getMinutes()}`
+    : '';
+  const chave = `${chaveQuando}\u0000${textoBruto}`;
+  const guardado = cacheRotuloSessao.get(chave);
+  if (guardado !== undefined) {
+    cacheRotuloSessao.delete(chave);
+    cacheRotuloSessao.set(chave, guardado);
+    return guardado;
+  }
+  let visivel = textoBruto;
   try { visivel = sessionsCore.applyCuts(visivel, sessionsCore.mesaCuts()); } catch { /* o fallback abaixo cobre */ }
+  let resultado;
   try {
     const rotulo = sessionsCore.formatSessionLabel('', cortarSufixosDaMesa(visivel), false, valida,
       valida && data ? data.getDate() : 0,
       valida && data ? data.getMonth() + 1 : 0,
       valida && data ? data.getHours() : 0,
       valida && data ? data.getMinutes() : 0);
-    return rotulo.startsWith('Conversa') ? `Sessão${rotulo.slice('Conversa'.length)}` : rotulo;
+    resultado = rotulo.startsWith('Conversa') ? `Sessão${rotulo.slice('Conversa'.length)}` : rotulo;
   } catch {
-    return rotuloDaSessaoFallback(visivel, valida, data);
+    resultado = rotuloDaSessaoFallback(visivel, valida, data);
   }
+  if (cacheRotuloSessao.size >= LS_CACHE_ROTULO_MAX) {
+    const maisAntigo = cacheRotuloSessao.keys().next().value;
+    if (maisAntigo !== undefined) cacheRotuloSessao.delete(maisAntigo);
+  }
+  cacheRotuloSessao.set(chave, resultado);
+  return resultado;
 }
 
 /**
@@ -176,6 +199,118 @@ export function criarLojaDeSessoes(deps) {
     return LS_UUID_RE.test(caminhoOuId) ? caminhoOuId : '';
   }
 
+  /** Cache LRU de metadados de descritores por nome, validado por `(mtimeMs:tamanho)`
+   *  via `casca_stat_simples` e pelo contador de gravação deste processo.
+   * @type {Map<string, {sig: string, versao: number, info: Record<string, any>}>} */
+  const cacheInfo = new Map();
+
+  /** @param {Record<string, any>} registro @returns {Record<string, any>} */
+  function extrairInfoDoRegistro(registro) {
+    return {
+      id: registro.id,
+      nativeSessionId: registro.nativeSessionId ?? null,
+      engine: registro.engine,
+      started: registro.started,
+      preview: registro.preview,
+      ...(typeof registro.model === 'string' && registro.model ? {model: registro.model} : {}),
+      ...(registro.origin ? {origin: origemSemPiAntigo(registro.origin)} : {}),
+      ...(registro.handoff ? {handoff: registro.handoff} : {}),
+    };
+  }
+
+  /** @param {string} nome @param {{sig: string, versao: number, info: Record<string, any>}} entrada */
+  function guardarCacheInfo(nome, entrada) {
+    cacheInfo.delete(nome);
+    cacheInfo.set(nome, entrada);
+    if (cacheInfo.size > LS_CACHE_INFO_MAX) {
+      const maisAntigo = cacheInfo.keys().next().value;
+      if (maisAntigo !== undefined) cacheInfo.delete(maisAntigo);
+    }
+  }
+
+  /** Caminho completo do descritor para `casca_stat_simples`, quando disponível.
+   * @param {unknown} caminhoOuId @param {string} nome @returns {string} */
+  function caminhoParaStat(caminhoOuId, nome) {
+    const bruto = typeof caminhoOuId === 'string' ? caminhoOuId : '';
+    if (bruto && (bruto.includes('/') || bruto.includes('\\'))) return bruto;
+    const casa = LS_DESCRITOR_RE.exec(nome);
+    const dir = typeof deps.dirCasca === 'function' ? String(deps.dirCasca() || '') : '';
+    if (casa && dir) return caminhoDoDescritorConversa(dir, casa[2], casa[1]);
+    return '';
+  }
+
+  /** Stat leve do arquivo de descritor: devolve assinatura `mtimeMs:tamanho` só
+   *  quando o arquivo regular existe; em ausência/mock devolve `''` e o chamador
+   *  confirma por `casca_conversa_ler` (compatível com `ConversasNativasFake`).
+   * @param {string} caminhoStat @returns {Promise<string>} */
+  async function assinaturaStat(caminhoStat) {
+    if (!caminhoStat) return '';
+    try {
+      const st = await invoke('casca_stat_simples', {caminho: caminhoStat});
+      if (!st || typeof st !== 'object') return '';
+      const ehArquivo = st.ehArquivo ?? st.eh_arquivo;
+      if (ehArquivo === false) return '';
+      const tamanho = Number(st.tamanho);
+      const mtime = Number(st.mtimeMs ?? st.mtime_ms);
+      if (!Number.isFinite(tamanho) || !Number.isFinite(mtime)) return '';
+      return `${mtime}:${tamanho}`;
+    } catch {
+      return '';
+    }
+  }
+
+  /** Inspeção combinada (existência + metadados) em uma única passada, sem ler
+   *  o sidecar `.turn` (que nunca altera os campos de `infoDaSessao`).
+   * @param {unknown} caminho @returns {Promise<{existe: boolean, info: Record<string, any> | null}>} */
+  async function inspecionarSessao(caminho) {
+    const nome = nomeDoCaminhoConversa(String(caminho || ''));
+    const casa = LS_DESCRITOR_RE.exec(nome);
+    if (!casa) return {existe: false, info: null};
+    const caminhoStat = caminhoParaStat(caminho, nome);
+    const sig = await assinaturaStat(caminhoStat);
+    const versao = versaoEscritaConversa(nome);
+    if (sig) {
+      const hit = cacheInfo.get(nome);
+      if (hit && hit.sig === sig && hit.versao === versao) {
+        cacheInfo.delete(nome);
+        cacheInfo.set(nome, hit);
+        return {existe: true, info: {...hit.info}};
+      }
+    } else {
+      cacheInfo.delete(nome);
+    }
+    let texto;
+    try { texto = await invoke('casca_conversa_ler', {nome}); } catch { texto = null; }
+    if (texto === null || texto === undefined) {
+      cacheInfo.delete(nome);
+      return {existe: false, info: {engine: casa[1], preview: LS_SEM_ARQUIVO}};
+    }
+    const registro = analisarConversaNativa(texto, nome);
+    const info = registro ? extrairInfoDoRegistro(registro) : {engine: casa[1], preview: LS_SEM_ARQUIVO};
+    if (sig) guardarCacheInfo(nome, {sig, versao: versaoEscritaConversa(nome), info});
+    return {existe: true, info: {...info}};
+  }
+
+  /** @template T, R @param {T[]} itens @param {number} limite @param {(item: T) => Promise<R>} fn @returns {Promise<R[]>} */
+  async function mapearComLimite(itens, limite, fn) {
+    if (itens.length <= 1) return itens.length ? [await fn(itens[0])] : [];
+    const saida = new Array(itens.length);
+    let cursor = 0;
+    const nWorkers = Math.min(limite, itens.length);
+    const workers = new Array(nWorkers);
+    for (let w = 0; w < nWorkers; w += 1) {
+      workers[w] = (async () => {
+        while (cursor < itens.length) {
+          const i = cursor;
+          cursor += 1;
+          saida[i] = await fn(itens[i]);
+        }
+      })();
+    }
+    await Promise.all(workers);
+    return saida;
+  }
+
   /** @param {unknown} caminhoOuId @param {{recuperar?: boolean, propagarErro?: boolean}} [opcoes] */
   async function lerRegistro(caminhoOuId, {recuperar = false, propagarErro = false} = {}) {
     const alvo = alvoDeDescritor(String(caminhoOuId || ''));
@@ -197,30 +332,14 @@ export function criarLojaDeSessoes(deps) {
   async function existeNoDisco(caminhoOuId) {
     const alvo = alvoDeDescritor(String(caminhoOuId || ''));
     if (!alvo) return false;
+    const caminhoStat = caminhoParaStat(caminhoOuId, alvo);
+    if (caminhoStat && await assinaturaStat(caminhoStat)) return true;
     try { return await existeConversaNativa(invoke, alvo); } catch { return false; }
   }
 
   /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} `sessionInfo` fiel */
   async function infoDaSessao(caminho) {
-    const nome = nomeDoCaminhoConversa(String(caminho || ''));
-    const casa = LS_DESCRITOR_RE.exec(nome);
-    if (casa) {
-      const registro = await lerRegistro(caminho);
-      if (registro) {
-        return {
-          id: registro.id,
-          nativeSessionId: registro.nativeSessionId ?? null,
-          engine: registro.engine,
-          started: registro.started,
-          preview: registro.preview,
-          ...(typeof registro.model === 'string' && registro.model ? {model: registro.model} : {}),
-          ...(registro.origin ? {origin: origemSemPiAntigo(registro.origin)} : {}),
-          ...(registro.handoff ? {handoff: registro.handoff} : {}),
-        };
-      }
-      return {engine: casa[1], preview: LS_SEM_ARQUIVO};
-    }
-    return null;
+    return (await inspecionarSessao(caminho)).info;
   }
 
   /** @param {unknown} caminho @returns {Promise<string>} */
@@ -257,22 +376,34 @@ export function criarLojaDeSessoes(deps) {
   async function listaDoCurso(cursoId = cursoAtualId(), {sessaoAtual, incluirAtual = true} = {}) {
     if (!cursoId || cursoId === idLivre) return [];
     const estadoCurso = estadoDoCurso(cursoId);
+    const corrente = typeof sessaoAtual === 'string' ? sessaoAtual : (incluirAtual ? caminhoAtualDoCurso(cursoId) : '');
+    /** @type {Set<string>} */
+    const caminhosUnicos = new Set();
+    for (const salva of estadoCurso.sessions) {
+      if (salva.path) caminhosUnicos.add(salva.path);
+    }
+    if (corrente && ehCaminhoDeConversaNativa(corrente)) caminhosUnicos.add(corrente);
+    const listaCaminhos = [...caminhosUnicos];
+    const resultados = await mapearComLimite(listaCaminhos, LS_CONCORRENCIA_IO, inspecionarSessao);
+    /** @type {Map<string, {existe: boolean, info: Record<string, any> | null}>} */
+    const inspecionados = new Map();
+    for (let i = 0; i < listaCaminhos.length; i += 1) inspecionados.set(listaCaminhos[i], resultados[i]);
+
     /** @type {Map<string, {path: string, started: number, preview: string}>} */
     const mapa = new Map();
     for (const salva of estadoCurso.sessions) {
       if (!salva.path) continue;
-      if (!(await existeNoDisco(salva.path))) continue;
+      if (!inspecionados.get(salva.path)?.existe) continue;
       mapa.set(salva.path, {
         path: salva.path,
         started: Number(salva.started) || 0,
         preview: salva.preview || '',
       });
     }
-    const corrente = typeof sessaoAtual === 'string' ? sessaoAtual : (incluirAtual ? caminhoAtualDoCurso(cursoId) : '');
     if (corrente && ehCaminhoDeConversaNativa(corrente)) {
       const anterior = mapa.get(corrente);
-      const existe = await existeNoDisco(corrente);
-      const info = existe ? await infoDaSessao(corrente) : null;
+      const inspec = inspecionados.get(corrente);
+      const info = inspec?.existe ? inspec.info : null;
       mapa.set(corrente, {
         path: corrente,
         started: anterior?.started || agora(),
@@ -282,13 +413,42 @@ export function criarLojaDeSessoes(deps) {
     /** @type {Array<Record<string, any>>} */
     const lista = [];
     for (const salva of mapa.values()) {
-      const info = await infoDaSessao(salva.path);
+      const info = inspecionados.get(salva.path)?.info ?? null;
       const fundida = {...salva, ...info, path: salva.path};
       if (!Number.isFinite(Number(fundida.started))) fundida.started = salva.started;
       if (typeof fundida.preview !== 'string') fundida.preview = salva.preview;
       fundida.label = rotuloDaSessao(fundida);
       lista.push(fundida);
     }
+    lista.sort((a, b) => (Number(b.started) || 0) - (Number(a.started) || 0));
+    return lista;
+  }
+
+  /**
+   * Atualiza ou insere um único caminho numa lista já carregada do curso, sem
+   * reler nem re-rotular as outras sessões.
+   * @param {Array<Record<string, any>>} listaBase
+   * @param {string} caminho
+   * @param {Record<string, any> | null} [registroAtual]
+   * @returns {Promise<Array<Record<string, any>>>}
+   */
+  async function atualizarItemNaLista(listaBase, caminho, registroAtual = null) {
+    const lista = Array.isArray(listaBase) ? listaBase.slice() : [];
+    if (!caminho || !ehCaminhoDeConversaNativa(caminho)) return lista;
+    const indice = lista.findIndex((item) => item.path === caminho);
+    const anterior = indice >= 0 ? lista[indice] : null;
+    const info = registroAtual ? extrairInfoDoRegistro(registroAtual) : await infoDaSessao(caminho);
+    const base = {
+      path: caminho,
+      started: Number(anterior?.started) || Number(info?.started) || agora(),
+      preview: typeof anterior?.preview === 'string' && anterior.preview ? anterior.preview : String(info?.preview || ''),
+    };
+    const fundida = {...base, ...(info || {}), path: caminho};
+    if (!Number.isFinite(Number(fundida.started))) fundida.started = base.started;
+    if (typeof fundida.preview !== 'string') fundida.preview = base.preview;
+    fundida.label = rotuloDaSessao(fundida);
+    if (indice >= 0) lista[indice] = fundida;
+    else lista.push(fundida);
     lista.sort((a, b) => (Number(b.started) || 0) - (Number(a.started) || 0));
     return lista;
   }
@@ -314,17 +474,33 @@ export function criarLojaDeSessoes(deps) {
     });
   }
 
+  /** A lista lida no começo da operação só pode ser gravada se o estado ainda
+   *  tem as mesmas conversas: outra pode ter nascido (ou sido apagada) enquanto
+   *  esta esperava o servidor.
+   * @param {unknown} lista @param {string} cursoId @param {string} caminho @returns {boolean} */
+  function listaAindaVale(lista, cursoId, caminho) {
+    if (!Array.isArray(lista)) return false;
+    const daLista = new Set(lista.map((s) => s.path).filter((p) => p !== caminho));
+    const guardadas = new Set(estadoDoCurso(cursoId).sessions.map((s) => s.path).filter((p) => p && p !== caminho));
+    return daLista.size === guardadas.size && [...daLista].every((p) => guardadas.has(p));
+  }
+
   /**
    * `persist()` fiel nos campos da conversa: grava a corrente e a lista do
-   * curso no estado (equivalente ao `desk.json`).
+   * curso no estado (equivalente ao `desk.json`) e devolve a lista persistida.
    * @param {string} cursoId @param {string} caminho
-   * @param {{gravar?: boolean, origem?: string}} [opcoes]
+   * @param {{gravar?: boolean, origem?: string, listaBase?: Array<Record<string, any>>, registroAtual?: Record<string, any> | null}} [opcoes]
+   * @returns {Promise<Array<Record<string, any>>>}
    */
-  async function gravarSessaoAtual(cursoId, caminho, {gravar = true, origem = 'sessao'} = {}) {
+  async function gravarSessaoAtual(cursoId, caminho, {gravar = true, origem = 'sessao', listaBase, registroAtual = null} = {}) {
     const estado = deps.lerEstado() || {};
     const patch = {session: caminho};
+    /** @type {Array<Record<string, any>>} */
+    let lista = [];
     if (cursoId && cursoId !== idLivre) {
-      const lista = await listaDoCurso(cursoId, {sessaoAtual: caminho});
+      lista = listaAindaVale(listaBase, cursoId, caminho)
+        ? await atualizarItemNaLista(/** @type {any[]} */ (listaBase), caminho, registroAtual)
+        : await listaDoCurso(cursoId, {sessaoAtual: caminho});
       const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
       patch.courseStates = {
         ...mapa,
@@ -337,6 +513,7 @@ export function criarLojaDeSessoes(deps) {
     }
     deps.aplicarEstado(patch);
     if (gravar && typeof deps.gravarEstado === 'function') await deps.gravarEstado(origem);
+    return lista;
   }
 
   /**
@@ -344,30 +521,38 @@ export function criarLojaDeSessoes(deps) {
    * na lista guardada (o `persist(); rememberSession(); live.session=...; persist()`
    * fiel de `new-session`/`open-session`).
    * @param {string} cursoId @param {string} novoCaminho
-   * @param {{gravar?: boolean, origem?: string, lembrarAnterior?: boolean}} [opcoes]
+   * @param {{gravar?: boolean, origem?: string, lembrarAnterior?: boolean, listaBase?: Array<Record<string, any>>, registroAtual?: Record<string, any> | null}} [opcoes]
+   * @returns {Promise<Array<Record<string, any>>>}
    */
-  async function definirCorrenteDoCurso(cursoId, novoCaminho, {gravar = true, origem = 'sessao', lembrarAnterior = true} = {}) {
+  async function definirCorrenteDoCurso(cursoId, novoCaminho, {gravar = true, origem = 'sessao', lembrarAnterior = true, listaBase, registroAtual = null} = {}) {
     const estado = deps.lerEstado() || {};
     const anterior = typeof estado.session === 'string' ? estado.session : '';
+    let baseAtual = listaBase;
     if (lembrarAnterior && anterior && anterior !== novoCaminho && cursoId && cursoId !== idLivre) {
       const guardadas = estadoDoCurso(cursoId).sessions;
       const temAnterior = guardadas.some((s) => s.path === anterior);
-      if (!temAnterior && (await existeNoDisco(anterior))) {
-        const info = await infoDaSessao(anterior);
-        const lista = [...guardadas, {path: anterior, started: Number(info?.started) || agora(), preview: String(info?.preview || '')}];
-        const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
-        deps.aplicarEstado({
-          courseStates: {
-            ...mapa,
-            [cursoId]: {
-              ...(mapa[cursoId] && typeof mapa[cursoId] === 'object' ? mapa[cursoId] : {}),
-              sessions: lista,
+      if (!temAnterior) {
+        const inspec = await inspecionarSessao(anterior);
+        if (inspec.existe) {
+          const info = inspec.info;
+          const lista = [...guardadas, {path: anterior, started: Number(info?.started) || agora(), preview: String(info?.preview || '')}];
+          const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
+          deps.aplicarEstado({
+            courseStates: {
+              ...mapa,
+              [cursoId]: {
+                ...(mapa[cursoId] && typeof mapa[cursoId] === 'object' ? mapa[cursoId] : {}),
+                sessions: lista,
+              },
             },
-          },
-        });
+          });
+          if (Array.isArray(baseAtual)) {
+            baseAtual = await atualizarItemNaLista(baseAtual, anterior, info);
+          }
+        }
       }
     }
-    await gravarSessaoAtual(cursoId, novoCaminho, {gravar, origem});
+    return await gravarSessaoAtual(cursoId, novoCaminho, {gravar, origem, listaBase: baseAtual, registroAtual});
   }
 
   /** @returns {Promise<number>} próximo `ses_local_N` livre nos descritores guardados */
@@ -466,8 +651,10 @@ export function criarLojaDeSessoes(deps) {
   /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} sessão pública lida do descritor */
   async function publicoDeCaminho(caminho) {
     if (!ehCaminhoDeConversaNativa(String(caminho || ''))) return null;
-    const info = await infoDaSessao(caminho);
     const registro = await lerRegistro(caminho);
+    const nome = nomeDoCaminhoConversa(String(caminho || ''));
+    const casa = LS_DESCRITOR_RE.exec(nome);
+    const info = registro ? extrairInfoDoRegistro(registro) : (casa ? {engine: casa[1], preview: LS_SEM_ARQUIVO} : null);
     return sessaoPublica({path: String(caminho || ''), ...(info || {}), ...(registro ? {id: registro.id} : {})});
   }
 
@@ -477,14 +664,17 @@ export function criarLojaDeSessoes(deps) {
     if (!LS_DESCRITOR_RE.test(nome)) {
       throw Error(`conversa nativa: recebido caminho ${JSON.stringify(caminho)}; esperado conversations/(opencode|claude)-<uuid>.json.`);
     }
-    return await atualizarConversaNativa(invoke, nome, patch);
+    cacheInfo.delete(nome);
+    const atualizado = await atualizarConversaNativa(invoke, nome, patch);
+    cacheInfo.delete(nome);
+    return atualizado;
   }
 
   return {
     soLeitura: deps.soLeitura === true,
     estado: () => deps.lerEstado() || {},
     cursoAtualId, sessaoSalvaDoCurso, caminhoAtualDoCurso, estadoDoCurso,
-    listaDoCurso, lembrarSessaoAtual, gravarSessaoAtual, definirCorrenteDoCurso,
+    listaDoCurso, atualizarItemNaLista, lembrarSessaoAtual, gravarSessaoAtual, definirCorrenteDoCurso,
     novaSessao, resumirSessao, proximoNumeroLocal, escolhaPadraoDoEstado,
     infoDaSessao, previewDaSessao, existeNoDisco, lerRegistro, registroDoCaminho,
     publicoDeCaminho, atualizarDescritor,

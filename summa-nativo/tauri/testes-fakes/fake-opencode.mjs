@@ -1168,13 +1168,33 @@ export async function createFakeOpencodeServe(options = {}) {
 }
 
 /**
- * Chama uma ferramenta do MCP registrado como o OpenCode faz: sobe o comando
- * com o ambiente dele, `initialize` e `tools/call` por linhas JSON-RPC.
- * @param {{command: string[], environment?: Record<string, string>}} config
+ * Chama uma ferramenta do MCP registrado como o OpenCode faz: por HTTP
+ * Streamable quando `type === 'remote'` (com `url`/`headers`), ou subindo o
+ * comando stdio quando `type === 'local'`.
+ * @param {{type?: string, url?: string, headers?: Record<string, string>, command?: string[], environment?: Record<string, string>}} config
  * @param {string} name @param {object} input
  * @returns {Promise<Array<{type: string, text?: string, data?: string, mimeType?: string}>>} o conteúdo da resposta (ou do erro)
  */
 function callMcpTool(config, name, input) {
+  if (config?.type === 'remote' || (typeof config?.url === 'string' && config.url)) {
+    return (async () => {
+      const headers = {'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(config.headers || {})};
+      const post = async (rpc) => {
+        const res = await fetch(config.url, {method: 'POST', headers, body: JSON.stringify({jsonrpc: '2.0', ...rpc}), signal: AbortSignal.timeout(20000)});
+        if (res.status === 202) return null;
+        return res.json();
+      };
+      try {
+        await post({id: 1, method: 'initialize', params: {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'fake-opencode', version: '1'}}});
+        await post({method: 'notifications/initialized'});
+        const rpc = await post({id: 2, method: 'tools/call', params: {name, arguments: input}});
+        if (rpc?.error) return [{type: 'text', text: `erro ${rpc.error.message}`}];
+        return Array.isArray(rpc?.result?.content) ? rpc.result.content : [];
+      } catch (error) {
+        return [{type: 'text', text: `MCP HTTP falhou: ${error?.message || error}`}];
+      }
+    })();
+  }
   return new Promise((resolve) => {
     const child = spawn(config.command[0], config.command.slice(1), {env: {...process.env, ...config.environment}, stdio: ['pipe', 'pipe', 'ignore']});
     let buffer = '';

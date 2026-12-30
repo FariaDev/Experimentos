@@ -15,6 +15,10 @@ const HISTORY_MEDIA_PREFIX = 'mesa-history-media:';
 const HISTORY_MEDIA_MARGIN = '1200px 0px';
 const MARKER_ID = /^hm-[0-9a-f]{32}$/;
 const MAX_RESPONSE_CHARS = 12 * 1024 * 1024;
+/** Tetos do cache LRU de mídia em memória: impede que dezenas de prints
+ *  base64 (até 12 MB cada) fiquem retidos em duplicidade no heap JS. */
+export const HISTORY_MEDIA_MAX_ENTRIES = 32;
+export const HISTORY_MEDIA_MAX_BYTES = 24 * 1024 * 1024;
 
 /**
  * Lê o id de um marcador (`hm-<32 hex>`), ou null.
@@ -127,17 +131,55 @@ async function readHistoryMedia(id) {
  *   decorate: (root: ParentNode|null) => void, stats: () => {generation: number, watching: number, loaded: number}}}
  * @example const loader = createHistoryMediaLoader({read: fakeRead})
  */
-export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCopy, observeClass = globalThis.IntersectionObserver, translate = t, rootMargin = HISTORY_MEDIA_MARGIN, createElement = (tag) => document.createElement(tag)} = {}) {
+export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCopy, observeClass = globalThis.IntersectionObserver, translate = t, rootMargin = HISTORY_MEDIA_MARGIN, createElement = (tag) => document.createElement(tag), maxLoadedEntries = HISTORY_MEDIA_MAX_ENTRIES, maxLoadedBytes = HISTORY_MEDIA_MAX_BYTES} = {}) {
   let generation = 0;
   let root = null;
   /** @type {IntersectionObserver|null} */
   let observer = null;
   /** @type {Map<Element, string>} */
   const watching = new Map();
-  /** @type {Map<string, any>} */
+  /** @type {Map<string, {value: any, bytes: number}>} */
   const loaded = new Map();
+  let loadedBytes = 0;
   /** @type {Map<string, Promise<any>>} */
   const inFlight = new Map();
+
+  const maxEntries = Math.max(1, Number(maxLoadedEntries) || HISTORY_MEDIA_MAX_ENTRIES);
+  const maxBytes = Math.max(1, Number(maxLoadedBytes) || HISTORY_MEDIA_MAX_BYTES);
+
+  function bytesOfHit(hit) {
+    if (!hit || typeof hit !== 'object') return 0;
+    const texto = typeof hit.dataUrl === 'string' ? hit.dataUrl : (typeof hit.text === 'string' ? hit.text : '');
+    return texto.length * 2;
+  }
+
+  function cacheGet(id) {
+    const entry = loaded.get(id);
+    if (!entry) return undefined;
+    loaded.delete(id);
+    loaded.set(id, entry);
+    return entry.value;
+  }
+
+  function cacheSet(id, value) {
+    const bytes = bytesOfHit(value);
+    const prev = loaded.get(id);
+    if (prev) {
+      loadedBytes -= prev.bytes;
+      loaded.delete(id);
+    }
+    /* Item isolado maior que o teto pinta no DOM sem ficar retido no cache. */
+    if (bytes > maxBytes) return;
+    loaded.set(id, {value, bytes});
+    loadedBytes += bytes;
+    while (loaded.size > maxEntries || loadedBytes > maxBytes) {
+      const oldest = loaded.keys().next().value;
+      if (oldest === undefined) break;
+      const entry = loaded.get(oldest);
+      if (entry) loadedBytes -= entry.bytes;
+      loaded.delete(oldest);
+    }
+  }
 
   function disconnect() {
     if (observer) observer.disconnect();
@@ -240,7 +282,7 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
       if (token !== generation || !row.isConnected) return;
       const error = responseError(value);
       if (error || value.kind !== 'tool-output') throw error || Error('saída inválida');
-      loaded.set(id, value);
+      cacheSet(id, value);
       paintOutput(row, value);
     }).catch(() => {
       if (token !== generation || !row.isConnected) return;
@@ -252,7 +294,7 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
     for (const row of scope.querySelectorAll('[data-history-media-output]')) {
       const id = historyMediaId(row.dataset?.historyMediaOutput);
       if (!id) continue;
-      const hit = loaded.get(id);
+      const hit = cacheGet(id);
       if (hit?.kind === 'tool-output') {
         paintOutput(row, hit);
         continue;
@@ -275,7 +317,7 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
   function start(el, id) {
     if (!id) return;
     const token = generation;
-    const hit = loaded.get(id);
+    const hit = cacheGet(id);
     if (hit) {
       paintImage(el, hit);
       return;
@@ -291,7 +333,7 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
       if (token !== generation || !el.isConnected) return;
       const error = responseError(value);
       if (error) throw error;
-      loaded.set(id, value);
+      cacheSet(id, value);
       watching.delete(el);
       if (value.kind === 'image') paintImage(el, value);
     }).catch(() => {
@@ -312,7 +354,7 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
       }
       if (watching.has(el)) continue;
       if (el.dataset?.historyMediaState === 'failed') continue;
-      const hit = loaded.get(id);
+      const hit = cacheGet(id);
       if (hit) {
         watching.delete(el);
         paintImage(el, hit);
@@ -338,12 +380,13 @@ export function createHistoryMediaLoader({read = readHistoryMedia, wrap = wrapCo
       disconnect();
       watching.clear();
       loaded.clear();
+      loadedBytes = 0;
       inFlight.clear();
       root = null;
     },
     decorate,
     stats() {
-      return {generation, watching: watching.size, loaded: loaded.size};
+      return {generation, watching: watching.size, loaded: loaded.size, loadedBytes};
     },
   };
 }

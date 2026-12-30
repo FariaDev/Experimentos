@@ -501,6 +501,7 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
             comando
         }
     };
+    poupar_loopback_do_proxy(&mut comando);
     comando.args(ARGS).env_remove("OPENCODE_SERVER_PASSWORD").env("OPENCODE_PASSWORD", &senha)
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut filho = FilhoServe::subir(&mut comando)
@@ -525,9 +526,41 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
     Ok((filho, base, senha))
 }
 
+/// `NO_PROXY` do usuário com o loopback garantido, sem perder o que já havia.
+fn sem_proxy_com_loopback(atual: Option<&str>) -> String {
+    let mut itens: Vec<&str> = atual.unwrap_or_default().split(',').map(str::trim).filter(|v| !v.is_empty()).collect();
+    if itens.contains(&"*") {
+        return "*".into();
+    }
+    for local in ["127.0.0.1", "localhost"] {
+        if !itens.iter().any(|v| v.eq_ignore_ascii_case(local)) {
+            itens.push(local);
+        }
+    }
+    itens.join(",")
+}
+
+/// As ferramentas da Summa chegam ao OpenCode por HTTP no loopback, com um
+/// segredo no cabeçalho. Com `HTTP_PROXY` no ambiente, o pedido sairia pelo
+/// proxy do usuário: não funcionaria e entregaria o segredo.
+fn poupar_loopback_do_proxy(comando: &mut Command) {
+    let atual = std::env::var("NO_PROXY").ok().filter(|v| !v.trim().is_empty())
+        .or_else(|| std::env::var("no_proxy").ok());
+    let valor = sem_proxy_com_loopback(atual.as_deref());
+    // No Windows as duas grafias são a mesma variável; nos outros, cada programa lê uma.
+    comando.env("NO_PROXY", &valor).env("no_proxy", &valor);
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn no_proxy_ganha_o_loopback_sem_perder_o_do_usuario() {
+        assert_eq!(sem_proxy_com_loopback(None), "127.0.0.1,localhost");
+        assert_eq!(sem_proxy_com_loopback(Some(" .empresa.com, LOCALHOST ,")), ".empresa.com,LOCALHOST,127.0.0.1");
+        assert_eq!(sem_proxy_com_loopback(Some("a.com,*")), "*");
+    }
 
     #[test]
     fn pasta_da_conversa_fica_sob_opencode_workspaces_e_recusa_id_inseguro() {

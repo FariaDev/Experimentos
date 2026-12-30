@@ -129,6 +129,11 @@ impl TentativasOAuth {
         self.purgar_expiradas();
         self.0.remove(id);
     }
+
+    fn tem_ativa(&self) -> bool {
+        let agora = Instant::now();
+        self.0.values().any(|(prazo, _)| *prazo > agora)
+    }
 }
 
 fn normalizar_id_tentativa(id: &str) -> String {
@@ -168,11 +173,29 @@ struct InternoTutor {
     sse: Option<SseTutor>,
 }
 
-pub struct EstadoTutor(Mutex<InternoTutor>, SessoesEmTurno);
+fn agora_monotonico_ms() -> u64 {
+    static ORIGEM: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let inicio = ORIGEM.get_or_init(Instant::now);
+    inicio.elapsed().as_millis().min(u64::MAX as u128) as u64
+}
+
+pub struct EstadoTutor(Mutex<InternoTutor>, SessoesEmTurno, AtomicU64);
 
 impl EstadoTutor {
     pub fn novo() -> Self {
-        Self(Mutex::new(InternoTutor::default()), SessoesEmTurno::default())
+        Self(
+            Mutex::new(InternoTutor::default()),
+            SessoesEmTurno::default(),
+            AtomicU64::new(agora_monotonico_ms()),
+        )
+    }
+
+    pub(crate) fn registrar_atividade(&self) {
+        self.2.store(agora_monotonico_ms(), Ordering::SeqCst);
+    }
+
+    pub(crate) fn ocioso_ms(&self) -> u64 {
+        agora_monotonico_ms().saturating_sub(self.2.load(Ordering::SeqCst))
     }
 
     fn travar(&self) -> Result<std::sync::MutexGuard<'_, InternoTutor>, String> {
@@ -188,6 +211,7 @@ impl EstadoTutor {
     fn subir(&self) -> Result<String, String> {
         let dir = crate::dir_casca();
         let mut interno = self.travar()?;
+        self.registrar_atividade();
         /* Lida com a trava na mão: dois pedidos juntos não trocam duas vezes. */
         let busca_web = crate::opencode_config::busca_na_web(Path::new(&dir));
         if let Some(servidor) = &mut interno.servidor {
@@ -202,6 +226,7 @@ impl EstadoTutor {
         let fake = tutor_fake_ligado().then(caminho_fake);
         let (filho, base, senha) = opencode_processo::iniciar(Path::new(&dir), fake.as_deref())?;
         interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha, oauth: TentativasOAuth::default(), busca_web });
+        self.registrar_atividade();
         Ok(base)
     }
 
@@ -212,6 +237,29 @@ impl EstadoTutor {
         self.1.travar().clear();
         Ok(())
     }
+
+    /// Para o servidor apenas se ele estiver vivo e realmente ocioso sob a
+    /// trava única do host (sem turno/compactação em qualquer janela, sem
+    /// tentativa OAuth ativa e sem atividade recente abaixo de `ocioso_min_ms`).
+    pub fn parar_se_ocioso(&self, ocioso_min_ms: u64) -> Result<bool, String> {
+        let mut interno = self.travar()?;
+        let Some(ref servidor) = interno.servidor else {
+            return Ok(false);
+        };
+        if !self.1.travar().is_empty() {
+            return Ok(false);
+        }
+        if servidor.oauth.tem_ativa() {
+            return Ok(false);
+        }
+        if self.ocioso_ms() < ocioso_min_ms {
+            return Ok(false);
+        }
+        interno.sse = None;
+        interno.servidor = None;
+        self.1.travar().clear();
+        Ok(true)
+    }
 }
 
 #[tauri::command]
@@ -221,8 +269,14 @@ pub async fn casca_tutor_subir(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn casca_tutor_parar(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<EstadoTutor>().parar())
+pub async fn casca_tutor_parar(app: AppHandle, ocioso_min_ms: Option<u64>) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let estado = app.state::<EstadoTutor>();
+        match ocioso_min_ms {
+            Some(min_ms) => estado.parar_se_ocioso(min_ms),
+            None => estado.parar().map(|()| true),
+        }
+    })
         .await.map_err(|e| e.to_string())?
 }
 
@@ -548,7 +602,9 @@ pub(crate) fn pedido_http_autenticado(
     corpo: Option<&str>,
     prazo: Duration,
 ) -> Result<RespostaTutorHttp, ErroTutorHttp> {
-    let (base, senha) = app.state::<EstadoTutor>().base_e_senha().map_err(ErroTutorHttp::recusa)?;
+    let estado = app.state::<EstadoTutor>();
+    estado.registrar_atividade();
+    let (base, senha) = estado.base_e_senha().map_err(ErroTutorHttp::recusa)?;
     pedido_http_com_prazo(&base, &senha, metodo, rota, corpo, prazo).map(resposta_tutor_http)
 }
 
@@ -568,6 +624,7 @@ pub async fn casca_tutor_oauth_iniciar(
     }
     tauri::async_runtime::spawn_blocking(move || {
         let estado = app.state::<EstadoTutor>();
+        estado.registrar_atividade();
         let (base, senha) = estado.base_e_senha().map_err(ErroTutorHttp::recusa)?;
         let rota = format!("/api/integration/{integration_id}/connect/oauth");
         let corpo = serde_json::json!({"methodID": method_id}).to_string();
@@ -775,7 +832,11 @@ fn rodar_sse(app: AppHandle, base: String, senha: String, parar: Arc<AtomicBool>
         let app_quadro = app.clone();
         let conectou = {
             let mut emitir = move |quadro: serde_json::Value| {
-                app_quadro.state::<EstadoTutor>().1.receber(&quadro);
+                let estado = app_quadro.state::<EstadoTutor>();
+                if quadro["type"].as_str() != Some("server.connected") {
+                    estado.registrar_atividade();
+                }
+                estado.1.receber(&quadro);
                 emitir_sse(&app_quadro, EVENTO_SSE, numerar_quadro(quadro));
             };
             rodar_uma_conexao_sse(&base, &senha, &parar, &mut emitir)
@@ -919,6 +980,27 @@ pub fn casca_tutor_perfil<R: tauri::Runtime>(
 #[cfg(test)]
 mod test_tutor {
     use super::*;
+
+    #[test]
+    fn parar_se_ocioso_respeita_turno_oauth_e_tempo_minimo() {
+        let estado = EstadoTutor::novo();
+        /* Sem servidor vivo: não faz nada e devolve false. */
+        assert_eq!(estado.parar_se_ocioso(0).unwrap(), false);
+
+        /* OAuth ativa impede hibernação; após remover, libera. */
+        let mut oauth = TentativasOAuth::default();
+        assert!(!oauth.tem_ativa());
+        oauth.registrar(&serde_json::json!({"attemptID": "att_1", "url": "https://auth.example/ok"}));
+        assert!(oauth.tem_ativa());
+        oauth.remover("att_1");
+        assert!(!oauth.tem_ativa());
+
+        /* Tempo mínimo de ociosidade protege atividade recente. */
+        estado.registrar_atividade();
+        assert!(estado.ocioso_ms() < 60_000);
+        std::thread::sleep(Duration::from_millis(15));
+        assert!(estado.ocioso_ms() >= 10);
+    }
 
     #[test]
     fn a_troca_da_busca_na_web_espera_o_turno_acabar() {

@@ -103,7 +103,7 @@ function blankAfterSanitize(svg, purify, config) {
  */
 export function dropBlankSvg(html, purify, config) {
   const text = String(html ?? '');
-  if (typeof document === 'undefined' || !purify || !config) return {html: text, sources: []};
+  if (typeof document === 'undefined' || !purify || !config || !/<svg[\s/>]/i.test(text)) return {html: text, sources: []};
   const holder = document.createElement('template');
   holder.innerHTML = text;
   const blank = [];

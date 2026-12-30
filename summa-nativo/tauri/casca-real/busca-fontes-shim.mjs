@@ -36,7 +36,7 @@ export function criarBuscaFontes(opts) {
     normalizarNotas: opts.normalizarNotas,
     chatFields: rotulosFontes.chatFields,
   });
-  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora});
+  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora, deps});
   const resolucao = criarBuscaResolucao({
     caminhos,
     rotulosFontes,
@@ -49,5 +49,6 @@ export function criarBuscaFontes(opts) {
     resolve: resolucao.resolve,
     gather: rotulosFontes.gather,
     cursosParaBusca: rotulosFontes.cursosParaBusca,
+    foldedCacheStats: consulta.foldedCacheStats,
   };
 }

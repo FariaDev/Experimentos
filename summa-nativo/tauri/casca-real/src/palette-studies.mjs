@@ -21,6 +21,7 @@ const STUDY_SOURCES = Object.keys(SECTION_OF).filter((source) => source !== 'pdf
 /** @typedef {{id: string, source: string, title?: string, fileName?: string, courseId?: string, courseName?: string, topic?: string,
  *   favorite?: boolean, role?: string, page?: number, when?: number, snippet?: string, openable?: boolean}} Hit */
 /** @typedef {{search: (payload: {query: string, scope: {sources: string[], courses?: string[]}}) => Promise<{hits?: Hit[], truncated?: boolean}>,
+ *   cancel?: () => void,
  *   open: (hit: Hit, options?: {annotate?: boolean}) => Promise<any>, courses: () => Course[], currentCourseId: () => string,
  *   blocked: () => string, waitMs?: number}} StudiesHost */
 /** @typedef {ReturnType<typeof createPaletteStudies>} PaletteStudies */
@@ -113,10 +114,12 @@ export function createPaletteStudies(host) {
   function schedule(wait = host.waitMs ?? WAIT_MS) {
     clearTimeout(timer);
     turn++;
+    const wasBusy = busy;
     error = '';
     truncated = false;
     busy = query.length >= MIN_QUERY;
     if (!busy) {
+      if (wasBusy) host.cancel?.();
       hits = [];
       return;
     }
@@ -126,6 +129,7 @@ export function createPaletteStudies(host) {
   function reset() {
     clearTimeout(timer);
     turn++;
+    if (busy) host.cancel?.();
     query = '';
     hits = [];
     found = '';

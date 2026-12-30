@@ -665,6 +665,7 @@ function paletteAvailableActions(){
 }
 const paletteStudies=createPaletteStudies({
  search:payload=>window.desk.studySearch(payload),
+ cancel:()=>{void window.desk.studySearch({query:''}).catch(()=>{});},
  open:(hit,options)=>openStudyResult(null,hit,options),
  courses:()=>getTabsCourses().filter(course=>course?.id&&course.id!=='mesa-free').map(course=>({id:course.id,name:String(course.name||course.id)})),
  currentCourseId:()=>String(S.currentCourseId||''),
@@ -673,6 +674,7 @@ const paletteStudies=createPaletteStudies({
 /* A lista de sessões acha pelo texto com a mesma busca da ⌘K e abre pelo mesmo caminho. */
 connectSessionSearch({
  search:payload=>window.desk.studySearch(payload),
+ cancel:()=>{void window.desk.studySearch({query:''}).catch(()=>{});},
  open:hit=>openStudyResult(null,hit).catch(error=>toast(error.message)),
  courseId:()=>String(S.currentCourseId||''),
  onError:error=>{window.desk.logError?.(`conversations search: ${error?.message||error}`)?.catch?.(()=>{});},

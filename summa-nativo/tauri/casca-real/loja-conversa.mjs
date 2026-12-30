@@ -35,6 +35,23 @@ const LOJA_CONVERSA_MAX_ANEXO_FONTE = 2000;
 const LOJA_CONVERSA_MAX_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
 const LOJA_CONVERSA_MAX_HANDOFF = 10 * 1024 * 1024;
 const LOJA_CONVERSA_CORRUPTO = 'CLAUDE_DESCRIPTOR_INVALID';
+/** Contador monotônico por descritor gravado neste processo: permite que caches
+ *  de metadados (`loja-sessoes.mjs`) invalidem na hora mesmo se duas gravações
+ *  caírem no mesmo milissegundo com o mesmo tamanho de arquivo.
+ * @type {Map<string, number>} */
+const versaoEscritaPorNome = new Map();
+let contadorEscritaConversa = 0;
+
+/** @param {string} nome @returns {number} */
+export function versaoEscritaConversa(nome) {
+  return versaoEscritaPorNome.get(String(nome || '')) || 0;
+}
+
+/** @param {string} nome */
+function registrarEscritaConversa(nome) {
+  contadorEscritaConversa += 1;
+  versaoEscritaPorNome.set(nome, contadorEscritaConversa);
+}
 
 /** @param {unknown} valor @returns {boolean} */
 function lcObjeto(valor) {
@@ -453,7 +470,9 @@ export async function gravarConversaNativa(invoke, descritor) {
   if (!validarConversaNativa(descritor, nome, lcBytes(texto))) {
     throw Error(`conversa nativa: recebido descritor com campos ${JSON.stringify(Object.keys(descritor))}; esperado descritor válido de ${nome}.`);
   }
-  return await invoke('casca_conversa_gravar', {nome, texto});
+  const retorno = await invoke('casca_conversa_gravar', {nome, texto});
+  registrarEscritaConversa(nome);
+  return retorno;
 }
 
 /**

@@ -73,6 +73,7 @@ mod material_pdf;
 mod medicao;
 mod mesa;
 mod mesa_mcp;
+mod mesa_mcp_http;
 mod midia;
 mod midia_registro;
 mod migracao;

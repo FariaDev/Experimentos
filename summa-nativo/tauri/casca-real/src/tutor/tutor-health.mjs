@@ -10,10 +10,30 @@ function lostConnection(reason){
  return parseMessage(raw)?raw:message('tutor.error.lost',{reason:raw});
 }
 let healthPending=false;
-/** Liga a sondagem periódica no boot da janela principal.
+/** @type {ReturnType<typeof setInterval>|null} */
+let healthTimer=null;
+function armHealthTimer(){
+ if(healthTimer!==null||document.hidden)return;
+ healthTimer=setInterval(pollTutorHealth,15000);
+}
+function disarmHealthTimer(){
+ if(healthTimer===null)return;
+ clearInterval(healthTimer);
+ healthTimer=null;
+}
+/** Liga a sondagem periódica no boot da janela principal; pausa o timer
+ *  enquanto a janela está escondida/minimizada para não acordar a CPU.
  * @example startTutorHealthPolling();
  */
-export function startTutorHealthPolling(){setInterval(pollTutorHealth,15000);}
+export function startTutorHealthPolling(){
+ armHealthTimer();
+ if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){disarmHealthTimer();}
+   else{armHealthTimer();void pollTutorHealth();}
+  });
+ }
+}
 async function pollTutorHealth(){
  if(healthPending||!S.connected||S.connecting||document.hidden)return;
  healthPending=true;

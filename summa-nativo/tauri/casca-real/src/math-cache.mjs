@@ -20,7 +20,13 @@ export function createMathCache(render,{limit=512}={}){
  return {
   render(tex,display){
    const key=`${display?'D':'I'}\u0000${tex}`;
-   if(entries.has(key)){hits++;return /** @type {T} */(entries.get(key));}
+   if(entries.has(key)){
+    hits++;
+    const value=/** @type {T} */(entries.get(key));
+    entries.delete(key);
+    entries.set(key,value);
+    return value;
+   }
    misses++;
    const value=render(tex,display);
    entries.set(key,value);

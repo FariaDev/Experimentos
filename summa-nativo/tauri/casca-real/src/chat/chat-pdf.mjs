@@ -90,6 +90,7 @@ export function pdfAttachmentsBlock(pdfs, translate, tool = 'mesa_ler_pdf') {
  */
 export function attachedPdfs(text) {
   const source = String(text ?? '');
+  if (!source.includes('[')) return [];
   const header = HEADER.exec(source);
   if (!header) return [];
   const out = [];
