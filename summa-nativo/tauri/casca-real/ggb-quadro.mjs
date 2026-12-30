@@ -487,13 +487,6 @@ export function criarMetodosGgbQuadro(deps) {
     /** O snapshot ao sair da aba (`ggbSnapshot` do host). @returns {Promise<ResultadoSnapshot>} */
     ggbSnapshot: async () => capturas.capturarSnapshot(),
 
-    /** A construção na hora de fechar o app. Fora da aba ela já foi guardada ao
-     *  sair; antes do restauro o quadro ainda está em branco e não pode ir por cima.
-     *  @returns {Promise<void>} */
-    ggbAoFechar: async () => {
-      if ((ativo || pedidosTutorAtivos > 0) && !restauro.pendente()) await capturas.capturarSnapshot();
-    },
-
     /** O portão do restauro de backup (`withoutSnapshots` fiel, `geogebra-host.cjs:253-259`). */
     withoutSnapshots: (restaurar) => {
       cancelarFechamentoOcioso();

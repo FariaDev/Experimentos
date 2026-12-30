@@ -150,12 +150,7 @@ pub fn gravar_cache(dir: &Path, id: &str, valor: &str) -> Result<(), String> {
     let base = dir.join("ggb");
     std::fs::create_dir_all(&base)
         .map_err(|erro| format!("casca_ggb_cache_gravar: criar {} falhou: {erro}", base.display()))?;
-    /* `gravar_atomico` criaria a subpasta de um id com barra; aqui ele falha. */
-    if let Some(pai) = caminho.parent() {
-        std::fs::metadata(pai)
-            .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()))?;
-    }
-    crate::config::gravar_atomico(&caminho, valor.as_bytes())
+    std::fs::write(&caminho, valor.as_bytes())
         .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()))
 }
 

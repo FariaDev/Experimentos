@@ -11,7 +11,6 @@
      `ggb.err.openFirst`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 
 import {criarMetodosGgbQuadro, GGB_PRAZO_OCIOSO_MS} from '../casca-real/ggb-quadro.mjs';
 import {GGB_TETO_SNAPSHOT, notaDoQuadro} from '../casca-real/ggb-shim.mjs';
@@ -494,50 +493,4 @@ test('ggbShot, ggbTutorState e ggbTutorRun reabrem o quadro fechado por ociosida
   } finally {
     amb.restaurarGlobais();
   }
-});
-
-test('fechar o app com a aba do GeoGebra aberta guarda o desenho', async () => {
-  const amb = montarAmbienteGgb();
-  try {
-    await amb.abrirEPronto();
-    amb.pagina.desenho = 'REVTRU5IT19OT1ZP';
-    await amb.ggb.ggbAoFechar();
-    assert.equal(amb.persistidoAtual(), 'REVTRU5IT19OT1ZP');
-  } finally {
-    amb.restaurarGlobais();
-  }
-});
-
-test('fechar o app antes de o desenho guardado voltar não grava o quadro em branco por cima', async () => {
-  const amb = montarAmbienteGgb({desenhoInicial: 'REVTRU5IT19OT1ZP'});
-  try {
-    amb.pagina.segurarRestaurar = true;
-    amb.pagina.desenho = 'VkFaSU8=';
-    await amb.abrirEPronto();
-    await amb.ggb.ggbAoFechar();
-    assert.deepEqual(amb.salvamentos, []);
-    assert.equal(amb.persistidoAtual(), 'REVTRU5IT19OT1ZP');
-  } finally {
-    amb.restaurarGlobais();
-  }
-});
-
-test('fechar o app fora da aba do GeoGebra não captura de novo, e sem quadro não espera nada', async () => {
-  const amb = montarAmbienteGgb({prazoOciosoMs: 60000});
-  try {
-    await amb.ggb.ggbAoFechar();
-    await amb.abrirEPronto();
-    await amb.ggb.ggbShow({visible: false});
-    await amb.ggb.ggbAoFechar();
-    assert.deepEqual(amb.salvamentos, []);
-  } finally {
-    amb.restaurarGlobais();
-  }
-});
-
-test('o fechamento da casca espera a construção do GeoGebra', () => {
-  const fonte = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
-  const corpo = fonte.slice(fonte.indexOf('async function descarregarEFechar()'));
-  const captura = corpo.indexOf('metodosGgbQuadro.ggbAoFechar()');
-  assert.ok(captura > 0 && captura < corpo.indexOf("invoke('casca_fechar_janela')"));
 });
