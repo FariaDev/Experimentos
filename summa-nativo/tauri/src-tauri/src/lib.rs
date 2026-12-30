@@ -1769,6 +1769,56 @@ fn ler_pdf(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// Abre a leitura do PDF para o leitor: arquivos até 2 MiB voltam inteiros;
+/// maiores voltam só com o cabeçalho de tamanho + primeiros bytes para leitura
+/// por faixas (`ler_pdf_faixa`). Passa pelo mesmo portão fail-closed de `ler_pdf`.
+#[tauri::command(async)]
+fn ler_pdf_inicio(
+    estado: State<'_, EstadoConfig>,
+    concessoes: State<'_, concessoes::EstadoConcessoes>,
+    caminho: String,
+    limite_inteiro: Option<u64>,
+    inicio_bytes: Option<u64>,
+) -> Result<tauri::ipc::Response, String> {
+    let dir = casca_dir_do_estado(&estado, "ler_pdf_inicio")?;
+    let canonico = concessoes::autorizar_leitura_pdf(
+        std::path::Path::new(&dir),
+        &concessoes,
+        &caminho,
+        None,
+        Some("leitor"),
+    )?;
+    let bytes = concessoes::ler_inicio_pdf_com_tamanho(
+        &canonico,
+        &caminho,
+        limite_inteiro.unwrap_or(concessoes::PDF_LIMITE_INTEIRO_PADRAO),
+        inicio_bytes.unwrap_or(concessoes::PDF_FAIXA_INICIAL_PADRAO),
+    )?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Lê uma faixa `[inicio, fim)` de um PDF autorizado pelo leitor via
+/// `tauri::ipc::Response` (ArrayBuffer sem cópia/base64).
+#[tauri::command(async)]
+fn ler_pdf_faixa(
+    estado: State<'_, EstadoConfig>,
+    concessoes: State<'_, concessoes::EstadoConcessoes>,
+    caminho: String,
+    inicio: u64,
+    fim: u64,
+) -> Result<tauri::ipc::Response, String> {
+    let dir = casca_dir_do_estado(&estado, "ler_pdf_faixa")?;
+    let canonico = concessoes::autorizar_leitura_pdf(
+        std::path::Path::new(&dir),
+        &concessoes,
+        &caminho,
+        None,
+        Some("leitor"),
+    )?;
+    let bytes = concessoes::ler_faixa_pdf(&canonico, &caminho, inicio, fim)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// Resultado do download do arXiv: PDF em base64 e título do paper (ou None).
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -3092,6 +3142,8 @@ pub fn run() {
         .invoke_handler(boot_recusado::com_guarda(tauri::generate_handler![
             config_inicial,
             ler_pdf,
+            ler_pdf_inicio,
+            ler_pdf_faixa,
             emitir_evento,
             registrar_log,
             verificar_atualizacao,

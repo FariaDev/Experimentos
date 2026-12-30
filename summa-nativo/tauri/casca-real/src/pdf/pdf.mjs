@@ -32,6 +32,7 @@ import {paintPdfDropHint} from './pdf-reader-labels.mjs';
 import {centerFindMark,findAnchorPage,findFacts,findOccurrence,findPattern,findTermFor,highlightLayer,indexedPageText,makeTextLayer,markActiveHit,pageHitsList} from './pdf-find.mjs';
 import {pageCanvas,exportPageCanvas,useHardwareCanvas} from './page-canvas.mjs';
 import {acquirePageLease,cleanupPageIfIdle,createPageCleanupScheduler} from './pdf-page-cleanup.mjs';
+import {openPdfDocumentSource} from './pdf-range.mjs';
 import {normalizeRotation,pdfRotationFor,rememberPdfRotation} from './pdf-rotations.mjs';
 import {pdfMemory} from './pdf-memory.mjs';
 import {bindCitePeek,renderPeekPage} from './cite-peek.mjs';
@@ -86,15 +87,16 @@ async function cachedPdf(file){
  }
  if(pdfInflight.has(file))return pdfInflight.get(file);
  const job=(async()=>{
-  /* Os bytes e o pdf.js sobem juntos: o IPC de leitura e a avaliação do módulo
-     não dependem um do outro, e a página só nasce depois dos dois. */
-  /* Medição (#teto-tempo): os `.then` só nomeiam quando cada metade ficou pronta; o `Promise.all` e a ordem continuam os mesmos. */
-  const [bytes,pdfjs]=await Promise.all([window.desk.readPDF(file).then(value=>{tempoMark('summa:pdf-bytes');return value;}),loadPdfjs().then(module=>{tempoMark('summa:pdfjs');return module;})]);
+  /* Os bytes iniciais (ou o arquivo todo, se pequeno) e o pdf.js sobem juntos;
+     PDFs grandes (> 2 MiB) entram por PDFDataRangeTransport para não copiar o
+     arquivo inteiro pelo IPC nem mantê-lo todo no worker antes da 1ª página. */
+  const {pdfjs,source,onRangeError}=await openPdfDocumentSource(file,window.desk,loadPdfjs,()=>tempoMark('summa:pdf-bytes'),()=>tempoMark('summa:pdfjs'));
   // JBIG2/JPEG 2000 e perfis ICC precisam dos decodificadores locais. Sem
   // wasmUrl o PDF.js pode concluir a página omitindo partes da imagem.
   // As pastas partem da base do documento: Vite reescreve `new URL` literal
   // junto de `import.meta.url` e, no build, elas ficam fora do bundle.
-  const loading=pdfjs.getDocument({data:bytes,...pdfjsDataUrls(document.baseURI),cMapPacked:true,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs)});
+  const loading=pdfjs.getDocument({...source,...pdfjsDataUrls(document.baseURI),cMapPacked:true,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs)});
+  onRangeError(()=>{try{loading.destroy();}catch{}});
   const doc=await loading.promise;tempoMark('summa:pdf-doc');
   const hit={doc,loading};
   pdfCache.set(file,hit);

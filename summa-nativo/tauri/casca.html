@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VVZshWTrnOs3mA0aATjI7CEZBBzzXNV978EDL0V0AIw=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0HWTRSP00TGoHlA9nmrVjeHSHiSw+SR+D3YjSh/QooQ=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -22321,8 +22321,10 @@ async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls, worker) {
   } catch (error) {
     throw Error(`Não abri ${JSON.stringify(file)}: ${error instanceof Error ? error.message : String(error)}. Esperado: o arquivo ainda estar no disco.`);
   }
+  const data = bytes instanceof Uint8Array && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes : new Uint8Array(bytes);
   const loading = pdfjs.getDocument({
-    data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false, verbosity: 0,
+    data, isEvalSupported: false, useSystemFonts: false, verbosity: 0,
     fontExtraProperties: true, ...urls, ...(worker ? {worker} : {}),
   });
   try {
@@ -53444,6 +53446,26 @@ const deskReal = {
        antes, no resolvedor Rust (`casca_pdf_resolver`, bases próprias). */
     garantirPdfLeitor(caminho);
     return bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  },
+  /* Leitura sob demanda para PDFs grandes (> 2 MiB): retorna `{total, initial}`
+     numa ida só (PDFs pequenos voltam inteiros; grandes trazem os primeiros
+     256 KiB e o leitor busca faixas sob demanda em `readPDFRange`). Em mocks
+     que não implementam `ler_pdf_inicio`, devolve `null` para cair em `readPDF`. */
+  readPDFStart: async (/** @type {string} */ caminho) => {
+    registrarReal('readPDFStart', caminho);
+    garantirPdfLeitor(caminho);
+    const bruto = await invoke('ler_pdf_inicio', {caminho});
+    if (bruto == null) return null;
+    const raw = bytesB64Executor(bruto);
+    if (raw.byteLength < 8) return null;
+    const view = new DataView(raw.buffer, raw.byteOffset, 8);
+    const total = Number(view.getBigUint64(0, true));
+    const initial = raw.slice(8);
+    return {total, initial};
+  },
+  readPDFRange: async (/** @type {string} */ caminho, /** @type {number} */ begin, /** @type {number} */ end) => {
+    garantirPdfLeitor(caminho);
+    return bytesB64Executor(await invoke('ler_pdf_faixa', {caminho, inicio: begin, fim: end}));
   },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o

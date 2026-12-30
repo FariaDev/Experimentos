@@ -1159,6 +1159,94 @@ pub(crate) fn ler_bytes_pdf_com_limite(
     Ok(bytes)
 }
 
+pub(crate) const PDF_LIMITE_INTEIRO_PADRAO: u64 = 2 * 1024 * 1024;
+pub(crate) const PDF_FAIXA_INICIAL_PADRAO: u64 = 256 * 1024;
+pub(crate) const PDF_MAX_FAIXA_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Lê o cabeçalho binário `[u64 LE tamanho_total][bytes iniciais ou inteiros]`
+/// de um PDF já autorizado: arquivos até `limite_inteiro` voltam inteiros em
+/// uma única ida ao disco/IPC; arquivos maiores devolvem só `inicio_bytes`
+/// para o `PDFDataRangeTransport` buscar o restante sob demanda.
+pub(crate) fn ler_inicio_pdf_com_tamanho(
+    canonico: &Path,
+    caminho: &str,
+    limite_inteiro: u64,
+    inicio_bytes: u64,
+) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let arq = abrir_arquivo_sem_seguir(canonico).map_err(|erro| {
+        format!("ler_pdf_inicio: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    let meta = arq.metadata().map_err(|erro| {
+        format!("ler_pdf_inicio: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    if !meta.is_file() {
+        return Err(format!(
+            "ler_pdf_inicio: recebido {caminho:?}; esperado arquivo regular."
+        ));
+    }
+    let total = meta.len();
+    let teto_inteiro = limite_inteiro.clamp(64 * 1024, 8 * 1024 * 1024);
+    let teto_inicio = inicio_bytes.clamp(16 * 1024, 2 * 1024 * 1024);
+    let ler_ate = if total <= teto_inteiro {
+        total
+    } else {
+        teto_inicio.min(total)
+    };
+    let mut saida = Vec::with_capacity(8 + ler_ate as usize);
+    saida.extend_from_slice(&total.to_le_bytes());
+    arq.take(ler_ate).read_to_end(&mut saida).map_err(|erro| {
+        format!("ler_pdf_inicio: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    Ok(saida)
+}
+
+/// Lê a faixa `[inicio, fim)` de um PDF já autorizado, sem carregar o arquivo
+/// inteiro na memória. Rejeita faixas invertidas ou acima de `PDF_MAX_FAIXA_BYTES`.
+pub(crate) fn ler_faixa_pdf(
+    canonico: &Path,
+    caminho: &str,
+    inicio: u64,
+    fim: u64,
+) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    if fim < inicio {
+        return Err(format!(
+            "ler_pdf_faixa: recebido inicio={inicio}, fim={fim}; esperado fim >= inicio."
+        ));
+    }
+    let pedido = fim - inicio;
+    if pedido > PDF_MAX_FAIXA_BYTES {
+        return Err(format!(
+            "ler_pdf_faixa: recebido faixa de {pedido} bytes; esperado até {PDF_MAX_FAIXA_BYTES} bytes."
+        ));
+    }
+    let mut arq = abrir_arquivo_sem_seguir(canonico).map_err(|erro| {
+        format!("ler_pdf_faixa: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    let meta = arq.metadata().map_err(|erro| {
+        format!("ler_pdf_faixa: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    if !meta.is_file() {
+        return Err(format!(
+            "ler_pdf_faixa: recebido {caminho:?}; esperado arquivo regular."
+        ));
+    }
+    let total = meta.len();
+    if inicio >= total || pedido == 0 {
+        return Ok(Vec::new());
+    }
+    let ler_ate = fim.min(total) - inicio;
+    arq.seek(SeekFrom::Start(inicio)).map_err(|erro| {
+        format!("ler_pdf_faixa: recebido inicio={inicio} em {caminho:?} ({erro}); esperado posição legível.")
+    })?;
+    let mut saida = Vec::with_capacity(ler_ate as usize);
+    arq.take(ler_ate).read_to_end(&mut saida).map_err(|erro| {
+        format!("ler_pdf_faixa: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    Ok(saida)
+}
+
 #[cfg(test)]
 #[path = "concessoes_testes.rs"]
 mod testes;
