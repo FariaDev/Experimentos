@@ -481,6 +481,9 @@
    "main.mjs",
    "header-tabs.mjs",
    "livros-estante.mjs"
+  ],
+  "Fechar as críticas do amigo": [
+   "chat/chat-search-view.mjs"
   ]
  }
 }

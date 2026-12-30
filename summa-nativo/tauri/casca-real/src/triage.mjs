@@ -26,10 +26,10 @@ const DIALOG_HTML=`
       </div>
     </div>
     <p id="triage-status" class="study-muted" role="status" aria-live="polite" hidden></p>
-    <div class="study-footer">
-      <button value="cancel" data-i18n="common.close"></button>
-      <button type="button" id="triage-retry" data-i18n="triage.retry" hidden></button>
+    <div class="dialog-actions">
       <button type="button" id="triage-open-issue" class="primary" data-i18n="triage.openIssue" disabled></button>
+      <button type="button" id="triage-retry" data-i18n="triage.retry" hidden></button>
+      <button value="cancel" data-i18n="common.close"></button>
     </div>
   </form>`;
 

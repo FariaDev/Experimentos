@@ -201,7 +201,7 @@ bindCitePeek({doc:document,win:window,
 new MutationObserver(repaintPapers).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 systemDark?.addEventListener?.('change',repaintPapers);
 /** Os menus da folha: a caixa e o botão de cada um. @type {Record<string, [string, string]>} */
-const POPS={files:['.pdf-files-pop','.pdf-name'],pages:['.pdf-nav-pop','.pager'],marks:['.pdf-marks-pop','.marks'],more:['.pdf-more-pop','.more']};
+const POPS={files:['.pdf-files-pop','.pdf-name'],pages:['.pdf-nav-pop','.pager'],marks:['.pdf-marks-pop','.marks'],more:['.pdf-more-pop','.more'],printed:['.pdf-printed','.more']};
 /* Política de retenção do leitor. A janela de pintura continua a mesma (±1
    viewport acima, +2 abaixo); o descarte só acontece fora de uma janela maior
    (histerese de 1 viewport por ponta), com orçamento para páginas fora da banda —
@@ -224,7 +224,7 @@ export class PdfPanel {
   this._findRevision=0;
   /** @type {import('./pdf-layout.mjs').PdfMeasurer|null} */ this._layout=null;
   /** @type {import('./pdf-layout.mjs').PdfPageEl[]} */ this.pageEls=[];
-  Object.assign(this,{page:1,zoom:1,scrollX:0,scrollY:0,invert:false,findOpen:false,loading:false,path:null,doc:null,rotation:0,findTerm:'',findPages:[],findTotal:0,findActive:0,findOcc:null,textDoc:null,textPages:null,pageLabels:[],pageOffset:null,printedOpen:false,dropHint:null,printedRow:null,_shown:false,_dropping:false,_dropOver:false,_drop:null,_pageH:[],_pageHead:0,_pageGap:0,_gotoPending:null,_scrollWitness:null});
+  Object.assign(this,{page:1,zoom:1,scrollX:0,scrollY:0,invert:false,findOpen:false,loading:false,path:null,doc:null,rotation:0,findTerm:'',findPages:[],findTotal:0,findActive:0,findOcc:null,textDoc:null,textPages:null,pageLabels:[],pageOffset:null,dropHint:null,printedRow:null,_shown:false,_dropping:false,_dropOver:false,_drop:null,_pageH:[],_pageHead:0,_pageGap:0,_gotoPending:null,_scrollWitness:null});
   this.handlers={
    // A última opção do seletor é "Abrir PDF…": ela abre o arquivo e devolve a
    // seleção ao documento atual (o `<select>` não fica preso na sentinela).
@@ -292,10 +292,10 @@ export class PdfPanel {
   this.populate();
   /* A numeração impressa abre embaixo da barra; a área alvo do PDF solto cobre
      o palco. */
-  this.printedRow=build(printedRowNode(this.label,this.printedOpen),this.handlers);
+  this.printedRow=build(printedRowNode(this.label,false),this.handlers);
   iconize(this.printedRow);
   this.q('.pdf-stage').after(this.printedRow);
-  for(const [pop] of Object.values(POPS))this.bindPop(this.q(pop));
+  for(const [key,[pop]] of Object.entries(POPS))if(key!=='printed')this.bindPop(this.q(pop));
   const goField=this.q('.page-number');
   goField.addEventListener('keydown',event=>{
    if(event.key!=='Enter'||event.isComposing)return;
@@ -374,7 +374,7 @@ export class PdfPanel {
   if(name)for(const other of S.panels||[])if(other!==this)other.setPop?.('');
   for(const [key,[pop,button]] of Object.entries(POPS)){
    this.q(pop).hidden=key!==name;
-   this.q(button).setAttribute('aria-expanded',String(key===name));
+   this.q(button).setAttribute('aria-expanded',String(POPS[name]?.[1]===button));
    if(key===name)joinMenu(this.q(button),this.q(pop));
   }
   /* Na folha estreita o botão das marcas mora no "…", que recebe o foco por ele. */
@@ -481,9 +481,8 @@ export class PdfPanel {
   }
  }
  togglePrinted(){
-  this.printedOpen=!this.printedOpen;
-  if(this.printedRow)this.printedRow.hidden=!this.printedOpen;
-  if(this.printedOpen){this.paintPrinted();this.q('.printed-input')?.focus();}
+  this.setPop(this.openPop==='printed'?'':'printed');
+  if(this.openPop){this.paintPrinted();this.q('.printed-input')?.focus();}
  }
  // O alvo é SEMPRE a página física; o rótulo/impressa só escolhe o alvo.
  goPrinted(event){

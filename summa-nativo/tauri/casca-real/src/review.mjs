@@ -167,6 +167,10 @@ function paint(){
   course:S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId)?.name||S.currentCourseId});
  grading.paint(view.querySelector('.review-grades'),known);
  restoreFocus(key);
+ if(known&&rowWait){
+  const id=rowWait;rowWait='';
+  if(notebook.all())(view.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)||view.querySelector('.review-row'))?.focus({preventScroll:true});
+ }
 }
 
 /* O que o núcleo não desenha: os traços, a figura da matéria, a fórmula. */
@@ -555,6 +559,7 @@ $('#review-dialog')?.addEventListener('close',event=>{
    dialog._key=payload.key||null;dialog._fromMessage=fromMessage;
    return;
   }
+  if(mode==='edit'&&cardFrom)backToAll();
   if(mode==='add')flashMark(fromMessage?.querySelector('.msg-review'),savedMark(),t('talk.saved'));
   toast(message(mode==='edit'?'review.updated':'review.saved'));
  });
@@ -562,9 +567,19 @@ $('#review-dialog')?.addEventListener('close',event=>{
 
 /* ---------- os cliques da lista ---------- */
 
+/** O cartão aberto a partir de "Todos": salvo, a pessoa volta à lista, na linha dele. */
+let cardFrom='';
+/** A linha que recebe o foco quando a agenda relida chegar. */
+let rowWait='';
+function backToAll(){
+ rowWait=cardFrom;cardFrom='';
+ notebook.showAll();
+}
+
 const reviewHandlers={
  EditReview:event=>{
   const item=entryItem(event.currentTarget.dataset.id);
+  if(item?.id!==cardFrom)cardFrom='';
   if(item)openReviewDialog({mode:'edit',item:coreItemPlain(item)});
  },
  SimilarReview:event=>usePrompt(event.currentTarget.dataset.id,'similar'),
@@ -581,7 +596,7 @@ const reviewHandlers={
   await treino.reviewTomorrow(id);
   $('#review-view')?.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
  },
- SelectReview:event=>{treino.setAside();selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
+ SelectReview:event=>{cardFrom=notebook.all()?event.currentTarget.dataset.id:'';treino.setAside();selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
  RevealReview:event=>revealReview(event.currentTarget.dataset.id),
  ShowAllReviews:()=>notebook.showAll(),
  OpenReviewRef:event=>{

@@ -423,7 +423,7 @@ const printedStatusNode = () => viewEl('span', [
 
 const printedOffsetInput = (label) => viewEl('input', [
   classAttr('printed-offset'), attr('type', 'number'), attr('step', '1'),
-  attr('min', '-1000000'), attr('max', '1000000'), attr('inputmode', 'numeric'),
+  attr('placeholder', '0'), attr('min', '-1000000'), attr('max', '1000000'), attr('inputmode', 'numeric'),
   ariaAttr('label', printedOffsetInputAria(label)),
 ], []);
 
@@ -451,9 +451,10 @@ const printedOffsetEditor = (label) => viewEl('span', [
  * @example printedRowNode('Enunciado', false) */
 export function printedRowNode(label, open) {
   return viewEl('form', [
-    classAttr('pdf-printed'), onAttr('submit', 'GoPrinted'), ariaAttr('label', printedToggleAria(label)),
+    classAttr('pdf-printed pdf-pop chat-pop'), onAttr('submit', 'GoPrinted'), ariaAttr('label', printedToggleAria(label)),
     ...(open ? [] : [attr('hidden', '')]),
   ], [
+    viewEl('span', [classAttr('printed-title')], [viewText(message('pdf.printed.title'))]),
     printedInput(label),
     printedGoBtn(),
     printedStatusNode(),

@@ -128,12 +128,9 @@ test('editar muda a nota escolhida e não a move para a página que está aberta
   assert.deepEqual(host.notas.map((n) => [n.id, n.note, n.ref.name, n.ref.page]), [['a', 'revista', 'series.pdf', 2], ['b', 'outra', 'series.pdf', 5]]);
 });
 
-test('Remover só apaga depois de confirmado', async () => {
+test('Remover não pergunta antes: o aviso com Desfazer é a volta', async () => {
   await abrir([nota('a', 'fica?')]);
   resposta.confirmar = false;
-  await clicar('.study-note-remove');
-  assert.deepEqual(naLista(), ['fica?']);
-  resposta.confirmar = true;
   await clicar('.study-note-remove');
   assert.deepEqual([host.notas, naLista()], [[], []]);
 });

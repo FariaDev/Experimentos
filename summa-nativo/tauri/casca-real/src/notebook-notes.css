@@ -60,6 +60,7 @@
 #notebook-notes.is-empty .notebook-notes-body{display:none}
 #notebook-notes.is-empty .notebook-notes-empty{display:block}
 @container notebook-notes (max-width:640px){
+ .notebook-notes-empty{padding-top:12vh}
  .notebook-notes-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:22px}
  .notebook-notes-list{max-height:190px}
 }

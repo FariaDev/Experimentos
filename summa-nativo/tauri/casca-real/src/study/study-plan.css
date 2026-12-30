@@ -72,6 +72,7 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .study-plan-exam-buttons .plan-quiet{margin-left:auto}
 
 /* ---------- estatísticas ---------- */
+.plan-head+.stats-courses{margin-top:26px}
 .stats-controls{display:flex;flex:none;align-items:center;gap:4px}
 .plan-segment{display:flex;gap:2px;padding:3px;border-radius:var(--r-seg);background:var(--raised)}
 .plan-segment button{height:32px;padding:0 13px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-xl)}

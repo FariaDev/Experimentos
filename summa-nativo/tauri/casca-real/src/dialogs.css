@@ -58,7 +58,8 @@ dialog .field>span:first-child{display:block;margin-bottom:var(--space-2)}
 /* Layouts pessoais: o cabeçalho não soma recuo ao do diálogo; o rótulo cola no
    campo (6px) e os campos se separam por 16px; a fileira de ações respira. */
 #layout-presets-dialog .help-head{padding:0 0 var(--space-3)}
-#layout-presets-dialog label{margin:20px 0 var(--space-2)}
+#layout-presets-dialog label{margin:20px 0 var(--space-2);font-size:var(--fs-lg);font-weight:600;color:var(--fg)}
+#layout-presets-dialog .layout-preset-actions button{height:40px;padding-inline:18px}
 #layout-presets-dialog .help-lead{margin-bottom:0}
 #layout-presets-dialog select,#layout-presets-dialog input[type=text]{width:100%}
 #layout-presets-dialog .fine{margin:var(--space-1) 0 0}

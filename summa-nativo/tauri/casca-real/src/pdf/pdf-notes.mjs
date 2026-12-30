@@ -382,7 +382,7 @@ function editItem(item) {
 }
 
 async function removeItem(item) {
-  if (!deps.document.defaultView.confirm(t('annot.confirmRemove', {page: item.ref.page}))) return;
+  /* Sem pergunta antes: o aviso já oferece Desfazer. */
   if (await save({mode: 'remove', id: item.id}) && state.editing === item.id) stopNote();
   else render();
 }
