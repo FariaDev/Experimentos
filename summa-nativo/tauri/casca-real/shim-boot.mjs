@@ -71,7 +71,7 @@ import {alturaCapturaPeca, criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente
 import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
-import {instalarReescritaIframesMesa, origemSandboxPostMessageAceita, urlMesaActivity} from './protocolo-custom.mjs';
+import {instalarReescritaIframesMesa, naoRepetirComandosAoSair, origemSandboxPostMessageAceita, urlMesaActivity} from './protocolo-custom.mjs';
 import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
@@ -134,6 +134,7 @@ import {lerDescritoresLateraisBusca} from './loja-lateral.mjs';
    canônica. No Windows o WebView2 só os carrega na forma workaround do wry;
    esta adaptação reescreve só `src` de iframe mesa-* sem alterar o arquivo
    vendorizado (zero diff em casca-real/src). */
+naoRepetirComandosAoSair(globalThis.window ?? globalThis);
 instalarReescritaIframesMesa();
 
 const parametros = new URLSearchParams(location.search);
