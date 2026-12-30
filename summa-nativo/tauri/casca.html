@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t1br3Vcj4m+yj3PlSjGpppCr9y5rIvFpu7wwFPvyBXc=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-j4dbgBNXZy+yPjwPMWGG44Lev9NP5XPo2yLH+7i+jnw=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8690,6 +8690,40 @@ function origemPostMessageAceita(origem, esperada) {
 function origemSandboxPostMessageAceita(origem) {
   const valor = String(origem || '');
   return valor === '' || valor === 'null';
+}
+
+/** O Tauri manda cada comando por `fetch` e, se o `fetch` falha, manda DE NOVO
+ *  por postMessage. Recarregar a página cancela os que estavam no ar, e o Rust
+ *  repetia todos: o menu reabria sozinho, uma pergunta ao tutor podia ir duas
+ *  vezes. Com a página saindo, a falha não volta a quem pediu e nada se repete.
+ *  @param {any} janela */
+function naoRepetirComandosAoSair(janela) {
+  const original = janela.fetch;
+  if (typeof original !== 'function' || typeof janela.addEventListener !== 'function') return;
+  let saindo = false;
+  const sair = () => {
+    saindo = true;
+    /* Se a página ficou (a saída foi recusada), uma falha de verdade volta a valer. */
+    janela.setTimeout(() => { saindo = false; }, 2000);
+  };
+  janela.addEventListener('beforeunload', sair);
+  janela.addEventListener('pagehide', sair);
+  /** @param {Promise<any>} pedido */
+  const calarNaSaida = (pedido) => pedido.catch((erro) => {
+    if (saindo) return new Promise(() => {});
+    throw erro;
+  });
+  janela.fetch = (/** @type {any} */ alvo, /** @type {any} */ opcoes) => {
+    const pedido = original.call(janela, alvo, opcoes);
+    if (!/^(?:ipc:\/\/localhost|https?:\/\/ipc\.localhost)\//.test(String(alvo?.url ?? alvo))) return pedido;
+    return calarNaSaida(pedido).then((resposta) => {
+      for (const leitura of ['json', 'text', 'arrayBuffer']) {
+        const ler = resposta[leitura];
+        if (typeof ler === 'function') resposta[leitura] = () => calarNaSaida(ler.call(resposta));
+      }
+      return resposta;
+    });
+  };
 }
 
 /* GeoGebra da casca (Etapa B.4): o iframe do applet sobre o DOM e os
@@ -48061,6 +48095,7 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    canônica. No Windows o WebView2 só os carrega na forma workaround do wry;
    esta adaptação reescreve só `src` de iframe mesa-* sem alterar o arquivo
    vendorizado (zero diff em casca-real/src). */
+naoRepetirComandosAoSair(globalThis.window ?? globalThis);
 instalarReescritaIframesMesa();
 
 const parametros = new URLSearchParams(location.search);

@@ -18,6 +18,7 @@ import {
   origemSandboxPostMessageAceita,
   hostAtividadeComSufixoWindows,
   instalarReescritaIframesMesa,
+  naoRepetirComandosAoSair,
   urlMesaActivity,
   urlMesaCarregavel,
   urlMesaGgb,
@@ -196,4 +197,64 @@ test('CSP_ATIVIDADE do Rust é byte a byte a mesma montada pelo shim JS', () => 
   const partes = [...bloco.matchAll(/"([^"]*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2]);
   assert.equal(partes.join('; '), textoRust, 'sem drift entre envelope do host e documento fiel');
   assert.equal(textoRust.includes('ipc:') || textoRust.includes('ipc.localhost'), false);
+});
+
+/** O caminho do Tauri (`ipc-protocol.js`): fetch e, na falha, o mesmo comando por postMessage. */
+function paginaComIpc() {
+  const ouvintes = /** @type {Record<string, () => void>} */ ({}), prazos = /** @type {(() => void)[]} */ ([]);
+  const repetidos = /** @type {string[]} */ ([]);
+  let cair = /** @type {(erro: Error) => void} */ (() => {});
+  const janela = /** @type {any} */ ({
+    addEventListener: (/** @type {string} */ nome, /** @type {() => void} */ f) => { ouvintes[nome] = f; },
+    setTimeout: (/** @type {() => void} */ f) => { prazos.push(f); },
+    fetch: () => new Promise((_ok, falhar) => { cair = falhar; }),
+  });
+  naoRepetirComandosAoSair(janela);
+  const mandar = (/** @type {string} */ url) => janela.fetch(url).then((/** @type {any} */ r) => r.json()).catch(() => { repetidos.push(url); });
+  const assentar = () => new Promise((ok) => setImmediate(ok));
+  return {janela, ouvintes, prazos, repetidos, mandar, assentar, cair: () => cair(new TypeError('Load failed'))};
+}
+
+test('comando no ar quando a página recarrega não é repetido pelo Tauri', async () => {
+  for (const url of ['ipc://localhost/casca_barra_menu', 'http://ipc.localhost/casca_barra_menu']) {
+    const p = paginaComIpc();
+    p.mandar(url);
+    p.ouvintes.beforeunload();
+    p.cair();
+    await p.assentar();
+    assert.deepEqual(p.repetidos, []);
+  }
+});
+
+test('falha de verdade do IPC, sem saída ou depois de uma saída recusada, ainda cai no caminho reserva', async () => {
+  const p = paginaComIpc();
+  p.mandar('ipc://localhost/a');
+  p.cair();
+  await p.assentar();
+  p.ouvintes.beforeunload();
+  p.prazos.forEach((f) => f());
+  p.mandar('ipc://localhost/b');
+  p.cair();
+  await p.assentar();
+  assert.deepEqual(p.repetidos, ['ipc://localhost/a', 'ipc://localhost/b']);
+});
+
+test('resposta cortada no meio pela saída também não repete, e outros endereços ficam como estavam', async () => {
+  const p = paginaComIpc();
+  let cortar = /** @type {(erro: Error) => void} */ (() => {});
+  const resposta = {json: () => new Promise((_ok, falhar) => { cortar = falhar; })};
+  const janela = {...p.janela, fetch: async () => resposta};
+  naoRepetirComandosAoSair(janela);
+  const repetidos = /** @type {string[]} */ ([]);
+  janela.fetch('ipc://localhost/a').then((/** @type {any} */ r) => r.json()).catch(() => { repetidos.push('a'); });
+  await p.assentar();
+  p.ouvintes.beforeunload();
+  cortar(new TypeError('Load failed'));
+  await p.assentar();
+  assert.deepEqual(repetidos, []);
+  p.mandar('./textos/pt.json');
+  p.ouvintes.beforeunload();
+  p.cair();
+  await p.assentar();
+  assert.deepEqual(p.repetidos, ['./textos/pt.json']);
 });
