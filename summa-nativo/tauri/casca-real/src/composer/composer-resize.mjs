@@ -45,7 +45,8 @@ export function applyComposerHeight(field, column, value) {
   if (!field) return 0;
   const facts = composerHeightFacts(field, column);
   const stored = Number(value);
-  if (!Number.isFinite(stored) || stored <= 0) {
+  /* Uma linha é o padrão, não uma escolha: fixada, cortaria o texto. */
+  if (!Number.isFinite(stored) || stored <= composerHeightForLines(COMPOSER_DEFAULT_LINES, facts.lineHeight) + 1) {
     field.style.removeProperty('height');
     return composerHeightForLines(COMPOSER_DEFAULT_LINES, facts.lineHeight);
   }
@@ -98,6 +99,8 @@ export function initComposerResize({field, grip, column, save}) {
   grip.addEventListener('dblclick', reset);
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
+      /* Só a altura escolhida se prende à coluna, e recolhido não há coluna. */
+      if (!field.style.height || document.body.classList.contains('chat-collapsed')) return;
       const facts = composerHeightFacts(field, column);
       const height = current();
       const limits = composerHeightLimits(facts);

@@ -27,6 +27,7 @@ body.free-blank.chat-full:not(.mini-mode) #chat:not(:has(#messages>.message)){
  :is(#messages,#tutor-state[data-state=none]){display:none}
  #composer{flex:none}
  #composer-box{padding:12px}
+ #composer-field.composer-field{height:auto!important}
  #prompt{min-height:112px;padding:10px 0;font-size:var(--fs-field);line-height:1.5}
  .free-start-actions{display:flex;flex-wrap:wrap;gap:4px;width:100%;max-width:calc(var(--reading-column) + 28px);margin:10px auto 0;padding-inline:27px}
  #composer-foot{padding-inline:23px 22px}

@@ -170,18 +170,23 @@ bindPointerDrag($('#divider'),e=>{chatDrag=Math.round(Math.max(310,Math.min(650,
 $('#divider').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){const w=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--chat'));document.documentElement.style.setProperty('--chat',Math.max(310,Math.min(650,w+(e.key==='ArrowLeft'?20:-20)))+'px');save();syncDividers();}};
 syncDividers();
 initDialogOutside();initSelectMenus();
-let replying=false,chatCollapsed=false,lastChatToggle=0;
-function setChatCollapsed(value){
- const moved=chatCollapsed!==!!value;chatCollapsed=!!value;if(chatCollapsed)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
- document.body.classList.toggle('chat-collapsed',chatCollapsed);
- if(moved)settleTutor(chatCollapsed);
+let replying=false,chatCollapsed=false,chatHidden=false,lastChatToggle=0;
+/* Na Livre sem nada aberto o tutor é a tela inteira: o recolhido espera, senão
+   sobra uma folha vazia, sem barra para arrastar a janela. */
+const onlyTutor=()=>document.body.classList.contains('free-blank');
+function setChatCollapsed(value){chatCollapsed=!!value;paintChatCollapsed();}
+function paintChatCollapsed(){
+ const hide=chatCollapsed&&!onlyTutor(),moved=chatHidden!==hide;chatHidden=hide;if(hide)setChatFull(false);/* #98: a tela inteira exige a coluna à vista */
+ document.body.classList.toggle('chat-collapsed',hide);
+ if(moved)settleTutor(hide);
  /* Recolher esconde o #chat: menu ou lista abertos ficariam órfãos (e o Esc os
     consumiria sem se ver). */
- if(chatCollapsed){closeTutorPops();closeConferirNote();closePhonePop();}
+ if(hide){closeTutorPops();closeConferirNote();closePhonePop();}
  syncTutorMenus();
  if(S.ggbActive)sendGgbRect();
 }
-function toggleChat(){const now=Date.now();if(now-lastChatToggle<150)return;lastChatToggle=now;setChatCollapsed(!chatCollapsed);}
+window.addEventListener('desk-free-blank',paintChatCollapsed);
+function toggleChat(){const now=Date.now();if(onlyTutor()||now-lastChatToggle<150)return;lastChatToggle=now;setChatCollapsed(!chatCollapsed);}
 /* #98: estado global da execução, sem persistir; a tecla mora no módulo. */
 initChatFull({expandTutor:()=>setChatCollapsed(false),keepPlace:keepReadingPlace});
 initMiniMode({expandTutor:()=>{closeLivrosTab();setChatCollapsed(false);},prepare:()=>{closeTutorPops();closeConferirNote();closePhonePop();},onError:toastFailure});
@@ -203,7 +208,7 @@ $('#chat-restore').onclick=()=>setChatCollapsed(false);
 $('#chat-restore').innerHTML=icon('panelRightClose');
 /* Recolhido, a caixa segue sobre a folha; quando a resposta termina, a conversa
    abre sozinha para a pessoa ler. */
-window.addEventListener('desk-busy',event=>{if(chatCollapsed&&!event.detail?.busy&&replying&&!readingInline())setChatCollapsed(false);replying=!!event.detail?.busy;});
+window.addEventListener('desk-busy',event=>{if(chatHidden&&!event.detail?.busy&&replying&&!readingInline())setChatCollapsed(false);replying=!!event.detail?.busy;});
 window.addEventListener('desk-ask-pdf',()=>openTutorPdf());
 function typingTarget(el){return el?.closest?.('input,textarea,select,[contenteditable]')||['INPUT','TEXTAREA','SELECT'].includes(el?.tagName);}
 // Os closers de document (bubble) mudam o DOM antes do handler de window.
@@ -639,7 +644,7 @@ function paletteAvailableActions(){
  command('export-chat',t('palette.exportSession'),'download',{search:t('palette.exportSession.search'),run:()=>exportSession()});
  command('session-library',t('palette.sessionLibrary'),'search',{search:t('palette.sessionLibrary.search'),run:()=>conversationLibrary.open().catch(error=>toast(error.message))});
  command('side-nav',t('palette.sideNav'),'sidebar',{kbd:paletteKey('side-nav','⌘.'),run:()=>toggleSideNav()});
- command('chat-toggle',t(chatCollapsed?'palette.tutor.show':'palette.tutor.hide'),'columns',{kbd:paletteKey('chat-toggle','⌘\\'),run:()=>toggleChat()});
+ command('chat-toggle',t(chatHidden?'palette.tutor.show':'palette.tutor.hide'),'columns',{kbd:paletteKey('chat-toggle','⌘\\'),run:()=>toggleChat()});
  command('chat-full',t(isChatFull()?'palette.chatFull.leave':'palette.chatFull'),'maximize2',{kbd:paletteKey('chat-full','⌘⇧E'),run:()=>toggleChatFull()});
  calculatorCommands(command);
  command('mini-mode',t(isMiniMode()?'palette.miniMode.leave':'palette.miniMode'),isMiniMode()?'maximize2':'pictureInPicture2',{kbd:paletteKey('mini-mode','⌘⇧M'),search:t('palette.miniMode.search'),run:()=>toggleMiniMode()});
