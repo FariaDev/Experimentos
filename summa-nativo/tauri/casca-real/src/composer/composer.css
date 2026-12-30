@@ -272,7 +272,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 /* Parar: neutro e invertido (estado, não ação principal — sem acento). */
 .composer-actions #stop{background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:600}
 .composer-actions #stop:hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
-.primary{background:var(--primary);border-color:var(--primary);box-shadow:none;color:var(--primary-fg)}
+.primary{background:var(--primary);border-color:var(--primary);box-shadow:none;color:var(--primary-fg);font-weight:600}
 .primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
 .primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1;box-shadow:none}
 /* Conferir com outros programas (tickets #35 e #38): a caixa de mensagem só tem
