@@ -130,7 +130,7 @@ function paint(){
   bar.querySelector('.review-pdf-notes')?.remove();
   /* As anotações nos PDFs eram item do menu Estudar; a porta agora é o Caderno. */
   const notes=document.createElement('button');
-  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.innerHTML=icon('textQuote');notes.append(t('study.notes'));
+  notes.type='button';notes.className='review-pdf-notes';notes.dataset.menu='OpenPdfNotes';notes.innerHTML=icon('textQuote');notes.append(Object.assign(document.createElement('span'),{textContent:t('study.notes')}));notes.setAttribute('aria-label',t('study.notes'));notes.dataset.tip=t('study.notes');
   bar.append(notes);
   bar.querySelector('.review-training')?.remove();
   /* À vista, o próprio treino tem a saída; de lado, o botão volta a ele. */
@@ -167,6 +167,10 @@ function paint(){
   course:S.appConfig?.courses?.find(entry=>entry.id===S.currentCourseId)?.name||S.currentCourseId});
  grading.paint(view.querySelector('.review-grades'),known);
  restoreFocus(key);
+ if(known&&rowWait){
+  const id=rowWait;rowWait='';
+  if(notebook.all())(view.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)||view.querySelector('.review-row'))?.focus({preventScroll:true});
+ }
 }
 
 /* O que o núcleo não desenha: os traços, a figura da matéria, a fórmula. */
@@ -200,6 +204,8 @@ async function refresh(){
   board.data={items:all,summary:data?.summary||null,errorPattern:String(data?.errorPattern?.text||'')};
   paint();
   if(trainingWaits){trainingWaits=false;if(trainingShown())focusTraining();}
+  if(cardWait)focusCard();
+  if(focusWaits){focusWaits=false;if(document.activeElement===document.body||$('#review-view')?.contains(document.activeElement))focusErrors();}
   if(errorsWait){errorsWait=false;if(notebook.shownView()==='errors')focusErrors();}
   window.dispatchEvent(new CustomEvent('desk-review-summary',{detail:{due:data?.summary?.due}}));
  }catch(error){
@@ -259,6 +265,28 @@ function openTraining(again=false){
 const trainingShown=()=>treino.showing()&&!['all','errors'].includes(notebook.shownView());
 /* A escolha e os erros só aparecem com a agenda lida: o foco espera por ela. */
 let trainingWaits=false,errorsWait=false;
+/** O cartão que a Busca achou, até a agenda chegar. @type {{question?: string, path?: string, page?: number}|null} */
+let cardWait=null;
+/* A lista muda duas vezes ao tirar ou devolver um cartão: já, e com a agenda relida. */
+let focusWaits=false;
+function focusSoon(){
+ focusWaits=!board.data;
+ focusErrors();
+}
+
+/** Mostra na revisão o cartão achado na Busca. @param {{question?: string, path?: string, page?: number}} card @example openReviewCard({question:'O que é um limite?'}); */
+export function openReviewCard(card){
+ cardWait=card;
+ if(board.data)focusCard();
+}
+
+function focusCard(){
+ const want=cardWait||{};cardWait=null;
+ const same=scheduleItems().filter(item=>String(item.question||'').startsWith(String(want.question||'\0')));
+ const item=same.find(one=>String(one.ref?.path||'')===String(want.path||'')&&(Number(one.ref?.page)||1)===(Number(want.page)||1))||same[0];
+ if(!item)return;
+ treino.setAside();selectReview(item.id);notebook.showReview();focusErrors();
+}
 
 function showErrors(){
  notebook.showErrors();
@@ -383,7 +411,7 @@ async function saveReview(payload){
     scopeKey:String(S.currentCourseId||''),
     scopeNow:()=>String(S.currentCourseId||''),
     onUndone:result=>{
-     if(Array.isArray(result?.items)){S.reviewItems=result.items;board.data=null;drawReview();}
+     if(Array.isArray(result?.items)){S.reviewItems=result.items;board.data=null;drawReview();if(S.reviewActive)focusSoon();}
     }
    }).catch(error=>console.error('Desfazer do caderno:',error?.message||error));
   }
@@ -400,8 +428,10 @@ async function saveReview(payload){
 async function removeItem(id){
  const item=entryItem(id);
  if(!item)return;
- if(!confirm(t('review.confirmRemove',{question:item.question.slice(0,60)})))return;
- if(await saveReview({mode:'remove',item:coreItemPlain(item)}))toast(message('review.removed'));
+ /* Sem pergunta antes: o aviso já oferece Desfazer. */
+ if(!await saveReview({mode:'remove',item:coreItemPlain(item)}))return;
+ /* O botão saiu com o cartão: o foco vai ao próximo, ou ao fim da lista. */
+ if(document.activeElement===document.body)focusSoon();
 }
 
 /* ---------- o diálogo ---------- */
@@ -455,6 +485,7 @@ export function openReviewDialog(options={}){
  dialog._proposalSilent=false;
  fillReviewDialog(options);
  /* O Esc não muda o `returnValue`: sem isto valeria o Guardar da vez anterior. */
+ const heading=dialog._mode==='edit'&&$('#review-dialog-title');if(heading)heading.textContent=t('review.editTitle');
  if(!dialog.open){dialog.returnValue='';dialog.showModal();}
 }
 
@@ -554,6 +585,7 @@ $('#review-dialog')?.addEventListener('close',event=>{
    dialog._key=payload.key||null;dialog._fromMessage=fromMessage;
    return;
   }
+  if(mode==='edit'&&cardFrom)backToAll();
   if(mode==='add')flashMark(fromMessage?.querySelector('.msg-review'),savedMark(),t('talk.saved'));
   toast(message(mode==='edit'?'review.updated':'review.saved'));
  });
@@ -561,9 +593,19 @@ $('#review-dialog')?.addEventListener('close',event=>{
 
 /* ---------- os cliques da lista ---------- */
 
+/** O cartão aberto a partir de "Todos": salvo, a pessoa volta à lista, na linha dele. */
+let cardFrom='';
+/** A linha que recebe o foco quando a agenda relida chegar. */
+let rowWait='';
+function backToAll(){
+ rowWait=cardFrom;cardFrom='';
+ notebook.showAll();
+}
+
 const reviewHandlers={
  EditReview:event=>{
   const item=entryItem(event.currentTarget.dataset.id);
+  if(item?.id!==cardFrom)cardFrom='';
   if(item)openReviewDialog({mode:'edit',item:coreItemPlain(item)});
  },
  SimilarReview:event=>usePrompt(event.currentTarget.dataset.id,'similar'),
@@ -580,7 +622,7 @@ const reviewHandlers={
   await treino.reviewTomorrow(id);
   $('#review-view')?.querySelector(`.review-row[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
  },
- SelectReview:event=>{treino.setAside();selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
+ SelectReview:event=>{cardFrom=notebook.all()?event.currentTarget.dataset.id:'';treino.setAside();selectReview(event.currentTarget.dataset.id);notebook.showReview();$('#review-view .review-question')?.focus({preventScroll:true});},
  RevealReview:event=>revealReview(event.currentTarget.dataset.id),
  ShowAllReviews:()=>notebook.showAll(),
  OpenReviewRef:event=>{

@@ -5,6 +5,8 @@
 pub const COMANDOS: &[&str] = &[
     "config_inicial",
     "ler_pdf",
+    "ler_pdf_inicio",
+    "ler_pdf_faixa",
     "emitir_evento",
     "registrar_log",
     "verificar_atualizacao",

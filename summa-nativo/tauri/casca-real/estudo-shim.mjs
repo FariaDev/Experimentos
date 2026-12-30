@@ -478,7 +478,11 @@ function criarMetodosEstudo(deps) {
     return retorno;
   }
 
-  function studyNotesUndo(token) { return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token)); }
+  /** O aviso da tela manda `{token}`, como no `reviewUndo`; o texto puro também vale. */
+  function studyNotesUndo(pedido) {
+    const token = typeof pedido === 'string' ? pedido : String(pedido?.token || '');
+    return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token));
+  }
   async function studyNotesUndoNaVez(token) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
@@ -616,7 +620,27 @@ function criarMetodosEstudo(deps) {
       errorKind: typeof one.errorKind === 'string' ? one.errorKind : kindCore.kindTag(one.errorKind),
     })));
     if (JSON.stringify(shaped) === JSON.stringify(atual)) return atual;
-    return escreverItensReview(courseId, shaped);
+    const escritos = await escreverItensReview(courseId, shaped);
+    if (mode === 'edit') await levarAgenda(courseId, target, source).catch((erro) => deps.registrarChamada?.('agendaEditada', String(erro)));
+    return escritos;
+  }
+
+  /** A identidade sai do enunciado: sem isto, corrigir uma palavra zerava os dias e o histórico do cartão. */
+  function levarAgenda(courseId, antes, depois) {
+    return naVezDaLoja('review-schedule.json', async () => {
+      const at = agora();
+      const de = itemDaListaAgenda(antes, at, diaLocalDe(at))?.id, para = itemDaListaAgenda(depois, at, diaLocalDe(at))?.id;
+      if (!de || !para || de === para) return;
+      const store = await lerAgendaStore();
+      const itens = store.courses[chaveCurso(courseId)]?.items || [];
+      const velho = itens.find((one) => one.id === de);
+      if (!velho || itens.some((one) => one.id === para && one.active)) return;
+      /* Uma versão antiga e inativa com o mesmo enunciado cede o lugar. */
+      const sobra = itens.findIndex((one) => one.id === para);
+      if (sobra >= 0) itens.splice(sobra, 1);
+      velho.id = para;
+      await gravarAgendaStore(store);
+    });
   }
 
   /* Remoção com Desfazer do Caderno (o token guarda o instantâneo da agenda). */
@@ -2069,6 +2093,14 @@ function criarMetodosEstudo(deps) {
     }
   }
 
+  /* A nota nova do Caderno: o mesmo funil da nota do cartão, que nunca sobrescreve. */
+  async function courseNotesCreate(request) {
+    const {courseId, title} = request || {};
+    validarCursoNotas(courseId);
+    const nota = await deps.gravarNotaCurso(title, `# ${String(title ?? '').trim()}\n\n`);
+    return {rel: nota.rel, title: nota.title};
+  }
+
   async function courseNotesReveal(request) {
     await invoke('casca_curso_revelar', escopoDoPedido(request));
     return undefined;
@@ -2156,6 +2188,7 @@ function criarMetodosEstudo(deps) {
     courseNotesList,
     courseNotesRead,
     courseNotesWrite,
+    courseNotesCreate,
     courseNotesReveal,
     courseNotesObsidian,
     courseNotesOpenObsidian,
@@ -2173,7 +2206,7 @@ function criarMetodosEstudo(deps) {
         'studySearch', 'studySearchCatalog', 'studySearchResolve', 'studySearchOpen',
         'studyStatsSummary', 'studyStatsControl', 'studyStatsReset', 'studyStatsEvent',
         'examRound',
-        'courseNotesList', 'courseNotesRead', 'courseNotesWrite',
+        'courseNotesList', 'courseNotesRead', 'courseNotesWrite', 'courseNotesCreate',
         'courseNotesReveal', 'courseNotesObsidian', 'courseNotesOpenObsidian',
       ]) registrarReal(nome, 'B.7');
       void stubNomeado;

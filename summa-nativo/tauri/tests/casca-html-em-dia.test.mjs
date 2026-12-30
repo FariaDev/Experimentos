@@ -20,6 +20,12 @@ test('casca.html é o que o gerador produz das fontes atuais', () => {
     for (const item of ['casca-real', 'scripts', 'casca.html', 'package.json']) {
       fs.cpSync(path.join(RAIZ, item), path.join(copia, item), {recursive: true});
     }
+    // As ferramentas do tutor embutidas no shim leem os módulos que moram com o Rust.
+    const rust = path.join('src-tauri', 'src');
+    fs.mkdirSync(path.join(copia, rust), {recursive: true});
+    for (const nome of fs.readdirSync(path.join(RAIZ, rust)).filter((n) => n.endsWith('.mjs'))) {
+      fs.copyFileSync(path.join(RAIZ, rust, nome), path.join(copia, rust, nome));
+    }
     execFileSync(process.execPath, [path.join(copia, 'scripts/gerar-shim-casca.mjs')], {stdio: 'pipe'});
     assert.ok(ler(path.join(copia, 'casca.html')) === ler(path.join(RAIZ, 'casca.html')),
       'casca.html desatualizado; rode `node scripts/gerar-shim-casca.mjs`');

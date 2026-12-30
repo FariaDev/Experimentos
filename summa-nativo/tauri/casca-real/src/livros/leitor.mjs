@@ -5,6 +5,8 @@ import {icon} from '../../icons.mjs';
 import core from '../generated/livros.core.js';
 import {t,formatNumber,LANGUAGE_EVENT} from '../ui-text.mjs';
 import {loadPdfjs,pdfjsDataUrls,sharedPdfWorker} from '../pdf/pdfjs-loader.mjs';
+import {useHardwareCanvas} from '../pdf/page-canvas.mjs';
+import {ownUint8Array} from '../pdf/pdf-range.mjs';
 import {blocosPorPagina,pontoExibido,trilha,paginaDoQuiz} from './leitura-dados.mjs';
 import {montarPagina} from './leitura-pagina.mjs';
 import {montarTexto} from './leitura-texto.mjs';
@@ -156,7 +158,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
  async function iniciar(){
   const [{pdf:bytes,indice:aberto,leitura},pdfjs]=await Promise.all([window.desk.livrosAbrir(id),loadPdfjs()]);
   if(signal.aborted)return;
-  const carregamento=/** @type {import('pdfjs-dist').PDFDocumentLoadingTask} */ (pdfjs.getDocument({data:new Uint8Array(bytes),...pdfjsDataUrls(document.baseURI),cMapPacked:true,isEvalSupported:false,worker:sharedPdfWorker(pdfjs),verbosity:0}));
+  const carregamento=/** @type {import('pdfjs-dist').PDFDocumentLoadingTask} */ (pdfjs.getDocument({data:ownUint8Array(bytes),...pdfjsDataUrls(document.baseURI),cMapPacked:true,isEvalSupported:false,enableHWA:useHardwareCanvas(),worker:sharedPdfWorker(pdfjs),verbosity:0}));
   pdf=carregamento;
   const doc=await carregamento.promise;
   if(signal.aborted)return;
@@ -474,10 +476,15 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
     return linha;
    }));
   }
-  c.titulo.onclick=()=>{if(!c.sumario.hidden){pop(null);return;}pintarSumario();pop(c.sumario);};
-  c.mais.onclick=()=>pop(c.menu.hidden?c.menu:null);
-  c.menu.addEventListener('keydown',e=>{
-   const itens=/** @type {HTMLElement[]} */ ([...c.menu.querySelectorAll('button,input')].filter(el=>!(/** @type {HTMLButtonElement} */ (el)).disabled&&!(/** @type {HTMLElement} */ (el)).hidden));
+  /** O foco entra no que abriu, como nos menus do PDF. @param {HTMLElement} painel */
+  function abrirCom(painel){
+   pop(painel);
+   /** @type {HTMLElement|null} */ (painel.querySelector('[aria-current="location"]')||painel.querySelector('button:not([disabled],[hidden]),input:not([disabled],[hidden])'))?.focus();
+  }
+  c.titulo.onclick=()=>{if(!c.sumario.hidden){pop(null);return;}pintarSumario();abrirCom(c.sumario);};
+  c.mais.onclick=()=>{if(c.menu.hidden)abrirCom(c.menu);else pop(null);};
+  for(const painel of [c.menu,c.sumario])painel.addEventListener('keydown',e=>{
+   const itens=/** @type {HTMLElement[]} */ ([...painel.querySelectorAll('button,input')].filter(el=>!(/** @type {HTMLButtonElement} */ (el)).disabled&&!(/** @type {HTMLElement} */ (el)).hidden));
    const i=itens.indexOf(/** @type {HTMLElement} */ (document.activeElement));
    const alvo=e.key==='ArrowDown'?i+1:e.key==='ArrowUp'?i-1:e.key==='Home'?0:e.key==='End'?-1:null;
    if(alvo===null)return;
@@ -494,7 +501,7 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
   const nomeDaPagina=n=>{const s=secoes.findLast(x=>x.pagina<=n);return s?nome(s):indice.titulo;};
   const marcas=montarMarcas({id,pop:c.marcasPop,gatilho:c.marcas,signal,pagina:()=>pagina,rotulo:nomeDaPagina,
    fechar:()=>pop(null),irPara:n=>{c.vista.focus();void navegar(n);},perguntar:trecho=>void perguntarTrecho(trecho)});
-  c.marcas.onclick=()=>{if(!c.marcasPop.hidden){pop(null);return;}marcas.lista();pop(c.marcasPop);};
+  c.marcas.onclick=()=>{if(!c.marcasPop.hidden){pop(null);return;}marcas.lista();abrirCom(c.marcasPop);};
   c.guardar.onclick=()=>{
    if(c.guardar.getAttribute('aria-disabled')==='true'||inspetor)return;
    const campo=marcas.novoTrecho({pagina,passo,texto:textoDoPasso(pagina,passo)});
@@ -637,6 +644,14 @@ export function abrirLeitor(painel,id,{pagina:referencia=0,cheia:comecaCheia=fal
   if(e.target.closest('input,textarea,select,[contenteditable]'))return;
   const letra=e.repeat?'':e.key.toLowerCase();
   if(letra==='f'||(letra==='t'&&cheia)){e.preventDefault();if(letra==='f')void alternarCheia(!cheia);else alternarTutor();return;}
+  /* As setas laterais viram a página, como no PDF. No tutor da tela cheia, não. */
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   if(e.shiftKey||tutor.el.contains(e.target)||e.target.closest('[role="menu"],[role="separator"]'))return;
+   e.preventDefault();
+   const botao=e.key==='ArrowLeft'?c.anterior:c.seguinte;
+   if(!botao.disabled)botao.click();
+   return;
+  }
   const dir=e.key==='+'||e.key==='='?1:e.key==='-'?-1:e.key==='0'?0:null;
   if(dir===null)return;
   e.preventDefault();

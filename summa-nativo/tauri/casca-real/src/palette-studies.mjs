@@ -21,6 +21,7 @@ const STUDY_SOURCES = Object.keys(SECTION_OF).filter((source) => source !== 'pdf
 /** @typedef {{id: string, source: string, title?: string, fileName?: string, courseId?: string, courseName?: string, topic?: string,
  *   favorite?: boolean, role?: string, page?: number, when?: number, snippet?: string, openable?: boolean}} Hit */
 /** @typedef {{search: (payload: {query: string, scope: {sources: string[], courses?: string[]}}) => Promise<{hits?: Hit[], truncated?: boolean}>,
+ *   cancel?: () => void,
  *   open: (hit: Hit, options?: {annotate?: boolean}) => Promise<any>, courses: () => Course[], currentCourseId: () => string,
  *   blocked: () => string, waitMs?: number}} StudiesHost */
 /** @typedef {ReturnType<typeof createPaletteStudies>} PaletteStudies */
@@ -38,6 +39,14 @@ export const pdfLabel = (name) => String(name || '').replace(/\.pdf$/i, '');
 /** A conversa de um achado (`cv:<conversa>:<mensagem>`; `:t` é o título), ou '' se não é de conversa.
  * @param {Hit} hit @returns {string} */
 const sessionOf = (hit) => (SECTION_OF[hit.source] === 'sessions' ? hit.id.slice(0, hit.id.lastIndexOf(':')) : '');
+
+/** O trecho sem as marcas do Markdown e com a fórmula legível, como na conversa.
+ * @param {string} said @returns {string} @example plainSnippet('a **soma** de $x^2$') // 'a soma de x²' */
+export function plainSnippet(said) {
+  return readableMath(said)
+    .replace(/\*\*|__|`+/g, '')
+    .replace(/(^|\n|…)[ \t]*(?:#{1,6}|[-*>])[ \t]+/g, '$1');
+}
 
 /** Um achado como linha da busca: o nome, o trecho e, à direita, de onde veio.
  * @param {Hit} hit @param {string} currentCourseId
@@ -61,7 +70,11 @@ export function hitRow(hit, currentCourseId) {
   ];
   const label = pdfLabel(material ? hit.snippet : hit.source === 'pdf' || hit.source === 'nota' ? hit.fileName || hit.title : readableMath(hit.title || '') || hit.fileName) || fallback;
   /* Achado pelo título: o trecho seria o próprio título de novo. */
-  const sub = material || foldSearch(hit.snippet) === foldSearch(label) ? '' : String(hit.snippet || '');
+  /* O texto da anotação começa pelo nome do PDF, que já é o título da linha. */
+  const lead = hit.source === 'nota' && hit.fileName ? hit.fileName : '';
+  const said = String(hit.snippet || '');
+  const snippet = plainSnippet(lead && said.startsWith(lead) ? said.slice(lead.length).trim() : said);
+  const sub = material || foldSearch(snippet) === foldSearch(label) ? '' : snippet;
   return {
     label,
     sub,
@@ -113,10 +126,12 @@ export function createPaletteStudies(host) {
   function schedule(wait = host.waitMs ?? WAIT_MS) {
     clearTimeout(timer);
     turn++;
+    const wasBusy = busy;
     error = '';
     truncated = false;
     busy = query.length >= MIN_QUERY;
     if (!busy) {
+      if (wasBusy) host.cancel?.();
       hits = [];
       return;
     }
@@ -126,6 +141,7 @@ export function createPaletteStudies(host) {
   function reset() {
     clearTimeout(timer);
     turn++;
+    if (busy) host.cancel?.();
     query = '';
     hits = [];
     found = '';
@@ -204,7 +220,7 @@ export function createPaletteStudies(host) {
         const here = !group[0].courseId || group[0].courseId === host.currentCourseId();
         return [...named, ...group.filter((hit) => !named.includes(hit))].map((hit, index) => {
           const one = row(hit);
-          if (index > 0) return {...one, label: '', sub: String(hit.snippet || ''), when: hit.role ? t(`search.role.${hit.role}`) : '', session: key, follows: true};
+          if (index > 0) return {...one, label: '', sub: plainSnippet(String(hit.snippet || '')), when: hit.role ? t(`search.role.${hit.role}`) : '', session: key, follows: true};
           return {...one, sub: named.length ? '' : one.sub, session: key, named: named.length > 0 && here};
         });
       });

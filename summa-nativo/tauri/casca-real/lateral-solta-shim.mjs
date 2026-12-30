@@ -137,21 +137,34 @@ const podeSerDaLateral = (pedido) => pedido?.kind === 'card' && pedido.cardKind 
  * dizer se é dela, para nunca ser criado duas vezes nem se perder.
  * @param {{executar: (pedido: any) => unknown, lateralSolta: () => boolean, daPrincipal: (pedido: any) => boolean, prazoMs?: number}} deps
  */
-export function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs = 1500}) {
+const MAX_VISTOS_FERRAMENTAS = 128;
+
+export function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, prazoMs = 1500, maxVistos = MAX_VISTOS_FERRAMENTAS}) {
   /** @type {Map<string, any>} pedido em espera, ou `null` depois de decidido */
   const vistos = new Map();
+  const podarVistos = () => {
+    if (vistos.size <= maxVistos) return;
+    for (const [chave, valor] of vistos) {
+      if (valor === null) {
+        vistos.delete(chave);
+        if (vistos.size <= maxVistos) break;
+      }
+    }
+  };
   const decidirAqui = (/** @type {string} */ id) => {
     const pedido = vistos.get(id);
     if (!pedido) return;
     vistos.set(id, null);
+    podarVistos();
     void executar(pedido);
   };
   return {
     receber: (/** @type {any} */ pedido) => {
       if (!podeSerDaLateral(pedido) || !lateralSolta()) { void executar(pedido); return; }
       if (vistos.has(pedido.id)) return;
-      if (daPrincipal(pedido)) { vistos.set(pedido.id, null); void executar(pedido); return; }
+      if (daPrincipal(pedido)) { vistos.set(pedido.id, null); podarVistos(); void executar(pedido); return; }
       vistos.set(pedido.id, pedido);
+      podarVistos();
       setTimeout(() => decidirAqui(pedido.id), prazoMs);
     },
     /** A resposta da lateral. @param {{id: string, assumir: boolean}} dados @returns {boolean} se a lateral executa */
@@ -159,8 +172,10 @@ export function criarArbitroDeFerramentas({executar, lateralSolta, daPrincipal, 
       if (!assumir) { decidirAqui(id); return false; }
       if (vistos.has(id) && vistos.get(id) === null) return false;
       vistos.set(id, null);
+      podarVistos();
       return true;
     },
+    tamanhoVistos: () => vistos.size,
   };
 }
 

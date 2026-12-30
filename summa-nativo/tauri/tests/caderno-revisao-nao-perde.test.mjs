@@ -172,12 +172,9 @@ test('se não deu para gravar, o diálogo volta com o texto e tentar de novo fun
   assert.deepEqual([salvos().length, salvos()[0].key.question, host.itens.map((i) => i.question)], [1, 'Derive x²', ['Derive x³']]);
 });
 
-test('remover só apaga o cartão depois de confirmado', async () => {
+test('remover tira o cartão sem perguntar: o aviso traz o Desfazer', async () => {
   await abrir([cartao('Fica?')]);
   resposta.confirmar = false;
-  await clicar('.review-remove');
-  assert.deepEqual([salvos(), mostrada()], [[], 'Fica?']);
-  resposta.confirmar = true;
   await clicar('.review-remove');
   assert.deepEqual(host.itens, []);
   assert.equal(mostrada(), undefined);

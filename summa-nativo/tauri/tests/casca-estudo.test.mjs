@@ -667,7 +667,8 @@ test('tinta: anotar, persistir isolado e reabrir com a anotação; desfazer volt
     mode: 'remove', key: {id: salvo.items[0].id},
   });
   assert.ok(removido.undoToken);
-  const desfeito = await reaberto.metodos.studyNotesUndo(removido.undoToken);
+  /* O aviso da tela manda `{token}`. */
+  const desfeito = await reaberto.metodos.studyNotesUndo({token: removido.undoToken});
   assert.equal(desfeito.ok, true);
   assert.ok(desfeito.items.some((n) => n.quote === 'f contínua em [a, b]'));
 });
@@ -739,6 +740,17 @@ test('revisão: item salvo entra na fila, graduar agenda a próxima data', async
   assert.equal(typeof graduado.explain, 'string');
   assert.ok(graduado.item.reps >= 1);
   assert.ok(graduado.nextDue > primeiro.due);
+});
+
+test('revisão: corrigir o enunciado leva a data e o histórico do cartão', async () => {
+  const estudo = criarMetodosEstudo(depsEstudo(criarMundo()));
+  const item = {question: 'Derive x^2', attempt: '2x', difficulty: '', ref: {name: 'livro.pdf', page: 3, path: '/iso/livro.pdf'}};
+  await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'add', item});
+  const [antes] = (await estudo.metodos.studyReviewToday()).items;
+  const {nextDue} = await estudo.metodos.studyReviewGrade({id: antes.id, result: 'bom'});
+  await estudo.metodos.reviewSave({courseId: 'curso-b1', mode: 'edit', key: item, item: {...item, question: 'Derive x^2 e simplifique'}});
+  const ativos = (await estudo.metodos.studyReviewToday()).all.filter((/** @type {any} */ one) => one.active);
+  assert.deepEqual(ativos.map((/** @type {any} */ one) => [one.question, one.due, one.history.length]), [['Derive x^2 e simplifique', nextDue, 1]]);
 });
 
 test('revisão: salvar item novo e remover com desfazer', async () => {
@@ -1083,6 +1095,18 @@ test('busca não indexa o texto do livro semeado (md: ausente como na 1.5.3)', a
 });
 
 /* ---- Notas do curso ---- */
+
+test('nota nova do Caderno: nasce pelo funil da nota do cartão, com o título, e só na matéria aberta', async () => {
+  const mundo = criarMundo();
+  /** @type {any[]} */ const pedidos = [];
+  const estudo = criarMetodosEstudo({...depsEstudo(mundo), gravarNotaCurso: async (/** @type {string} */ titulo, /** @type {string} */ conteudo) => {
+    pedidos.push([titulo, conteudo]);
+    return {rel: 'Notas/Regra da cadeia-2.md', title: 'Regra da cadeia-2', path: '/x'};
+  }});
+  assert.deepEqual(await estudo.metodos.courseNotesCreate({courseId: CURSO.id, title: 'Regra da cadeia'}), {rel: 'Notas/Regra da cadeia-2.md', title: 'Regra da cadeia-2'});
+  assert.deepEqual(pedidos, [['Regra da cadeia', '# Regra da cadeia\n\n']]);
+  await assert.rejects(estudo.metodos.courseNotesCreate({courseId: 'outra', title: 'X'}), /note\.error\.badPath/);
+});
 
 test('notas do curso: virgem lista vazio; criada à mão, ler, gravar com revisão e conflito nomeado', async () => {
   /* Achado 3/P1 do editor: sem a costura de prova, o Caderno virgem é

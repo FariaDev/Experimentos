@@ -122,12 +122,12 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .tutor-state[data-state=error] .ts-lead{font-weight:600}
 .ts-fine{margin:0;font-size:var(--fs-md);line-height:1.45;color:var(--muted);overflow-wrap:anywhere;white-space:normal}
 .ts-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.ts-actions button{height:30px;padding:0 var(--space-5);font-size:var(--fs-md);box-shadow:none}
+.ts-actions button{height:30px;padding:0 var(--space-5);font-size:var(--fs-md)}
 .ts-actions .ts-primary,.ts-actions .ts-secondary{font-weight:600}
-.ts-actions .ts-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-fg)}
+.ts-actions .ts-primary{background:var(--primary);box-shadow:none;border-color:var(--primary);color:var(--primary-fg)}
 .ts-actions .ts-primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
-.ts-actions .ts-secondary{background:var(--surface);border-color:var(--border);color:var(--fg)} /* #619: secundário comum (Cancelar dos diálogos), sem a borda forte */
-.ts-actions .ts-ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.ts-actions .ts-secondary{background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)} /* #619: secundário comum (Cancelar dos diálogos), sem a borda forte */
+.ts-actions .ts-ghost{background:transparent;box-shadow:none;border-color:transparent;color:var(--muted)}
 .ts-actions .ts-ghost:hover{background:var(--hover);color:var(--fg)}
 .ts-dots{display:inline-flex;gap:3px;margin-inline-end:var(--space-3);vertical-align:middle}
 .ts-dots span{width:5px;height:5px;border-radius:var(--r-round);background:var(--muted);animation:ts-dot var(--t-loop) infinite var(--ease-move)}
@@ -471,20 +471,10 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
    trocado, então seleção, citação e leitor de tela seguem lendo a conversa. */
 .chat-find{
  position:sticky;top:var(--bar);z-index:5;display:flex;flex:none;align-items:center;
- min-height:var(--bar);padding:0 var(--pad) 0 var(--space-3);gap:var(--space-2);
- border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--side);
+ min-height:var(--bar);padding:4px var(--space-2);
+ border-bottom:1px solid var(--border);background:var(--side);
 }
 .chat-find[hidden]{display:none}
-.chat-find:focus-within{border-color:var(--border-strong)}
-.chat-find input{min-width:0;flex:1;background:transparent;border:0;font-size:var(--fs-sm);color:var(--fg);outline:none}.chat-find input:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-.chat-find input::placeholder{color:var(--faint)}
-.chat-find button{
- width:var(--ctl);height:var(--ctl);padding:0;font-size:var(--fs-sm);
- background:transparent;border:0;box-shadow:none;color:var(--muted);
-}
-.chat-find button:hover{background:var(--hover);color:var(--fg)}
-.chat-find-count{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.chat-find-count.none{color:var(--faint)}
 .chat-find .visually-hidden,.tutor-state .visually-hidden{ /* #627: o ligando do tutor-state só alimenta a região role=status */
  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap;border:0;

@@ -81,8 +81,8 @@ body.chat-full #chat>.tutor-state:is([data-state=off],[data-state=error],[data-s
 #chat .ts-lead{font-size:var(--fs-xl);font-weight:600;color:var(--fg)}
 #chat .ts-fine{font-size:var(--fs-lg);color:var(--muted)}
 #chat .ts-actions button{height:36px;padding:0 var(--space-5);border-radius:var(--r-sm);font-size:var(--fs-lg)}
-#chat .tutor-state[data-state=off] .ts-primary{background:var(--selected);border-color:transparent;color:var(--fg)}
-#chat .tutor-state[data-state=off] .ts-primary:hover{background:var(--active)}
+#chat .tutor-state[data-state=off] .ts-primary{background:var(--btn);box-shadow:var(--btn-line);border-color:transparent;color:var(--fg)}
+#chat .tutor-state[data-state=off] .ts-primary:hover{background:var(--btn-hover)}
 
 /* ---------- caixa de mensagem ---------- */
 #composer{padding:0 14px;background:var(--side)}
@@ -106,8 +106,8 @@ body.chat-full #chat>.tutor-state:is([data-state=off],[data-state=error],[data-s
 }
 :root:is(:not([data-subject]),[data-accent=graphite]) #composer-box .composer-actions #check{--check-icon:var(--muted)}
 #composer-box .composer-actions #check .icon{color:var(--check-icon);transition:color var(--t-fast) var(--ease-out)}
-#composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true]):not(:disabled){background:var(--subject);color:var(--subject-fg)}
-#composer-box .composer-actions #check:active:not(:disabled){background:var(--subject-hover)}
+#composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true]):not(:disabled){background:var(--primary);box-shadow:none;color:var(--primary-fg)}
+#composer-box .composer-actions #check:active:not(:disabled){background:var(--primary-hover)}
 #composer-box .composer-actions #check:is(:hover,:focus-visible,:active,[aria-busy=true],:disabled) .icon{color:inherit}
 @media (prefers-reduced-motion:reduce){#composer-box .composer-actions #check,#composer-box .composer-actions #check .icon{transition:none}}
 :root[data-motion=reduce] #composer-box .composer-actions #check,:root[data-motion=reduce] #composer-box .composer-actions #check .icon{transition:none}
@@ -166,13 +166,13 @@ body:not(.no-goes-line) #chat-more-pop .goes-fallback{display:none}
 #context-dock #context-dock-list>*{grid-column:1/-1}
 #context-dock #study-context:not([hidden]){display:contents}
 #context-dock .field-label{grid-column:1;order:1;margin:0;padding-inline:10px;font-size:var(--fs-lg);font-weight:400;color:var(--fg)}
-#context-dock :is(#exercise-title,#pick-xopp){grid-column:2;order:1;justify-self:end;width:calc(100% - 10px);height:36px;min-height:0;margin-inline-end:10px;padding:0 var(--space-4);background:var(--selected)}
+#context-dock :is(#exercise-title,#pick-xopp){grid-column:2;order:1;justify-self:end;width:calc(100% - 10px);height:36px;min-height:0;margin-inline-end:10px;padding:0 var(--space-4);background:var(--selected);box-shadow:none}
 #context-dock #context-contract-group{grid-column:1;order:2;margin:0;padding:10px;font-size:var(--fs-lg);color:var(--fg)}
 #context-dock #context-contract-items{grid-column:2;order:2;text-align:end}
 #context-dock #context-contract-items:has(.contract-row){grid-column:1/-1;margin-top:-6px;text-align:start}
 #context-dock .context-usage{order:3}
 #context-dock .context-usage{display:block;margin:var(--space-3) 0 0;padding:10px;border:0;border-top:1px solid var(--border);background:transparent}
-#context-dock #context-summarize{height:34px;margin-top:12px;border-color:transparent;background:var(--selected);color:var(--fg)}
+#context-dock #context-summarize{height:34px;margin-top:12px;border-color:transparent;background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
 
 /* ---------- calculadora: por cima da caixa ---------- */
 #composer>#calculator{

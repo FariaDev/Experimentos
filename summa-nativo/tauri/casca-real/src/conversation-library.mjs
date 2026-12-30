@@ -12,7 +12,8 @@ const node=(tag,text='',className='')=>{const el=document.createElement(tag);el.
 const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* O título sem nome vem do main como mensagem marcada e o da sessão Livre sem título
    é gravado em português (#41): os dois se mostram no idioma da interface. */
-const localizedRow=row=>({...row,title:displayFreeTitle(withoutContext(translated(String(row.title||'')))),courseName:translated(String(row.courseName||''))});
+const localizedRow=row=>({...row,title:UNTITLED.has(String(row.title||''))&&row.at?t('session.dated',{when:libraryDate(row.at)}):displayFreeTitle(withoutContext(translated(String(row.title||'')))),courseName:translated(String(row.courseName||''))});
+const UNTITLED=new Set(['Sessão sem título','Untitled session']);
 /* A data da fileira: sem o ano no ano corrente, com o ano fora dele
    (auditoria de UI/UX, rodada 1, B3). Sem data, o texto de "sem data". */
 function libraryDate(at){
@@ -59,13 +60,11 @@ export function initConversationLibrary({resume}){
   const row=node('div','','chat-library-filter-row');row.append(courses,topics,favoriteLabel);
   filters.append(query,row);
   const list=node('div','','chat-library-list');list.id='chat-library-list';
-  const editor=node('div','','study-card');editor.id='chat-library-editor';editor.hidden=true;
   const close=node('button','','icon-btn dialog-close');close.innerHTML=icon('close');close.type='button';close.title=t('common.close');close.setAttribute('aria-label',t('common.close'));close.onclick=()=>dialog.close();
   const head=node('div','','study-head');head.append(title,status,close);
-  dialog.append(head,filters,list,editor);document.body.append(dialog);
+  dialog.append(head,filters,list);document.body.append(dialog);
   for(const input of [query,courses,topics,favorites])input.addEventListener(input===query?'input':'change',draw);
   dialog.addEventListener('close',()=>{
-   editor.hidden=true;
    /* O menu que abriu Sessões já fechou: sem isto o foco cairia no nada. */
    setTimeout(()=>{if(document.activeElement===document.body)document.querySelector('#session-title')?.focus({preventScroll:true});});
   });
@@ -95,17 +94,20 @@ export function initConversationLibrary({resume}){
   const button=dialog.querySelector(`.chat-library-row[data-id="${CSS.escape(id)}"] .chat-library-row-actions button`);
   (button||dialog.querySelector('#chat-library-query')).focus();
  }
+ /* Renomear troca a própria linha pelos campos: Enter salva, Esc cancela sem fechar Sessões. */
  function edit(row){
-  const editor=dialog.querySelector('#chat-library-editor');editor.replaceChildren();editor.hidden=false;
-  editor.append(node('h3',t('chatlib.label')));
+  draw();
+  const article=dialog.querySelector(`.chat-library-row[data-id="${CSS.escape(row.id)}"]`);if(!article)return;
+  const editor=node('form','','chat-library-editor');editor.id='chat-library-editor';
   const title=node('input');title.value=row.title;title.maxLength=160;title.id='chat-library-edit-title';
   const topic=node('input');topic.value=row.topic;topic.maxLength=80;topic.id='chat-library-edit-topic';topic.placeholder=t('chatlib.ui.topicExample');
   const titleLabel=node('label',t('chatlib.ui.titleLabel'));titleLabel.htmlFor=title.id;
   const topicLabel=node('label',t('chatlib.ui.topicLabel'));topicLabel.htmlFor=topic.id;
-  const actions=node('div','','study-row');const save=node('button',t('common.save'));save.type='button';save.className='primary';
-  const cancel=node('button',t('common.cancel'));cancel.type='button';cancel.onclick=()=>{editor.hidden=true;};
-  save.onclick=async()=>{save.disabled=true;try{await window.desk.libraryChatUpdate({id:row.id,patch:{title:title.value,topic:topic.value}});void refreshGivenNames();editor.hidden=true;await refresh();toast(t('chatlib.ui.saved'));}catch(error){toast(error.message);}finally{save.disabled=false;}};
-  actions.append(cancel,save);editor.append(titleLabel,title,topicLabel,topic,actions);title.focus();editor.scrollIntoView({block:'nearest'});
+  const actions=node('div','','study-row');const save=node('button',t('common.save'));save.type='submit';save.className='primary';
+  const cancel=node('button',t('common.cancel'));cancel.type='button';const leave=()=>{draw();dialog.querySelector(`.chat-library-row[data-id="${CSS.escape(row.id)}"] .chat-library-row-actions button:last-child`)?.focus();};cancel.onclick=leave;
+  editor.addEventListener('keydown',event=>{if(event.key!=='Escape'||event.isComposing)return;event.preventDefault();event.stopPropagation();leave();});
+  editor.onsubmit=async event=>{event.preventDefault();if(save.disabled)return;save.disabled=true;try{await window.desk.libraryChatUpdate({id:row.id,patch:{...(title.value===row.title?{}:{title:title.value}),topic:topic.value}});void refreshGivenNames();await refresh();leave();toast(t('chatlib.ui.saved'));}catch(error){toast(error.message);}finally{save.disabled=false;}};
+  actions.append(save,cancel);editor.append(titleLabel,title,topicLabel,topic,actions);article.replaceChildren(editor);article.classList.add('is-editing');title.focus();title.select();article.scrollIntoView({block:'nearest'});
  }
  async function refresh(){
   const generation=++request;const values=await window.desk.libraryChats();if(generation!==request)return;

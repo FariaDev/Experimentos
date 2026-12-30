@@ -20,7 +20,8 @@ const TALL = FLOOR - CEILING + 5;
 
 /**
  * Onde o desenho fica numa janela de `width` por `height`, com o texto acabando em `text`.
- * Sem largura ao lado do texto, ele encolhe para o canto de baixo, e `low` é a altura a deixar livre.
+ * Sem largura ao lado do texto, ele encolhe para o canto de baixo; se nem assim couber ao lado,
+ * `low` é a altura a deixar livre.
  * @param {number} width @param {number} height @param {number} text
  * @returns {Layout}
  * @example sceneLayout(1440, 900, 600).low // 0
@@ -28,8 +29,9 @@ const TALL = FLOOR - CEILING + 5;
 export function sceneLayout(width, height, text) {
   const side = (width - text) / (REACH + RIGHT);
   if (side < 3.2) {
-    const unit = (height * (height < 560 ? 0.16 : 0.24)) / TALL;
-    return {unit, x: width - RIGHT * unit, floor: FLOOR, low: TALL * unit};
+    const corner = (height * (height < 560 ? 0.16 : 0.24)) / TALL;
+    const beside = side >= corner * 0.6, unit = beside ? Math.min(side, corner) : corner;
+    return {unit, x: width - RIGHT * unit, floor: FLOOR, low: beside ? 0 : TALL * unit};
   }
   const unit = Math.min(side, (height * 0.84) / TALL);
   return {unit, x: Math.max(text + REACH * unit, width * 0.6), floor: FLOOR, low: 0};

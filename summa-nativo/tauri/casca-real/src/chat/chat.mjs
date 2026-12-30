@@ -440,7 +440,7 @@ window.addEventListener('desk-conversation-changed',()=>{
    conexão ou fila — o `agent_settled` (isError) já encerra o turno. */
 function freeLimitDiaryStep(reason){
  if(!turnState.turnLog)return null;
- const error=worklog.addError(turnState.turnLog,uiT('tutor.error.diary',{reason:uiText(String(reason))}));
+ const error=worklog.addError(turnState.turnLog,uiText(String(reason)));
  if(!error)return null;
  const seg=openSegment();
  timeline.addStep(seg,error.id);
@@ -464,7 +464,7 @@ export async function paintFreeLimitTurn(reason){
  /* Turno ainda vivo: o detalhe acompanha a variante da conta (entrar × outro
     modelo). Já recolhido, fica a frase do evento, que é a que o 429 trouxe. */
  if(diary&&!diary.seg.closed){
-  diary.error.error=uiT('tutor.error.diary',{reason:uiText(String(text))});
+  diary.error.error=uiText(String(text));
   renderSegment(diary.seg,{live:true,isFreeLimit:true});
  }
  /* O aviso fica até o próximo turno e já diz tudo: toast e faixa repetiriam a

@@ -344,8 +344,10 @@ async function abrirDocumentoPdf(pdfjs, file, lerBytes, urls, worker) {
   } catch (error) {
     throw Error(`Não abri ${JSON.stringify(file)}: ${error instanceof Error ? error.message : String(error)}. Esperado: o arquivo ainda estar no disco.`);
   }
+  const data = bytes instanceof Uint8Array && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes : new Uint8Array(bytes);
   const loading = pdfjs.getDocument({
-    data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false, verbosity: 0,
+    data, isEvalSupported: false, useSystemFonts: false, verbosity: 0,
     fontExtraProperties: true, ...urls, ...(worker ? {worker} : {}),
   });
   try {

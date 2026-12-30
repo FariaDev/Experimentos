@@ -41,7 +41,7 @@
 .livros-item-corpo .livros-local{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .livros-destaque-pe{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) 18px;color:var(--muted)}
 .livros-destaque-pe .plan-pill{display:flex;align-items:center}
-.livros-destaque:hover .plan-pill{background:var(--subject-hover)}
+.livros-destaque:hover .plan-pill{background:var(--primary-hover)}
 
 .livros-barra{display:block;width:100%;height:4px;margin:8px 0 0;appearance:none;border:0;border-radius:var(--r-round);overflow:hidden;color:var(--subject);background:var(--border)}
 .livros-destaque .livros-barra{margin:14px 0 18px}
@@ -63,7 +63,7 @@
 .livros-arxiv:hover button{background:var(--active)}
 .livros-arxiv:focus-within{border-color:var(--ring)}
 .livros-arxiv input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--fg);font-size:inherit}
-.livros-arxiv button{flex:none;height:30px;padding:0 14px;border:0;border-radius:var(--r-round);background:var(--selected);box-shadow:none;color:var(--fg)}
+.livros-arxiv button{flex:none;height:30px;padding:0 14px;border:0;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
 .livros-arxiv button[hidden]{display:none}
 
 .livros-erro{margin:var(--space-2) 0 0;color:var(--danger-text)}

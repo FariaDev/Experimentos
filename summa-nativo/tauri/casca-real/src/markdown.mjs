@@ -58,9 +58,20 @@ const MATH_MARKER_SELECTOR=`.${MATH_PENDING_CLASS}[data-math-tex]`;
 /* Configuração única do desenho sanitizado do chat e da hidratação do KaTeX:
    a mesma guarda de SVG e as mesmas tags proibidas. */
 const MARKUP_SANITIZE={FORBID_TAGS:['style','iframe','form','input','button'],FORBID_ATTR:['srcset']};
+/** @type {ReturnType<typeof svgSafeConfig>|null} */
+let cachedSanitizeConfig=null;
+function sanitizeConfig(){return cachedSanitizeConfig||(cachedSanitizeConfig=svgSafeConfig(DOMPurify,MARKUP_SANITIZE));}
+const DEFAULT_SEARCH_BREAK='MESASEARCHBREAKEND';
+const DEFAULT_MARKED_BREAK=`<br><!--${DEFAULT_SEARCH_BREAK}-->`;
+const DEFAULT_RENDERER=new marked.Renderer();
+DEFAULT_RENDERER.br=({raw})=>raw.startsWith('\\')?'<br>':DEFAULT_MARKED_BREAK;
+const DEFAULT_MARKED_OPTIONS={breaks:true,renderer:DEFAULT_RENDERER};
 function renderKatex(tex,display){
  const source=display?`$$${tex}$$`:`$${tex}$`;
- try{return katex.renderToString(tex,{displayMode:display,throwOnError:false,trust:false}).replace('<span',()=>`<span data-tex="${attrValue(source)}"`);}catch{return null;}
+ try{
+  const raw=katex.renderToString(tex,{displayMode:display,throwOnError:false,trust:false}).replace('<span',()=>`<span data-tex="${attrValue(source)}"`);
+  return DOMPurify.sanitize(raw,sanitizeConfig());
+ }catch{return null;}
 }
 function pendingKatex(tex,display){
  /* Primeira fórmula da sessão: o desenho sai agora e o import começa aqui; o
@@ -72,9 +83,10 @@ function pendingKatex(tex,display){
  return display?`<span class="katex-display">${marker}</span>`:marker;
 }
 /* Uma repintura do stream reencontra todas as fórmulas já fechadas: o cache
-   guarda o HTML por TeX+modo e evita renderizar de novo o que não mudou. O
-   marcador provisório também é cacheado; o reset no import o descarta. */
-const mathCache=createMathCache((tex,display)=>katex?renderKatex(tex,display):pendingKatex(tex,display));
+   guarda o HTML já sanitizado por TeX+modo (LRU de 1536 entradas) e evita
+   renderizar e sanitizar de novo o que não mudou. O marcador provisório também
+   é cacheado; o reset no import o descarta. */
+const mathCache=createMathCache((tex,display)=>katex?renderKatex(tex,display):pendingKatex(tex,display),{limit:1536});
 /**
  * Garante o KaTeX carregado. Chamar antes de pintar um texto com fórmula evita
  * o marcador provisório; sem isso, o import chega e troca os marcadores no DOM.
@@ -123,11 +135,10 @@ export function hydrateMathIn(root){
   const source=marker.dataset.mathTex||'';
   const display=marker.parentElement?.classList.contains('katex-display')===true;
   const tex=display?source.slice(2,-2):source.slice(1,-1);
-  const rendered=renderKatex(tex,display);
-  if(!rendered)continue;
-  /* O desenho estático passa pelo DOMPurify; a hidratação usa a mesma faixa
-     para o HTML final ficar idêntico ao de antes do import. */
-  const html=DOMPurify.sanitize(rendered,svgSafeConfig(DOMPurify,MARKUP_SANITIZE));
+  /* `mathCache.render` devolve o HTML do KaTeX já passado pelo DOMPurify com a
+     mesma guarda, reaproveitando fórmulas repetidas na página. */
+  const html=mathCache.render(tex,display);
+  if(!html||html.includes(MATH_PENDING_CLASS))continue;
   const holder=document.createElement('template');
   holder.innerHTML=html;
   const replacement=holder.content.firstElementChild;
@@ -178,55 +189,115 @@ export function markupStats(){return {calls:markupCalls,math:mathCache.stats(),s
    que `message-links.mjs` leva ao passo da peça. Dentro de código fica como está. */
 const PIECE_LINK=/\]\(\s*mesa-peca:/g;
 function pieceLinksAsAnchors(text){
+ if(!text.includes('mesa-peca:'))return text;
  const spans=codeRanges(text);
  return text.replace(PIECE_LINK,(match,offset)=>spans.some(range=>offset<range.end&&offset+match.length>range.start)?match:'](#mesa-peca:');
+}
+/* Diz se, no HTML já serializado pelo DOMPurify, o token só aparece como texto.
+   Dentro de uma tag (`<a title="TOKEN">`) ou com SVG, MathML ou elemento de
+   texto cru por perto, a fórmula tem de passar pelo DOMPurify no lugar dela. */
+const SPECIAL_CONTEXT=/<(?:svg|math|textarea|title|select|noscript|template|xmp)[\s/>]/i;
+function mathOnlyInText(html,token){
+ if(SPECIAL_CONTEXT.test(html))return false;
+ let nextTok=html.indexOf(token);
+ if(nextTok===-1)return true;
+ let inTag=false,quote=0;
+ for(let i=0;i<html.length;i++){
+  if(i===nextTok){
+   if(inTag)return false;
+   nextTok=html.indexOf(token,i+token.length);
+   if(nextTok===-1)return true;
+   i+=token.length-1;
+   continue;
+  }
+  const c=html.charCodeAt(i);
+  if(!inTag){if(c===60)inTag=true;}
+  else if(quote){if(c===quote)quote=0;}
+  else if(c===34||c===39){quote=c;}
+  else if(c===62){inTag=false;}
+ }
+ return true;
 }
 export function resetMarkupStats(){markupCalls=0;markupStrips=0;mathCache.reset();}
 export function markup(text,allowAssets=true){
  markupCalls++;
- const math=[],assets=[];
+ const math=[],mathSafe=[],assets=[];
  const value=String(text??'');
- let withMath='',end=0;
- for(const match of mathMatches(value)){
-  const [source,a,b,c,d]=match;
-  const tex=a??b??c??d,display=a!==undefined||b!==undefined;
-  withMath+=value.slice(end,match.index)+`MATHPLACEHOLDER${math.length}END`;
-  math.push(mathCache.render(tex,display)??source);
-  end=match.index+source.length;
+ let mathToken='MATHPLACEHOLDER';
+ const hasMathDelimiters=value.includes('$')||value.includes('\\(')||value.includes('\\[');
+ let withMath=value;
+ if(hasMathDelimiters){
+  while(value.includes(mathToken))mathToken+='X';
+  let out='',end=0;
+  for(const match of mathMatches(value)){
+   const [source,a,b,c,d]=match;
+   const tex=a??b??c??d,display=a!==undefined||b!==undefined;
+   out+=value.slice(end,match.index)+`${mathToken}${math.length}END`;
+   const rendered=mathCache.render(tex,display);
+   /* Só fórmulas renderizadas pelo KaTeX já passaram pelo DOMPurify; fallback
+      cru (`null`) ou marcador provisório seguem passando pela sanitização geral. */
+   const safe=rendered!==null&&!rendered.includes(MATH_PENDING_CLASS);
+   math.push(rendered??source);
+   mathSafe.push(safe);
+   end=match.index+source.length;
+  }
+  if(math.length)withMath=out+value.slice(end);
  }
- withMath+=value.slice(end);
- const protectedText=withMath.replace(ASSET_MARKDOWN,(match,alt,bracketed,plain)=>{const source=(bracketed??plain??'').trim();if(!assetSource(source))return match;if(!allowAssets)return `\`${source}\``;assets.push({source,alt:(alt||'').trim()});return `ASSETPLACEHOLDER${assets.length-1}END`;});
+ const protectedText=withMath.includes('![')
+  ?withMath.replace(ASSET_MARKDOWN,(match,alt,bracketed,plain)=>{const source=(bracketed??plain??'').trim();if(!assetSource(source))return match;if(!allowAssets)return `\`${source}\``;assets.push({source,alt:(alt||'').trim()});return `ASSETPLACEHOLDER${assets.length-1}END`;})
+  :withMath;
  // A marca da busca só entra depois da allowlist: um <br> do modelo não é espaço na fonte.
- let searchBreak='MESASEARCHBREAKEND';
- while(value.includes(searchBreak))searchBreak+='X';
- const markedBreak=`<br><!--${searchBreak}-->`;
- const renderer=new marked.Renderer();
- renderer.br=({raw})=>raw.startsWith('\\')?'<br>':markedBreak;
- let html=marked.parse(pieceLinksAsAnchors(protectedText),{breaks:true,renderer});
+ let markedBreak=DEFAULT_MARKED_BREAK;
+ let markedOptions=DEFAULT_MARKED_OPTIONS;
+ if(value.includes(DEFAULT_SEARCH_BREAK)){
+  let searchBreak=DEFAULT_SEARCH_BREAK;
+  while(value.includes(searchBreak))searchBreak+='X';
+  markedBreak=`<br><!--${searchBreak}-->`;
+  const renderer=new marked.Renderer();
+  renderer.br=({raw})=>raw.startsWith('\\')?'<br>':markedBreak;
+  markedOptions={breaks:true,renderer};
+ }
+ let html=marked.parse(pieceLinksAsAnchors(protectedText),markedOptions);
  /* SVG solto que a guarda esvaziaria (#150): a cerca já virava código, mas o
     inline sumia calado e deixava um quadro em branco. O original é guardado
     antes da faixa e o token vira aviso + código depois do DOMPurify, como o
     bloco de código da cerca. */
- const blankSvgs=dropBlankSvg(html,DOMPurify,MARKUP_SANITIZE);
+ const blankSvgs=dropBlankSvg(html,DOMPurify,sanitizeConfig());
  html=blankSvgs.html;
  if(modelAttrsPresent(html)){html=stripModelAttrs(html);markupStrips++;}
  html=html.replaceAll(markedBreak,'<br data-mesa-search-space>');
  // realce dos blocos de código: fora do DOMPurify via placeholder (os spans não são tags seguras lá)
  const codes=[];
- html=html.replace(/<pre><code(?: class="language-([\w-]+)")?>([\s\S]*?)<\/code><\/pre>/g,(all,lang,code)=>{
-  /* Cerca `plot` (#60): vira a figura (ou o aviso) e segue pelo DOMPurify junto com o resto. */
-  if(lang==='plot')return plotFigure(unescHtml(code)).html;
-  const svg=svgFence(unescHtml(code),lang);
-  if(svg)return svg.html;
-  codes.push(`<pre class="hl"><code data-lang="${attrValue(lang||'')}">${highlightCode(unescHtml(code),lang)}</code></pre>`);
-  return `CODEPLACEHOLDER${codes.length-1}END`;
- });
- html=html.replace(/MATHPLACEHOLDER(\d+)END/g,(_,n)=>math[n]);
- const figure=n=>{const asset=assets[Number(n)];return `<figure class="asset" data-asset="${attrValue(asset.source)}"${asset.alt?` data-caption="${attrValue(asset.alt)}"`:''}></figure>`;};
- html=html.replace(/<p>\s*ASSETPLACEHOLDER(\d+)END\s*<\/p>/g,(_,n)=>figure(n)).replace(/ASSETPLACEHOLDER(\d+)END/g,(_,n)=>figure(n));
- return DOMPurify.sanitize(html,svgSafeConfig(DOMPurify,MARKUP_SANITIZE))
-  .replace(/CODEPLACEHOLDER(\d+)END/g,(_,n)=>codes[Number(n)]||'')
-  .replace(/SVGEMPTY(\d+)END/g,(_,n)=>svgFallbackHtml(blankSvgs.sources[Number(n)]||''));
+ if(html.includes('<pre><code')){
+  html=html.replace(/<pre><code(?: class="language-([\w-]+)")?>([\s\S]*?)<\/code><\/pre>/g,(all,lang,code)=>{
+   /* Cerca `plot` (#60): vira a figura (ou o aviso) e segue pelo DOMPurify junto com o resto. */
+   if(lang==='plot')return plotFigure(unescHtml(code)).html;
+   const svg=svgFence(unescHtml(code),lang);
+   if(svg)return svg.html;
+   codes.push(`<pre class="hl"><code data-lang="${attrValue(lang||'')}">${highlightCode(unescHtml(code),lang)}</code></pre>`);
+   return `CODEPLACEHOLDER${codes.length-1}END`;
+  });
+ }
+ const mathRe=math.length?new RegExp(`${mathToken}(\\d+)END`,'g'):null;
+ /* Fórmula já sanitizada só entra depois do DOMPurify; fallback cru e marcador
+    provisório passam por ele junto com o resto. */
+ const unsafeMath=mathRe?html.replace(mathRe,(all,n)=>mathSafe[Number(n)]?all:math[Number(n)]):html;
+ const withAssets=source=>{
+  if(!assets.length)return source;
+  const figure=n=>{const asset=assets[Number(n)];return `<figure class="asset" data-asset="${attrValue(asset.source)}"${asset.alt?` data-caption="${attrValue(asset.alt)}"`:''}></figure>`;};
+  return source.replace(/<p>\s*ASSETPLACEHOLDER(\d+)END\s*<\/p>/g,(_,n)=>figure(n)).replace(/ASSETPLACEHOLDER(\d+)END/g,(_,n)=>figure(n));
+ };
+ let clean=DOMPurify.sanitize(withAssets(unsafeMath),sanitizeConfig());
+ if(mathRe){
+  /* A conferência é na SAÍDA do DOMPurify, que é bem formada: no HTML cru um
+     atributo mal fechado enganaria a varredura e a fórmula abriria a aspa. Um
+     token que sumiu com um atributo também volta para o caminho antigo. */
+  if(clean.split(mathToken).length===unsafeMath.split(mathToken).length&&mathOnlyInText(clean,mathToken))clean=clean.replace(mathRe,(_,n)=>math[Number(n)]);
+  else clean=DOMPurify.sanitize(withAssets(html.replace(mathRe,(_,n)=>math[Number(n)])),sanitizeConfig());
+ }
+ if(codes.length)clean=clean.replace(/CODEPLACEHOLDER(\d+)END/g,(_,n)=>codes[Number(n)]||'');
+ if(blankSvgs.sources.length)clean=clean.replace(/SVGEMPTY(\d+)END/g,(_,n)=>svgFallbackHtml(blankSvgs.sources[Number(n)]||''));
+ return clean;
 }
 /* Histórico (#120): o mesmo `markup`, mas reaproveitando o HTML sanitizado
    quando texto, imagens, idioma e pipeline não mudaram. O stream vivo não passa

@@ -374,7 +374,8 @@ export function isCommandPaletteOpen() {
   return open;
 }
 
-export function openCommandPalette() {
+/** @param {string} [typed] o que a pessoa já tinha digitado @returns {boolean} @example openCommandPalette('deriv') */
+export function openCommandPalette(typed = '') {
   if (open) return true;
   if (!deps) return false;
   if (deps.canOpen && !deps.canOpen()) return false;
@@ -389,7 +390,8 @@ export function openCommandPalette() {
   deps.studies?.start(() => { if (open) render({keep: true}); });
   open = true;
   backdrop.hidden = false;
-  input.value = '';
+  input.value = typed;
+  if (typed.trim()) deps.studies?.query(typed.trim());
   render();
   input.focus();
   deps.onOpen?.();

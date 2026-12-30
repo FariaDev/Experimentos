@@ -226,18 +226,20 @@ export function watchLazyShell(el, format) {
   el.setAttribute('data-lazy-shell', String(generation));
   formats.set(el, {gen: generation, format});
   pending.add(el);
-  syncAnchorNeed();
+  if (pending.size === 1) syncAnchorNeed();
   lazyObserver().observe(el);
 }
 
 /**
- * Formata uma casca agora, com a âncora de rolagem: o que estava acima da
- * vista cresce sem mover o pixel que o aluno lê. Fora da conversa (nó solto)
- * ou de outra geração, não faz nada.
+ * Formata uma casca agora. Com `useAnchor = true` (rolagem/observador), usa a
+ * âncora de rolagem para o conteúdo acima da vista crescer sem mover o pixel
+ * lido; com `useAnchor = false` (cauda inicial no `finishLazyHistory`, logo
+ * antes de `applyChatScroll`), evita 60 layouts síncronos seguidos.
  * @param {Element|null|undefined} el a bolha em casca
- * @returns {boolean} ex.: formatLazyShell(oldest) // true quando pintou
+ * @param {boolean} useAnchor
+ * @returns {boolean}
  */
-export function formatLazyShell(el) {
+function paintLazyShell(el, useAnchor) {
   /* Seleção dentro da casca: não formata agora — deixa pendente e tenta de
      novo quando a seleção sair (`selectionchange`, um ouvinte só). */
   if (el && lazySelectionTouches(el)) {
@@ -249,24 +251,25 @@ export function formatLazyShell(el) {
   formats.delete(el);
   pending.delete(el);
   deferred.delete(el);
+  if (el && observer && typeof observer.unobserve === 'function') observer.unobserve(el);
   if (deferred.size === 0) dropLazySelectionWatcher();
   if (!slot || !el.isConnected) {
-    syncAnchorNeed();
+    if (useAnchor) syncAnchorNeed();
     return false;
   }
   if (el.getAttribute('data-lazy-shell') == null) {
-    syncAnchorNeed();
+    if (useAnchor) syncAnchorNeed();
     return false;
   }
   if (Number(el.getAttribute('data-lazy-shell')) !== slot.gen || slot.gen !== generation) {
-    syncAnchorNeed();
+    if (useAnchor) syncAnchorNeed();
     return false;
   }
-  const scroller = typeof scrollerOf === 'function' ? scrollerOf() : null;
+  const scroller = useAnchor && typeof scrollerOf === 'function' ? scrollerOf() : null;
   if (!scroller || typeof scroller.getBoundingClientRect !== 'function') {
     slot.format();
     el.removeAttribute('data-lazy-shell');
-    syncAnchorNeed();
+    if (useAnchor) syncAnchorNeed();
     return true;
   }
   /* A âncora mede o primeiro filho visível antes e depois; o delta de
@@ -276,6 +279,17 @@ export function formatLazyShell(el) {
   el.removeAttribute('data-lazy-shell');
   syncAnchorNeed();
   return true;
+}
+
+/**
+ * Formata uma casca agora, com a âncora de rolagem: o que estava acima da
+ * vista cresce sem mover o pixel que o aluno lê. Fora da conversa (nó solto)
+ * ou de outra geração, não faz nada.
+ * @param {Element|null|undefined} el a bolha em casca
+ * @returns {boolean} ex.: formatLazyShell(oldest) // true quando pintou
+ */
+export function formatLazyShell(el) {
+  return paintLazyShell(el, true);
 }
 
 /**
@@ -290,7 +304,8 @@ export function finishLazyHistory(root) {
   if (!root || typeof root.querySelectorAll !== 'function') return {total: 0, tail: 0};
   const shells = [...root.querySelectorAll('.message[data-lazy-shell]')]
     .filter((el) => Number(el.getAttribute('data-lazy-shell')) === generation);
-  for (const el of shells.slice(-HISTORY_LAZY_TAIL_BUBBLES)) formatLazyShell(el);
+  for (const el of shells.slice(-HISTORY_LAZY_TAIL_BUBBLES)) paintLazyShell(el, false);
+  syncAnchorNeed();
   return {total: shells.length, tail: Math.min(shells.length, HISTORY_LAZY_TAIL_BUBBLES)};
 }
 

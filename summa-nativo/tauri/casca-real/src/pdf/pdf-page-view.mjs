@@ -336,16 +336,18 @@ const stage = () => viewEl('div', [classAttr('pdf-stage')], [
 const findForm = (label) => viewEl('form', [
   classAttr('pdf-find'), attr('role', 'search'), onAttr('submit', 'Find'), attr('hidden', ''),
 ], [
-  viewEl('label', [classAttr('find-field')], [
-    viewEl('i', [dataAttr('icon', 'search')], []),
-    viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
+  viewEl('div', [classAttr('find-box')], [
+    viewEl('label', [classAttr('find-field')], [
+      viewEl('i', [dataAttr('icon', 'search')], []),
+      viewEl('input', [attr('placeholder', findPlaceholder()), ariaAttr('label', findAria(label))], []),
+    ]),
+    viewEl('span', [classAttr('find-count'), attr('role', 'status'), attr('hidden', '')], []),
+    iconBtn('find-prev', 'chevronLeft', message('pdf.view.findPrev'), 'FindPrev'),
+    viewEl('button', [
+      attr('type', 'submit'), ...iconBtnAttrs('find-next', 'chevronRight', message('pdf.view.findNext')), attr('title', message('pdf.view.findNext')),
+    ], []),
+    iconBtn('find-close', 'close', message('pdf.view.findClose'), 'ToggleFind'),
   ]),
-  viewEl('span', [classAttr('find-count'), attr('role', 'status'), attr('hidden', '')], []),
-  iconBtn('find-prev', 'chevronLeft', message('pdf.view.findPrev'), 'FindPrev'),
-  viewEl('button', [
-    attr('type', 'submit'), ...iconBtnAttrs('find-next', 'chevronRight', message('pdf.view.findNext')), attr('title', message('pdf.view.findNext')),
-  ], []),
-  iconBtn('find-close', 'close', message('pdf.view.findClose'), 'ToggleFind'),
 ]);
 
 /** O painel inteiro do leitor (a `section`), montado uma vez por matéria.
@@ -423,7 +425,7 @@ const printedStatusNode = () => viewEl('span', [
 
 const printedOffsetInput = (label) => viewEl('input', [
   classAttr('printed-offset'), attr('type', 'number'), attr('step', '1'),
-  attr('min', '-1000000'), attr('max', '1000000'), attr('inputmode', 'numeric'),
+  attr('placeholder', '0'), attr('min', '-1000000'), attr('max', '1000000'), attr('inputmode', 'numeric'),
   ariaAttr('label', printedOffsetInputAria(label)),
 ], []);
 
@@ -451,9 +453,10 @@ const printedOffsetEditor = (label) => viewEl('span', [
  * @example printedRowNode('Enunciado', false) */
 export function printedRowNode(label, open) {
   return viewEl('form', [
-    classAttr('pdf-printed'), onAttr('submit', 'GoPrinted'), ariaAttr('label', printedToggleAria(label)),
+    classAttr('pdf-printed pdf-pop chat-pop'), onAttr('submit', 'GoPrinted'), ariaAttr('label', printedToggleAria(label)),
     ...(open ? [] : [attr('hidden', '')]),
   ], [
+    viewEl('span', [classAttr('printed-title')], [viewText(message('pdf.printed.title'))]),
     printedInput(label),
     printedGoBtn(),
     printedStatusNode(),

@@ -29,7 +29,8 @@ test('conversa: descritores de todas as matérias com rótulos, sem duplicar lat
   const outraMateria = await casca.desk.studySearch({query: 'Newton', scope: {sources: ['conversa']}, limit: 20});
   const fisica = outraMateria.hits.find((/** @type {any} */ h) => h.source === 'conversa' && h.courseId === 'fisica');
   assert.ok(fisica, 'acha conversa de outra matéria');
-  assert.equal(fisica.title, 'Leis de Newton');
+  assert.equal(fisica.title, 'Leis de Newton', 'sem o contexto que vai junto da pergunta');
+  assert.equal(fisica.courseName, 'Física I');
   assert.equal(fisica.topic, 'Dinâmica');
   assert.equal(fisica.fileName, 'claude-22222222-2222-4222-8222-222222222222.json');
   assert.deepEqual(outraMateria.courses, [

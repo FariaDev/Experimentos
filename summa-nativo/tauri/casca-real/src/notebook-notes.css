@@ -3,12 +3,23 @@
 .notebook-segment{display:flex;align-self:flex-start;width:max-content;padding:3px;gap:2px;border-radius:var(--r-seg);background:var(--stage)}
 .notebook-segment button{height:30px;padding:0 14px;border:0;border-radius:var(--r-inner);background:none;box-shadow:none;color:var(--muted);font-size:var(--fs-lg);white-space:nowrap}
 .notebook-segment button:hover{background:var(--hover);color:var(--fg)}
-.notebook-segment button[aria-selected=true]{background:var(--selected);color:var(--fg)}
+.notebook-segment button[aria-selected=true]{background:var(--selected);color:var(--fg);font-weight:600}
+/* A largura já é a do nome em negrito: trocar de vista não empurra as outras. */
+.notebook-segment button{flex-direction:column;gap:0}
+.notebook-segment button::after{content:attr(data-label);height:0;overflow:hidden;visibility:hidden;font-weight:600}
 #notebook-notes[hidden]{display:none}
 #notebook-notes{container:notebook-notes/inline-size;flex:1;min-height:0;box-sizing:border-box;width:100%;max-width:724px;margin:0 auto;padding:22px 32px 0;font-size:var(--fs-xl)}
 .notebook-notes-body{height:100%;display:grid;grid-template-columns:216px minmax(0,1fr);gap:36px}
 .notebook-notes-list{display:flex;flex-direction:column;min-width:0;min-height:0;margin-left:-12px}
 .notebook-notes-search{flex:none;box-sizing:border-box;width:100%;height:38px;margin:0 0 10px;padding:0 16px;border:0;border-radius:var(--r-round);background:var(--raised);color:var(--fg);font:inherit}
+.notebook-note-new{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:var(--space-3);width:100%;height:38px;margin:0 0 6px;padding:0 12px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-lg);text-align:left}
+.notebook-note-new[hidden]{display:none}
+.notebook-note-new:hover{background:var(--hover)}
+.notebook-note-new .icon{width:16px;height:16px;color:var(--muted)}
+.notebook-notes-empty .notebook-note-new{width:max-content;height:40px;margin:20px auto 0;padding:0 18px;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line)}
+.notebook-notes-empty .notebook-note-new:hover{background:var(--btn-hover)}
+.notebook-note-name{flex:none;box-sizing:border-box;width:100%;height:38px;margin:0 0 6px;padding:0 12px;border:0;border-radius:var(--r-sm);background:var(--field-fill);color:var(--fg);font:inherit;font-size:var(--fs-lg)}
+.notebook-note-name[hidden]{display:none}
 .notebook-notes-rows{display:flex;flex-direction:column;gap:2px;overflow:auto;padding-bottom:var(--space-5)}
 .notebook-notes-group{margin:0;padding:10px 12px 4px;font-size:var(--fs-sm);color:var(--muted)}
 .notebook-notes-row{flex:none;display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:100%;min-height:52px;height:auto;padding:7px 12px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-xl);text-align:left}
@@ -19,8 +30,8 @@
 .notebook-notes-reader{min-width:0;min-height:0;overflow:auto;padding-bottom:48px;display:flex;flex-direction:column;align-items:flex-start}
 /* O que se faz com a nota vem depois dela. */
 .notebook-note-actions{order:3;display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;margin-top:34px}
-.notebook-note-actions button{height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-xl)}
-.notebook-note-actions button:hover{background:var(--selected)}
+.notebook-note-actions button{height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:var(--fs-xl)}
+.notebook-note-actions button:hover{background:var(--btn-hover)}
 .notebook-note-path,.note-status .note-open-notebook{height:auto;min-height:0;border:0;background:none;box-shadow:none;padding:0;text-align:left;text-decoration:underline;color:var(--accent-text)}
 .notebook-note-path{order:4;margin-top:var(--space-5);font-size:var(--fs-sm);color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .notebook-note-path:hover{color:var(--fg);text-decoration:underline}
@@ -49,6 +60,7 @@
 #notebook-notes.is-empty .notebook-notes-body{display:none}
 #notebook-notes.is-empty .notebook-notes-empty{display:block}
 @container notebook-notes (max-width:640px){
+ .notebook-notes-empty{padding-top:12vh}
  .notebook-notes-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:22px}
  .notebook-notes-list{max-height:190px}
 }

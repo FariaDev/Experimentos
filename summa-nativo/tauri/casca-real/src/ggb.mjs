@@ -13,6 +13,7 @@ export function activateGeogebra(){
  S.ggbActive=true;
  $('#references').classList.add('ggb');
  $('#ggb-bar').hidden=false;
+ connectOverlayObserver();
  showBoardLoading();
  markCourseTab('geogebra');
  updateContextSummary();
@@ -21,6 +22,7 @@ export function activateGeogebra(){
 export function deactivateGeogebra(){
  if(!S.ggbActive)return;
  S.ggbActive=false;
+ disconnectOverlayObserver();
  $('#references').classList.remove('ggb');
  $('#ggb-bar').hidden=true;
  hideBoardLoading();
@@ -131,9 +133,22 @@ if(typeof ResizeObserver==='function'){
  }).observe($('#stage'));
 }
 const watchOverlays=overlayWatch({active:()=>!!S.ggbActive,count:openOverlays,onChange:sendGgbRect});
-new MutationObserver(watchOverlays).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','open','class']});
+/* Conecta o MutationObserver de overlays só enquanto a aba GeoGebra está ativa:
+   evita acordar em toda mutação de `class`/`hidden`/`open` da página inteira
+   (chat em streaming, tooltips, busca, PDF) com o GeoGebra fechado. */
+let overlayObserver=null;
+function connectOverlayObserver(){
+ if(overlayObserver||typeof MutationObserver!=='function'||!document.body)return;
+ overlayObserver=new MutationObserver(watchOverlays);
+ overlayObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','open','class']});
+}
+function disconnectOverlayObserver(){
+ if(!overlayObserver)return;
+ overlayObserver.disconnect();
+ overlayObserver=null;
+}
 document.addEventListener('toggle',event=>{
- if(event.target instanceof Element&&event.target.id==='update-panel')watchOverlays();
+ if(S.ggbActive&&event.target instanceof Element&&event.target.id==='update-panel')watchOverlays();
 },true);
 /* O print chega em data URL. O CSP do renderer (`connect-src 'self'`)
    barra `fetch(data:...)` — o caminho antigo caía em "Failed to fetch" e o

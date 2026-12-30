@@ -93,24 +93,143 @@ export function criarBuscaTextoCaminhos(opts) {
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
+  const BMP_FOLD_SIZE = 0x400;
+  const MAX_WIDE_FOLD = 4096;
+  /** Tabela por code point (0x0000..0x03FF) populada sob demanda. @type {Array<string | undefined>} */
+  const bmpFold = new Array(BMP_FOLD_SIZE);
+  /** Cache limitado para code points fora da faixa 0..0x03FF (Hangul, emojis, etc.). @type {Map<number, string>} */
+  const wideFold = new Map();
+
+  /** Dobra um code point com a mesma regra NFD/sem-marca/minúscula da 1.5.3. */
+  function foldCodePoint(cp) {
+    if (cp < BMP_FOLD_SIZE) {
+      let piece = bmpFold[cp];
+      if (piece === undefined) {
+        piece = String.fromCharCode(cp).normalize('NFD').replace(MARK, '').toLowerCase().normalize('NFD').replace(MARK, '');
+        bmpFold[cp] = piece;
+      }
+      return piece;
+    }
+    let piece = wideFold.get(cp);
+    if (piece === undefined) {
+      piece = String.fromCodePoint(cp).normalize('NFD').replace(MARK, '').toLowerCase().normalize('NFD').replace(MARK, '');
+      if (wideFold.size >= MAX_WIDE_FOLD) wideFold.clear();
+      wideFold.set(cp, piece);
+    }
+    return piece;
+  }
+
+  /** Dobra sem montar mapa de posições: caminho rápido em trechos ASCII + tabela por code point. */
+  function fold(source) {
+    const input = String(source ?? '');
+    const len = input.length;
+    if (!len) return '';
+    let i = 0;
+    let hasUpper = false;
+    while (i < len) {
+      const c = input.charCodeAt(i);
+      if (c >= 128) break;
+      if (c >= 65 && c <= 90) hasUpper = true;
+      i++;
+    }
+    if (i === len) return hasUpper ? input.toLowerCase() : input;
+    let folded = i > 0 ? (hasUpper ? input.slice(0, i).toLowerCase() : input.slice(0, i)) : '';
+    while (i < len) {
+      const code = input.charCodeAt(i);
+      if (code < 128) {
+        const runStart = i;
+        let runUpper = code >= 65 && code <= 90;
+        i++;
+        while (i < len) {
+          const c = input.charCodeAt(i);
+          if (c >= 128) break;
+          if (c >= 65 && c <= 90) runUpper = true;
+          i++;
+        }
+        const seg = input.slice(runStart, i);
+        folded += runUpper ? seg.toLowerCase() : seg;
+        continue;
+      }
+      let cp = code;
+      let step = 1;
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < len) {
+        const low = input.charCodeAt(i + 1);
+        if (low >= 0xdc00 && low <= 0xdfff) {
+          cp = ((code - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
+          step = 2;
+        }
+      }
+      folded += foldCodePoint(cp);
+      i += step;
+    }
+    return folded;
+  }
+
   /** Dobra por code point com mapa UTF-16 para recortar no texto original. */
   function foldText(source) {
     const input = String(source ?? '');
+    const len = input.length;
+    if (!len) return {folded: '', map: []};
+    let i = 0;
+    let hasUpper = false;
+    while (i < len) {
+      const c = input.charCodeAt(i);
+      if (c >= 128) break;
+      if (c >= 65 && c <= 90) hasUpper = true;
+      i++;
+    }
+    if (i === len) {
+      const map = new Array(len);
+      for (let k = 0; k < len; k++) map[k] = k;
+      return {folded: hasUpper ? input.toLowerCase() : input, map};
+    }
     const map = [];
     let folded = '';
-    let index = 0;
-    for (const ch of input) {
-      const piece = ch.normalize('NFD').replace(MARK, '').toLowerCase().normalize('NFD').replace(MARK, '');
-      for (let i = 0; i < piece.length; i++) {
-        folded += piece[i];
-        map.push(index);
+    if (i > 0) {
+      folded = hasUpper ? input.slice(0, i).toLowerCase() : input.slice(0, i);
+      for (let k = 0; k < i; k++) map.push(k);
+    }
+    while (i < len) {
+      const code = input.charCodeAt(i);
+      if (code < 128) {
+        const runStart = i;
+        let runUpper = code >= 65 && code <= 90;
+        i++;
+        while (i < len) {
+          const c = input.charCodeAt(i);
+          if (c >= 128) break;
+          if (c >= 65 && c <= 90) runUpper = true;
+          i++;
+        }
+        const seg = input.slice(runStart, i);
+        folded += runUpper ? seg.toLowerCase() : seg;
+        for (let k = runStart; k < i; k++) map.push(k);
+        continue;
       }
-      index += ch.length;
+      let cp = code;
+      let step = 1;
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < len) {
+        const low = input.charCodeAt(i + 1);
+        if (low >= 0xdc00 && low <= 0xdfff) {
+          cp = ((code - 0xd800) << 10) + (low - 0xdc00) + 0x10000;
+          step = 2;
+        }
+      }
+      const piece = foldCodePoint(cp);
+      if (piece.length) {
+        folded += piece;
+        for (let k = 0; k < piece.length; k++) map.push(i);
+      }
+      i += step;
     }
     return {folded, map};
   }
 
-  const fold = (source) => foldText(source).folded;
+  const isAscii = (s) => {
+    for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) >= 128) return false;
+    return true;
+  };
+  const isWordChar = (c) => (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
   const isHigh = (c) => c >= 0xd800 && c <= 0xdbff;
   const isLow = (c) => c >= 0xdc00 && c <= 0xdfff;
 
@@ -130,13 +249,33 @@ export function criarBuscaTextoCaminhos(opts) {
     return `${from > 0 ? '…' : ''}${body}${to < len ? '…' : ''}`;
   }
 
-  function findMatches(source, needle, limit) {
+  function findMatches(source, needle, limit, prefolded = null) {
     const input = String(source ?? '');
     if (!input || !needle) return [];
-    const {folded, map} = foldText(input);
+    const folded = typeof prefolded === 'string' ? prefolded : fold(input);
+    let at = folded.indexOf(needle, 0);
+    if (at === -1) return [];
     const out = [];
-    let at = 0;
-    while ((at = folded.indexOf(needle, at)) !== -1) {
+    const step = Math.max(1, needle.length);
+    if (isAscii(input)) {
+      while (at !== -1) {
+        const start = at;
+        let end = at + needle.length < input.length ? at + needle.length : input.length;
+        if (end <= start) end = start + 1;
+        if (end > input.length) end = input.length;
+        out.push({
+          index: start,
+          snippet: snippetOf(input, start, end),
+          startHit: at === 0,
+          wordHit: at === 0 || !isWordChar(folded.charCodeAt(at - 1)),
+        });
+        if (out.length >= limit) break;
+        at = folded.indexOf(needle, at + step);
+      }
+      return out;
+    }
+    const {map} = foldText(input);
+    while (at !== -1) {
       const start = map[at];
       if (start == null) break;
       let end = at + needle.length < map.length ? map[at + needle.length] : input.length;
@@ -146,10 +285,10 @@ export function criarBuscaTextoCaminhos(opts) {
         index: start,
         snippet: snippetOf(input, start, end),
         startHit: at === 0,
-        wordHit: at === 0 || !/[a-z0-9]/.test(folded[at - 1] || ''),
+        wordHit: at === 0 || !isWordChar(folded.charCodeAt(at - 1)),
       });
       if (out.length >= limit) break;
-      at += Math.max(1, needle.length);
+      at = folded.indexOf(needle, at + step);
     }
     return out;
   }

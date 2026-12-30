@@ -18,6 +18,38 @@ import {foldSearch} from '../model-picker.mjs';
 /** @typedef {{needle: string, total: number, hits: SearchHit[]}} SearchResult */
 
 const SPACE=/\s/;
+const BMP_FOLD_SIZE=0x400;
+const MAX_WIDE_FOLD=4096;
+/** @type {Array<string|undefined>} */
+const bmpChatFold=new Array(BMP_FOLD_SIZE);
+/** @type {Map<number, string>} */
+const wideChatFold=new Map();
+
+/** @param {number} code */
+function isAsciiSpace(code){
+  return code===0x20||(code>=0x09&&code<=0x0d);
+}
+
+/** @param {number} cp */
+function foldChatCodePoint(cp){
+  if(cp<BMP_FOLD_SIZE){
+    let piece=bmpChatFold[cp];
+    if(piece===undefined){
+      const ch=String.fromCharCode(cp);
+      piece=SPACE.test(ch)?' ':foldSearch(ch);
+      bmpChatFold[cp]=piece;
+    }
+    return piece;
+  }
+  let piece=wideChatFold.get(cp);
+  if(piece===undefined){
+    const ch=String.fromCodePoint(cp);
+    piece=SPACE.test(ch)?' ':foldSearch(ch);
+    if(wideChatFold.size>=MAX_WIDE_FOLD)wideChatFold.clear();
+    wideChatFold.set(cp,piece);
+  }
+  return piece;
+}
 
 /** @param {{el: Element}} a @param {{el: Element}} b */
 function domOrder(a,b){
@@ -40,6 +72,7 @@ export function createChatSearchSource(){
   let entries=[];
   /** @type {WeakMap<Element, SearchSourceEntry>} */
   let byElement=new WeakMap();
+  let orderDirty=false;
   return {
     set(items){
       entries=[];
@@ -51,6 +84,7 @@ export function createChatSearchSource(){
         entries.push(entry);
         byElement.set(el,entry);
       }
+      orderDirty=entries.length>1;
     },
     add(item){
       const el=item?.el;
@@ -62,6 +96,10 @@ export function createChatSearchSource(){
         return existing;
       }
       const entry={text,el,folded:null,source:false};
+      if(!orderDirty&&entries.length>0){
+        const tail=entries[entries.length-1];
+        if(tail.el?.isConnected!==false&&domOrder(tail,entry)>0)orderDirty=true;
+      }
       entries.push(entry);
       byElement.set(el,entry);
       return entry;
@@ -72,9 +110,19 @@ export function createChatSearchSource(){
     clear(){
       entries=[];
       byElement=new WeakMap();
+      orderDirty=false;
     },
     list(){
-      return entries.filter(entry=>entry.el?.isConnected!==false).sort(domOrder);
+      let hasDisconnected=false;
+      for(let i=0;i<entries.length;i+=1){
+        if(entries[i].el?.isConnected===false){hasDisconnected=true;break;}
+      }
+      if(hasDisconnected)entries=entries.filter(entry=>entry.el?.isConnected!==false);
+      if(orderDirty){
+        entries.sort(domOrder);
+        orderDirty=false;
+      }
+      return entries.slice();
     },
   };
 }
@@ -85,7 +133,86 @@ export function createChatSearchSource(){
  * @returns {string} ex.: fold('  AÇÃO\n nova ') // 'acao nova'
  */
 export function fold(source){
-  return foldSearch(String(source??'')).replace(/\s+/g,' ');
+  const input=String(source??'');
+  const len=input.length;
+  if(!len)return '';
+  let i=0;
+  let hasUpper=false;
+  let needsSpaceFix=false;
+  let prevSpace=true;
+  while(i<len){
+    const c=input.charCodeAt(i);
+    if(c>=128)break;
+    if(c>=65&&c<=90){hasUpper=true;prevSpace=false;}
+    else if(isAsciiSpace(c)){
+      if(c!==0x20||prevSpace)needsSpaceFix=true;
+      prevSpace=true;
+    }else{
+      prevSpace=false;
+    }
+    i+=1;
+  }
+  if(i===len){
+    if(prevSpace)needsSpaceFix=true;
+    const lowered=hasUpper?input.toLowerCase():input;
+    return needsSpaceFix?lowered.trim().replace(/\s+/g,' '):lowered;
+  }
+  let out='';
+  let lastSpace=true;
+  if(i>0){
+    const prefix=hasUpper?input.slice(0,i).toLowerCase():input.slice(0,i);
+    const cleaned=needsSpaceFix?prefix.replace(/\s+/g,' '):prefix;
+    const trimmed=cleaned.startsWith(' ')?cleaned.slice(1):cleaned;
+    if(trimmed){
+      out=trimmed;
+      lastSpace=trimmed.endsWith(' ');
+    }
+  }
+  while(i<len){
+    const code=input.charCodeAt(i);
+    if(code<128){
+      if(isAsciiSpace(code)){
+        if(!lastSpace){out+=' ';lastSpace=true;}
+        i+=1;
+        while(i<len&&isAsciiSpace(input.charCodeAt(i)))i+=1;
+        continue;
+      }
+      const runStart=i;
+      let runUpper=code>=65&&code<=90;
+      i+=1;
+      while(i<len){
+        const c=input.charCodeAt(i);
+        if(c>=128||isAsciiSpace(c))break;
+        if(c>=65&&c<=90)runUpper=true;
+        i+=1;
+      }
+      const seg=input.slice(runStart,i);
+      out+=runUpper?seg.toLowerCase():seg;
+      lastSpace=false;
+      continue;
+    }
+    /* Sigma maiúsculo grego (Σ) muda para ς no fim de palavra em toLowerCase()
+       de string inteira: recua para a dobra da string completa nesse caso raro. */
+    if(code===0x03a3)return foldSearch(input).replace(/\s+/g,' ');
+    let cp=code;
+    let step=1;
+    if(code>=0xd800&&code<=0xdbff&&i+1<len){
+      const low=input.charCodeAt(i+1);
+      if(low>=0xdc00&&low<=0xdfff){
+        cp=((code-0xd800)<<10)+(low-0xdc00)+0x10000;
+        step=2;
+      }
+    }
+    const piece=foldChatCodePoint(cp);
+    if(piece===' '){
+      if(!lastSpace){out+=' ';lastSpace=true;}
+    }else if(piece){
+      out+=piece;
+      lastSpace=false;
+    }
+    i+=step;
+  }
+  return lastSpace&&out.endsWith(' ')?out.slice(0,-1):out;
 }
 
 /**
@@ -98,28 +225,66 @@ export function fold(source){
  */
 export function foldText(source){
   const input=String(source??'');
+  const len=input.length;
+  if(!len)return {folded:'',map:[]};
   let folded='';
   /** @type {Array<{start: number, end: number}>} */
   const map=[];
-  let index=0;
+  let i=0;
   let lastSpace=false;
-  for(const ch of input){
-    const piece=SPACE.test(ch)?' ':foldSearch(ch);
+  while(i<len){
+    const code=input.charCodeAt(i);
+    if(code<128){
+      if(isAsciiSpace(code)){
+        if(!lastSpace){
+          folded+=' ';
+          map.push({start:i,end:i+1});
+          lastSpace=true;
+        }
+        i+=1;
+        while(i<len&&isAsciiSpace(input.charCodeAt(i)))i+=1;
+        continue;
+      }
+      const runStart=i;
+      let runUpper=code>=65&&code<=90;
+      i+=1;
+      while(i<len){
+        const c=input.charCodeAt(i);
+        if(c>=128||isAsciiSpace(c))break;
+        if(c>=65&&c<=90)runUpper=true;
+        i+=1;
+      }
+      const seg=input.slice(runStart,i);
+      folded+=runUpper?seg.toLowerCase():seg;
+      for(let k=runStart;k<i;k+=1)map.push({start:k,end:k+1});
+      lastSpace=false;
+      continue;
+    }
+    let cp=code;
+    let step=1;
+    if(code>=0xd800&&code<=0xdbff&&i+1<len){
+      const low=input.charCodeAt(i+1);
+      if(low>=0xdc00&&low<=0xdfff){
+        cp=((code-0xd800)<<10)+(low-0xdc00)+0x10000;
+        step=2;
+      }
+    }
+    const piece=foldChatCodePoint(cp);
     if(piece===' '){
       if(!lastSpace){
         folded+=' ';
-        map.push({start:index,end:index+ch.length});
+        map.push({start:i,end:i+step});
         lastSpace=true;
       }
-      index+=ch.length;
+      i+=step;
       continue;
     }
-    for(let i=0;i<piece.length;i++){
-      folded+=piece[i];
-      map.push({start:index,end:index+ch.length});
+    if(piece.length){
+      folded+=piece;
+      for(let k=0;k<piece.length;k+=1)map.push({start:i,end:i+step});
+      lastSpace=false;
     }
-    if(piece)lastSpace=false;
-    index+=ch.length;
+    i+=step;
   }
   return {folded,map};
 }

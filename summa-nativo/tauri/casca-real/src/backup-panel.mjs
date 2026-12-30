@@ -156,7 +156,7 @@ export function buildBackupPanelView({status = {}, versions = [], course = {}, c
   }));
   return {
     section,
-    title: t('backup.title'),
+    title: panelTitle(section),
     destination,
     hasDestination: !!destination,
     settings,
@@ -175,6 +175,9 @@ export function buildBackupPanelView({status = {}, versions = [], course = {}, c
     versionCount: list.length,
   };
 }
+
+/** Cada porta abre uma parte só: o título do diálogo é o dela. @param {string} section @returns {string} @example panelTitle('restaurar') */
+const panelTitle = (section) => t(section === 'restaurar' ? 'backup.restore.title' : section === 'compartilhar' ? 'backup.share.title' : 'backup.title');
 
 /* HTML do miolo (só o que o `initBackupPanel` injeta; nada de `<dialog>`
    aqui — o teste confere o markup e o host decide onde ele vive). */
@@ -230,7 +233,6 @@ export function renderBackupPanelView(view, defaultExportDestination = view?.des
 
   const restore = `
   <section class="mesa-bkp-sec ${v.section === 'restaurar' ? '' : 'mesa-bkp-hidden'}" data-bkp-sec="restaurar" aria-label="${t('backup.nav.restore')}">
-    <h3>${t('backup.restore.title')}</h3>
     <p>${t('backup.restore.lead')}</p>
     <div class="mesa-bkp-row"><button type="button" data-bkp-act="listar">${t('backup.restore.list')}</button><span data-bkp-restore-msg role="status" aria-live="polite"></span></div>
     <ul class="mesa-bkp-list" data-bkp-versions aria-label="${t('backup.restore.versionsAria')}">
@@ -246,7 +248,6 @@ export function renderBackupPanelView(view, defaultExportDestination = view?.des
 
   const share = `
   <section class="mesa-bkp-sec ${v.section === 'compartilhar' ? '' : 'mesa-bkp-hidden'}" data-bkp-sec="compartilhar" aria-label="${t('backup.nav.share')}">
-    <h3>${t('backup.share.title')}</h3>
     <div class="mesa-bkp-status">
       <strong>${t('backup.share.activeCourse', {name: escapeHtml(v.course.name || t('backup.share.noCourse'))})}</strong>
       ${v.course.hasCourse ? '' : `<span>${t('backup.share.openCourse')}</span>`}
@@ -357,7 +358,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
      pode mudar com o diálogo aberto, então os textos são reaplicados aqui. */
   const paintChrome = () => {
     const set = (selector, text) => { const el = find(selector); if (el) el.textContent = text; };
-    set('#mesa-bkp-titulo', t('backup.title'));
+    set('#mesa-bkp-titulo', panelTitle(state.section));
     set('[data-bkp-cancel]', t(state.section === 'backup' ? 'backup.cancel' : 'backup.close'));
     set('[data-bkp-save]', t('backup.saveSettings'));
     const close = find('.dialog-close');

@@ -23,6 +23,8 @@ test('resolve: nota apagada → noteMissing; nota editada depois da busca → te
   const id = hit.id;
 
   const arquivo = path.join(fx.runtime, 'pdf-notes.json');
+  /* O título da linha é o PDF anotado, nunca o nome do arquivo interno. */
+  assert.equal(hit.fileName, JSON.parse(fs.readFileSync(arquivo, 'utf8')).calculo[0].ref.name);
   const store = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
   store.calculo[0] = {...store.calculo[0], quote: 'Trecho novo depois da busca', note: 'Observação nova depois da busca'};
   fs.writeFileSync(arquivo, JSON.stringify(store));

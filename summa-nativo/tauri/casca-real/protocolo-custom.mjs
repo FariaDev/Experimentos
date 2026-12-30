@@ -211,3 +211,40 @@ export function origemSandboxPostMessageAceita(origem) {
   const valor = String(origem || '');
   return valor === '' || valor === 'null';
 }
+
+/** O Tauri manda cada comando por `fetch` e, se o `fetch` falha, manda DE NOVO
+ *  por postMessage. Recarregar a página cancela os que estavam no ar, e o Rust
+ *  repetia todos: o menu reabria sozinho, uma pergunta ao tutor podia ir duas
+ *  vezes. Com a página saindo, a falha não volta a quem pediu e nada se repete.
+ *  O que é pedido já na saída (a gravação do `beforeunload`) nem sai por `fetch`,
+ *  que seria cancelado: a recusa manda direto por postMessage, uma vez só.
+ *  @param {any} janela */
+export function naoRepetirComandosAoSair(janela) {
+  const original = janela.fetch;
+  if (typeof original !== 'function' || typeof janela.addEventListener !== 'function') return;
+  let saindo = false;
+  const sair = () => {
+    saindo = true;
+    /* Se a página ficou (a saída foi recusada), uma falha de verdade volta a valer. */
+    janela.setTimeout(() => { saindo = false; }, 2000);
+  };
+  janela.addEventListener('beforeunload', sair);
+  janela.addEventListener('pagehide', sair);
+  /** @param {Promise<any>} pedido */
+  const calarNaSaida = (pedido) => pedido.catch((erro) => {
+    if (saindo) return new Promise(() => {});
+    throw erro;
+  });
+  janela.fetch = (/** @type {any} */ alvo, /** @type {any} */ opcoes) => {
+    if (!/^(?:ipc:\/\/localhost|https?:\/\/ipc\.localhost)\//.test(String(alvo?.url ?? alvo))) return original.call(janela, alvo, opcoes);
+    if (saindo) return Promise.reject(new TypeError('a página está saindo'));
+    const pedido = original.call(janela, alvo, opcoes);
+    return calarNaSaida(pedido).then((resposta) => {
+      for (const leitura of ['json', 'text', 'arrayBuffer']) {
+        const ler = resposta[leitura];
+        if (typeof ler === 'function') resposta[leitura] = () => calarNaSaida(ler.call(resposta));
+      }
+      return resposta;
+    });
+  };
+}

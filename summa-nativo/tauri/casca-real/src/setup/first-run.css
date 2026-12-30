@@ -36,7 +36,7 @@ body[data-first-run] #toast{z-index:60}
 .setup-card[data-step=start] h1{font-size:calc(var(--fs-setup)*1.4);line-height:1.04}
 .setup-lead{margin:16px 0 0;font-size:var(--fs-field);line-height:1.5;color:var(--muted);text-wrap:pretty}
 
-.setup-card button{box-shadow:none}
+:where(.setup-card) button{box-shadow:none}
 .setup-field{display:block;margin-top:26px;font-size:var(--fs-lg)}
 .setup-field>span:first-child{display:block;margin-bottom:7px;font-weight:600}
 .setup-field input{display:block;box-sizing:border-box;width:100%;height:50px;padding:10px 14px;border:0;border-radius:var(--r-md);background:var(--field-fill);color:var(--fg);font:inherit;font-size:var(--fs-field)}
@@ -58,8 +58,8 @@ body[data-first-run] #toast{z-index:60}
 .setup-folder li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .setup-choices{margin-top:24px;display:flex;flex-direction:column;gap:8px}
-.setup-choices button{width:100%;height:auto;min-height:62px;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:20px;border:0;border-radius:var(--r-card);background:var(--raised);color:var(--fg);font-size:var(--fs-xl);text-align:left;white-space:normal}
-.setup-choices button:hover{background:var(--selected)}
+.setup-choices button{width:100%;height:auto;min-height:62px;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:20px;border:0;border-radius:var(--r-card);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:var(--fs-xl);text-align:left;white-space:normal}
+.setup-choices button:hover{background:var(--btn-hover)}
 .setup-choices strong{font-weight:600}
 .setup-choices span span{display:block;font-size:var(--fs-md);color:var(--muted)}
 .setup-choices .icon{flex:none;width:18px;height:18px}
@@ -70,8 +70,8 @@ body[data-first-run] #toast{z-index:60}
 .setup-progress>div:first-child{display:flex;justify-content:space-between;color:var(--muted);font-variant-numeric:tabular-nums}
 .setup-copy{margin-top:24px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;border-radius:var(--r-md);background:var(--raised);font-size:var(--fs-lg)}
 .setup-copy span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text}
-.setup-copy button{flex:none;height:36px;padding:0 14px;border:0;border-radius:var(--r-sm);background:var(--selected);color:var(--fg);font-size:var(--fs-md)}
-.setup-copy button:hover{background:var(--active)}
+.setup-copy button{flex:none;height:36px;padding:0 14px;border:0;border-radius:var(--r-sm);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:var(--fs-md)}
+.setup-copy button:hover{background:var(--btn-hover)}
 .setup-wait{margin-top:28px;display:flex;align-items:center;gap:13px;color:var(--muted)}
 .setup-wait[hidden]{display:none}
 
@@ -85,11 +85,11 @@ body[data-first-run] #toast{z-index:60}
 
 .setup-actions{margin-top:30px;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-6)}
 .setup-actions .setup-main,.setup-actions .setup-second{height:44px;padding:0 22px;border:0;border-radius:var(--r-xl);font-size:var(--fs-lg);white-space:nowrap}
-.setup-main{background:var(--subject);color:var(--subject-fg);font-weight:600}
-.setup-main:hover:enabled{background:var(--subject-hover)}
-.setup-main:disabled{background:var(--raised);color:var(--muted);opacity:1;cursor:default}
-.setup-second{background:var(--raised);color:var(--fg)}
-.setup-second:hover{background:var(--selected)}
+.setup-main{background:var(--primary);box-shadow:none;color:var(--primary-fg);font-weight:600}
+.setup-main:hover:enabled{background:var(--primary-hover)}
+.setup-main:disabled{background:var(--selected);color:var(--faint);opacity:1;cursor:default}
+.setup-second{background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
+.setup-second:hover{background:var(--btn-hover)}
 .setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}
 .setup-card .setup-link:hover{background:var(--hover)}
 /* A terceira saída é um botão como os outros dois, sem fundo até o mouse passar. */

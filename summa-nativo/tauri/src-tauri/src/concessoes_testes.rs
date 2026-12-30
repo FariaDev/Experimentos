@@ -793,3 +793,47 @@ fn pastas_fluxo_recusam_symlink_quebrado() {
     assert!(!concessoes.pasta_fluxo_autorizada("promocao", quebrado.join("filha")));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ler_inicio_e_faixa_pdf_pequeno_e_grande_com_limites() {
+    let dir = dir_temp("faixa-pdf");
+    let pequeno = dir.join("pequeno.pdf");
+    let dados_peq: Vec<u8> = (0u8..=255).cycle().take(1024).collect();
+    std::fs::write(&pequeno, &dados_peq).unwrap();
+
+    let grande = dir.join("grande.pdf");
+    let dados_grd: Vec<u8> = (0u32..100_000).map(|i| (i % 251) as u8).collect();
+    std::fs::write(&grande, &dados_grd).unwrap();
+
+    // Pequeno (<= limite_inteiro 64 KiB): volta inteiro após o cabeçalho de 16 bytes.
+    let resp_peq = ler_inicio_pdf_com_tamanho(&pequeno, "pequeno.pdf", 64 * 1024, 16 * 1024).unwrap();
+    assert_eq!(u64::from_le_bytes(resp_peq[..8].try_into().unwrap()), 1024);
+    assert_eq!(&resp_peq[16..], dados_peq.as_slice());
+
+    // Grande (> limite_inteiro 64 KiB): volta só os primeiros 16 KiB após os 16 bytes de tamanho e versão.
+    let resp_grd = ler_inicio_pdf_com_tamanho(&grande, "grande.pdf", 64 * 1024, 16 * 1024).unwrap();
+    assert_eq!(u64::from_le_bytes(resp_grd[..8].try_into().unwrap()), 100_000);
+    assert_eq!(resp_grd.len(), 16 + 16 * 1024);
+    assert_eq!(&resp_grd[16..], &dados_grd[..16 * 1024]);
+
+    let versao = (100_000, u64::from_le_bytes(resp_grd[8..16].try_into().unwrap()));
+
+    // Faixas exatas no meio, no fim (clamp além de EOF) e vazia após EOF.
+    let meio = ler_faixa_pdf(&grande, "grande.pdf", 50_000, 50_256, versao).unwrap();
+    assert_eq!(meio.as_slice(), &dados_grd[50_000..50_256]);
+    let fim = ler_faixa_pdf(&grande, "grande.pdf", 99_900, 120_000, versao).unwrap();
+    assert_eq!(fim.as_slice(), &dados_grd[99_900..]);
+    let alem = ler_faixa_pdf(&grande, "grande.pdf", 100_000, 100_100, versao).unwrap();
+    assert!(alem.is_empty());
+
+    // Faixa invertida ou acima do teto é recusada.
+    assert!(ler_faixa_pdf(&grande, "grande.pdf", 500, 400, versao).is_err());
+    assert!(ler_faixa_pdf(&grande, "grande.pdf", 0, PDF_MAX_FAIXA_BYTES + 1, versao).is_err());
+
+    // Gravado por cima depois de aberto: a faixa é recusada, sem misturar versões.
+    let depois = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    std::fs::File::options().write(true).open(&grande).unwrap().set_modified(depois).unwrap();
+    assert!(ler_faixa_pdf(&grande, "grande.pdf", 0, 16, versao).unwrap_err().contains("mudou"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

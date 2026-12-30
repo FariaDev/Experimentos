@@ -34,7 +34,7 @@
 #legacy-session[hidden]{display:none}
 #legacy-session p{margin:0;font-size:var(--fs-lg);color:var(--muted)}
 #legacy-session button{height:36px;padding:0 var(--space-5);font-size:var(--fs-lg);font-weight:600}
-#legacy-session .secondary{border-color:transparent;background:var(--selected);color:var(--fg)}
+#legacy-session .secondary{border-color:transparent;background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
 #legacy-session .legacy-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 /* Linha de contexto do chat lateral: de onde veio o contexto (escopo) e a
    ação que a acompanha. No tutor, o resumo do que vai junto saiu do composer
@@ -271,7 +271,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 /* Parar: neutro e invertido (estado, não ação principal — sem acento). */
 .composer-actions #stop{background:var(--fg-strong);border-color:var(--fg-strong);color:var(--bg);font-weight:600}
 .composer-actions #stop:hover{background:color-mix(in oklab,var(--fg-strong) 82%,var(--bg));border-color:transparent;color:var(--bg)}
-.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)}
+.primary{background:var(--primary);border-color:var(--primary);box-shadow:none;color:var(--primary-fg)}
 .primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
 .primary:disabled{background:var(--selected);border-color:transparent;color:var(--faint);opacity:1;box-shadow:none}
 /* Conferir com outros programas (tickets #35 e #38): a caixa de mensagem só tem
@@ -301,8 +301,8 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 .cfg-conferir-label{flex:1 0 180px}
 .settings-body .cfg-conferir-row{display:flex;align-items:center;gap:var(--space-2);min-width:0}
 .cfg-conferir-app{min-width:0;margin-right:var(--space-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-.settings-body .cfg-conferir-row button{height:30px;padding:0 14px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
-.settings-body .cfg-conferir-row button:hover:not(:disabled){background:var(--selected)}
+.settings-body .cfg-conferir-row button{height:30px;padding:0 14px;border:0;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:var(--fs-lg);font-weight:400;white-space:nowrap}
+.settings-body .cfg-conferir-row button:hover:not(:disabled){background:var(--btn-hover)}
 .cfg-conferir-hint{flex-basis:100%;margin:0;font-size:var(--fs-sm);line-height:1.45;color:var(--muted)}
 .cfg-conferir-list{margin:0 0 var(--space-5);padding:var(--space-3);border-radius:var(--r-lg);background:var(--raised)}
 .settings-body .cfg-conferir-list-body{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -369,7 +369,7 @@ summa-composer .cm-editor .cm-placeholder{color:var(--faint)}
 /* Ações da faixa no cabeçalho, à direita do rótulo. A visibilidade é decisão do
    núcleo (`hidden`); aqui só o desenho. */
 .queue-actions{display:flex;align-items:center;gap:var(--space-1);justify-content:flex-end;padding:0}
-.queue-actions button{height:24px;font-size:var(--fs-xs);padding:0 var(--space-1);box-shadow:none;color:var(--muted)}
+.queue-actions button{height:24px;font-size:var(--fs-xs);padding:0 var(--space-1);background:transparent;box-shadow:none;color:var(--muted)}
 .queue-actions button:hover{background:var(--hover);color:var(--fg)}
 .queue-actions button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 .queue-actions .queue-clear{color:var(--muted)}
