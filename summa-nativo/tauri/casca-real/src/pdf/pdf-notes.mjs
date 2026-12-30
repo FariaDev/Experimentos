@@ -84,8 +84,12 @@ const CSS = `
 #study-notes-dialog.study-notes-dialog{width:min(660px,calc(100vw - 32px));max-width:none}
 .study-notes-list{list-style:none;margin:var(--space-4) -12px 0;padding:0;max-height:min(52vh,460px);overflow:auto}
 /* Cada linha é o que a pessoa escreveu; clicar leva à página. */
-.study-note-card{display:flex;align-items:flex-start;border-radius:var(--r-sm)}
-.study-note-card+.study-note-card{box-shadow:0 -1px 0 var(--row-line)}
+.study-note-card{position:relative;display:flex;align-items:flex-start;border-radius:var(--r-sm)}
+.study-note-card+.study-note-card::before{content:'';position:absolute;top:0;left:12px;right:12px;height:1px;background:var(--row-line)}
+/* O foco contorna a linha inteira, sem cortar o número da página. */
+.study-notes-list button.study-note-open:focus-visible{outline:0;box-shadow:none}
+.study-note-card:has(.study-note-open:focus-visible){outline:2px solid var(--fg);outline-offset:-2px}
+.study-note-card:has(.study-note-open:focus-visible)::before{display:none}
 .study-note-card:is(:hover,:focus-within,.found){background:var(--hover)}
 .study-note-open{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;justify-content:stretch;gap:4px var(--space-5);height:auto;min-height:0;padding:14px 0 14px 12px;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;text-align:left;white-space:normal}
 button.study-note-open:is(:hover,:active){background:none}
