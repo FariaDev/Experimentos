@@ -257,3 +257,23 @@ fn id_que_escapa_ou_tem_nul_eh_recusado_com_o_recebido_e_o_esperado() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn gravar_troca_o_arquivo_inteiro_pelo_temporario() {
+    let dir = pasta_teste("atomico");
+    gravar_cache(&dir, "curso-a", "QUJD").unwrap();
+    gravar_cache(&dir, "curso-a", "REVG").unwrap();
+    assert_eq!(ler_cache(&dir, "curso-a").unwrap(), "REVG");
+    let nomes: Vec<_> = std::fs::read_dir(dir.join("ggb")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(nomes, ["curso-a.b64"], "nenhum temporário sobra ao lado");
+    /* Pelo temporário, o arquivo guardado é trocado inteiro, nunca reescrito no lugar. */
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let arquivo = dir.join("ggb").join("curso-a.b64");
+        let aberto = std::fs::File::open(&arquivo).unwrap();
+        gravar_cache(&dir, "curso-a", "R0hJ").unwrap();
+        assert_ne!(aberto.metadata().unwrap().ino(), std::fs::metadata(&arquivo).unwrap().ino());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
