@@ -4,7 +4,7 @@ import {$,S,save,toast} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {addAttachments} from './chat-attachments.mjs';
 import {cropRect,formulaLike} from '../pdf/pdf-quote.mjs';
-import {composerField} from '../composer/composer-field.mjs';
+import {composerField,replaceComposerRange} from '../composer/composer-field.mjs';
 import {unfoldedRect} from '../pdf/page-fold.mjs';
 import {canAskHere,openInlineAnswer} from '../tutor/inline-answer.mjs';
 
@@ -191,7 +191,8 @@ async function insertQuote(){
   catch{if(gen===S.attachGen)toast(t('image.convertFailed'));return;}
  }
  const sep=!prompt.value?'':(prompt.value.endsWith('\n\n')?'':(prompt.value.endsWith('\n')?'\n':'\n\n'));
- prompt.value=prompt.value+sep+text.split('\n').map(line=>line?`> ${line}`:'>').join('\n')+'\n\n';
+ const at=prompt.value.length;
+ replaceComposerRange(prompt,at,at,sep+text.split('\n').map(line=>line?`> ${line}`:'>').join('\n')+'\n\n');
  prompt.focus();
  prompt.setSelectionRange(prompt.value.length,prompt.value.length);
  save();
@@ -209,7 +210,7 @@ export function insertMainDraft(text,source=''){
  const base=prompt.value;
  const sep=!base?'':(base.endsWith('\n\n')?'':(base.endsWith('\n')?'\n':'\n\n'));
  const quoted=source?`${source}\n${body.split('\n').map(line=>line?`> ${line}`:'>').join('\n')}`:body;
- prompt.value=`${base}${sep}${quoted}\n\n`;
+ replaceComposerRange(prompt,base.length,base.length,`${sep}${quoted}\n\n`);
  prompt.focus();
  prompt.setSelectionRange(prompt.value.length,prompt.value.length);
  save();

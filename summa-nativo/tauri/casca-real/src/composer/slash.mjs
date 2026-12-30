@@ -6,7 +6,7 @@ import core from '../generated/slashview.core.js';
 import {supportsCapability} from '../state.mjs';
 import {t} from '../ui-text.mjs';
 import {message} from '../i18n.mjs';
-import {composerField} from './composer-field.mjs';
+import {composerField,replaceComposerRange} from './composer-field.mjs';
 
 /* Menu de comandos slash do Pi na Mesa (mesma mecânica do app Conversa):
    digitar "/" abre a lista filtrada pelo trecho digitado; ↑↓ navega com wrap,
@@ -239,8 +239,9 @@ function move(delta){
 function insert(item){
  if(!item||!field)return;
  armed=false;
- field.value=`/${item.name}`+(item.argumentHint?' ':'');
- muted=field.value;
+ /* Pelo editor, para o ⌘Z trazer de volta o que estava digitado. */
+ muted=`/${item.name}`+(item.argumentHint?' ':'');
+ replaceComposerRange(field,0,field.value.length,muted);
  hide();
  field.focus();
  try{field.setSelectionRange(field.value.length,field.value.length);}catch{}
