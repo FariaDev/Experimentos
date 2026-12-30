@@ -134,8 +134,9 @@ button.study-note-open:is(:hover,:active){background:none}
 .study-notes-dialog .study-notes-ref{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font-size:var(--fs-sm);color:var(--muted)}
 .study-notes-form #study-note-page{width:64px}
 .study-notes-dialog .study-notes-ref .study-notes-page-label{display:inline;margin:0}
-.study-notes-ref #study-note-use-selection{margin-left:auto;height:26px;border-color:transparent;background:transparent;color:var(--accent-text);padding:0 var(--space-2)}
+.study-notes-ref #study-note-use-selection{margin-left:auto;height:26px;border:0;box-shadow:none;background:transparent;color:var(--accent-text);padding:0 var(--space-2)}
 .study-notes-ref #study-note-use-selection:hover{background:var(--hover)}
+#study-notes-dialog #study-note-save{font-weight:600}
 .study-notes-dialog #study-note-quote{border:0;border-left:2px solid var(--border-strong);border-radius:0;background:transparent;padding:2px var(--space-4);margin:0 0 var(--space-3);font-family:var(--serif);font-size:var(--fs-md);resize:vertical;min-height:0}
 .study-notes-dialog #study-note-quote[hidden]{display:none}
 .study-notes-dialog #study-note-note{min-height:84px}
