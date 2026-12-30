@@ -32,8 +32,8 @@ test('o celular sabe o nome e a cor da matéria aberta, e nada antes de ligar ou
   await abrir('f');
   await abrir('mesa-free');
   assert.deepEqual(contado, [
-    {name: 'Cálculo I', figure: 'calc', light: '', dark: ''},
-    {name: 'Física', figure: 'fis', light: '#8e8e05', dark: '#b5b511'},
+    {name: 'Cálculo I', figure: 'calc', light: '', dark: '', fill: ''},
+    {name: 'Física', figure: 'fis', light: '#8e8e05', dark: '#b5b511', fill: '#68680a'},
     null,
   ]);
   await clicar('#phone-stop');
@@ -41,6 +41,6 @@ test('o celular sabe o nome e a cor da matéria aberta, e nada antes de ligar ou
   assert.equal(contado.length, 3);
   S.currentAccent = 'graphite';
   await clicar('#phone-restart');
-  assert.deepEqual(contado.at(-1), {name: 'Cálculo I', figure: '', light: '', dark: ''});
+  assert.deepEqual(contado.at(-1), {name: 'Cálculo I', figure: '', light: '', dark: '', fill: ''});
   await clicar('#phone-stop');
 });

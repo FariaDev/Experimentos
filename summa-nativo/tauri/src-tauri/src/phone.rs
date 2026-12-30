@@ -1015,7 +1015,8 @@ pub fn casca_phone_start(
 }
 
 /// O que a janela conta da matéria aberta. `figure` escolhe a cor da casa;
-/// `light`/`dark` são os tons de quem escolheu uma cor própria.
+/// `light`/`dark` são os tons de quem escolheu uma cor própria, e `fill` o dos
+/// botões principais, escurecido para a letra branca. Vazio é Grafite.
 #[derive(serde::Deserialize)]
 pub struct MateriaPedido {
     name: String,
@@ -1025,6 +1026,8 @@ pub struct MateriaPedido {
     light: String,
     #[serde(default)]
     dark: String,
+    #[serde(default)]
+    fill: String,
 }
 
 impl MateriaPedido {
@@ -1035,12 +1038,14 @@ impl MateriaPedido {
             return None;
         }
         let hex = |tom: &str| tom.len() == 7 && tom.starts_with('#') && tom[1..].bytes().all(|b| b.is_ascii_hexdigit());
-        let (light, dark) = if hex(&self.light) && hex(&self.dark) {
-            (self.light, self.dark)
+        let (light, dark, fill) = if hex(&self.light) && hex(&self.dark) {
+            let fill = if hex(&self.fill) { self.fill } else { String::new() };
+            (self.light, self.dark, fill)
         } else {
-            pagina::tons_da_figura(&self.figure)
+            let (light, dark) = pagina::tons_da_figura(&self.figure);
+            (light, dark, pagina::botao_da_figura(&self.figure))
         };
-        Some(json!({ "name": nome, "light": light, "dark": dark }))
+        Some(json!({ "name": nome, "light": light, "dark": dark, "fill": fill }))
     }
 }
 
@@ -1467,7 +1472,7 @@ mod test_integracao_http {
         let pasta = std::env::var("SUMMA_PHONE_FOTOS").ok();
         let (estado, eventos) = estado_de_teste(600_000, None);
         let idioma = std::env::var("SUMMA_PHONE_IDIOMA").unwrap_or("pt-BR".into());
-        estado.contar_materia(Some(super::MateriaPedido { name: "Cálculo I".into(), figure: "calc".into(), light: String::new(), dark: String::new() }));
+        estado.contar_materia(Some(super::MateriaPedido { name: "Cálculo I".into(), figure: "calc".into(), light: String::new(), dark: String::new(), fill: String::new() }));
         let ligado = estado.start("", Some(&idioma), Some("auto"), Some("graphite"));
         println!("PAGINA {}", ligado["url"].as_str().unwrap());
         for _ in 0..segundos {
@@ -1482,7 +1487,7 @@ mod test_integracao_http {
     }
 
     fn materia(name: &str, figure: &str) -> Option<super::MateriaPedido> {
-        Some(super::MateriaPedido { name: name.into(), figure: figure.into(), light: String::new(), dark: String::new() })
+        Some(super::MateriaPedido { name: name.into(), figure: figure.into(), light: String::new(), dark: String::new(), fill: String::new() })
     }
 
     #[test]
@@ -1495,12 +1500,12 @@ mod test_integracao_http {
         let (status, _, corpo) = get(porta, &format!("/{TOKEN_TESTE}/state/0"));
         let corpo: Value = serde_json::from_slice(&corpo).unwrap();
         assert_eq!(status, 200);
-        assert_eq!(corpo, json!({ "v": 1, "subject": { "name": "Cálculo </script> I", "light": "#8f7ddb", "dark": "#a596e6" } }));
+        assert_eq!(corpo, json!({ "v": 1, "subject": { "name": "Cálculo </script> I", "light": "#8f7ddb", "dark": "#a596e6", "fill": "#7764c0" } }));
         assert_eq!(get(porta, "/token-errado/state/0").0, 404);
         /* Cor própria entra só como cor; Livre não conta nada. */
-        estado.contar_materia(Some(super::MateriaPedido { name: "Física".into(), figure: "fis".into(), light: "red;x".into(), dark: "#ffffff".into() }));
+        estado.contar_materia(Some(super::MateriaPedido { name: "Física".into(), figure: "fis".into(), light: "red;x".into(), dark: "#ffffff".into(), fill: "red".into() }));
         let corpo = String::from_utf8(get(porta, &format!("/{TOKEN_TESTE}/state/1")).2).unwrap();
-        assert!(corpo.contains("#b88518") && !corpo.contains("red"), "{corpo}");
+        assert!(corpo.contains("#b88518") && corpo.contains("#9a6800") && !corpo.contains("red"), "{corpo}");
         estado.contar_materia(None);
         let corpo: Value = serde_json::from_slice(&get(porta, &format!("/{TOKEN_TESTE}/state/2")).2).unwrap();
         assert_eq!(corpo, json!({ "v": 3, "subject": null }));
