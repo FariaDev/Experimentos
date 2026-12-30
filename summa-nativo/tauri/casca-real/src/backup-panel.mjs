@@ -745,6 +745,11 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
     paint();
   };
   documento.defaultView?.addEventListener(LANGUAGE_EVENT, onLanguage);
+  /* A restauração pode esperar a conversa à parte solta terminar de responder. */
+  const onEsperaRestauro = (/** @type {any} */ evento) => {
+    if (state.busy) live(t(evento.detail?.esperando ? 'backup.msg.waitingSidechat' : 'backup.msg.restoring'));
+  };
+  documento.defaultView?.addEventListener('desk-restauro-espera', onEsperaRestauro);
 
   /* `abrir` devolve a promise da atualização: quem chama `await` recebe o
      painel já pintado (o shell pode usar sem corrida; o clique não espera). */
@@ -771,6 +776,7 @@ export function initBackupPanel(documento, ipc = {}, options = {}) {
   function destroy() {
     dialog.removeEventListener('keydown', onKeydown);
     documento.defaultView?.removeEventListener(LANGUAGE_EVENT, onLanguage);
+    documento.defaultView?.removeEventListener('desk-restauro-espera', onEsperaRestauro);
     dialog.remove();
   }
 
