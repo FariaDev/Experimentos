@@ -255,6 +255,28 @@ fn dir_casca() -> String {
     dir
 }
 
+/// O idioma guardado na 1.5.3. A janela nasce antes da migração: sem isto, quem
+/// usava em inglês abria a primeira vez no idioma do sistema.
+fn idioma_da_versao_anterior(mesa: &std::path::Path) -> Option<String> {
+    let texto = config::ler_texto_com_retry(&migracao::runtime_da_mesa(mesa).join("desk.json")).ok()?;
+    idioma_salvo_do_valor(serde_json::from_str::<serde_json::Value>(&texto).ok().as_ref())
+}
+
+/// O idioma da URL da primeira página: o guardado aqui; na primeira abertura, o da 1.5.3.
+fn idioma_da_primeira_pagina(salvo: Option<&str>, resolvido: &str, tem_estado: bool) -> String {
+    let pasta_escolhida = std::env::var("SUMMA_NATIVO_CASCA_DIR").is_ok_and(|v| !v.trim().is_empty());
+    if salvo.is_some() || tem_estado || pasta_escolhida {
+        return resolvido.to_string();
+    }
+    let origem = dir_legado_de(
+        std::env::var("HOME").ok(),
+        std::env::var("APPDATA").ok(),
+        std::env::var("XDG_CONFIG_HOME").ok(),
+        std::env::consts::OS,
+    );
+    idioma_da_versao_anterior(std::path::Path::new(&origem)).unwrap_or_else(|| resolvido.to_string())
+}
+
 /// Migração da primeira abertura, uma vez só, no início do setup
 /// (antes de qualquer uso da pasta): com `SUMMA_NATIVO_CASCA_DIR`
 /// definida ela nunca roda. Devolve `Ok(true)` só quando arquivos foram
@@ -2684,10 +2706,12 @@ pub fn run() {
     );
     let do_boot = ler_config_inicial_com_estado(casca, estado_boot.as_ref());
     let idioma_inicial = do_boot.idioma_resolvido.clone();
+    let idioma_da_url = idioma_da_primeira_pagina(
+        do_boot.idioma_salvo.as_deref(), &do_boot.idioma_resolvido, estado_boot.is_some());
     configurar_url_inicial(
         &mut contexto,
         do_boot.casca_real,
-        &do_boot.idioma_resolvido,
+        &idioma_da_url,
         do_boot.tema.as_deref(),
     );
     let construtor = construtor.on_page_load(|webview, carga| {
@@ -3464,6 +3488,22 @@ mod test_idioma_e_saida {
         assert_eq!(medida(Some((1100.0, 700.0))), (1100.0, 700.0));
         assert_eq!(medida(Some((300.0, 200.0))), (720.0, 650.0));
         assert_eq!(medida(None), (1600.0, 1020.0));
+    }
+
+    #[test]
+    fn primeira_abertura_usa_o_idioma_guardado_na_versao_anterior() {
+        use super::{idioma_da_primeira_pagina, idioma_da_versao_anterior};
+        let mesa = std::env::temp_dir().join(format!("summa-idioma-anterior-{}", std::process::id()));
+        let runtime = mesa.join("dados");
+        std::fs::create_dir_all(&runtime).unwrap();
+        assert_eq!(idioma_da_versao_anterior(&mesa), None);
+        std::fs::write(mesa.join("config.json"), serde_json::json!({"runtimePath": runtime}).to_string()).unwrap();
+        std::fs::write(runtime.join("desk.json"), r#"{"uiLanguage":"en"}"#).unwrap();
+        assert_eq!(idioma_da_versao_anterior(&mesa).as_deref(), Some("en"));
+        std::fs::write(runtime.join("desk.json"), r#"{"uiLanguage":"auto"}"#).unwrap();
+        assert_eq!(idioma_da_versao_anterior(&mesa), None);
+        let _ = std::fs::remove_dir_all(&mesa);
+        assert_eq!(idioma_da_primeira_pagina(Some("pt-BR"), "pt-BR", true), "pt-BR");
     }
 
     #[test]
