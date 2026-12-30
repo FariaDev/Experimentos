@@ -49,6 +49,9 @@ const ESPERA_ESTADO: Duration = Duration::from_secs(20);
 const TIMEOUT_CORPO: Duration = Duration::from_secs(120);
 const TETO_CABECALHOS: usize = 65_536;
 const TETO_CORPO_DESCARTE: u64 = 4 * MAX_FOTO_BYTES as u64;
+/// O código de seis números do endereço curto vale para o servidor inteiro:
+/// depois destes erros, de quem quer que seja, só um código novo (Reiniciar).
+const MAX_ERROS_CODIGO: u32 = 5;
 
 #[derive(Debug, Clone, Copy)]
 struct VigiaRede {
@@ -124,6 +127,9 @@ struct InternoPhone {
     port: u16,
     candidates: Vec<rede::CandidatoPhone>,
     token: Option<String>,
+    /// Seis números que trocam o endereço curto pelo token; novo a cada Ligar.
+    codigo: String,
+    erros_codigo: u32,
     photos: u32,
     total: u64,
     photo_ids: HashSet<String>,
@@ -147,6 +153,13 @@ impl InternoPhone {
             _ => String::new(),
         }
     }
+    /// O que a pessoa digita no celular: só o endereço, sem o token.
+    fn endereco_curto(&self) -> String {
+        if self.url().is_empty() {
+            return String::new();
+        }
+        format!("{}:{}", self.address, self.port)
+    }
     fn snapshot(&self) -> Value {
         let url = self.url();
         let matriz = if url.is_empty() {
@@ -167,6 +180,9 @@ impl InternoPhone {
             "count": self.flow.count(),
             "seen": self.seen,
             "url": url,
+            "short": self.endereco_curto(),
+            "code": self.codigo,
+            "locked": self.erros_codigo >= MAX_ERROS_CODIGO,
             "address": self.address,
             "candidates": self.candidates,
             "qr": matriz,
@@ -177,6 +193,8 @@ impl InternoPhone {
     fn fechar_servidor(&mut self) {
         self.rodando = false;
         self.token = None;
+        self.codigo.clear();
+        self.erros_codigo = 0;
         self.port = 0;
         self.address.clear();
     }
@@ -257,6 +275,8 @@ impl PhoneEstado {
                 port: 0,
                 candidates: Vec::new(),
                 token: None,
+                codigo: String::new(),
+                erros_codigo: 0,
                 photos: 0,
                 total: 0,
                 photo_ids: HashSet::new(),
@@ -367,6 +387,7 @@ impl PhoneEstado {
             interno.address = alvo.address.clone();
             interno.port = port;
             interno.token = Some(token);
+            interno.codigo = codigo_de_seis();
             interno.geracao += 1;
             interno.rodando = true;
             interno.ultimo_pedido = Instant::now();
@@ -535,6 +556,10 @@ enum Rota {
     Pagina,
     Foto,
     Estado,
+    /// `GET /`: o endereço curto, que pede o código.
+    Entrada,
+    /// `POST /code`: o código digitado.
+    Codigo,
     Outra,
 }
 
@@ -542,6 +567,18 @@ fn segredo_base64url(bytes: usize) -> String {
     let mut buffer = vec![0u8; bytes];
     getrandom::fill(&mut buffer).expect("getrandom do sistema operacional");
     URL_SAFE_NO_PAD.encode(buffer)
+}
+
+/// Seis números sorteados sem viés (descarta a sobra acima do último milhão).
+fn codigo_de_seis() -> String {
+    loop {
+        let mut b = [0u8; 4];
+        getrandom::fill(&mut b).expect("getrandom do sistema operacional");
+        let n = u32::from_le_bytes(b);
+        if n < u32::MAX - u32::MAX % 1_000_000 {
+            return format!("{:06}", n % 1_000_000);
+        }
+    }
 }
 
 /// Igualdade em tempo constante para o token do caminho (o `tokenOk` fiel
@@ -608,9 +645,11 @@ fn responder(
     let frase = match status {
         200 => "OK",
         201 => "Created",
+        403 => "Forbidden",
         404 => "Not Found",
         413 => "Payload Too Large",
         415 => "Unsupported Media Type",
+        429 => "Too Many Requests",
         _ => "Status",
     };
     let mut cabeca = format!(
@@ -729,7 +768,11 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
     let Some(pedido) = ler_cabecalhos(&mut stream) else {
         return;
     };
-    let rota = if pedido.segmentos.len() == 1 && pedido.metodo == "GET" {
+    let rota = if pedido.segmentos.is_empty() && pedido.metodo == "GET" {
+        Rota::Entrada
+    } else if pedido.segmentos.len() == 1 && pedido.metodo == "POST" && pedido.segmentos[0] == "code" {
+        Rota::Codigo
+    } else if pedido.segmentos.len() == 1 && pedido.metodo == "GET" {
         Rota::Pagina
     } else if pedido.segmentos.len() == 2 && pedido.metodo == "POST" && pedido.segmentos[1] == "photo" {
         Rota::Foto
@@ -748,6 +791,19 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
                 .is_some_and(|token| token_confere(token, &primeiro))
     };
     let (lang, _, _) = estado.look_atual();
+    /* Antes do portão do token: quem digitou o endereço curto ainda não o tem.
+       Nada disto conta como uso, senão um estranho segurava a recepção ligada. */
+    if rota == Rota::Entrada {
+        let (look, cast) = estado.css_da_pagina();
+        let nonce = crate::base64_codificar(&segredo_bytes(12));
+        let corpo = pagina::pagina_codigo_html(&lang, &nonce, &look, &cast);
+        responder_pagina(&mut stream, 200, &corpo, &csp_da_pagina(&nonce), pedido.gzip);
+        return;
+    }
+    if rota == Rota::Codigo {
+        atender_codigo(&estado, &mut stream, &pedido, geracao);
+        return;
+    }
     if !aberta {
         if rota == Rota::Pagina {
             let (look, cast) = estado.css_da_pagina();
@@ -795,10 +851,55 @@ fn atender_conexao(estado: Arc<PhoneEstado>, mut stream: TcpStream, geracao: u64
         }
         Rota::Estado => atender_estado(&estado, &mut stream, &pedido.segmentos[2], geracao),
         Rota::Foto => atender_upload(&estado, &mut stream, pedido, geracao),
-        Rota::Outra => {
+        Rota::Entrada | Rota::Codigo | Rota::Outra => {
             responder(&mut stream, 404, "application/json", json_negado().to_string().as_bytes(), "");
         }
     }
+}
+
+/// `POST /code`: o código certo devolve o caminho com o token; o errado conta,
+/// e depois de `MAX_ERROS_CODIGO` nem o certo entra. Quem já tem o token (o QR,
+/// ou um celular ligado antes) segue como estava.
+fn atender_codigo(estado: &PhoneEstado, stream: &mut TcpStream, pedido: &PedidoHttp, geracao: u64) {
+    const TETO: usize = 16;
+    let tamanho = pedido.content_length.unwrap_or(0);
+    let mut corpo = pedido.resto.clone();
+    if tamanho <= TETO {
+        let _ = stream.set_read_timeout(Some(TIMEOUT_CABECALHO));
+        let mut bloco = [0u8; TETO];
+        while corpo.len() < tamanho {
+            match stream.read(&mut bloco) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => corpo.extend_from_slice(&bloco[..n]),
+            }
+        }
+    }
+    if tamanho != 6 || corpo.len() < 6 || !corpo[..6].iter().all(u8::is_ascii_digit) {
+        responder(stream, 404, "application/json", json_negado().to_string().as_bytes(), "");
+        return;
+    }
+    /* Conferir e contar sob o mesmo lock: pedidos ao mesmo tempo não furam o limite. */
+    let (status, resposta, travou) = {
+        let mut interno = estado.interno.lock().expect("lock do phone");
+        if !interno.rodando || interno.geracao != geracao {
+            (404, json_negado(), false)
+        } else if interno.erros_codigo >= MAX_ERROS_CODIGO {
+            (429, json!({ "ok": false }), false)
+        } else if token_confere(&interno.codigo, &String::from_utf8_lossy(&corpo[..6])) {
+            interno.ultimo_pedido = Instant::now();
+            let token = interno.token.clone().unwrap_or_default();
+            (200, json!({ "ok": true, "path": format!("/{token}") }), false)
+        } else {
+            interno.erros_codigo += 1;
+            let travou = interno.erros_codigo >= MAX_ERROS_CODIGO;
+            (if travou { 429 } else { 403 }, json!({ "ok": false }), travou)
+        }
+    };
+    if travou {
+        (estado.logar)("phone", "info", "código errado vezes demais: o endereço curto travou até Reiniciar");
+        (estado.emitir)("phone-event", json!({ "status": estado.status() }));
+    }
+    responder(stream, status, "application/json", resposta.to_string().as_bytes(), "");
 }
 
 /// `GET /<token>/state/<versão>`: segura o pedido até a matéria ser outra que a
@@ -1288,7 +1389,7 @@ mod test_integracao_http {
             String::from_utf8_lossy(&corpo).contains("parou de receber fotos"),
             "página vencida"
         );
-        let (status, _, corpo) = get(porta, "/");
+        let (status, _, corpo) = get(porta, "/a/b");
         assert_eq!(status, 404);
         assert_eq!(
             serde_json::from_slice::<Value>(&corpo).unwrap(),
@@ -1296,6 +1397,68 @@ mod test_integracao_http {
         );
         let (status, _, _) = get(porta, &format!("/{TOKEN_TESTE}/photo"));
         assert_eq!(status, 404, "GET na rota da foto não é página");
+        estado.stop(false);
+    }
+
+    fn digitar(porta: u16, codigo: &str) -> (u16, Value) {
+        let (status, _, corpo) = post_foto(porta, "/code", codigo.as_bytes(), None);
+        (status, serde_json::from_slice(&corpo).unwrap_or(Value::Null))
+    }
+
+    fn outro_codigo(certo: &str) -> String {
+        format!("{:06}", (certo.parse::<u32>().unwrap() + 1) % 1_000_000)
+    }
+
+    #[test]
+    fn endereco_curto_troca_o_codigo_pelo_token() {
+        let (estado, _) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let codigo = ligado["code"].as_str().unwrap().to_string();
+        assert!(codigo.len() == 6 && codigo.bytes().all(|b| b.is_ascii_digit()), "{codigo}");
+        assert_eq!(ligado["short"], format!("127.0.0.1:{porta}"));
+        assert_eq!(ligado["locked"], false);
+        let (status, cabecas, corpo) = get(porta, "/");
+        let html = String::from_utf8_lossy(&corpo).into_owned();
+        assert_eq!(status, 200);
+        assert!(cabecas.contains("form-action 'none'"), "{cabecas}");
+        assert!(html.contains("Digite o código") && !html.contains(TOKEN_TESTE) && !html.contains(&codigo));
+        assert_eq!(estado.status()["seen"], false, "a página do código não é o celular ligado");
+        assert_eq!(digitar(porta, &outro_codigo(&codigo)), (403, json!({ "ok": false })));
+        assert_eq!(digitar(porta, &codigo), (200, json!({ "ok": true, "path": format!("/{TOKEN_TESTE}") })));
+        for ruim in ["", "12345", "1234567", "abcdef"] {
+            assert_eq!(digitar(porta, ruim).0, 404, "{ruim:?} não é um código");
+        }
+        assert_eq!(estado.stop(false)["code"], "");
+    }
+
+    #[test]
+    fn codigo_trava_no_servidor_inteiro_sem_derrubar_quem_ja_entrou() {
+        let (estado, eventos) = estado_de_teste(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let codigo = ligado["code"].as_str().unwrap().to_string();
+        /* Pedidos ao mesmo tempo: só quatro erros são respondidos como erro. */
+        let errado = outro_codigo(&codigo);
+        let respostas: Vec<u16> = (0..12)
+            .map(|_| {
+                let errado = errado.clone();
+                std::thread::spawn(move || digitar(porta, &errado).0)
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|t| t.join().unwrap())
+            .collect();
+        assert_eq!(respostas.iter().filter(|&&s| s == 403).count(), super::MAX_ERROS_CODIGO as usize - 1, "{respostas:?}");
+        assert_eq!(digitar(porta, &codigo).0, 429, "travado, nem o certo entra");
+        assert_eq!(estado.status()["locked"], true);
+        assert_eq!(eventos.lock().unwrap().iter().filter(|e| e["status"]["locked"] == true).count(), 1);
+        /* O celular que já tem o token segue mandando foto. */
+        assert_eq!(get(porta, &format!("/{TOKEN_TESTE}")).0, 200);
+        assert_eq!(post_foto(porta, &format!("/{TOKEN_TESTE}/photo"), &jpeg_sintetico(), Some("depois-01")).0, 201);
+        let novo = estado.start("", Some("pt-BR"), Some("auto"), Some("graphite"));
+        assert_eq!(novo["locked"], false);
+        assert_eq!(digitar(porta_do_status(&novo), novo["code"].as_str().unwrap()).0, 200);
         estado.stop(false);
     }
 
@@ -1475,6 +1638,7 @@ mod test_integracao_http {
         estado.contar_materia(Some(super::MateriaPedido { name: "Cálculo I".into(), figure: "calc".into(), light: String::new(), dark: String::new(), fill: String::new() }));
         let ligado = estado.start("", Some(&idioma), Some("auto"), Some("graphite"));
         println!("PAGINA {}", ligado["url"].as_str().unwrap());
+        println!("CODIGO {}", ligado["code"].as_str().unwrap());
         for _ in 0..segundos {
             std::thread::sleep(Duration::from_secs(1));
             let Some(pasta) = &pasta else { continue };

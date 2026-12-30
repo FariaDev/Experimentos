@@ -95,7 +95,10 @@ function paint(){
  paintQr(live?status.qr:null);
  $('#phone-qr').hidden=!live;
  $('#phone-address-row').hidden=!live;
- $('#phone-address').textContent=live?status.url:'';
+ $('#phone-address').textContent=live?status.short||status.url:'';
+ const code=live&&status.code?`${status.code.slice(0,3)} ${status.code.slice(3)}`:'';
+ $('#phone-code').textContent=code?t(status.locked?'phone.codeLocked':'phone.code',{code}):'';
+ $('#phone-code').hidden=!code;
  paintNetworks(status);
  $('#phone-restart').hidden=live||phone.starting;
  $('#phone-hint').hidden=!(live&&!status.seen&&status.isolated);

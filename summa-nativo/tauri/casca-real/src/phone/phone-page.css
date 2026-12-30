@@ -148,3 +148,11 @@ label.btn input{position:absolute;width:1px;height:1px;opacity:0}
 #view-status{text-align:center;font-size:15px}
 #view-status.bad{color:var(--bad)}
 .view .btn{font-family:inherit}
+
+/* ---------- endereço curto: o código de seis números ---------- */
+.code-form{display:flex;flex-direction:column;gap:12px}
+#code{width:100%;min-height:64px;padding:0 16px;border:1px solid var(--edge);border-radius:var(--r-sm);background:var(--card);color:var(--fg);font:inherit;font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:.3em;text-align:center}
+#code:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.code-form .btn{font-family:inherit}
+#code-error{color:var(--bad);font-weight:600;text-align:center}
+#code-error:empty{display:none}
