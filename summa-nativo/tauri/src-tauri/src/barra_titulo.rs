@@ -512,9 +512,13 @@ pub fn casca_janela_controle(app: tauri::AppHandle, acao: String) -> Result<(), 
     let janela = janela_principal(&app)
         .ok_or_else(|| "casca_janela_controle: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     match acao.as_str() {
-        "minimizar" => janela
-            .minimize()
-            .map_err(|erro| format!("casca_janela_controle: minimizar recusado: {erro}")),
+        "minimizar" => {
+            janela
+                .minimize()
+                .map_err(|erro| format!("casca_janela_controle: minimizar recusado: {erro}"))?;
+            crate::memoria_webview::sincronizar_webview(&janela);
+            Ok(())
+        }
         "maximizar" => {
             let maximizada = janela
                 .is_maximized()

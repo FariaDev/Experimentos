@@ -71,6 +71,7 @@ mod livre;
 mod menu;
 mod material_pdf;
 mod medicao;
+mod memoria_webview;
 mod mesa;
 mod mesa_mcp;
 mod mesa_mcp_http;
@@ -2703,6 +2704,7 @@ pub fn run() {
                 return;
             }
             if let Some(janela) = app.get_webview_window("principal") {
+                memoria_webview::preparar_visivel(&janela);
                 let _ = janela.unminimize();
                 let _ = janela.show();
                 let _ = janela.set_focus();
@@ -2825,6 +2827,7 @@ pub fn run() {
             if matches!(evento, WindowEvent::Destroyed) {
                 menu::esquecer_janela(janela.label());
             }
+            memoria_webview::ao_evento_janela(janela, evento);
             // B.11 fatia 5: a janela lateral desanexada avisa a principal
             // quando fecha (o shim limpa a preferência e reabre o painel) e
             // quando muda de lugar/tamanho (para lembrar os limites).
