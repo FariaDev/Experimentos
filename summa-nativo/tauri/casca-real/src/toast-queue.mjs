@@ -45,6 +45,7 @@ function toastItemFact(item){return{$:'Toast',text:item.text,closing:item.closin
    vai para o topo da camada superior a cada aviso — mostrar de novo o põe
    acima de um `<dialog>` modal aberto depois dele. Sem aviso, sai da camada. */
 function raiseToast(box){
+ box.toggleAttribute?.('data-over-dialog',!!document.querySelector('dialog[open]'));
  if(typeof box.showPopover!=='function')return;
  try{if(box.matches(':popover-open'))box.hidePopover();box.showPopover();}catch{}
 }

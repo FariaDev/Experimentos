@@ -1,24 +1,41 @@
 /* Aviso "Desfazer" (src/undo-deletion.mjs).
  *
  * Separado do toast global de propósito: o aviso tem botão e erro
- * próprios e não depende do estado do toast. Fica acima do canto do toast para
- * os dois conviverem sem sobreposição. O integrador liga este arquivo com
+ * próprios e não depende do estado do toast. Com os dois na tela, o toast fica
+ * logo acima dele. O integrador liga este arquivo com
  * `<link rel="stylesheet" href="src/undo-notice.css">` no index.html. */
 
-/* A mesma pílula do aviso comum, numa linha: o que saiu, Desfazer e fechar. */
+/* Um lugar só para os avisos rápidos, este e o `#toast` (Lucas, 30/12): no
+   centro da folha, embaixo. Com a caixa de mensagem ali, logo acima dela; em
+   janela estreita, no alto. */
+body{
+ --notice-x:calc((100vw + var(--side-w) - var(--chat)) / 2);
+ --notice-w:calc(100vw - var(--side-w) - var(--chat) - 2 * var(--pad));
+ --notice-bottom:32px;
+}
+body:is(.chat-collapsed,.chat-full,.mini-mode){
+ --notice-x:calc((100vw + var(--side-w)) / 2);
+ --notice-w:calc(100vw - var(--side-w) - 2 * var(--pad));
+ --notice-bottom:calc(anchor(--composer top, 20px) + 12px);
+}
+body:is(.mini-mode,.livro-cheio,[data-first-run]){--notice-x:50vw;--notice-w:calc(100vw - 2 * var(--pad))}
+/* Caixa no meio da tela, ou nenhuma: o pé da janela está livre. */
+body:is(.free-blank.chat-full,.livro-cheio){--notice-bottom:32px}
+/* A pílula, numa linha: o que saiu, Desfazer e fechar. */
 #undo-notice{
- position:fixed;bottom:32px;left:calc((100% + var(--side-w) - var(--chat)) / 2);translate:-50% 0;z-index:11;
+ position:fixed;anchor-name:--undo;bottom:var(--notice-bottom);left:var(--notice-x);translate:-50% 0;z-index:21;
  box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-5);
- width:max-content;max-width:min(520px,calc(100% - var(--side-w) - var(--chat) - 2 * var(--pad)));min-height:52px;
+ width:max-content;max-width:min(520px,var(--notice-w));min-height:52px;
  padding:8px 10px 8px 22px;border:0;border-radius:var(--r-round);
  background:var(--fg);color:var(--bg);box-shadow:var(--shadow-pop);
 }
-body.chat-collapsed #undo-notice{left:calc((100% + var(--side-w)) / 2)}
-/* Janela estreita: o tutor fica embaixo da folha, e o aviso cobriria a caixa dele. */
-@media (max-width:900px){#undo-notice,body.chat-collapsed #undo-notice{top:58px;bottom:auto;left:calc((100% + var(--side-w)) / 2);max-width:calc(100% - var(--side-w) - 2 * var(--pad))}}
+@media (max-width:900px){
+ body:not(.mini-mode,.livro-cheio,[data-first-run]){--notice-x:calc((100vw + var(--side-w)) / 2);--notice-w:calc(100vw - var(--side-w) - 2 * var(--pad))}
+ body:not(.mini-mode) #undo-notice{top:58px;bottom:auto}
+}
 #undo-notice[hidden]{display:none}
 /* Num diálogo é a mesma pílula, no meio da janela como ele. */
-dialog #undo-notice{top:auto;bottom:32px;left:50%;max-width:min(520px,calc(100vw - 32px))}
+body dialog #undo-notice{top:auto;bottom:32px;left:50%;max-width:min(520px,calc(100vw - 32px))}
 #undo-notice .undo-notice-text{flex:1;margin:0;font-size:var(--fs-lg);overflow-wrap:anywhere}
 #undo-notice .undo-notice-error{flex:0 0 100%;margin:4px 0;font-size:var(--fs-md);overflow-wrap:anywhere}
 #undo-notice .undo-notice-actions{display:flex;align-items:center;gap:var(--space-1)}

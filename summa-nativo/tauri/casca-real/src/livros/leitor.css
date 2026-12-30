@@ -211,7 +211,7 @@ body.chat-collapsed #sidebar .livros-tutor{display:block;background:none}
 body.chat-collapsed #sidebar .livros-tutor[hidden]{display:none}
 body.chat-collapsed #sidebar .livros-tutor>:not(.livros-tutor-form),body.chat-collapsed #sidebar .livros-tutor-pe{display:none}
 body.chat-collapsed #sidebar .livros-tutor-form{padding:0}
-body.chat-collapsed #sidebar .livros-tutor-caixa{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
+body.chat-collapsed #sidebar .livros-tutor-caixa{anchor-name:--composer;display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-radius:var(--r-toast);box-shadow:var(--shadow-pop)}
 body.chat-collapsed #sidebar .livros-tutor-chips{flex:0 0 auto;margin-inline-end:50%}
 body.chat-collapsed #sidebar .livros-tutor-caixa textarea{flex:1;order:2;width:auto;min-width:0;max-height:120px;padding:0 var(--space-2)}
 body.chat-collapsed #sidebar .livros-tutor-rodape{display:contents}
