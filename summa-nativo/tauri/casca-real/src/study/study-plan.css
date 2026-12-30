@@ -96,6 +96,8 @@ body.chat-collapsed .plan-page{padding-bottom:130px}
 .stats-tip span{display:flex;align-items:center;gap:8px}
 .stats-tip em{margin-left:auto;padding-left:16px;font-style:normal;color:var(--muted)}
 :is(.stats-tip,.stats-courses) i{display:inline-block;flex:none;width:10px;height:10px;border-radius:var(--r-mark);background:var(--subject)}
+/* Matéria sem cor herdaria a da matéria aberta: aqui ela é a neutra. */
+:is(.stats-col,.stats-tip,.stats-courses) i:not([data-subject]){--subject:var(--sub-none)}
 .stats-courses{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .stats-courses :is(th,td){height:46px;padding:0 0 0 20px;text-align:right;white-space:nowrap}
 .stats-courses th{height:30px;font-weight:400;color:var(--muted)}
