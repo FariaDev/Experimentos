@@ -22,7 +22,10 @@ import {revealHistoryMessage,afterHistoryLayout} from '../chat/chat.mjs';
  * @example await openStudyDestination({kind:'review'}, hit, null) // true
  */
 export async function openStudyDestination(destination,hit,sidechat,{annotate=false}={}){
- if(destination.kind==='review'){await selectTab('review','review');return true;}
+ if(destination.kind==='review'){
+  await selectTab('review','review');
+  (await import('../review.mjs')).openReviewCard(destination);return true;
+ }
  closeLivrosTab();
  /* #183: o lateral também abre na fala encontrada, como o principal. */
  if(destination.kind==='sidechat'){
@@ -32,7 +35,7 @@ export async function openStudyDestination(destination,hit,sidechat,{annotate=fa
  if(destination.kind==='note'){
   if(destination.unavailable)toast(t('study.noteMaterialGone'));
   else await openRef(destination.name,destination.page,destination.path);
-  openPdfNotes({path:destination.path,name:destination.name,page:destination.page});return true;
+  openPdfNotes({path:destination.path,name:destination.name,page:destination.page,find:destination.id});return true;
  }
  if(['pdf','material'].includes(destination.kind)){
   const opened=await openRef(destination.name,destination.page||1,destination.path);

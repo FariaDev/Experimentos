@@ -11,6 +11,7 @@ import {showPdf} from './tabs.mjs';
 import {offerBack,placeOf,restorePlace,takeBack} from './pdf/back-point.mjs';
 import {measuredViewport} from './pdf/pdf-layout.mjs';
 import {pdfMemory} from './pdf/pdf-memory.mjs';
+import {openPdfNotes} from './pdf/pdf-notes-loader.mjs';
 
 /* Navegação entre a resposta e o material (pedido 5): a citação que o "Citar"
    escreve (`Limites.pdf, p. 7`) — e qualquer citação parecida que o Pi devolva
@@ -124,7 +125,7 @@ export async function fillMarksMenu(panel){
  let notes=[];
  try{notes=(await window.desk.studyNotesRead({}))?.items||[];}catch{/* o diálogo de Anotações diz o erro; o menu fica só com as marcas */}
  if(!box.isConnected||panel.path!==path)return;
- paint(notes.filter(note=>note?.ref?.path===path).slice(0,MENU_NOTES));
+ paint(notes.filter(note=>note?.ref?.path===path));
 }
 
 function notesSection(panel,notes){
@@ -133,7 +134,7 @@ function notesSection(panel,notes){
  const title=document.createElement('h4');
  title.textContent=t('study.notes');
  section.append(title);
- for(const note of notes){
+ for(const note of notes.slice(0,MENU_NOTES)){
   const page=Math.max(1,Number(note.ref.page)||1);
   const button=document.createElement('button');
   button.type='button';button.className='nav-note';
@@ -142,6 +143,13 @@ function notesSection(panel,notes){
   button.append(text,where);
   button.addEventListener('click',()=>panel.goto(page));
   section.append(button);
+ }
+ /* Passou do que cabe no menu: o resto está na lista de Anotações. */
+ if(notes.length>MENU_NOTES){
+  const all=document.createElement('button');
+  all.type='button';all.textContent=t('annot.seeAll',{count:notes.length});
+  all.addEventListener('click',()=>void openPdfNotes().catch(error=>toast(error.message)));
+  section.append(all);
  }
  return section;
 }

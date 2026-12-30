@@ -478,7 +478,11 @@ function criarMetodosEstudo(deps) {
     return retorno;
   }
 
-  function studyNotesUndo(token) { return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token)); }
+  /* O aviso manda `{token}`, como no `reviewUndo`. */
+  function studyNotesUndo(payload) {
+    const token = typeof payload === 'string' ? payload : String(payload?.token || '');
+    return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token));
+  }
   async function studyNotesUndoNaVez(token) {
     afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();

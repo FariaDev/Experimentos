@@ -151,6 +151,8 @@ function arrangeSide(box){
  box.querySelector('.tab-sep')?.remove();
  const tools=document.createElement('div');tools.className='side-tools';tools.setAttribute('role','presentation');
  tools.append(...[review,pick('geogebra'),pick(LIVROS_TAB_ID),planRow].filter(node=>!!node));
+ /* Quatro lugares, não matérias: cada um recebe o Tab, como um botão. */
+ for(const button of tools.querySelectorAll('button'))button.tabIndex=0;
  box.prepend(tools,title);
  if(free)box.append(free);
  /* Nova matéria é ação, não aba: fica logo depois da lista. */
@@ -266,27 +268,36 @@ async function selectCourse(id){
   else document.querySelector('#course-tabs button.active')?.focus();
  }
 }
+/* As setas andam dentro do grupo em que o foco está: ferramentas ou matérias.
+   Nas ferramentas só levam o foco; abrir é com Enter, para não abrir uma a uma. */
+function focusGroup(){
+ const tools=!!document.activeElement?.closest('.side-tools');
+ const all=/** @type {HTMLElement[]} */([...document.querySelectorAll('#course-tabs button[role="tab"]:not([disabled]),#course-tabs .side-tools button:not([disabled])')]);
+ return {tools,tabs:all.filter(tab=>!!tab.closest('.side-tools')===tools)};
+}
 /* Setas do tablist: movem o foco e ativam como o clique (o roving tabindex vem
    do núcleo: aba ativa `0`, demais `-1`). */
 function moveTabFocus(dir){
- const tabs=[...document.querySelectorAll('#course-tabs button[role="tab"]:not([disabled])')];
+ const {tools,tabs}=focusGroup();
  if(!tabs.length)return;
  const i=Math.max(0,tabs.indexOf(/** @type {HTMLElement} */ (document.activeElement)));
  const next=tabs[(i+dir+tabs.length)%tabs.length];
  const id=next.dataset.id||'';
  next.focus();
- if(id&&id!=='geogebra'&&id!==LIVROS_TAB_ID)tabFocusId=id;
+ if(tools)return;
+ if(id)tabFocusId=id;
  selectTab(id);
 }
 /* Home/End do tablist: a mesma ativação das setas, nas pontas.
    @example focusEdgeTab('last'); // foca e ativa a última aba */
 function focusEdgeTab(edge){
- const tabs=[...document.querySelectorAll('#course-tabs button[role="tab"]:not([disabled])')];
+ const {tools,tabs}=focusGroup();
  const next=edge==='last'?tabs.at(-1):tabs[0];
  if(!next)return;
  const id=next.dataset.id||'';
  next.focus();
- if(id&&id!=='geogebra'&&id!==LIVROS_TAB_ID)tabFocusId=id;
+ if(tools)return;
+ if(id)tabFocusId=id;
  selectTab(id);
 }
 /* Abas que valem para ⌘Tab e ⌘1–9, na ordem de sempre: a Livre, as matérias, o

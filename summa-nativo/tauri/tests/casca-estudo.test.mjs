@@ -667,7 +667,7 @@ test('tinta: anotar, persistir isolado e reabrir com a anotação; desfazer volt
     mode: 'remove', key: {id: salvo.items[0].id},
   });
   assert.ok(removido.undoToken);
-  const desfeito = await reaberto.metodos.studyNotesUndo(removido.undoToken);
+  const desfeito = await reaberto.metodos.studyNotesUndo({token: removido.undoToken}); /* a forma que o aviso manda */
   assert.equal(desfeito.ok, true);
   assert.ok(desfeito.items.some((n) => n.quote === 'f contínua em [a, b]'));
 });

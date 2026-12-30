@@ -200,6 +200,8 @@ async function refresh(){
   board.data={items:all,summary:data?.summary||null,errorPattern:String(data?.errorPattern?.text||'')};
   paint();
   if(trainingWaits){trainingWaits=false;if(trainingShown())focusTraining();}
+  if(cardWait)focusCard();
+  if(focusWaits){focusWaits=false;if(document.activeElement===document.body||$('#review-view')?.contains(document.activeElement))focusErrors();}
   if(errorsWait){errorsWait=false;if(notebook.shownView()==='errors')focusErrors();}
   window.dispatchEvent(new CustomEvent('desk-review-summary',{detail:{due:data?.summary?.due}}));
  }catch(error){
@@ -259,6 +261,28 @@ function openTraining(again=false){
 const trainingShown=()=>treino.showing()&&!['all','errors'].includes(notebook.shownView());
 /* A escolha e os erros só aparecem com a agenda lida: o foco espera por ela. */
 let trainingWaits=false,errorsWait=false;
+/** O cartão que a Busca achou, até a agenda chegar. @type {{question?: string, path?: string, page?: number}|null} */
+let cardWait=null;
+/* A lista muda duas vezes ao tirar ou devolver um cartão: já, e com a agenda relida. */
+let focusWaits=false;
+function focusSoon(){
+ focusWaits=!board.data;
+ focusErrors();
+}
+
+/** Mostra na revisão o cartão achado na Busca. @param {{question?: string, path?: string, page?: number}} card @example openReviewCard({question:'O que é um limite?'}); */
+export function openReviewCard(card){
+ cardWait=card;
+ if(board.data)focusCard();
+}
+
+function focusCard(){
+ const want=cardWait||{};cardWait=null;
+ const same=scheduleItems().filter(item=>String(item.question||'').startsWith(String(want.question||'\0')));
+ const item=same.find(one=>String(one.ref?.path||'')===String(want.path||'')&&(Number(one.ref?.page)||1)===(Number(want.page)||1))||same[0];
+ if(!item)return;
+ treino.setAside();selectReview(item.id);notebook.showReview();focusErrors();
+}
 
 function showErrors(){
  notebook.showErrors();
@@ -383,7 +407,7 @@ async function saveReview(payload){
     scopeKey:String(S.currentCourseId||''),
     scopeNow:()=>String(S.currentCourseId||''),
     onUndone:result=>{
-     if(Array.isArray(result?.items)){S.reviewItems=result.items;board.data=null;drawReview();}
+     if(Array.isArray(result?.items)){S.reviewItems=result.items;board.data=null;drawReview();if(S.reviewActive)focusSoon();}
     }
    }).catch(error=>console.error('Desfazer do caderno:',error?.message||error));
   }
@@ -401,7 +425,9 @@ async function removeItem(id){
  const item=entryItem(id);
  if(!item)return;
  /* Sem pergunta antes: o aviso já oferece Desfazer. */
- await saveReview({mode:'remove',item:coreItemPlain(item)});
+ if(!await saveReview({mode:'remove',item:coreItemPlain(item)}))return;
+ /* O botão saiu com o cartão: o foco vai ao próximo, ou ao fim da lista. */
+ if(document.activeElement===document.body)focusSoon();
 }
 
 /* ---------- o diálogo ---------- */

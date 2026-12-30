@@ -203,7 +203,8 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         scope: courseId === FREE || !courseId ? 'runtime' : 'course',
         courseId,
         engine: base.startsWith('claude-') ? 'claude' : 'opencode',
-        title: text(record.preview, MAX_TITLE),
+        /* A prévia guardada pode trazer o contexto que vai junto da pergunta. */
+        title: text(deps.falaVisivel?.(String(record.preview || '')) ?? record.preview, MAX_TITLE),
         when: whole(record.started),
         messages: Array.isArray(record.messages) ? record.messages : [],
         stats,

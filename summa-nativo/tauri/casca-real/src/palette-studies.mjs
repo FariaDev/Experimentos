@@ -39,6 +39,14 @@ export const pdfLabel = (name) => String(name || '').replace(/\.pdf$/i, '');
  * @param {Hit} hit @returns {string} */
 const sessionOf = (hit) => (SECTION_OF[hit.source] === 'sessions' ? hit.id.slice(0, hit.id.lastIndexOf(':')) : '');
 
+/** O trecho sem as marcas do Markdown e com a fórmula legível, como na conversa.
+ * @param {string} said @returns {string} @example plainSnippet('a **soma** de $x^2$') // 'a soma de x²' */
+export function plainSnippet(said) {
+  return readableMath(said)
+    .replace(/\*\*|__|`+/g, '')
+    .replace(/(^|\n|…)[ \t]*(?:#{1,6}|[-*>])[ \t]+/g, '$1');
+}
+
 /** Um achado como linha da busca: o nome, o trecho e, à direita, de onde veio.
  * @param {Hit} hit @param {string} currentCourseId
  * @returns {{label: string, sub: string, when: string, section: string}}
@@ -61,7 +69,11 @@ export function hitRow(hit, currentCourseId) {
   ];
   const label = pdfLabel(material ? hit.snippet : hit.source === 'pdf' || hit.source === 'nota' ? hit.fileName || hit.title : readableMath(hit.title || '') || hit.fileName) || fallback;
   /* Achado pelo título: o trecho seria o próprio título de novo. */
-  const sub = material || foldSearch(hit.snippet) === foldSearch(label) ? '' : String(hit.snippet || '');
+  /* O texto da anotação começa pelo nome do PDF, que já é o título da linha. */
+  const lead = hit.source === 'nota' && hit.fileName ? hit.fileName : '';
+  const said = String(hit.snippet || '');
+  const snippet = plainSnippet(lead && said.startsWith(lead) ? said.slice(lead.length).trim() : said);
+  const sub = material || foldSearch(snippet) === foldSearch(label) ? '' : snippet;
   return {
     label,
     sub,
@@ -204,7 +216,7 @@ export function createPaletteStudies(host) {
         const here = !group[0].courseId || group[0].courseId === host.currentCourseId();
         return [...named, ...group.filter((hit) => !named.includes(hit))].map((hit, index) => {
           const one = row(hit);
-          if (index > 0) return {...one, label: '', sub: String(hit.snippet || ''), when: hit.role ? t(`search.role.${hit.role}`) : '', session: key, follows: true};
+          if (index > 0) return {...one, label: '', sub: plainSnippet(String(hit.snippet || '')), when: hit.role ? t(`search.role.${hit.role}`) : '', session: key, follows: true};
           return {...one, sub: named.length ? '' : one.sub, session: key, named: named.length > 0 && here};
         });
       });

@@ -86,6 +86,9 @@ const CSS = `
 .study-note-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-3);align-items:center;padding:var(--space-3) 2px;border-bottom:1px solid var(--border)}
 .study-note-card:first-child{border-top:1px solid var(--border)}
 .study-note-card .study-note-meta{grid-column:1;grid-row:1;color:var(--muted);font-size:var(--fs-sm);display:flex;flex-wrap:wrap;gap:6px}
+button.study-note-open{height:auto;margin:0 -4px;padding:0 4px;border:0;border-radius:var(--radius-sm,6px);background:none;color:inherit;font-size:inherit;text-align:left;overflow-wrap:anywhere;white-space:normal;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+button.study-note-open:hover{background:none;color:var(--fg);text-decoration-color:currentColor}
+.study-note-card.found{background:var(--hover);box-shadow:-8px 0 0 var(--hover),8px 0 0 var(--hover)}
 .study-note-card>p{grid-column:1/-1}
 .study-note-card .study-note-quote{margin:6px 0 0;padding-left:var(--space-3);border-left:2px solid var(--border-strong);font-family:var(--serif);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
 .study-note-card .study-note-body{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -195,10 +198,15 @@ function renderList() {
     return;
   }
   for (const item of items) {
-    const meta = [text(notesCore.kindLabel({$: item.kind === 'duvida' ? 'NoteDoubt' : 'NoteNote'})), text(notesCore.pageLabel(wholeNat(item.ref.page)))];
-    if (item.ref.name) meta.push(item.ref.name);
+    const kind = text(notesCore.kindLabel({$: item.kind === 'duvida' ? 'NoteDoubt' : 'NoteNote'}));
+    const where = [text(notesCore.pageLabel(wholeNat(item.ref.page))), item.ref.name].filter(Boolean).join(' · ');
     const card = element('li', {class: 'study-note-card', 'data-note-id': item.id}, [
-      element('div', {class: 'study-note-meta'}, meta.map((part) => element('span', {text: part}))),
+      element('div', {class: 'study-note-meta'}, [
+        element('span', {text: kind}),
+        item.ref.path && deps.openRef
+          ? element('button', {type: 'button', class: 'study-note-open', text: where, title: t('annot.openPage'), onclick: () => openItem(item)})
+          : element('span', {text: where}),
+      ]),
       item.quote ? element('p', {class: 'study-note-quote', text: item.quote}) : null,
       item.note ? element('p', {class: 'study-note-body', text: item.note}) : null,
       element('div', {class: 'study-note-actions'}, [
@@ -208,6 +216,12 @@ function renderList() {
     ]);
     list.append(card);
   }
+}
+
+/* A anotação leva à página dela: fecha a lista e abre o PDF ali. */
+function openItem(item) {
+  closePdfNotes();
+  deps.openRef?.(item.ref.name, item.ref.page, item.ref.path);
 }
 
 function renderTarget() {
@@ -503,7 +517,7 @@ export function openPdfNotes(preset = {}) {
   if (!state.editing && typeof preset.quote === 'string') refs.quote.value = preset.quote;
   else if (!state.editing && selection) refs.quote.value = selection.quote;
   /* Abrir com um trecho (seleção no leitor ou resultado da busca) é para anotar. */
-  if (refs.quote.value.trim() || refs.note.value.trim() || preset.page) state.composing = true;
+  if (refs.quote.value.trim() || refs.note.value.trim() || (preset.page && !preset.find)) state.composing = true;
   const targetPath = preset.path || selection?.path || reader?.path || '';
   const targetName = preset.name || selection?.name || reader?.name || '';
   const page = Number(preset.page) || selection?.page || reader?.page || 1;
@@ -524,7 +538,20 @@ export function openPdfNotes(preset = {}) {
     if (!state.open) return;
     /* Sem nenhuma anotação, a lista vazia não ajuda: o formulário já vem aberto. */
     if (!state.items.length && !state.error) state.composing = true;
+    /* Veio da busca: a lista abre na anotação achada, sem formulário por cima. */
+    const found = preset.find && state.items.some((item) => item.id === preset.find) ? preset.find : '';
+    if (found) {
+      state.pageFilter = 0;
+      state.materialFilter = '';
+    }
     render();
+    const card = found ? [...refs.list.children].find((one) => one.dataset.noteId === found) : null;
+    if (card) {
+      card.classList.add('found');
+      card.scrollIntoView?.({block: 'center'});
+      (card.querySelector('.study-note-open') || refs.newNote).focus({preventScroll: true});
+      return;
+    }
     (state.composing || state.editing ? refs.note : refs.newNote).focus();
   });
   return true;
@@ -634,6 +661,7 @@ export function initPdfNotes(options = {}) {
     document: options.document || globalThis.document,
     window: options.window || globalThis.window,
     host: options.host || null,
+    openRef: options.openRef || null,
   };
   if (!deps.document) throw new Error('initPdfNotes precisa de um document.');
   if (state.initialized) return {open: openPdfNotes, close: closePdfNotes};

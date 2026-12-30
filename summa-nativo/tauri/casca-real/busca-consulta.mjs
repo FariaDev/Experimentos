@@ -139,8 +139,9 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
       courseName: record.courseName || '',
       role: doc.role || '',
       page: Math.max(0, whole(doc.page)),
-      fileName: record.materialName
-        || (record.file && !record.file.startsWith('course:') ? nomeBase(record.file) : ''),
+      /* A anotação mora num arquivo só dela: o nome que diz algo é o do PDF anotado. */
+      fileName: (record.kind === 'notes' ? doc.materialName : '') || record.materialName
+        || (record.file && record.kind !== 'notes' && !record.file.startsWith('course:') ? nomeBase(record.file) : ''),
       path: record.kind === 'pdf' ? record.file : '',
       when: whole(doc.when) || whole(record.when) || 0,
       snippet: match.snippet,
@@ -412,6 +413,9 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
     }
     result.index.total = Object.keys(indice.files).length;
     result.index.incomplete = stoppedByBudget;
+    /* Conversa, Caderno e anotação só guardam o id da matéria; a linha mostra o nome. */
+    const nomes = new Map(courses.filter((c) => c.id !== 'mesa-free').map((c) => [c.id, c.name]));
+    for (const hit of hits) if (!hit.courseName) hit.courseName = nomes.get(hit.courseId) || '';
     hits.sort(compareHits);
     if (hits.length > limit) {
       result.truncated = true;

@@ -114,3 +114,10 @@ test('sessão achada só pelo texto traz o título e o primeiro trecho na mesma 
   await espera();
   assert.deepEqual(estudos.rows('limite').map((one) => [one.label, one.sub]), [['Aula 2', 'limite 0'], ['', 'limite 3']]);
 });
+
+test('o trecho sai sem as marcas do Markdown, com a fórmula legível, e a anotação não repete o PDF', () => {
+  const linha = hitRow({id: '1', source: 'conversa', title: 'Aula', snippet: 'A **derivada** de $x^2$ é `2x`'}, 'calc');
+  assert.equal(linha.sub, 'A derivada de x² é 2x');
+  const anotada = hitRow({id: '2', source: 'nota', fileName: 'Lista.pdf', page: 1, snippet: 'Lista.pdf rever a definição'}, 'calc');
+  assert.deepEqual([anotada.label, anotada.sub], ['Lista', 'rever a definição']);
+});

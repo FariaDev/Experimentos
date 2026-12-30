@@ -405,13 +405,20 @@ function removeLocalMessage(message){
  const index=state.messages.indexOf(message);
  if(index>=0)state.messages.splice(index,1);
 }
+/** A bandeja de cada fala enviada nesta janela, para o "Tentar de novo". @type {WeakMap<object, {images?: Array<{dataUrl: string}>, notebooks?: any[]}>} */
+const sentTray=new WeakMap();
 /* "Tentar de novo" do aviso de falha (rodada 3, achado 6): devolve a última
    pergunta ao campo e foca, sem reenviar sozinho — quem decide é a pessoa. */
 function retrySidechat(){
  if(!promptEl)return;
- const last=[...state.messages].reverse().find(message=>message.role==='user'&&String(message.text||'').trim());
+ const last=[...state.messages].reverse().find(message=>message.role==='user');
  if(!last)return;
- promptEl.value=String(last.text);
+ promptEl.value=String(last.text||'');
+ /* O que foi junto volta à bandeja, sem repetir o que já está nela. */
+ const sent=sentTray.get(last),tray=attach?.snapshot?.()||{},there=new Set((tray.images||[]).map(({dataUrl})=>dataUrl));
+ for(const card of sent?.notebooks||[])attach?.addNotebook(card);
+ const missing=(sent?.images||[]).filter(({dataUrl})=>!there.has(dataUrl));
+ if(missing.length)attach?.addImages(missing);
  state.draft=promptEl.value;
  paintSend();
  mirrorDraft(state.draft,{scope:state.scope});
@@ -444,6 +451,7 @@ async function sendMessage(){
  if(sendStale()){restoreToOrigin();if(state.sendGen===token)state.sending=false;paintHeader();return;}
  const shown=text?(attached.pages||[]):(attached.images||[]); /* #109: sem texto, a bolha mostra a imagem anexada; com texto segue só com as páginas */
  const localUser={role:'user',text,id:'',...(Array.isArray(attached.notebooks)&&attached.notebooks.length?{notebooks:attached.notebooks.slice(0,4)}:{}),...(shown.length?{images:shown.map(({dataUrl})=>dataUrl)}:{})};
+ sentTray.set(localUser,tray);
  state.messages.push(localUser);
  sideScroll?.setFollowing(true);
  renderMessages();

@@ -130,3 +130,34 @@ test('chat lateral: a frase da marca trocada depois atualiza o cartão no lugar'
   emitir({type: 'desk_warn', code: 'OPENCODE_MODEL_UNAVAILABLE', turnId: 't1', message: 'Modelo trocado.'});
   assert.deepEqual(raiz.querySelectorAll('.sidechat-body').map((/** @type {any} */ el) => el.textContent), ['oi', 'Modelo trocado.']);
 });
+
+test('chat lateral: Tentar de novo devolve a fala que falhou com a página que foi junto', async () => {
+  /** @type {any} */ let emitir;
+  const lateral = await import('../casca-real/src/sidechat/sidechat.mjs');
+  /** @type {any[]} */ const pedidos = [];
+  lateral.setSidechatBridge({
+    sidechatOpen: async () => ({id: 'sc-3', engine: 'opencode', messages: [{role: 'user', content: [{type: 'text', text: 'pergunta anterior'}]}]}),
+    sidechatPrompt: async (/** @type {any} */ pedido) => { pedidos.push(pedido); return {sent: true}; }, sidechatDraft: async () => ({}),
+    onSidechatEvent: (/** @type {any} */ fn) => { emitir = (/** @type {any} */ event) => fn({id: 'sc-3', event}); },
+  });
+  const palco = documento.createElement('div');
+  documento.body.append(palco);
+  const raiz = /** @type {any} */ (lateral.mountSidechat(palco));
+  lateral.resetSidechat();
+  await lateral.openSidechat();
+  assert.equal(await lateral.attachSidechatNotebook({caminho: '/c/a.ambitus', pagina: 2, nome: 'a'}), true);
+  const enviar = async () => { raiz.querySelector('#sidechat-send').dispatchEvent({type: 'click'}); await espera(20); };
+  await enviar();
+  assert.equal(pedidos.length, 1);
+  emitir({type: 'desk_error', message: 'Sem conexão.', fatal: true});
+  emitir({type: 'agent_settled'});
+  await espera(20);
+  const repetir = raiz.querySelectorAll('.sidechat-retry').at(-1);
+  assert.ok(repetir, 'a falha oferece Tentar de novo');
+  raiz.querySelector('#sidechat-messages').dispatchEvent({type: 'click', target: repetir}); /* o clique é delegado */
+  await espera(5);
+  assert.equal(raiz.querySelector('#sidechat-prompt').value, '', 'sem trazer a pergunta anterior');
+  await enviar();
+  assert.deepEqual(pedidos.at(-1).notebooks, pedidos[0].notebooks);
+  assert.equal(pedidos.length, 2);
+});

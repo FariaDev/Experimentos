@@ -47,7 +47,8 @@ const lendo = (/** @type {string} */ arquivo, /** @type {number} */ p) => { pdf.
 
 const {initPdfNotes, openPdfNotes, closePdfNotes} = await import('../casca-real/src/pdf/pdf-notes.mjs');
 const {setUiLanguage, LANGUAGE_EVENT} = await import('../casca-real/src/ui-text.mjs');
-initPdfNotes({document: doc, window: /** @type {any} */ (janela), host});
+/** @type {any[][]} */ const idas = [];
+initPdfNotes({document: doc, window: /** @type {any} */ (janela), host, openRef: (/** @type {any[]} */ ...args) => { idas.push(args); }});
 
 const assentar = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
 const dialogo = () => doc.body.querySelector('#study-notes-dialog');
@@ -180,4 +181,21 @@ test('passar da edição de uma nota para outra pergunta antes de descartar', as
   resposta.confirmar = true;
   await editar(1);
   assert.equal(campo('note').value, 'segunda');
+});
+
+test('a anotação leva à página dela no PDF e fecha a lista', async () => {
+  await abrir([nota('n1', 'a primeira', 7)]);
+  const ir = dialogo().querySelector('.study-note-open');
+  assert.match(ir.textContent, /7.*series\.pdf/);
+  await clicar('.study-note-open');
+  assert.deepEqual(idas.at(-1), ['series.pdf', 7, '/cursos/calc/series.pdf']);
+  assert.equal(dialogo().open, false);
+});
+
+test('vinda da busca, a lista abre na anotação achada, sem formulário por cima', async () => {
+  await abrir([nota('n1', 'a primeira', 1), nota('n2', 'a segunda', 2)]);
+  closePdfNotes();
+  openPdfNotes({path: '/cursos/calc/series.pdf', name: 'series.pdf', page: 2, find: 'n2'}); await assentar();
+  assert.equal(dialogo().querySelector('.study-notes-compose').hidden, true);
+  assert.deepEqual(dialogo().querySelectorAll('.study-note-card').map((/** @type {any} */ el) => el.classList.contains('found')), [false, true]);
 });

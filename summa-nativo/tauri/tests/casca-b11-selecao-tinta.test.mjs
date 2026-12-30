@@ -31,8 +31,8 @@ const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 
 /* ---- snapshot da seleção (DOM fake mínimo com a forma que o fiel lê) ---- */
 
-/** @param {{texto: string, colapsada?: boolean, dentro?: boolean}} opcoes */
-function mundoSelecao({texto, colapsada = false, dentro = true}) {
+/** @param {{texto: string, doRange?: string, colapsada?: boolean, dentro?: boolean}} opcoes */
+function mundoSelecao({texto, doRange = texto, colapsada = false, dentro = true}) {
   const painel = {querySelector: (sel) => (sel === '.pdf-select' ? {value: PDF_PROVA} : null)};
   const paginaEl = {dataset: {page: '1'}};
   const camada = {
@@ -40,7 +40,7 @@ function mundoSelecao({texto, colapsada = false, dentro = true}) {
   };
   const span = {closest: (sel) => (dentro && sel === '.textLayer' ? camada : null)};
   const noTexto = {nodeType: 3, parentElement: span};
-  const range = {commonAncestorContainer: noTexto, toString: () => texto};
+  const range = {commonAncestorContainer: noTexto, toString: () => doRange};
   const selecao = {
     isCollapsed: colapsada, rangeCount: 1,
     getRangeAt: () => range, toString: () => texto,
@@ -54,6 +54,11 @@ test('seleção: snapshot dentro do .textLayer normaliza espaços e resolve pág
     quote: 'Capitulo 1 Fundamentos - pagina fisica 1',
     page: 1, path: PDF_PROVA, name: 'livro-outline.pdf',
   });
+});
+
+test('seleção: linhas do PDF não se colam, e sem texto na seleção vale o range', () => {
+  assert.equal(readerSelectionSnapshot(mundoSelecao({texto: 'no intervalo\nfechado', doRange: 'no intervalofechado'}))?.quote, 'no intervalo fechado');
+  assert.equal(readerSelectionSnapshot(mundoSelecao({texto: '', doRange: 'trecho'}))?.quote, 'trecho');
 });
 
 test('seleção: colapsada, fora do textLayer ou só espaços devolve null', () => {

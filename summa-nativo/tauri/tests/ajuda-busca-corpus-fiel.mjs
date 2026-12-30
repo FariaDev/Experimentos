@@ -73,7 +73,7 @@ export function montarFixtureBusca() {
   }));
   conversas.set(convB, JSON.stringify({
     schemaVersion: 1, engine: 'claude', id: UUID_B, nativeSessionId: UUID_SC, nativeEstablished: true,
-    courseId: 'fisica', started: 1700000004000, preview: 'Leis de Newton',
+    courseId: 'fisica', started: 1700000004000, preview: 'Leis de Newton\n\n[Contexto da Mesa]\n- matéria: Física I',
     messages: [
       {role: 'user', content: [{type: 'text', text: 'Explique a Lei de Newton na rampa.'}]},
       {role: 'assistant', content: [{type: 'text', text: 'A força resultante acelera o bloco rampa abaixo.'}]},

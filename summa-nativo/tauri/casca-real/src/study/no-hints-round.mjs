@@ -281,13 +281,16 @@ function trying(active) {
  }
  const submit = act('submit', 'submit', 'plan-pill primary');
  submit.disabled ||= !captures.length;
+ if (!captures.length) submit.title = msg('captureMissing');
+ /* Sair joga fora o simulado e o relógio, sem volta: confirma antes. */
+ const leave = button(msg('abandon'), () => {if (window.confirm(msg('abandonConfirm'))) void roundAction('abandon');});
  return [
   ...timing(active),
   node('p', '', [msg('rule')]),
   act('openPdf', 'open', 'round-link'),
   node('h3', '', [msg('pages')]),
   pages,
-  node('div', 'round-actions', [submit, act('abandon', 'abandon')]),
+  node('div', 'round-actions', [submit, leave]),
  ];
 }
 
