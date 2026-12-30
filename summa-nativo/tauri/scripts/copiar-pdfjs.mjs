@@ -45,12 +45,9 @@ const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worke
 if (!fs.existsSync(worker)) {
   throw new Error(`copiar-pdfjs: worker minificado não existe (${worker}); esperado npm install antes.`);
 }
+/* Pasta refeita: uma cópia antiga de arquivo que saiu não vai no instalador. */
+fs.rmSync(path.join(RAIZ, 'public', 'pdfjs-worker'), {recursive: true, force: true});
 fs.cpSync(worker, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.worker.mjs'));
-const renderer = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.renderer.min.mjs');
-if (!fs.existsSync(renderer)) {
-  throw new Error(`copiar-pdfjs: renderer minificado não existe (${renderer}); esperado npm install antes.`);
-}
-fs.cpSync(renderer, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.renderer.mjs'));
 /* O executor da mesa (shim clássico) carrega o pdf.js por import dinâmico:
    o build minificado vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
 const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.min.mjs');

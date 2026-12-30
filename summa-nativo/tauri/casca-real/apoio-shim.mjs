@@ -194,10 +194,8 @@ export function instalarReescritaPdfjs(registrarReal) {
       constructor(url, opcoes) {
         const alvo = String(url);
         const ehWorkerPdfjs = alvo.includes('node_modules/pdfjs-dist/build/pdf.worker.mjs');
-        const ehRendererPdfjs = !ehWorkerPdfjs && alvo.includes('node_modules/pdfjs-dist/build/pdf.renderer.mjs');
         if (ehWorkerPdfjs) registrarReal('pdfjsWorker', 'worker para pdfjs-worker/pdf.worker.mjs (Tauri recusa node_modules no frontendDist)');
-        else if (ehRendererPdfjs) registrarReal('pdfjsRenderer', 'renderer para pdfjs-worker/pdf.renderer.mjs (Tauri recusa node_modules no frontendDist)');
-        super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : ehRendererPdfjs ? 'pdfjs-worker/pdf.renderer.mjs' : url, opcoes);
+        super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : url, opcoes);
       }
     };
   }

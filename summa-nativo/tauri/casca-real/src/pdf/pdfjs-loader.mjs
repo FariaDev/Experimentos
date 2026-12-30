@@ -5,43 +5,13 @@
    página nenhuma. O carregador guarda UMA promessa: dois leitores abrindo
    juntos não avaliam o módulo duas vezes (#desempenho). */
 
-import {useHardwareCanvas} from './page-canvas.mjs';
-
 const WORKER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
-const RENDERER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.renderer.mjs', import.meta.url).href;
 
-/* No Linux (WebKitGTK 2.52), o RendererWorker (`pdf.renderer.mjs`) abre um
-   segundo worker JSC e duplica fontes/bitmaps entre workers, piorando memória e
-   desenho (PSS mediana com compositor desligado, n=3–4): mml 539→454 MB
-   (1ª página 3691→2999 ms), mil 352→322 MB (3418→3013 ms), escaneado 468→447 MB
-   (quadros >50 ms na rolagem: 8–13→0), capa 585→579 MB. Por isso fica desligado
-   no Linux pelo mesmo sinal de `useHardwareCanvas` (`data-platform`). Mac e
-   Windows mantêm o worker de desenho. */
-/**
- * Confere se o motor atual suporta desenhar o PDF em worker (`pdf.renderer.mjs`).
- * Desliga no Linux (WebKitGTK) e cai para a thread principal sem `OffscreenCanvas`
- * 2D, `transferToImageBitmap`, `createImageBitmap` ou `FontFace`/`document.fonts`.
- * @param {any} [env]
- * @returns {boolean}
- * @example supportsWorkerRenderer(globalThis)
- */
-export function supportsWorkerRenderer(env = globalThis) {
-  if (!useHardwareCanvas(env?.document ?? null)) return false;
-  if (typeof env?.Worker !== 'function') return false;
-  if (typeof env?.OffscreenCanvas !== 'function') return false;
-  if (typeof env.OffscreenCanvas.prototype?.transferToImageBitmap !== 'function') return false;
-  if (typeof env?.createImageBitmap !== 'function') return false;
-  if (typeof env?.FontFace !== 'function' || !env?.document?.fonts) return false;
-  try {
-    const probe = new env.OffscreenCanvas(1, 1);
-    const ctx = probe.getContext('2d', {alpha: false});
-    probe.width = 0;
-    probe.height = 0;
-    return !!ctx;
-  } catch {
-    return false;
-  }
-}
+/* O pdf.js 6.5 também sabe desenhar num segundo worker (`rendererSrc`). Fica
+   desligado: ele guarda outra cópia das fontes e imagens e não adianta a página.
+   Medido sem ele, no Linux: livro de 417 páginas 539 → 454 MB, página pronta em
+   2999 ms e não 3691, escaneado sem quadros acima de 50 ms na rolagem; no WebView
+   do Mac M2: 7 a 26 MB a menos e a primeira página de 1 a 37 ms antes. */
 
 /**
  * URLs dos dados de pdf.js relativos à página que os carrega.
@@ -58,12 +28,12 @@ export function pdfjsDataUrls(base) {
  * Cria um carregador de pdf.js com import injetável (teste) e uma promessa só.
  * `loadPdfjs()` devolve o mesmo módulo nas chamadas seguintes; uma falha libera
  * a próxima tentativa.
- * @param {{load?: () => Promise<any>, workerRenderer?: () => boolean}} [options]
+ * @param {{load?: () => Promise<any>}} [options]
  * @returns {() => Promise<any>}
  * @example const loadPdfjs = createPdfjsLoader();
  * const pdfjs = await loadPdfjs();
  */
-export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs-dist/build/pdf.mjs'), workerRenderer = supportsWorkerRenderer} = {}) {
+export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs-dist/build/pdf.mjs')} = {}) {
   /** @type {Promise<any> | null} */
   let pending = null;
   return function loadPdfjs() {
@@ -72,7 +42,6 @@ export function createPdfjsLoader({load = () => import('../../node_modules/pdfjs
       .then(load)
       .then((pdfjs) => {
         pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL;
-        pdfjs.GlobalWorkerOptions.rendererSrc = workerRenderer() ? RENDERER_URL : '';
         return pdfjs;
       })
       .catch((error) => {
