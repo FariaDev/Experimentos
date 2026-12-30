@@ -172,6 +172,14 @@ export function criarCicloEstudo({
         {modoProva: !!modoProva(), guarda: !!guard()},
       );
     },
+    /* Indica se um tique agora chegaria a consultar a ociosidade do sistema:
+       fora do modo de prova, janela escondida/minimizada ou sistema suspenso
+       não precisa acordar timer nem chamar IPC no Rust. */
+    deveBater() {
+      if (estado.encerrando || guard()) return false;
+      if (modoProva()) return true;
+      return estado.sistemaAcordado && estado.janelaVisivel && !estado.minimizada;
+    },
     /* Chamado também pelo `casca-save-flush` (before-quit): idempotente e
        devolve a promessa da gravação do freeze para o fechamento esperar
        dentro do teto que já existe. */

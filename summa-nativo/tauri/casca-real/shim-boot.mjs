@@ -19,6 +19,8 @@ import {criarFilaDeLojas} from './fila-lojas.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, eventoDasFerramentas, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {criarOciosidadeTutor} from './tutor-ociosidade.mjs';
+import {executarFerramentaMcp, listarFerramentasMcp} from './mesa-mcp-executor.mjs';
 import {identidadeHistorico} from './identidade-historico.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoDoEstadoCurso, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {observarFerramentaTutorSse} from './tutor-sse-ferramentas.mjs';
@@ -1159,7 +1161,16 @@ const transporteTutor = criarTransporteTutor({
       pedir: pedirAPrincipal, minha: ({conversa}) => !!lateral?.temConversa(conversa), executar: aoPedidoMesa, registrarChamada,
     });
   },
-  aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
+  aoQuadroSse: (quadro) => {
+    ociosidadeTutor?.marcarAtividade();
+    const tipo = String(quadro?.type || '');
+    if (tipo === 'session.execution.succeeded' || tipo === 'session.execution.failed'
+      || tipo === 'session.execution.interrupted' || tipo === 'session.compaction.ended'
+      || tipo === 'session.text.ended') {
+      versaoUsoTutor += 1;
+    }
+    observarChamadaAtividadeSse(quadro);
+  },
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => pedidoIsolado.receberSse(quadro) || conversasLivro?.rotaSse(quadro)
     || (lateral ? lateral.rotaSseQuadro(quadro) : false) || quadroDeOutraConversa(quadro),
@@ -1182,15 +1193,63 @@ function quadroDeOutraConversa(quadro) {
 let ponteTutorSubida = false;
 let baseDoServe = '';
 let geracaoDoServe = 0;
+let versaoUsoTutor = 0;
+/** @type {{chave: string, valor: any}} */
+let cacheUsoTutor = {chave: '', valor: null};
+let pedidosMcpEmCurso = 0;
+let leiturasTintaEmCurso = 0;
+/** @type {() => boolean} */
+let consultarConnectEmVoo = () => false;
+/** @type {() => boolean} */
+let consultarOAuthAtivo = () => false;
+
+const ociosidadeTutor = chamadoraEhLateral ? null : criarOciosidadeTutor({
+  agora: () => Date.now(),
+  ponteSubida: () => ponteTutorSubida,
+  estaOcupadoLocal: () => tutorOcupadoAqui()
+    || estadoEnviosTutor.emCurso > 0
+    || configuracoesTutorEmCurso > 0
+    || consultarConnectEmVoo()
+    || dialogosPendentesTutor.size > 0
+    || controladoresRevisao.size > 0
+    || controladoresPdf.size > 0
+    || pedidosMcpEmCurso > 0
+    || leiturasTintaEmCurso > 0
+    || pedidoIsolado.ocupado()
+    || consultarOAuthAtivo()
+    || lateral?.respondendo?.() === true
+    || conversasLivro?.respondendo?.() === true
+    || livreSessoes.mutacaoAtiva()
+    || livreSessoes.navegacaoAtiva()
+    || fechamentoEmCurso,
+  estaOcupadoRemoto: () => ocupadoNaSolta.perguntar(),
+  gravarEstado: async () => { await gravarEstadoComAviso('tutorOcioso'); },
+  pararPonteSeOciosa: async (ociosoMinMs) => {
+    const res = await invoke('casca_tutor_parar', {ociosoMinMs});
+    return res !== false;
+  },
+  aoDormir: () => {
+    baseDoServe = '';
+    ponteTutorSubida = false;
+    tradutorTutor.fecharSse();
+    lateral?.reiniciarPonte();
+    conversasLivro?.reiniciarPonte();
+    if (estadoEmMemoria.sidechatDetached === true) avisarLateralSolta('tutorReligado', {});
+  },
+  registrarReal,
+});
 
 /** Sobe a ponte marcando-a como subida (o embrulho acima). */
 async function garantirTutor() {
+  await ociosidadeTutor?.aguardarDesligamento();
   const base = await transporteTutor.garantirTutor();
   if (base !== baseDoServe) {
     baseDoServe = base;
     geracaoDoServe += 1;
+    versaoUsoTutor += 1;
   }
   ponteTutorSubida = true;
+  ociosidadeTutor?.aoSubir();
 }
 
 /* O religamento real da ponte ociosa (criarReligadorPonteTutor em
@@ -1208,9 +1267,11 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
   invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
+    ociosidadeTutor?.aoPararManual();
     await invoke('casca_tutor_parar');
     baseDoServe = '';
     ponteTutorSubida = false;
+    versaoUsoTutor += 1;
     tradutorTutor.fecharSse();
     lateral?.reiniciarPonte();
     conversasLivro?.reiniciarPonte();
@@ -1260,6 +1321,10 @@ function idMensagemDoServe(id) {
  * @returns {Promise<{status: number, payload: any}>}
  */
 async function tutorHttp(metodo, rota, corpo, timeoutMs) {
+  if (ociosidadeTutor?.dormindo()) {
+    await garantirTutor();
+  }
+  ociosidadeTutor?.marcarAtividade();
   if (configCasca?.tutorReal === true && metodo === 'POST'
     && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
@@ -1271,6 +1336,16 @@ async function tutorHttp(metodo, rota, corpo, timeoutMs) {
   try {
     return await invoke('casca_tutor_http', args);
   } catch (erro) {
+    /* Se o servidor hibernou entre a lateral e a principal, religa antes de falhar. */
+    const msg = String(/** @type {any} */ (erro)?.message || erro || '');
+    if (msg.includes('O servidor OpenCode não foi iniciado') && tutorLigado()) {
+      await garantirTutor();
+      try {
+        return await invoke('casca_tutor_http', args);
+      } catch (erro2) {
+        throw erroDeTransporteTutor(erro2);
+      }
+    }
     throw erroDeTransporteTutor(erro);
   }
 }
@@ -1740,11 +1815,18 @@ function estadoTutor() {
 /** @returns {Promise<any>} o medidor de contexto, ou null sem número real */
 async function usoTutor() {
   try {
+    if (ociosidadeTutor?.dormindo()) return cacheUsoTutor.valor;
     const serverId = await idServidorSessaoAtual();
     if (!serverId) return null;
+    const chave = `${geracaoDoServe}\0${serverId}\0${versaoUsoTutor}`;
+    if (cacheUsoTutor.chave === chave && !tradutorTutor.ocupado() && !tradutorTutor.compactando()) {
+      return cacheUsoTutor.valor;
+    }
     const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=50&order=desc`);
     if (catalogoCruTutor == null) await lerCatalogoTutor();
-    return usoDeContexto(mensagens.payload, catalogoCruTutor);
+    const valor = usoDeContexto(mensagens.payload, catalogoCruTutor);
+    cacheUsoTutor = {chave, valor};
+    return valor;
   } catch {
     return null;
   }
@@ -1841,6 +1923,8 @@ async function metaTutor(modelos) {
   };
 }
 
+let trocandoMateriaGgb = 0;
+
 /* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
@@ -1856,6 +1940,8 @@ const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
   agora: () => relogioProvaMs ?? Date.now(),
+  emTrocaDeMateria: () => trocandoMateriaGgb > 0,
+  naSessaoLivre: () => cursoAtualB7().id === ID_LIVRE,
   /* Uma lista por matéria e, na Livre, por sessão (`boot-host.mts:220`). */
   chaveGuardadas: () => {
     const {id} = cursoAtualB7();
@@ -1887,6 +1973,9 @@ const {quadroGuardado: quadroGuardadoGgb, resetRestored: resetarGgbRestored, ...
    manipulador (o ouvinte Rust de `ambitus.rs`, fiado logo abaixo; contra
    um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
 async function lerTintaAmbitus(pngBase64, opcoes) {
+  leiturasTintaEmCurso += 1;
+  ociosidadeTutor?.marcarAtividade();
+  try {
   await garantirTutor();
   const diretorio = await invoke('casca_tutor_pasta_tinta');
   if (typeof diretorio !== 'string' || !diretorio) {
@@ -1924,6 +2013,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     return {text: null, reason: 'timeout'};
   } finally {
     await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`, undefined, 5000).catch(() => null);
+  }
+  } finally {
+    leiturasTintaEmCurso = Math.max(0, leiturasTintaEmCurso - 1);
   }
 }
 
@@ -2119,10 +2211,26 @@ function instalarSincroniaTituloAbaCaderno() {
   if (typeof document === 'undefined' || !document.body || typeof MutationObserver === 'undefined') return;
   if (sincroniaTituloCadernoInstalada) return;
   sincroniaTituloCadernoInstalada = true;
-  sincronizarTituloAbaCaderno();
-  new MutationObserver(sincronizarTituloAbaCaderno).observe(document.body, {
-    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'],
-  });
+  /** @type {MutationObserver | null} */
+  let obsBotao = null;
+  const ligarNoBotao = (/** @type {Element} */ botao) => {
+    sincronizarTituloAbaCaderno();
+    obsBotao?.disconnect();
+    obsBotao = new MutationObserver(sincronizarTituloAbaCaderno);
+    obsBotao.observe(botao, {attributes: true, attributeFilter: ['aria-label', 'title']});
+  };
+  const existente = document.querySelector('#review-tab');
+  if (existente) {
+    ligarNoBotao(existente);
+  } else {
+    const descoberta = new MutationObserver(() => {
+      const achado = document.querySelector('#review-tab');
+      if (!achado) return;
+      descoberta.disconnect();
+      ligarNoBotao(achado);
+    });
+    descoberta.observe(document.body, {childList: true, subtree: true});
+  }
   registrarReal('tituloAbaCaderno', 'sincronia title←aria-label da aba Caderno instalada');
 }
 
@@ -2183,7 +2291,10 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
     if (corpo) ligarCorpoBackup(corpo);
   };
   procurarCorpoBackup();
-  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true, subtree: true});
+  /* `#mesa-backup-panel` nasce como filho direto de `document.body`: sem
+     `subtree: true` não acorda em cada mensagem do chat ou página de PDF, e
+     segue ligado porque o painel pode ser desmontado e criado de novo. */
+  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true});
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', reajustarAtual);
   }
@@ -3048,6 +3159,15 @@ async function aplicarCursoDeMateriaFiel(id) {
  * @param {any} idBruto
  */
 async function trocarCursoLivre(idBruto, opcoes = {}) {
+  trocandoMateriaGgb += 1;
+  try {
+    return await trocarCursoLivreInterno(idBruto, opcoes);
+  } finally {
+    trocandoMateriaGgb = Math.max(0, trocandoMateriaGgb - 1);
+  }
+}
+
+async function trocarCursoLivreInterno(idBruto, opcoes = {}) {
   const id = typeof idBruto === 'string' ? idBruto : '';
   const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
   const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
@@ -3207,6 +3327,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   tutorLigado, tutorHttp,
   tutorOAuthIniciar: (integrationId, methodId) => invoke('casca_tutor_oauth_iniciar', {integrationId, methodId})
     .catch((erro) => { throw erroDeTransporteTutor(erro); }),
+  registrarConsultaOAuth: (/** @type {() => boolean} */ fn) => { consultarOAuthAtivo = fn; },
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
   garantirTutor: async () => { await garantirTutor(); },
@@ -3565,7 +3686,7 @@ const citacoesTutor = criarCitacoesTutor({
   biblioteca: (conversa) => obterTutorMateria().pdfs(uuidDoCaminhoConversa(conversa)),
   contar: async (caminho) => {
     const resolvido = await invoke('casca_pdf_resolver', {caminho, sessao: sessaoB7()});
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     return obterLeitorPdf12().contar(resolvido.caminho);
   },
   publicar: (fato) => dispararOuvintes('onPdfPages', fato),
@@ -3883,6 +4004,36 @@ async function identificarChamadaAtividade(/** @type {'atividade' | 'peca'} */ t
  * @returns {Promise<any>} o resultado que volta ao MCP
  */
 async function executarPedidoMesa(pedido) {
+  if (pedido.kind === 'mcp-tools-list') {
+    return listarFerramentasMcp({papel: pedido.papel, ingles: pedido.ingles === true});
+  }
+  if (pedido.kind === 'mcp-tool-call') {
+    const conversaMcp = typeof pedido.conversa === 'string' ? pedido.conversa : '';
+    pedidosMcpEmCurso += 1;
+    ociosidadeTutor?.marcarAtividade();
+    try {
+      return await executarFerramentaMcp(pedido, {
+        delegarCartao: () => lateralSoltaViva && !pedidoDaConversaNaTela({conversa: conversaMcp}),
+        executarPonte: async (kind, corpo) => {
+          const sub = corpo && typeof corpo.kind === 'string' && corpo.kind !== kind ? corpo.kind : undefined;
+          const pedidoPonte = {
+            ...corpo,
+            ...(sub ? {cardKind: sub} : {}),
+            id: pedido.id,
+            kind,
+            conversa: conversaMcp,
+          };
+          try {
+            return await executarPedidoMesa(pedidoPonte);
+          } catch (erro) {
+            return {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
+          }
+        },
+      });
+    } finally {
+      pedidosMcpEmCurso = Math.max(0, pedidosMcpEmCurso - 1);
+    }
+  }
   if (pedido.kind === 'geogebra-run') {
     return metodosGgbQuadro.ggbTutorRun({command: pedido.command, continuar: pedido.continuar === true});
   }
@@ -4167,7 +4318,7 @@ async function executarPedidoMesa(pedido) {
       try { await obterTutorMateria().listar(pedido); } catch { throw recusa; }
       return resolver();
     });
-    statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
+    registrarStatPdf12(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
       file: resolvido.caminho,
       first: plano.first, last: plano.last, imagem: plano.imagem,
@@ -4429,6 +4580,17 @@ async function contarPaginasChatPdf(caminho) {
 let leitorPdf12 = null;
 /** @type {Map<string, {mtimeMs: number, size: number}>} */
 const statPdf12 = new Map();
+const MAX_STAT_PDF_12 = 256;
+/** @param {string} caminho @param {{mtimeMs: number, size: number}} valor */
+function registrarStatPdf12(caminho, valor) {
+  if (statPdf12.has(caminho)) statPdf12.delete(caminho);
+  statPdf12.set(caminho, valor);
+  while (statPdf12.size > MAX_STAT_PDF_12) {
+    const maisAntigo = statPdf12.keys().next().value;
+    if (maisAntigo === undefined) break;
+    statPdf12.delete(maisAntigo);
+  }
+}
 function obterLeitorPdf12() {
   if (!leitorPdf12) {
     leitorPdf12 = criarLeitorPaginasPdf({
@@ -5330,6 +5492,25 @@ const deskReal = {
     garantirPdfLeitor(caminho);
     return bytesB64Executor(await invoke('ler_pdf', {caminho}));
   },
+  /* Leitura sob demanda para PDFs grandes (> 2 MiB): retorna `{total, initial}`
+     numa ida só (PDFs pequenos voltam inteiros; grandes trazem os primeiros
+     256 KiB e o leitor busca faixas sob demanda em `readPDFRange`). Em mocks
+     que não implementam `ler_pdf_inicio`, devolve `null` para cair em `readPDF`. */
+  readPDFStart: async (/** @type {string} */ caminho) => {
+    registrarReal('readPDFStart', caminho);
+    garantirPdfLeitor(caminho);
+    const bruto = await invoke('ler_pdf_inicio', {caminho});
+    if (bruto == null) return null;
+    const raw = bytesB64Executor(bruto);
+    if (raw.byteLength < 16) return null;
+    const view = new DataView(raw.buffer, raw.byteOffset, 16);
+    const total = Number(view.getBigUint64(0, true)), versao = Number(view.getBigUint64(8, true));
+    return {total, versao, initial: raw.slice(16)};
+  },
+  readPDFRange: async (/** @type {string} */ caminho, /** @type {number} */ begin, /** @type {number} */ end, /** @type {{total: number, versao: number}} */ aberto) => {
+    garantirPdfLeitor(caminho);
+    return bytesB64Executor(await invoke('ler_pdf_faixa', {caminho, inicio: begin, fim: end, total: aberto?.total ?? 0, versao: aberto?.versao ?? 0}));
+  },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o
      cancelamento que o renderer lê como nada a abrir. O escolhido
@@ -5756,6 +5937,9 @@ const deskReal = {
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {(motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void} */ fn) => { invalidarConnectTutor = fn; },
+    registrarConsultaConnect: (/** @type {() => boolean} */ fn) => { consultarConnectEmVoo = fn; },
+    tutorDormindo: () => ociosidadeTutor?.dormindo() === true,
+    catalogoEmCache: () => (Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []),
     registrarHistoricoGuardado: (/** @type {(caminho: string) => Promise<any[]>} */ fn) => { lerHistoricoGuardado = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
@@ -6024,6 +6208,7 @@ const deskReal = {
     estadoEmMemoria = {...estadoEmMemoria, sidechatAlwaysOnTop: valor};
     if (chamadoraEhLateral) await mudarEstadoPelaPrincipal('sidechatAlwaysOnTop', valor);
     else await gravarMudancaAvulsa('sidechatAlwaysOnTop');
+    ultimoTopoAplicado = String(valor);
     const aplicada = await invoke('casca_sidechat_sempre_topo', {ligado: valor}).catch(() => false);
     registrarReal('sidechatAlwaysOnTop', `ligado=${valor} aplicada=${aplicada === true}`);
     return valor;
@@ -10510,12 +10695,19 @@ if (ehLateralSoltado) {
       /* O rascunho já está no espelho local, por conversa. */
       setTimeout(() => location.reload(), 0);
     }
-    if (aviso?.assunto === 'tutorReligado') lateral.reiniciarPonte();
+    if (aviso?.assunto === 'tutorReligado') {
+      baseDoServe = '';
+      ponteTutorSubida = false;
+      lateral.reiniciarPonte();
+    }
     if (aviso?.assunto === 'tutorOcupado') {
       void pedirAPrincipal('ocupado', {pergunta: aviso.dados.pergunta, ocupado: lateral.respondendo()})
         .catch((erro) => registrarChamada('sidechatPedido', `ocupado: ${erro.message}`));
     }
-    if (aviso?.assunto === 'preferencias') estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
+    if (aviso?.assunto === 'preferencias') {
+      estadoEmMemoria = {...estadoEmMemoria, ...aviso.dados};
+      sincronizarSempreNoTopo();
+    }
     if (aviso?.assunto === 'aparencia') {
       aplicarAparencia(document, aviso.dados, (novo) => {
         estadoEmMemoria = {...estadoEmMemoria, uiLanguage: novo};
@@ -10621,6 +10813,8 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     if (!painel) return;
     if (painel.parentElement !== document.body) document.body.appendChild(painel);
     if (painel.hidden) painel.hidden = false;
+    /* `add` repetido também é mudança para o observador lá embaixo, e o laço travaria a janela. */
+    if (!document.body.classList.contains('sidechat-pronta')) document.body.classList.add('sidechat-pronta');
     marcarArrastoBarra();
     esconderForaDoPainel(painel);
     /* Título da janela solta (fatia 16): aqui o nome acessível da janela
@@ -10641,7 +10835,9 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
   });
   void (async () => {
     const estilo = document.createElement('style');
-    estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}';
+    /* Até o painel chegar, a janela fica lisa: sem isto a Summa inteira aparecia espremida nela. */
+    estilo.textContent = 'html,body{height:100%}body{margin:0}#sidechat{height:100%}'
+      + 'body.sidechat-window:not(.sidechat-pronta)>*{visibility:hidden!important}';
     document.head.appendChild(estilo);
     document.body.classList.add('sidechat-window');
     if (plataformaAtual() === 'darwin') document.body.classList.add('mac-lights');
@@ -10649,17 +10845,28 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
     /* Abre o painel como a fiel o entrega solto: montado e focável. */
     await esperarSonda(() => document.querySelector('#sidechat-toggle'), 20000);
     await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR, 20000);
-    await esperarSonda(() => document.querySelector('#sidechat-prompt'), 3000);
     for (let tentativa = 0; tentativa < 14 && !document.querySelector('#sidechat-prompt'); tentativa += 1) {
       document.querySelector('#sidechat-toggle')?.click();
       await esperarSonda(() => document.querySelector('#sidechat-prompt'), 2000);
     }
     pintarSozinho();
+    document.body.classList.add('sidechat-pronta');
+    sincronizarSempreNoTopo();
     const faixaDeAvisos = document.querySelector('#toast');
     if (faixaDeAvisos) repassarAvisosDaLateral(faixaDeAvisos, pedirAPrincipal, registrarChamada);
-    new MutationObserver(pintarSozinho).observe(document.body, {childList: true, attributes: true, subtree: true});
-    const ciclo = setInterval(pintarSozinho, 1000);
-    ciclo.unref?.();
+    /* A repintura refaz o título, a barra de arrasto e o `hidden` do painel, que
+       mudam dentro dele: o observador segue a árvore inteira, mas junta as
+       mudanças a cada 250 ms. Parada, a janela não acorda (sem `setInterval`). */
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let pinturaMarcada = null;
+    const marcarPintura = () => {
+      pinturaMarcada ??= setTimeout(() => { pinturaMarcada = null; pintarSozinho(); }, 250);
+    };
+    new MutationObserver((mudancas) => {
+      /* Algo novo solto no `body` some na hora, sem esperar a junta. */
+      if (mudancas.some((m) => m.type === 'childList' && m.target === document.body)) pintarSozinho();
+      else marcarPintura();
+    }).observe(document.body, {childList: true, attributes: true, subtree: true});
     registrarReal('sidechatSoltar', 'janela lateral solta pintada só com o painel');
     /* Sonda da fatia 8 na janela solta: chip/pino no DOM e, só sob a
        costura detach, clique real no item "sempre por cima" do menu ···
@@ -10688,18 +10895,15 @@ if (ehLateralSoltado && typeof document !== 'undefined') {
   })();
 }
 
-/* B.11 fatia 5: a janela lateral nascida do `window.open` fiel não recebe o
-   flag na criação; a varredura aplica o estado enquanto o painel está montado. */
+/* B.11 fatia 5: aplica `sidechatAlwaysOnTop` por evento (abertura da janela
+   lateral, boot/preferências e alternância), sem varredura `setInterval(1000)`. */
 let ultimoTopoAplicado = '';
-if (typeof setInterval !== 'undefined') {
-  const varreduraTopo = setInterval(() => {
-    if (typeof document === 'undefined' || !document.querySelector('#sidechat')) return;
-    const chave = String(estadoEmMemoria.sidechatAlwaysOnTop === true);
-    if (chave === ultimoTopoAplicado) return;
-    ultimoTopoAplicado = chave;
-    void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
-  }, 1000);
-  varreduraTopo.unref?.();
+function sincronizarSempreNoTopo() {
+  if (typeof document === 'undefined' || !document.querySelector('#sidechat')) return;
+  const chave = String(estadoEmMemoria.sidechatAlwaysOnTop === true);
+  if (chave === ultimoTopoAplicado) return;
+  ultimoTopoAplicado = chave;
+  void invoke('casca_sidechat_sempre_topo', {ligado: chave === 'true'}).catch(() => {});
 }
 
 /* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
@@ -10781,10 +10985,15 @@ const cicloEstudo = criarCicloEstudo({
   modoProva: () => relogioProvaMs !== null,
 });
 const avisarCicloEstudo = (/** @type {string} */ tipo) => {
-  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+  if (typeof tipo === 'string' && tipo) {
+    cicloEstudo.evento(tipo);
+    sincronizarBatimentoEstudo();
+  }
 };
 function encerrarCicloEstudo() {
-  return cicloEstudo.encerrar();
+  const promessa = cicloEstudo.encerrar();
+  sincronizarBatimentoEstudo();
+  return promessa;
 }
 escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
   const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
@@ -10797,18 +11006,32 @@ escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
-   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
-   do sistema no Rust e disparamos o tique. */
+   Fora do modo de prova, pausa o timer e evita o IPC `casca_estudo_ocioso`
+   enquanto a janela está escondida/minimizada ou o sistema suspenso. */
+/** @type {ReturnType<typeof setInterval> | null} */
+let batimentoEstudoId = null;
+function baterEstudoAgora() {
+  if (typeof document === 'undefined' || !cicloEstudo.deveBater()) return;
+  void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+    cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+  });
+}
+function sincronizarBatimentoEstudo() {
+  if (ehLateralSoltado || typeof setInterval === 'undefined') return;
+  if (cicloEstudo.deveBater()) {
+    if (batimentoEstudoId === null) {
+      batimentoEstudoId = setInterval(baterEstudoAgora, 15000);
+      batimentoEstudoId?.unref?.();
+    }
+  } else if (batimentoEstudoId !== null) {
+    if (typeof clearInterval === 'function') clearInterval(batimentoEstudoId);
+    batimentoEstudoId = null;
+  }
+}
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   armarBackupAutomatico();
-  const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined') return;
-    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
-      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
-    });
-  }, 15000);
-  batimentoEstudo.unref?.();
+  batimentoEstudoId = setInterval(baterEstudoAgora, 15000);
+  batimentoEstudoId?.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 

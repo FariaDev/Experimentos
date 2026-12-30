@@ -15,10 +15,13 @@ const CHAVE = 'sk-test-summa-tutor-local';
 const MODELO = 'summa-proof';
 const RESPOSTA = 'Tutor local da Summa: dois mais dois são quatro.';
 const PERGUNTA = 'Quanto é dois mais dois? (prova local)';
+const FERRAMENTA = 'Use a calculadora da Summa em 6*7+0.5 (prova local)';
+const DEPOIS_DE_DORMIR = 'E depois de o motor dormir, lembra da conversa? (prova local)';
+const LEMBREI = 'Lembro: a conta deu quarenta e dois e meio.';
 const PARAR = 'Teste SUMMA_CANCELAR: aguarde minha interrupção.';
 
 function provedorLocal() {
-  const fatos = {respostas: 0, lentas: 0, interrompidas: 0, rotas: /** @type {string[]} */ ([])};
+  const fatos = {respostas: 0, lentas: 0, interrompidas: 0, ferramentas: /** @type {string[]} */ ([]), conta: '', memoria: false, rotas: /** @type {string[]} */ ([])};
   const servidor = createServer(async (req, res) => {
     const corpo = [];
     for await (const chunk of req) corpo.push(chunk);
@@ -32,7 +35,8 @@ function provedorLocal() {
       res.writeHead(404).end();
       return;
     }
-    const ultimo = JSON.parse(texto).messages?.findLast((/** @type {{role: string}} */ m) => m.role === 'user');
+    const pedido = JSON.parse(texto);
+    const ultimo = pedido.messages?.findLast((/** @type {{role: string}} */ m) => m.role === 'user');
     const pergunta = JSON.stringify(ultimo?.content ?? '');
     const lento = pergunta.includes(PARAR);
     const principal = pergunta.includes(PERGUNTA);
@@ -40,6 +44,29 @@ function provedorLocal() {
     const dados = (/** @type {object} */ delta, /** @type {string|null} */ finish_reason = null) =>
       `data: ${JSON.stringify({...item, choices: [{index: 0, delta, finish_reason}]})}\n\n`;
     res.writeHead(200, {'Content-Type': 'text/event-stream'});
+    if (pergunta.includes(FERRAMENTA)) {
+      const volta = pedido.messages.at(-1);
+      if (volta?.role === 'tool') {
+        fatos.conta = JSON.stringify(volta.content);
+        res.end(dados({role: 'assistant', content: `Calculadora respondeu: ${fatos.conta}`}) + dados({}, 'stop') + 'data: [DONE]\n\n');
+        return;
+      }
+      const nomes = (pedido.tools ?? []).map((/** @type {any} */ t) => String(t.function?.name));
+      const nome = nomes.find((/** @type {string} */ n) => /calcular$/.test(n));
+      if (nome) {
+        fatos.ferramentas = nomes;
+        res.end(dados({role: 'assistant', tool_calls: [{index: 0, id: 'call_summa_1', type: 'function',
+          function: {name: nome, arguments: JSON.stringify({expressao: '6*7+0.5'})}}]}) + dados({}, 'tool_calls') + 'data: [DONE]\n\n');
+        return;
+      }
+    }
+    if (pergunta.includes(DEPOIS_DE_DORMIR) && (pedido.tools ?? []).length) {
+      /* Contexto inteiro: a pergunta, a resposta e o resultado da ferramenta de antes de dormir. */
+      fatos.memoria = [PERGUNTA, RESPOSTA, FERRAMENTA, '42'].every((t) => JSON.stringify(pedido.messages).includes(t))
+        && pedido.tools.some((/** @type {any} */ t) => /calcular$/.test(String(t.function?.name)));
+      res.end(dados({role: 'assistant', content: LEMBREI}) + dados({}, 'stop') + 'data: [DONE]\n\n');
+      return;
+    }
     res.write(dados({role: 'assistant', content: lento ? 'Resposta longa iniciada.' : principal ? RESPOSTA : 'Tutor local'}));
     if (lento) {
       fatos.lentas++;
@@ -104,8 +131,8 @@ function webdriver(porta) {
   };
 }
 
-/** @param {ReturnType<typeof webdriver>} wd @param {string} sessao @param {string} saida @param {ReturnType<typeof provedorLocal>['fatos']} fatos */
-async function exercitar(wd, sessao, saida, fatos) {
+/** @param {ReturnType<typeof webdriver>} wd @param {string} sessao @param {string} saida @param {ReturnType<typeof provedorLocal>['fatos']} fatos @param {boolean} dormir */
+async function exercitar(wd, sessao, saida, fatos, dormir) {
   const rota = `/session/${sessao}`;
   const executar = (/** @type {string} */ script, /** @type {unknown[]} */ args = []) =>
     wd('POST', rota + '/execute/sync', {script, args});
@@ -161,6 +188,28 @@ async function exercitar(wd, sessao, saida, fatos) {
   await ate(() => executar('return document.querySelector("#stop").hidden;'), 'primeira resposta concluída');
   assert.ok(fatos.respostas >= 1);
   console.log('Chat: o navegador exibiu a resposta em português do provedor local autenticado.');
+  await enviar(FERRAMENTA);
+  await ate(() => fatos.conta, 'resultado da ferramenta da Summa no provedor');
+  assert.match(fatos.conta, /42[.,]5/);
+  await ate(() => executar('return document.querySelector("#messages").textContent.includes("Calculadora respondeu") && document.querySelector("#stop").hidden;'), 'resposta com a ferramenta');
+  console.log(`Ferramentas: o OpenCode chamou a calculadora da Summa e recebeu ${fatos.conta}; ${fatos.ferramentas.length} oferecidas ao modelo.`);
+  if (dormir) {
+    console.log('Ociosidade: esperando o motor dormir (até 12 min).');
+    const inicio = Date.now();
+    while ((await fetch(base2).catch(() => null)) !== null) {
+      assert.ok(Date.now() - inicio < 12 * 60_000, 'o motor devia ter dormido em 10 min sem uso');
+      await esperarMs(5000);
+    }
+    console.log(`Ociosidade: o motor saiu depois de ${Math.round((Date.now() - inicio) / 1000)} s sem uso.`);
+    await foto('motor-dormindo');
+    const envio = Date.now();
+    await enviar(DEPOIS_DE_DORMIR);
+    await ate(() => executar('return document.querySelector("#messages").textContent.includes(arguments[0]);', [LEMBREI]), 'resposta depois de religar');
+    assert.equal(fatos.memoria, true, 'contexto e ferramentas de volta depois de religar');
+    await ate(() => executar('return document.querySelector("#stop").hidden;'), 'resposta depois de religar concluída');
+    console.log(`Ociosidade: a mensagem seguinte religou o motor em ${Date.now() - envio} ms, com a conversa e as ferramentas inteiras.`);
+    await foto('motor-religado');
+  }
   await executar('window.__tutorProof = []; window.desk.onEvent(e => window.__tutorProof.push(e));');
   await enviar(PARAR);
   await ate(() => fatos.lentas, 'stream pendente no provedor');
@@ -171,8 +220,9 @@ async function exercitar(wd, sessao, saida, fatos) {
   assert.deepEqual(desfecho.map((/** @type {any} */ e) => [e.type, e.cancelled, e.isError]), [['agent_settled', true, false]]);
   await foto('chat-cancelado');
   console.log('Cancelamento: Parar fechou o stream no provedor e liberou a caixa de mensagem.');
+  const baseFinal = await invoke('casca_tutor_subir');
   await executar('void window.__TAURI_INTERNALS__.invoke("casca_fechar_janela");').catch(() => null);
-  await ate(async () => (await fetch(base2).catch(() => null)) === null, 'serve encerrado na saída do Tauri');
+  await ate(async () => (await fetch(baseFinal).catch(() => null)) === null, 'serve encerrado na saída do Tauri');
   console.log('Saída: a porta do opencode serve fechou com a janela.');
 }
 
@@ -182,7 +232,7 @@ const binario = valor('--binario');
 const opencode = valor('--opencode');
 const saida = valor('--saida');
 const tema = valor('--tema') || 'claro';
-assert.ok(binario && opencode && saida, 'uso: --binario <Tauri> --opencode <OpenCode 2.4.6> --saida <pasta> [--tema escuro] [--manual]');
+assert.ok(binario && opencode && saida, 'uso: --binario <Tauri> --opencode <OpenCode 2.4.6> --saida <pasta> [--tema escuro] [--ociosidade] [--manual]');
 mkdirSync(saida, {recursive: true});
 const iso = criarBaseIsolada('tutor-real', path.join(saida, 'isolado-' + Date.now()));
 const {servidor, fatos} = provedorLocal();
@@ -206,7 +256,7 @@ try {
   } else {
     await ate(() => wd('GET', '/status'), 'WebDriver');
     sessao = (await wd('POST', '/session', {capabilities: {alwaysMatch: {'tauri:options': {application: path.resolve(binario)}}}})).sessionId;
-    await exercitar(wd, sessao, saida, fatos);
+    await exercitar(wd, sessao, saida, fatos, argv.includes('--ociosidade'));
   }
 } finally {
   if (sessao) {

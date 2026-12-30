@@ -478,9 +478,9 @@ function criarMetodosEstudo(deps) {
     return retorno;
   }
 
-  /* O aviso manda `{token}`, como no `reviewUndo`. */
-  function studyNotesUndo(payload) {
-    const token = typeof payload === 'string' ? payload : String(payload?.token || '');
+  /** O aviso da tela manda `{token}`, como no `reviewUndo`; o texto puro também vale. */
+  function studyNotesUndo(pedido) {
+    const token = typeof pedido === 'string' ? pedido : String(pedido?.token || '');
     return naVezDaLoja('pdf-notes.json', () => studyNotesUndoNaVez(token));
   }
   async function studyNotesUndoNaVez(token) {

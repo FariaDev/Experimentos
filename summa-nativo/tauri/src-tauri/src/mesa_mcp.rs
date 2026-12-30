@@ -10,11 +10,27 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::mesa::EstadoMesa;
 
-/// Configuração local do MCP gerada pelo host (`mesaMcpConfig` fiel).
+/// Configuração do MCP gerada pelo host: preferencialmente `remote` por HTTP
+/// loopback dentro do processo Rust (zero processos Node/Bun por conversa),
+/// com `local` (`mesa-mcp.mjs`) como reserva se o servidor HTTP não subir.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ConfigMcpHost {
-    pub command: Vec<String>,
-    pub environment: BTreeMap<String, String>,
+pub(crate) enum ConfigMcpHost {
+    Remoto {
+        url: String,
+        headers: BTreeMap<String, String>,
+    },
+    Local {
+        command: Vec<String>,
+        environment: BTreeMap<String, String>,
+    },
+}
+
+/// Monta a configuração `remote` do MCP `mesa` com segredo aleatório em
+/// cabeçalho exclusivo desta conversa.
+pub(crate) fn montar_config_mcp_remoto(url: String, token: &str) -> ConfigMcpHost {
+    let mut headers = BTreeMap::new();
+    headers.insert(crate::mesa_mcp_http::CABECALHO_TOKEN_MCP.to_string(), token.to_string());
+    ConfigMcpHost::Remoto { url, headers }
 }
 
 /// Registro completo usado só dentro do host. `pasta` é o caminho validado
@@ -95,7 +111,7 @@ pub(crate) fn montar_config_mcp_host(
         environment.insert("SUMMA_BOOK_ONLY".to_string(), "1".to_string());
         environment.insert("SUMMA_BOOK_ID".to_string(), id.to_string());
     }
-    ConfigMcpHost { command: vec![node, script], environment }
+    ConfigMcpHost::Local { command: vec![node, script], environment }
 }
 
 /// Quem executa o `mesa-mcp.mjs`: o Node ou, sem ele, o Bun que vem dentro do
@@ -164,7 +180,9 @@ pub(crate) fn node_serve(node: &str) -> bool {
 
 pub(crate) fn com_motor(motor: &Motor, mut config: ConfigMcpHost) -> ConfigMcpHost {
     if matches!(motor, Motor::OpenCode(_)) {
-        config.environment.insert("BUN_BE_BUN".to_string(), "1".to_string());
+        if let ConfigMcpHost::Local { ref mut environment, .. } = config {
+            environment.insert("BUN_BE_BUN".to_string(), "1".to_string());
+        }
     }
     config
 }
@@ -205,9 +223,60 @@ fn gravar_arquivos_mcp(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Prepara ponte, scripts e configuração para a pasta validada. Esta função é
-/// compartilhada pelo comando legado (que só materializa os arquivos) e pelo
-/// comando alto nível (que também fala com o servidor OpenCode).
+/// Escolhe o transporte do MCP: tenta o servidor HTTP em processo e, se ele
+/// falhar ao subir, cai automaticamente para o caminho local (`mesa-mcp.mjs`).
+pub(crate) fn escolher_registro_mcp<FHttp, FLocal>(
+    pasta: &str,
+    tentar_http: FHttp,
+    fallback_local: FLocal,
+) -> Result<RegistroMesaHost, String>
+where
+    FHttp: FnOnce() -> Result<(String, String), String>,
+    FLocal: FnOnce() -> Result<ConfigMcpHost, String>,
+{
+    match tentar_http() {
+        Ok((url, token)) => Ok(RegistroMesaHost {
+            config: montar_config_mcp_remoto(url, &token),
+            pasta: pasta.to_string(),
+        }),
+        Err(erro_http) => {
+            diag!("[mesa-mcp] servidor HTTP local indisponível ({erro_http}); usando fallback local");
+            let config = fallback_local()?;
+            Ok(RegistroMesaHost {
+                config,
+                pasta: pasta.to_string(),
+            })
+        }
+    }
+}
+
+fn preparar_config_local_host(
+    app: &AppHandle,
+    estado: &EstadoMesa,
+    dir: &str,
+    conversa: &str,
+    papel: Papel,
+    ingles: bool,
+) -> Result<ConfigMcpHost, String> {
+    let node = crate::mesa::encontrar_node();
+    let motor = escolher_motor(
+        node.clone().filter(|node| node_serve(node)),
+        || crate::opencode_processo::detectar(Path::new(dir)),
+    ).or(node.map(Motor::Node)).ok_or_else(|| {
+        "casca_mesa_registro: recebido computador sem Node e sem o binário do OpenCode; esperado um dos dois para subir o servidor MCP mesa.".to_string()
+    })?;
+    let (Motor::Node(executavel) | Motor::OpenCode(executavel)) = motor.clone();
+    let ponte = format!("{dir}/mesa-ponte.json");
+    let script = format!("{dir}/mesa-mcp.mjs");
+    estado.iniciar_ponte(app, &ponte)?;
+    gravar_arquivos_mcp(Path::new(dir))?;
+    let (porta, token) = porta_e_token_da_ponte(&ponte)?;
+    Ok(com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel, ingles)))
+}
+
+/// Prepara o MCP para a pasta validada: primeiro tenta o servidor HTTP em
+/// processo (zero processos Node/Bun); se falhar, cai para a ponte + script
+/// locais (`mesa-mcp.mjs`).
 pub(crate) fn preparar_registro_mesa_host(
     app: &AppHandle,
     estado: &EstadoMesa,
@@ -223,23 +292,11 @@ pub(crate) fn preparar_registro_mesa_host(
     let (dir, runtime) = runtime_da_casca();
     let real = validar_pasta_mcp_no_runtime(&runtime, pasta)?;
     let conversa = real.file_name().and_then(|nome| nome.to_str()).unwrap_or_default();
-    let node = crate::mesa::encontrar_node();
-    let motor = escolher_motor(
-        node.clone().filter(|node| node_serve(node)),
-        || crate::opencode_processo::detectar(Path::new(&dir)),
-    ).or(node.map(Motor::Node)).ok_or_else(|| {
-        "casca_mesa_registro: recebido computador sem Node e sem o binário do OpenCode; esperado um dos dois para subir o servidor MCP mesa.".to_string()
-    })?;
-    let (Motor::Node(executavel) | Motor::OpenCode(executavel)) = motor.clone();
-    let ponte = format!("{dir}/mesa-ponte.json");
-    let script = format!("{dir}/mesa-mcp.mjs");
-    estado.iniciar_ponte(app, &ponte)?;
-    gravar_arquivos_mcp(Path::new(&dir))?;
-    let (porta, token) = porta_e_token_da_ponte(&ponte)?;
-    Ok(RegistroMesaHost {
-        config: com_motor(&motor, montar_config_mcp_host(executavel, script, ponte, &token, porta, conversa, papel, ingles)),
-        pasta: pasta.to_string(),
-    })
+    escolher_registro_mcp(
+        pasta,
+        || estado.registrar_mcp_http(app, pasta, conversa, papel, ingles),
+        || preparar_config_local_host(app, estado, &dir, conversa, papel, ingles),
+    )
 }
 
 /// Mantido para compatibilidade do boot: valida a pasta e materializa ponte e
@@ -260,15 +317,27 @@ pub(crate) fn rota_mcp_da_pasta(pasta: &str) -> String {
 }
 
 pub(crate) fn corpo_config_mcp(config: &ConfigMcpHost) -> String {
-    serde_json::json!({
-        "config": {
-            "type": "local",
-            "command": &config.command,
-            "environment": &config.environment,
-            "enabled": true,
-            "codemode": false,
-        }
-    }).to_string()
+    match config {
+        ConfigMcpHost::Remoto { url, headers } => serde_json::json!({
+            "config": {
+                "type": "remote",
+                "url": url,
+                "headers": headers,
+                "oauth": false,
+                "enabled": true,
+                "codemode": false,
+            }
+        }).to_string(),
+        ConfigMcpHost::Local { command, environment } => serde_json::json!({
+            "config": {
+                "type": "local",
+                "command": command,
+                "environment": environment,
+                "enabled": true,
+                "codemode": false,
+            }
+        }).to_string(),
+    }
 }
 
 /// Sequência de registro com envio injetado: o DELETE de substituição é

@@ -202,11 +202,19 @@ export function sync(plain,next){
 
 export {formatDuration,toolDisplayName,isPdfRead,toolTarget,stepDuration} from './worklog-tools.mjs';
 
+const toolKindCache=new Map();
 /* Nome técnico da ferramenta → tipo do passo (decisão do núcleo; a ordem
-   importa lá: open_reference também "casa" com busca, então vem antes). */
+   importa lá: open_reference também "casa" com busca, então vem antes).
+   Memoizado por nome: o núcleo é puro e o catálogo de ferramentas é pequeno. */
 export function toolKind(name){
- const kind=core.toolKind(String(name||''));
- return KIND_FROM_CORE[nameTail(kind)]||STEP.TOOL;
+ const key=String(name||'');
+ const cached=toolKindCache.get(key);
+ if(cached!==undefined)return cached;
+ const kind=core.toolKind(key);
+ const value=KIND_FROM_CORE[nameTail(kind)]||STEP.TOOL;
+ if(toolKindCache.size>=256)toolKindCache.clear();
+ toolKindCache.set(key,value);
+ return value;
 }
 
 function domainOf(url){

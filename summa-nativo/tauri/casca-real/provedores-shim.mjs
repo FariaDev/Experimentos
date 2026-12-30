@@ -307,6 +307,10 @@ export function criarMetodosProvedores(deps) {
     await invoke('casca_tutor_oauth_remover', {attemptId: id}).catch(() => {});
   }
 
+  if (typeof deps.registrarConsultaOAuth === 'function') {
+    deps.registrarConsultaOAuth(() => tentativas.size > 0);
+  }
+
   return {
     /* ---- chave do Zen (o `createOpenCodeHost` fiel) ---- */
     opencodeStatus: async () => {

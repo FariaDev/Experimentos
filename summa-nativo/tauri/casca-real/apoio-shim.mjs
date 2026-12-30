@@ -29,6 +29,76 @@ import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} fro
    `result.models`. `newSession`/`openSession` são navegação local e trocam a
    sessão antes desse voo. O fio i18n é obrigatório: `tutorstate.core.js`
    procura a chave crua para escolher os botões de instalação. */
+export const TETO_CACHE_SESSOES_TUTOR = 64;
+
+/**
+ * Caches por sessão e por geração do servidor do tutor, com teto LRU e poda
+ * automática quando `obterGeracao()` avança (ex.: após hibernação/religamento
+ * do `opencode serve`). Evita crescimento ilimitado de prompts inteiros e
+ * estados de MCP em sessões longas.
+ * @param {() => number} [obterGeracao]
+ * @param {number} [teto]
+ */
+export function criarCachesDeSessaoTutor(obterGeracao = () => 0, teto = TETO_CACHE_SESSOES_TUTOR) {
+  const limite = Math.max(1, Math.trunc(teto) || TETO_CACHE_SESSOES_TUTOR);
+  /** @type {Map<string, string>} */
+  const contextosEnviados = new Map();
+  /** @type {Set<string>} */
+  const mcpRegistradoPorPasta = new Set();
+  /** @type {Set<string>} */
+  const mcpIndisponivelPorPasta = new Set();
+  /** @type {Map<string, boolean>} */
+  const mcpNotaPublicadaPorSessao = new Map();
+  /** @type {Map<string, boolean>} */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** @type {Map<string, string>} */
+  const modoInstrucoesPorSessao = new Map();
+  /** @type {Set<string>} */
+  const prefixoArmadoPorSessao = new Set();
+  /** @type {Map<string, string>} */
+  const promptPorSessao = new Map();
+
+  const guardarComTeto = (/** @type {Map<string, any>} */ mapa, /** @type {string} */ chave, /** @type {any} */ valor) => {
+    if (mapa.has(chave)) mapa.delete(chave);
+    mapa.set(chave, valor);
+    while (mapa.size > limite) {
+      const maisAntiga = mapa.keys().next().value;
+      if (maisAntiga === undefined) break;
+      mapa.delete(maisAntiga);
+    }
+  };
+  const adicionarComTeto = (/** @type {Set<string>} */ conjunto, /** @type {string} */ chave) => {
+    if (conjunto.has(chave)) conjunto.delete(chave);
+    conjunto.add(chave);
+    while (conjunto.size > limite) {
+      const maisAntiga = conjunto.values().next().value;
+      if (maisAntiga === undefined) break;
+      conjunto.delete(maisAntiga);
+    }
+  };
+  let ultimaGeracao = obterGeracao();
+  function podarGeracaoAntiga() {
+    const atual = obterGeracao();
+    if (atual === ultimaGeracao) return atual;
+    ultimaGeracao = atual;
+    const prefixo = `${atual}\0`;
+    for (const conjunto of [mcpRegistradoPorPasta, mcpIndisponivelPorPasta, prefixoArmadoPorSessao]) {
+      for (const chave of conjunto) if (!chave.startsWith(prefixo)) conjunto.delete(chave);
+    }
+    for (const mapa of [mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao, modoInstrucoesPorSessao, promptPorSessao]) {
+      for (const chave of mapa.keys()) if (!chave.startsWith(prefixo)) mapa.delete(chave);
+    }
+    return atual;
+  }
+  const chaveDaGeracao = (/** @type {string} */ id) => `${podarGeracaoAntiga()}\0${id}`;
+  return {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, podarGeracaoAntiga, chaveDaGeracao,
+  };
+}
+
 export const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
@@ -124,8 +194,10 @@ export function instalarReescritaPdfjs(registrarReal) {
       constructor(url, opcoes) {
         const alvo = String(url);
         const ehWorkerPdfjs = alvo.includes('node_modules/pdfjs-dist/build/pdf.worker.mjs');
+        const ehRendererPdfjs = !ehWorkerPdfjs && alvo.includes('node_modules/pdfjs-dist/build/pdf.renderer.mjs');
         if (ehWorkerPdfjs) registrarReal('pdfjsWorker', 'worker para pdfjs-worker/pdf.worker.mjs (Tauri recusa node_modules no frontendDist)');
-        super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : url, opcoes);
+        else if (ehRendererPdfjs) registrarReal('pdfjsRenderer', 'renderer para pdfjs-worker/pdf.renderer.mjs (Tauri recusa node_modules no frontendDist)');
+        super(ehWorkerPdfjs ? 'pdfjs-worker/pdf.worker.mjs' : ehRendererPdfjs ? 'pdfjs-worker/pdf.renderer.mjs' : url, opcoes);
       }
     };
   }
@@ -806,6 +878,9 @@ export function criarMetodosTutor(deps) {
   if (typeof deps.registrarInvalidadorConnect === 'function') {
     deps.registrarInvalidadorConnect(invalidarConnect);
   }
+  if (typeof deps.registrarConsultaConnect === 'function') {
+    deps.registrarConsultaConnect(() => connectEmVoo !== null);
+  }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -887,31 +962,21 @@ export function criarMetodosTutor(deps) {
   }
   /** Resultados de cartão em envio → a conversa dona. A marca é o próprio objeto, que só este módulo cria. @type {WeakMap<object, string>} */
   const resultadosDeCartao = new WeakMap();
-  /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
-  const contextosEnviados = new Map();
-  /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
-  const mcpRegistradoPorPasta = new Set();
-  /** Pastas cujo último registro/conferência do MCP `mesa` não conectou (#55). */
-  const mcpIndisponivelPorPasta = new Set();
-  /** Estado da nota do MCP já publicado no prompt de cada sessão. */
-  const mcpNotaPublicadaPorSessao = new Map();
-  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
-  const mcpEstadoSincronizadoPorSessao = new Map();
-  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
-  const modoInstrucoesPorSessao = new Map();
-  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
-  const prefixoArmadoPorSessao = new Set();
-  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
-  const promptPorSessao = new Map();
-  const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
-  const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
+  const {
+    contextosEnviados, mcpRegistradoPorPasta, mcpIndisponivelPorPasta,
+    mcpNotaPublicadaPorSessao, mcpEstadoSincronizadoPorSessao,
+    modoInstrucoesPorSessao, prefixoArmadoPorSessao, promptPorSessao,
+    guardarComTeto, adicionarComTeto, chaveDaGeracao,
+  } = criarCachesDeSessaoTutor(() => deps.geracaoServe?.() ?? 0);
+  const chaveMcpDaPasta = chaveDaGeracao;
+  const chaveNotaDaSessao = chaveDaGeracao;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
     const chave = chaveMcpDaPasta(pasta);
     if (desfecho?.connected === true) {
-      mcpRegistradoPorPasta.add(chave);
+      adicionarComTeto(mcpRegistradoPorPasta, chave);
       mcpIndisponivelPorPasta.delete(chave);
     } else {
-      mcpIndisponivelPorPasta.add(chave);
+      adicionarComTeto(mcpIndisponivelPorPasta, chave);
     }
     return desfecho;
   }
@@ -1101,9 +1166,9 @@ export function criarMetodosTutor(deps) {
       registro = await prepararDescritorSessao(caminho, registro);
       if (!aindaAtual()) throw erroConnectCancelado();
     }
-    const info = await sessoes.infoDaSessao(caminho);
+    const info = registro ? null : await sessoes.infoDaSessao(caminho);
     if (!aindaAtual()) throw erroConnectCancelado();
-    const descricao = sessaoPublica({...info, ...registro, path: caminho});
+    const descricao = sessaoPublica({...(info || {}), ...registro, path: caminho});
     const atualEstado = sessoes.estado();
     const estadoCurso = sessoes.estadoDoCurso(curso);
     const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: caminho});
@@ -1113,14 +1178,18 @@ export function criarMetodosTutor(deps) {
       || estadoCurso.session !== caminho
       || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
     const segueCorrente = aindaAtual() && sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
+    let lista = listaAtual;
     if (precisaGravar && segueCorrente) {
-      await sessoes.definirCorrenteDoCurso(curso, caminho, {
+      lista = await sessoes.definirCorrenteDoCurso(curso, caminho, {
         gravar: true, origem: 'connect',
         lembrarAnterior: Boolean(anteriorCaminho && anteriorCaminho !== caminho && await sessoes.existeNoDisco(anteriorCaminho)),
+        listaBase: listaAtual,
+        registroAtual: registro,
       });
+    } else if (!segueCorrente) {
+      lista = await sessoes.listaDoCurso(curso);
     }
     if (segueCorrente) deps.trocarSessaoAtual(descritorPublico(descricao));
-    const lista = await sessoes.listaDoCurso(curso);
     return {loja: {sessions: lista}, descricao, pasta, registro};
   }
 
@@ -1245,16 +1314,16 @@ export function criarMetodosTutor(deps) {
       return '';
     }
     const texto = await montarPromptTutor(serverId, pasta);
-    promptPorSessao.set(chave, texto);
+    guardarComTeto(promptPorSessao, chave, texto);
     prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    guardarComTeto(mcpEstadoSincronizadoPorSessao, chave, indisponivel);
     if (!publicou) {
-      modoInstrucoesPorSessao.set(chave, 'prefix');
+      guardarComTeto(modoInstrucoesPorSessao, chave, 'prefix');
       return texto;
     }
-    modoInstrucoesPorSessao.set(chave, 'channel');
-    mcpNotaPublicadaPorSessao.set(chave, indisponivel);
+    guardarComTeto(modoInstrucoesPorSessao, chave, 'channel');
+    guardarComTeto(mcpNotaPublicadaPorSessao, chave, indisponivel);
     return '';
   }
 
@@ -1503,7 +1572,7 @@ export function criarMetodosTutor(deps) {
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', cadernos ? `\n\n${cadernos}` : ''].join('');
       const chaveDaSessao = chaveNotaDaSessao(serverId);
-      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      if (prefixoInstrucoes) adicionarComTeto(prefixoArmadoPorSessao, chaveDaSessao);
       const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoPendente) : textoPendente;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
@@ -1571,7 +1640,7 @@ export function criarMetodosTutor(deps) {
           ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
         };
       }
-      contextosEnviados.set(serverId, contexto.chave);
+      guardarComTeto(contextosEnviados, serverId, contexto.chave);
       /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
@@ -1652,10 +1721,14 @@ export function criarMetodosTutor(deps) {
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const isRunning = estadoEnvios.emCurso > 0 || ocupado || compactando || configurando;
       registrarReal('health', `isRunning=${isRunning} isStreaming=${ocupado} isCompacting=${compactando} configurando=${configurando}`);
+      const dormindo = typeof deps.tutorDormindo === 'function' && deps.tutorDormindo() === true;
+      const modelos = dormindo
+        ? (typeof deps.catalogoEmCache === 'function' ? deps.catalogoEmCache() : [])
+        : await lerCatalogoTutor().catch(() => []);
       return {
         ok: true, isRunning, isStreaming: ocupado, isCompacting: compactando,
         pendingMessageCount: 0, contextUsage: await usoTutor(),
-        ...(await metaDaConversa(await lerCatalogoTutor().catch(() => []))),
+        ...(await metaDaConversa(modelos)),
       };
     },
     /** Sessões da conversa: biblioteca, nova conversa e retomada (B.3 nº 7). */
@@ -1741,7 +1814,9 @@ export function criarMetodosTutor(deps) {
         extra = {...extra, model: modeloAtual, ...(esforco ? {effort: esforco} : {})};
       }
       const descricao = await novaDescricao(extra);
-      await sessoes.definirCorrenteDoCurso(curso, descricao.path, {gravar: true, origem: 'newSession'});
+      const lista = await sessoes.definirCorrenteDoCurso(curso, descricao.path, {
+        gravar: true, origem: 'newSession', registroAtual: descricao,
+      });
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
@@ -1754,7 +1829,6 @@ export function criarMetodosTutor(deps) {
       }
       const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
@@ -1786,9 +1860,16 @@ export function criarMetodosTutor(deps) {
       const encontrada = lista.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
       if (!encontrada) throw Error(mensagemTutor('err.session.notFound'));
       const caminho = String(encontrada.path);
-      if (!(await sessoes.existeNoDisco(caminho))) throw Error(mensagemTutor('err.session.fileGone'));
-      let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
-      if (!registro) throw Error(mensagemTutor('err.opencode.badSession'));
+      let registro = null;
+      try {
+        registro = await sessoes.lerRegistro(caminho, {recuperar: true, propagarErro: true});
+      } catch (erro) {
+        if (erro && /** @type {any} */ (erro).code === 'CLAUDE_DESCRIPTOR_INVALID') throw Error(mensagemTutor('err.opencode.badSession'));
+        registro = null;
+      }
+      if (!registro) {
+        throw Error(mensagemTutor(await sessoes.existeNoDisco(caminho) ? 'err.opencode.badSession' : 'err.session.fileGone'));
+      }
       /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
       invalidarConnect('abrir conversa da matéria');
@@ -1799,7 +1880,9 @@ export function criarMetodosTutor(deps) {
         await registrarMcpNaPasta(pasta, true, caminho);
         registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
       }
-      await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
+      const listaComCorrente = await sessoes.definirCorrenteDoCurso(curso, caminho, {
+        gravar: true, origem: 'openSession', listaBase: lista, registroAtual: registro,
+      });
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
@@ -1807,7 +1890,9 @@ export function criarMetodosTutor(deps) {
       const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, null, {lerServidor: ligado});
       const mensagens = injetarMarcasTurno(historico, marcas);
       const cards = await cartoesDaSessao(descritorPublico(descricao));
-      const listaAtualizada = await sessoes.listaDoCurso(curso);
+      const listaAtualizada = ligado
+        ? await sessoes.atualizarItemNaLista(listaComCorrente, caminho)
+        : listaComCorrente;
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
@@ -2272,8 +2357,7 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     /** Sobe o servidor (idempotente no Rust), escuta o SSE e abre o fluxo. */
     async garantirTutor() {
       const base = await invoke('casca_tutor_subir');
-      void escutarEventosSse();
-      await invoke('casca_tutor_sse_abrir');
+      await Promise.all([escutarEventosSse(), invoke('casca_tutor_sse_abrir')]);
       return base;
     },
     /** Só escuta, sem subir nada. */

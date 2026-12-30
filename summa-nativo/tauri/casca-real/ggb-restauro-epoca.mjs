@@ -81,5 +81,16 @@ export function criarRestauroPorEpoca(deps) {
     return epoca;
   }
 
-  return {epocaAtual, restaurarConstrucao, reiniciarNoDocumento, reiniciarEpoca};
+  /** Diz se há restauro pendente ou em andamento na época corrente. */
+  function pendente() {
+    return restaurandoEmVooNaEpoca !== -1 || !restaurado;
+  }
+
+  /** Prepara o estado para reabrir o iframe após fechamento ocioso. */
+  function reiniciarParaReabertura() {
+    restaurado = false;
+    restaurandoEmVooNaEpoca = -1;
+  }
+
+  return {epocaAtual, restaurarConstrucao, reiniciarNoDocumento, reiniciarEpoca, pendente, reiniciarParaReabertura};
 }

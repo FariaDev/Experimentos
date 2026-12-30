@@ -11,7 +11,7 @@
  * não existe atalho de `innerHTML` para o texto do tutor. */
 import {markupLive,markupCached,decorateCode,hydrateMathIn} from '../markdown.mjs';
 import {build,htmlNode,renderChildren} from '../view-host.mjs';
-import {splitStreamBlocks} from './stream-blocks.mjs';
+import {splitStreamBlocks,tailBreaksPrefix} from './stream-blocks.mjs';
 import talkCore from '../generated/talkview.core.js';
 
 /* Lista do núcleo para as imagens do desenho completo; local para o módulo
@@ -86,24 +86,50 @@ export function paintMessageBody(body,text,images=[],live=false,liveHtml=mainLiv
     com o mesmo app, para o antes/depois não depender da carga da máquina. */
  if(!live){fullPaint(body,value,images,false);return;}
  if(globalThis.__mesaStreamFull===true){fullPaint(body,value,images,false);return;}
- const split=splitStreamBlocks(value);
  /* O texto vivo pode mudar no começo: só vale o prefixo que continua igual. */
- const state=/** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint&&value.startsWith(/** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint.stableText)?/** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint:null;
+ const rawState=/** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint;
+ const state=rawState&&value.startsWith(rawState.stableText)&&rawState.stableEnd>0&&rawState.stableEnd<=value.length&&rawState.stableNodes.every(node=>node.parentNode===body)?rawState:null;
+ /* Quando já existe prefixo estável intacto e a cauda não traz referência nem
+    continuação de lista, divide só a cauda (O(tail) em vez de O(texto inteiro)). */
+ const tailSlice=state?value.slice(state.stableEnd):'';
+ const prefixBroken=!!state&&tailBreaksPrefix(tailSlice,state.endsWithList===true);
+ let split;
+ if(state&&!prefixBroken){
+  const tailSplit=splitStreamBlocks(tailSlice);
+  if(tailSplit.reusable){
+   split={
+    reusable:true,
+    stableEnd:state.stableEnd+tailSplit.stableEnd,
+    safeEnds:[state.stableEnd,...tailSplit.safeEnds.map(off=>state.stableEnd+off)],
+    reason:'',
+    endsWithList:tailSplit.endsWithList,
+   };
+  }else if(tailSplit.reason==='no-boundary'||tailSplit.reason==='empty'){
+   /* Ainda no mesmo último bloco depois de `state.stableEnd`: o corte anterior
+      continua válido e seguro, sem fallback nem reanálise do prefixo. */
+   split={reusable:true,stableEnd:state.stableEnd,safeEnds:[state.stableEnd],reason:'',endsWithList:state.endsWithList};
+  }else{
+   split=tailSplit;
+  }
+ }else{
+  split=splitStreamBlocks(value);
+ }
  /* O prefixo estável anterior continua seguro quando o texto só cresce — a
-    exceção é uma definição de referência nova, que muda links do prefixo.
+    exceção é uma definição de referência nova ou quebra da fronteira anterior.
     Assim o meio de uma fórmula aberta reaproveita os blocos de antes dela em
     vez de redesenhar a resposta inteira a cada repintura. */
- const reuseFallback=!split.reusable&&!!state&&split.reason!=='reference-definition'&&state.stableEnd>0&&state.stableEnd<=value.length&&state.stableNodes.every(node=>node.parentNode===body);
+ const reuseFallback=!prefixBroken&&!split.reusable&&!!state&&split.reason!=='reference-definition';
  if(!split.reusable&&!reuseFallback){stats.fallbacks[split.reason]=(stats.fallbacks[split.reason]||0)+1;fullPaint(body,value,images,true,liveHtml);return;}
  if(reuseFallback){stats.fallbacks[split.reason]=(stats.fallbacks[split.reason]||0)+1;stats.reusableFallbacks+=1;}
  const stableEnd=reuseFallback?state.stableEnd:split.stableEnd;
- const canExtend=!reuseFallback&&!!state&&state.stableEnd>0&&stableEnd>=state.stableEnd&&split.safeEnds.includes(state.stableEnd)&&state.stableNodes.every(node=>node.parentNode===body);
- let stableNodes,stableText,stableBlocks=0,chunkNodes=[];
+ const endsWithList=reuseFallback?state.endsWithList===true:split.endsWithList===true;
+ const canExtend=!reuseFallback&&!!state&&stableEnd>=state.stableEnd&&split.safeEnds.includes(state.stableEnd);
+ let stableNodes,stableText,stableBlocks=0,chunkNodes=[],chunkHtml='';
  if(reuseFallback||(canExtend&&stableEnd===state.stableEnd)){
   stableNodes=state.stableNodes;stableText=state.stableText;
  }else if(canExtend){
   const chunkStarted=performance.now();
-  const chunkHtml=liveHtml(value.slice(state.stableEnd,stableEnd));
+  chunkHtml=liveHtml(value.slice(state.stableEnd,stableEnd));
   stats.markupMs+=performance.now()-chunkStarted;
   chunkNodes=nodesOf(chunkHtml);
   stableNodes=state.stableNodes.concat(chunkNodes);
@@ -112,9 +138,9 @@ export function paintMessageBody(body,text,images=[],live=false,liveHtml=mainLiv
   stats.stableRenders+=1;stats.stableExtensions+=1;
  }else{
   const stableStarted=performance.now();
-  const stableHtml=liveHtml(value.slice(0,stableEnd));
+  chunkHtml=liveHtml(value.slice(0,stableEnd));
   stats.markupMs+=performance.now()-stableStarted;
-  stableNodes=nodesOf(stableHtml);
+  stableNodes=nodesOf(chunkHtml);
   stableText=value.slice(0,stableEnd);
   stableBlocks=topBlocks(stableNodes);
   stats.stableRenders+=1;stats.stableRebuilds+=1;
@@ -137,7 +163,7 @@ export function paintMessageBody(body,text,images=[],live=false,liveHtml=mainLiv
  }else{
   body.replaceChildren(...stableNodes,...tailNodes);
  }
- /* Nós guardados de antes do import entram aqui; troca os marcadores na hora. */
- hydrateMathIn(body);
- /** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint={stableEnd,stableText,stableNodes,tailNodes};
+ /* Só varre marcadores pendentes se os nós novos trouxeram `.math-loading` (evita querySelectorAll no corpo inteiro a cada 80 ms). */
+ if(chunkHtml.includes('math-loading')||tailHtml.includes('math-loading'))hydrateMathIn(body);
+ /** @type {HTMLElement & Record<string, any>} */ (body)._streamPaint={stableEnd,stableText,stableNodes,tailNodes,endsWithList};
 }
