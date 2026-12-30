@@ -387,7 +387,7 @@ export async function conferirGeogebra(){
   addChatSearchEntry({text:label,el:bubble});
   setComposerText('');save();
   const text=note||await tutorText('ggb.checkPrompt');
-  const result=await promptWithPassivity({text,refs:refs()},{text:note,image:true});
+  const result=await promptWithPassivity({text,refs:refs(),images:[{dataUrl:shot.dataUrl}]},{text:note,image:true});
   if(result?.sent===false){refused=result.retryable===true;throw Error(result.error||uiMessage('send.refused'));}
   if(result?.streaming===false)setBusy(false);
   if(result?.warning)toast(result.warning);

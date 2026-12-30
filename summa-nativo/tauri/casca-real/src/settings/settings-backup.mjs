@@ -71,16 +71,23 @@ function wire() {
   amount('cfg-bk-hours', 'intervalHours');
   amount('cfg-bk-idle', 'idleMinutes');
   amount('cfg-bk-count', 'keep');
-  $('#cfg-bk-run').addEventListener('click', () => attempt('cfg-bk-now', async () => {
+  $('#cfg-bk-run').addEventListener('click', () => running ? undefined : attempt('cfg-bk-now', async () => {
+    lock(true);
     say('cfg-bk-now', t('backup.msg.running'));
     try {
       const result = await host.ipc.rodar({reason: 'manual', label: ''});
       await paintBackupSettings();
       say('cfg-bk-now', t('backup.msg.done', {count: result.entries, size: formatBytes(result.bytes), pruned: result.pruned?.length ? t('backup.msg.pruned', {count: result.pruned.length}) : ''}));
-    } catch (error) { say('cfg-bk-now', ''); throw error; }
+    } catch (error) { say('cfg-bk-now', ''); throw error; } finally { lock(false); }
   }));
 }
 
+/* Uma cópia por vez: o segundo clique faria outra igual logo depois. Repintar no meio mantém o botão travado. */
+let running = false;
+function lock(/** @type {boolean} */ on) {
+  running = on;
+  $('#cfg-bk-run').disabled = on || !view?.destination;
+}
 const say = (/** @type {string} */ id, /** @type {string} */ message) => { $(`#${id}-note`).textContent = message; };
 const show = (/** @type {string[]} */ ids, /** @type {boolean} */ on) => { for (const id of ids) $(`#${id}`).hidden = !on; };
 
@@ -114,7 +121,7 @@ function paint() {
   show(['cfg-bk-every', 'cfg-bk-idle', 'cfg-bk-keep'], settings.auto);
   show(['cfg-bk-hours'], settings.auto && (custom.every || every === OTHER));
   show(['cfg-bk-count'], settings.auto && (custom.keep || keep === OTHER));
-  $('#cfg-bk-run').disabled = !destination;
+  $('#cfg-bk-run').disabled = running || !destination;
 }
 
 /** Relê o backup e repinta. @returns {Promise<void>} @example await paintBackupSettings(); */

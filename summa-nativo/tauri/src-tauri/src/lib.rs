@@ -2237,15 +2237,7 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
         encaixe.notar(atuais);
     }
     let atuais = limites_da_pessoa(app, atuais);
-    let dir = dir_casca();
-    if geometria::ler_guardados(&dir).is_none_or(|g| {
-        (g.x - atuais.x).abs() > 0.5
-            || (g.y - atuais.y).abs() > 0.5
-            || (g.width - atuais.width).abs() > 0.5
-            || (g.height - atuais.height).abs() > 0.5
-    }) {
-        let _ = geometria::gravar_guardados(&dir, atuais);
-    }
+    geometria::guardar_quando_parar(&dir_casca(), atuais);
 }
 
 /// Resposta de `verificar_atualizacao` para o renderer (harness A.4).
@@ -3407,6 +3399,7 @@ pub fn run() {
             }
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
+                geometria::descarregar_limites();
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
                 #[cfg(feature = "atualizador")]
                 if fechamento::reinicio_pedido() {

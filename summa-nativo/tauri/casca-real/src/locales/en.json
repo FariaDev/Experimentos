@@ -3096,6 +3096,7 @@
   "livros.passoTitulo": "Step {n} of {total} in this section",
   "livros.leuAte": "Read through page {n}, step {passo}",
   "livros.erroLeitor": "Could not open this book. Add it again or choose another.",
+  "livros.erroPosicao": "Couldn’t save your place in the book. It stays open, and Summa tries again on the next page.",
   "livros.marcas": "Bookmarks",
   "livros.marcas.marcar": "Bookmark this page",
   "livros.marcas.desmarcar": "Remove this page's bookmark",

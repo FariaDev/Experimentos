@@ -5,6 +5,10 @@
 //! Unidades lógicas (DIP), como as do Electron; a conversão para físico é
 //! da borda em `lib.rs`.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 /// Retângulo lógico de limites (x, y, width, height), como o `getBounds`.
@@ -305,6 +309,13 @@ pub fn gravar_bounds_no_estado(dir: &str, limites: Limites) -> Result<(), String
 
 /// Lê os limites guardados; arquivo ausente ou torto vale "nenhum".
 pub fn ler_guardados(dir: &str) -> Option<Limites> {
+    if let Some((_, limites)) = em_espera().0.as_ref().filter(|(d, _)| d == dir) {
+        return Some(*limites);
+    }
+    ler_guardados_do_disco(dir)
+}
+
+fn ler_guardados_do_disco(dir: &str) -> Option<Limites> {
     let texto = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/janela-limites.json"))).ok()?;
     let g: LimitesGuardados = serde_json::from_str(&texto).ok()?;
     if g.width > 0.0
@@ -320,9 +331,66 @@ pub fn ler_guardados(dir: &str) -> Option<Limites> {
     }
 }
 
-/// Grava os limites pelo caminho atômico único do projeto (o custo é um
-/// JSON pequeno por evento de mover/redimensionar, filtrado na borda por
-/// mudança de valor).
+/// Limites ainda fora do disco, com a pasta deles, e o número do último aviso.
+static EM_ESPERA: Mutex<(Option<(String, Limites)>, u64)> = Mutex::new((None, 0));
+/// Quem grava segura esta trava: o fechamento espera a gravação que já começou.
+static GRAVANDO: Mutex<()> = Mutex::new(());
+static RELOGIO_LIGADO: AtomicBool = AtomicBool::new(false);
+const ESPERA_DOS_LIMITES: Duration = Duration::from_millis(400);
+
+fn em_espera() -> MutexGuard<'static, (Option<(String, Limites)>, u64)> {
+    EM_ESPERA.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Mover e redimensionar mandam dezenas de avisos por segundo na thread da
+/// janela: aqui só a memória muda, e o disco recebe o último lugar quando o
+/// gesto para (`ler_guardados` já responde com ele).
+pub fn guardar_quando_parar(dir: &str, limites: Limites) {
+    {
+        let mut espera = em_espera();
+        espera.0 = Some((dir.to_string(), limites));
+        espera.1 += 1;
+    }
+    if RELOGIO_LIGADO.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        let antes = em_espera().1;
+        std::thread::sleep(ESPERA_DOS_LIMITES);
+        if em_espera().1 != antes {
+            continue;
+        }
+        descarregar_limites();
+        RELOGIO_LIGADO.store(false, Ordering::SeqCst);
+        /* Um aviso entre a gravação e o desligar do relógio não fica para trás. */
+        if em_espera().0.is_none() || RELOGIO_LIGADO.swap(true, Ordering::SeqCst) {
+            return;
+        }
+    });
+}
+
+/// Grava já o que estiver esperando; o fechamento do app chama. Falhar não
+/// trava nada: o próximo aviso da janela tenta de novo.
+pub fn descarregar_limites() {
+    let _vez = GRAVANDO.lock().unwrap_or_else(PoisonError::into_inner);
+    let (Some((dir, limites)), numero) = em_espera().clone() else { return };
+    let mudou = ler_guardados_do_disco(&dir).is_none_or(|g| {
+        (g.x - limites.x).abs() > 0.5
+            || (g.y - limites.y).abs() > 0.5
+            || (g.width - limites.width).abs() > 0.5
+            || (g.height - limites.height).abs() > 0.5
+    });
+    if mudou {
+        let _ = gravar_guardados(&dir, limites);
+    }
+    let mut espera = em_espera();
+    if espera.1 == numero {
+        espera.0 = None;
+    }
+}
+
+/// Grava os limites pelo caminho atômico único do projeto; quem recebe os
+/// avisos da janela passa por `guardar_quando_parar`.
 pub fn gravar_guardados(dir: &str, limites: Limites) -> Result<(), String> {
     let texto = serde_json::to_string(&LimitesGuardados::de(limites)).map_err(|e| {
         format!("gravar_guardados: recebido limites {limites:?}; esperado JSON serializável: {e}")
@@ -919,6 +987,27 @@ mod testes_geometria {
         gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0)).unwrap();
         assert_eq!(ler_guardados(&dir), Some(lim(10.0, 20.0, 1280.0, 800.0)));
         assert_eq!(ler_guardados("/inexistente-summa"), None);
+    }
+
+    /* Um teste só: a espera é uma para o processo inteiro. */
+    #[test]
+    fn mover_a_janela_so_grava_quando_o_gesto_para_ou_o_app_fecha() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_str().unwrap();
+        let arquivo = pasta.path().join("janela-limites.json");
+        for passo in 0..200 {
+            guardar_quando_parar(dir, lim(f64::from(passo), 20.0, 1280.0, 800.0));
+        }
+        assert!(!arquivo.exists(), "no meio do gesto nada vai ao disco");
+        assert_eq!(ler_guardados(dir), Some(lim(199.0, 20.0, 1280.0, 800.0)), "quem lê já vê o último lugar");
+        let limite = std::time::Instant::now() + Duration::from_secs(10);
+        while em_espera().0.is_some() && std::time::Instant::now() < limite {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(ler_guardados_do_disco(dir), Some(lim(199.0, 20.0, 1280.0, 800.0)), "parou: grava o último");
+        guardar_quando_parar(dir, lim(300.0, 20.0, 1280.0, 800.0));
+        descarregar_limites();
+        assert_eq!(ler_guardados_do_disco(dir), Some(lim(300.0, 20.0, 1280.0, 800.0)), "fechar grava na hora");
     }
 
     #[test]

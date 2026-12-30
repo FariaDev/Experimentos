@@ -95,7 +95,7 @@ test('citar: origem "(arquivo, p. N)", teto de 8000 e inserção como "> " no ra
   assert.ok(fonte.includes('(${file}, p. ${pdf.page})'), 'pdfQuote anexa a origem arquivo/página');
   assert.ok(fonte.includes('text.length>8000'), 'pdfQuote corta o texto em 8000');
   assert.ok(fonte.includes('`> ${line}`'), 'insertQuote prefixa cada linha com "> "');
-  assert.ok(fonte.includes('prompt.value=prompt.value+sep+text'), 'insertQuote escreve no campo do composer');
+  assert.ok(fonte.includes('replaceComposerRange(prompt,at,at,sep+text'), 'insertQuote escreve no fim do campo do composer, pelo editor');
   assert.ok(fonte.includes('composerField()'), 'o destino é o rascunho (composerField), não o envio');
   assert.ok(fonte.includes("addEventListener('mousedown'"), 'o mousedown captura a citação antes do clique');
   assert.ok(fonte.includes('quotePending=selectionQuoteOf'), 'a captura guarda o payload da seleção');
