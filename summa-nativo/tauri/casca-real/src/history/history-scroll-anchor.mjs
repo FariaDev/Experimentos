@@ -40,6 +40,7 @@ let quietFrames = 0;
 /** @type {HistoryScroller|null} */
 let nativeAnchorOwner = null;
 let savedOverflowAnchor = '';
+let pinnedBottom = false;
 const ownScrolls = [];
 
 /**
@@ -66,6 +67,21 @@ export function anchorDrift({anchorTop, previousTop, scrollTop, previousScroll})
  */
 export function pinnedAtTop(scrollTop, previousScroll) {
   return Number(scrollTop) <= EPSILON && Number(previousScroll) <= EPSILON;
+}
+
+/**
+ * Preso no fim da conversa (#desempenho): quando o aluno está no rodapé e uma
+ * bolha acima muda de altura (cresce ou encolhe), a vista continua no fim sem
+ * descolar nem contar o clamp nativo do navegador como desvio negativo.
+ * @param {number} scrollTop agora
+ * @param {number} scrollHeight altura total do conteúdo
+ * @param {number} clientHeight altura visível do rolador
+ * @returns {boolean}
+ * @example pinnedAtBottom(9300, 10000, 700) // true
+ */
+export function pinnedAtBottom(scrollTop, scrollHeight, clientHeight) {
+  const max = Math.max(0, Number(scrollHeight) - Number(clientHeight));
+  return max > EPSILON && (max - Number(scrollTop)) <= 2;
 }
 
 /**
@@ -222,7 +238,32 @@ function writeScroll(scroller, top) {
    senão o desvio morre junto com a base antiga (#118 itens 1-2). Sem medida
    (âncora solta, outro rolador), só re-baseia. */
 function drainPendingDrift(scroller) {
-  if (!active || !anchor || !anchor.isConnected || scroller !== trackedScroller) return;
+  if (!active || scroller !== trackedScroller) return;
+  if (pinnedBottom) {
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const scrollTop = scroller.scrollTop;
+    if (Math.abs(scrollTop - lastScroll) > EPSILON && !isOwnScroll(scrollTop) && (max - scrollTop) > 2) {
+      pinnedBottom = false;
+      lastScroll = scrollTop;
+      if (anchor && anchor.isConnected) {
+        try { lastTop = anchor.getBoundingClientRect().top; } catch { /* segue */ }
+      }
+      return;
+    }
+    if (Math.abs(scrollTop - lastScroll) > EPSILON && !isOwnScroll(scrollTop)) {
+      noteOwnScroll(scrollTop);
+    }
+    if (Math.abs(max - scrollTop) > EPSILON) {
+      writeScroll(scroller, max);
+      quietFrames = 0;
+    }
+    lastScroll = scroller.scrollTop;
+    if (anchor && anchor.isConnected) {
+      try { lastTop = anchor.getBoundingClientRect().top; } catch { /* segue */ }
+    }
+    return;
+  }
+  if (!anchor || !anchor.isConnected) return;
   let box;
   try {
     box = anchor.getBoundingClientRect();
@@ -280,11 +321,39 @@ function tick() {
     stopHistoryAnchor();
     return;
   }
-  if (scroller !== trackedScroller || !anchor || !anchor.isConnected) {
+  if (scroller !== trackedScroller || (!pinnedBottom && (!anchor || !anchor.isConnected))) {
     retarget(scroller);
     return;
   }
   const scrollTop = scroller.scrollTop;
+  if (pinnedBottom) {
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    if (Math.abs(scrollTop - lastScroll) > EPSILON && !isOwnScroll(scrollTop)) {
+      if ((max - scrollTop) > 2) {
+        stopHistoryAnchor();
+        return;
+      }
+      noteOwnScroll(scrollTop);
+      lastScroll = scrollTop;
+      quietFrames = 0;
+    } else if (Math.abs(max - scrollTop) > EPSILON) {
+      writeScroll(scroller, max);
+      lastScroll = scroller.scrollTop;
+      quietFrames = 0;
+    } else {
+      quietFrames += 1;
+      lastScroll = scrollTop;
+    }
+    if (anchor && anchor.isConnected) {
+      try { lastTop = anchor.getBoundingClientRect().top; } catch { /* segue */ }
+    }
+    if (quietFrames >= (wanted ? SETTLE_FRAMES : 1)) {
+      stopHistoryAnchor();
+      return;
+    }
+    schedule();
+    return;
+  }
   if (Math.abs(scrollTop - lastScroll) > EPSILON && !isOwnScroll(scrollTop)) {
     /* Quem rola é o aluno (ou a nativa corrigindo o #67): esta âncora sai e
        devolve o `overflow-anchor` (#149), em vez de corrigir um quadro depois
@@ -334,6 +403,7 @@ export function stopHistoryAnchor() {
   active = false;
   trackedScroller = null;
   anchor = null;
+  pinnedBottom = false;
   quietFrames = 0;
   restoreNativeAnchor();
 }
@@ -357,22 +427,39 @@ export function aroundHistoryLayout(scroller, run, skip = null) {
   /* A altura real da casca anterior pode ter chegado e o `tick` ainda não a
      devolveu: aplica o desvio pendente antes de escolher a nova âncora, senão
      a segunda medida (já deslocada) engole a correção (#118 item 1). */
-  if (active && anchor && anchor.isConnected && trackedScroller === scroller) drainPendingDrift(scroller);
+  if (active && trackedScroller === scroller && (pinnedBottom || (anchor && anchor.isConnected))) drainPendingDrift(scroller);
   /* Sempre mede a âncora na hora: o lote formata várias bolhas no mesmo
      quadro e a leitura anterior pode ter deixado alturas a caminho. */
   active = true;
   trackedScroller = scroller;
   disableNativeAnchor(scroller);
+  const beforeScroll = scroller.scrollTop;
+  const atBottom = pinnedAtBottom(beforeScroll, scroller.scrollHeight, scroller.clientHeight);
   const next = pickAnchor(scroller, skip);
   const target = next?.el || null;
   const beforeTop = next?.top || 0;
-  const beforeScroll = scroller.scrollTop;
   anchor = target;
+  pinnedBottom = atBottom;
   lastTop = beforeTop;
   lastScroll = beforeScroll;
   run();
-  if (target && target.isConnected) {
-    const drift = pinnedAtTop(scroller.scrollTop, beforeScroll) ? 0 : anchorDrift({anchorTop: target.getBoundingClientRect().top, previousTop: beforeTop, scrollTop: scroller.scrollTop, previousScroll: beforeScroll});
+  /* Quando o conteúdo acima encolhe e o navegador faz clamp síncrono do
+     `scrollTop`, registra como rolagem própria para o evento `scroll` seguinte
+     não parecer gesto do aluno nem pausar o segundo plano. */
+  if (Math.abs(scroller.scrollTop - beforeScroll) > EPSILON) noteOwnScroll(scroller.scrollTop);
+  if (atBottom) {
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    writeScroll(scroller, max);
+    if (target && target.isConnected) {
+      try { lastTop = target.getBoundingClientRect().top; } catch { lastTop = beforeTop; }
+    }
+    lastScroll = scroller.scrollTop;
+    quietFrames = 0;
+    schedule();
+  } else if (target && target.isConnected) {
+    /* `run()` é síncrono (sem rolagem do aluno no meio): o desvio visual direto
+       evita descontar duas vezes um clamp do navegador se o conteúdo encolheu. */
+    const drift = pinnedAtTop(scroller.scrollTop, beforeScroll) ? 0 : (target.getBoundingClientRect().top - beforeTop);
     if (Math.abs(drift) > EPSILON) writeScroll(scroller, scroller.scrollTop + drift);
     lastTop = target.getBoundingClientRect().top;
     lastScroll = scroller.scrollTop;
