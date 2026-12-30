@@ -5017,6 +5017,8 @@ async function descarregarEFechar() {
     /* A resposta em curso só ia ao disco de 8 em 8 segundos. */
     turnoPrincipal.flush().then(() => turnoPrincipal.aguardar()),
     lateral.gravarEmCurso(),
+    /* Com a aba do GeoGebra aberta, o desenho só ia ao disco ao sair dela. */
+    metodosGgbQuadro.ggbAoFechar(),
   ]);
   await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. Só
