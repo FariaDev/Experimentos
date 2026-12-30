@@ -107,6 +107,8 @@ export function luminance(hex) {
    figuras (o texto passa de 6,7:1). */
 const LIGHT_RANGE = [0.243, 0.269];
 const DARK_RANGE = [0.34, 0.62];
+/* O botão principal leva letra branca: 4,8:1 ou mais, nos dois temas. */
+const FILL_RANGE = [0.09, 0.168];
 
 /** @param {string} hex @param {number[]} range @returns {string} */
 function fit(hex, [low, high]) {
@@ -131,19 +133,19 @@ function fit(hex, [low, high]) {
  * Os tons claro e escuro de uma cor livre. Só a luminosidade muda, e só quando
  * falta contraste; o valor original continua no config.json.
  * @param {unknown} color `#rrggbb`
- * @returns {{light: string, dark: string} | null} null quando não é `#rrggbb`
- * @example subjectTones('#ffff00') // {light: '#8e8e05', dark: '#b5b511'}
+ * @returns {{light: string, dark: string, fill: string} | null} null quando não é `#rrggbb`
+ * @example subjectTones('#ffff00') // {light: '#8e8e05', dark: '#b5b511', fill: '#68680a'}
  */
 export function subjectTones(color) {
   const hex = typeof color === 'string' ? color.trim().toLowerCase() : '';
   if (!/^#[0-9a-f]{6}$/.test(hex)) return null;
-  return {light: fit(hex, LIGHT_RANGE), dark: fit(hex, DARK_RANGE)};
+  return {light: fit(hex, LIGHT_RANGE), dark: fit(hex, DARK_RANGE), fill: fit(hex, FILL_RANGE)};
 }
 
 /**
  * Figura e cor de uma matéria. A Livre não tem nenhuma das duas.
  * @param {{name?: unknown, kind?: unknown, color?: unknown, figure?: unknown} | null | undefined} course
- * @returns {{figure: string, tones: {light: string, dark: string} | null}}
+ * @returns {{figure: string, tones: {light: string, dark: string, fill: string} | null}}
  * @example subjectOf({name: 'Física I'}) // {figure: 'fis', tones: null}
  */
 export function subjectOf(course) {
@@ -168,6 +170,8 @@ export function paintSubject(el, course) {
   else delete el.dataset.subject;
   if (tones) el.style.setProperty('--sub-own', `light-dark(${tones.light},${tones.dark})`);
   else el.style.removeProperty('--sub-own');
+  if (tones) el.style.setProperty('--sub-own-fill', tones.fill);
+  else el.style.removeProperty('--sub-own-fill');
 }
 
 /**

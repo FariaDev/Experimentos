@@ -172,3 +172,21 @@ test('rede caída, app fechado e reaberto: o simulado volta entregue e corrige',
   entregueSemNota();
   await corrigirDeNovo();
 });
+
+test('Sair da rodada pergunta antes: sem confirmar, o simulado e as páginas continuam', async () => {
+  await rodadaPronta();
+  const g = /** @type {any} */ (window), antes = g.confirm;
+  let resposta = false;
+  /** @type {string[]} */ const perguntas = [];
+  g.confirm = (/** @type {string} */ texto) => { perguntas.push(texto); return resposta; };
+  try {
+    botao('Sair da rodada').onclick();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(perguntas.length, 1);
+    assert.equal(registro().phase, 'Tentando');
+    assert.deepEqual(registro().captures, [PAGINA]);
+    resposta = true;
+    botao('Sair da rodada').onclick();
+    await ate(() => !registro() || registro().phase === 'Abandonada', 'a rodada sair');
+  } finally { g.confirm = antes; }
+});

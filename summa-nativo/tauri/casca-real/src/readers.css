@@ -120,8 +120,9 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-name{position:absolute;top:4px;left:4px;max-width:calc(100% - 4px)}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-title .icon-btn{width:28px}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pager{flex:0 1 auto;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
-.pdf-panel:where([data-upto~="240"])>.pdf-find{height:72px;flex-wrap:wrap;justify-content:flex-end}
-:where([data-upto~="240"]) .pdf-find .find-field{flex:1 0 100%;margin-right:0}
+.pdf-panel:where([data-upto~="240"])>.pdf-find{height:72px}
+:where([data-upto~="240"]) .pdf-find .find-box{flex:1;height:64px;padding:0 6px;flex-wrap:wrap;justify-content:flex-end}
+:where([data-upto~="240"]) .pdf-find .find-field{flex:1 0 100%;height:32px}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-pop{top:76px;max-height:calc(100% - 88px)}
 #pdf-grid:not(.single) :where([data-upto~="240"]) .pdf-files-pop{top:40px;max-height:calc(100% - 52px)}
 /* Mais estreita ainda, buscar e marcas passam para dentro do "…". */
@@ -131,13 +132,20 @@ body:not(.nav-minimal) #pdf-grid:not(.single) .pdf-pop:not(.pdf-files-pop){min-w
 :where([data-upto~="200"]) .pdf-more-pop.chat-pop button{height:auto;min-height:var(--ctl);padding-block:5px;text-align:left}
 :where([data-upto~="200"]) .pdf-more-pop.chat-pop button span{white-space:normal}
 
-.pdf-find{gap:2px}
-.find-field{display:flex;align-items:center;gap:8px;flex:0 1 210px;min-width:60px;height:32px;margin-right:6px;padding:0 10px;border-radius:var(--r-inner);background:var(--raised);color:var(--muted)}
-.find-field:focus-within{outline:2px solid var(--ring);outline-offset:-2px}
+/* As duas buscas de texto (PDF e conversa): campo, contagem, setas e um × só, na mesma caixa. */
+.find-box{display:flex;align-items:center;gap:2px;flex:0 1 380px;min-width:0;height:32px;padding:0 2px 0 10px;border-radius:var(--r-inner);background:var(--raised);color:var(--muted)}
+.chat-find .find-box{flex:1}
+.find-box:has(input:focus){outline:2px solid var(--ring);outline-offset:-2px}
+.find-field{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:100%}
 .find-field>i{flex:none;display:flex}
 .find-field .icon{width:16px;height:16px}
-.find-field input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:none;background:none;color:var(--fg);font-size:var(--fs-lg)}
-.find-count{padding:0 6px;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.find-box input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:none;background:none;color:var(--fg);font-size:var(--fs-lg)}
+.find-box input::-webkit-search-cancel-button{display:none}
+.find-box input::placeholder{color:var(--faint)}
+.find-box button{flex:none;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:var(--r-sm);background:none;box-shadow:none;color:var(--muted)}
+.pdf-panel .find-box .icon-btn{width:28px;height:28px}
+.find-box button:hover{background:var(--selected);color:var(--fg)}
+.find-box :is(.find-count,.chat-find-count){padding:0 6px;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* Os três menus: a forma é a do `.chat-pop`; aqui, o lugar e as linhas próprias. */
 .pdf-pop.chat-pop{top:44px;right:6px;width:292px;max-width:calc(100% - 16px);max-height:calc(100% - 56px)}

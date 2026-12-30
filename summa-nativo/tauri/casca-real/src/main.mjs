@@ -10,6 +10,7 @@ import {visibleEngines,setLegacySession,legacyContinueEngine,relabelLegacySessio
 import {conferir,conferirGeogebra,send,hideQuoteButton,doCompact,openChatSearch,closeChatSearch} from './chat/chat.mjs';
 import {toggleReferencePanel,supportState} from './support.mjs';import {activeTab,closeTab,cycleTab,openPdfPaths,reopenTab,showPdf} from './tabs.mjs';import {settleTutor} from './side-motion.mjs';import {initDialogOutside} from './dialog-outside.mjs';import {initSelectMenus} from './select-menu.mjs';import {sessionNameOf} from './session-labels.mjs';import {mountSettingsSurface} from './settings/settings-surface.mjs';
 import {openStudyDestination} from './study/study-result-destination.mjs';
+import {openRef} from './nav-loader.mjs';
 import {studyToolHandlers} from './study/study-tools.mjs';
 import {createPaletteStudies,pdfLabel} from './palette-studies.mjs';
 import {connectSessionSearch} from './tutor/session-switcher.mjs';
@@ -261,7 +262,7 @@ window.addEventListener('keydown',e=>{
  }
  if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Home'||e.key==='End')&&/** @type {HTMLElement|null} */ (e.target)?.closest?.('#course-tabs')){e.preventDefault();if(e.key==='Home'||e.key==='End')focusEdgeTab(e.key==='End'?'last':'first');else moveTabFocus(e.key==='ArrowDown'?1:-1);return;}
  if(typingTarget(e.target)||e.target===document.getElementById('divider')||(e.target instanceof Element&&(e.target.classList.contains('pdf-divider')||e.target.closest('[role="dialog"],:popover-open'))))return;
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst||!inst.el.getClientRects().length)return;e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const panel=document.activeElement?.closest?.('.pdf-panel')||S.panels[0]?.el;const inst=S.panels.find(p=>p.el===panel);if(!inst||!inst.el.getClientRects().length||inst.el.checkVisibility?.({checkVisibilityCSS:true})===false)return;/* com Livros ou o Caderno à vista, a folha escondida não anda */e.preventDefault();inst.goto(inst.page+(e.key==='ArrowRight'?1:-1));}
 });
 initModelPicker({pick:async({provider,id,zenPaid})=>{
  /* Modelo pago do Zen (#44): a primeira escolha pede confirmação; voltar restaura o que estava em uso. */
@@ -328,7 +329,7 @@ initPopSpace(); // depois do cabeçalho, que cria o "Vai junto"
  if(changed){S.connected=false;invalidateConnect();$('#messages').replaceChildren();await loadCourse(result.data);await connectOpenedConversation();}
  return openStudyDestination(destination,hit,result.sidechat,{annotate});
 }
-mountPdfNotesBoot({notify:error=>toast(error)});
+mountPdfNotesBoot({notify:error=>toast(error),openRef:(name,page,path)=>void openRef(name,page,path).catch(toastFailure)});
 const backupIpc={
  status:()=>window.desk.backupStatus(),listar:()=>window.desk.backupList(),curso:()=>window.desk.backupActiveCourse(),
  obterConfig:async()=>(await window.desk.backupStatus()).settings,
@@ -413,7 +414,8 @@ function openPrintedNumbers(){
  const panel=S.panels?.find(item=>item.doc);
  if(!panel){toast(t('settings.pdfs.noPdf'));return;}
  selectTab(S.currentCourseId);
- if(!panel.printedOpen)panel.togglePrinted();
+ /* Depois do clique, que senão fecharia o menu recém-aberto. */
+ setTimeout(()=>{if(panel.openPop!=='printed')panel.togglePrinted();});
 }
 /* `section`/`focus` levam a aba a um campo (o "Ajustes do tutor" abre em Tutor);
    sem eles, abre onde estava. */
@@ -641,7 +643,7 @@ function paletteAvailableActions(){
  command('chat-full',t(isChatFull()?'palette.chatFull.leave':'palette.chatFull'),'maximize2',{kbd:paletteKey('chat-full','⌘⇧E'),run:()=>toggleChatFull()});
  calculatorCommands(command);
  command('mini-mode',t(isMiniMode()?'palette.miniMode.leave':'palette.miniMode'),isMiniMode()?'maximize2':'pictureInPicture2',{kbd:paletteKey('mini-mode','⌘⇧M'),search:t('palette.miniMode.search'),run:()=>toggleMiniMode()});
- actions.push({id:'layout-save',label:t('palette.layoutSave'),section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open()});
+ actions.push({id:'layout-save',label:t('palette.layoutSave'),section:'layouts',disabled:!layoutPresetsUi,reason:t('palette.reason.noLayout'),run:()=>layoutPresetsUi?.open({naming:true})});
  const presets=[...builtinPresets(),...(layoutPresetsUi?.list().presets||[])];
  for(const preset of presets){
   const summary=summaryOf(preset.layout);

@@ -14,7 +14,7 @@
 #news .setup-bar{z-index:3}
 .n-dito{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* Do lado oposto de Avançar, na coluna do texto. */
-#news .n-pe .n-pular{margin:0 auto 0 -20px;background:transparent;color:var(--muted)}
+#news .n-pe .n-pular{margin:0 auto 0 -20px;background:transparent;box-shadow:none;color:var(--muted)}
 #news .n-pe .n-pular:hover{background:var(--hover);color:var(--fg)}
 #news .n-pular kbd{margin-left:7px;padding:1px 6px;border:0;border-radius:var(--r-xs);background:var(--raised);color:var(--muted);font:inherit;font-size:var(--fs-sm)}
 #news .n-conta{margin-bottom:10px;color:var(--muted);font-size:var(--fs-md);font-variant-numeric:tabular-nums}
@@ -30,10 +30,10 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
 #news h1{font-family:var(--serif);font-size:var(--fs-setup);font-weight:600;line-height:1.08;text-wrap:balance;outline:0}
 #news .n-corpo-texto{margin-top:16px;font-size:var(--fs-field);color:var(--muted);text-wrap:pretty}
 .n-botoes{display:flex;flex-wrap:wrap;gap:var(--space-6);margin-top:28px}
-#news .n-botao{height:44px;padding:0 20px;border-radius:var(--r-round);background:var(--raised);color:var(--fg);font-size:inherit;white-space:nowrap}
-#news .n-botao:hover{background:var(--selected)}
-#news .n-principal{background:var(--subject);color:var(--subject-fg);font-weight:600}
-#news .n-principal:hover{background:var(--subject-hover)}
+#news .n-botao{height:44px;padding:0 20px;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:inherit;white-space:nowrap}
+#news .n-botao:hover{background:var(--btn-hover)}
+#news .n-principal{background:var(--primary);box-shadow:none;color:var(--primary-fg);font-weight:600}
+#news .n-principal:hover{background:var(--primary-hover)}
 .n-pe{position:relative;z-index:3;flex:none;display:flex;justify-content:flex-end;gap:var(--space-6);padding:14px var(--n-margem) 22px}
 .n-pe .n-botao{min-width:104px}
 /* No mesmo lugar da primeira abertura (`.setup-top`). */

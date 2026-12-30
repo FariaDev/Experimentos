@@ -13,7 +13,7 @@
 #ggb-bar .icon-btn{flex:none;width:32px;height:32px;padding:0}
 /* Quadro limpo por uso (#53): o aviso discreto do que foi guardado e o botão de voltar. */
 #ggb-bar .ggb-board-note{min-width:0;font-size:var(--fs-sm);color:var(--muted)}
-#ggb-bar .ggb-back{flex:none;height:32px;padding:0 10px;border-radius:var(--r-inner);background:none;color:var(--fg);font-size:var(--fs-sm);white-space:nowrap}
+#ggb-bar .ggb-back{flex:none;height:32px;padding:0 10px;border-radius:var(--r-inner);background:none;box-shadow:none;color:var(--fg);font-size:var(--fs-sm);white-space:nowrap}
 #ggb-bar .ggb-back:hover:not(:disabled){background:var(--hover)}
 /* Captura do applet no lugar da view nativa durante o arrasto do divisor do
    chat (ajustes do GeoGebra): presa à esquerda, no tamanho de antes, cortada
@@ -100,7 +100,7 @@
 .model-pop-note .fine{line-height:1.5}
 .chat-pop .model-pop-note button{
  width:auto;justify-content:center;padding:0 var(--space-3);border-radius:var(--r-round);
- background:var(--accent-fill);color:var(--accent-fg);font-weight:600;
+ background:var(--primary);color:var(--primary-fg);font-weight:600;
 }
 .chat-pop .model-pop-note button:is(:hover,:active){background:var(--primary-hover)}
 /* Contexto de estudo: os dois campos moram no submenu Mais opções → Contexto

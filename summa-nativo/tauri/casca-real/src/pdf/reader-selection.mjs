@@ -26,9 +26,9 @@ export function readerSelectionSnapshot(doc) {
     const page = Number(pageEl?.dataset?.page) || 0;
     const path = select?.value || '';
     const name = path.split(/[/\\]/).at(-1) || '';
-    /* `Selection.toString()` devolve vazio quando o foco está num campo do
-     * diálogo; a seleção real está no range. */
-    const quote = String(range.toString() || selection.toString() || '').replace(/\s+/g, ' ').trim();
+    /* `Selection.toString()` separa as linhas do PDF; o range as cola. Ela vem
+     * vazia quando o foco está num campo do diálogo: aí vale o range. */
+    const quote = String(selection.toString() || range.toString() || '').replace(/\s+/g, ' ').trim();
     if (!quote) return null;
     return {quote, page, path, name};
   } catch {

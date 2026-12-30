@@ -33,8 +33,8 @@
 .release-login-body{flex:1;min-width:0}
 .release-login-head{display:flex;align-items:center;gap:var(--space-3);min-height:22px}
 .release-badge{flex:none;padding:0 var(--space-1);border-radius:var(--r-xs);background:var(--tint);color:var(--accent-text);font-size:var(--fs-xs);font-weight:600}
-.release-signup{margin-left:auto;height:24px;padding:0 var(--space-3);border:0;border-radius:var(--r-round);background:var(--raised);color:var(--fg-strong);font-size:var(--fs-sm);cursor:pointer}
-.release-signup:hover{background:var(--hover)}
+.release-signup{margin-left:auto;height:24px;padding:0 var(--space-3);border:0;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg-strong);font-size:var(--fs-sm);cursor:pointer}
+.release-signup:hover{background:var(--btn-hover)}
 .release-signup:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 .release-login-body p{margin:var(--space-1) 0 var(--space-2);font-size:var(--fs-sm);color:var(--muted)}
 .release-command{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2);padding:2px 2px 2px var(--space-3);border-radius:var(--r-sm);background:var(--hover)}

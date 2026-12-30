@@ -70,7 +70,7 @@ body.free-blank.chat-full:not(.mini-mode,.nav-minimal) #chat:not(:has(#messages>
 .pdf-model-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-3)}
 .pdf-model-card{
  display:flex;align-items:center;justify-content:flex-start;gap:var(--space-3);height:auto;min-height:44px;padding:var(--space-3);
- border:1px solid var(--border);border-radius:var(--r-sm);background:transparent;color:var(--fg);text-align:left;
+ border:1px solid var(--border);border-radius:var(--r-sm);background:transparent;box-shadow:none;color:var(--fg);text-align:left;
 }
 .pdf-model-card:hover{background:var(--hover)}
 .pdf-model-card[aria-checked="true"]{background:var(--selected);border-color:var(--border-strong);color:var(--fg-strong)}

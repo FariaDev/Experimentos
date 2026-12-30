@@ -473,6 +473,7 @@
   ],
   "Rodada de UX": [
    "pdf/pdf-zoom.mjs",
+   "pdf/reader-selection.mjs",
    "undo-notice.css"
   ],
   "Avisos com a matéria e a conversa certa": [
@@ -481,6 +482,9 @@
    "main.mjs",
    "header-tabs.mjs",
    "livros-estante.mjs"
+  ],
+  "Fechar as críticas do amigo": [
+   "chat/chat-search-view.mjs"
   ]
  }
 }
