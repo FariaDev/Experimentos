@@ -364,6 +364,9 @@
    "chat/chat-message-view.mjs",
    "copy.mjs"
   ],
+  "Colar um print no Linux": [
+   "paste-image.mjs"
+  ],
   "Aviso de tutor sem as ferramentas da Summa": [
    "tools-notice.mjs"
   ],

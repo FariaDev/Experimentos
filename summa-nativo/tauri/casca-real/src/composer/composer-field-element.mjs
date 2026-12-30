@@ -9,6 +9,7 @@ import {Compartment, EditorSelection, EditorState, Transaction} from '@codemirro
 import {EditorView, keymap, placeholder as placeholderText} from '@codemirror/view';
 import {history, historyKeymap, standardKeymap} from '@codemirror/commands';
 import {composerMathExtension} from './composer-math-view.mjs';
+import {hidesPaste} from '../paste-image.mjs';
 
 /* Atributos que a Mesa põe no campo (i18n, menu `/`, menções) e que valem no
    nó editável, onde o leitor de tela e o foco estão. `aria-expanded` fica só no
@@ -19,11 +20,12 @@ const MIRRORED=['aria-label','aria-describedby','aria-controls','aria-activedesc
 const KEYS=[...standardKeymap.filter(binding=>binding.key!=='Enter'),...historyKeymap];
 
 /* Colar só imagem é da bandeja de anexos (chat-attachments.mjs): o CodeMirror
-   não troca a seleção por um texto vazio, como o <textarea> também não trocava. */
+   não troca a seleção por um texto vazio, como o <textarea> também não trocava. No Linux o evento
+   pode vir vazio: a bandeja lê o que era e devolve o texto por `insertText`. */
 function imageOnlyPaste(event){
  const clipboard=event.clipboardData;
  if(!clipboard||clipboard.getData('text/plain'))return false;
- return [...clipboard.items].some(item=>item.kind==='file');
+ return [...clipboard.items].some(item=>item.kind==='file')||hidesPaste(clipboard);
 }
 
 /* Arquivo solto no campo vai para os anexos (chat-attachments.mjs); o

@@ -1,4 +1,4 @@
-//! Copiar no Linux. O `navigator.clipboard` do WebKitGTK diz que copiou mesmo
+//! Copiar e colar imagem no Linux. O `navigator.clipboard` do WebKitGTK diz que copiou mesmo
 //! quando o compositor recusa a troca (no Wayland, o GTK 3 depende do número do
 //! último clique). Aqui a cópia sai por uma conexão própria (`data-control` no
 //! Wayland, X11 no resto), sem depender do foco, e só vale depois de lida de
@@ -16,6 +16,29 @@ pub async fn casca_area_copiar(app: AppHandle, texto: Option<String>, png: Optio
     {
         let _ = (app, texto, png);
         Err("casca_area_copiar: recebido fora do Linux; esperado `navigator.clipboard`.".to_string())
+    }
+}
+
+/// O que a pessoa colou: o texto vence a imagem; sem nenhum dos dois, tudo vazio.
+#[derive(Default, serde::Serialize)]
+pub struct Colado {
+    texto: Option<String>,
+    /// PNG em base64.
+    png: Option<String>,
+}
+
+/// Colar no Linux: com uma imagem na área, o WebKitGTK entrega o evento sem ela e
+/// sem o texto que veio junto. Aqui se lê o que ele escondeu.
+#[tauri::command]
+pub async fn casca_area_colar(app: AppHandle) -> Result<Colado, String> {
+    #[cfg(target_os = "linux")]
+    return tauri::async_runtime::spawn_blocking(move || linux::ler(&app))
+        .await
+        .map_err(|e| format!("casca_area_colar: a tarefa caiu ({e}); esperado ler a área."));
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        Err("casca_area_colar: recebido fora do Linux; esperado `clipboardData`.".to_string())
     }
 }
 
@@ -73,9 +96,42 @@ mod linux {
     /// Roda na thread principal e espera a resposta. O prazo cobre um dono da área
     /// que não responde.
     fn na_principal<T: Send + 'static>(app: &AppHandle, tarefa: impl FnOnce(mpsc::Sender<T>) + Send + 'static) -> Option<T> {
+        na_principal_ate(app, Duration::from_secs(2), tarefa)
+    }
+
+    fn na_principal_ate<T: Send + 'static>(app: &AppHandle, prazo: Duration, tarefa: impl FnOnce(mpsc::Sender<T>) + Send + 'static) -> Option<T> {
         let (envio, resposta) = mpsc::channel();
         app.run_on_main_thread(move || tarefa(envio)).ok()?;
-        resposta.recv_timeout(Duration::from_secs(2)).ok()
+        resposta.recv_timeout(prazo).ok()
+    }
+
+    /// Quem cola tem o foco, então o GTK enxerga a área no X11 e no Wayland.
+    pub(super) fn ler(app: &AppHandle) -> super::Colado {
+        let texto = na_principal::<Option<String>>(app, |envio| {
+            area_gtk().request_text(move |_, lido| { let _ = envio.send(lido.map(str::to_owned)); });
+        }).flatten().filter(|t| !t.is_empty());
+        if texto.is_some() {
+            return super::Colado { texto, png: None };
+        }
+        let png = ler_png(app);
+        super::Colado { texto: None, png: (!png.is_empty()).then(|| STANDARD.encode(png)) }
+    }
+
+    /// O PNG original passa sem mexer; outro formato (BMP, JPEG) é convertido. O prazo é
+    /// maior porque o programa de captura pode montar o PNG só na hora do pedido.
+    fn ler_png(app: &AppHandle) -> Vec<u8> {
+        na_principal_ate(app, Duration::from_secs(8), |envio| {
+            area_gtk().request_contents(&gtk::gdk::Atom::intern("image/png"), move |area, lido| {
+                let png = lido.data();
+                if !png.is_empty() {
+                    let _ = envio.send(png);
+                    return;
+                }
+                area.request_image(move |_, imagem| {
+                    let _ = envio.send(imagem.and_then(|i| i.save_to_bufferv("png", &[]).ok()).unwrap_or_default());
+                });
+            });
+        }).unwrap_or_default()
     }
 
     fn esta_na_area(app: &AppHandle, conteudo: &Conteudo) -> bool {
