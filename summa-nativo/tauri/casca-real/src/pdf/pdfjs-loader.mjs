@@ -5,19 +5,28 @@
    página nenhuma. O carregador guarda UMA promessa: dois leitores abrindo
    juntos não avaliam o módulo duas vezes (#desempenho). */
 
+import {useHardwareCanvas} from './page-canvas.mjs';
+
 const WORKER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
 const RENDERER_URL = new URL('../../node_modules/pdfjs-dist/build/pdf.renderer.mjs', import.meta.url).href;
 
+/* No Linux (WebKitGTK 2.52), o RendererWorker (`pdf.renderer.mjs`) abre um
+   segundo worker JSC e duplica fontes/bitmaps entre workers, piorando memória e
+   desenho (PSS mediana com compositor desligado, n=3–4): mml 539→454 MB
+   (1ª página 3691→2999 ms), mil 352→322 MB (3418→3013 ms), escaneado 468→447 MB
+   (quadros >50 ms na rolagem: 8–13→0), capa 585→579 MB. Por isso fica desligado
+   no Linux pelo mesmo sinal de `useHardwareCanvas` (`data-platform`). Mac e
+   Windows mantêm o worker de desenho. */
 /**
  * Confere se o motor atual suporta desenhar o PDF em worker (`pdf.renderer.mjs`).
- * Sem `OffscreenCanvas` 2D, `transferToImageBitmap`, `createImageBitmap` ou
- * `FontFace`/`document.fonts` (WKWebView e WebKitGTK antigos, ou testes Node),
- * o leitor fica no desenho na thread principal sem tentar subir o worker.
+ * Desliga no Linux (WebKitGTK) e cai para a thread principal sem `OffscreenCanvas`
+ * 2D, `transferToImageBitmap`, `createImageBitmap` ou `FontFace`/`document.fonts`.
  * @param {any} [env]
  * @returns {boolean}
  * @example supportsWorkerRenderer(globalThis)
  */
 export function supportsWorkerRenderer(env = globalThis) {
+  if (!useHardwareCanvas(env?.document ?? null)) return false;
   if (typeof env?.Worker !== 'function') return false;
   if (typeof env?.OffscreenCanvas !== 'function') return false;
   if (typeof env.OffscreenCanvas.prototype?.transferToImageBitmap !== 'function') return false;

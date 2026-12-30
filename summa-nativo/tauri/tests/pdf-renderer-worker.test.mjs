@@ -66,6 +66,25 @@ test('supportsWorkerRenderer aprova ambiente completo e recusa falta de Offscree
   assert.equal(supportsWorkerRenderer(semFontes), false, 'sem document.fonts cai na thread principal');
 });
 
+test('supportsWorkerRenderer desliga no Linux (data-platform) e mantém ligado no Mac e Windows', async () => {
+  const comPlataforma = (platform) => ({
+    ...ambienteCompleto(),
+    document: {fonts: {}, documentElement: {dataset: platform ? {platform} : {}}},
+  });
+  assert.equal(supportsWorkerRenderer(comPlataforma('linux')), false, 'Linux não usa RendererWorker');
+  assert.equal(supportsWorkerRenderer(comPlataforma('darwin')), true, 'Mac mantém RendererWorker');
+  assert.equal(supportsWorkerRenderer(comPlataforma('win32')), true, 'Windows mantém RendererWorker');
+  assert.equal(supportsWorkerRenderer(comPlataforma('')), true, 'sem data-platform mantém RendererWorker');
+
+  const fakeLinux = {GlobalWorkerOptions: {workerSrc: '', rendererSrc: 'antigo'}};
+  const loaderLinux = createPdfjsLoader({
+    load: async () => fakeLinux,
+    workerRenderer: () => supportsWorkerRenderer(comPlataforma('linux')),
+  });
+  await loaderLinux();
+  assert.equal(fakeLinux.GlobalWorkerOptions.rendererSrc, '', 'no Linux rendererSrc fica vazio');
+});
+
 test('createPdfjsLoader aponta GlobalWorkerOptions.rendererSrc quando suportado e limpa no fallback', async () => {
   const fakeCom = {GlobalWorkerOptions: {workerSrc: '', rendererSrc: ''}};
   const loaderCom = createPdfjsLoader({load: async () => fakeCom, workerRenderer: () => true});
