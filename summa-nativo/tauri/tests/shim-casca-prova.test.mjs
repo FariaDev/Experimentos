@@ -142,13 +142,13 @@ test('casca.html real: hash CSP confere, variante rastreada tem harness e a rele
   };
   const inline = inlineDe(html);
   const hash = sha256Base64(inline);
-  assert.equal(ocorrencias(html, `'sha256-${hash}'`), 3, 'hash CSP do inline real presente 3 vezes');
+  assert.equal(ocorrencias(html, `'sha256-${hash}'`), 1, 'hash CSP do inline real presente');
   assert.ok(inline.includes(INICIO_HARNESS_PROVA) && inline.includes('casca_lado_prova'),
     'casca.html rastreada é a variante harness com as sondas');
   const limpo = trocarShimNoHtml(html);
   const inlineLimpo = inlineDe(limpo);
   const hashLimpo = sha256Base64(inlineLimpo);
-  assert.equal(ocorrencias(limpo, `'sha256-${hashLimpo}'`), 3, 'hash CSP da variante release presente 3 vezes');
+  assert.equal(ocorrencias(limpo, `'sha256-${hashLimpo}'`), 1, 'hash CSP da variante release presente');
   assert.equal(ocorrencias(limpo, `'sha256-${hash}'`), 0, 'hash antigo some da release');
   assert.ok(!inlineLimpo.includes(INICIO_HARNESS_PROVA) && !inlineLimpo.includes(FIM_HARNESS_PROVA));
   for (const token of [...ENVS_NATIVO_PROIBIDAS, ...SIMBOLOS_PROIBIDOS, ...MODOS_PROIBIDOS]) {
@@ -211,5 +211,5 @@ test('minificarShimNoHtml: encolhe o inline release de casca.html, mantém JS v�
   assert.doesNotThrow(() => new vm.Script(inline), 'inline minificado precisa ser JS sintaticamente válido');
   assert.ok(!inline.includes('<!--'), 'com `<!--` e `<script` no texto, o HTML ignora o `</script>` do shim');
   const hash = sha256Base64(inline);
-  assert.equal(ocorrencias(minificado, `'sha256-${hash}'`), 3, 'hash CSP do inline minificado presente 3 vezes');
+  assert.equal(ocorrencias(minificado, `'sha256-${hash}'`), 1, 'hash CSP do inline minificado presente');
 });

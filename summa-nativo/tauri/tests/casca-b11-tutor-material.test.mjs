@@ -440,7 +440,7 @@ test('shim: criar_pdf na sessão Livre emite onTutorMaterial com workspace (pdfD
   assert.deepEqual(dados?.workspace?.pdfDraft, evento.draft, 'initialData Livre devolve o workspace com o rascunho');
 });
 
-test('fonte: onTutorMaterial saiu dos stubs, evento leva courseId/conversationId e o CSP tem o hash 3×', () => {
+test('fonte: onTutorMaterial saiu dos stubs, evento leva courseId/conversationId e o CSP tem o hash do shim', () => {
   const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   const produtor = readFileSync(new URL('../casca-real/tutor-material-shim.mjs', import.meta.url), 'utf8');
   assert.match(shim, /deskReal\.onTutorMaterial = registrarOuvinteReal\('onTutorMaterial'\);\r?\n/);
@@ -456,5 +456,5 @@ test('fonte: onTutorMaterial saiu dos stubs, evento leva courseId/conversationId
   const fim = html.indexOf('\n</script>', inicio) + 1;
   const conteudo = html.slice(comeco, fim);
   const hash = createHash('sha256').update(conteudo).digest('base64');
-  assert.equal(html.split(`'sha256-${hash}'`).length - 1, 3, 'CSP cita o hash do shim 3× (script-src)');
+  assert.equal(html.split(`'sha256-${hash}'`).length - 1, 1, 'CSP cita o hash do shim (script-src)');
 });

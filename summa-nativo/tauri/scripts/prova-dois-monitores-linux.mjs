@@ -1021,6 +1021,9 @@ async function provarRecargaComMenuAberto(binario) {
       await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
         /\[casca-menu\] recarregar via=eval[^\n]*\n[\s\S]*?desk\.sondaDispatch/,
         'novo boot depois de Ctrl+R');
+      /* O boot novo pode chegar antes de o X terminar de tirar a janela do menu. */
+      const limiteFechar = Date.now() + 2000;
+      while (popups().length && Date.now() < limiteFechar) await esperar(50);
       if (popups().length || (lerNovosLogs().match(/\[casca-menu\] recarregar via=eval/g) ?? []).length !== 1) {
         throw new Error('Ctrl+R: esperado popup fechado e uma única recarga.');
       }

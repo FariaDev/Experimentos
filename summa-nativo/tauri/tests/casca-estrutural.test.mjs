@@ -31,6 +31,12 @@ test('o CSP permite executar o shim embutido antes do renderer', () => {
   const scripts = politica.split(';').map((diretiva) => diretiva.trim().split(/\s+/))
     .find(([nome]) => nome === 'script-src');
   assert.ok(scripts?.includes(`'sha256-${hash}'`), `script-src não permite o shim: sha256-${hash}`);
+  /* A marca de inglês da abertura e o importmap também são embutidos. */
+  for (const [, texto] of html.replace(bloco, '').split('<script type="module"')[0].matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+    if (!texto) continue;
+    const outro = createHash('sha256').update(texto).digest('base64');
+    assert.ok(scripts?.includes(`'sha256-${outro}'`), `script-src não permite ${texto.slice(0, 40)}: sha256-${outro}`);
+  }
   const frames = politica.split(';').map((diretiva) => diretiva.trim().split(/\s+/))
     .find(([nome]) => nome === 'frame-src');
   assert.deepEqual(frames, [
