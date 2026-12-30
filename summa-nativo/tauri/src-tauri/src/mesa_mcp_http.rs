@@ -263,7 +263,11 @@ impl ServidorMcpHttp {
             std::thread::Builder::new()
                 .name("summa-mcp-http".to_string())
                 .spawn(move || loop {
-                    let Ok((fluxo, _)) = ouvinte.accept() else { continue };
+                    let Ok((fluxo, _)) = ouvinte.accept() else {
+                        // Sem descritores livres o erro volta na hora: não gira em falso.
+                        std::thread::sleep(Duration::from_millis(50));
+                        continue;
+                    };
                     let atuais = ativas_srv.fetch_add(1, Ordering::AcqRel);
                     if atuais >= MAX_CONEXOES_SIMULTANEAS {
                         ativas_srv.fetch_sub(1, Ordering::AcqRel);
@@ -300,6 +304,8 @@ impl ServidorMcpHttp {
 
         if let Some(antigo) = guarda.token_por_pasta.insert(pasta.to_string(), token.clone()) {
             guarda.por_token.remove(&antigo);
+            // Cada religada renova o segredo da pasta: o velho sai da fila junto.
+            guarda.ordem.retain(|t| *t != antigo);
         }
         guarda.por_token.insert(
             token.clone(),
