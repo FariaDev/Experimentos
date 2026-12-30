@@ -883,7 +883,9 @@ export function criarMetodosConfig(deps) {
     notify: async (/** @type {any} */ payload) => {
       const corpo = typeof payload === 'string' ? payload : String(payload?.body ?? '');
       deps.registrarReal('notify', corpo.slice(0, 80));
-      const mostrou = await deps.invoke('casca_notificar', {body: corpo});
+      const titulo = typeof payload?.title === 'string' ? payload.title : null;
+      const destino = payload?.destination && typeof payload.destination === 'object' ? payload.destination : null;
+      const mostrou = await deps.invoke('casca_notificar', {body: corpo, titulo, destino});
       return mostrou === true;
     },
     // Barra própria (B.11, B9#3): o Rust confere cor/altura (os erros

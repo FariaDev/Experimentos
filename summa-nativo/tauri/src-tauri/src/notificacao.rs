@@ -26,20 +26,44 @@ pub fn corpo_valido(bruto: &str) -> Result<String, String> {
     Ok(cortado)
 }
 
-/// Mostra a notificação quando a janela está fora de foco (a regra fiel).
+/// Título do aviso: uma linha de até 80 caracteres; sem um, o nome do app.
+pub fn titulo_valido(bruto: Option<&str>) -> String {
+    let titulo: String = bruto.unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    if titulo.is_empty() {
+        return "Summa".to_string();
+    }
+    titulo.chars().take(80).collect()
+}
+
+/// Para onde o clique leva: a janela que avisou e a conversa que ela abre.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Destino {
+    pub janela: String,
+    pub conversa: Option<serde_json::Value>,
+}
+
+impl Default for Destino {
+    fn default() -> Self {
+        Self { janela: "principal".to_string(), conversa: None }
+    }
+}
+
+/// Mostra a notificação quando a Summa está fora de foco (a regra fiel).
 /// Devolve `true` quando foi entregue ao centro de notificações. A costura
 /// `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ignora o foco (só nas provas).
-pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
+pub fn mostrar(app: &tauri::AppHandle, bruto: &str, titulo: Option<&str>, destino: Destino) -> Result<bool, String> {
     let corpo = corpo_valido(bruto)?;
     let janela = app
         .get_webview_window("principal")
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     let forcar = crate::prova_envs::notificar_forcar();
-    if !forcar && janela_em_foco(&janela) {
+    /* A conversa à parte solta também é a Summa: olhando para ela, sem aviso. */
+    let solta_em_foco = || app.get_webview_window(crate::janela::ROTULO_LATERAL).is_some_and(|solta| janela_em_foco(&solta));
+    if !forcar && (janela_em_foco(&janela) || solta_em_foco()) {
         diag!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
-    entregar(app, &corpo)
+    entregar(app, &titulo_valido(titulo), &corpo, destino)
 }
 
 /// No Windows o Tao exige foco na janela principal, que pode estar em
@@ -60,7 +84,7 @@ fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+fn entregar(_app: &tauri::AppHandle, titulo: &str, corpo: &str, destino: Destino) -> Result<bool, String> {
     use objc2_foundation::NSString;
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNTimeIntervalNotificationTrigger,
@@ -78,11 +102,13 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     centro.requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert, &conclusao);
 
     let conteudo = UNMutableNotificationContent::new();
-    conteudo.setTitle(&NSString::from_str("Summa"));
+    conteudo.setTitle(&NSString::from_str(titulo));
     conteudo.setBody(&NSString::from_str(corpo));
     // Silenciosa, como o `silent: true` fiel: sem som atribuído.
 
     let disparador = UNTimeIntervalNotificationTrigger::triggerWithTimeInterval_repeats(0.5, false);
+    /* O identificador é um só: o aviso novo toma o lugar do anterior, e o destino também. */
+    *DESTINO_MAC.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(destino);
     let pedido = UNNotificationRequest::requestWithIdentifier_content_trigger(
         &NSString::from_str("summa-notify"),
         &conteudo,
@@ -103,9 +129,10 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
 /// Linux: entrega direta pelo `notify-rust` com `appname("Summa")`
 /// (fatia notificacao-linux-appname; a fiel em `desk/main.cjs:72`).
 #[cfg(target_os = "linux")]
-fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+fn entregar(_app: &tauri::AppHandle, titulo: &str, corpo: &str, destino: Destino) -> Result<bool, String> {
     crate::notificacao_linux::entregar_notificacao(
-        &crate::notificacao_linux::ViaNotifyRust,
+        &crate::notificacao_linux::ViaNotifyRust { destino },
+        titulo,
         corpo,
     )
 }
@@ -137,9 +164,9 @@ pub(crate) fn declarar_aumid_do_processo() {
 /// recusa do sistema só vai para o diagnóstico, como o `catch` da 1.5.3
 /// (`desk-notify-host.cjs:48`).
 #[cfg(windows)]
-fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+fn entregar(_app: &tauri::AppHandle, titulo: &str, corpo: &str, destino: Destino) -> Result<bool, String> {
     let mut aviso = notify_rust::Notification::new();
-    aviso.summary("Summa").body(corpo);
+    aviso.summary(titulo).body(corpo);
     if let Some(aumid) = std::env::current_exe().ok().as_deref().and_then(aumid_do_exe) {
         aviso.app_id(aumid);
     }
@@ -150,7 +177,7 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
                 diag!("[casca-notify] entregue ao centro de notificações");
                 let _ = entregue.wait_for_response(|resposta: &notify_rust::NotificationResponse| {
                     if matches!(resposta, notify_rust::NotificationResponse::Default) {
-                        focar_janela_principal();
+                        abrir_destino(&destino);
                     }
                 });
             }
@@ -396,10 +423,23 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
 /// de notificações chama de volta sem acesso ao `AppHandle`.
 static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
-pub(crate) fn focar_janela_principal() {
+/// Foca a janela que avisou (ou a principal, se ela fechou) e pede a conversa a ela.
+pub(crate) fn abrir_destino(destino: &Destino) {
+    use tauri::Emitter;
     let Some(app) = APP_NOTIFICACAO.get() else { return };
-    let Some(janela) = app.get_webview_window("principal") else { return };
-    diag!("[casca-notify] clique na notificação; focando a janela");
+    let (rotulo, janela) = match app.get_webview_window(&destino.janela) {
+        Some(janela) => (destino.janela.as_str(), janela),
+        None => match app.get_webview_window("principal") {
+            Some(janela) => ("principal", janela),
+            None => return,
+        },
+    };
+    diag!("[casca-notify] clique na notificação; focando a janela {rotulo}");
+    if let Some(conversa) = &destino.conversa {
+        if let Err(erro) = app.emit_to(rotulo, "casca-notificacao-abrir", conversa.clone()) {
+            diag!("[casca-notify] a conversa do aviso não foi pedida: {erro}");
+        }
+    }
 
     #[cfg(target_os = "linux")]
     {
@@ -422,6 +462,9 @@ pub(crate) fn focar_janela_principal() {
 }
 
 #[cfg(target_os = "macos")]
+static DESTINO_MAC: std::sync::Mutex<Option<Destino>> = std::sync::Mutex::new(None);
+
+#[cfg(target_os = "macos")]
 mod foco {
     use objc2::runtime::NSObject;
     use objc2::define_class;
@@ -441,7 +484,8 @@ mod foco {
                 _resposta: &UNNotificationResponse,
                 conclusao: &block2::DynBlock<dyn Fn()>,
             ) {
-                super::focar_janela_principal();
+                let destino = super::DESTINO_MAC.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+                super::abrir_destino(&destino.unwrap_or_default());
                 conclusao.call(());
             }
         }
@@ -482,7 +526,7 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(2500));
                 diag!("[casca-notify] prova agendada disparando");
-                match mostrar(&app_prova, &corpo) {
+                match mostrar(&app_prova, &corpo, None, Destino::default()) {
                     Ok(mostrou) => diag!("[casca-notify] prova entregou={mostrou}"),
                     Err(erro) => diag!("[casca-notify] prova recusada: {erro}"),
                 }
@@ -494,8 +538,15 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
 
 /// O `notify` do shim: devolve se mostrou (a regra fiel devolve boolean).
 #[tauri::command]
-pub fn casca_notificar(app: tauri::AppHandle, body: String) -> Result<bool, String> {
-    let mostrou = mostrar(&app, &body)?;
+pub fn casca_notificar(
+    app: tauri::AppHandle,
+    webview: tauri::Webview,
+    body: String,
+    titulo: Option<String>,
+    destino: Option<serde_json::Value>,
+) -> Result<bool, String> {
+    let destino = Destino { janela: webview.label().to_string(), conversa: destino };
+    let mostrou = mostrar(&app, &body, titulo.as_deref(), destino)?;
     diag!("[casca-notify] body={body:?} mostrou={mostrou}");
     Ok(mostrou)
 }
@@ -503,6 +554,14 @@ pub fn casca_notificar(app: tauri::AppHandle, body: String) -> Result<bool, Stri
 #[cfg(test)]
 mod testes_notificacao {
     use super::*;
+
+    #[test]
+    fn titulo_vazio_vira_o_nome_do_app_e_o_longo_eh_cortado() {
+        assert_eq!(titulo_valido(None), "Summa");
+        assert_eq!(titulo_valido(Some("  \n ")), "Summa");
+        assert_eq!(titulo_valido(Some("Cálculo:\n resposta pronta")), "Cálculo: resposta pronta");
+        assert_eq!(titulo_valido(Some(&"á".repeat(200))).chars().count(), 80);
+    }
 
     #[test]
     fn corpo_colapsa_espacos_e_corta_em_200() {

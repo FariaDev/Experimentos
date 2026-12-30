@@ -1562,6 +1562,10 @@ conversasLivro = criarConversasLivro({
   lerTutor: (id) => obterLivrosB7().lerJsonLivro(id, 'tutor.json', null),
   gravarTutor: (id, valor) => obterLivrosB7().gravarJsonLivro(id, 'tutor.json', valor),
   emitir: (id, state) => dispararOuvintes('onLivrosTutor', {id, state}),
+  terminou: async ({livro, falhou}) => {
+    const indice = await obterLivrosB7().lerJsonLivro(livro, 'indice.json', null);
+    window.dispatchEvent(new CustomEvent('desk-book-turn-end', {detail: {id: livro, title: String(indice?.titulo || ''), broke: falhou}}));
+  },
   falaDoLivro: (texto) => nucleosB7().ajudantes.falaDoLivro(texto),
   selecaoPadrao: async () => {
     const selecao = await selecaoCorrenteTutor(Array.isArray(catalogoServeTutor) ? catalogoServeTutor : []);
@@ -6902,6 +6906,10 @@ async function tratarPdfSoltado(carga) {
   return;
 }
 escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga); });
+/* Clique na notificação: o Rust devolve o destino à janela que avisou. */
+escutarEventoTauri('casca-notificacao-abrir', (destino) => {
+  window.dispatchEvent(new CustomEvent('desk-notification-open', {detail: destino}));
+});
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();

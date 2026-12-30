@@ -25,7 +25,7 @@ function mostrar(painel,aberta){
  painel.parentElement?.toggleAttribute?.('data-livros',aberta);
 }
 /** @type {(()=>void)|null} */
-let fecharLeitor=null;
+let fecharLeitor=null,livroLido='';
 
 function focarLivro(id){
  const box=grid();
@@ -46,7 +46,7 @@ function voltarEstante(id){
 function ler(id,pagina=0,cheia=false){
  const painel=shelf(),box=grid();
  if(!(painel instanceof HTMLElement)||!(box instanceof HTMLElement)||fecharLeitor)return;
- box.hidden=true;
+ box.hidden=true;livroLido=id;
  fecharLeitor=abrirLeitor(painel,id,{pagina,cheia,voltar:()=>voltarEstante(id),erro:()=>{
   falha='livros.erroLeitor';falhaLivro=id;pintar();voltarEstante(id);
  }});
@@ -383,6 +383,17 @@ export function abrirEstante() {
 export function abrirLivroDoCaderno(id,pagina){
  abrirEstante();
  ler(id,pagina);
+}
+
+/**
+ * Abre o livro do aviso, onde a leitura parou; se já é ele na tela, fica como está.
+ * @param {string} id
+ * @example abrirLivroDoAviso(id);
+ */
+export function abrirLivroDoAviso(id){
+ if(fecharLeitor&&livroLido===id&&estanteAberta())return;
+ fecharEstante();
+ abrirLivroDoCaderno(id,0);
 }
 
 /**

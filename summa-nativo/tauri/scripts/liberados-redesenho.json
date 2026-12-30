@@ -461,6 +461,13 @@
   "Rodada de UX": [
    "pdf/pdf-zoom.mjs",
    "undo-notice.css"
+  ],
+  "Avisos com a matéria e a conversa certa": [
+   "notify-open.mjs",
+   "notify.mjs",
+   "main.mjs",
+   "header-tabs.mjs",
+   "livros-estante.mjs"
   ]
  }
 }
