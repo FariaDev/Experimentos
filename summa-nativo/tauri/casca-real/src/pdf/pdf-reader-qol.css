@@ -7,8 +7,8 @@
 .pdf-panel .pdf-printed[hidden]{display:none}
 .pdf-panel .pdf-printed :is(input,button){width:auto;height:36px;min-height:0;margin:0;padding:0 12px;border:1px solid transparent;border-radius:var(--r-md);background:var(--surface);box-shadow:none;font-size:var(--fs-md)}
 .pdf-panel .pdf-printed input{border-color:var(--border)}
-.pdf-panel .pdf-printed button{flex:none;justify-content:center;background:var(--selected);color:var(--fg)}
-.pdf-panel .pdf-printed button:hover:enabled{background:var(--active)}
+.pdf-panel .pdf-printed button{flex:none;justify-content:center;background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
+.pdf-panel .pdf-printed button:hover:enabled{background:var(--btn-hover)}
 .pdf-panel .pdf-printed .printed-title{flex:1 0 100%;font-weight:600}
 .pdf-panel .pdf-printed .printed-input{flex:1;min-width:0}
 .pdf-panel .pdf-printed .printed-status{flex:1 0 100%;color:var(--muted);font-size:var(--fs-sm);line-height:1.45}

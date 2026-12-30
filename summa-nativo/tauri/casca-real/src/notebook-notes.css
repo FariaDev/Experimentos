@@ -16,8 +16,8 @@
 .notebook-note-new[hidden]{display:none}
 .notebook-note-new:hover{background:var(--hover)}
 .notebook-note-new .icon{width:16px;height:16px;color:var(--muted)}
-.notebook-notes-empty .notebook-note-new{width:max-content;height:40px;margin:20px auto 0;padding:0 18px;border-radius:var(--r-round);background:var(--raised)}
-.notebook-notes-empty .notebook-note-new:hover{background:var(--selected)}
+.notebook-notes-empty .notebook-note-new{width:max-content;height:40px;margin:20px auto 0;padding:0 18px;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line)}
+.notebook-notes-empty .notebook-note-new:hover{background:var(--btn-hover)}
 .notebook-note-name{flex:none;box-sizing:border-box;width:100%;height:38px;margin:0 0 6px;padding:0 12px;border:0;border-radius:var(--r-sm);background:var(--field-fill);color:var(--fg);font:inherit;font-size:var(--fs-lg)}
 .notebook-note-name[hidden]{display:none}
 .notebook-notes-rows{display:flex;flex-direction:column;gap:2px;overflow:auto;padding-bottom:var(--space-5)}
@@ -30,8 +30,8 @@
 .notebook-notes-reader{min-width:0;min-height:0;overflow:auto;padding-bottom:48px;display:flex;flex-direction:column;align-items:flex-start}
 /* O que se faz com a nota vem depois dela. */
 .notebook-note-actions{order:3;display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;margin-top:34px}
-.notebook-note-actions button{height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--raised);box-shadow:none;color:var(--fg);font-size:var(--fs-xl)}
-.notebook-note-actions button:hover{background:var(--selected)}
+.notebook-note-actions button{height:40px;padding:0 18px;border:0;border-radius:var(--r-round);background:var(--btn);box-shadow:var(--btn-line);color:var(--fg);font-size:var(--fs-xl)}
+.notebook-note-actions button:hover{background:var(--btn-hover)}
 .notebook-note-path,.note-status .note-open-notebook{height:auto;min-height:0;border:0;background:none;box-shadow:none;padding:0;text-align:left;text-decoration:underline;color:var(--accent-text)}
 .notebook-note-path{order:4;margin-top:var(--space-5);font-size:var(--fs-sm);color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .notebook-note-path:hover{color:var(--fg);text-decoration:underline}

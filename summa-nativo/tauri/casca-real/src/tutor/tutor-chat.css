@@ -122,12 +122,12 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
 .tutor-state[data-state=error] .ts-lead{font-weight:600}
 .ts-fine{margin:0;font-size:var(--fs-md);line-height:1.45;color:var(--muted);overflow-wrap:anywhere;white-space:normal}
 .ts-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.ts-actions button{height:30px;padding:0 var(--space-5);font-size:var(--fs-md);box-shadow:none}
+.ts-actions button{height:30px;padding:0 var(--space-5);font-size:var(--fs-md)}
 .ts-actions .ts-primary,.ts-actions .ts-secondary{font-weight:600}
-.ts-actions .ts-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-fg)}
+.ts-actions .ts-primary{background:var(--primary);box-shadow:none;border-color:var(--primary);color:var(--primary-fg)}
 .ts-actions .ts-primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
-.ts-actions .ts-secondary{background:var(--surface);border-color:var(--border);color:var(--fg)} /* #619: secundário comum (Cancelar dos diálogos), sem a borda forte */
-.ts-actions .ts-ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.ts-actions .ts-secondary{background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)} /* #619: secundário comum (Cancelar dos diálogos), sem a borda forte */
+.ts-actions .ts-ghost{background:transparent;box-shadow:none;border-color:transparent;color:var(--muted)}
 .ts-actions .ts-ghost:hover{background:var(--hover);color:var(--fg)}
 .ts-dots{display:inline-flex;gap:3px;margin-inline-end:var(--space-3);vertical-align:middle}
 .ts-dots span{width:5px;height:5px;border-radius:var(--r-round);background:var(--muted);animation:ts-dot var(--t-loop) infinite var(--ease-move)}

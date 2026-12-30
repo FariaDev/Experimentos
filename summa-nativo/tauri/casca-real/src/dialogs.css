@@ -143,7 +143,7 @@ kbd{
 #image-dialog[data-cropping] .dialog-actions>:not(.image-crop-bar){display:none}
 #image-dialog .image-crop-bar{display:flex;align-items:center;gap:var(--space-2);width:100%}
 #image-dialog .image-crop-hint{flex:1;min-width:0;margin-left:var(--space-2);color:var(--muted);font-size:var(--fs-sm)}
-#image-dialog .image-crop-bar .primary{background:var(--accent-fill);color:var(--accent-fg);font-weight:600}
+#image-dialog .image-crop-bar .primary{background:var(--primary);box-shadow:none;color:var(--primary-fg);font-weight:600}
 #image-dialog .image-crop-bar .primary:hover:enabled{background:var(--primary-hover)}
 #image-dialog .image-frame{position:relative}
 #image-dialog .image-crop{position:absolute;inset:0;cursor:crosshair;touch-action:none;user-select:none}
