@@ -2247,6 +2247,7 @@
   "phone.state.waiting": "Esperando o celular…",
   "phone.close": "Fechar",
   "phone.unreadable": "A foto do celular não abriu na Summa.",
+  "phone.wifi": "Envio sem criptografia: em Wi-Fi público, use o hotspot do celular.",
   "popnote.fixed": "Modelo e esforço fixos",
   "popnote.fixedBody": "Este programa do tutor não permite trocar o modelo nem o esforço.",
   "popnote.offBody": "Chame o tutor para escolher o modelo e o esforço.",

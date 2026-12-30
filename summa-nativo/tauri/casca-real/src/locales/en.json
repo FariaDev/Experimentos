@@ -2247,6 +2247,7 @@
   "phone.state.waiting": "Waiting for the phone…",
   "phone.close": "Close",
   "phone.unreadable": "The phone photo did not open in Summa.",
+  "phone.wifi": "Photos are sent unencrypted: on public Wi-Fi, use your phone's hotspot.",
   "popnote.fixed": "Model and effort are fixed",
   "popnote.fixedBody": "This tutor program doesn’t let you change the model or effort.",
   "popnote.offBody": "Call the tutor to choose the model and the effort.",
