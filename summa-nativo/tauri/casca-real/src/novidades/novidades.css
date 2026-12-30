@@ -131,6 +131,7 @@ body.custom-titlebar #news .setup-bar{padding-right:calc(var(--titlebar-reserve,
  .n-atras{grid-template-columns:52px 1fr}
  .n-ao-lado{padding:120px 12px 0 18px}
  .n-margem .n-pagina{padding:10px 18px 10px 24px;font-size:var(--fs-sm)}
+ .n-anki .n-item:nth-child(n+5){display:none}
 }
 @media (prefers-reduced-motion:reduce){.n-arte{transition:none}}
 :root[data-motion=reduce] .n-arte{transition:none}
