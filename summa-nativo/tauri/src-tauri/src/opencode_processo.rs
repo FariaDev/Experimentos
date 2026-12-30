@@ -136,28 +136,66 @@ fn buscar_no_path_unix(path_env: Option<&OsStr>) -> Option<PathBuf> {
     None
 }
 
+/// O que o shell de login respondeu. A demora do shell não é um "não tem".
+#[cfg(unix)]
+enum RespostaDoShell { Achou(PathBuf), NaoTem, Demorou }
+
+/// Abrir o shell de login custa até 3 s: a resposta vale por um tempo. O PATH e
+/// as pastas conhecidas continuam conferidos em toda busca.
+#[cfg(unix)]
+#[derive(Default)]
+struct MemoriaDoShell(std::sync::Mutex<Option<(Instant, RespostaDoShell)>>);
+
+#[cfg(unix)]
+impl MemoriaDoShell {
+    /// A trava cobre a busca: quem chega junto espera a mesma resposta, sem abrir outro shell.
+    fn achar(&self, agora: impl Fn() -> Instant, perguntar: impl FnOnce() -> RespostaDoShell) -> Option<PathBuf> {
+        let mut guardada = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let vale = guardada.as_ref().is_some_and(|(quando, resposta)| {
+            let idade = agora().saturating_duration_since(*quando);
+            match resposta {
+                RespostaDoShell::Achou(p) => idade < Duration::from_secs(600) && executavel(p),
+                RespostaDoShell::NaoTem => idade < Duration::from_secs(30),
+                RespostaDoShell::Demorou => idade < Duration::from_secs(3),
+            }
+        });
+        if !vale {
+            let resposta = perguntar();
+            *guardada = Some((agora(), resposta));
+        }
+        match guardada.as_ref() {
+            Some((_, RespostaDoShell::Achou(p))) => Some(p.clone()),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(unix)]
 fn buscar_na_plataforma() -> Option<PathBuf> {
-    if let Some(achado) = buscar_no_path_unix(std::env::var_os("PATH").as_deref()) {
-        return Some(achado);
-    }
-    let shell = [
+    static MEMORIA: MemoriaDoShell = MemoriaDoShell(std::sync::Mutex::new(None));
+    buscar_no_path_unix(std::env::var_os("PATH").as_deref())
+        .or_else(|| MEMORIA.achar(Instant::now, perguntar_ao_shell))
+}
+
+#[cfg(unix)]
+fn perguntar_ao_shell() -> RespostaDoShell {
+    let Some(shell) = [
         std::env::var_os("SHELL").unwrap_or_default(), "/bin/zsh".into(),
         "/bin/bash".into(), "/bin/sh".into(),
-    ].into_iter().find(|p| executavel(Path::new(p)))?;
+    ].into_iter().find(|p| executavel(Path::new(p))) else { return RespostaDoShell::NaoTem };
     let mut comando = Command::new(shell);
     comando.args(["-ilc", "printf '\\n__MESA_OPENCODE__%s__MESA_OPENCODE__\\n' \"$(command -v opencode 2>/dev/null)\""])
         .stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped());
-    let mut shell = FilhoServe::subir(&mut comando).ok()?;
+    let Ok(mut shell) = FilhoServe::subir(&mut comando) else { return RespostaDoShell::Demorou };
     let linhas = drenar_stdout(&mut shell);
     let limite = Instant::now() + Duration::from_secs(3);
     while let Ok(linha) = linhas.recv_timeout(limite.saturating_duration_since(Instant::now())) {
         let Some(caminho) = linha.strip_prefix("__MESA_OPENCODE__")
             .and_then(|p| p.strip_suffix("__MESA_OPENCODE__")) else { continue };
         let caminho = PathBuf::from(caminho.trim());
-        return (caminho.is_absolute() && executavel(&caminho)).then_some(caminho);
+        return if caminho.is_absolute() && executavel(&caminho) { RespostaDoShell::Achou(caminho) } else { RespostaDoShell::NaoTem };
     }
-    None
+    RespostaDoShell::Demorou
 }
 
 struct LedgerVivo {
@@ -648,5 +686,57 @@ mod testes {
         assert_eq!(buscar_no_path_unix(Some(dir.path().as_os_str())), Some(bin));
         assert_eq!(buscar_no_path_unix(Some(OsStr::new(""))), None);
         assert_eq!(buscar_no_path_unix(None), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shell_de_login_nao_abre_a_cada_busca() {
+        use std::cell::Cell;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("opencode");
+        std::fs::write(&bin, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let memoria = MemoriaDoShell::default();
+        let inicio = Instant::now();
+        let shells = Cell::new(0);
+        let buscar = |segundos: u64, achou: bool| memoria.achar(|| inicio + Duration::from_secs(segundos), || {
+            shells.set(shells.get() + 1);
+            if achou { RespostaDoShell::Achou(bin.clone()) } else { RespostaDoShell::NaoTem }
+        });
+        assert_eq!(buscar(0, false), None);
+        assert_eq!(buscar(29, true), None);
+        assert_eq!(shells.get(), 1, "o não achei vale por 30 s");
+        assert_eq!(buscar(31, true), Some(bin.clone()), "instalado depois, é achado");
+        assert_eq!(buscar(500, false), Some(bin.clone()));
+        assert_eq!(shells.get(), 2);
+        std::fs::remove_file(&bin).unwrap();
+        assert_eq!(buscar(501, false), None, "sumiu do disco: pergunta de novo");
+        assert_eq!(shells.get(), 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shell_que_demorou_e_perguntado_de_novo_logo() {
+        let memoria = MemoriaDoShell::default();
+        let inicio = Instant::now();
+        assert_eq!(memoria.achar(|| inicio, || RespostaDoShell::Demorou), None);
+        assert_eq!(memoria.achar(|| inicio + Duration::from_secs(4), || RespostaDoShell::Achou("/bin/sh".into())), Some("/bin/sh".into()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn buscas_juntas_abrem_um_shell_so() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let memoria = MemoriaDoShell::default();
+        let shells = AtomicUsize::new(0);
+        std::thread::scope(|s| for _ in 0..6 {
+            s.spawn(|| memoria.achar(Instant::now, || {
+                shells.fetch_add(1, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(50));
+                RespostaDoShell::NaoTem
+            }));
+        });
+        assert_eq!(shells.load(Ordering::SeqCst), 1);
     }
 }
