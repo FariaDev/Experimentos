@@ -861,6 +861,12 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('copyToClipboard', copiou ? 'copiado e conferido' : 'a área de transferência não recebeu');
       return copiou;
     },
+    /** Só no Linux (`src/paste-image.mjs`): o que o evento de colar escondeu. @returns {Promise<{texto?: string | null, png?: string | null}>} */
+    readClipboard: async () => {
+      const colado = await deps.invoke('casca_area_colar');
+      deps.registrarReal('readClipboard', colado?.png ? 'imagem' : colado?.texto ? 'texto' : 'nada');
+      return colado;
+    },
     openExternal: async (/** @type {any} */ alvo) => {
       /* O "Abrir" do Caderno manda `{kind: 'course-note', courseId, rel}`
          (o `openCourseNote` do open-external-host fiel), não uma URL. */

@@ -15,6 +15,7 @@ import {notebookCardNode} from '../notebook-card.mjs';
 import {notebookPageImages} from '../notebook-send.mjs';
 import {notebookCardKey} from '../notebook-facts.mjs';
 import {hasMod} from '../shortcut-mod.mjs';
+import {pastedImages, hidesPaste, readHiddenPaste} from '../paste-image.mjs';
 
 /* Clipe e bandeja de anexos do chat lateral: o MESMO desenho do compositor do
    tutor (`.attach-pop`, `#attachments`, `.attachment`, o × e a leitura da
@@ -309,11 +310,13 @@ export function bindSidechatAttach(parts, {prompt, root, onChange = () => {}}) {
   });
   /* Colar uma imagem no campo entra na bandeja do lateral, não na do tutor. */
   prompt.addEventListener('paste', (/** @type {ClipboardEvent} */ event) => {
-    const shots = [...event.clipboardData?.items || []].filter((item) => item.kind === 'file' && item.type.startsWith('image/')).map((item) => item.getAsFile()).filter(Boolean);
-    if (!shots.length) return;
-    event.preventDefault();
+    const shots = pastedImages(event.clipboardData);
+    if (!shots.length && !hidesPaste(event.clipboardData)) return;
     event.stopPropagation();
-    void addFiles(/** @type {File[]} */ (shots));
+    if (shots.length) { event.preventDefault(); void addFiles(shots); return; }
+    /* O texto, se houver, o próprio <textarea> cola. */
+    const gen = generation;
+    void readHiddenPaste().then((found) => { if (gen === generation) void addFiles(found.files); });
   });
   /* Ctrl/⌘+Shift+C com o foco no lateral confere para a bandeja dele. */
   root.addEventListener('keydown', (/** @type {Event} */ raw) => {
