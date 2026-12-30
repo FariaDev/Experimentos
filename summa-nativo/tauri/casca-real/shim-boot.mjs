@@ -5492,6 +5492,25 @@ const deskReal = {
     garantirPdfLeitor(caminho);
     return bytesB64Executor(await invoke('ler_pdf', {caminho}));
   },
+  /* Leitura sob demanda para PDFs grandes (> 2 MiB): retorna `{total, initial}`
+     numa ida só (PDFs pequenos voltam inteiros; grandes trazem os primeiros
+     256 KiB e o leitor busca faixas sob demanda em `readPDFRange`). Em mocks
+     que não implementam `ler_pdf_inicio`, devolve `null` para cair em `readPDF`. */
+  readPDFStart: async (/** @type {string} */ caminho) => {
+    registrarReal('readPDFStart', caminho);
+    garantirPdfLeitor(caminho);
+    const bruto = await invoke('ler_pdf_inicio', {caminho});
+    if (bruto == null) return null;
+    const raw = bytesB64Executor(bruto);
+    if (raw.byteLength < 16) return null;
+    const view = new DataView(raw.buffer, raw.byteOffset, 16);
+    const total = Number(view.getBigUint64(0, true)), versao = Number(view.getBigUint64(8, true));
+    return {total, versao, initial: raw.slice(16)};
+  },
+  readPDFRange: async (/** @type {string} */ caminho, /** @type {number} */ begin, /** @type {number} */ end, /** @type {{total: number, versao: number}} */ aberto) => {
+    garantirPdfLeitor(caminho);
+    return bytesB64Executor(await invoke('ler_pdf_faixa', {caminho, inicio: begin, fim: end, total: aberto?.total ?? 0, versao: aberto?.versao ?? 0}));
+  },
   /* Diálogo nativo sempre (achado 8/P2): o Rust escolhe pelo diálogo
      (ou pela costura de prova de escolha); null é o
      cancelamento que o renderer lê como nada a abrir. O escolhido

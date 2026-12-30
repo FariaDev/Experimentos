@@ -57,6 +57,9 @@ export function usarGradeDoChromium(doc, ativa) {
   const getPage = doc.getPage.bind(doc);
   /** @type {WeakSet<Pagina>} */
   const ajustadas = new WeakSet();
+  /** @type {any} */ (doc)._ajustarAlturaPagina = (/** @type {number} */ altura, /** @type {number} */ numero) => (
+    ativa() ? alturaNaGradeDoChromium(altura, numero) : altura
+  );
   doc.getPage = async (numero) => {
     const pagina = await getPage(numero);
     if (!ajustadas.has(pagina)) ajustarPagina(pagina, numero, ativa);
