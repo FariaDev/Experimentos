@@ -37,6 +37,9 @@ fn candidatos(
     let mut caminhos: Vec<_> = [sobrescrito, configurado]
         .into_iter().filter_map(|p| caminho_absoluto(p, home)).collect();
     caminhos.push(runtime.join("opencode").join(versao_testada()).join("bin").join(nome));
+    /* Quem baixou o OpenCode por uma Summa anterior continua com ele quando a
+       versão testada sobe. */
+    caminhos.extend(mais_nova_baixada(runtime));
     if windows {
         caminhos.extend([home.join("AppData/Local/Programs/opencode/opencode.exe"),
             home.join(".opencode/bin/opencode.exe")]);
@@ -70,7 +73,7 @@ pub(crate) fn detectar(dir: &Path) -> Option<PathBuf> {
         if std::env::var_os("SUMMA_NATIVO_CASCA_DIR").is_some_and(|v| !v.is_empty()) { return None; }
         let mesa = crate::dir_legado_de(std::env::var("HOME").ok(), std::env::var("APPDATA").ok(),
             std::env::var("XDG_CONFIG_HOME").ok(), std::env::consts::OS);
-        baixado_pela_153(&crate::migracao::runtime_da_mesa(Path::new(&mesa)))
+        mais_nova_baixada(&crate::migracao::runtime_da_mesa(Path::new(&mesa)))
     };
     match (achado, da_153()) {
         (Some(p), Some(outro)) => Some(if velho_demais(&p) { outro } else { p }),
@@ -83,9 +86,9 @@ fn velho_demais(binario: &Path) -> bool {
     versao_antiga(binario).is_some()
 }
 
-/// O OpenCode que a Summa 1.5.3 baixou para dentro da pasta dela. A migração não
-/// o copia; quem só tem esse usa o de lá, na versão mais nova.
-fn baixado_pela_153(runtime: &Path) -> Option<PathBuf> {
+/// O OpenCode mais novo que a Summa baixou para `runtime`. Vale também para a
+/// pasta da 1.5.3: a migração não o copia, e quem só tem esse usa o de lá.
+fn mais_nova_baixada(runtime: &Path) -> Option<PathBuf> {
     let nome = if cfg!(windows) { "opencode.exe" } else { "opencode" };
     std::fs::read_dir(runtime.join("opencode")).ok()?.flatten()
         .filter_map(|pasta| {
@@ -624,10 +627,10 @@ mod testes {
     }
 
     #[test]
-    fn opencode_baixado_pela_153_e_achado_na_versao_mais_nova() {
+    fn opencode_baixado_e_achado_na_versao_mais_nova() {
         let dir = tempfile::tempdir().unwrap();
         let nome = if cfg!(windows) { "opencode.exe" } else { "opencode" };
-        assert_eq!(baixado_pela_153(dir.path()), None);
+        assert_eq!(mais_nova_baixada(dir.path()), None);
         for versao in ["2.4.6", "2.10.0", "parcial"] {
             let bin = dir.path().join("opencode").join(versao).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
@@ -639,7 +642,12 @@ mod testes {
             }
         }
         std::fs::create_dir_all(dir.path().join("opencode/3.0.0/bin")).unwrap();
-        assert_eq!(baixado_pela_153(dir.path()), Some(dir.path().join("opencode").join("2.10.0").join("bin").join(nome)));
+        assert_eq!(mais_nova_baixada(dir.path()), Some(dir.path().join("opencode").join("2.10.0").join("bin").join(nome)));
+        /* A testada vem antes; sem ela, a baixada antes ganha do sistema. */
+        let casa = dir.path().join("pessoa");
+        let caminhos = candidatos(OsStr::new(""), OsStr::new(""), dir.path(), &casa, cfg!(windows));
+        assert!(caminhos[0].starts_with(dir.path().join("opencode").join(versao_testada())));
+        assert_eq!(caminhos[1], dir.path().join("opencode").join("2.10.0").join("bin").join(nome));
     }
 
     #[test]
