@@ -315,10 +315,26 @@ test('sem rede, a primeira nova tentativa já avisa, sem fechar o turno', () => 
   const {eventos, tradutor} = tradutorComRegistro();
   tradutor.abrirTurno('run-rede', 'opencode-go/modelo');
   const tentar = (/** @type {string} */ message) => tradutor.receberSse('session.retry.scheduled', {sessionID: 'ses_1', attempt: 1, error: {type: 'provider.transport', message}});
-  tentar('Overloaded');
-  assert.equal(eventos.filter((e) => e.type === 'desk_retry').length, 0, 'servidor cheio não é falta de internet');
   tentar("Can't reach opencode.ai. Check the network connection. (getaddrinfo ENOTFOUND opencode.ai)");
   assert.equal(eventos.filter((e) => e.type === 'desk_retry').length, 1);
+  assert.equal(eventos.some((e) => ['agent_settled', 'desk_error'].includes(e.type)), false);
+});
+
+/* Medido com o 2.4.6 e o 2.7.0: 429 comum ou 503 no modelo grátis dá 85 s de
+   novas tentativas antes da falha, e a janela só dizia "Pensando". */
+test('modelo cheio: cada nova tentativa aparece, sem dizer que falta internet nem fechar o turno', () => {
+  const {eventos, tradutor} = tradutorComRegistro();
+  const erro = {type: 'provider.rate-limit', status: 429, message: 'Too many requests'};
+  const tentar = (/** @type {number} */ attempt, /** @type {number} */ ms) => tradutor.receberSse('session.retry.scheduled', {sessionID: 'ses_1', attempt, at: Date.now() + ms, error: erro});
+  tentar(2, 2000);
+  assert.equal(eventos.length, 0, 'sem turno aberto não há o que avisar');
+  tradutor.abrirTurno('run-cheio', 'opencode/big-pickle');
+  tentar(2, 3900);
+  tentar(3, 900000);
+  const avisos = eventos.filter((e) => e.type === 'desk_retry').map((e) => parseMessage(String(e.message)));
+  assert.deepEqual(avisos.map((a) => a?.key), ['turn.retry', 'turn.retry']);
+  assert.deepEqual([avisos[0]?.args.attempt, avisos[0]?.args.max], ['2', '11']);
+  assert.equal(avisos[1]?.args.seconds, '900');
   assert.equal(eventos.some((e) => ['agent_settled', 'desk_error'].includes(e.type)), false);
 });
 

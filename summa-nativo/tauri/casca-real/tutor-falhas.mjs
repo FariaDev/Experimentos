@@ -63,6 +63,22 @@ export const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
 export const MSG_REDE = marcaCatalogo('opencode.event.network');
 export const MSG_SERVICO_INALCANCAVEL = marcaCatalogo('opencode.event.providerUnreachable');
 
+/* O OpenCode (2.4.6 e 2.7.0, medido) insiste no modelo cheio ou no limite por
+   minuto até a 11ª tentativa, uns 85 s; se o serviço pedir espera, até 15 min
+   entre duas. Sem esta linha a janela parecia travada em "Pensando". */
+const TENTATIVAS_DO_OPENCODE = 11;
+
+/**
+ * @param {unknown} tentativa o `attempt` de `session.retry.scheduled`
+ * @param {number} segundos espera até ela
+ * @returns {string}
+ * @example mensagemNovaTentativa(2, 4) // marca 'turn.retry': "Tentativa 2/11 em 4s…"
+ */
+export function mensagemNovaTentativa(tentativa, segundos) {
+  const numero = Number(tentativa) || 1;
+  return marcaCatalogo('turn.retry', {attempt: numero, max: Math.max(TENTATIVAS_DO_OPENCODE, numero), seconds: segundos});
+}
+
 /** @param {unknown} v @returns {v is Record<string, any>} */
 const ehObjetoTutorFalha = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 

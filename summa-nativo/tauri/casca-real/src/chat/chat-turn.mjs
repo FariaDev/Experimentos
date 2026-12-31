@@ -327,6 +327,7 @@ function paintLive(){
  /* Um aviso de limite visível manda na faixa: o relógio do turno não apaga o
     motivo da pausa a cada segundo (a limpeza é do `agent_settled`/RESUMED). */
  if(turnState.limitShown){turnWait(false);return;}
+ if(turnState.retryNote){turnWait(false);activityLive(turnState.retryNote);return;}
  /* Com o diário vivo na conversa, a faixa de baixo repetia o mesmo rótulo e o
     relógio (2026-10-21, captura do autor: "pensando" duas vezes). Ela só fala
     quando não há diário à vista. */

@@ -53,6 +53,9 @@ const turnState={
  turnHadAnswer:false,turnFreeLimit:false,
  /* Quando chegou o último pedaço de texto: enquanto ele corre, a espera não aparece. */
  lastDeltaAt:0,
+ /* O modelo não respondeu e o OpenCode vai tentar de novo: a frase fica na faixa
+    até a resposta andar ou o turno acabar. */
+ retryNote:'',
 };
 /* Posição lógica das ferramentas JÁ declaradas nesta mensagem (id → {index,el}):
    um texto que só chega no `message_end` e pertence a um índice ANTERIOR nasce

@@ -3,7 +3,7 @@ import {contentParts} from '../../text.mjs';
 import {$,S,toast,activity,activityLive,connectionState,setBusy,refreshMeter,paintComposerSend,applyModelFallback} from '../state.mjs';
 import tutorStateCore from '../generated/tutorstate.core.js';
 import {t as uiT,text as uiText} from '../ui-text.mjs';
-import {message as uiMessage} from '../i18n.mjs';
+import {message as uiMessage,parseMessage} from '../i18n.mjs';
 import {cardToolKind} from '../cards/toolnames.mjs';
 import {deskErrorIsFatal} from '../error-detail.mjs';
 import * as worklog from '../worklog/worklog.mjs';
@@ -85,7 +85,12 @@ function handleChatEvent(e){
   clearLatestAnswer();
  }
  /* O pedido continua tentando; só o aviso muda. */
- if(e.type==='desk_retry'){connectionNotice.failed(e.message);return;}
+ if(e.type==='desk_retry'){
+  if(parseMessage(String(e.message??''))?.key==='turn.retry'){turnState.retryNote=String(e.message);paintLive();}
+  else connectionNotice.failed(e.message);
+  return;
+ }
+ if(turnState.retryNote&&['agent_start','message_start','message_update','tool_execution_start','agent_settled','desk_error'].includes(e.type)){turnState.retryNote='';activity('');}
  if(e.type==='message_update'&&staleEvent(e))return;
  if(e.type==='message_update'&&e.assistantMessageEvent){
   connectionNotice.restored();
