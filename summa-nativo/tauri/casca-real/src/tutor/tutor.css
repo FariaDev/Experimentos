@@ -171,7 +171,7 @@ body:not(.no-goes-line) #chat-more-pop .goes-fallback{display:none}
 #context-dock #context-contract-items{grid-column:2;order:2;text-align:end}
 #context-dock #context-contract-items:has(.contract-row){grid-column:1/-1;margin-top:-6px;text-align:start}
 #context-dock .context-usage{order:3}
-#context-dock .context-usage{display:block;margin:var(--space-3) 0 0;padding:10px;border:0;border-top:1px solid var(--border);background:transparent}
+#context-dock .context-usage{display:block;margin:var(--space-3) 0 0;padding:10px;border:0;border-top:1px solid var(--border);background:transparent;box-shadow:none}
 #context-dock #context-summarize{height:34px;margin-top:12px;border-color:transparent;background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
 
 /* ---------- calculadora: por cima da caixa ---------- */

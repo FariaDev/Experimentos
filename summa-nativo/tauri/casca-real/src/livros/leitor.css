@@ -78,7 +78,7 @@
 .livros-marcas-btn.is-marked svg{fill:currentColor}
 .livros-marcas-alternar{display:flex;justify-content:flex-start;width:100%;text-align:start}
 /* Linhas da lista sem borda, como o sumário pede numa lista longa; o hover marca a linha. */
-.livros-marcas-alternar,.livros-marcas-ir{border-color:transparent;background:transparent}
+.livros-marcas-alternar,.livros-marcas-ir{border-color:transparent;background:transparent;box-shadow:none}
 .livros-marcas-alternar:hover,.livros-marcas-ir:hover{background:var(--selected)}
 .livros-marcas-grupo{margin:12px 8px 4px;font-size:var(--fs-sm);font-weight:600;color:var(--muted)}
 .livros-marcas-linha{display:flex;align-items:flex-start;gap:2px}
@@ -168,7 +168,7 @@
 .livros-tutor[hidden]{display:none}
 .livros-tutor-head{display:flex;flex:none;align-items:center;gap:var(--space-2);height:40px;padding:0 10px 0 var(--space-5)}
 .livros-tutor-head h2{flex:1;min-width:0;margin:0;overflow:hidden;font-size:var(--fs-lg);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-.livros-tutor-head .icon-btn{width:var(--ctl);height:var(--ctl);border:0;border-radius:var(--r-sm);background:none;color:var(--muted)}
+.livros-tutor-head .icon-btn{width:var(--ctl);height:var(--ctl);border:0;border-radius:var(--r-sm);background:none;color:var(--muted);box-shadow:none}
 .livros-tutor-head .icon-btn:hover{background:var(--hover);color:var(--fg)}
 .livros-tutor-chat{flex:1;min-height:0;overflow:auto;padding:12px var(--space-5);scrollbar-width:thin;font-size:var(--fs-xl);line-height:1.55}
 .livros-tutor-divisor{margin:8px 0 16px;color:var(--muted);font-size:var(--fs-sm);text-align:center}
@@ -196,7 +196,7 @@
 .livros-tutor-chip{display:inline-flex;align-items:center;gap:var(--space-2);height:32px;padding:0 var(--space-2);border:0;border-radius:var(--r-sm);background:none;box-shadow:none;font-size:var(--fs-sm);font-weight:400}
 .livros-tutor-chip-enviado{height:auto;margin-bottom:var(--space-1);padding:0;color:var(--muted)}
 .livros-tutor-miniatura{display:block;flex:none;width:30px;height:20px;object-fit:contain;border-radius:var(--r-mark);background:var(--livros-papel)}
-.livros-tutor-chips>.icon-btn{width:28px;height:28px;border:0;background:none}
+.livros-tutor-chips>.icon-btn{width:28px;height:28px;border:0;background:none;box-shadow:none}
 .livros-tutor-chips>.icon-btn svg{width:14px;height:14px}
 .livros-tutor-pop{inset:auto 14px calc(100% + 6px);max-height:min(380px,60vh);padding:14px 16px;text-align:start}
 .livros-tutor-pop dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:10px 0 0}

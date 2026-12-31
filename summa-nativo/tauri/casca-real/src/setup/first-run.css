@@ -90,7 +90,7 @@ body[data-first-run] #toast{z-index:60}
 .setup-main:disabled{background:var(--selected);color:var(--faint);opacity:1;cursor:default}
 .setup-second{background:var(--btn);box-shadow:var(--btn-line);color:var(--fg)}
 .setup-second:hover{background:var(--btn-hover)}
-.setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap}
+.setup-card .setup-link{height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg);font-size:var(--fs-md);font-weight:600;text-decoration:underline;text-decoration-color:var(--subject);text-decoration-thickness:2px;text-underline-offset:4px;white-space:nowrap;box-shadow:none}
 .setup-card .setup-link:hover{background:var(--hover)}
 /* A terceira saída é um botão como os outros dois, sem fundo até o mouse passar. */
 .setup-actions .setup-link{height:44px;padding:0 18px;border-radius:var(--r-xl);font-size:var(--fs-lg);font-weight:400;color:var(--muted);text-decoration:none}

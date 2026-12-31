@@ -383,8 +383,10 @@ h2{font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em;margin:0}
    aberto, cada leitura/ferramenta vira uma linha com nome, alvo e duração. */
 .work{margin:0 0 var(--space-4)}
 .work-head{display:flex;align-items:center;gap:var(--space-2);width:100%;padding:var(--space-1) var(--space-2);font-size:var(--fs-sm);color:var(--muted);text-align:left}
-.work .work-head{background:transparent;border:0;padding-inline:0}
-.work-head:hover{background:var(--hover);color:var(--fg)}
+/* A cabeça é uma linha de texto, não um botão: sem contorno, sem pílula e do
+   tamanho do que diz. */
+.work .work-head{width:fit-content;max-width:100%;background:transparent;border:0;border-radius:var(--r-sm);box-shadow:none;padding-inline:0}
+.work .work-head:hover{color:var(--fg)}
 /* A4 (#133): no hover da cabeça de falha o --selected deixava o --danger-text
    a 4,60:1 no claro e 4,57:1 no escuro. A superfície mantém a margem de AA sem
    escurecer o fundo sob o vermelho. */

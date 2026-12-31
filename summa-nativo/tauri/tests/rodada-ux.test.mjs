@@ -66,3 +66,8 @@ test('na Livre vazia o tutor recolhido espera, para a janela não ficar sem barr
   assert.match(main, /const hide=chatCollapsed&&!onlyTutor\(\)/);
   assert.match(main, /addEventListener\('desk-free-blank',paintChatCollapsed\)/);
 });
+
+test('a linha "Pensou por…" é texto, sem o contorno de botão', () => {
+  const css = readFileSync(new URL('../casca-real/src/tutor/tutor-chat.css', import.meta.url), 'utf8');
+  assert.match(css, /\.work \.work-head\{[^}]*width:fit-content[^}]*box-shadow:none/);
+});
