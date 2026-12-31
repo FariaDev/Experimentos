@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self' ipc:` libera o transporte nativo do IPC do Tauri (`ipc://localhost`) em macOS/Linux sem cair no fallback lento de postMessage+eval e sem abrir loopback HTTP/WS; só no build/dev Windows o `vite.config.js` acrescenta `http://ipc.localhost`. `file:` segue bloqueado fora dos estáticos pela guarda de sessão (`file-guard.cjs`). -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fZrwAcSsjba9/8p6BJp2oHuGw/wCHa8yrQjWPwL2Z+4=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dx0evUER6IJmOPw9avxS8hC/UaTugN900LdSda0zqBE=' 'wasm-unsafe-eval' 'sha256-wEoAG8kIV501/TcB8FfgAFeUyEupKU79thNPJRaekeM=' 'sha256-tsAXq5nT/4dJFefNacjNFDWQ9ojS++y+3t4sQzgbiyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc:; frame-src mesa-ggb: mesa-activity: http://mesa-ggb.app/ggb.html http://*.mesa-activity.localhost/index.html;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5549,6 +5549,22 @@ const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
 const MSG_REDE = marcaCatalogo('opencode.event.network');
 const MSG_SERVICO_INALCANCAVEL = marcaCatalogo('opencode.event.providerUnreachable');
 
+/* O OpenCode (2.4.6 e 2.7.0, medido) insiste no modelo cheio ou no limite por
+   minuto até a 11ª tentativa, uns 85 s; se o serviço pedir espera, até 15 min
+   entre duas. Sem esta linha a janela parecia travada em "Pensando". */
+const TENTATIVAS_DO_OPENCODE = 11;
+
+/**
+ * @param {unknown} tentativa o `attempt` de `session.retry.scheduled`
+ * @param {number} segundos espera até ela
+ * @returns {string}
+ * @example mensagemNovaTentativa(2, 4) // marca 'turn.retry': "Tentativa 2/11 em 4s…"
+ */
+function mensagemNovaTentativa(tentativa, segundos) {
+  const numero = Number(tentativa) || 1;
+  return marcaCatalogo('turn.retry', {attempt: numero, max: Math.max(TENTATIVAS_DO_OPENCODE, numero), seconds: segundos});
+}
+
 /** @param {unknown} v @returns {v is Record<string, any>} */
 const ehObjetoTutorFalha = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -6872,7 +6888,9 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.retry.scheduled') {
       /* Sem rede o OpenCode tenta de novo por minutos antes de desistir: a tela
          precisa saber já na primeira vez. */
-      if (aberto && ehErroDeRede(dados.error)) emitirPi({type: 'desk_retry', message: MSG_REDE});
+      if (!aberto) return;
+      const espera = Math.max(1, Math.ceil((Number(dados.at) - Date.now()) / 1000) || 1);
+      emitirPi({type: 'desk_retry', message: ehErroDeRede(dados.error) ? MSG_REDE : mensagemNovaTentativa(dados.attempt, espera)});
       return;
     }
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }

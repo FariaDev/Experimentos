@@ -20,7 +20,7 @@
 import {
   MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
   MSG_PERMISSAO_RECUSADA, MSG_REDE,
-  cargaDeErroDoTurno, detalheDoErro, ehErroDeRede, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
+  cargaDeErroDoTurno, detalheDoErro, ehErroDeRede, ehRecusaDeConta, ehRecusaDeModelo, mensagemNovaTentativa, mensagemRecusaConta,
   redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
 import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
@@ -864,7 +864,9 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.retry.scheduled') {
       /* Sem rede o OpenCode tenta de novo por minutos antes de desistir: a tela
          precisa saber já na primeira vez. */
-      if (aberto && ehErroDeRede(dados.error)) emitirPi({type: 'desk_retry', message: MSG_REDE});
+      if (!aberto) return;
+      const espera = Math.max(1, Math.ceil((Number(dados.at) - Date.now()) / 1000) || 1);
+      emitirPi({type: 'desk_retry', message: ehErroDeRede(dados.error) ? MSG_REDE : mensagemNovaTentativa(dados.attempt, espera)});
       return;
     }
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
