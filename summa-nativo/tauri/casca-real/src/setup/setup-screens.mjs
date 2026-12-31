@@ -47,7 +47,7 @@ import {installErrorText, installPhaseText} from './install-text.mjs';
  * @property {boolean} blocked
  */
 
-const NEW_VERSION = '2.4.6';
+const NEW_VERSION = '2.7.0';
 /** As duas últimas partes do caminho; o resto fica na dica.
  * @param {string} path @returns {string} @example shortPath('/Users/ana/Faculdade/Cálculo I') // 'Faculdade/Cálculo I' */
 export function shortPath(path) {
