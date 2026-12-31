@@ -232,7 +232,7 @@ const binario = valor('--binario');
 const opencode = valor('--opencode');
 const saida = valor('--saida');
 const tema = valor('--tema') || 'claro';
-assert.ok(binario && opencode && saida, 'uso: --binario <Tauri> --opencode <OpenCode 2.4.6> --saida <pasta> [--tema escuro] [--ociosidade] [--manual]');
+assert.ok(binario && opencode && saida, 'uso: --binario <Tauri> --opencode <OpenCode 2.7.0> --saida <pasta> [--tema escuro] [--ociosidade] [--manual]');
 mkdirSync(saida, {recursive: true});
 const iso = criarBaseIsolada('tutor-real', path.join(saida, 'isolado-' + Date.now()));
 const {servidor, fatos} = provedorLocal();

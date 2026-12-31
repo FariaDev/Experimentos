@@ -493,6 +493,9 @@
   "Consertos das sugestões do Neon": [
    "livros/leitura-gravar.mjs",
    "livros/leitor.mjs"
+  ],
+  "OpenCode 2.7.0": [
+   "tested-versions.json"
   ]
  }
 }
